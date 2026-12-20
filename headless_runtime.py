@@ -1689,13 +1689,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         window = self._bounded_int_setting(settings, "event_dedup_window_seconds", 10, 1, 3600)
         now = time.monotonic()
         with self._event_dedupe_lock:
-            expired = [item for item, expiry in self.recent_event_ids.items() if expiry <= now]
+            # Store the original observation time, not an expiry calculated
+            # from the setting that happened to be active for that event.
+            # The next event must apply the latest saved deduplication window
+            # to prior observations, including when that window was changed.
+            expired = [
+                item for item, observed_at in self.recent_event_ids.items()
+                if now - observed_at >= window
+            ]
             for item in expired:
                 self.recent_event_ids.pop(item, None)
-            expiry = self.recent_event_ids.get(key)
-            if expiry is not None and expiry > now:
+            observed_at = self.recent_event_ids.get(key)
+            if observed_at is not None and now - observed_at < window:
                 return True
-            self.recent_event_ids[key] = now + window
+            self.recent_event_ids[key] = now
             if len(self.recent_event_ids) > 5000:
                 oldest = min(self.recent_event_ids, key=self.recent_event_ids.get)
                 self.recent_event_ids.pop(oldest, None)
