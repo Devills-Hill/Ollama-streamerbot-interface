@@ -173,7 +173,7 @@ bash docker-deploy.sh
 
 The helper checks for local changes and validates the deployment before stopping the current application stack. It preserves the named data and model volumes. Read the script and [Back up and restore](#back-up-and-restore) before using it.
 
-**Important:** V1.1 development work on `develop` is not deployed by this production helper. V1.1 is not released to `main`; do not treat `docker-deploy.sh` as a way to install the development branch.
+**Important:** V1.3 development work on `develop` is not deployed by this production helper. V1.2.0 is the stable release on `main`; do not treat `docker-deploy.sh` as a way to install the development branch. To work on V1.3, update `develop` manually and follow the development instructions rather than the production deployment helper.
 
 To stop the Compose deployment without deleting persistent data:
 
