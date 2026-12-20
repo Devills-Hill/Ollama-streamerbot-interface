@@ -41,18 +41,20 @@ class DashboardActivityTests(unittest.TestCase):
 
 
     def test_live_dashboard_ui_contains_operational_sections_and_refresh(self):
-        html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
+        root = Path(__file__).resolve().parents[1] / "web"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        app_js = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         for contract in (
             'data-workspace-subnav="dashboard"',
             'id="live-dashboard"',
             'id="dashboard-gpu-list"',
             'id="dashboard-runtime-log"',
-            'id="dashboard-audit-log"',
+            'id="dashboard-bot-activity"',
             'id="dashboard-refresh"',
-            'api("/api/v1/dashboard")',
         ):
             with self.subTest(contract=contract):
                 self.assertIn(contract, html)
+        self.assertIn('api("/api/v1/dashboard")', app_js)
 
 
 class DockerImagePackagingTests(unittest.TestCase):
