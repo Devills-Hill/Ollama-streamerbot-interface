@@ -63,7 +63,7 @@ allowed = {
     "temperature", "top_p", "top_k", "repeat_penalty", "num_ctx", "num_predict",
     "context_messages", "max_pending_replies", "action_cooldown_seconds", "deduplicate_events", "event_dedup_window_seconds",
     "stream_memory_enabled", "stream_memory_max_topics", "viewer_memory_enabled",
-    "proactive_enabled", "proactive_quiet_period_seconds", "proactive_cooldown_seconds",
+    "proactive_quiet_period_seconds", "proactive_cooldown_seconds",
     "proactive_max_per_hour", "inference_timeout", "model", "custom_instructions",
 }
 settings = {key: value for key, value in raw.items() if key in allowed}
@@ -115,7 +115,7 @@ for key, low, high in (
         or not math.isfinite(value) or not low <= value <= high
     ):
         settings.pop(key, None)
-for key in ("deduplicate_events", "stream_memory_enabled", "viewer_memory_enabled", "proactive_enabled"):
+for key in ("deduplicate_events", "stream_memory_enabled", "viewer_memory_enabled"):
     if key in settings and not isinstance(settings[key], bool):
         settings.pop(key, None)
 for key, limit in (("model", 200), ("custom_instructions", 4000)):
