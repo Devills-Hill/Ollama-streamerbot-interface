@@ -16,18 +16,40 @@ def _secret_path(data_dir: Path) -> Path:
     return Path(data_dir) / "obs-websocket-secret"
 
 
-def read_obs_password(data_dir: Path) -> str:
-    path = _secret_path(data_dir)
-    if path.is_symlink():
-        raise ValueError("OBS credential storage must not be a symbolic link.")
+def _open_secret_file(data_dir: Path) -> tuple[int, os.stat_result] | None:
+    """Open the credential entry without following links or blocking on special files."""
+    flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     try:
-        info = path.stat()
+        descriptor = os.open(_secret_path(data_dir), flags)
     except FileNotFoundError:
+        return None
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > _MAX_PASSWORD_BYTES:
+            raise ValueError("OBS credential storage is invalid.")
+        return descriptor, metadata
+    except Exception:
+        os.close(descriptor)
+        raise
+
+
+def read_obs_password(data_dir: Path) -> str:
+    opened = _open_secret_file(data_dir)
+    if opened is None:
         return os.environ.get("OBS_WEBSOCKET_PASSWORD", "")
-    if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_PASSWORD_BYTES:
-        raise ValueError("OBS credential storage is invalid.")
-    os.chmod(path, 0o600)
-    return path.read_text(encoding="utf-8")
+    descriptor, _ = opened
+    try:
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = -1
+            payload = handle.read(_MAX_PASSWORD_BYTES + 1)
+        if len(payload) > _MAX_PASSWORD_BYTES:
+            raise ValueError("OBS credential storage is invalid.")
+        return payload.decode("utf-8")
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
 
 
 def save_obs_password(data_dir: Path, password: str | None, *, clear: bool = False) -> None:
@@ -44,13 +66,12 @@ def save_obs_password(data_dir: Path, password: str | None, *, clear: bool = Fal
     Path(data_dir).mkdir(mode=0o700, parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=".obs-secret-", dir=data_dir)
     try:
+        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(password)
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
         os.replace(temporary, path)
-        os.chmod(path, 0o600)
     except Exception:
         try:
             os.unlink(temporary)
@@ -60,17 +81,15 @@ def save_obs_password(data_dir: Path, password: str | None, *, clear: bool = Fal
 
 
 def obs_password_revision(data_dir: Path) -> str:
-    """Return a non-secret revision token for compare-and-save credential updates."""
-    path = _secret_path(data_dir)
-    if path.is_symlink():
-        raise ValueError("OBS credential storage must not be a symbolic link.")
-    try:
-        info = path.stat()
-    except FileNotFoundError:
+    """Return a non-secret revision token from the opened credential inode."""
+    opened = _open_secret_file(data_dir)
+    if opened is None:
         return "environment" if os.environ.get("OBS_WEBSOCKET_PASSWORD", "") else "none"
-    if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_PASSWORD_BYTES:
-        raise ValueError("OBS credential storage is invalid.")
-    return f"dashboard:{info.st_dev}:{info.st_ino}:{info.st_mtime_ns}:{info.st_size}"
+    descriptor, info = opened
+    try:
+        return f"dashboard:{info.st_dev}:{info.st_ino}:{info.st_mtime_ns}:{info.st_size}"
+    finally:
+        os.close(descriptor)
 
 def obs_connection_config(settings: dict, data_dir: Path) -> dict:
     raw_host = settings.get("obs_websocket_host")
