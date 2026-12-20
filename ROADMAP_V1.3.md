@@ -580,7 +580,222 @@ V1.3 is not complete until all release-scope work is either accepted or explicit
 - [ ] Known limitations, deferred items and operator actions are documented.
 - [ ] No GitHub Actions have been introduced.
 
-## 19. Implementation and verification log
+## 19. Step-by-step development plan
+
+This section is the execution order for V1.3. Follow it in sequence unless a dependency or newly discovered risk justifies a documented change. The file paths below are **starting points identified in the V1.2 codebase**, not a requirement to force new responsibilities into an unsuitable module. Before editing, inspect the current implementation and tests on `develop`; reuse existing contracts and helpers where safe.
+
+### Development rules for every step
+
+1. Start from an up-to-date `develop` branch and confirm the working tree is understood. Do not develop V1.3 on `main`.
+2. Read this roadmap and the relevant V1.2 implementation/tests before changing code.
+3. Identify the existing owner/module for the behaviour. Prefer a small focused module over adding unrelated logic to the large runtime or web handler.
+4. Write down the intended input, output, state changes, failure behaviour and prohibited side effects before implementation.
+5. Add or update tests alongside the change. Use fake Streamer.bot, fake inference and temporary application data; never point automated tests at production services.
+6. Implement the smallest complete vertical slice. Keep existing V1.2 defaults and compatibility unless an explicit migration is part of the task.
+7. Run the focused test module first, then the relevant broader test batch. Run the complete local verification suite at phase boundaries and before release.
+8. Inspect the diff for secrets, unsafe defaults, unbounded state, accidental data migrations and unrelated changes.
+9. Update the relevant checklist in this roadmap only when its evidence requirement is met. Record commit SHA, exact commands, results, environment and remaining limitations.
+10. Do not merge/promote to `main` until the release gates are satisfied and the operator explicitly requests release promotion. Never add GitHub Actions.
+
+### Step 0 — Establish the V1.3 development baseline
+
+- [ ] Confirm the current branch is `develop`, inspect `git status --short`, and record the starting commit SHA.
+- [ ] Read `ROADMAP_V1.3.md`, `ROADMAP_V1.2.md`, `docs/DEVELOPMENT_TESTING_AND_VERIFICATION.md` and the relevant sections of `README.md`.
+- [ ] Run the existing local verification suite before feature work and save the report; distinguish baseline failures from regressions introduced later.
+- [ ] Confirm the current test discovery, fixture conventions and test isolation helpers in `tests/_test_environment.py`, `tests/support/` and `run-tests.sh`.
+- [ ] Inventory current event and runtime responsibilities using `event_policy.py`, `event_dispatch_policy.py`, `headless_event_policy.py`, `headless_stream_context.py`, `stream_context.py`, `headless_runtime.py` and their tests.
+- [ ] Inventory existing event fixtures/simulation in `tests/fixtures/streamerbot_events_v1.json`, `tests/support/streamerbot_simulator.py`, `tests/test_streamerbot_event_fixtures.py` and `tests/test_streamerbot_event_simulator.py`.
+- [ ] Record known baseline issues and do not silently fold unrelated V1.2 cleanup into V1.3 feature commits.
+
+**Step 0 exit gate:** Baseline commit, test result, environment and current event-flow map are recorded. No feature is marked complete by this inspection.
+
+### Step 1 — Correct project documentation and define contracts
+
+- [ ] Update README release status to stable V1.2.0 and active V1.3 development on `develop`; correct stale V1.1 deployment wording and roadmap links.
+- [ ] Verify every README command and linked document against the actual scripts and repository paths before changing its wording.
+- [ ] Create the V1.3 event support matrix from the currently implemented Streamer.bot subscriptions and payload handling; do not assume every Streamer.bot event is supported.
+- [ ] Trace representative event payloads through `stream_events.py` (if present), `chat_event_payload.py`, `headless_chat_payload.py`, `headless_event_policy.py` and the runtime receive/dispatch path.
+- [ ] For each supported event, record source event name, required/optional fields, actor, target, timestamp/ID, category, context-only versus response-eligible behaviour and malformed-payload disposition.
+- [ ] Compare the matrix against existing fixtures and tests; add sanitized fixtures only for real supported payload shapes.
+- [ ] Define a versioned normalized event contract and stable reason/disposition vocabulary before adding new policy behaviour.
+- [ ] Add contract tests for valid, partial, missing, unknown, malformed and duplicate payloads.
+
+**Likely starting files:** `README.md`, `stream_events.py` (confirm existence/ownership first), `chat_event_payload.py`, `headless_chat_payload.py`, `event_policy.py`, `headless_event_policy.py`, `tests/fixtures/`, `tests/test_streamerbot_event_fixtures.py`.
+
+**Step 1 exit gate:** Documentation status is accurate; event support matrix and normalized contract are reviewed; contract tests pass. No new public reaction is enabled.
+
+### Step 2 — Build the end-to-end event test harness
+
+- [ ] Draw the real event path from receive through parse, normalization, policy, context, inference and outbound delivery, naming the actual production functions/classes.
+- [ ] Extend the existing Streamer.bot simulator rather than building a parallel fake protocol if its current abstraction is suitable.
+- [ ] Add a fake outbound sink that captures chat messages and action attempts, including payload, count and final acknowledgement/failure.
+- [ ] Add a fake inference boundary with configurable response, delay, timeout, cancellation, offline and malformed-output behaviour.
+- [ ] Ensure test environment setup forces temporary data paths and disables real network/service connections.
+- [ ] Create reusable workflow fixtures for addressed chat, non-addressed chat, lifecycle events, subscriptions, raids and moderation events that are actually supported.
+- [ ] Add one vertical success test that exercises the full orchestration path without real network access.
+- [ ] Add suppression and failure tests proving no inference/outbound side effect occurs when policy blocks the event.
+- [ ] Add duplicate, out-of-order, reconnect, queue-full and delivery-failure cases in separate focused tests.
+- [ ] Confirm test discovery includes every scenario and that the main local runner executes them.
+
+**Likely starting files:** `tests/support/streamerbot_simulator.py`, `tests/test_streamerbot_event_simulator.py`, `tests/test_headless_runtime.py`, `tests/test_headless_event_policy.py`, `tests/test_event_dispatch_policy.py`, `tests/test_event_reaction_cooldown_dispatch.py`, `run-tests.sh`.
+
+**Step 2 exit gate:** A deterministic workflow harness exists and proves at least one full success, one policy suppression and one failure path. The full scenario matrix remains tracked until completed.
+
+### Step 3 — Implement event intelligence in small slices
+
+- [ ] Implement/adjust normalized event parsing using the contract from Step 1; keep raw source type/provenance available for diagnostics.
+- [ ] Implement deterministic event classification and separate context-only events from response-eligible events.
+- [ ] Define policy precedence across global controls, subscriptions, category settings, cooldowns and emergency stop; do not let a lower-level profile/event rule override protected controls.
+- [ ] Add stable event identity/deduplication using source IDs where possible; define bounded fallback identity and expiry.
+- [ ] Add out-of-order handling and bounded grouping only where correlation is reliable; document behaviour when IDs/timestamps are missing.
+- [ ] Build event-specific context from validated fields; preserve actor/target distinction and omit unknown values rather than inventing them.
+- [ ] Apply privacy filtering before any event context is passed to inference or public response generation.
+- [ ] Add tests for each slice before connecting it to the full runtime.
+- [ ] Connect the new path to the runtime behind existing opt-in settings; preserve V1.2 defaults.
+- [ ] Verify that inference failures, empty output, cancellation and shutdown all end in explicit safe dispositions.
+
+**Likely starting files:** `event_policy.py`, `event_dispatch_policy.py`, `headless_event_policy.py`, `headless_stream_context.py`, `stream_context.py`, `headless_runtime.py`, `tests/test_event_policy.py`, `tests/test_headless_event_policy.py`, `tests/test_headless_stream_context.py`.
+
+**Step 3 exit gate:** Supported event workflows pass success/suppression/failure tests; context-only events cannot reach outbound delivery; all new automatic behaviour remains opt-in pending controlled live acceptance.
+
+### Step 4 — Add event tracing and actionable diagnostics
+
+- [ ] Define a trace record schema and lifecycle/reason codes before adding UI.
+- [ ] Generate a correlation ID at event ingress and pass it through event handling, inference and delivery boundaries.
+- [ ] Instrument each stage with bounded structured fields and elapsed durations; do not store prompt/output text by default.
+- [ ] Centralize secret redaction and viewer-data minimization before records reach persistent storage or exports.
+- [ ] Add bounded persistence, retention/cleanup, safe query filters and safe export semantics.
+- [ ] Ensure trace write failure cannot stop event processing; test full storage, permission errors and malformed trace records.
+- [ ] Expose a read-only API for trace listing/detail with strict validation, pagination and authorization consistent with existing webapp patterns.
+- [ ] Add dashboard trace/diagnostics presentation in the existing Monitoring & Maintenance workspace; implement loading, empty, stale and error states.
+- [ ] Add tests that follow one correlation ID from ingress through final disposition and tests that scan output for configured secret values.
+- [ ] Document reason codes and operator recovery guidance.
+
+**Likely starting files:** `diagnostics.py`, `headless_runtime.py`, `webapp.py`, `web/index.html`, `web/assets/js/app.js`, `web/assets/js/dashboard-live.js`, `tests/test_diagnostics.py`, `tests/test_webapp.py`, `tests/test_web_ui_contracts.py`.
+
+**Step 4 exit gate:** A test event is traceable end-to-end; redaction, retention, pagination and storage-failure behaviour are tested; dashboard does not expose secrets or block runtime processing.
+
+### Step 5 — Establish browser regression and accessibility coverage
+
+- [ ] Inspect existing tooling and supported Arch Linux environment; choose the smallest maintainable browser automation stack compatible with the repository.
+- [ ] Document required packages and setup separately from production dependencies; do not make Node.js a deployment requirement unless the selected tool genuinely requires it for development.
+- [ ] Create an isolated browser-test app configuration with synthetic data and mocked Streamer.bot/inference boundaries.
+- [ ] Add smoke tests for app boot, authentication/setup state and navigation before automating every workspace.
+- [ ] Add critical workflow tests in risk order: emergency stop/permissions, configuration save/import, setup, Streamer.bot settings, memory deletion, backup/restore confirmation and model-management presentation.
+- [ ] Add API error, timeout, dropped-connection, slow-response and duplicate-submit tests.
+- [ ] Add keyboard navigation, focus visibility/order, dialog focus, accessible labels and status announcement checks.
+- [ ] Add viewport coverage for the supported desktop/tablet/mobile breakpoints.
+- [ ] Capture sanitized screenshots/logs and commit-independent test reports containing tested commit and browser/runtime versions.
+- [ ] Add one documented local command to run the suite; integrate it into local verification without any hosted CI.
+
+**Likely starting files:** `web/index.html`, `web/assets/js/`, `tests/test_web_ui_contracts.py`, `tests/test_webapp.py`, `docs/DEVELOPMENT_TESTING_AND_VERIFICATION.md`, `requirements-dev.txt` and a dedicated browser-test directory/tool config chosen after inspection.
+
+**Step 5 exit gate:** Critical browser workflows run locally from a documented command; accessibility automated/manual results and known exceptions are recorded.
+
+### Step 6 — Instrument inference and validate performance metrics
+
+- [ ] Inspect the actual llama.cpp server version/metrics endpoints and the application's inference request/streaming path; list only metrics that can be measured reliably.
+- [ ] Define metric names, units, source, aggregation window, availability and reset behaviour.
+- [ ] Instrument request queue wait, request duration, first-token latency, prompt/generation timings and token counts only where the relevant data is available.
+- [ ] Distinguish measured from derived metrics and return unavailable rather than fabricated values.
+- [ ] Separate metrics by model/runtime session so model changes and restarts do not mix samples.
+- [ ] Add bounded local sample storage and aggregate calculations; avoid storing prompt or generated text.
+- [ ] Add API validation and dashboard panels with source/unit/time-window labels.
+- [ ] Build a repeatable local benchmark procedure recording hardware, model/quantization, context, parallel slots and runtime configuration.
+- [ ] Test failed requests, incomplete streams, model reload, runtime restart, missing metrics and small sample sizes.
+
+**Likely starting files:** `llama_runtime.py`, `llama_cpp_backend.py` (confirm exact path), `headless_runtime.py`, `model_manager.py`, `diagnostics.py`, `webapp.py`, corresponding inference/runtime/webapp tests and monitoring UI assets.
+
+**Step 6 exit gate:** Every displayed metric has a validated source and unit; session boundaries and missing-data behaviour are tested; benchmark instructions are reproducible locally.
+
+### Step 7 — Harden viewer memory lifecycle and controls
+
+- [ ] Map current viewer records, facts, summaries, conversations, indexes and caches to their storage paths and deletion APIs.
+- [ ] Verify current Twitch stable-ID scoping and ensure display-name changes never merge identities.
+- [ ] Define provenance fields and distinguish directly stated facts from generated summaries/derived topics.
+- [ ] Define eligible source categories and exclude sensitive/private categories from memory contribution.
+- [ ] Set independent bounds/retention for raw history, facts, summaries and derived indexes.
+- [ ] Implement inspection and correction before expanding automatic extraction.
+- [ ] Implement deletion propagation through every active store/cache/index and test that deleted data cannot reappear from derived summaries.
+- [ ] Clarify backup semantics: deletion from active data does not silently imply removal from older backup archives.
+- [ ] Add cross-viewer isolation tests for API output and inference context.
+- [ ] Keep memory owner-controlled and preserve the existing disabled-by-default behaviour.
+
+**Likely starting files:** `viewer_memory.py` (confirm exact path), `viewer_conversation_memory.py`, `channel_conversation_memory.py`, `headless_chat_identity.py`, `headless_chat_history.py`, `headless_runtime.py`, `tests/test_viewer_memory.py`, `tests/test_viewer_conversation_memory.py`, `tests/test_viewer_memory_context.py`, `tests/test_headless_chat_identity.py`.
+
+**Step 7 exit gate:** Identity isolation, provenance, correction, retention and deletion propagation pass tests; owner controls remain authoritative.
+
+### Step 8 — Add personality profiles and moderation dry-run
+
+- [ ] Design a validated profile schema that can only override explicitly permitted prompt/style/event-policy fields.
+- [ ] Keep permissions, credentials, emergency stop, action allowlists and trusted-action rules outside profile configuration.
+- [ ] Implement explicit operator profile switching and effective-configuration preview before considering automatic switching.
+- [ ] Add persistence/restart recovery and tests for invalid profile, interrupted save and deleted active profile.
+- [ ] Inventory moderation event semantics from supported Streamer.bot payloads; map actor, target and moderator fields.
+- [ ] Add event-specific moderation response policy with conservative defaults.
+- [ ] Add dry-run at the outbound boundary so no chat message or action can escape while previewing.
+- [ ] Ensure model output cannot select arbitrary moderation actions; keep guarded actions allowlisted and owner-configured.
+- [ ] Add tests for target mismatch/missing target, unknown event, disabled policy, emergency stop and dry-run zero-side-effects.
+- [ ] Perform controlled test-channel acceptance before enabling any new live behaviour.
+
+**Likely starting files:** `config_profiles.py`, `character_profile.py`, `personality.py`, `event_policy.py`, `headless_event_policy.py`, action permission/validation modules and their existing tests.
+
+**Step 8 exit gate:** Profile safety boundaries and dry-run zero-side-effects are proven by tests; live moderation-related behaviour remains disabled until controlled acceptance.
+
+### Step 9 — Upgrade, backup and privacy lifecycle
+
+- [ ] Inventory persisted schemas and migration entry points; define compatibility checks before destructive operations.
+- [ ] Add backup manifest/version metadata and integrity verification using safe archive/path handling.
+- [ ] Test corrupt, truncated, incomplete and incompatible backups using disposable directories.
+- [ ] Define restore replacement scope and pre-restore recovery behaviour; preserve model/data volumes during normal upgrades.
+- [ ] Exercise interrupted upgrade, failed health check and migration rollback on a non-production instance.
+- [ ] Build a data inventory from actual runtime writes, APIs and storage locations; include backups and derived data.
+- [ ] Add safe per-category retention settings only where enforcement is reliable.
+- [ ] Add bounded export and deletion workflows with explicit result reporting and derived-data handling.
+- [ ] Verify the privacy inventory against implementation and explain local, Streamer.bot and inference-server data boundaries.
+- [ ] Record a non-production restore and rollback drill with exact versions and outcomes.
+
+**Likely starting files:** `backup_manager.py`, `migration_manager.py`, `config_transfer.py`, `restore.sh`, `backup.sh`, viewer-memory storage modules, `webapp.py` and related backup/migration/webapp tests.
+
+**Step 9 exit gate:** Backup integrity, restore and rollback failure paths are tested; non-production drill is recorded; data inventory matches actual storage and transfer behaviour.
+
+### Step 10 — Decide conditional multi-operator access
+
+- [ ] Ask whether more than one person needs dashboard access and what tasks each person must perform.
+- [ ] If no real need is confirmed, mark this priority deferred with the decision and date.
+- [ ] If needed, write the threat model, deployment assumptions, account bootstrap/recovery plan and role/permission matrix before coding.
+- [ ] Map every protected API route and enforce authorization server-side.
+- [ ] Add audit attribution without logging credentials or sensitive payloads.
+- [ ] Test direct API privilege escalation, session expiry/revocation and role boundaries.
+
+**Step 10 exit gate:** Written decision recorded. No account system is built solely because it appears on the roadmap.
+
+### Step 11 — Release hardening and V1.3 acceptance
+
+- [ ] Review every priority and mark complete/deferred/blocked only with evidence.
+- [ ] Run focused tests for changed modules, then the complete local automated test suite.
+- [ ] Run syntax/compile/Compose checks available in the supported environment and retain the full report.
+- [ ] Run the full browser regression and accessibility checks; record browser/OS/runtime and tested commit.
+- [ ] Complete controlled Streamer.bot and llama.cpp live acceptance on test instances.
+- [ ] Complete non-production backup restore and upgrade/rollback drills.
+- [ ] Review secrets, permissions, network exposure, privacy, bounded storage and migration compatibility.
+- [ ] Update README, development/testing docs, operator guides, changelog and version metadata as appropriate for the release candidate.
+- [ ] Record known issues, deferred scope and operator upgrade actions.
+- [ ] Obtain explicit release approval before promoting the candidate to `main`; no GitHub Actions.
+
+**Step 11 exit gate:** All release completion gates in Section 18 are met or explicitly deferred with accepted rationale; exact release-candidate commit and verification evidence are recorded.
+
+### Development handoff rule
+
+At the end of each implementation session, update three things before moving to the next task:
+
+1. The relevant work-package checkboxes/status and any changed acceptance criteria.
+2. The implementation and verification log with commit SHA, commands, results and limitations.
+3. The next concrete development step, including prerequisites and the exact tests to run.
+
+Never mark a phase complete based only on code review, a planned test, or a test that was not actually run.
+
+## 20. Implementation and verification log
 
 Append dated entries here as work is delivered. Each entry must identify scope, commit(s), tests/commands and results, environment, and any remaining limitations. Do not record planned work as completed.
 
