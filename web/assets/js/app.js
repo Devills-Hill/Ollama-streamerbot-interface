@@ -3067,13 +3067,17 @@ $("hardware-apply-now").onclick=async()=>{
 // The former copy-host-command control was removed when inference apply became
 // an in-dashboard, confirmed operation. Do not bind a handler to that retired ID.
 
+let profileTemplatesRefreshInFlight=false;
 async function refreshProfileTemplates(){
+ if(profileTemplatesRefreshInFlight||profileOperationBusy||profileRefreshBusy)return false;
+ profileTemplatesRefreshInFlight=true;
  try{
   const result=await api("/api/v1/profiles/templates");if(!result||!Array.isArray(result.templates)||result.templates.some(item=>!item||typeof item.name!=="string"||typeof item.description!=="string"))throw new Error("The profile-template response has an invalid shape.");
   const select=$("profile-template"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.templates.length?"Choose a starting profile":"No built-in templates are currently available";fragment.appendChild(empty);
   result.templates.forEach(item=>{const option=document.createElement("option");option.value=item.name;option.textContent=item.name+" — "+item.description;fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.templates.some(item=>item.name===previous))select.value=previous;renderProfilesEmptyState(Math.max(0,$("profile-select").options.length-1));renderProfileEditorState();
- }catch(error){announceStatus("profiles-status","Could not refresh profile templates: "+error.message+" The previous template list remains displayed.");renderProfileEditorState()}
+ }catch(error){announceStatus("profiles-status","Could not refresh profile templates: "+error.message+" The previous template list remains displayed.");renderProfileEditorState();return false}
+ finally{profileTemplatesRefreshInFlight=false}
 }
 $("profile-create-template").onclick=async()=>{
  const name=$("profile-template").value;if(!name){announceStatus("profiles-status","Choose a built-in template first.");return}
