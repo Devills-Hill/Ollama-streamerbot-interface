@@ -3,33 +3,29 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
-import streamerbot_ai
-from streamerbot_ai import Settings, validate_local_llama_url
+from runtime_settings import Settings, validate_local_llama_url
 
 
 class SettingsStorageTests(unittest.TestCase):
     def test_non_object_settings_json_falls_back_without_crashing(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"
-            with patch.object(streamerbot_ai, "CONFIG_FILE", path):
-                for invalid in ("[]", "null", '"settings"', "42"):
-                    path.write_text(invalid, encoding="utf-8")
-                    self.assertEqual(Settings.load(), Settings())
+            for invalid in ("[]", "null", '"settings"', "42"):
+                path.write_text(invalid, encoding="utf-8")
+                self.assertEqual(Settings.load(config_file=path), Settings())
 
     def test_wrong_typed_values_are_reset_individually(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"
-            path.write_text(json.dumps({"temperature": "hot", "top_k": True,
-                                       "proactive_enabled": "yes", "model": 7}), encoding="utf-8")
-            with patch.object(streamerbot_ai, "CONFIG_FILE", path):
-                settings = Settings.load()
-            self.assertEqual(settings.temperature, Settings().temperature)
-            self.assertEqual(settings.top_k, Settings().top_k)
-            self.assertEqual(settings.proactive_enabled, Settings().proactive_enabled)
-            self.assertEqual(settings.model, Settings().model)
-
+            path.write_text(json.dumps({
+                "temperature": "hot", "top_k": True,
+                "proactive_enabled": "yes", "model": 7,
+            }), encoding="utf-8")
+            settings = Settings.load(config_file=path)
+            defaults = Settings()
+            for field in ("temperature", "top_k", "proactive_enabled", "model"):
+                self.assertEqual(getattr(settings, field), getattr(defaults, field))
 
     def test_out_of_range_numeric_settings_fall_back_to_safe_defaults(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -40,8 +36,7 @@ class SettingsStorageTests(unittest.TestCase):
                 "request_timeout": -1, "context_messages": 100000,
                 "max_pending_replies": 1000000,
             }), encoding="utf-8")
-            with patch.object(streamerbot_ai, "CONFIG_FILE", path):
-                settings = Settings.load()
+            settings = Settings.load(config_file=path)
             defaults = Settings()
             for field in ("temperature", "top_p", "top_k", "repeat_penalty",
                           "num_ctx", "num_predict", "request_timeout",
@@ -52,10 +47,11 @@ class SettingsStorageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             app_dir = Path(directory) / "config"
             target = app_dir / "settings.json"
-            with patch.object(streamerbot_ai, "APP_DIR", app_dir), patch.object(streamerbot_ai, "CONFIG_FILE", target):
-                Settings(model="test-model").save()
-                self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["model"], "test-model")
-                self.assertEqual(list(app_dir.glob(".settings-*.tmp")), [])
+            Settings(model="test-model").save(config_file=target, app_dir=app_dir)
+            self.assertEqual(
+                json.loads(target.read_text(encoding="utf-8"))["model"], "test-model"
+            )
+            self.assertEqual(list(app_dir.glob(".settings-*.tmp")), [])
 
     def test_llama_endpoint_must_be_loopback_and_clean_v1_url(self):
         for url in ("http://127.0.0.1:8081/v1", "http://localhost/v1/", "http://[::1]:8081/v1"):
