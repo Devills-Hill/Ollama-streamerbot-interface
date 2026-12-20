@@ -47,6 +47,31 @@ class UsageAnalyticsTests(unittest.TestCase):
             self.assertEqual(result["suppressed_outputs"], 3)
 
 
+    def test_corrupt_daily_rows_are_sanitized_before_update_and_aggregation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "usage-analytics.json"
+            from datetime import date, timedelta
+            import json
+            today = date.today().isoformat()
+            yesterday = (date.today() - timedelta(days=1)).isoformat()
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "days": {
+                    today: None,
+                    yesterday: {
+                        "inference_requests": -4,
+                        "inference_successes": True,
+                        "chat_messages_received": "12",
+                    },
+                },
+            }), encoding="utf-8")
+            record_chat_received(root, 2)
+            totals = read_analytics(root, 7)["totals"]
+            self.assertEqual(totals["chat_messages_received"], 2)
+            self.assertEqual(totals["inference_requests"], 0)
+            self.assertEqual(totals["inference_successes"], 0)
+
     def test_existing_daily_rows_are_backfilled_with_new_outcome_counters(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
