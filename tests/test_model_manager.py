@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from model_manager import (
-    DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details,
+    DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, _api_get,
     list_gguf_files, search_gguf_models, validate_gguf_filename, _partial_download_path,
     validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,
     _promote_partial_without_overwrite, inspect_gguf_file, list_stale_partial_downloads, _sha256_file,
