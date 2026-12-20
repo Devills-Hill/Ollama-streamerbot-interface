@@ -176,8 +176,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if stat.S_ISLNK(old_backup.st_mode) or not stat.S_ISREG(old_backup.st_mode):
                 raise OSError("chat transcript backup is not a regular file")
             backup.unlink()
+        # Tighten the active transcript through a no-follow descriptor before
+        # rotating it. Avoid chmod through the backup pathname after rename.
+        descriptor = os.open(
+            self.chat_history_file, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+        )
+        try:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                raise OSError("chat transcript is not a regular file")
+            os.fchmod(descriptor, 0o600)
+        finally:
+            os.close(descriptor)
         os.replace(self.chat_history_file, backup)
-        os.chmod(backup, 0o600)
 
     def _load_recent_chat_context(self, limit: int = 200) -> list[dict[str, str]]:
         """Restore the latest transcript entries from the active and rotated segments."""
