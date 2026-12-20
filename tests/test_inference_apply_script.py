@@ -28,6 +28,12 @@ class InferenceApplyScriptTests(unittest.TestCase):
         self.assertIn('"$PREVIOUS_MODEL_FILE" "${RESTORE_GPU_UUIDS[@]}"', script)
         self.assertIn('Previous model is no longer available', script)
 
+    def test_systemd_timeout_exceeds_bridge_child_timeout(self):
+        installer = (Path(__file__).resolve().parents[1] / "install-inference-apply-service.sh").read_text(encoding="utf-8")
+        bridge = (Path(__file__).resolve().parents[1] / "host_inference_apply.py").read_text(encoding="utf-8")
+        self.assertIn("timeout=900", bridge)
+        self.assertIn("TimeoutStartSec=16min", installer)
+
     def test_cpu_apply_does_not_require_nvidia_smi(self):
         script = (Path(__file__).resolve().parents[1] / "docker-apply-inference.sh").read_text(encoding="utf-8")
         self.assertIn('if [[ "$HARDWARE_MODE" == "cuda" ]]; then', script)
