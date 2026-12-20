@@ -19,6 +19,16 @@ def _safe_nonnegative_int(value: Any) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
 
 
+def _memory_pressure_exceeded(current: Any, limit: Any) -> bool:
+    """Compare container memory pressure without lossy or overflowing float division."""
+    if (
+        isinstance(current, bool) or not isinstance(current, int) or current < 0
+        or isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0
+    ):
+        return False
+    return current * 10 > limit * 9
+
+
 def _safe_timestamp(value: Any, fallback: str) -> str:
     """Expose only bounded ISO-8601 timestamps, never arbitrary metadata text."""
     if not isinstance(value, str) or not value or len(value) > 64:
@@ -382,7 +392,7 @@ def build_diagnostics(
                   possible_cause="Verified backups or other application data may be consuming available filesystem space; inspect usage before removing anything.")
     memory_limit = resources.get("container_memory_limit_bytes")
     memory_current = resources.get("container_memory_current_bytes")
-    if isinstance(memory_limit, int) and memory_limit > 0 and isinstance(memory_current, int) and memory_current / memory_limit > 0.9:
+    if _memory_pressure_exceeded(memory_current, memory_limit):
         add_issue("Backend resources", "warning", "Container memory pressure",
                   "Backend container memory use is above 90% of its visible limit.",
                   "Review model/context settings and recent workload. Avoid increasing context or parallel inference until memory headroom is restored.",
