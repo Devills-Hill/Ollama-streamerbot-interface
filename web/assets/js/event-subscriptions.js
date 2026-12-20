@@ -114,7 +114,7 @@ function renderSubscriptions(){
   const controls=Array.from(root.querySelectorAll('input[data-control="subscription"]')).filter(function(input){return input.dataset.source===source});
   const snapshot=controls.map(function(input){return {input,checked:input.checked}});
   const changes=controls.filter(function(input){return input.checked!==enabled});
-  if(!changes.length){announceStatusNode(status,"All "+controls.length+" events from "+source+" are already "+(enabled?"listened to.":"not being listened to."));return}
+  if(!changes.length){announceStatusNode(status,"All "+controls.length+" events from "+source+" are already "+(enabled?"selected to listen":"selected not to listen")+" in this editor. If these selections are unsaved, use Save event settings to persist them; saved subscription changes take effect after the Streamer.bot runtime reconnects.");return}
   if(!await window.LocalCastUI.confirmAction("This will "+(enabled?"enable listening for ":"stop listening for ")+changes.length+" event(s) from "+source+". Existing React choices and reaction guidance will not be changed. Continue?"))return;
   if(request!==bulkSubscriptionRequest||snapshot.some(function(item){return !item.input.isConnected||item.input.checked!==item.checked})){announceStatusNode(status,"The event list changed while confirmation was open. No bulk subscription changes were applied; review the current selections and try again.");return}
   changes.forEach(function(input){input.checked=enabled;input.dispatchEvent(new Event("change",{bubbles:true}))});
