@@ -3545,12 +3545,13 @@ $("prompt-delete").onclick=async()=>{
  });
 };
 let setupRefreshBusy=false,setupMutationBusy=false,setupPreviewBusy=false;
-function renderSetupPreviewState(){["setup-inference-test","setup-event-preview"].forEach(id=>{const button=$(id);if(button)button.disabled=setupPreviewBusy})}
+function renderSetupPreviewState(){const busy=setupPreviewBusy||setupRefreshBusy||setupMutationBusy;["setup-inference-test","setup-event-preview"].forEach(id=>{const button=$(id);if(button)button.disabled=busy})}
 function renderSetupOperationState(){
  const busy=setupRefreshBusy||setupMutationBusy||setupPreviewBusy;
  const panel=$("setup-wizard");
  panel?.setAttribute("aria-busy",String(busy));
  $("setup-refresh").disabled=busy;
+ renderSetupPreviewState();
  $("setup-complete").disabled=busy||!setupOverview||!setupOverview.required_ready||setupOverview.completed;
  $("setup-reopen").disabled=busy||!setupOverview||!setupOverview.completed;
  const emptyRetry=$("setup-empty-retry");if(emptyRetry)emptyRetry.disabled=busy;
