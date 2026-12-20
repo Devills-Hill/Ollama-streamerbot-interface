@@ -265,6 +265,10 @@ def list_named_characters(data_dir: Path) -> list[dict]:
 def save_named_character(data_dir: Path, payload: object, character_id: str | None = None) -> dict:
     profile = validate_character_profile(payload)
     store = _read_named_character_store(data_dir)
+    # Validate the complete inventory before any read-modify-write operation.
+    # Otherwise a corrupt unrelated entry can make the post-write inventory
+    # read fail after the requested mutation has already been committed.
+    list_named_characters(data_dir)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     if character_id is None:
         if len(store["characters"]) >= MAX_SAVED_CHARACTERS:
@@ -292,6 +296,8 @@ def read_named_character(data_dir: Path, character_id: str) -> dict:
 
 def delete_named_character(data_dir: Path, character_id: str) -> list[dict]:
     store = _read_named_character_store(data_dir)
+    # Reject an invalid inventory before removing anything from the store.
+    list_named_characters(data_dir)
     remaining = [entry for entry in store["characters"] if not (isinstance(entry, dict) and entry.get("id") == character_id)]
     if len(remaining) == len(store["characters"]):
         raise ValueError("Saved character was not found.")
@@ -315,13 +321,11 @@ def import_named_character(data_dir: Path, document: object) -> dict:
         raise ValueError("This character file format or version is not supported.")
     profile = validate_character_profile(document["profile"])
     store = _read_named_character_store(data_dir)
+    # Import duplicate detection must use a complete, validated inventory;
+    # malformed entries must not be silently skipped before a later write.
+    list_named_characters(data_dir)
     for item in store["characters"]:
-        if not isinstance(item, dict):
-            continue
-        try:
-            existing_profile = validate_character_profile(item.get("profile"))
-        except (ValueError, TypeError):
-            continue
+        existing_profile = validate_character_profile(item["profile"])
         if existing_profile == profile:
             raise ValueError(
                 f"An identical character profile is already saved as '{existing_profile['name']}'. Nothing was imported."
