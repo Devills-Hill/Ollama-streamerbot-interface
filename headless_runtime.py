@@ -1340,8 +1340,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return False
 
         def offline_capture_allowed(current_settings: dict[str, Any]) -> bool:
-            # Offline capture is still an effect of an enabled feature. Keep the
-            # same session, event and proactive permission boundaries as live output.
+            # Offline capture is still an outbound effect. Preserve the shared
+            # chat-output master permission as well as each originating feature gate.
+            if current_settings.get("chat_output_enabled", True) is not True:
+                return False
             with self._lock:
                 if (generation != self.session_generation or not self.connected.is_set()
                         or connection is not self.connection
