@@ -66,6 +66,8 @@ def build_setup_overview(
     obs: dict | None = None, emergency_stop: bool = False,
 ) -> dict:
     data_dir = Path(data_dir)
+    settings = settings if isinstance(settings, dict) else {}
+    runtime = runtime if isinstance(runtime, dict) else {}
     state = read_setup_state(data_dir)
     try:
         existing = any((data_dir / name).exists() for name in (
