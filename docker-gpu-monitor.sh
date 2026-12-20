@@ -10,7 +10,7 @@ mkdir -p /host-runtime
 
 while true; do
   if command -v nvidia-smi >/dev/null 2>&1; then
-    if nvidia-smi --query-gpu=uuid,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit --format=csv,noheader,nounits 2>/dev/null |
+    if timeout --signal=TERM --kill-after=2s 5s nvidia-smi --query-gpu=uuid,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit --format=csv,noheader,nounits 2>/dev/null |
       python3 -c 'import csv,datetime,json,math,os,sys,tempfile
 rows=[]
 def number(value):
