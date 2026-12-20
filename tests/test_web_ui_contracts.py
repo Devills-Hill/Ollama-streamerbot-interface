@@ -361,9 +361,9 @@ class WebUIContractTests(unittest.TestCase):
 
 
     def test_hardware_dashboard_reads_nested_detection_snapshot(self):
-        start = self.html.index('async function refreshHardware(){')
-        end = self.html.index('$("hardware-refresh").onclick=refreshHardware;', start)
-        script = self.html[start:end]
+        start = self.app_js.index('async function refreshHardware({allowPending=false}={}){')
+        end = self.app_js.index('$("hardware-refresh").onclick=refreshHardware;', start)
+        script = self.app_js[start:end]
         self.assertIn('const h=result.hardware;', script)
         self.assertIn('h.cpu.model', script)
         self.assertIn('h.memory.total_bytes', script)
@@ -411,7 +411,7 @@ class WebUIContractTests(unittest.TestCase):
 
     def test_settings_search_keeps_focus_on_the_selected_destination(self):
         start = self.settings_search_js.index("const openResult=item=>{")
-        end = self.settings_search_js.index("unique.forEach", start)
+        end = self.settings_search_js.index("items.forEach((item,index)=>{", start)
         open_result = self.settings_search_js[start:end]
         self.assertIn('target.scrollIntoView({behavior:"smooth",block:"center"})', open_result)
         self.assertIn('item.control.focus({preventScroll:true})', open_result)
