@@ -1598,3 +1598,10 @@ The automated suite is complete only when every application subsystem has a docu
 - Operator reported that opening Companion immediately displayed the navigation guard despite making no edits. The shared pending-operation inventory treated numerous read-only background refreshes, telemetry/status polls and non-mutating previews as blockers to switching workspaces. This made normal navigation depend on unrelated background requests finishing.
 - Narrowed the navigation blocker to actual in-flight saves/mutations, import/restore workflows and system-changing operations. Read-only refreshes and previews can now finish in the background while the operator changes workspace; unsaved editor-draft detection remains in place. Refreshed the frontend asset cache to `20261220-363`.
 - The complete `web/assets/js/app.js` file passed JavaScript parsing after the source change. This does not substitute for browser verification of navigation or mutation guards. No tests, builds, deployments or GitHub Actions were run.
+
+
+### December 20, 2026 — partial-download listing HTTP 500
+
+- Operator supplied the backend traceback for `GET /api/v1/models/partials`: the route called `shutil.disk_usage(MODEL_DIR)`, but `webapp.py` had not imported `shutil`. The models volume itself was accessible and had approximately 240 GB free, so this was a missing module import rather than a storage failure.
+- Added the missing standard-library import and a WSGI-backed regression test that exercises the partial-download endpoint and verifies its disk-capacity response. The fix is limited to the requested repository and the `develop` branch.
+- Regression test and source validation are recorded separately from operator deployment/runtime verification. No GitHub Actions, builds, deployments or live-container operations are used by this change.
