@@ -222,7 +222,9 @@ def read_profile(data_dir: Path, profile_id: str) -> dict:
 def list_profiles(data_dir: Path) -> list[dict]:
     directory, marker = _paths(data_dir)
     try:
-        active = json.loads(marker.read_text(encoding="utf-8")).get("profile_id")
+        # Never follow a marker symlink outside the application data directory.
+        active = (None if marker.is_symlink()
+                  else json.loads(marker.read_text(encoding="utf-8")).get("profile_id"))
     except (OSError, ValueError, AttributeError):
         active = None
     results = []
@@ -307,7 +309,9 @@ def delete_profile(data_dir: Path, profile_id: str, confirmation: str) -> None:
     read_profile(data_dir, identifier)
     (directory / f"{identifier}.json").unlink()
     try:
-        active = json.loads(marker.read_text(encoding="utf-8")).get("profile_id")
+        # A symlinked marker is invalid state; deletion must not inspect its target.
+        active = (None if marker.is_symlink()
+                  else json.loads(marker.read_text(encoding="utf-8")).get("profile_id"))
     except (OSError, ValueError, AttributeError):
         active = None
     if active == identifier:
