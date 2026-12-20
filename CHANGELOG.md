@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Expanded generated per-event reaction cooldown help to explain the delay in seconds, its exact source/event scope, that zero adds no event-specific delay, and that 86400 seconds is 24 hours. It also clarifies that global stream safeguards and Safety → Permissions still apply. The cooldown input retains its persistent help association; no defaults or enforcement changed. Updated the event-subscriptions.js cache key to `20261220-1`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Improved the direct GGUF URL editor's contextual help. The URL input now references the same persistent help as its action button, and the guidance distinguishes a direct file URL from a repository/folder page, recommends trusted sources and licence/provenance review, clarifies persistent model-volume storage and states that downloading does not select or load a model. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
