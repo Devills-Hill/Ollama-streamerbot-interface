@@ -2502,6 +2502,17 @@ function renderConfigurationOverview(){
    list(block,group.keys.map(keyName),"No settings in this group.");applicationBox.append(block);
   });
  }else applicationBox.append(el("p","configuration-overview-muted","Setting consumption timing is unavailable. Refresh the overview to try again."));
+ const terminologyBox=el("div","configuration-overview-subsection");
+ terminologyBox.append(el("strong","","Configuration state terminology"),el("p","configuration-overview-muted","These labels describe different stages of a setting; one does not automatically prove another."));
+ [
+  ["Saved","The value has been persisted by the application. It may still be waiting for its documented consumption boundary or an explicit apply/restart."],
+  ["Draft / pending","An editor contains changes that have not yet been saved. Other workspaces and the running service continue to use their existing state."],
+  ["Applied","An apply operation has submitted the desired configuration to its target. Confirm the target service status or read-back before assuming it is active."],
+  ["Running","The value or configuration currently held by the active service. It can differ from the latest saved value when a reload, reconnect or restart is pending."],
+  ["Inherited","A blank per-model override uses the corresponding global inference setting; it does not mean the setting is disabled or zero."],
+  ["Reconcile","Refresh or compare reported state with the desired configuration. Reconciliation alone does not save settings, apply hardware or restart a service."]
+ ].forEach(([term,description])=>{const row=el("div","configuration-overview-application-group");row.append(el("strong","",term),el("p","configuration-overview-muted",description));terminologyBox.append(row)});
+ changes.append(terminologyBox);
  changes.append(applicationBox);grid.append(changes);
  const workspaces=card("WORKSPACES","Where to make changes","This overview is intentionally read-only. Edit settings, hardware, profiles and transfers in their own workspaces.","system-complete-supported-settings-inventory"),links=el("div","configuration-overview-workspace-links");
  [["All settings","system-complete-supported-settings-inventory"],["Hardware & inference","system-hardware-and-inference-settings"],["Profiles","system-configuration-profiles"],["Import & export","system-configuration-import-and-export"]].forEach(([label,target])=>{const button=el("button","configuration-overview-link",label);button.type="button";button.onclick=()=>activateWorkspacePanel(target);links.append(button)});workspaces.append(links);grid.append(workspaces);root.append(grid);container.replaceChildren(root);
