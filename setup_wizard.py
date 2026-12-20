@@ -34,13 +34,15 @@ def read_setup_state(data_dir: Path) -> dict:
     descriptor = -1
     try:
         directory_fd = _open_state_directory(data_dir)
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         descriptor = os.open("setup-state.json", flags, dir_fd=directory_fd)
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 65536:
             return {"completed": False}
-        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
-            descriptor = -1
-            value = json.load(handle)
+        raw = os.read(descriptor, 65537)
+        if len(raw) > 65536:
+            return {"completed": False}
+        value = json.loads(raw.decode("utf-8"))
         if (
             isinstance(value, dict)
             and type(value.get("schema_version")) is int
