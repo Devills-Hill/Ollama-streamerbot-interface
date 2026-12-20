@@ -113,7 +113,7 @@ class LlamaCppEvaluationHarnessTests(unittest.TestCase):
             "standard",
         )
 
-    @patch("streamerbot_ai.requests.post")
+    @patch("tools.evaluate_llama_cpp_models.requests.post")
     def test_successful_case_uses_openai_response_and_manual_review_fields(self, post):
         response = Mock()
         response.json.return_value = {
@@ -131,7 +131,7 @@ class LlamaCppEvaluationHarnessTests(unittest.TestCase):
         self.assertIn("identity_consistency_1_to_5", result["human_review"])
         self.assertEqual(post.call_args.args[0], "http://127.0.0.1:8081/v1/chat/completions")
 
-    @patch("streamerbot_ai.requests.post")
+    @patch("tools.evaluate_llama_cpp_models.requests.post")
     def test_model_failure_is_reported_without_crashing_the_suite(self, post):
         post.side_effect = requests.Timeout("local model timed out")
         result = run_case(
