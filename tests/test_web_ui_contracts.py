@@ -104,11 +104,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("never a detached banner", self.html)
 
     def test_dashboard_header_fills_lan_warning_space_and_hides_search_results_until_needed(self):
-        self.assertIn("justify-content:stretch;gap:16px", self.css)
-        self.assertIn(".lan-access-warning{flex:1 1 0;min-width:0;max-width:none", self.css)
-        self.assertIn(".header-search{position:relative;flex:0 1 440px", self.css)
-        self.assertIn("top:calc(100% + 8px);right:0;z-index:120;width:100%", self.css)
-        self.assertIn("#settings-search-results[hidden]{display:none!important}", self.css)
+        self.assertIn("body:has(#dashboard:not(.hidden)) .topbar-tools{display:flex;align-items:center;justify-content:stretch;gap:16px", self.html)
+        self.assertIn("body:has(#dashboard:not(.hidden)) .lan-access-warning{flex:1 1 0;min-width:0;max-width:none", self.html)
+        self.assertIn("body:has(#dashboard:not(.hidden)) .header-search{position:relative;flex:0 1 440px", self.html)
+        self.assertIn("top:calc(100% + 6px);left:0;right:0;z-index:200;width:100%", self.search_css)
+        self.assertIn("#settings-search-results[hidden]{display:none!important}", self.search_css)
 
     def test_global_settings_search_indexes_accessible_controls_and_supports_keyboard_navigation(self):
         self.assertIn('control.closest("label")', self.settings_search_js)
@@ -123,29 +123,22 @@ class WebUIContractTests(unittest.TestCase):
     def test_global_search_indexes_workspace_context_and_supports_result_keyboard_navigation(self):
         self.assertIn('querySelectorAll("[data-workspace-panel]")', self.settings_search_js)
         self.assertIn('querySelectorAll("input,select,textarea,button,[role=button]")', self.settings_search_js)
-        self.assertIn('matchesAll(searchable)', self.settings_search_js)
-        self.assertIn('target:control', self.settings_search_js)
-        self.assertIn('tokens.every(token=>haystack.includes(token))', self.settings_search_js)
+        self.assertIn('const terms=normalise(query).split(/\\s+/).filter(Boolean)', self.settings_search_js)
+        self.assertIn('const score=value=>{', self.settings_search_js)
         self.assertIn('control.labels||[]', self.settings_search_js)
         self.assertIn('getAttribute("aria-labelledby")', self.settings_search_js)
-        self.assertIn('getAttribute("aria-labelledby")||"").split(/\\s+/)', self.settings_search_js)
-        self.assertIn('addEventListener("focus",refreshSettingsSearch)', self.settings_search_js)
-        self.assertIn("const visiblePanelText=node=>{", self.settings_search_js)
-        self.assertIn("return Array.from(node.childNodes).map(child=>visiblePanelText(child,root)).join(\" \")", self.settings_search_js)
-        self.assertIn("visiblePanelText(panel)", self.settings_search_js)
-        self.assertIn("while(ancestor&&ancestor!==panel)", self.settings_search_js)
-        self.assertIn('ancestor.hidden||ancestor.classList.contains("hidden")', self.settings_search_js)
+        self.assertIn('while(ancestor){', self.settings_search_js)
+        self.assertIn('ancestor.hidden&&!advancedHidden', self.settings_search_js)
         self.assertIn('ancestor.getAttribute("aria-hidden")==="true"', self.settings_search_js)
         self.assertIn('labels.push(...labelledBy', self.settings_search_js)
-        self.assertIn('panel.textContent', self.settings_search_js)
+        self.assertIn('never index live field values', self.settings_search_js)
         self.assertIn('role="option"', self.settings_search_js)
         self.assertIn('event.key==="ArrowUp"', self.settings_search_js)
-        self.assertIn('showMatch(item)', self.settings_search_js)
+        self.assertIn('item.control.focus({preventScroll:true})', self.settings_search_js)
         self.assertIn('aria-controls="settings-search-results"', self.html)
         self.assertIn('role="listbox"', self.html)
-        self.assertIn(r'replace(/\s+/g," ")', self.settings_search_js)
-        self.assertIn(r'split(/\s+/)', self.settings_search_js)
-        self.assertIn('z-index:120', self.css)
+        self.assertIn('z-index:200', self.search_css)
+
     def test_global_search_uses_workspace_navigation_and_ranked_labelled_results(self):
         self.assertIn('normalize("NFKC")', self.settings_search_js)
         self.assertIn('querySelectorAll("[data-workspace-panel]")', self.settings_search_js)
@@ -334,7 +327,12 @@ class WebUIContractTests(unittest.TestCase):
 
     def test_notice_feedback_never_renders_as_a_floating_bar(self):
         self.assertIn("Status feedback is inline; never reserve a floating/sticky notice bar.", self.html)
-        notice_styles = self.html[self.html.index("/* Status feedback is inline;"):self.html.index("</style>")]
+        notice_rules = re.search(
+            r"/\\* Status feedback is inline;[^*]+\\*/\\s*(#notice\\{[^}]+\\})\\s*(#notice:not\\(:empty\\)\\{[^}]+\\})",
+            self.html,
+        )
+        self.assertIsNotNone(notice_rules)
+        notice_styles = " ".join(notice_rules.groups())
         self.assertIn("#notice{position:static", notice_styles)
         self.assertIn("display:none;min-height:0", notice_styles)
         self.assertIn("#notice:not(:empty){display:block", notice_styles)
