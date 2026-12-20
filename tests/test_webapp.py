@@ -1871,7 +1871,7 @@ class WebBackupCentreTests(unittest.TestCase):
                  patch.object(webapp, "append_audit_event"):
                 update = urllib.request.Request(
                     base + "/api/v1/settings/bulk",
-                    data=json.dumps({"changes": payload}).encode(),
+                    data=json.dumps({"changes": payload, "reset_keys": []}).encode(),
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
