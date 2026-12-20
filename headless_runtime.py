@@ -1333,8 +1333,35 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if output_kind == "proactive":
                     with self._lock:
                         current_event_context = list(self.stream_event_context[-12:])
+                        delivery_now = time.monotonic()
+                        self.proactive_times = [
+                            stamp for stamp in self.proactive_times
+                            if delivery_now - stamp < 3600
+                        ]
+                        delivery_quiet = (
+                            delivery_now - self.last_chat_activity
+                            if self.last_chat_activity else 0
+                        )
+                        delivery_limits_eligible = self.proactive_eligible(
+                            current_settings.get("proactive_enabled") is True,
+                            self.connected.is_set(), self.stream_live.is_set(),
+                            delivery_quiet,
+                            self._bounded_int_setting(
+                                current_settings, "proactive_quiet_period_seconds", 300, 60, 86400
+                            ),
+                            self.event_queue.empty() and self.reply_queue.empty(),
+                            self._generation_active, list(self.proactive_times),
+                            delivery_now,
+                            self._bounded_int_setting(
+                                current_settings, "proactive_cooldown_seconds", 900, 60, 86400
+                            ),
+                            self._bounded_int_setting(
+                                current_settings, "proactive_max_per_hour", 2, 0, 12
+                            ),
+                        )
                     if (current_settings.get("proactive_enabled") is not True
                             or current_settings.get("stream_memory_enabled") is not True
+                            or not delivery_limits_eligible
                             or any(
                                 not separator or not self._event_reaction_is_enabled(
                                     current_settings, source, event_name
@@ -1344,7 +1371,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 )
                             )):
                         self._record_usage(record_suppressed_output, len(chunks) - index)
-                        self._log("Proactive output suppressed because its current permissions or retained event context are no longer enabled.")
+                        self._log("Proactive output suppressed because its current permissions, delivery limits or retained event context are no longer enabled.")
                         return False
                 elif output_kind == "event" and not self._event_reaction_is_enabled(
                     current_settings, event_source, event_type
