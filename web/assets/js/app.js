@@ -4763,11 +4763,13 @@ function isValidBackupScheduleTimestamp(value){
  if(!match)return false;
  const [,yearText,monthText,dayText,hourText,minuteText,secondText]=match;
  const year=Number(yearText),month=Number(monthText),day=Number(dayText),hour=Number(hourText),minute=Number(minuteText),second=Number(secondText);
- if(month<1||month>12||day<1||day>new Date(Date.UTC(year,month,0)).getUTCDate()||hour>23||minute>59||second>59)return false;
+ const leapYear=year%4===0&&(year%100!==0||year%400===0),monthDays=[31,leapYear?29:28,31,30,31,30,31,31,30,31,30,31];
+ if(month<1||month>12||day<1||day>monthDays[month-1]||hour>23||minute>59||second>59)return false;
  return Number.isFinite(Date.parse(value));
 }
 function isValidBackupScheduleResponse(schedule){
  return Boolean(schedule&&typeof schedule==="object"&&!Array.isArray(schedule)
+  &&Object.keys(schedule).sort().join(",")==="enabled,interval_hours,last_filename,last_run_at,retention_count"
   &&typeof schedule.enabled==="boolean"
   &&Number.isInteger(schedule.interval_hours)&&[6,12,24,48,168].includes(schedule.interval_hours)
   &&Number.isInteger(schedule.retention_count)&&[3,7,14,30,60].includes(schedule.retention_count)
@@ -4827,7 +4829,7 @@ $("backup-schedule-save").onclick=async()=>{
    saveRequestSubmitted=true;
    const result=await scheduleSavePromise;
   const schedule=result&&result.schedule;
-  if(result?.saved!==true||!schedule||schedule.enabled!==payload.enabled||schedule.interval_hours!==payload.interval_hours||schedule.retention_count!==payload.retention_count)throw new Error("The server did not confirm the requested schedule values. Reload to reconcile before retrying.");
+  if(result?.saved!==true||!isValidBackupScheduleResponse(schedule)||schedule.enabled!==payload.enabled||schedule.interval_hours!==payload.interval_hours||schedule.retention_count!==payload.retention_count)throw new Error("The server did not confirm a complete, valid backup schedule with the requested values. Reload to reconcile before retrying.");
   backupScheduleBaseline={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
   if(submitted!==JSON.stringify(readBackupScheduleEditor())){renderBackupScheduleState("Schedule saved. Newer edits made during the save remain unsaved.");return}
   renderBackupScheduleState(schedule.enabled?"Saved · first automatic backup in "+schedule.interval_hours+" hours":"Saved · automatic backups disabled");
