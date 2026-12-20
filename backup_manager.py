@@ -333,34 +333,34 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     backup_stream.seek(0)
                     with tarfile.open(fileobj=backup_stream, mode="r:gz") as archive:
                         for record in manifest["files"]:
-                        relative = PurePosixPath(record["path"])
-                        # Dashboard authentication and the current emergency-stop
-                        # state are local security controls, not restorable snapshot data.
-                        if record["path"] in {"web-ui-token", "emergency-stop.json", "allowed-networks.json", "runtime.log"}:
-                            continue
-                        target = stage.joinpath(*relative.parts)
-                        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                        source = archive.extractfile(record["path"])
-                        if source is None:
-                            raise ValueError("A backup file could not be read.")
-                        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-                        if hasattr(os, "O_NOFOLLOW"):
-                            flags |= os.O_NOFOLLOW
-                        fd = os.open(target, flags, 0o600)
-                        try:
-                            with os.fdopen(fd, "wb") as output:
-                                while True:
-                                    chunk = source.read(1024 * 1024)
-                                    if not chunk:
-                                        break
-                                    output.write(chunk)
-                                output.flush()
-                                os.fsync(output.fileno())
-                        except Exception:
-                            target.unlink(missing_ok=True)
-                            raise
-                        os.chmod(target, 0o600)
-                        restored_file_count += 1
+                            relative = PurePosixPath(record["path"])
+                            # Dashboard authentication and the current emergency-stop
+                            # state are local security controls, not restorable snapshot data.
+                            if record["path"] in {"web-ui-token", "emergency-stop.json", "allowed-networks.json", "runtime.log"}:
+                                continue
+                            target = stage.joinpath(*relative.parts)
+                            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                            source = archive.extractfile(record["path"])
+                            if source is None:
+                                raise ValueError("A backup file could not be read.")
+                            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                            if hasattr(os, "O_NOFOLLOW"):
+                                flags |= os.O_NOFOLLOW
+                            fd = os.open(target, flags, 0o600)
+                            try:
+                                with os.fdopen(fd, "wb") as output:
+                                    while True:
+                                        chunk = source.read(1024 * 1024)
+                                        if not chunk:
+                                            break
+                                        output.write(chunk)
+                                    output.flush()
+                                    os.fsync(output.fileno())
+                            except Exception:
+                                target.unlink(missing_ok=True)
+                                raise
+                            os.chmod(target, 0o600)
+                            restored_file_count += 1
 
                 # Refuse to manipulate any pre-existing symlink in the data tree.
                 for current, dirs, names in os.walk(data_dir, followlinks=False):
