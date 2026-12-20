@@ -123,7 +123,9 @@ def read_host_gpu_telemetry(
         return {**unavailable, "error": "GPU telemetry monitor has not published data yet."}
     except (OSError, ValueError, TypeError):
         return {**unavailable, "error": "GPU telemetry data is unavailable or invalid."}
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+    if (not isinstance(payload, dict)
+            or type(payload.get("schema_version")) is not int
+            or payload.get("schema_version") != 1):
         return {**unavailable, "error": "GPU telemetry schema is unsupported."}
     captured_at = payload.get("captured_at")
     try:
