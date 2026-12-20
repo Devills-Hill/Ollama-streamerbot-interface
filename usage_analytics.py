@@ -103,14 +103,14 @@ def _resource_sample_changes(data_dir: Path) -> dict:
         pass
     try:
         current_raw = Path("/sys/fs/cgroup/memory.current").read_text(encoding="ascii")
-        if current_raw.endswith("\\n"):
+        if current_raw.endswith("\n"):
             current_raw = current_raw[:-1]
         if len(current_raw) <= 20 and re.fullmatch(r"[0-9]+", current_raw):
             current = int(current_raw)
             if current <= 18446744073709551615:
                 changes["container_memory_current_bytes_max"] = current
                 limit_raw = Path("/sys/fs/cgroup/memory.max").read_text(encoding="ascii")
-                if limit_raw.endswith("\\n"):
+                if limit_raw.endswith("\n"):
                     limit_raw = limit_raw[:-1]
                 if limit_raw == "max":
                     pass
