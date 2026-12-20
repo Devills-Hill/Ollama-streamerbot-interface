@@ -184,7 +184,10 @@ def _read_profile_at(directory_fd: int, identifier: str) -> dict:
             os.close(descriptor)
     if (not isinstance(profile, dict) or type(profile.get("schema_version")) is not int
             or profile.get("schema_version") != SCHEMA_VERSION
-            or profile.get("id") != identifier or not isinstance(profile.get("settings"), dict)
+            or profile.get("id") != identifier
+            or not _is_utc_timestamp(profile.get("created_at"))
+            or not _is_utc_timestamp(profile.get("updated_at"))
+            or not isinstance(profile.get("settings"), dict)
             or set(profile["settings"]) - PROFILE_FIELDS
             or not isinstance(profile.get("hardware", {}), dict)
             or set(profile.get("hardware", {})) - {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}
@@ -206,6 +209,16 @@ def _clean_name(name: object) -> str:
     if not value or len(value) > 48 or any(ord(char) < 32 for char in value):
         raise ValueError("Profile name must contain 1–48 printable characters.")
     return value
+
+
+def _is_utc_timestamp(value: object) -> bool:
+    if not isinstance(value, str) or not value.strip():
+        return False
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None and parsed.utcoffset() == timezone.utc.utcoffset(parsed)
 
 
 def _profile_id(value: object) -> str:
