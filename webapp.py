@@ -284,7 +284,7 @@ SETTING_BOUNDS = {
     "trait_eccentricity": (0, 100), "humour_level": (0, 100),
 }
 
-SETTING_RESTART_KEYS = {"model", "stream_url", "stream_events_json", "bot_login"}
+SETTING_RESTART_KEYS = {"model", "stream_url", "stream_events_json"}
 
 _SETTING_NEXT_INFERENCE = {
     "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "consent_prompts_enabled",
@@ -294,7 +294,7 @@ _SETTING_NEXT_INFERENCE = {
     "response_length", "humour_level",
 }
 _SETTING_NEXT_EVENT = {
-    "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
+    "bot_login", "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
     "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds",
     "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics",
 }
@@ -331,10 +331,12 @@ def setting_apply_info(key: str) -> dict:
     """Describe when a persisted setting is consumed; never trigger a restart."""
     if key in {"obs_websocket_host", "obs_websocket_port"}:
         return {"mode": "next_obs_reconciliation", "description": "OBS connection settings are read during stream-state reconciliation after a Streamer.bot connection or reconnection. Saving them does not trigger an immediate query; if the runtime is already connected, the new endpoint is used at its next connection/reconnection."}
-    if key in {"bot_login", "stream_url", "stream_events_json"}:
+    if key == "bot_login":
+        return {"mode": "next_event", "description": "Takes effect when the next matching Streamer.bot event or queue operation is processed."}
+    if key in {"stream_url", "stream_events_json"}:
         return {
             "mode": "runtime_restart",
-            "description": "Reconnect/restart the chatbot runtime to apply the bot identity, WebSocket URL or subscription changes.",
+            "description": "Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes.",
         }
     if key == "model":
         return {
@@ -754,7 +756,7 @@ def configuration_overview() -> dict:
             runtime_snapshot = {}
     runtime_running = runtime_snapshot.get("running") is True
     runtime_start_settings = runtime_snapshot.get("runtime_start_settings")
-    runtime_restart_keys = ("bot_login", "stream_url", "stream_events_json")
+    runtime_restart_keys = ("stream_url", "stream_events_json")
     streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
     try:
         streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
@@ -767,7 +769,7 @@ def configuration_overview() -> dict:
         if configured_stream_url and configured_stream_url != default_stream_url
         else f"ws://{streamerbot_host}:{streamerbot_port}/"
     )
-    runtime_start_keys = ("bot_login", "stream_url", "stream_events_json")
+    runtime_start_keys = ("stream_url", "stream_events_json")
     runtime_start_settings_available = (
         isinstance(runtime_start_settings, dict)
         and all(
@@ -780,7 +782,7 @@ def configuration_overview() -> dict:
     )
     runtime_restart_pending_settings = (
         sorted(
-            key for key in ("bot_login", "stream_events_json")
+            key for key in ("stream_events_json",)
             if settings.get(key) != runtime_start_settings.get(key)
         ) + (["stream_url"] if effective_stream_url != runtime_start_settings.get("stream_url") else [])
         if runtime_running and runtime_start_settings_available else []
