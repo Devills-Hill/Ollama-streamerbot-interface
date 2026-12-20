@@ -532,6 +532,17 @@ class ModelManagerTests(unittest.TestCase):
         self.assertEqual(get.call_count, 2)
         sleep.assert_called_once_with(0.0)
 
+    @patch("model_manager.time.sleep")
+    @patch("model_manager.requests.get")
+    def test_hugging_face_api_closes_retry_response_if_retry_header_access_fails(self, get, sleep):
+        limited = Mock(status_code=429)
+        limited.headers.get.side_effect = RuntimeError("malformed response headers")
+        get.return_value = limited
+        with self.assertRaisesRegex(RuntimeError, "malformed response headers"):
+            _api_get("https://huggingface.co/api/models")
+        limited.close.assert_called_once()
+        sleep.assert_not_called()
+
     @patch("model_manager._json_get")
     def test_model_details_expose_license_and_access(self, get):
         get.return_value = {
