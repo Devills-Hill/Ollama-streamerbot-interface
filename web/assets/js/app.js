@@ -4120,7 +4120,9 @@ function validateProfileApplySummary(summary){
   ||Array.isArray(summary.restart_dependency_services)
   ||Object.keys(summary.restart_dependency_services).length!==summary.restart_required_keys.length
   ||summary.restart_required_keys.some(key=>typeof summary.restart_dependency_services[key]!=="string"||summary.restart_dependency_services[key]!== (key==="model"||summary.hardware_changed_keys.includes(key)?"llama.cpp inference service":"chatbot runtime"))
-  ||typeof summary.takes_effect!=="string"||!summary.takes_effect.trim())return false;
+  ||typeof summary.takes_effect!=="string")return false;
+ const expectedEffect=summary.restart_required_keys.length?"after llama.cpp/chatbot runtime restart":summary.model_reload_required?"after the selected model is reloaded":summary.model_parameters_changed?"on subsequent inference requests for affected models":"on subsequent runtime operations";
+ if(summary.takes_effect!==expectedEffect)return false;
  return summary.restart_required_keys.every(key=>Object.hasOwn(summary.restart_dependency_services,key));
 }
 $("profile-apply").onclick=async()=>{
