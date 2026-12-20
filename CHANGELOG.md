@@ -1,4 +1,7 @@
 ## 2026-12-20
+- Network allowlist saves now reconcile the textarea with the backend's canonical CIDR list after a confirmed save, preventing normalized prefixes, duplicates or ordering from appearing as unsaved edits. Any genuinely newer edits made during the request remain preserved. Dashboard app cache key advanced to `20261220-293`; CIDR normalization and in-flight-edit acceptance remain deferred.
+
+## 2026-12-20
 - Guarded Streamer.bot action execution now clears its exact typed confirmation when a request was submitted but its outcome is unconfirmed. This prevents the execute control from becoming immediately eligible for an accidental duplicate external action; the operator must inspect Streamer.bot state/history and deliberately re-enter the confirmation. Non-submitted failures still retain the input. Dashboard cache key advanced to `20261220-292`; response-loss acceptance remains deferred.
 
 ## 2026-12-20
