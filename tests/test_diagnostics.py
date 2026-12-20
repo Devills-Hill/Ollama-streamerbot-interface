@@ -301,5 +301,23 @@ class DiagnosticsTests(unittest.TestCase):
 
 
 
+    def test_diagnostics_rejects_negative_or_zero_cgroup_memory_counters(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def invalid_counter(path, encoding=None):
+                return "-1" if path.name == "memory.current" else "0"
+            with patch.object(Path, "read_text", invalid_counter):
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+            self.assertIsNone(result["resources"]["container_memory_current_bytes"])
+            self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
+
+
 if __name__ == "__main__":
     unittest.main()
