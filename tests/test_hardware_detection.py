@@ -161,6 +161,78 @@ class HardwareDetectionTests(unittest.TestCase):
             self.assertEqual(result["system"]["metrics"]["memory"]["status"], "unavailable")
             self.assertIsNone(result["system"]["memory_used_mb"])
 
+    def test_host_system_telemetry_buffers_brief_missing_samples_for_five_seconds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-telemetry.json"
+            inventory = []
+            captured = datetime.now(timezone.utc).isoformat()
+            payload = {
+                "schema_version": 1, "status": "live", "captured_at": captured, "gpus": [],
+                "system": {
+                    "cpu_utilization_pct": 42.5, "memory_utilization_pct": 61.0,
+                    "memory_used_mb": 8192, "memory_total_mb": 16384,
+                    "metrics": {
+                        "cpu": {"status": "live", "captured_at": captured},
+                        "memory": {"status": "live", "captured_at": captured},
+                    },
+                },
+            }
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            first = read_host_gpu_telemetry(path, inventory)
+            self.assertEqual(first["system"]["metrics"]["cpu"]["status"], "live")
+            self.assertEqual(first["system"]["metrics"]["memory"]["status"], "live")
+
+            payload["system"]["metrics"] = {
+                "cpu": {"status": "unavailable"},
+                "memory": {"status": "unavailable"},
+            }
+            payload["system"].pop("cpu_utilization_pct")
+            payload["system"].pop("memory_utilization_pct")
+            payload["system"].pop("memory_used_mb")
+            payload["system"].pop("memory_total_mb")
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            buffered = read_host_gpu_telemetry(path, inventory)
+            self.assertEqual(buffered["system"]["metrics"]["cpu"]["status"], "stale")
+            self.assertEqual(buffered["system"]["metrics"]["memory"]["status"], "stale")
+            self.assertEqual(buffered["system"]["cpu_utilization_pct"], 42.5)
+            self.assertEqual(buffered["system"]["memory_utilization_pct"], 61.0)
+            self.assertEqual(buffered["system"]["memory_used_mb"], 8192.0)
+            self.assertEqual(buffered["system"]["memory_total_mb"], 16384.0)
+            self.assertLessEqual(buffered["system"]["metrics"]["cpu"]["age_seconds"], 5.0)
+
+    def test_host_system_telemetry_does_not_buffer_samples_older_than_five_seconds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-telemetry.json"
+            old_sample = (datetime.now(timezone.utc) - timedelta(seconds=7)).isoformat()
+            payload = {
+                "schema_version": 1, "status": "live", "captured_at": old_sample, "gpus": [],
+                "system": {
+                    "cpu_utilization_pct": 42.5, "memory_utilization_pct": 61.0,
+                    "memory_used_mb": 8192, "memory_total_mb": 16384,
+                    "metrics": {
+                        "cpu": {"status": "live", "captured_at": old_sample},
+                        "memory": {"status": "live", "captured_at": old_sample},
+                    },
+                },
+            }
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            # Prime the cache with a valid sample, then mark the source unavailable.
+            primed = read_host_gpu_telemetry(path, [])
+            self.assertEqual(primed["system"]["cpu_utilization_pct"], 42.5)
+            payload["system"]["metrics"] = {
+                "cpu": {"status": "unavailable"},
+                "memory": {"status": "unavailable"},
+            }
+            payload["system"].pop("cpu_utilization_pct")
+            payload["system"].pop("memory_utilization_pct")
+            payload["system"].pop("memory_used_mb")
+            payload["system"].pop("memory_total_mb")
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            result = read_host_gpu_telemetry(path, [])
+            self.assertEqual(result["system"]["metrics"]["cpu"]["status"], "unavailable")
+            self.assertIsNone(result["system"]["cpu_utilization_pct"])
+            self.assertEqual(result["system"]["metrics"]["memory"]["status"], "unavailable")
+
     def test_detect_hardware_returns_safe_recommendations(self):
         result = detect_hardware()
         self.assertGreaterEqual(result["cpu"]["logical_cores"], 1)
