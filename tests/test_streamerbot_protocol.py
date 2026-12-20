@@ -3,7 +3,13 @@
 import json
 import unittest
 
-from streamerbot_protocol import StreamerBotProtocol
+from dataclasses import fields
+
+from streamerbot_protocol import (
+    NORMALIZED_EVENT_CONTRACT_VERSION,
+    NormalizedEvent,
+    StreamerBotProtocol,
+)
 
 
 class StreamerBotProtocolTests(unittest.TestCase):
@@ -237,6 +243,49 @@ class StreamerBotProtocolTests(unittest.TestCase):
             StreamerBotProtocol.validate_discovery_response(
                 "GetEvents", {"status": "ok", "events": events},
             )
+
+
+    def test_normalized_event_contract_is_explicitly_versioned(self):
+        self.assertEqual(NORMALIZED_EVENT_CONTRACT_VERSION, 1)
+        self.assertEqual(
+            [item.name for item in fields(NormalizedEvent)],
+            ["timestamp", "parsed_timestamp", "source", "event_type", "data", "raw"],
+        )
+
+    def test_normalized_event_contract_preserves_unknown_fields_and_partial_timestamps(self):
+        packet = {
+            "event": {"source": " Custom ", "type": " MysteryEvent "},
+            "data": None,
+            "timestamp": "not-a-timestamp",
+            "providerExtension": {"future": True},
+        }
+        normalized = StreamerBotProtocol.normalize_event(packet)
+        self.assertEqual(normalized.source, "Custom")
+        self.assertEqual(normalized.event_type, "MysteryEvent")
+        self.assertEqual(normalized.data, {})
+        self.assertEqual(normalized.timestamp, "not-a-timestamp")
+        self.assertIsNone(normalized.parsed_timestamp)
+        self.assertIs(normalized.raw, packet)
+        self.assertIn("providerExtension", normalized.raw)
+
+    def test_normalized_event_contract_rejects_malformed_envelopes(self):
+        invalid_packets = (
+            {"event": {"type": "Follow"}, "data": {}},
+            {"event": {"source": 1, "type": "Follow"}, "data": {}},
+            {"event": {"source": "Twitch", "type": "Follow"}, "data": []},
+            {"event": [], "data": {}},
+        )
+        for packet in invalid_packets:
+            with self.subTest(packet=packet), self.assertRaises((TypeError, ValueError)):
+                StreamerBotProtocol.normalize_event(packet)
+
+    def test_normalized_event_contract_accepts_legacy_metadata_without_inventing_source(self):
+        normalized = StreamerBotProtocol.normalize_event({
+            "event": "LegacyEvent",
+            "data": {},
+        })
+        self.assertEqual(normalized.source, "")
+        self.assertEqual(normalized.event_type, "LegacyEvent")
 
 
 if __name__ == "__main__":
