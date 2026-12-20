@@ -3021,7 +3021,7 @@ async function previewConfigImport(){
  const preview=await api("/api/v1/config/import",{feedback:false,method:"POST",body:JSON.stringify({action:"preview",package:packageData})});
  if($("config-transfer-json").value!==sourceText)throw new Error("The import JSON changed while its preview was being checked. Review the current draft and preview it again.");
  const summary=preview&&preview.summary;
- !isValidConfigImportSummary(summary,{requireRuntimeRestart:true})||preview.secret_fields_excluded!==true||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint)throw new Error("The import preview response is incomplete or invalid.");
+ if(!isValidConfigImportSummary(summary,{requireRuntimeRestart:true})||preview.secret_fields_excluded!==true||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint))throw new Error("The import preview response is incomplete or invalid.");
  $("config-transfer-summary").textContent=
   "Changed settings: "+(summary.changed_settings.join(", ")||"none")+
   "\\nChanged hardware: "+(summary.changed_hardware.join(", ")||"none")+
