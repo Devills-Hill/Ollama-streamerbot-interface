@@ -226,9 +226,21 @@ def read_profile(data_dir: Path, profile_id: str) -> dict:
     directory, _ = _paths(data_dir)
     identifier = _profile_id(profile_id)
     path = directory / f"{identifier}.json"
-    if path.is_symlink():
-        raise ValueError("Profile file must not be a symbolic link.")
-    profile = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as error:
+        raise ValueError("Profile file is unavailable or must not be a symbolic link.") from error
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Profile file must be a regular file.")
+        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            descriptor = -1
+            profile = json.load(handle)
+    except (OSError, ValueError, UnicodeError) as error:
+        raise ValueError("Profile file is unreadable or contains invalid JSON.") from error
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
     if (not isinstance(profile, dict) or profile.get("schema_version") != SCHEMA_VERSION
             or profile.get("id") != identifier or not isinstance(profile.get("settings"), dict)
             or set(profile["settings"]) - PROFILE_FIELDS
