@@ -102,19 +102,26 @@ def _resource_sample_changes(data_dir: Path) -> dict:
     except (AttributeError, OSError, TypeError, ValueError):
         pass
     try:
-        current_raw = Path("/sys/fs/cgroup/memory.current").read_text(encoding="ascii").strip()
-        current = int(current_raw)
-        if current >= 0:
-            changes["container_memory_current_bytes_max"] = current
-            limit_raw = Path("/sys/fs/cgroup/memory.max").read_text(encoding="ascii").strip()
-            if limit_raw != "max":
-                limit = int(limit_raw)
-                if limit > 0:
-                    percent_milli = int(round(current / limit * 100_000))
-                    changes["container_memory_percent_milli_total"] = percent_milli
-                    changes["container_memory_percent_reports"] = 1
-                    changes["container_memory_percent_milli_max"] = percent_milli
-    except (OSError, TypeError, ValueError):
+        current_raw = Path("/sys/fs/cgroup/memory.current").read_text(encoding="ascii")
+        if current_raw.endswith("\\n"):
+            current_raw = current_raw[:-1]
+        if len(current_raw) <= 20 and re.fullmatch(r"[0-9]+", current_raw):
+            current = int(current_raw)
+            if current <= 18446744073709551615:
+                changes["container_memory_current_bytes_max"] = current
+                limit_raw = Path("/sys/fs/cgroup/memory.max").read_text(encoding="ascii")
+                if limit_raw.endswith("\\n"):
+                    limit_raw = limit_raw[:-1]
+                if limit_raw == "max":
+                    pass
+                elif len(limit_raw) <= 20 and re.fullmatch(r"[0-9]+", limit_raw):
+                    limit = int(limit_raw)
+                    if 0 < limit <= 18446744073709551615:
+                        percent_milli = int(round(current / limit * 100_000))
+                        changes["container_memory_percent_milli_total"] = percent_milli
+                        changes["container_memory_percent_reports"] = 1
+                        changes["container_memory_percent_milli_max"] = percent_milli
+    except (OSError, TypeError, ValueError, OverflowError):
         pass
     if changes:
         changes["resource_samples"] = 1
