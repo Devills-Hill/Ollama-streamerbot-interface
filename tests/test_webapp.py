@@ -1728,7 +1728,7 @@ class WebBackupCentreTests(unittest.TestCase):
             root = Path(directory)
             from model_parameters import read_model_parameters, save_model_parameters
             save_model_parameters(root, "previous.gguf", {"temperature": 0.2})
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"), patch.dict("os.environ", {"MODEL_FILE": ""}):
                 imported = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "import", "profile": {
