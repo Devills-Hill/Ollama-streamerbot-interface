@@ -2049,6 +2049,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_live.set()
         inference_started = threading.Event()
         runtime._inference_lock.acquire()
+        lock_released = False
         try:
             with patch.object(
                 runtime, "_generate_event_reaction",
@@ -2067,10 +2068,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "identical reaction is already in progress" in line
                     for line in runtime.snapshot()["recent_logs"]
                 ))
+                # Release while the generator is still patched: the worker was
+                # deliberately blocked on the inference lock until this point.
+                runtime._inference_lock.release()
+                lock_released = True
+                self.assertTrue(inference_started.wait(timeout=2))
         finally:
-            runtime._inference_lock.release()
-
-        self.assertTrue(inference_started.wait(timeout=2))
+            if not lock_released:
+                runtime._inference_lock.release()
         deadline = time.monotonic() + 2
         while runtime.event_reaction_in_flight and time.monotonic() < deadline:
             time.sleep(0.01)
