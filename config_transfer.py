@@ -72,7 +72,8 @@ def export_configuration(settings: dict, hardware: dict, character_profile: dict
 def validate_configuration_import(payload: object, settings_validator, hardware_validator, character_validator, model_parameters_validator) -> dict:
     if not isinstance(payload, dict) or set(payload) - {"schema_version", "exported_at", "settings", "hardware", "character_profile", "model_parameters", "excluded"}:
         raise ValueError("Configuration package contains unsupported fields.")
-    if payload.get("schema_version") != SCHEMA_VERSION:
+    schema_version = payload.get("schema_version")
+    if type(schema_version) is not int or schema_version != SCHEMA_VERSION:
         raise ValueError("Configuration package version is unsupported.")
     settings = payload.get("settings")
     hardware = payload.get("hardware")
