@@ -4,6 +4,7 @@ window.LocalCastEventSubscriptions = (() => {
  let $ = id => document.getElementById(id);
  let announceStatus = () => {};
  let announceStatusNode = () => {};
+ let eventFilterAnnouncementTimer=null;
  function notifyEventSettingsChanged(){document.dispatchEvent(new Event("localcast-event-settings-changed"));}
  function setOwnValue(target,key,value){Object.defineProperty(target,key,{value,writable:true,enumerable:true,configurable:true})}
  function configure(dependencies) {
@@ -68,6 +69,7 @@ function renderCategoryVisibility(){
 }
 
 function renderSubscriptions(){
+ if(eventFilterAnnouncementTimer!==null){clearTimeout(eventFilterAnnouncementTimer);eventFilterAnnouncementTimer=null}
  const root=$("event-subscription-list");if(!root)return;
  const status=$("event-subscription-status");status.setAttribute("role","status");status.setAttribute("aria-live","polite");const fragment=document.createDocumentFragment();
  let saved={},responseSaved={},guidanceSaved={};
@@ -93,7 +95,6 @@ function renderSubscriptions(){
  categories.forEach(function(entry){const option=document.createElement("option");option.value=entry[0];option.textContent=entry[0];sourceSelect.appendChild(option)});sourceLabel.appendChild(sourceSelect);
  const enabledLabel=document.createElement("label");enabledLabel.className="event-catalog-enabled";const enabledOnly=document.createElement("input");enabledOnly.type="checkbox";enabledOnly.id="event-catalog-enabled-only";enabledOnly.setAttribute("aria-label","Show only events currently enabled under On");const enabledText=document.createElement("span");enabledText.textContent="Enabled only";enabledLabel.append(enabledOnly,enabledText);
  toolbar.append(searchLabel,sourceLabel,enabledLabel);fragment.appendChild(toolbar);
- let filterAnnouncementTimer=null;
  const applyFilters=function(announceImmediately=true){
   const query=searchInput.value.trim().toLowerCase(),sourceFilter=sourceSelect.value,onlyEnabled=enabledOnly.checked;
   let visibleSources=0,visibleEvents=0;
@@ -107,9 +108,9 @@ function renderSubscriptions(){
    card.hidden=!sourceMatches||sourceVisibleEvents===0;if(!card.hidden)visibleSources++;
   });
   const message=visibleEvents+" matching event(s) across "+visibleSources+" source(s). Search and filters affect only this view; they do not change saved subscriptions.";
-  if(filterAnnouncementTimer!==null){clearTimeout(filterAnnouncementTimer);filterAnnouncementTimer=null}
+  if(eventFilterAnnouncementTimer!==null){clearTimeout(eventFilterAnnouncementTimer);eventFilterAnnouncementTimer=null}
   if(announceImmediately)announceStatusNode(status,message);
-  else filterAnnouncementTimer=setTimeout(function(){filterAnnouncementTimer=null;announceStatusNode(status,message)},350);
+  else eventFilterAnnouncementTimer=setTimeout(function(){eventFilterAnnouncementTimer=null;announceStatusNode(status,message)},350);
  };
  searchInput.addEventListener("input",function(){applyFilters(false)});sourceSelect.addEventListener("change",function(){applyFilters()});enabledOnly.addEventListener("change",function(){applyFilters()});
  let bulkSubscriptionRequest=0;
