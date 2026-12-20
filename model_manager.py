@@ -641,6 +641,51 @@ def list_stale_partial_downloads(models_dir: str | Path, *,
     return sorted(results, key=lambda item: (item["modified_at"], item["path"]))
 
 
+def _open_model_parent(root: Path, parts: tuple[str, ...]) -> int:
+    """Open a relative parent directory chain without following symlinks."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    descriptor = os.open(root, flags)
+    try:
+        for part in parts:
+            child = os.open(part, flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        return descriptor
+    except Exception:
+        os.close(descriptor)
+        raise
+
+
+def _remove_pinned_gguf(root: Path, relative: PurePosixPath, *, stale_before: float | None = None) -> int:
+    """Validate and unlink a GGUF entry relative to its pinned parent directory."""
+    parent_fd = _open_model_parent(root, relative.parts[:-1])
+    file_fd = -1
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+        file_fd = os.open(relative.name, flags, dir_fd=parent_fd)
+        info = os.fstat(file_fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Model path is not a regular, non-symlink file.")
+        if info.st_size < 4:
+            raise ValueError("GGUF file is too small to be valid.")
+        if stale_before is not None and info.st_mtime > stale_before:
+            raise PermissionError("Partial download is not old enough for cleanup.")
+        if os.read(file_fd, 4) != b"GGUF":
+            raise ValueError("File does not have a valid GGUF signature.")
+        # Refuse to unlink if the directory entry changed while its descriptor
+        # was being inspected. The parent descriptor remains pinned throughout.
+        current = os.stat(relative.name, dir_fd=parent_fd, follow_symlinks=False)
+        if (not stat.S_ISREG(current.st_mode)
+                or (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino)):
+            raise ValueError("File changed during removal; no file was deleted.")
+        os.unlink(relative.name, dir_fd=parent_fd)
+        return info.st_size
+    finally:
+        if file_fd >= 0:
+            os.close(file_fd)
+        os.close(parent_fd)
+
+
 def remove_stale_partial_download(models_dir: str | Path, relative_path: str, *,
                                   confirmation: str,
                                   older_than_seconds: int = 7 * 24 * 60 * 60,
@@ -659,29 +704,11 @@ def remove_stale_partial_download(models_dir: str | Path, relative_path: str, *,
     normalized = relative.as_posix()
     if confirmation != f"DELETE PARTIAL {normalized}":
         raise PermissionError("Type the exact DELETE PARTIAL <path> confirmation.")
-    candidate = root / normalized
-    parent = root
-    for part in relative.parts[:-1]:
-        parent = parent / part
-        if parent.is_symlink():
-            raise ValueError("Symbolic-link partial directories cannot be traversed.")
-    if candidate.is_symlink():
-        raise ValueError("Symbolic-link partial files cannot be removed.")
-    resolved = candidate.resolve(strict=True)
-    if not resolved.is_relative_to(root) or not resolved.is_file():
-        raise ValueError("Partial path is not a regular file inside the model directory.")
-    info = resolved.stat()
-    current_time = time.time() if now is None else float(now)
     if (not isinstance(older_than_seconds, int) or isinstance(older_than_seconds, bool)
-            or older_than_seconds < 60 or info.st_mtime > current_time - older_than_seconds):
-        raise PermissionError("Partial download is not old enough for cleanup.")
-    if info.st_size < 4:
-        raise ValueError("Partial file is too small to be a retained GGUF download.")
-    with resolved.open("rb") as handle:
-        if handle.read(4) != b"GGUF":
-            raise ValueError("Partial file does not have a valid GGUF signature.")
-    size = info.st_size
-    resolved.unlink()
+            or older_than_seconds < 60):
+        raise ValueError("Partial-download retention period is invalid.")
+    current_time = time.time() if now is None else float(now)
+    size = _remove_pinned_gguf(root, relative, stale_before=current_time - older_than_seconds)
     return {"path": normalized, "size_bytes": size, "removed": True}
 
 
@@ -692,34 +719,18 @@ def remove_downloaded_model(models_dir: str | Path, relative_path: str, *,
     if root.is_symlink():
         raise ValueError("Model directory must not be a symbolic link.")
     root = root.resolve(strict=True)
-    if not isinstance(relative_path, str) or not relative_path or "\\" in relative_path:
+    if not isinstance(relative_path, str) or not relative_path or "\\\\" in relative_path:
         raise ValueError("Model path is invalid.")
     relative = PurePosixPath(relative_path)
-    if relative.is_absolute() or ".." in relative.parts or relative.suffix.casefold() != ".gguf":
+    if (relative.is_absolute() or not relative.parts or ".." in relative.parts
+            or relative.suffix.casefold() != ".gguf"):
         raise ValueError("Only a relative GGUF file path can be removed.")
     normalized = relative.as_posix()
-    parent = root
-    for part in relative.parts[:-1]:
-        parent = parent / part
-        if parent.is_symlink():
-            raise ValueError("Symbolic-link model directories cannot be removed through.")
     if active_model and (normalized == active_model or relative.name == active_model):
         raise PermissionError("The currently selected model is protected and cannot be removed.")
     if confirmation != f"DELETE MODEL {normalized}":
         raise PermissionError("Type the exact DELETE MODEL <path> confirmation.")
-    candidate = root / normalized
-    if candidate.is_symlink():
-        raise ValueError("Symbolic-link model files cannot be removed.")
-    resolved = candidate.resolve(strict=True)
-    if not resolved.is_relative_to(root) or not resolved.is_file():
-        raise ValueError("Model path is not a regular file inside the model directory.")
-    if resolved.stat().st_size < 4:
-        raise ValueError("Model file is invalid.")
-    with resolved.open("rb") as handle:
-        if handle.read(4) != b"GGUF":
-            raise ValueError("File does not have a valid GGUF signature.")
-    size = resolved.stat().st_size
-    resolved.unlink()
+    size = _remove_pinned_gguf(root, relative)
     return {"path": normalized, "size_bytes": size, "removed": True}
 
 
