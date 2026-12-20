@@ -18,8 +18,8 @@ case "$MODE" in
     cat <<'HELP'
 Usage: bash run-tests.sh [--all|--ui]
 
-  --all  Run the complete Python unittest suite and static syntax checks (default).
-  --ui   Run only the dashboard UI contract tests plus static syntax checks.
+  --all  Run the complete regression suite, coverage, and all available static/integration checks (default).
+  --ui   Run only dashboard UI contract tests plus static checks (without coverage).
 
 Every run creates a timestamped report directory under test-results/,
 plus a ZIP bundle and a latest-report.txt pointer. Reports include summary, environment, static-check, Python-test, and one
@@ -79,7 +79,8 @@ FAILURES="$REPORT_DIR/failures.txt"
   echo "  environment.txt     Safe runtime/version metadata"
   echo "  shell-checks.txt    Bash, JavaScript and Python static syntax-check output"
   echo "  python-tests.txt    Complete unittest output"
-  echo "  failures.txt        One complete file containing every failure/error excerpt"
+  echo "  coverage.txt       Branch coverage summary"
+  echo "  failures.txt"        One complete file containing every failure/error excerpt"
 } > "$SUMMARY"
 
 {
@@ -103,6 +104,8 @@ SHELL_STATUS=0
 STATIC_STATUS=0
 JS_STATUS=0
 COMPILE_STATUS=0
+COMPOSE_STATUS=2
+COVERAGE_STATUS=0
 {
   echo "Host-side Bash syntax checks"
   echo "============================"
@@ -145,6 +148,26 @@ COMPILE_STATUS=0
   fi
 
   echo
+  echo
+  echo "Docker Compose configuration check"
+  echo "=================================="
+  if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+    if docker compose config --quiet; then
+      echo "PASS  docker compose config --quiet"
+      COMPOSE_STATUS=0
+    else
+      status=$?
+      echo "FAIL  docker compose config --quiet (exit $status)"
+      printf 'Docker Compose configuration check failed (exit %s).\n' "$status" >> "$FAILURES"
+      STATIC_STATUS=1
+      COMPOSE_STATUS=1
+    fi
+  else
+    echo "SKIP  Docker Compose check (Docker Compose plugin unavailable)"
+    COMPOSE_STATUS=2
+  fi
+
+  echo
   echo "Python compile checks"
   echo "====================="
   if PYTHONPYCACHEPREFIX="$TEST_DATA_DIR/pycache" "$PYTHON" -m compileall -q -f ./*.py tests tools; then
@@ -160,14 +183,32 @@ COMPILE_STATUS=0
 
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONUNBUFFERED=1
+COVERAGE_LOG="$REPORT_DIR/coverage.txt"
+: > "$COVERAGE_LOG"
 if [[ "$MODE" == "--ui" ]]; then
   TEST_DESCRIPTION="Dashboard UI contract tests"
   "$PYTHON" -m unittest discover -s tests -p 'test_web_ui_contracts.py' -v > "$PYTHON_LOG" 2>&1
   PYTHON_STATUS=$?
 else
-  TEST_DESCRIPTION="Complete Python regression suite"
-  "$PYTHON" -m unittest discover -s tests -p 'test_*.py' -v > "$PYTHON_LOG" 2>&1
-  PYTHON_STATUS=$?
+  TEST_DESCRIPTION="Complete Python regression suite (with branch coverage)"
+  if "$PYTHON" -m coverage --version >/dev/null 2>&1; then
+    "$PYTHON" -m coverage run --branch --data-file="$TEST_DATA_DIR/.coverage" --source=. -m unittest discover -s tests -p 'test_*.py' -v > "$PYTHON_LOG" 2>&1
+    PYTHON_STATUS=$?
+    if [[ "$PYTHON_STATUS" -eq 0 ]]; then
+      if "$PYTHON" -m coverage report --data-file="$TEST_DATA_DIR/.coverage" --skip-empty --show-missing > "$COVERAGE_LOG" 2>&1; then
+        COVERAGE_STATUS=0
+      else
+        status=$?
+        COVERAGE_STATUS=1
+        printf 'Coverage report failed (exit %s).\n' "$status" >> "$FAILURES"
+      fi
+    fi
+  else
+    echo "ERROR: coverage is missing. Install development dependencies with: $PYTHON -m pip install -r requirements-dev.txt" > "$PYTHON_LOG"
+    echo "Coverage is required for --all; install requirements-dev.txt." > "$COVERAGE_LOG"
+    PYTHON_STATUS=127
+    COVERAGE_STATUS=1
+  fi
 fi
 
 # First-run test environments may emit the generated dashboard bearer token
@@ -221,7 +262,7 @@ PY
 fi
 
 
-if [[ "$SHELL_STATUS" -eq 0 && "$STATIC_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 ]]; then
+if [[ "$SHELL_STATUS" -eq 0 && "$STATIC_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 && "$COVERAGE_STATUS" -eq 0 ]]; then
   RESULT="PASS"
 else
   RESULT="FAIL"
@@ -233,10 +274,13 @@ fi
   echo "Shell syntax checks: $([[ "$SHELL_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "JavaScript syntax checks: $([[ "$JS_STATUS" -eq 0 ]] && echo PASS || ([[ "$JS_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
   echo "Python compile checks: $([[ "$COMPILE_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
+  echo "Docker Compose config: $([[ "$COMPOSE_STATUS" -eq 0 ]] && echo PASS || ([[ "$COMPOSE_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
+  echo "Coverage report: $([[ "$COVERAGE_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "$TEST_DESCRIPTION: $([[ "$PYTHON_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "Python exit code: $PYTHON_STATUS"
   echo "Static-check exit code: $STATIC_STATUS"
   echo "Shell-check exit code: $SHELL_STATUS"
+  echo "Coverage exit code: $COVERAGE_STATUS"
   echo "Finished (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo
   if [[ "$RESULT" == "PASS" ]]; then
