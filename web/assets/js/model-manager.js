@@ -39,7 +39,12 @@ window.LocalCastModelManager = (() => {
   if(requestId!==searchRequestId)return;
   if($("model-search").value.trim()!==query){announceStatus("model-search-status","The search text changed while repository results were loading. The previous results remain displayed; search again to use the current text.");return}
   if(!result||!Array.isArray(result.models))throw new Error("The model search returned an invalid result list. Your current inspection has been kept.");
-  const nextResults=result.models.filter(item=>item&&typeof item.id==="string"&&item.id.trim());
+  const seenRepositoryIds=new Set();
+  const nextResults=result.models.map((item,index)=>{
+   if(!item||typeof item!=="object"||Array.isArray(item)||typeof item.id!=="string"||!item.id.trim()||item.id!==item.id.trim())throw new Error("The model search returned a malformed repository entry at position "+(index+1)+". The previous results and inspection have been kept.");
+   if(seenRepositoryIds.has(item.id))throw new Error("The model search returned duplicate repository identity "+item.id+". The previous results and inspection have been kept.");
+   seenRepositoryIds.add(item.id);return item;
+  });
   const options=document.createDocumentFragment();
   nextResults.forEach((item,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=item.id;options.appendChild(option)});
   const prompt=document.createElement("option");prompt.value="";prompt.textContent="Inspect a repository first";
