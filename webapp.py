@@ -3419,7 +3419,7 @@ class Handler(BaseHTTPRequestHandler):
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                     if runtime and runtime.snapshot().get("running"):
-                        self.send_json(409, {"error": "Stop the the companion runtime before restoring application data."})
+                        self.send_json(409, {"error": "Stop the companion runtime before restoring application data."})
                         return
                     # Coordinate the multi-file restore with all dashboard
                     # configuration transactions (settings, profiles, hardware,
