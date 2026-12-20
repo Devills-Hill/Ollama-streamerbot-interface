@@ -42,14 +42,14 @@ finally:
 payload={"schema_version":1,"status":"unavailable","captured_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"gpus":[],"error":"GPU telemetry query failed"}
 fd,tmp=tempfile.mkstemp(prefix=".gpu-telemetry-",suffix=".tmp",dir="/host-runtime")
 with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f);f.write("\n")
-os.chmod(tmp,0o644);os.replace(tmp,"/host-runtime/gpu-telemetry.json")'
+os.chmod(tmp,0o644);os.replace(tmp,"/host-runtime/gpu-telemetry.json")' || true
     fi
   else
     python3 -c 'import datetime,json,os,tempfile
 payload={"schema_version":1,"status":"unavailable","captured_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"gpus":[],"error":"nvidia-smi unavailable"}
 fd,tmp=tempfile.mkstemp(prefix=".gpu-telemetry-",suffix=".tmp",dir="/host-runtime")
 with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f);f.write("\n")
-os.chmod(tmp,0o644);os.replace(tmp,"/host-runtime/gpu-telemetry.json")'
+os.chmod(tmp,0o644);os.replace(tmp,"/host-runtime/gpu-telemetry.json")' || true
   fi
   python3 - <<'PY' || true
 import datetime, json, os, tempfile, time
