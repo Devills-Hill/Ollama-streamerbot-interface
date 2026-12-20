@@ -38,7 +38,13 @@ HELP
     ;;
 esac
 
-PYTHON="${PYTHON:-python3}"
+if [[ -n "${PYTHON:-}" ]]; then
+  PYTHON="$PYTHON"
+elif [[ -x "$ROOT_DIR/.venv/bin/python" ]]; then
+  PYTHON="$ROOT_DIR/.venv/bin/python"
+else
+  PYTHON="python3"
+fi
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
   echo "ERROR: Python interpreter '$PYTHON' was not found." >&2
   exit 127
