@@ -452,8 +452,6 @@ class WebSettingsTests(unittest.TestCase):
             "stream_memory_max_topics": 10,
             "context_messages": 12,
             "event_reactions_enabled": True,
-            "event_reaction_cooldown_seconds": 300,
-            "event_reaction_max_per_hour": 3,
             "proactive_enabled": False,
             "proactive_quiet_period_seconds": 600,
             "proactive_cooldown_seconds": 1200,
@@ -466,8 +464,6 @@ class WebSettingsTests(unittest.TestCase):
         for payload in (
             {"stream_memory_max_topics": 0},
             {"context_messages": 201},
-            {"event_reaction_cooldown_seconds": 0},
-            {"event_reaction_max_per_hour": 61},
             {"proactive_quiet_period_seconds": 59},
             {"proactive_cooldown_seconds": 86401},
             {"proactive_max_per_hour": 13},
