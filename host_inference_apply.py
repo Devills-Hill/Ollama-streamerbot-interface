@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Narrow systemd socket-activated bridge for the llama-only apply helper."""
 import json
+import resource
 import subprocess
 import sys
 import tempfile
@@ -9,6 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 MAX_REQUEST = 1024
 MAX_OUTPUT = 12000
+MAX_CAPTURE_FILE = 1024 * 1024
+
+
+def _limit_child_output_file_size():
+    """Keep combined child stdout/stderr from exhausting the host temp volume."""
+    resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_CAPTURE_FILE, MAX_CAPTURE_FILE))
 
 
 def main():
@@ -25,7 +32,7 @@ def main():
             ["bash", str(ROOT / "docker-apply-inference.sh")],
             cwd=ROOT, stdin=subprocess.DEVNULL, stdout=output,
             stderr=subprocess.STDOUT, timeout=900, check=False,
-            env=None,
+            env=None, preexec_fn=_limit_child_output_file_size,
         )
         output.seek(0, 2)
         output_size = output.tell()
