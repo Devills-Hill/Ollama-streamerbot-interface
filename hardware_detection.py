@@ -54,6 +54,26 @@ def _read_int(path: Path) -> int | None:
         return None
 
 
+
+MAX_HOST_GPU_JSON_BYTES = 1_048_576
+
+
+def _read_host_gpu_json(path: Path) -> object:
+    """Read a bounded JSON file without following links or blocking on special files."""
+    flags = (
+        os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    )
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError("Host GPU data is not a regular file.")
+        raw = stream.read(MAX_HOST_GPU_JSON_BYTES + 1)
+    if len(raw) > MAX_HOST_GPU_JSON_BYTES:
+        raise ValueError("Host GPU data exceeds the supported size limit.")
+    return json.loads(raw.decode("utf-8"))
+
+
 def detect_host_gpus(inventory_path: Path | None = None) -> list[dict]:
     """Read host GPU inventory, falling back to fresh read-only GPU telemetry."""
     path = inventory_path or Path(os.environ.get("HOST_GPU_INVENTORY_FILE", "/host-runtime/gpu-inventory.json"))
@@ -80,12 +100,11 @@ def detect_host_gpus(inventory_path: Path | None = None) -> list[dict]:
         return result
 
     try:
-        if not path.is_symlink():
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            result = normalise(payload.get("gpus", []) if isinstance(payload, dict) else [])
-            if result:
-                return result
-    except (OSError, ValueError, TypeError):
+        payload = _read_host_gpu_json(path)
+        result = normalise(payload.get("gpus", []) if isinstance(payload, dict) else [])
+        if result:
+            return result
+    except (OSError, ValueError, TypeError, UnicodeError):
         pass
 
     # The GPU monitor already publishes UUID, name and VRAM every few seconds.
@@ -93,9 +112,7 @@ def detect_host_gpus(inventory_path: Path | None = None) -> list[dict]:
     # separate manual inventory-refresh command.
     telemetry_path = Path(os.environ.get("HOST_GPU_TELEMETRY_FILE", "/host-runtime/gpu-telemetry.json"))
     try:
-        if telemetry_path.is_symlink():
-            return []
-        telemetry = json.loads(telemetry_path.read_text(encoding="utf-8"))
+        telemetry = _read_host_gpu_json(telemetry_path)
         if (not isinstance(telemetry, dict)
                 or type(telemetry.get("schema_version")) is not int
                 or telemetry.get("schema_version") != SCHEMA_VERSION
