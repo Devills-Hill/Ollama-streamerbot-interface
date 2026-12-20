@@ -131,9 +131,11 @@ async function api(path,options={}){
     const mappedKeys=new Set(serviceEntries.map(([key])=>key));
     const missingServices=restartRequired?restartRequired.filter(key=>!mappedKeys.has(key)):[];
     const unexpectedServices=restartRequired?serviceEntries.map(([key])=>key).filter(key=>!restartRequired.includes(key)):[];
-    const inconsistentRestartMetadata=invalidServiceMap||invalidServiceEntries.length>0||invalidRestartRequirementType||invalidRestartRequired.length>0||duplicateRestartKeys||missingServices.length>0||unexpectedServices.length>0;
+    const applyInfoKeys=new Set(entries.map(([key])=>key));
+    const missingRestartApplyInfo=restartRequired?restartRequired.filter(key=>!applyInfoKeys.has(key)):[];
+    const inconsistentRestartMetadata=invalidServiceMap||invalidServiceEntries.length>0||invalidRestartRequirementType||invalidRestartRequired.length>0||duplicateRestartKeys||missingServices.length>0||unexpectedServices.length>0||missingRestartApplyInfo.length>0;
     const restartMessage=inconsistentRestartMetadata
-     ?" Restart metadata is incomplete or inconsistent. Required settings: "+((restartRequired&&restartRequired.join(", "))||"none")+". Known affected services: "+(restart.join("; ")||"none")+". Invalid service map: "+(invalidServiceMap?"yes":"no")+". Invalid restart requirement type: "+(invalidRestartRequirementType?"yes":"no")+". Missing service mappings: "+(missingServices.join(", ")||"none")+". Unexpected service mappings: "+(unexpectedServices.join(", ")||"none")+". Check the owning editor's guidance before taking action."
+     ?" Restart metadata is incomplete or inconsistent. Required settings: "+((restartRequired&&restartRequired.join(", "))||"none")+". Known affected services: "+(restart.join("; ")||"none")+". Invalid service map: "+(invalidServiceMap?"yes":"no")+". Invalid restart requirement type: "+(invalidRestartRequirementType?"yes":"no")+". Missing service mappings: "+(missingServices.join(", ")||"none")+". Unexpected service mappings: "+(unexpectedServices.join(", ")||"none")+". Missing apply metadata: "+(missingRestartApplyInfo.join(", ")||"none")+". Check the owning editor's guidance before taking action."
      :restartRequired===null
       ?" The response did not include an explicit restart requirement list; check the owning editor's guidance before assuming no service action is needed."
       :restartRequired.length
