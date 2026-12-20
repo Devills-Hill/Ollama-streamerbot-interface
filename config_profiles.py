@@ -5,7 +5,6 @@ import json
 import os
 import re
 import stat
-import tempfile
 import threading
 import uuid
 from functools import wraps
@@ -106,25 +105,6 @@ def template_hardware_settings(name: str, current_hardware: dict) -> dict:
         "backend_mode": "cpu",
         "gpu_layers": 0,
     }
-
-
-def _paths(data_dir: Path) -> tuple[Path, Path]:
-    root = Path(data_dir)
-    directory = root / "profiles"
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    try:
-        descriptor = os.open(directory, flags)
-    except OSError as exc:
-        raise ValueError("Profiles directory must be a real directory, not a symbolic link.") from exc
-    try:
-        if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
-            raise ValueError("Profiles directory must be a real directory.")
-        os.fchmod(descriptor, 0o700)
-    finally:
-        os.close(descriptor)
-    return directory, root / "active-profile.json"
-
 
 
 def _open_profiles_directory(data_dir: Path, *, root_fd: int | None = None) -> int:
@@ -264,24 +244,6 @@ def _read_profile_marker_at(directory_fd: int) -> str | None:
     finally:
         if descriptor >= 0:
             os.close(descriptor)
-
-
-def _atomic_json(path: Path, payload: dict) -> None:
-    fd, temporary = tempfile.mkstemp(prefix=".profile-", suffix=".tmp", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            os.fchmod(handle.fileno(), 0o600)
-            json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except Exception:
-        try:
-            os.unlink(temporary)
-        except OSError:
-            pass
-        raise
 
 
 def _validated_settings(settings: object, validator: Callable[[object], dict]) -> dict:
