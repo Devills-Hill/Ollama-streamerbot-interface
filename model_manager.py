@@ -88,12 +88,16 @@ def _api_get(url: str, *, params=None, timeout=15):
             continue
         if response.status_code not in {429, 500, 502, 503, 504} or attempt == 2:
             return response
-        retry_after = response.headers.get("Retry-After", "")
         try:
-            delay = min(3.0, max(0.0, float(retry_after)))
-        except (TypeError, ValueError):
-            delay = 0.5 * (attempt + 1)
-        response.close()
+            retry_after = response.headers.get("Retry-After", "")
+            try:
+                delay = min(3.0, max(0.0, float(retry_after)))
+            except (TypeError, ValueError):
+                delay = 0.5 * (attempt + 1)
+        finally:
+            # A transient response is never returned to the caller; release it
+            # even if inspecting a malformed response header itself fails.
+            response.close()
         time.sleep(delay)
     if last_error:
         raise last_error
