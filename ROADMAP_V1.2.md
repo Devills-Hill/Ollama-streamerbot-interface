@@ -1583,3 +1583,9 @@ The automated suite is complete only when every application subsystem has a docu
 
 - Operator browser console identified `Uncaught SyntaxError: missing } after property list` at `web/assets/js/app.js:833:113`. The analytics-history deletion request passed an options object to `api()` but failed to close that outer object after the nested `JSON.stringify()` payload. Added the missing closing brace; no request behaviour or API contract was changed.
 - Fix committed to `develop` in `51255a84e539a8997db39990bc704e54cea0891c`. Browser reload/console verification and frontend regression checks remain outstanding; do not treat the dashboard as accepted until the operator confirms the parse error is gone.
+
+
+### December 20, 2026 — dashboard configuration-import preview parse error
+
+- Operator reported the dashboard unable to execute `app.js:3024`. The configuration-import preview validator had a boolean validation expression followed directly by `throw` without its required `if (` prefix and closing condition parenthesis. Restored the conditional guard without changing the validation rules or import behaviour.
+- Full `web/assets/js/app.js` source passed JavaScript parsing with the JavaScript engine after the correction. Refreshed the frontend asset cache key to `20261220-362`. This is source-level syntax validation only; browser execution, import workflow behaviour and broader acceptance remain unverified. No tests, builds, deployments or GitHub Actions were run.
