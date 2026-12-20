@@ -607,7 +607,8 @@ $("update-backup").onclick=async()=>{
   const backupPromise=api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});
    requestSubmitted=true;
    const result=await backupPromise;
-  if(!result?.checkpoint||typeof result.checkpoint.filename!=="string"||!result.checkpoint.filename)throw new Error("The server did not confirm the verified checkpoint filename.");
+  const checkpoint=result?.checkpoint;
+  if(!checkpoint||typeof checkpoint.filename!=="string"||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(checkpoint.filename)||typeof checkpoint.created_at!=="string"||!Number.isFinite(Date.parse(checkpoint.created_at))||!/(?:Z|\+00:00)$/.test(checkpoint.created_at)||!Number.isSafeInteger(checkpoint.file_count)||checkpoint.file_count<0||!Number.isSafeInteger(checkpoint.size_bytes)||checkpoint.size_bytes<0||checkpoint.scope!=="application-data-only"||checkpoint.includes_models!==false)throw new Error("The server did not return complete, verified pre-update checkpoint inventory metadata.");
   announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);
   await refreshUpdateStatus();await refreshBackups();
  }catch(error){
