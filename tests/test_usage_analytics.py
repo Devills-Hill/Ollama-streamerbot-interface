@@ -119,6 +119,27 @@ class UsageAnalyticsTests(unittest.TestCase):
             self.assertEqual(totals["container_memory_percent_max"], 75.0)
             self.assertEqual(totals["container_memory_current_bytes_max"], 2000)
 
+    def test_resource_sampler_rejects_malformed_cgroup_counters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            malformed_limits = (" 8192", "8192 ", "+8192", "8192\\n\\n", "9" * 21, "18446744073709551616")
+            for malformed in malformed_limits:
+                with self.subTest(limit=repr(malformed)):
+                    def read_counter(path, encoding=None):
+                        return "4096\\n" if path.name == "memory.current" else malformed
+                    with patch("pathlib.Path.read_text", side_effect=read_counter):
+                        from usage_analytics import _resource_sample_changes
+                        changes = _resource_sample_changes(root)
+                    self.assertEqual(changes.get("container_memory_current_bytes_max"), 4096)
+                    self.assertNotIn("container_memory_percent_reports", changes)
+            def malformed_current(path, encoding=None):
+                return " 4096" if path.name == "memory.current" else "8192"
+            with patch("pathlib.Path.read_text", side_effect=malformed_current):
+                from usage_analytics import _resource_sample_changes
+                changes = _resource_sample_changes(root)
+            self.assertNotIn("container_memory_current_bytes_max", changes)
+            self.assertNotIn("container_memory_percent_reports", changes)
+
     def test_resource_utilisation_is_unavailable_when_container_limit_is_not_exposed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
