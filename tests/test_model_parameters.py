@@ -1,4 +1,5 @@
 """Tests for per-model inference override storage and context validation."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
