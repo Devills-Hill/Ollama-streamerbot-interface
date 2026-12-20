@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Fixed a stale discard-confirmation race in Prompt Laboratory draft loading. The editor contents, selected draft and load-generation are captured before the asynchronous confirmation dialog; if any change while the dialog is open, loading is cancelled and the newer edits remain intact. Existing post-fetch snapshot protection is preserved. Advanced the app.js cache key to `20261220-171`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Clarified the Hardware & Inference “Use recommended settings” action outcome. After loading hardware-aware values into the editor, the existing live status now announces that the values are unsaved and instructs the operator to save desired settings and separately apply them when required. Recommendation values, defaults and apply behaviour are unchanged. Advanced the app.js cache key to `20261220-170`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
