@@ -406,7 +406,7 @@ def setting_user_help_info(key: str) -> dict:
         "privacy": "Start with optional collection disabled and enable only the specific memory or analytics feature you intend to use; choose the shortest retention period that meets that purpose.",
         "safety": "Keep public output, proactive messages and external actions disabled until each capability has been configured and deliberately tested; retain Offline Test Mode during setup.",
         "events": "Subscribe only to event types you actually use, keep duplicate filtering enabled, and start with conservative queue and temporary-memory limits.",
-        "inference": "Begin with the model's supported defaults and moderate context/output limits; increase them only when the workload needs them and available memory allows.",
+        "inference": "For optional general-chat sampling experiments, try temperature 0.7, Top P 0.9, Top K 40 and repeat penalty 1.1, changing one control at a time; these are not runtime defaults or universal values. Keep context, output and timeout limits within the selected model and available hardware's supported range, and increase them only for a measured need.",
         "personality": "Start with the selected preset and moderate trait values; adjust one dimension at a time so changes remain understandable.",
         "proactive": "Start with proactive output disabled or a low hourly cap and generous cooldowns; relax limits only if the stream benefits from more interruptions.",
         "connections": "Use the known-good local/service endpoint and existing bot identity; change connection values only when the actual host or account changes.",
