@@ -83,6 +83,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    if(item.panel?.dataset.configAdvanced==="true"||item.control?.closest('[data-config-advanced="true"]'))document.dispatchEvent(new CustomEvent("localcast:reveal-advanced-settings"));
    close();
    window.requestAnimationFrame(()=>{
+    if(item.control){let disclosure=item.control.closest("details");while(disclosure){disclosure.open=true;disclosure=disclosure.parentElement?.closest("details")||null}}
     const target=item.control||item.panel;target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
     if(item.control&&typeof item.control.focus==="function")item.control.focus({preventScroll:true});
     else{const heading=item.panel.querySelector(":scope > h2")||item.panel;if(!heading.hasAttribute("tabindex"))heading.setAttribute("tabindex","-1");if(typeof heading.focus==="function")heading.focus({preventScroll:true})}
