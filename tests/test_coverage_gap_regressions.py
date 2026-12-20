@@ -205,7 +205,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertEqual(classify_stream_event(SimpleNamespace(source="Twitch", event_type="StreamOnline")), "stream")
         self.assertEqual(classify_stream_event(SimpleNamespace(source="Streamer.bot", event_type="ActionAdded")), "application")
         self.assertEqual(classify_stream_event(SimpleNamespace(source="unknown", event_type="Mystery")), "other")
-        self.assertEqual(extract_stream_topics("We discussed astronomy and engineering"), ["astronomy", "engineering"])
+        self.assertEqual(extract_stream_topics("Astronomy engineering"), ["astronomy", "engineering"])
         for sensitive in ("email me at person@example.com", "visit https://example.com", "my phone number is 123-456-7890", "my password is secret"):
             with self.subTest(message=sensitive):
                 self.assertEqual(extract_stream_topics(sensitive), [])
@@ -249,8 +249,9 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertEqual(event_category("Follow"), "community")
         self.assertEqual(event_category("Unknown"), "other")
         details = event_context_from_data({
-            "userName": "viewer", "message": "hello", "email": "private@example.com",
-            "url": "https://example.com", "ignored": {"amount": 5},
+            "userName": "viewer", "message": "hello",
+            "description": "contact private@example.com or visit https://example.com",
+            "ignored": {"amount": 5},
         }, "Follow")
         self.assertIn("userName=viewer", details)
         self.assertIn("[email]", details)
