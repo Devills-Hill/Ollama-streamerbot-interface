@@ -1924,6 +1924,35 @@ class Handler(BaseHTTPRequestHandler):
         supplied = self.headers.get("Authorization", "")
         return secrets.compare_digest(supplied, "Bearer " + TOKEN)
 
+    def read_json_body(self):
+        """Read one bounded, complete JSON body and reject ambiguous JSON values."""
+        raw_length = self.headers.get("Content-Length", "")
+        if not re.fullmatch(r"[0-9]{1,10}", raw_length):
+            raise ValueError("Request Content-Length is missing or invalid")
+        length = int(raw_length)
+        if length <= 0 or length > MAX_BODY:
+            raise ValueError("Request body is empty or too large")
+        body = self.rfile.read(length)
+        if len(body) != length:
+            raise ValueError("Request body ended before Content-Length bytes were received")
+
+        def reject_constant(value):
+            raise ValueError(f"Non-standard JSON numeric constant is not allowed: {value}")
+
+        def reject_duplicate_keys(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("Duplicate JSON object keys are not allowed")
+                result[key] = value
+            return result
+
+        return json.loads(
+            body,
+            parse_constant=reject_constant,
+            object_pairs_hook=reject_duplicate_keys,
+        )
+
     def mutation_origin_allowed(self) -> bool:
         """Reject browser cross-origin mutations while allowing non-browser clients."""
         fetch_site = self.headers.get("Sec-Fetch-Site", "").strip().casefold()
@@ -2437,10 +2466,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"stopped": True, "runtime": snapshot})
             return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > MAX_BODY:
-                raise ValueError("Request body is empty or too large")
-            payload = json.loads(self.rfile.read(length))
+            payload = self.read_json_body()
             if self.path == "/api/v1/obs/reconcile":
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
@@ -3921,10 +3947,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(415, {"error": "Content-Type must be application/json"})
             return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > MAX_BODY:
-                raise ValueError("Request body is empty or too large")
-            payload = json.loads(self.rfile.read(length))
+            payload = self.read_json_body()
             baseline_keys = {
                 "preferred_name", "interests", "community_jokes", "preferences",
                 "relationship_context", "shared_moments",
