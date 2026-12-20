@@ -3743,6 +3743,22 @@ async function confirmProfileEditorDiscard(action){
  }finally{setProfileOperationBusy(false)}
 }
 function setProfileOperationBusy(value){profileOperationBusy=Boolean(value);renderProfileEditorState()}
+function validateUpdatedProfileIdentity(profile,expectedId,expectedName,previousRevision){
+ const normalizedName=typeof expectedName==="string"?expectedName.trim().replace(/\s+/g," "):"";
+ const validUtc=value=>typeof value==="string"
+  &&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(value)
+  &&Number.isFinite(Date.parse(value));
+ return Boolean(profile&&typeof profile==="object"&&!Array.isArray(profile)
+  &&profile.id===expectedId&&/^[a-f0-9]{12}$/.test(expectedId)
+  &&typeof profile.name==="string"&&profile.name===normalizedName
+  &&profile.name.length>=1&&profile.name.length<=48
+  &&validUtc(profile.created_at)&&validUtc(profile.updated_at)
+  &&profile.updated_at!==previousRevision
+  &&profile.settings&&typeof profile.settings==="object"&&!Array.isArray(profile.settings)
+  &&profile.hardware&&typeof profile.hardware==="object"&&!Array.isArray(profile.hardware)
+  &&profile.character_profile&&typeof profile.character_profile==="object"&&!Array.isArray(profile.character_profile)
+  &&profile.model_parameters&&typeof profile.model_parameters==="object"&&!Array.isArray(profile.model_parameters));
+}
 function validateLoadedProfileIdentity(profile,expectedId){
  const expectedRevision=profileRevisions.get(expectedId);
  return Boolean(profile&&typeof profile==="object"&&!Array.isArray(profile)
@@ -3948,10 +3964,11 @@ $("profile-update").onclick=async()=>{
  let requestSubmitted=false,updateConfirmed=false,updateError="";
  try{
   const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected profile revision is unavailable. Refresh the profile list before updating.");
-  const updatePromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
+  const requestedName=$("profile-name").value;
+  const updatePromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:requestedName,expected_updated_at:expectedUpdatedAt})});
   requestSubmitted=true;
   const result=await updatePromise;
-  if(!result?.profile||result.profile.id!==id)throw new Error("The server did not confirm the selected profile update.");
+  if(!result||!validateUpdatedProfileIdentity(result.profile,id,requestedName,expectedUpdatedAt))throw new Error("The server did not confirm the selected profile update with its expected identity, new revision and complete saved data.");
   updateConfirmed=true;
  }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;updateError=error.message}
  finally{setProfileOperationBusy(false)}
