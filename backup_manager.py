@@ -68,75 +68,87 @@ def _source_files(data_dir: Path, backup_root: Path):
 
 
 def _validate_archive(path: Path) -> dict:
-    with tarfile.open(path, "r:gz") as archive:
-        members = archive.getmembers()
-        if len(members) > _MAX_FILES + 1:
-            raise ValueError("Backup contains too many files.")
-        names = [member.name for member in members]
-        if len(names) != len(set(names)) or names.count(_MANIFEST_NAME) != 1:
-            raise ValueError("Backup archive has duplicate entries or no unique manifest.")
-        by_name = {}
-        for member in members:
-            relative = PurePosixPath(member.name)
-            if (not member.isfile() or relative.is_absolute()
-                    or "\\" in member.name or ".." in relative.parts):
-                raise ValueError("Backup archive contains an unsafe entry.")
-            by_name[member.name] = member
-        manifest_member = by_name[_MANIFEST_NAME]
-        if manifest_member.size > _MAX_MANIFEST_BYTES:
-            raise ValueError("Backup manifest exceeds the safe inspection limit.")
-        manifest_stream = archive.extractfile(manifest_member)
-        if manifest_stream is None:
-            raise ValueError("Backup manifest is unreadable.")
-        manifest_bytes = manifest_stream.read(_MAX_MANIFEST_BYTES + 1)
-        if len(manifest_bytes) > _MAX_MANIFEST_BYTES:
-            raise ValueError("Backup manifest exceeds the safe inspection limit.")
-        manifest = json.loads(manifest_bytes)
-        if (not isinstance(manifest, dict)
-                or manifest.get("schema_version") != _SCHEMA_VERSION
-                or manifest.get("scope") != "application-data-only"
-                or manifest.get("includes_models") is not False
-                or not isinstance(manifest.get("files"), list)
-                or len(manifest["files"]) > _MAX_FILES):
-            raise ValueError("Backup manifest is invalid or unsupported.")
-        records = manifest["files"]
-        paths = []
-        total = 0
-        for record in records:
-            if not isinstance(record, dict) or set(record) != {"path", "size", "sha256"}:
-                raise ValueError("Backup manifest file record is invalid.")
-            name, size, expected_hash = record["path"], record["size"], record["sha256"]
-            if (not isinstance(name, str) or not name or name == _MANIFEST_NAME
-                    or PurePosixPath(name).is_absolute() or "\\" in name
-                    or ".." in PurePosixPath(name).parts
-                    or not isinstance(size, int) or isinstance(size, bool) or size < 0
-                    or not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash)):
-                raise ValueError("Backup manifest contains an unsafe file record.")
-            paths.append(name)
-            total += size
-            if total > _MAX_TOTAL_BYTES:
-                raise ValueError("Backup exceeds the safe uncompressed size limit.")
-        if len(paths) != len(set(paths)) or set(names) != set(paths) | {_MANIFEST_NAME}:
-            raise ValueError("Backup archive contents do not match its manifest.")
-        for record in records:
-            member = by_name[record["path"]]
-            if member.size != record["size"]:
-                raise ValueError("Backup file size does not match its manifest.")
-            stream = archive.extractfile(member)
-            if stream is None:
-                raise ValueError("Backup file cannot be read.")
-            digest = hashlib.sha256()
-            actual_size = 0
-            while True:
-                chunk = stream.read(1024 * 1024)
-                if not chunk:
-                    break
-                actual_size += len(chunk)
-                digest.update(chunk)
-            if actual_size != record["size"] or digest.hexdigest() != record["sha256"]:
-                raise ValueError("Backup file integrity check failed.")
-        return manifest
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as error:
+        raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Backup archive must be a regular file.")
+        with os.fdopen(descriptor, "rb") as source:
+            descriptor = -1
+            with tarfile.open(fileobj=source, mode="r:gz") as archive:
+                members = archive.getmembers()
+                if len(members) > _MAX_FILES + 1:
+                    raise ValueError("Backup contains too many files.")
+                names = [member.name for member in members]
+                if len(names) != len(set(names)) or names.count(_MANIFEST_NAME) != 1:
+                    raise ValueError("Backup archive has duplicate entries or no unique manifest.")
+                by_name = {}
+                for member in members:
+                    relative = PurePosixPath(member.name)
+                    if (not member.isfile() or relative.is_absolute()
+                            or "\\" in member.name or ".." in relative.parts):
+                        raise ValueError("Backup archive contains an unsafe entry.")
+                    by_name[member.name] = member
+                manifest_member = by_name[_MANIFEST_NAME]
+                if manifest_member.size > _MAX_MANIFEST_BYTES:
+                    raise ValueError("Backup manifest exceeds the safe inspection limit.")
+                manifest_stream = archive.extractfile(manifest_member)
+                if manifest_stream is None:
+                    raise ValueError("Backup manifest is unreadable.")
+                manifest_bytes = manifest_stream.read(_MAX_MANIFEST_BYTES + 1)
+                if len(manifest_bytes) > _MAX_MANIFEST_BYTES:
+                    raise ValueError("Backup manifest exceeds the safe inspection limit.")
+                manifest = json.loads(manifest_bytes)
+                if (not isinstance(manifest, dict)
+                        or manifest.get("schema_version") != _SCHEMA_VERSION
+                        or manifest.get("scope") != "application-data-only"
+                        or manifest.get("includes_models") is not False
+                        or not isinstance(manifest.get("files"), list)
+                        or len(manifest["files"]) > _MAX_FILES):
+                    raise ValueError("Backup manifest is invalid or unsupported.")
+                records = manifest["files"]
+                paths = []
+                total = 0
+                for record in records:
+                    if not isinstance(record, dict) or set(record) != {"path", "size", "sha256"}:
+                        raise ValueError("Backup manifest file record is invalid.")
+                    name, size, expected_hash = record["path"], record["size"], record["sha256"]
+                    if (not isinstance(name, str) or not name or name == _MANIFEST_NAME
+                            or PurePosixPath(name).is_absolute() or "\\" in name
+                            or ".." in PurePosixPath(name).parts
+                            or not isinstance(size, int) or isinstance(size, bool) or size < 0
+                            or not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash)):
+                        raise ValueError("Backup manifest contains an unsafe file record.")
+                    paths.append(name)
+                    total += size
+                    if total > _MAX_TOTAL_BYTES:
+                        raise ValueError("Backup exceeds the safe uncompressed size limit.")
+                if len(paths) != len(set(paths)) or set(names) != set(paths) | {_MANIFEST_NAME}:
+                    raise ValueError("Backup archive contents do not match its manifest.")
+                for record in records:
+                    member = by_name[record["path"]]
+                    if member.size != record["size"]:
+                        raise ValueError("Backup file size does not match its manifest.")
+                    stream = archive.extractfile(member)
+                    if stream is None:
+                        raise ValueError("Backup file cannot be read.")
+                    digest = hashlib.sha256()
+                    actual_size = 0
+                    while True:
+                        chunk = stream.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        actual_size += len(chunk)
+                        digest.update(chunk)
+                    if actual_size != record["size"] or digest.hexdigest() != record["sha256"]:
+                        raise ValueError("Backup file integrity check failed.")
+                return manifest
 
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
 
 def create_backup(data_dir: Path) -> dict:
     data_dir = Path(data_dir)
