@@ -62,7 +62,7 @@ allowed = {
     "trait_friendliness", "trait_eccentricity", "response_length", "humour_level",
     "temperature", "top_p", "top_k", "repeat_penalty", "num_ctx", "num_predict",
     "context_messages", "stream_memory_enabled", "viewer_memory_enabled",
-    "proactive_enabled", "inference_timeout", "custom_instructions",
+    "proactive_enabled", "inference_timeout", "model", "custom_instructions",
 }
 settings = {key: value for key, value in raw.items() if key in allowed}
 if not isinstance(settings.get("bot_login"), str) or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", settings["bot_login"]):
