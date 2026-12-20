@@ -48,7 +48,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   Array.from(document.querySelectorAll("[data-workspace-panel]")).forEach(panel=>{
    // Workspace panels are intentionally hidden until selected. Search must index
    // every workspace, while still excluding controls hidden inside a panel.
-   if(panel.classList.contains("hidden")||panel.getAttribute("aria-hidden")==="true")return;
+   // Inactive workspace panels are intentionally hidden; include them so global search spans every workspace.
    const tab=panel.dataset.tabSection||"dashboard";
    const nav=document.querySelector('[data-workspace-panel-link="'+CSS.escape(panel.id)+'"]');
    const title=(nav?.textContent||panel.querySelector(":scope > h2")?.textContent||panel.id).trim();
