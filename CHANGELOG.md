@@ -1,3 +1,5 @@
+- Corrected inference override YAML serialization: the atomic writer now emits actual newline characters instead of literal `\\n` sequences, which could make the generated Compose override invalid. Strengthened the static regression to catch the literal-escape regression. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
 ## December 20, 2026
 - Hardened host GPU discovery reads for both inventory and telemetry: use no-follow, nonblocking, close-on-exec descriptors; reject non-regular files; cap JSON input at 1 MiB. This closes symlink-swap/FIFO-blocking and unbounded-read risks in hardware discovery. Added regression coverage for FIFO, symlink and oversized inputs. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
