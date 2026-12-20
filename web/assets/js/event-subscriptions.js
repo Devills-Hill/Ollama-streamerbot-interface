@@ -5,6 +5,7 @@ window.LocalCastEventSubscriptions = (() => {
  let announceStatus = () => {};
  let announceStatusNode = () => {};
  function notifyEventSettingsChanged(){document.dispatchEvent(new Event("localcast-event-settings-changed"));}
+ function setOwnValue(target,key,value){Object.defineProperty(target,key,{value,writable:true,enumerable:true,configurable:true})}
  function configure(dependencies) {
   $ = dependencies.getElement;
   announceStatus = dependencies.announceStatus;
@@ -67,10 +68,10 @@ function renderSubscriptions(){
  try{responseSaved=JSON.parse($("event-response-events-json").value||"{}")}catch(e){responseSaved={}}
  try{guidanceSaved=JSON.parse($("event-reaction-guidance-json").value||"{}")}catch(e){guidanceSaved={}}
  const getReactionGuidance=(source,name)=>{const sourceKey=Object.keys(guidanceSaved).find(key=>key.toLowerCase()===source.toLowerCase());const events=sourceKey&&guidanceSaved[sourceKey]&&typeof guidanceSaved[sourceKey]==="object"?guidanceSaved[sourceKey]:{};const eventKey=Object.keys(events).find(key=>key.toLowerCase()===name.toLowerCase());return eventKey&&typeof events[eventKey]==="string"?events[eventKey]:null};
- const setReactionGuidance=(source,name,value)=>{let next={};try{next=JSON.parse($("event-reaction-guidance-json").value||"{}")}catch(e){next={}};const sourceKey=Object.keys(next).find(key=>key.toLowerCase()===source.toLowerCase())||source;const events=next[sourceKey]&&typeof next[sourceKey]==="object"?next[sourceKey]:{};const eventKey=Object.keys(events).find(key=>key.toLowerCase()===name.toLowerCase())||name;events[eventKey]=value;if(Object.keys(events).length)next[sourceKey]=events;else delete next[sourceKey];$("event-reaction-guidance-json").value=JSON.stringify(next);notifyEventSettingsChanged()};
+ const setReactionGuidance=(source,name,value)=>{let next={};try{next=JSON.parse($("event-reaction-guidance-json").value||"{}")}catch(e){next={}};const sourceKey=Object.keys(next).find(key=>key.toLowerCase()===source.toLowerCase())||source;const events=next[sourceKey]&&typeof next[sourceKey]==="object"?next[sourceKey]:{};const eventKey=Object.keys(events).find(key=>key.toLowerCase()===name.toLowerCase())||name;setOwnValue(events,eventKey,value);if(Object.keys(events).length)next[sourceKey]=events;else delete next[sourceKey];$("event-reaction-guidance-json").value=JSON.stringify(next);notifyEventSettingsChanged()};
  let cooldownSaved={};try{cooldownSaved=JSON.parse($("event-reaction-cooldowns-json").value||"{}")}catch(e){cooldownSaved={}}
  const getCooldown=(source,name)=>{const sk=Object.keys(cooldownSaved).find(k=>k.toLowerCase()===source.toLowerCase());const ev=sk&&cooldownSaved[sk]&&typeof cooldownSaved[sk]==="object"?cooldownSaved[sk]:{};const ek=Object.keys(ev).find(k=>k.toLowerCase()===name.toLowerCase());const n=ek?Number(ev[ek]):0;return Number.isInteger(n)&&n>=0&&n<=86400?n:0};
- const setCooldown=(source,name,value)=>{let next={};try{next=JSON.parse($("event-reaction-cooldowns-json").value||"{}")}catch(e){next={}};const sk=Object.keys(next).find(k=>k.toLowerCase()===source.toLowerCase())||source;const ev=next[sk]&&typeof next[sk]==="object"?next[sk]:{};const ek=Object.keys(ev).find(k=>k.toLowerCase()===name.toLowerCase())||name;const n=Math.max(0,Math.min(86400,Math.trunc(Number(value)||0)));if(n)ev[ek]=n;else delete ev[ek];if(Object.keys(ev).length)next[sk]=ev;else delete next[sk];$("event-reaction-cooldowns-json").value=JSON.stringify(next);cooldownSaved=next;notifyEventSettingsChanged()};
+ const setCooldown=(source,name,value)=>{let next={};try{next=JSON.parse($("event-reaction-cooldowns-json").value||"{}")}catch(e){next={}};const sk=Object.keys(next).find(k=>k.toLowerCase()===source.toLowerCase())||source;const ev=next[sk]&&typeof next[sk]==="object"?next[sk]:{};const ek=Object.keys(ev).find(k=>k.toLowerCase()===name.toLowerCase())||name;const n=Math.max(0,Math.min(86400,Math.trunc(Number(value)||0)));if(n)setOwnValue(ev,ek,n);else delete ev[ek];if(Object.keys(ev).length)next[sk]=ev;else delete next[sk];$("event-reaction-cooldowns-json").value=JSON.stringify(next);cooldownSaved=next;notifyEventSettingsChanged()};
  const selected={},responding={};
  Object.keys(saved).forEach(function(k){selected[k.toLowerCase()]=new Set(Array.isArray(saved[k])?saved[k]:[])});
  Object.keys(responseSaved).forEach(function(k){responding[k.toLowerCase()]=new Set(Array.isArray(responseSaved[k])?responseSaved[k]:[])});
@@ -154,7 +155,7 @@ function renderSubscriptions(){
     responseCheckbox.disabled=!checkbox.checked;dependencyHelp.hidden=checkbox.checked;responseCheckbox.setAttribute("aria-describedby",checkbox.checked?description.id:description.id+" "+dependencyHelp.id);reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked);
     let next={};try{next=JSON.parse($("stream-events-json").value||"{}")}catch(e){next={}}
     const checked=Array.from(root.querySelectorAll('input[data-control="subscription"]')).filter(function(input){return input.dataset.source===source&&input.checked}).map(function(input){return input.dataset.eventName});
-    Object.keys(next).forEach(function(key){if(key.toLowerCase()===source.toLowerCase())delete next[key]});if(checked.length)next[source]=checked;
+    Object.keys(next).forEach(function(key){if(key.toLowerCase()===source.toLowerCase())delete next[key]});if(checked.length)setOwnValue(next,source,checked);
     $("stream-events-json").value=JSON.stringify(next);notifyEventSettingsChanged();applyFilters();
    });
    responseCheckbox.addEventListener("change",function(){
