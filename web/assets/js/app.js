@@ -3328,9 +3328,15 @@ function validateCharacterLibraryMutationAcknowledgement(result,expectedId=null)
  return result.id;
 }
 function validateCharacterExportDocument(document){
- const profile=document&&document.profile,listFields=["catchphrases","avoid_phrases","likes","dislikes","interests","boundaries"];
+ const profile=document&&document.profile,listLimits={catchphrases:[12,160],avoid_phrases:[12,160],likes:[20,120],dislikes:[20,120],interests:[20,120],boundaries:[20,240]},textLimits={name:48,short_description:240,description:3000,backstory:3000,voice_style:1200,vocabulary:1200};
+ const length=value=>Array.from(value).length;
  if(!document||typeof document!=="object"||Array.isArray(document)||Object.keys(document).sort().join(",")!=="format,profile,schema_version"||document.format!=="saint-character-profile"||typeof document.schema_version!=="number"||!Number.isInteger(document.schema_version)||document.schema_version!==1||!profile||typeof profile!=="object"||Array.isArray(profile))throw new Error("The export response has an unsupported document format or schema.");
- if(Object.keys(profile).sort().join(",")!=="backstory,boundaries,catchphrases,description,dislikes,examples,interests,likes,name,short_description,voice_style,vocabulary"||["name","short_description","description","backstory","voice_style","vocabulary"].some(key=>typeof profile[key]!=="string")||!profile.name.trim()||profile.name.length>48||listFields.some(key=>!Array.isArray(profile[key])||profile[key].some(value=>typeof value!=="string"))||!Array.isArray(profile.examples)||profile.examples.some(item=>!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="character,user"||typeof item.user!=="string"||typeof item.character!=="string"))throw new Error("The exported character profile is incomplete or malformed.");
+ if(Object.keys(profile).sort().join(",")!=="backstory,boundaries,catchphrases,description,dislikes,examples,interests,likes,name,short_description,voice_style,vocabulary"||Object.entries(textLimits).some(([key,limit])=>typeof profile[key]!=="string"||length(profile[key])>limit)||!profile.name.trim())throw new Error("The exported character profile has incomplete or invalid text fields.");
+ for(const [key,[maximum,itemLimit]] of Object.entries(listLimits)){
+  const values=profile[key];if(!Array.isArray(values)||values.length>maximum)throw new Error("The exported character profile contains an invalid "+key+" list.");
+  const normalized=new Set();for(const value of values){if(typeof value!=="string"||!value.trim()||length(value.trim())>itemLimit||value!==" ".trim()+value.trim().replace(/\\s+/g," "))throw new Error("The exported character profile contains an invalid "+key+" entry.");const canonical=value.trim().replace(/\\s+/g," ");if(normalized.has(canonical))throw new Error("The exported character profile contains duplicate "+key+" entries.");normalized.add(canonical)}
+ }
+ if(!Array.isArray(profile.examples)||profile.examples.length>5||profile.examples.some(item=>!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="character,user"||typeof item.user!=="string"||!item.user.trim()||length(item.user)>500||typeof item.character!=="string"||!item.character.trim()||length(item.character)>800))throw new Error("The exported character profile contains invalid example conversations.");
  return document;
 }
 async function reconcileCharacterLibraryMutation(action,{id="",beforeIds=new Set(),error}={}){
