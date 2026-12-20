@@ -1,3 +1,5 @@
+> December 20, 2026 dashboard access parse repair: the configuration-overview validator contained the two literal characters `\n` between a completed `if` statement and the `restartKeys` declaration, rather than a real source line break. The browser therefore rejected the entire app.js asset at line 2589 before any dashboard code could execute. Replaced that sequence with an actual line break and advanced the app.js cache key to `20261220-361` to invalidate cached copies. Static verification confirms the complete `refreshConfigurationOverview()` function parses; browser reload/console acceptance remains pending. No tests, builds or runtime validation performed.
+
 <!-- Completed v1.2 development items are archived in ROADMAP_V1.2_FINISHED.md. -->
 [Finished v1.2 development work](ROADMAP_V1.2_FINISHED.md) — completed implementation notes and checklist items.
 
