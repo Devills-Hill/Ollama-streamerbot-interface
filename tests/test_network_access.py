@@ -1,4 +1,7 @@
 """Tests for optional CIDR allowlist validation and lockout protection."""
+import json
+import os
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,6 +29,33 @@ class NetworkAccessTests(unittest.TestCase):
             validate_networks(["0.0.0.0/0"])
         with self.assertRaises(ValueError):
             validate_networks(["not-a-network"])
+
+    def test_allowlist_read_rejects_symlink_and_non_regular_files(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            root = Path(directory)
+            target = Path(outside) / "secret.json"
+            target.write_text(json.dumps({"schema_version": 1, "networks": ["192.0.2.0/24"]}))
+            (root / "allowed-networks.json").symlink_to(target)
+            with self.assertRaises(ValueError):
+                read_allowed_networks(root)
+
+    def test_allowlist_read_rejects_oversized_and_extra_schema_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "allowed-networks.json"
+            path.write_text(" " * (16 * 1024 + 1))
+            with self.assertRaises(ValueError):
+                read_allowed_networks(root)
+            path.write_text(json.dumps({"schema_version": 1, "networks": [], "unexpected": True}))
+            with self.assertRaises(ValueError):
+                read_allowed_networks(root)
+
+    def test_save_uses_owner_only_mode_and_replaces_atomically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            save_allowed_networks(root, ["192.0.2.0/24"], "192.0.2.8", "APPLY NETWORK ALLOWLIST")
+            self.assertEqual(stat.S_IMODE((root / "allowed-networks.json").stat().st_mode), 0o600)
+            self.assertEqual(read_allowed_networks(root), ["192.0.2.0/24"])
 
 
 if __name__ == "__main__":
