@@ -998,7 +998,7 @@ function renderDashboardAttention(runtime,llama,streamerbot,telemetry,selectedGp
     status==="stale"?"The last GPU reading is retained and may no longer reflect current utilisation, temperature or VRAM.":selected?"The selected inference GPU has no current telemetry reading.":"This GPU has no current telemetry reading.",
     "system-hardware-and-inference-settings","Inspect GPU telemetry");
   }
- }
+ });
  const root=$("dashboard-attention-list"),count=$("dashboard-attention-count");
  if(!root||!count)return;
  count.textContent=items.length?items.length+" item"+(items.length===1?"":"s"):"All clear";
