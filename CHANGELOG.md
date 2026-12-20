@@ -1,4 +1,7 @@
 ## 2026-12-20
+- Guarded Streamer.bot action execution now clears its exact typed confirmation when a request was submitted but its outcome is unconfirmed. This prevents the execute control from becoming immediately eligible for an accidental duplicate external action; the operator must inspect Streamer.bot state/history and deliberately re-enter the confirmation. Non-submitted failures still retain the input. Dashboard cache key advanced to `20261220-292`; response-loss acceptance remains deferred.
+
+## 2026-12-20
 - Audited Emergency Stop end-to-end across dashboard state loading, confirmation, compare-and-set mutation and backend outbound-effect serialization. Confirmed unknown-state lockout, exact typed confirmation, stale-dashboard conflict handling, uncertain-outcome read-back, persisted state and runtime shutdown on activation. No source defect found; functional and accessibility acceptance remains deferred.
 
 ## 2026-12-20
