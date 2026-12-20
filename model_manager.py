@@ -328,10 +328,29 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
             "estimated_usable_vram_gib": round(usable, 2), "warning": warning}
 
 
+def _open_regular_file_readonly(path: Path):
+    """Open a regular file without following a leaf symlink or blocking on a FIFO."""
+    flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as exc:
+        raise ValueError("Expected a readable regular, non-symlink file.") from exc
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Expected a readable regular, non-symlink file.")
+        handle = os.fdopen(descriptor, "rb")
+        descriptor = -1
+        return handle
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
 def _sha256_file(path: Path) -> str:
     """Hash a potentially multi-gigabyte GGUF incrementally without loading it into RAM."""
     digest = hashlib.sha256()
-    with path.open("rb") as handle:
+    with _open_regular_file_readonly(path) as handle:
         for chunk in iter(lambda: handle.read(CHUNK_SIZE), b""):
             digest.update(chunk)
     return digest.hexdigest()
@@ -458,7 +477,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         response.close()
         if match and offset == int(match.group(1)) and (expected_size is None or offset == expected_size):
             digest = _sha256_file(partial)
-            with partial.open("rb") as check:
+            with _open_regular_file_readonly(partial) as check:
                 if check.read(4) != b"GGUF":
                     partial.unlink(missing_ok=True)
                     raise ValueError("Retained partial file does not have the GGUF signature.")
@@ -524,7 +543,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     received = offset
     digest = hashlib.sha256()
     if offset:
-        with partial.open("rb") as existing:
+        with _open_regular_file_readonly(partial) as existing:
             for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
                 digest.update(chunk)
     try:
@@ -558,7 +577,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             raise IOError(f"Incomplete download: received {received:,} of {total:,} bytes; partial retained for resume.")
         if expected_size is not None and received != expected_size:
             raise IOError(f"File size mismatch: received {received:,} of {expected_size:,} bytes.")
-        with partial.open("rb") as verification:
+        with _open_regular_file_readonly(partial) as verification:
             if verification.read(4) != b"GGUF":
                 raise ValueError("Downloaded file does not have the GGUF file signature.")
         if expected_sha256 and digest.hexdigest().lower() != expected_sha256.lower():
