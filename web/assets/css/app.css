@@ -94,7 +94,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .event-catalog-toolbar .event-catalog-enabled{display:flex;align-items:center;gap:8px;min-height:42px;white-space:nowrap}
 .event-catalog-toolbar .event-catalog-enabled input{width:17px;margin:0}
 .event-source-actions{display:flex;gap:6px;flex-wrap:wrap}
-.event-source-actions button{min-height:31px;padding:6px 9px;font-size:.7rem}
+.event-source-actions button{min-height:44px;padding:8px 11px;font-size:.75rem}
 .event-item[hidden],.event-source-card[hidden]{display:none!important}
 .event-source-heading{flex-wrap:wrap}
 @media(max-width:720px){.event-catalog-toolbar{grid-template-columns:minmax(0,1fr)}.event-catalog-toolbar .event-catalog-enabled{min-height:32px}.event-source-heading{align-items:flex-start}.event-source-actions{width:100%}}
