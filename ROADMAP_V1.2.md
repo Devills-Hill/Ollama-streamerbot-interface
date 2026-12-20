@@ -1696,3 +1696,6 @@ The automated suite is complete only when every application subsystem has a docu
 
 
 > December 20, 2026 emergency-stop preview contract clarification: the emergency stop blocks external actions and live delivery but intentionally leaves local offline preview available; the regression assertion now checks that behaviour. The separate master chat-output permission test continues to verify that disabled chat output blocks both live and offline-captured messages. Static review only; not executed. No GitHub Actions used.
+
+
+> December 20, 2026 llama.cpp test migration review: corrected the migrated Compose assertion's raw-regex escaping so it matches indentation whitespace before `--jinja` rather than a literal backslash sequence. Static review only; not executed. No GitHub Actions used.
