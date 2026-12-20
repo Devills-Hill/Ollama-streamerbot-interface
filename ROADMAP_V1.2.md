@@ -1195,7 +1195,11 @@ Scope: consistent feedback, submitted-snapshot protection and unsaved-change tra
 
 
 
-#### Canonical-editor source audit ledger
+#
+
+| Backup scheduler retention directory descriptor (`backup_scheduler.py`) | Reviewed December 20, 2026 | Static audit found the pinned backup-directory descriptor used during retention pruning omitted `O_CLOEXEC`. In this multithreaded service, that left the descriptor inheritable across a concurrently spawned child process. Added close-on-exec to the no-follow directory open and a regression asserting the flag is requested during pruning. | Platform-specific descriptor inheritance and retention fault-injection acceptance remain deferred; tests were not run. |
+
+### Canonical-editor source audit ledger
 
 
 
