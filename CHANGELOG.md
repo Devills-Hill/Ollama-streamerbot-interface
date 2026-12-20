@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Audited asset documentation, CSS assets, license, test runner scripts and Docker environment/ignore files for retired inference naming. Found no matches in seven files; retained the established backend image identity in `scripts/run_tests.sh` because it is shared with deployment/rollback compatibility. Broader tracked-file and historical compatibility reconciliation remains open. Static inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Continued the V1.2 retired-inference naming audit across configuration profiles/transfer, diagnostics, event policy, hardware detection, host inference apply, llama runtime, migration, model management/parameters, network access, OBS configuration/status, test-batch tooling, evaluation tooling and webapp (16 Python modules). No retired Ollama naming or active Ollama runtime/client references were found in this batch. Repository-wide audit remains open. Static inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
