@@ -310,7 +310,8 @@ class HardwareDetectionTests(unittest.TestCase):
             }
             saved = save_hardware_settings(Path(directory), settings)
             self.assertEqual(read_hardware_settings(Path(directory)), saved)
-            self.assertTrue(hardware_snapshot(Path(directory))["restart_required"])
+            # No applied snapshot exists yet, so restart state is unknown rather than true/false.
+            self.assertIsNone(hardware_snapshot(Path(directory))["restart_required"])
 
     def test_saved_automatic_model_aware_values_survive_host_apply_reads(self):
         from hardware_detection import mark_hardware_applied, read_applied_hardware_settings
