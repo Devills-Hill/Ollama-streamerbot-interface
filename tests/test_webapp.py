@@ -1565,6 +1565,21 @@ class WebViewerMemoryTests(unittest.TestCase):
 
 
 
+def _open_json_response(request, *, timeout=3):
+    """Decode an API response and retain bounded server diagnostics on HTTP errors."""
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        try:
+            detail = error.read(4096).decode("utf-8", errors="replace")
+        except OSError:
+            detail = "<response body unavailable>"
+        raise AssertionError(
+            f"{request.full_url} returned HTTP {error.code}: {detail[:1000]}"
+        ) from error
+
+
 class WebBackupCentreTests(unittest.TestCase):
     def _server(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
@@ -1697,16 +1712,15 @@ class WebBackupCentreTests(unittest.TestCase):
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
-                with urllib.request.urlopen(preview, timeout=3) as response:
-                    summary = json.loads(response.read())["summary"]
+                preview_payload = _open_json_response(preview)
+                summary = preview_payload["summary"]
                 preview_request = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "preview", "profile_id": profile["id"]}).encode(),
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
-                with urllib.request.urlopen(preview_request, timeout=3) as response:
-                    preview = json.loads(response.read())
+                preview = _open_json_response(preview_request)
                 apply_request = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({
@@ -1753,8 +1767,7 @@ class WebBackupCentreTests(unittest.TestCase):
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
-                with urllib.request.urlopen(preview_request, timeout=3) as response:
-                    preview = json.loads(response.read())
+                preview = _open_json_response(preview_request)
                 apply_request = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "apply", "profile_id": profile["id"],
@@ -1794,8 +1807,7 @@ class WebBackupCentreTests(unittest.TestCase):
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
-                with urllib.request.urlopen(preview_request, timeout=3) as response:
-                    preview = json.loads(response.read())
+                preview = _open_json_response(preview_request)
                 self.assertIn("temperature", preview["summary"]["changed_settings"])
                 self.assertNotIn("proactive_enabled", preview["summary"]["changed_settings"])
                 apply_request = urllib.request.Request(
