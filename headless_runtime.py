@@ -820,6 +820,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def clear_stream_context(self) -> dict[str, bool]:
         """Clear ephemeral context and report whether persistent channel history was removed."""
+        # Keep the runtime lock through filesystem deletion. Chat persistence uses
+        # this same lock, so no new-generation message can be written between the
+        # in-memory reset and removal of the transcript/digest.
         with self._lock:
             self.session_generation += 1
             self.conversation_history.clear()
@@ -828,36 +831,36 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.stream_topic_counts.clear()
             self.stream_event_context.clear()
             self.stream_event_counts.clear()
-        # Events already queued carry the previous generation and are ignored by
-        # the consumer; replies are explicitly drained to free bounded queue slots.
-        self._discard_queued_replies()
-        # Explicit owner clearing removes the persisted transcript and channel digest.
-        persistent_history_cleared = True
-        try:
-            for path in (
-                self.chat_history_file,
-                self.chat_history_file.with_name(self.chat_history_file.name + ".1"),
-            ):
-                try:
-                    meta = path.lstat()
-                except FileNotFoundError:
-                    continue
-                if stat.S_ISLNK(meta.st_mode) or not stat.S_ISREG(meta.st_mode):
-                    raise OSError("refusing to clear a non-regular transcript segment")
-                path.unlink()
-            clear_channel_digest(self.data_dir)
-        except (OSError, ValueError) as exc:
-            persistent_history_cleared = False
-            self._log(f"Could not fully clear persistent channel history: {type(exc).__name__}.")
-        self._log(
-            "Owner cleared temporary stream context and queued replies; persistent channel history "
-            + ("was cleared." if persistent_history_cleared else "could not be fully cleared.")
-        )
-        return {
-            "ephemeral_context_cleared": True,
-            "queued_replies_invalidated": True,
-            "persistent_channel_history_cleared": persistent_history_cleared,
-        }
+            # Events already queued carry the previous generation and are ignored
+            # by the consumer; replies are drained while producers remain excluded.
+            self._discard_queued_replies()
+            # Explicit owner clearing removes the persisted transcript and digest.
+            persistent_history_cleared = True
+            try:
+                for path in (
+                    self.chat_history_file,
+                    self.chat_history_file.with_name(self.chat_history_file.name + ".1"),
+                ):
+                    try:
+                        meta = path.lstat()
+                    except FileNotFoundError:
+                        continue
+                    if stat.S_ISLNK(meta.st_mode) or not stat.S_ISREG(meta.st_mode):
+                        raise OSError("refusing to clear a non-regular transcript segment")
+                    path.unlink()
+                clear_channel_digest(self.data_dir)
+            except (OSError, ValueError) as exc:
+                persistent_history_cleared = False
+                self._log(f"Could not fully clear persistent channel history: {type(exc).__name__}.")
+            self._log(
+                "Owner cleared temporary stream context and queued replies; persistent channel history "
+                + ("was cleared." if persistent_history_cleared else "could not be fully cleared.")
+            )
+            return {
+                "ephemeral_context_cleared": True,
+                "queued_replies_invalidated": True,
+                "persistent_channel_history_cleared": persistent_history_cleared,
+            }
 
     def _reset_stream_context(self, *, clear_conversation: bool = False) -> None:
         """Reset stream-local signals; optionally clear the in-memory rolling prompt window."""
