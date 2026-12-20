@@ -136,11 +136,31 @@ if response_events is not None:
         settings.pop("event_response_events_json", None)
 subscriptions = settings.get("stream_events_json")
 try:
-    parsed_subscriptions = json.loads(subscriptions) if isinstance(subscriptions, str) else None
-    twitch_events = {name.casefold() for category, names in parsed_subscriptions.items() if isinstance(category, str) and category.casefold() == "twitch" for name in names}
+    parsed_subscriptions = json.loads(subscriptions) if isinstance(subscriptions, str) and len(subscriptions) <= 4000 else None
+    if not isinstance(parsed_subscriptions, dict) or not parsed_subscriptions or len(parsed_subscriptions) > 64:
+        raise ValueError()
+    cleaned_subscriptions = {}
+    for category, names in parsed_subscriptions.items():
+        if not isinstance(category, str) or not category.strip() or len(category) > 64:
+            raise ValueError()
+        if (not isinstance(names, list) or len(names) > 256
+                or any(not isinstance(name, str) or not name.strip() or len(name) > 128 for name in names)):
+            raise ValueError()
+        category_name = category.strip()
+        canonical = next((existing for existing in cleaned_subscriptions if existing.casefold() == category_name.casefold()), category_name)
+        target = cleaned_subscriptions.setdefault(canonical, [])
+        seen = {name.casefold() for name in target}
+        for name in names:
+            normalized = name.strip()
+            if normalized.casefold() not in seen:
+                target.append(normalized)
+                seen.add(normalized.casefold())
+    cleaned_subscriptions = {category: names for category, names in cleaned_subscriptions.items() if names}
+    twitch_events = {name.casefold() for category, names in cleaned_subscriptions.items() if category.casefold() == "twitch" for name in names}
     if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
         raise ValueError()
-except (ValueError, TypeError, AttributeError):
+    settings["stream_events_json"] = json.dumps(cleaned_subscriptions, ensure_ascii=False, separators=(",", ":"))
+except (ValueError, TypeError):
     settings["stream_events_json"] = '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}'
 # Never import passwords, local llama URLs, action allowlists, execution switches,
 # desktop-only paths or GPU selections. Those must be configured separately.
