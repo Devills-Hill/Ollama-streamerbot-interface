@@ -31,6 +31,17 @@ def _safe_timestamp(value: object) -> float:
     return timestamp if math.isfinite(timestamp) else 0.0
 
 
+def _safe_prompt_label(value: object) -> str:
+    """Keep viewer-controlled display names on one plain-text prompt line."""
+    text = "".join(char for char in str(value or "") if char.isalnum() or char in {" ", "_", "-"})
+    return " ".join(text.split())[:100]
+
+
+def _safe_prompt_excerpt(value: str, limit: int) -> str:
+    """Flatten untrusted chat text so it cannot forge adjacent prompt-context lines."""
+    return " ".join(value.split())[:limit]
+
+
 def _identity(user_id: str) -> str:
     value = str(user_id or "").strip()
     if not re.fullmatch(r"[0-9]{1,32}", value):
@@ -66,10 +77,13 @@ def _read(path: Path, retention_days: int = 0) -> list[dict[str, Any]]:
         raise ValueError("Viewer history identity or format is invalid.")
     result = []
     for item in data["messages"][-_MAX_MESSAGES:]:
-        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and isinstance(item.get("content"), str):
+        if (isinstance(item, dict) and isinstance(item.get("role"), str)
+                and item["role"] in {"user", "assistant"} and isinstance(item.get("content"), str)
+                and len(item["content"]) <= 1000
+                and ("pinned" not in item or isinstance(item["pinned"], bool))):
             result.append({
-                "role": item["role"], "display": str(item.get("display") or "")[:100],
-                "content": item["content"][:1000], "timestamp": _safe_timestamp(item.get("timestamp", 0)), "pinned": bool(item.get("pinned", False)),
+                "role": item["role"], "display": _safe_prompt_label(item.get("display")),
+                "content": _safe_prompt_excerpt(item["content"], 1000), "timestamp": _safe_timestamp(item.get("timestamp", 0)), "pinned": item.get("pinned", False),
             })
     return result
 
@@ -106,12 +120,14 @@ def _read_summary(path: Path, identity: str, retention_days: int = 0) -> list[di
         raise ValueError("Viewer summary identity or format is invalid.")
     items = []
     for item in data["items"][-_MAX_SUMMARY_ITEMS:]:
-        if (isinstance(item, dict) and item.get("role") in {"user", "assistant"}
-                and isinstance(item.get("content"), str)):
+        if (isinstance(item, dict) and isinstance(item.get("role"), str)
+                and item["role"] in {"user", "assistant"} and isinstance(item.get("content"), str)
+                and len(item["content"]) <= _MAX_SUMMARY_ITEM_CHARS
+                and ("pinned" not in item or isinstance(item["pinned"], bool))):
             items.append({
-                "role": item["role"], "display": str(item.get("display") or "")[:100],
-                "content": item["content"][:_MAX_SUMMARY_ITEM_CHARS],
-                "timestamp": _safe_timestamp(item.get("timestamp", 0)), "pinned": bool(item.get("pinned", False)),
+                "role": item["role"], "display": _safe_prompt_label(item.get("display")),
+                "content": _safe_prompt_excerpt(item["content"], _MAX_SUMMARY_ITEM_CHARS),
+                "timestamp": _safe_timestamp(item.get("timestamp", 0)), "pinned": item.get("pinned", False),
             })
     return items
 
@@ -170,8 +186,8 @@ def _merge_summary(existing: list[dict[str, Any]], evicted: list[dict[str, Any]]
             score += 1
         candidates.append((score, float(item.get("timestamp", 0)), {
             "role": item.get("role", "user"),
-            "display": str(item.get("display") or "")[:100],
-            "content": content[:_MAX_SUMMARY_ITEM_CHARS],
+            "display": _safe_prompt_label(item.get("display")),
+            "content": _safe_prompt_excerpt(content, _MAX_SUMMARY_ITEM_CHARS),
             "timestamp": float(item.get("timestamp", 0)),
             "pinned": bool(item.get("pinned", False)),
         }))
@@ -194,7 +210,7 @@ def append_viewer_message(directory: str | Path, user_id: str, role: str, displa
     folder = Path(directory)
     target = folder / (identity + ".json")
     summary_target = _summary_path(folder, identity)
-    entry = {"role": role, "display": str(display or "")[:100], "content": text[:1000], "timestamp": time.time()}
+    entry = {"role": role, "display": _safe_prompt_label(display), "content": _safe_prompt_excerpt(text, 1000), "timestamp": time.time()}
     with _LOCK:
         folder.mkdir(parents=True, exist_ok=True)
         folder_meta = folder.lstat()
