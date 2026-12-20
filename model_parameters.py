@@ -88,6 +88,8 @@ def _read_all(data_dir: Path) -> dict:
     result = {}
     for model, parameters in payload["models"].items():
         key = _model_key(model)
+        if key in result:
+            raise ValueError("Model parameter store contains duplicate normalized model paths.")
         result[key] = validate_model_parameters(parameters)
     return result
 
@@ -164,6 +166,8 @@ def validate_model_parameter_bundle(payload: object) -> dict:
     clean = {}
     for model, parameters in payload.items():
         key = _model_key(model)
+        if key in clean:
+            raise ValueError("Model parameter bundle contains duplicate normalized model paths.")
         clean[key] = validate_model_parameters(parameters)
     return clean
 
