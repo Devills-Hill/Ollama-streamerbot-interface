@@ -11,7 +11,32 @@ window.LocalCastEventSubscriptions = (() => {
   announceStatusNode = dependencies.announceStatusNode;
  }
  function setCatalog(catalog) {
-  streamerBotEventCatalog = catalog && typeof catalog === "object" ? catalog : {};
+  if(!catalog||typeof catalog!=="object"||Array.isArray(catalog)){
+   announceStatus("event-subscription-status","Streamer.bot returned an invalid event catalog. The previous event list and selections remain displayed; refresh capabilities after checking the connection.");
+   return;
+  }
+  for(const [source,items] of Object.entries(catalog)){
+   if(!source.trim()||source!==source.trim()||!Array.isArray(items)){
+    announceStatus("event-subscription-status","Streamer.bot returned a malformed event source in its catalog. The previous event list and selections remain displayed; refresh capabilities after checking the connection.");
+    return;
+   }
+   const seen=new Set();
+   for(let index=0;index<items.length;index++){
+    const item=items[index];
+    const name=typeof item==="string"?item:item&&typeof item==="object"&&!Array.isArray(item)?item.name:null;
+    if(typeof name!=="string"||!name.trim()||name!==name.trim()){
+     announceStatus("event-subscription-status","Streamer.bot returned a malformed event name for "+source+" (entry "+(index+1)+"). The previous event list and selections remain displayed; refresh capabilities after checking the connection.");
+     return;
+    }
+    const identity=name.toLocaleLowerCase();
+    if(seen.has(identity)){
+     announceStatus("event-subscription-status","Streamer.bot returned duplicate event names for "+source+". The previous event list and selections remain displayed; refresh capabilities after checking the connection.");
+     return;
+    }
+    seen.add(identity);
+   }
+  }
+  streamerBotEventCatalog = catalog;
   renderCategoryVisibility();
   renderSubscriptions();
  }
