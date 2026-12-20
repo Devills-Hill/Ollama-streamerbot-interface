@@ -115,7 +115,10 @@ def mark_setup_complete(data_dir: Path) -> dict:
 
 
 def reopen_setup(data_dir: Path) -> None:
-    directory_fd = _open_state_directory(data_dir)
+    try:
+        directory_fd = _open_state_directory(data_dir)
+    except FileNotFoundError:
+        return
     try:
         try:
             os.unlink("setup-state.json", dir_fd=directory_fd)
