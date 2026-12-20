@@ -474,7 +474,7 @@ class WebUIContractTests(unittest.TestCase):
 
     def test_advanced_settings_explain_read_only_and_pending_reset_controls(self):
         self.assertIn('const updateControlHelp=()=>{const resetPending=pendingSettingResets.has(item.key)', self.app_js)
-        self.assertIn('Read-only here. Manage this setting in the Streamer.bot tab.', self.app_js)
+        self.assertIn('"Read-only here. Manage this setting in "+(item.dedicated_label||"its dedicated workspace")', self.app_js)
         self.assertIn('This setting will use its runtime default when the pending changes are saved.', self.app_js)
         self.assertIn('control.setAttribute("aria-describedby",controlHelp.id)', self.app_js)
         self.assertIn("updateControlHelp();renderConfigurationOverview()", self.app_js)
