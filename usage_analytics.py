@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import stat
 import tempfile
 import threading
 from datetime import date, datetime, timedelta, timezone
@@ -40,7 +41,7 @@ def _read(path: Path) -> dict:
         return {"schema_version": 1, "days": {}}
     try:
         metadata = os.fstat(descriptor)
-        if not __import__("stat").S_ISREG(metadata.st_mode):
+        if not stat.S_ISREG(metadata.st_mode):
             raise ValueError("Analytics file must be a regular file.")
         if metadata.st_size > 1024 * 1024:
             raise ValueError("Analytics data exceeds the 1 MiB read limit.")
