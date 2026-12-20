@@ -43,6 +43,8 @@ window.LocalCastDashboardLive = (() => {
    announceStatus("dashboard-gpu-status","GPU telemetry unavailable: the server returned an invalid snapshot. The previous telemetry cards remain displayed.");
    return;
   }
+  const currentGpuUuids=new Set(telemetry.gpus.map(gpu=>gpu.uuid));
+  for(const uuid of dashboardGpuUtilHistory.keys())if(!currentGpuUuids.has(uuid))dashboardGpuUtilHistory.delete(uuid);
   const selectedGpuUuids=new Set(selectedUuids);
   const sampleTime=capturedAt===undefined||capturedAt===null?Date.now():parsedSampleTime;
   const fragment=document.createDocumentFragment();
