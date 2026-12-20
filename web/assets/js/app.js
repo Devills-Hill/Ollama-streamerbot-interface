@@ -2513,9 +2513,11 @@ async function refreshObsConfig({discard=false,afterOperation=false}={}){
   const requestedEditorSnapshot=JSON.stringify(["obs-websocket-host","obs-websocket-port","obs-websocket-password"].map(id=>$(id).value));
   const requestedBaselineSnapshot=JSON.stringify(savedObsConfig);
   obsConfigRefreshConfirming=true;renderObsConfigOperationState();
-  let confirmed=false;
+  let confirmed=false,confirmationError=null;
   try{confirmed=await window.LocalCastUI.confirmAction("Discard the unsaved OBS host, port or password entry and reload the saved settings?")}
+  catch(error){confirmationError=error}
   finally{obsConfigRefreshConfirming=false;renderObsConfigOperationState()}
+  if(confirmationError){announceStatus("obs-config-status","OBS refresh confirmation failed: "+confirmationError.message+" Your current entries were preserved; retry refresh when ready.");return false}
   if(!confirmed)return false;
   const currentEditorSnapshot=JSON.stringify(["obs-websocket-host","obs-websocket-port","obs-websocket-password"].map(id=>$(id).value));
   if(currentEditorSnapshot!==requestedEditorSnapshot||JSON.stringify(savedObsConfig)!==requestedBaselineSnapshot){
