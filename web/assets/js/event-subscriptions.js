@@ -16,11 +16,18 @@ window.LocalCastEventSubscriptions = (() => {
    announceStatus("event-subscription-status","Streamer.bot returned an invalid event catalog. The previous event list and selections remain displayed; refresh capabilities after checking the connection.");
    return;
   }
+  const seenSources=new Set();
   for(const [source,items] of Object.entries(catalog)){
    if(!source.trim()||source!==source.trim()||!Array.isArray(items)){
     announceStatus("event-subscription-status","Streamer.bot returned a malformed event source in its catalog. The previous event list and selections remain displayed; refresh capabilities after checking the connection.");
     return;
    }
+   const sourceIdentity=source.toLocaleLowerCase();
+   if(seenSources.has(sourceIdentity)){
+    announceStatus("event-subscription-status","Streamer.bot returned source names that differ only by letter case. The previous event list and selections remain displayed; refresh capabilities after correcting the catalog.");
+    return;
+   }
+   seenSources.add(sourceIdentity);
    const seen=new Set();
    for(let index=0;index<items.length;index++){
     const item=items[index];
