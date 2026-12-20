@@ -249,9 +249,17 @@ From the repository root, run:
 bash run-tests.sh --all
 ```
 
-The runner executes the complete Python unittest suite, Bash syntax checks for the deployment scripts, JavaScript parser checks for every `.js` file under `web/` when Node.js is installed, and Python bytecode compilation for root modules plus `tests/` and `tools/`. Python bytecode is written under the runner's disposable temporary directory, not into the checkout. JavaScript checks are reported as skipped when Node.js is unavailable; install Node.js if you want that layer enforced locally.
+The `--all` runner is the one-command verification pass. It runs the complete Python unittest suite under branch coverage (including the API, backup/restore, Streamer.bot WebSocket and model-download regression tests), produces a coverage report, checks Bash syntax, parses every `.js` file under `web/` when Node.js is installed, compiles Python modules, and validates the rendered Docker Compose configuration when the Docker Compose plugin is available. It records each check and any skip in the timestamped report.
 
-The report's `shell-checks.txt` contains all Bash, JavaScript and Python static-check output. Any static-check failure makes the overall run fail and is recorded in `failures.txt`. The runner remains offline and does not invoke Docker, deploy, or touch persistent application data.
+Install development dependencies first so coverage is available:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+The report contains `coverage.txt` as well as the Python, static-check and failure logs. Missing coverage is a failure for `--all`; missing Node.js or Docker Compose is reported as SKIP because those external tools are not installed. Install them to make those checks run. Compose validation uses `docker compose config --quiet`; it does not build images, start containers, access GPUs or deploy. Python bytecode and coverage data are written under the runner's disposable temporary directory, not into the checkout. Tests use disposable application data.
+
+`--ui` remains a faster UI-contract-only mode and does not collect coverage. The runner does not use GitHub Actions.
 
 ### 3.6 Check shell scripts
 
