@@ -1621,6 +1621,7 @@ async function updateDigestItem(userId,index,action,content,expectedItem){
 $("digest-refresh").onclick=refreshViewerDigests;
 let viewerTimelineLoadRequest=0,viewerTimelineLoadInFlight=false;
 async function loadViewerTimeline(){
+ if(viewerTimelineLoadInFlight){announceStatus("timeline-status","The conversation timeline is already loading. Wait for it to finish before requesting another load.");return}
  const requestId=++viewerTimelineLoadRequest;viewerTimelineLoadInFlight=true;
  const userId=$("timeline-user-id").value.trim();const query=$("timeline-query").value.trim();
  const root=$("timeline-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("timeline-status","Loading retained conversation turns and context preview…");
@@ -1645,6 +1646,7 @@ async function loadViewerTimeline(){
 $("timeline-load").onclick=loadViewerTimeline;
 let viewerFactsLoadRequest=0,viewerFactsLoadInFlight=false;
 async function loadViewerFacts(){
+ if(viewerFactsLoadInFlight){announceStatus("facts-status","Viewer fact provenance is already loading. Wait for it to finish before requesting another load.");return}
  const requestId=++viewerFactsLoadRequest;viewerFactsLoadInFlight=true;
  const userId=$("facts-user-id").value.trim();const query=$("facts-query").value.trim();
  const root=$("facts-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("facts-status","Loading…");
