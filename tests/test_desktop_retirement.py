@@ -44,7 +44,7 @@ class DesktopRetirementTests(unittest.TestCase):
     def test_production_python_sources_do_not_import_retired_module(self):
         import re
         for path in ROOT.rglob("*.py"):
-            if path.name in {"streamerbot_ai.py", "test_desktop_retirement.py"}:
+            if "tests" in path.relative_to(ROOT).parts or path.name == "streamerbot_ai.py":
                 continue
             source = path.read_text(encoding="utf-8")
             self.assertIsNone(re.search(r"^\s*(?:from\s+streamerbot_ai\s+import|import\s+streamerbot_ai)\b", source, re.MULTILINE), str(path))
