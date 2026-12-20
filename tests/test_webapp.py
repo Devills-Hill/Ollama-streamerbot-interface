@@ -1755,6 +1755,35 @@ class WebBackupCentreTests(unittest.TestCase):
                 self.assertIs(saved_settings["proactive_enabled"], False)
 
 
+    def test_profile_export_rejects_tampered_model_parameters(self):
+        base = self._server()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"):
+                imported = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "import", "profile": {
+                        "name": "Export Validation", "settings": {"temperature": 0.4},
+                    }}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(imported, timeout=3) as response:
+                    profile = json.loads(response.read())["profile"]
+                profile_path = root / "profiles" / (profile["id"] + ".json")
+                stored = json.loads(profile_path.read_text(encoding="utf-8"))
+                stored["model_parameters"] = {"model.gguf": {"unexpected_secret": "must-not-export"}}
+                profile_path.write_text(json.dumps(stored), encoding="utf-8")
+                export_request = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "export", "profile_id": profile["id"]}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as raised:
+                    urllib.request.urlopen(export_request, timeout=3)
+                self.assertEqual(raised.exception.code, 400)
+
     def test_complete_settings_inventory_and_atomic_bulk_update(self):
         base = self._server()
         with tempfile.TemporaryDirectory() as directory:
