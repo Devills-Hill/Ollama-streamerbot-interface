@@ -539,7 +539,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("announceStatus(id,label)", self.app_js)
         self.assertIn("function renderEventSubscriptions(){return window.LocalCastEventSubscriptions.renderSubscriptions()}", self.app_js)
         self.assertIn("function renderSubscriptions(){", self.event_subscriptions_js)
-        self.assertNotRegex(self.event_subscriptions_js, r"\\bstatus\\.textContent\\s*=")
+        self.assertNotIn("status.textContent=", self.event_subscriptions_js)
 
 if __name__ == "__main__":
     unittest.main()
