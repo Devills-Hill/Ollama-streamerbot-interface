@@ -1693,3 +1693,6 @@ The automated suite is complete only when every application subsystem has a docu
 
 
 > December 20, 2026 headless test follow-up correction: ensured the live-stream state is established before dispatching the mid-stream event, and separated the two output gates in assertions: emergency stop permits local offline preview while master chat-output disablement blocks offline capture as well as live delivery. Static test-source review only; not executed. No GitHub Actions used.
+
+
+> December 20, 2026 emergency-stop preview contract clarification: the emergency stop blocks external actions and live delivery but intentionally leaves local offline preview available; the regression assertion now checks that behaviour. The separate master chat-output permission test continues to verify that disabled chat output blocks both live and offline-captured messages. Static review only; not executed. No GitHub Actions used.
