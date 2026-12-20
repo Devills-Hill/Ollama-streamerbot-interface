@@ -2892,3 +2892,6 @@ The automated suite is complete only when every application subsystem has a docu
 
 
 > December 20, 2026 V1.2 event-reaction connected delivery acceptance source coverage: added a safe-fake regression that allows a permitted Twitch follow event through generation and the production outbound delivery boundary. It asserts the exact Streamer.bot SendMessage request, successful-reaction counter, cooldown timestamp and in-flight cleanup. Also repaired test discovery for the contextual unknown-catalog-event guidance regression by moving it back inside the unittest class before the module runner. This remains mocked connected-path coverage, not live Streamer.bot acceptance. No tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+> December 20, 2026 V1.2 test-module entry-point cleanup: a post-commit source audit found the headless runtime test module contained two identical `unittest.main()` guards after the earlier test-discovery repair. Removed the duplicate and retained one final module entry point after all test methods. Static source inspection only; the suite was not executed.
