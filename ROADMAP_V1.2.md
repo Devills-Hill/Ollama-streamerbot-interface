@@ -993,7 +993,7 @@ The uploaded 2026-12-20 report was produced from commit `7a6243de` with Python 3
    - Streamer.bot discovery, typed requests, response validation and capability classification → `streamerbot_protocol.py`, `capability_contracts.py`, and `capability_manager.py`.
    - Settings persistence → `runtime_settings.py` and the settings API in `webapp.py`.
    - Viewer memory and event context → `viewer_memory.py`, `viewer_conversation_memory.py`, and `headless_stream_context.py`.
-   - GPU selection/telemetry and llama.cpp setup → `hardware_detection.py`, the current NVIDIA telemetry module and `llama_runtime.py`.
+   - GPU selection/telemetry and llama.cpp setup → `hardware_detection.py`, host GPU inventory/telemetry in `hardware_detection.py` and `llama_runtime.py`.
    - Action audit privacy → the current audit writer/API path in `webapp.py`.
    Keep each test's original security/privacy assertion where the feature still exists. Delete a legacy test only after proving that its behaviour is no longer part of the supported product or that equivalent current-owner coverage already exists.
 2. **Dashboard UI contract failures.** Reconcile each assertion in `tests/test_web_ui_contracts.py` against current `web/index.html`, CSS and JavaScript. Classify as (a) a real missing user-facing behaviour, (b) an obsolete exact-string/markup expectation, or (c) a test setup/fixture defect. Fix product regressions in the UI; update only assertions whose old contract is demonstrably obsolete.
