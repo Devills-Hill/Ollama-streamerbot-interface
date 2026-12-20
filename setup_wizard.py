@@ -9,6 +9,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+VALID_PERSONALITY_PRESETS = {"Balanced companion", "Quiet observer"}
+
+
 def _state_path(data_dir: Path) -> Path:
     return Path(data_dir) / "setup-state.json"
 
@@ -214,7 +217,7 @@ def build_setup_overview(
     personality_preset = settings.get("personality_preset", "Balanced companion")
     custom_instructions = settings.get("custom_instructions", "")
     character_ready = (
-        isinstance(personality_preset, str) and bool(personality_preset.strip())
+        isinstance(personality_preset, str) and personality_preset in VALID_PERSONALITY_PRESETS
     ) or (
         isinstance(custom_instructions, str) and bool(custom_instructions.strip())
     )
