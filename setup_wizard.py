@@ -192,9 +192,10 @@ def build_setup_overview(
     hardware_info = hardware.get("hardware", {}) if isinstance(hardware, dict) else {}
     cpu_info = hardware_info.get("cpu", {}) if isinstance(hardware_info, dict) else {}
     gpu_info = hardware_info.get("gpu", {}) if isinstance(hardware_info, dict) else {}
+    gpu_available = gpu_info.get("available") is True
     hardware_detail = (
         f"{cpu_info.get('model', 'CPU unknown')} · {cpu_info.get('logical_cores', 'unknown')} logical cores; "
-        + (f"{gpu_info.get('name')} · {gpu_info.get('memory_mb')} MiB" if gpu_info.get("available") else "GPU details not exposed; review the System hardware panel.")
+        + (f"{gpu_info.get('name')} · {gpu_info.get('memory_mb')} MiB" if gpu_available else "GPU details not exposed; review the System hardware panel.")
     )
     bot_login_ready = bool(str(settings.get("bot_login", "")).strip())
     memory_enabled = (settings.get("viewer_memory_enabled") is True
@@ -205,7 +206,7 @@ def build_setup_overview(
     )
     steps = [
         {"id": "hardware", "title": "Hardware and inference allocation",
-         "state": "ready" if gpu_info.get("available") else "optional",
+         "state": "ready" if gpu_available else "optional",
          "detail": hardware_detail, "tab": "system", "required": False},
         {"id": "inference", "title": "Local inference and model", "state": "ready" if model_ready else "attention",
          "detail": model_detail,
