@@ -13,9 +13,10 @@ def _state_path(data_dir: Path) -> Path:
     return Path(data_dir) / "setup-state.json"
 
 
-def _open_state_directory(data_dir: Path) -> int:
+def _open_state_directory(data_dir: Path, *, create: bool = False) -> int:
     root = Path(data_dir)
-    root.mkdir(parents=True, exist_ok=True)
+    if create:
+        root.mkdir(parents=True, exist_ok=True)
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     descriptor = os.open(root, flags)
     if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
@@ -65,7 +66,7 @@ def read_setup_state(data_dir: Path) -> dict:
 
 
 def mark_setup_complete(data_dir: Path) -> dict:
-    directory_fd = _open_state_directory(data_dir)
+    directory_fd = _open_state_directory(data_dir, create=True)
     payload = {
         "schema_version": 1, "completed": True,
         "completed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
