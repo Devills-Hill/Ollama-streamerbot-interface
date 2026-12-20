@@ -617,8 +617,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # was being parsed or enriched, so use the latest durable controls here.
         current_settings = self.settings_provider()
         limit = self._bounded_int_setting(current_settings, "max_pending_replies", 25, 1, 1000)
-        if ((emergency_stop_active(self.data_dir) or current_settings.get("chat_output_enabled", True) is not True)
-                and current_settings.get("offline_mode") is not True):
+        # Offline Test Mode simulates delivery, but the shared chat-output
+        # permission still governs whether a reply may enter the outbound pipeline.
+        if current_settings.get("chat_output_enabled", True) is not True:
+            return False
+        if emergency_stop_active(self.data_dir) and current_settings.get("offline_mode") is not True:
             return False
         with self._lock:
             if self.stop_event.is_set() or generation != self.session_generation:
