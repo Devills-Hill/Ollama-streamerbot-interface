@@ -66,10 +66,15 @@ def stable_event_key(normalized: Any) -> str | None:
     if isinstance(message, dict):
         candidates.extend((message.get("id"), message.get("messageId"), message.get("message_id")))
     stable_id = next(
-        (str(value).strip() for value in candidates if value is not None and str(value).strip()),
+        (text for value in candidates
+         if value is not None
+         for text in (str(value).strip(),)
+         if text and len(text) <= 256),
         "",
     )
     if not stable_id:
         return None
-    identity = f"{normalized.source.lower()}|{normalized.event_type.lower()}|{stable_id}"
+    source = str(normalized.source).lower()[:128]
+    event_type = str(normalized.event_type).lower()[:128]
+    identity = f"{source}|{event_type}|{stable_id}"
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
