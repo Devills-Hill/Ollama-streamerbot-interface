@@ -1710,12 +1710,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
             runtime.connection.request.assert_not_called()
             settings["offline_mode"] = True
-            self.assertTrue(runtime._send_runtime_message("local preview", runtime.session_generation))
+            self.assertFalse(runtime._send_runtime_message("local preview", runtime.session_generation))
             runtime.connection.request.assert_not_called()
             self.assertTrue(runtime.snapshot()["emergency_stop"])
 
 
-    def test_master_chat_output_permission_blocks_live_messages_but_not_offline_preview(self):
+    def test_master_chat_output_permission_blocks_live_and_offline_captured_messages(self):
         with tempfile.TemporaryDirectory() as directory:
             settings = {"chat_output_enabled": False, "offline_mode": False, "send_platform": "twitch"}
             runtime = HeadlessChatbotRuntime(
