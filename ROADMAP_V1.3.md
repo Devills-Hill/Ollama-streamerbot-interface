@@ -48,12 +48,12 @@ Do not mark an entire priority complete when only one subtask is finished. Recor
 
 ### 3.1 Supported-event inventory and contracts
 
-- [ ] Inventory the event types and payload fields actually exposed by the currently supported Streamer.bot integration and the application's current subscriptions.
-- [ ] For each event, document required, optional and nullable fields; actor, target and moderator identity semantics; timestamps/IDs; and expected behaviour when fields are absent.
-- [ ] Define a normalized internal event representation without losing source event type or provenance.
-- [ ] Version or otherwise make changes to normalized event contracts detectable by tests.
-- [ ] Maintain fixtures based on sanitized representative payloads; do not commit real viewer secrets or unnecessary personal data.
-- [ ] Explicitly classify unsupported, unknown and malformed event types. Unknown events must not be guessed into a supported action.
+- [~] Inventory the application's required fallback subscriptions and existing fixture-backed event families in docs/STREAMERBOT_EVENT_SUPPORT_V1.3.md; exhaustive connected-instance catalog and payload inventory remains open.
+- [~] Document observed fixture fields, actor/target semantics, timestamp/ID behaviour and missing-field handling for the currently fixture-backed events; provider-version-specific required/optional/nullable schemas and moderator semantics remain open.
+- [x] Define NormalizedEvent with source, event type, original timestamp, parsed timestamp, data and original packet provenance.
+- [~] Add NORMALIZED_EVENT_CONTRACT_VERSION = 1 and focused regression tests; test execution and future version-bump enforcement remain open.
+- [~] Review the existing synthetic fixture corpus and document its limits; sanitized provider-captured representative fixtures are still needed before claiming real payload coverage.
+- [~] Document unknown and malformed event handling in the support matrix; confirm and test all runtime dispositions through the end-to-end harness in Priority 2.
 
 **Deliverables:** Event support matrix, normalized event contract, sanitized fixtures and contract tests.
 
@@ -487,10 +487,10 @@ Do not mark an entire priority complete when only one subtask is finished. Recor
 
 ### 14.1 Project status and navigation
 
-- [ ] Update README status to identify V1.2.0 as the stable baseline and V1.3 as active development on `develop`.
-- [ ] Replace stale V1.1 release/deployment wording and links where they misrepresent current status.
-- [ ] Link the current V1.2 and V1.3 roadmaps and explain stable versus development branches.
-- [ ] Ensure referenced documents, scripts and dashboard workspace names exist.
+- [x] Update README status to identify V1.2.0 as the stable baseline and V1.3 as active development on `develop`.
+- [x] Replace stale V1.1 release/deployment wording and links where they misrepresent current status; production deployment guidance now identifies V1.2.0 as stable and V1.3 as development-only.
+- [x] Link the current V1.2 and V1.3 roadmaps and explain stable versus development branches.
+- [~] Verify all README local Markdown links and referenced shell-script paths exist in the develop tree; dashboard workspace-name cross-check remains open.
 - [ ] Preserve historical V1.1 migration notes only where clearly labelled historical.
 
 ### 14.2 Installation, deployment and architecture
@@ -804,6 +804,13 @@ Never mark a phase complete based only on code review, a planned test, or a test
 - Updated `CHANGELOG.md`. Commit: `10c31b47643749b47df840cfc86793433db79e3b`.
 - Verification: static source/fixture/tree review only. Tests were added but **not run**; no build, browser check, live Streamer.bot/Twitch/OBS check, deployment or GitHub Actions run. README's full command/link audit remains incomplete. The Step 1 exit gate is therefore still open.
 - Next: finish the README command/link audit, run the focused protocol/fixture tests when authorized, resolve any failures, then proceed to Step 2's end-to-end fake-sink workflow harness. Do not enable new public reactions.
+
+### README documentation audit — 2026-12-21
+
+- Audited all README local Markdown links against the develop tree: all local targets exist (ROADMAP_V1.3.md, ROADMAP_V1.2.md, ROADMAP.md and LICENSE). The README's referenced shell-script paths exist in the tree. Reviewed the documented production updater, volume-preserving stop command, backup/restore commands and explicit warning against routine docker compose down -v.
+- Found and corrected one stale deployment paragraph that still referred to V1.1; it now states V1.2.0 is stable on main and V1.3 development on develop is not deployed by docker-deploy.sh. README commit: c689428ad38b878af3ac4eb01b41884925de3bed.
+- Updated the 3.1 and 14.1 checklists to distinguish completed documentation/source work from remaining provider-specific fixture evidence, test execution, full command verification and workspace-name checks.
+- Static documentation/tree inspection only. No shell commands, tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
 
 ## 20. Implementation and verification log
 
