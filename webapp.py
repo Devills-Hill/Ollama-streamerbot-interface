@@ -3147,10 +3147,24 @@ class Handler(BaseHTTPRequestHandler):
                         # concurrent profile edits and deletes.
                         with SETTINGS_LOCK:
                             profile = read_profile(DATA_DIR, profile_id)
-                            exported = {"name": profile["name"], "settings": profile["settings"],
-                                        "hardware": profile.get("hardware", {}),
-                                        "character_profile": profile.get("character_profile", {}),
-                                        "model_parameters": profile.get("model_parameters", {})}
+                            # Treat the persisted profile file as untrusted at every
+                            # outbound boundary, not only when it is applied/duplicated.
+                            exported_settings = validator(profile["settings"])
+                            exported_hardware = (
+                                validate_hardware_for_selected_model(profile["hardware"])
+                                if profile.get("hardware") else {}
+                            )
+                            exported_character = (
+                                validate_character_profile(profile["character_profile"])
+                                if profile.get("character_profile") else {}
+                            )
+                            exported_model_parameters = validate_model_parameter_bundle(
+                                profile.get("model_parameters", {})
+                            )
+                            exported = {"name": profile["name"], "settings": exported_settings,
+                                        "hardware": exported_hardware,
+                                        "character_profile": exported_character,
+                                        "model_parameters": exported_model_parameters}
                         self.send_json(200, {"profile": exported})
                         return
                     if action == "duplicate" and set(payload) == {"action", "profile_id", "name", "expected_updated_at"}:
