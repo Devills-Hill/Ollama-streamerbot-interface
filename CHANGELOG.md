@@ -2878,3 +2878,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Setup preflight lifecycle audit: reused the shared strict ISO-8601 timestamp parser for the UTC-only `completed_at` field, rejecting impossible calendar dates that permissive `Date.parse()` could normalize. Added the setup preflight owner to the canonical-editor lifecycle ledger, documenting response validation, checklist preservation, operation exclusion, preview boundaries and deferred acceptance. Updated app asset cache key to `20261220-359`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
+- Responsive setup checklist: on phone-width layouts, setup preflight cards now stack their navigation actions into full-width, left-aligned buttons and keep long titles/details shrink-safe and wrapped. Desktop/tablet grid behaviour is unchanged. Updated stylesheet cache key to `20261220-144`. Added the correction and deferred device/browser acceptance to V1.2 work package F. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
