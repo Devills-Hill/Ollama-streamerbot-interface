@@ -2,6 +2,11 @@
 window.LocalCastDashboardLive = (() => {
  const dashboardGpuUtilHistory = new Map();
  const dashboardSystemHistory = {cpu: [], memory: []};
+ function chartAccessibleSummary(label,points,suffix="%"){
+  if(!points.length)return label+" over the last 30 seconds. No live samples are available.";
+  const values=points.map(point=>point.value),latest=values[values.length-1],minimum=Math.min(...values),maximum=Math.max(...values);
+  return label+" over the last 30 seconds. Latest "+latest.toFixed(0)+suffix+"; range "+minimum.toFixed(0)+" to "+maximum.toFixed(0)+suffix+" across "+points.length+" "+(points.length===1?"sample":"samples")+".";
+ }
  function renderGpuTelemetry(telemetry, selectedUuids, getElement, announceStatus) {
   const $ = getElement;
   const gpuRoot=$("dashboard-gpu-list");
@@ -65,7 +70,7 @@ window.LocalCastDashboardLive = (() => {
    const name=document.createElement("span");name.textContent=label+" · last 30 seconds";
    const current=document.createElement("strong");current.textContent=Number.isFinite(value)?value.toFixed(0)+suffix:(metricStates[key]?.status==="warming_up"?"Sampling…":"N/A");
    head.append(name,current);wrap.appendChild(head);
-   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" over the last 30 seconds");
+   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("role","img");svg.setAttribute("aria-label",chartAccessibleSummary(label,recent,suffix));
    [10,38,66].forEach(y=>{const grid=document.createElementNS(svg.namespaceURI,"line");grid.setAttribute("x1","0");grid.setAttribute("x2","300");grid.setAttribute("y1",String(y));grid.setAttribute("y2",String(y));grid.setAttribute("class","live-dashboard-gpu-chart-grid");svg.appendChild(grid)});
    const coords=recent.map(point=>(((point.time-(sampleTime-30000))/30000)*300).toFixed(1)+","+(66-(point.value/100)*56).toFixed(1));
    if(coords.length){const poly=document.createElementNS(svg.namespaceURI,"polyline");poly.setAttribute("points",coords.join(" "));poly.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(poly)}
@@ -101,7 +106,7 @@ window.LocalCastDashboardLive = (() => {
    const graphValue=document.createElement("strong");graphValue.textContent=Number.isFinite(gpu.utilization_gpu_pct)?gpu.utilization_gpu_pct.toFixed(0)+"%":"N/A";
    graphTitle.append(graphLabel,graphValue);graph.appendChild(graphTitle);
    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-   svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("role","img");svg.setAttribute("aria-label",(gpu.name||gpu.uuid||"GPU")+" utilisation over the last 30 seconds");
+   svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("role","img");svg.setAttribute("aria-label",chartAccessibleSummary((gpu.name||gpu.uuid||"GPU")+" utilisation",recent,"%"));
    svg.setAttribute("preserveAspectRatio","none");
    [10,38,66].forEach(y=>{const grid=document.createElementNS(svg.namespaceURI,"line");grid.setAttribute("x1","0");grid.setAttribute("x2","300");grid.setAttribute("y1",String(y));grid.setAttribute("y2",String(y));grid.setAttribute("class","live-dashboard-gpu-chart-grid");svg.appendChild(grid)});
    const coords=recent.map(point=>{const x=recent.length<2?300:((point.time-(sampleTime-30000))/30000)*300;const y=66-(point.value/100)*56;return x.toFixed(1)+","+y.toFixed(1)});
