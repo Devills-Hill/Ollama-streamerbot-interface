@@ -62,12 +62,20 @@ def migration_status(data_dir: Path) -> dict:
 
 
 def _apply_initial_layout(data_dir: Path) -> None:
+    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     for name in ("backups", "profiles", "prompt-drafts", "character-profile-history"):
         path = Path(data_dir) / name
-        if path.is_symlink():
-            raise ValueError(f"Migration refused symbolic-link directory: {name}")
         path.mkdir(mode=0o700, parents=True, exist_ok=True)
-        os.chmod(path, 0o700)
+        try:
+            descriptor = os.open(path, directory_flags)
+        except OSError as exc:
+            raise ValueError(f"Migration requires a real application-data directory: {name}") from exc
+        try:
+            if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+                raise ValueError(f"Migration requires a real application-data directory: {name}")
+            os.fchmod(descriptor, 0o700)
+        finally:
+            os.close(descriptor)
 
 
 def _write_version(data_dir: Path, version: int) -> None:
