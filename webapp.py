@@ -524,6 +524,7 @@ def settings_inventory() -> list[dict]:
         "inference_timeout": runtime_defaults.request_timeout,
         "custom_instructions": runtime_defaults.custom_character_instructions,
         "offline_mode": False,
+        "consent_prompts_enabled": False,
         "event_reaction_guidance_json": "{}",
         "viewer_memory_enabled": False,
         "usage_analytics_enabled": False,
