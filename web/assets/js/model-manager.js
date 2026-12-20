@@ -221,7 +221,7 @@ $("model-parameters-reset").onclick=async()=>{
   Object.values(MODEL_PARAMETER_FIELDS).forEach(id=>{$(id).value=""});
   renderModelParameterEditState("Model-specific overrides cleared. The active model now inherits global inference defaults.");
  }catch(error){
-  requestSubmitted=error.requestSubmitted===true;
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(error.status===409){await reconcileModelParameterConflict(submittedModel,"reset");return}
   if(!requestSubmitted){renderModelParameterEditState("Override reset was not submitted: "+error.message);return}
   try{
@@ -350,7 +350,7 @@ async function removeModel(path,confirmation){
    if(!refreshed)announceStatus("model-selection-status","Removal of "+path+" was confirmed, but the model inventory refresh failed. Refresh before further model changes.");
    return true;
   }catch(error){
-   requestSubmitted=error.requestSubmitted===true;
+   requestSubmitted=requestSubmitted||error.requestSubmitted===true;
    if(removeConfirmed)throw error;
    if(!requestSubmitted)throw error;
    announceStatus("model-selection-status","Model removal acknowledgement is uncertain. Reading back the downloaded-model inventory before advising a retry…");
@@ -384,7 +384,7 @@ async function setActiveModel(){
   const parametersRefreshed=await refreshModelParameters();
   if(parametersRefreshed===false)announceStatus("model-selection-status","The model selection was saved for next startup, but model-specific overrides could not be refreshed. The currently running model was not restarted.");
  }catch(error){
-  requestSubmitted=error.requestSubmitted===true;
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(selectionConfirmed){announceStatus("model-selection-status","The model selection was saved for next startup, but a follow-up refresh failed: "+error.message+". The currently running model was not restarted.");return}
   if(!requestSubmitted){announceStatus("model-selection-status","Model selection was not submitted: "+error.message);return}
   announceStatus("model-selection-status","Model selection acknowledgement is uncertain. Reading back the canonical selection before advising a retry…");
