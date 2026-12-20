@@ -61,7 +61,8 @@ class PartialDownloadCleanupTests(unittest.TestCase):
 
         found = list_stale_partial_downloads(self.root, older_than_seconds=604800,
                                              now=self.old_time + 900_000)
-        self.assertEqual(found, [])
+        # The valid stale fixture from setUp remains listable; the symlink and model do not.
+        self.assertEqual([item["path"] for item in found], [self.stale.name])
         with self.assertRaises(ValueError):
             remove_stale_partial_download(
                 self.root, link.name, confirmation=f"DELETE PARTIAL {link.name}",
