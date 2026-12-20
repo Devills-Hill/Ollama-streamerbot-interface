@@ -20,6 +20,7 @@ window.LocalCastModelManager = (() => {
  let modelFilesRefreshPending = false;
  let partialDownloadsRequestId = 0;
  let partialDownloadsBusy = false;
+ let partialDownloadsCleanupInFlight = false;
  function configure(dependencies) {
   api = dependencies.api;
   $ = dependencies.getElement;
@@ -263,8 +264,8 @@ function formatModelBytes(value){
  return size.toFixed(index===0?0:1)+" "+units[index];
 }
 let partialDownloadsRefreshInFlight=false;
-async function refreshPartialDownloads(){
- if(partialDownloadsRefreshInFlight)return false;
+async function refreshPartialDownloads({duringCleanup=false}={}){
+ if(partialDownloadsRefreshInFlight||(partialDownloadsCleanupInFlight&&!duringCleanup))return false;
  partialDownloadsRefreshInFlight=true;
  const requestId=++partialDownloadsRequestId;
  const status=$("model-partials-status"),disk=$("model-partials-disk"),root=$("model-partials-list"),button=$("model-partials-refresh");
@@ -301,11 +302,11 @@ async function refreshPartialDownloads(){
  }
 }
 async function cleanupPartialDownload(path){
- if(partialDownloadsBusy||modelSelectionSaving||modelFilesRefreshing)return;
+ if(partialDownloadsBusy||partialDownloadsCleanupInFlight||modelSelectionSaving||modelFilesRefreshing)return;
  if(typeof path!=="string"||!path)return;
  const confirmation=window.prompt("This permanently deletes the resumable bytes for this model. The model will need to be downloaded again.\n\nType DELETE PARTIAL "+path+" to continue.");
  if(confirmation!=="DELETE PARTIAL "+path)return;
- partialDownloadsBusy=true;
+ partialDownloadsBusy=true;partialDownloadsCleanupInFlight=true;
  const status=$("model-partials-status"),button=$("model-partials-refresh");
  if(button)button.disabled=true;
  status.textContent="Removing the confirmed stale partial…";
@@ -316,18 +317,18 @@ async function cleanupPartialDownload(path){
   const result=await request;
   if(!result||result.removed!==true||result.path!==path)throw new Error("The server did not confirm removal of the exact partial path.");
   status.textContent="Removed "+path+" ("+formatModelBytes(result.size_bytes)+"). Refreshing inventory…";
-  const paths=await refreshPartialDownloads();
+  const paths=await refreshPartialDownloads({duringCleanup:true});
   if(!Array.isArray(paths))status.textContent="Removal of "+path+" was confirmed, but the recovery inventory could not be refreshed. Refresh before further cleanup.";
  }catch(error){
   requestSubmitted=requestSubmitted||error.requestSubmitted===true;
    if(!requestSubmitted){status.textContent="Partial cleanup was not submitted: "+error.message+" No partial file was changed by this request.";return}
   status.textContent="Partial cleanup was submitted but its acknowledgement was not confirmed. Refreshing the recovery inventory before advising a retry…";
-  const paths=await refreshPartialDownloads();
+  const paths=await refreshPartialDownloads({duringCleanup:true});
   if(!Array.isArray(paths)){status.textContent="The cleanup outcome for "+path+" remains unknown: "+error.message+" The recovery inventory could not be verified. Do not retry until a successful refresh."}
   else if(paths.includes(path)){status.textContent="Cleanup was submitted but the refreshed inventory still contains "+path+". Inspect the entry before retrying."}
   else{status.textContent="Cleanup acknowledgement was not confirmed, but the refreshed inventory no longer contains "+path+". The partial is absent from the current eligible cleanup inventory."}
  }
- finally{partialDownloadsBusy=false;if(button)button.disabled=false}
+ finally{partialDownloadsBusy=false;partialDownloadsCleanupInFlight=false;if(button)button.disabled=false}
 }
 function renderModelSelectionBusy(){
  const busy=modelFilesRefreshing||modelSelectionSaving;
@@ -434,6 +435,6 @@ async function setActiveModel(){
  return Object.freeze({
   configure, renderDownload: renderModelDownload, searchModels, startDirectUrlDownload,
   inspectModel, showSelectedModel, beginModelDownload, cancelModelDownload,
-  refreshModelParameters, refreshPartialDownloads, removeModel, updateEditorState:()=>renderModelParameterEditState($("model-parameters-status").textContent), hasPendingEdits:()=>modelParametersDirty(), hasPendingSelectionEdits:()=>modelSelectionBaseline!==null&&$("model-library").value!==modelSelectionBaseline, hasPendingOperation:()=>modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh||modelParametersConfirmingReset||modelSelectionSaving||modelFilesRefreshing||partialDownloadsBusy||downloadStartInFlight||downloadCancelInFlight||downloadInProgress, refreshModelFiles, setActiveModel
+  refreshModelParameters, refreshPartialDownloads, removeModel, updateEditorState:()=>renderModelParameterEditState($("model-parameters-status").textContent), hasPendingEdits:()=>modelParametersDirty(), hasPendingSelectionEdits:()=>modelSelectionBaseline!==null&&$("model-library").value!==modelSelectionBaseline, hasPendingOperation:()=>modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh||modelParametersConfirmingReset||modelSelectionSaving||modelFilesRefreshing||partialDownloadsBusy||partialDownloadsCleanupInFlight||downloadStartInFlight||downloadCancelInFlight||downloadInProgress, refreshModelFiles, setActiveModel
  });
 })();
