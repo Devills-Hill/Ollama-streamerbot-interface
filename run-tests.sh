@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Local regression runner with one complete, unsplit failure report.
-# No Docker, network, deployment, or persistent application-data access.
+# No Docker build, network, deployment, or persistent application-data access.
 # Tests receive a disposable APP_DATA_DIR that is removed on exit.
 set -uo pipefail
 
@@ -80,7 +80,7 @@ FAILURES="$REPORT_DIR/failures.txt"
   echo "  shell-checks.txt    Bash, JavaScript and Python static syntax-check output"
   echo "  python-tests.txt    Complete unittest output"
   echo "  coverage.txt       Branch coverage summary"
-  echo "  failures.txt"        One complete file containing every failure/error excerpt"
+  echo "  failures.txt        One complete file containing every failure/error excerpt"
 } > "$SUMMARY"
 
 {
@@ -148,7 +148,6 @@ COVERAGE_STATUS=0
   fi
 
   echo
-  echo
   echo "Docker Compose configuration check"
   echo "=================================="
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
@@ -186,6 +185,8 @@ export PYTHONUNBUFFERED=1
 COVERAGE_LOG="$REPORT_DIR/coverage.txt"
 : > "$COVERAGE_LOG"
 if [[ "$MODE" == "--ui" ]]; then
+  COVERAGE_STATUS=2
+  echo "SKIP: coverage is not collected in --ui mode." > "$COVERAGE_LOG"
   TEST_DESCRIPTION="Dashboard UI contract tests"
   "$PYTHON" -m unittest discover -s tests -p 'test_web_ui_contracts.py' -v > "$PYTHON_LOG" 2>&1
   PYTHON_STATUS=$?
@@ -262,7 +263,7 @@ PY
 fi
 
 
-if [[ "$SHELL_STATUS" -eq 0 && "$STATIC_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 && "$COVERAGE_STATUS" -eq 0 ]]; then
+if [[ "$SHELL_STATUS" -eq 0 && "$STATIC_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 && ( "$MODE" == "--ui" || "$COVERAGE_STATUS" -eq 0 ) ]]; then
   RESULT="PASS"
 else
   RESULT="FAIL"
@@ -275,7 +276,7 @@ fi
   echo "JavaScript syntax checks: $([[ "$JS_STATUS" -eq 0 ]] && echo PASS || ([[ "$JS_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
   echo "Python compile checks: $([[ "$COMPILE_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "Docker Compose config: $([[ "$COMPOSE_STATUS" -eq 0 ]] && echo PASS || ([[ "$COMPOSE_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
-  echo "Coverage report: $([[ "$COVERAGE_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
+  echo "Coverage report: $([[ "$COVERAGE_STATUS" -eq 0 ]] && echo PASS || ([[ "$COVERAGE_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
   echo "$TEST_DESCRIPTION: $([[ "$PYTHON_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "Python exit code: $PYTHON_STATUS"
   echo "Static-check exit code: $STATIC_STATUS"
