@@ -871,3 +871,57 @@ docker compose --profile inference logs --tail=100 llama
 ```
 
 Confirm the startup log reports `n_slots = 1`. Then send one short addressed chat message or a short personality preview and inspect the llama.cpp logs for a completed task without `failed to find a memory slot` or `Context size has been exceeded`. Do not increase context size or GPU layers as the first response to KV-cache errors. Preserve `nr5-data` and `nr5-models`; never use `docker compose down -v`.
+
+
+## 15. Unified local automated verification
+
+Use the repository-level runner for a repeatable offline baseline:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+bash scripts/run_all_checks.sh
+```
+
+The runner creates a disposable `APP_DATA_DIR`, directs Python bytecode into a temporary directory, compiles Python sources, runs the complete `unittest` discovery suite, syntax-checks every tracked-tree shell script it finds, and syntax-checks browser JavaScript when Node.js is available. Set `REQUIRE_NODE=1` to make Node.js mandatory. It does not mount, stop, restart, or modify Docker services or persistent volumes. It does not require network access.
+
+The existing `scripts/run_tests.sh` remains the isolated containerized Python-suite option. It runs with networking disabled and a read-only source mount. The unified runner is intended for a developer checkout; install the declared Python requirements first.
+
+### 15.1 Event replay and Streamer.bot protocol simulation
+
+`tests/support/streamerbot_simulator.py` provides an in-memory peer for the production `StreamerBotConnection` packet dispatcher. `tests/test_streamerbot_event_simulator.py` verifies ordered event delivery, event bursts, malformed-envelope rejection, request/response correlation, and disconnect/reconnect handling. These tests are part of ordinary unittest discovery and never open a socket or execute external actions.
+
+The simulator is deliberately below the live integration boundary: it proves how the production transport dispatches packets, not that a real Streamer.bot installation emitted a particular event or that the complete chatbot generated and delivered the correct response. Extend it with sanitized recorded fixtures and expected downstream outcomes as each event workflow is brought under test. Never replay secrets, private viewer content or unsanitized raw session logs.
+
+### 15.2 Whole-application automation layers
+
+Build and maintain automation in these layers, keeping offline and live acceptance separate:
+
+1. **Python domain and API regression:** all existing unittest modules; validation, persistence, authorization, privacy, concurrency, error paths and API contracts.
+2. **Event-driven workflow tests:** replay sanitized Streamer.bot envelopes through transport and runtime entry points; assert expected state changes, inference decisions, response routing, cooldowns, deduplication and prohibited side effects.
+3. **External-service simulators:** deterministic test doubles for Streamer.bot request/event traffic, llama.cpp OpenAI-compatible responses, OBS connection/status, filesystem failures and host telemetry. No public Twitch posting or destructive action in ordinary tests.
+4. **Frontend browser automation:** use Playwright against an isolated disposable application instance to cover every workspace, primary editor save/refresh/reset, dirty-state navigation, dialogs, keyboard flows, responsive breakpoints, loading/empty/error states and API failure recovery. Add axe-core scans and computed contrast/touch-target checks where the rendered page permits reliable measurement.
+5. **API-to-browser integration:** exercise the actual local backend with disposable data and mocked external dependencies; verify browser request, backend validation, persistence/read-back and rendered state as one workflow.
+6. **Live integration acceptance:** a separately enabled, explicitly configured test Streamer.bot instance verifies authentication, catalog discovery, subscription acknowledgement, actual event reception, reconnect and safe event reactions. Live Twitch, OBS scene changes, hardware/GPU inference and deployment remain opt-in acceptance, never implicit side effects of the default suite.
+7. **Reports and evidence:** retain command, commit, environment, test count, pass/fail, skipped checks and failure logs. A skipped or unavailable layer must be reported as such, never silently counted as passed.
+
+### 15.3 Event acceptance contract
+
+For every supported event scenario, define both positive and negative expectations:
+
+- Envelope is received, normalized and routed to the intended handler.
+- Subscription, event-category, safety and permission policy is respected.
+- Expected context/state is updated once; duplicates and stale-session events do not produce duplicate work.
+- Inference is invoked only when policy requires it; test responses are deterministic and do not require a downloaded model.
+- Expected outgoing action/reply is represented by a fake sink and matches the exact expected target/payload.
+- Disabled, malformed, unauthorized, internal/test and irrelevant events cause no prohibited context update, inference or outbound action.
+- Disconnect, timeout, reconnect and subscription recovery have bounded, observable outcomes.
+
+Do not equate transport receipt with successful end-to-end response. Record separate assertions for receipt, dispatch, policy decision, inference request, generated response and outbound acknowledgement.
+
+### 15.4 Safety and execution boundaries
+
+The default automated suite must be offline and side-effect-contained. It must not contact Twitch, send public chat messages, trigger real Streamer.bot actions, change OBS scenes, download models, alter GPU assignments, access production data volumes or deploy containers. Live tests require a dedicated test profile, explicit endpoint configuration, harmless allowlisted actions and an operator-initiated command. Secrets must be injected through the local environment and redacted from all reports.
+
+No GitHub Actions or other hosted CI workflow is used. Developers run the checks locally and record the results against the exact commit. The runner is source-added but must not be described as passing until it is executed in a suitable developer environment.
