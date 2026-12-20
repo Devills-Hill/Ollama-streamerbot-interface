@@ -614,10 +614,30 @@ def _sha256_file_fd(directory_fd: int, name: str) -> str:
 
 def _promote_partial_without_overwrite_at(directory_fd: int, partial_name: str,
                                            target_name: str) -> None:
-    """Atomically publish a partial within the pinned transaction directory."""
-    os.link(partial_name, target_name, src_dir_fd=directory_fd,
-            dst_dir_fd=directory_fd, follow_symlinks=False)
-    os.unlink(partial_name, dir_fd=directory_fd)
+    """Publish only the verified regular-file inode within the pinned directory."""
+    with _open_regular_file_readonly_fd(directory_fd, partial_name) as source:
+        source_info = os.fstat(source.fileno())
+        os.link(partial_name, target_name, src_dir_fd=directory_fd,
+                dst_dir_fd=directory_fd, follow_symlinks=False)
+        try:
+            published_info = os.stat(
+                target_name, dir_fd=directory_fd, follow_symlinks=False,
+            )
+            if (not stat.S_ISREG(published_info.st_mode)
+                    or (published_info.st_dev, published_info.st_ino)
+                    != (source_info.st_dev, source_info.st_ino)):
+                # The leaf changed between opening it and linkat. Do not leave
+                # a symlink or unrelated inode published as the model.
+                os.unlink(target_name, dir_fd=directory_fd)
+                raise ValueError("Partial file changed during atomic publication.")
+            current_partial = os.stat(
+                partial_name, dir_fd=directory_fd, follow_symlinks=False,
+            )
+            if (current_partial.st_dev, current_partial.st_ino) == (
+                    source_info.st_dev, source_info.st_ino):
+                os.unlink(partial_name, dir_fd=directory_fd)
+        except Exception:
+            raise
 
 
 def _promote_partial_without_overwrite(partial: Path, target: Path) -> None:
