@@ -1,6 +1,6 @@
 """Tests for the UI-independent Streamer.bot protocol helpers."""
 
-import unittest
+import json\nimport unittest
 
 from streamerbot_protocol import StreamerBotProtocol
 
@@ -179,3 +179,36 @@ class StreamerBotProtocolTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_subscription_parser_bounds_payload_and_names(self):
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.parse_subscriptions(" " * (256 * 1024 + 1))
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.parse_subscriptions('{"Twitch": ["' + ("x" * 161) + '"]}')
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.parse_subscriptions(
+                '{"Twitch": [' + ','.join('"Event%d"' % i for i in range(1001)) + ']}'
+            )
+
+    def test_subscription_parser_rejects_excessive_total_categories(self):
+        payload = {f"Category{i}": [f"Event{i}"] for i in range(101)}
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.parse_subscriptions(json.dumps(payload))
+
+    def test_event_metadata_and_timestamp_strings_are_bounded(self):
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.normalize_event({
+                "event": {"source": "T" * 161, "type": "ChatMessage"}, "data": {},
+            })
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.normalize_event({
+                "event": "E" * 161, "data": {},
+            })
+
+    def test_get_events_rejects_excessive_aggregate_entries(self):
+        events = {f"Category{i}": [f"Event{j}" for j in range(5000)] for i in range(5)}
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.validate_discovery_response(
+                "GetEvents", {"status": "ok", "events": events},
+            )
