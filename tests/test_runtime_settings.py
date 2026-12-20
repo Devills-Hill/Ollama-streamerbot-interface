@@ -77,6 +77,20 @@ class RuntimeSettingsTests(unittest.TestCase):
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             self.assertEqual(list(path.parent.glob(".settings-*.tmp")), [])
 
+    def test_settings_save_places_temporary_file_on_destination_filesystem(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            destination = root / "destination" / "settings.json"
+            unrelated_app_dir = root / "separate-app-directory"
+            Settings(model="portable-save").save(
+                config_file=destination, app_dir=unrelated_app_dir,
+            )
+            self.assertEqual(
+                json.loads(destination.read_text(encoding="utf-8"))["model"],
+                "portable-save",
+            )
+            self.assertFalse(unrelated_app_dir.exists())
+            self.assertEqual(list(destination.parent.glob(".settings-*.tmp")), [])
     def test_inference_url_stays_loopback_only(self):
         self.assertEqual(validate_local_llama_url("http://127.0.0.1:8081/v1"), "http://127.0.0.1:8081/v1")
         for value in (
