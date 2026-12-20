@@ -197,6 +197,8 @@ def build_setup_overview(
         + (f"{gpu_info.get('name')} · {gpu_info.get('memory_mb')} MiB" if gpu_info.get("available") else "GPU details not exposed; review the System hardware panel.")
     )
     bot_login_ready = bool(str(settings.get("bot_login", "")).strip())
+    memory_enabled = (settings.get("viewer_memory_enabled") is True
+                      or settings.get("stream_memory_enabled") is True)
     character_ready = bool(
         str(settings.get("personality_preset", "Balanced companion") or "").strip()
         or str(settings.get("custom_instructions", "") or "").strip()
@@ -223,8 +225,8 @@ def build_setup_overview(
         {"id": "events", "title": "Event reactions", "state": "ready" if settings.get("event_reactions_enabled") is True and selected_events else "optional",
          "detail": f"{selected_events} response event(s) selected." if selected_events else "Optional; choose event subscriptions and response events if desired.",
          "tab": "streamerbot", "required": False},
-        {"id": "memory", "title": "Viewer memory and continuity", "state": "ready" if settings.get("viewer_memory_enabled") is True or settings.get("stream_memory_enabled") is True else "optional",
-         "detail": "Memory features are enabled." if settings.get("viewer_memory_enabled") or settings.get("stream_memory_enabled") else "Optional; memory is currently disabled.",
+        {"id": "memory", "title": "Viewer memory and continuity", "state": "ready" if memory_enabled else "optional",
+         "detail": "Memory features are enabled." if memory_enabled else "Optional; memory is currently disabled.",
          "tab": "memory", "required": False},
         {"id": "event_preview", "title": "Offline event-reaction preview",
          "state": "ready" if model_ready else "optional",
