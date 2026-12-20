@@ -269,7 +269,13 @@ def build_diagnostics(
     maximum_latency = metric("inference_ms_max")
     def speed_metric(name: str):
         value = totals.get(name)
-        return round(float(value), 2) if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0 else None
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            return None
+        try:
+            numeric = float(value)
+        except (OverflowError, ValueError):
+            return None
+        return round(numeric, 2) if math.isfinite(numeric) else None
     prompt_speed = speed_metric("prompt_tokens_per_second")
     completion_speed = speed_metric("completion_tokens_per_second")
     period_days = analytics.get("period_days", 14) if isinstance(analytics, dict) else 14
