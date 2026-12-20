@@ -38,7 +38,7 @@ window.LocalCastDashboardLive = (() => {
     !validSystem||!telemetry.gpus.every(validGpu)||new Set(telemetry.gpus.map(gpu=>gpu.uuid)).size!==telemetry.gpus.length||
     (telemetry.status!==undefined&&!["live","stale","unavailable","warming_up"].includes(telemetry.status))||
     (telemetry.age_seconds!==undefined&&telemetry.age_seconds!==null&&!bounded(telemetry.age_seconds,0,null))||
-    (capturedAt!==undefined&&capturedAt!==null&&(!validCaptureTimestamp||!Number.isFinite(parsedSampleTime)))||
+    (capturedAt!==undefined&&capturedAt!==null&&(!validCaptureTimestamp||!Number.isFinite(parsedSampleTime)||parsedSampleTime>Date.now()+60000))||
     !Array.isArray(selectedUuids)||selectedUuids.some(id=>typeof id!=="string")){
    announceStatus("dashboard-gpu-status","GPU telemetry unavailable: the server returned an invalid snapshot. The previous telemetry cards remain displayed.");
    return;
