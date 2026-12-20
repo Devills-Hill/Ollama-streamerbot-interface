@@ -1,3 +1,4 @@
+- December 20, 2026: corrected UI contracts for intentional native confirmation during unsaved Basic-mode navigation and moved model-download help assertions to the owning `model-manager.js` module. Test-only corrections; tests not run. No builds/browser checks/deployments/GitHub Actions.
 - December 20, 2026: aligned three dashboard UI contract checks with current production markup and behavior: hardware refresh validation/source boundary, character import button attributes, and the LocalCast AI header element. Test-only corrections; tests not run. No builds/browser checks/deployments/GitHub Actions.
 - December 20, 2026: corrected dashboard test-harness cache-buster normalization to strip `?v=...` from asset URLs and aligned the global-search stacking contract with `settings-search.css` (z-index 200). Tests not run. No builds/browser checks/deployments/GitHub Actions.
 
