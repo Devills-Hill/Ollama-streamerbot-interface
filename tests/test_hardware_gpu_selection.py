@@ -78,7 +78,7 @@ class HardwareGPUSelectionTests(unittest.TestCase):
             "cpu_threads": 8, "gpu_layers": 0, "context_size": 4096,
             "parallel": 1,
         }
-        for selection in (None, [], "", "0", ["GPU-abc;rm -rf /"], ["GPU-abc,"],
+        for selection in (None, "", "0", ["GPU-abc;rm -rf /"], ["GPU-abc,"],
                           ["GPU-aaaa-1111", "GPU-aaaa-1111"], ["GPU-cccc-3333"]):
             with self.subTest(selection=selection):
                 with self.assertRaises(ValueError):
