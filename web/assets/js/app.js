@@ -164,12 +164,12 @@ async function api(path,options={}){
     const status=Number.isInteger(error.status)?error.status:null;
     const detail=reportedError.message||"The request failed.";
     feedback.textContent=!requestSubmitted
-     ?"Not submitted — "+detail+" No settings were changed by this request."
+     ?"Not submitted — "+detail+" No change was submitted by this request."
      :status===409
-      ?"Conflict — the submitted changes were not saved. "+detail+" Refresh the saved state and review your draft before retrying."
+      ?"Conflict — the server rejected the submitted change. "+detail+" Refresh the canonical state and review your draft before retrying."
       :status!==null&&status>=400&&status<500
-       ?"Not saved — the server rejected the submitted changes. "+detail
-       :"Save outcome unconfirmed — the server may have saved the changes before the response failed. Refresh canonical saved values before retrying; do not assume the previous applied runtime state changed. "+detail;
+       ?"Request rejected — the server did not accept the submitted change. "+detail
+       :"Request outcome unconfirmed — the server may have applied the change before the response failed. Refresh canonical state before retrying; do not assume the previously active runtime state changed. "+detail;
     feedback.hidden=false;
    }
   }
