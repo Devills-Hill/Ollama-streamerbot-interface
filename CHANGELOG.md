@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Fixed model-management mutation tracking for model-override save/reset, downloaded-model removal and model selection. Each flow now records submission immediately after creating the API promise, before awaiting its response, and preserves that state through malformed acknowledgements and reconciliation errors. Model-manager asset cache key advanced to `20261220-129`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Fixed mutation-submission tracking in character-guidance, viewer-retention, Advanced settings, active character-profile, setup and central-permission saves, plus the active-profile follow-up library update. Each flow now records submission immediately after creating the API promise and before awaiting it, so lost/rejected acknowledgements cannot be misreported as definitely unsubmitted. Dashboard asset cache key advanced to `20261220-163`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
