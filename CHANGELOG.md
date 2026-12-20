@@ -1,3 +1,4 @@
+- Audited all 26 dynamic button-construction sites in `app.js`; generated buttons provide visible text or explicit accessible names, including contextual names for repeated row actions. No runtime behaviour changed; keyboard and assistive-technology acceptance remain open.
 - Audited all 160 static dashboard button elements for accessible naming; every button has visible text or an explicit accessible naming attribute. Dynamic runtime controls and assistive-technology acceptance remain open.
 - Clarified the shared privacy recommendation: viewer memory and aggregate analytics remain opt-in; enabling viewer memory should use a finite retention period, and `0` explicitly means no time-based expiry rather than immediate deletion. Analytics is separately described as local aggregate metrics without chat text or viewer IDs. Defaults and persisted data are unchanged. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
