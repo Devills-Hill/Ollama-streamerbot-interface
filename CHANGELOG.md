@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Audited all seven remaining deployment/migration scripts for retired inference naming. Five had no matches; retained the backend image/Compose project identity in `docker-deploy.sh` for deployment and rollback compatibility, and the legacy settings path in `migrate-desktop.sh` for migration discovery. Deployment/migration script text audit is now covered; non-text assets and historical compatibility reconciliation remain open. Static inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Audited `.gitignore`, both Dockerfiles, version metadata, backup script, GPU-monitor script, test-batch runner and Python requirements for retired inference naming. No retired Ollama naming or active runtime/client references were found in these eight files. Remaining deployment/migration scripts and historical compatibility reconciliation remain open. Static inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
