@@ -21,7 +21,7 @@ const eventDescriptions={
 };
 function describeStreamerBotEvent(name){
  const eventName=String(name||"Unknown event");
- if(eventDescriptions[eventName])return eventDescriptions[eventName];
+ if(Object.prototype.hasOwnProperty.call(eventDescriptions,eventName))return eventDescriptions[eventName];
  const readable=eventName.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/([A-Z])([A-Z][a-z])/g,"$1 $2").toLowerCase();
  return "Streamer.bot reports this event when "+readable+" occurs.";
 }
