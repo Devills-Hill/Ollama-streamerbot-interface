@@ -171,6 +171,27 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertTrue(any("10%" in item for item in result["bottlenecks"]))
             self.assertNotIn("private-model", json.dumps(result))
 
+    def test_diagnostics_suppresses_inconsistent_inference_outcome_totals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                analytics={"totals": {
+                    "inference_requests": 10,
+                    "inference_successes": 8,
+                    "inference_failures": 5,
+                }},
+            )
+            metrics = result["inference_metrics"]
+            self.assertEqual(metrics["requests"], 10)
+            self.assertEqual(metrics["successes"], 0)
+            self.assertEqual(metrics["failures"], 0)
+            self.assertFalse(any("10%" in item for item in result["bottlenecks"]))
+
     def test_diagnostics_report_ready_components_without_warnings(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
