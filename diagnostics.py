@@ -255,6 +255,13 @@ def build_diagnostics(
         value = source.get(key)
         return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
+    gpu_source = gpu.get("source", "unknown")
+    if gpu_source not in {
+        "unknown",
+        "read-only host nvidia-smi inventory",
+        "run bash docker-detect-gpus.sh",
+    }:
+        gpu_source = "unknown"
     hardware_summary = {
         "cpu_model": str(cpu.get("model", "unknown"))[:120] if isinstance(cpu.get("model", "unknown"), str) else "unknown",
         "logical_cores": hardware_counter(cpu, "logical_cores"),
@@ -263,7 +270,7 @@ def build_diagnostics(
         "gpu_available": gpu.get("available") is True,
         "gpu_name": str(gpu.get("name", "not exposed"))[:120] if isinstance(gpu.get("name", "not exposed"), str) else "not exposed",
         "gpu_memory_mb": hardware_counter(gpu, "memory_mb"),
-        "gpu_source": str(gpu.get("source", "unknown"))[:80] if isinstance(gpu.get("source", "unknown"), str) else "unknown",
+        "gpu_source": gpu_source,
         "desired_inference": _safe_inference_summary(hardware.get("desired")) if isinstance(hardware, dict) else None,
         "applied_inference": _safe_inference_summary(hardware.get("applied")) if isinstance(hardware, dict) else None,
         "restart_required": hardware.get("restart_required") is True if isinstance(hardware, dict) else False,
