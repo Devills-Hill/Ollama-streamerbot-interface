@@ -101,6 +101,8 @@ FAILURES="$REPORT_DIR/failures.txt"
 
 SHELL_STATUS=0
 STATIC_STATUS=0
+JS_STATUS=0
+COMPILE_STATUS=0
 {
   echo "Host-side Bash syntax checks"
   echo "============================"
@@ -133,11 +135,13 @@ STATIC_STATUS=0
         printf 'FAIL  %s (exit %s)\n' "$js_file" "$status"
         printf 'JavaScript syntax check failed: %s (exit %s)\n' "$js_file" "$status" >> "$FAILURES"
         STATIC_STATUS=1
+        JS_STATUS=1
       fi
     done < <(find web -type f -name '*.js' -print0 | sort -z)
     printf 'JavaScript files checked: %s\n' "$JS_COUNT"
   else
     echo "SKIP  JavaScript syntax checks (Node.js is not installed)"
+    JS_STATUS=2
   fi
 
   echo
@@ -150,6 +154,7 @@ STATIC_STATUS=0
     echo "FAIL  Python compile checks (exit $status)"
     printf 'Python compile checks failed (exit %s).\n' "$status" >> "$FAILURES"
     STATIC_STATUS=1
+    COMPILE_STATUS=1
   fi
 } > "$SHELL_LOG" 2>&1
 
@@ -226,7 +231,8 @@ fi
   echo
   echo "Result: $RESULT"
   echo "Shell syntax checks: $([[ "$SHELL_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
-  echo "JavaScript/Python static checks: $([[ "$STATIC_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
+  echo "JavaScript syntax checks: $([[ "$JS_STATUS" -eq 0 ]] && echo PASS || ([[ "$JS_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
+  echo "Python compile checks: $([[ "$COMPILE_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "$TEST_DESCRIPTION: $([[ "$PYTHON_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "Python exit code: $PYTHON_STATUS"
   echo "Static-check exit code: $STATIC_STATUS"
