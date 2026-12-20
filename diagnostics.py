@@ -60,9 +60,13 @@ def _safe_inference_summary(value: Any) -> dict | None:
     if not isinstance(value, dict):
         return None
     summary = {}
-    for key in ("backend_mode", "tuning_mode"):
+    allowed_values = {
+        "backend_mode": {"auto", "cpu", "cuda"},
+        "tuning_mode": {"automatic", "manual"},
+    }
+    for key, allowed in allowed_values.items():
         item = value.get(key)
-        if isinstance(item, str) and len(item) <= 32:
+        if isinstance(item, str) and item in allowed:
             summary[key] = item
     for key in ("context_size", "cpu_threads", "gpu_layers", "parallel"):
         item = value.get(key)
