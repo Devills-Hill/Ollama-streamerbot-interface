@@ -2611,6 +2611,10 @@ $("obs-config-save").onclick=async()=>{
 };
 $("obs-config-clear").onclick=async()=>{
  if(obsConfigOperationBusy||obsConfigClearConfirming||obsConfigRefreshConfirming)return;
+ if(updateObsConfigEditState()){
+  announceStatus("obs-config-status","OBS password clearing is blocked while host, port or password edits are unsaved. Save the connection changes or discard them with Refresh saved settings before clearing the saved password; no editor values were changed.");
+  return;
+ }
  if(!savedObsConfig||!savedObsConfig.credential_revision){announceStatus("obs-config-status","The saved OBS credential baseline is unavailable. Refresh OBS settings before clearing the password.");return}
  const requestedCredentialRevision=savedObsConfig.credential_revision;
  obsConfigClearConfirming=true;renderObsConfigOperationState();
