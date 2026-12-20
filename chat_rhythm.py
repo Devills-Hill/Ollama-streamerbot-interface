@@ -41,16 +41,15 @@ def append_activity_timestamp(
     if window < 0:
         raise ValueError("Window duration cannot be negative.")
     # A delayed event must not move the pruning boundary backwards.
-    latest = max((current, *timestamps)) if timestamps else current
-    timestamps.append(current)
-    cutoff = latest - window
-    retained = [
+    existing = [
         _finite_timestamp(item, "Stored activity timestamp")
         for item in timestamps
-        if _finite_timestamp(item, "Stored activity timestamp") >= cutoff
     ]
+    latest = max([current, *existing])
+    cutoff = latest - window
     timestamps.clear()
-    timestamps.extend(retained)
+    timestamps.extend(item for item in existing if item >= cutoff)
+    timestamps.append(current)
 
 
 def build_chat_rhythm_snapshot(
