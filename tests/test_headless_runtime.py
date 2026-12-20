@@ -1948,6 +1948,45 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.event_reaction_in_flight)
 
 
+    def test_event_reaction_stream_live_gate_closing_during_generation_blocks_delivery(self):
+        settings = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "send_platform": "twitch",
+            "chat_output_enabled": True,
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        connection = Mock()
+        runtime.connection = connection
+        runtime.connected.set()
+        runtime.stream_live.set()
+
+        def generate(*args, **kwargs):
+            runtime.stream_live.clear()
+            return "A safe synthetic reaction."
+
+        with patch.object(runtime, "_generate_event_reaction", side_effect=generate):
+            runtime._maybe_react_to_event(
+                "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+            )
+            deadline = time.monotonic() + 2
+            while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+        connection.request.assert_not_called()
+        self.assertFalse(runtime.stream_live.is_set())
+        self.assertEqual(runtime.snapshot()["event_reactions_sent"], 0)
+        self.assertFalse(runtime.event_reaction_in_flight)
+
+
 if __name__ == "__main__":
     unittest.main()
 
