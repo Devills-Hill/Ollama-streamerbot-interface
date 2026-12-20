@@ -1,3 +1,5 @@
+December 20, 2026 failure-report UI contract follow-up: updated the Advanced Settings accessibility assertion to match the current composed `aria-describedby` list, which preserves the setting's description, impact, example and apply guidance while appending read-only/pending-reset help when visible. Test-only correction; tests not run.
+
 December 20, 2026 failure-report UI contract follow-up: aligned setup accessibility assertions with the explicit `setup-complete-help` and `setup-reopen-help` descriptions instead of associating action controls with the dynamic status output. Updated model-download guidance assertions to the `model-manager.js` owner and documented the intentionally present GPU telemetry status as `aria-live="off"` (non-announcing telemetry). Test-only corrections; tests not run.
 
 December 20, 2026 failure-report UI contract follow-up: narrowed the shared dashboard announcement assertion to exclude the two editor-local status fields that intentionally display inline validation and unsaved-draft guidance. Runtime/dashboard status announcements remain covered by the shared announcement-helper assertions. Test-only correction; tests not run.
