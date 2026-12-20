@@ -1739,7 +1739,7 @@ function normalizeContinuityCards(value){
   if(typeof card.notes!=="string"||!card.notes.trim()||card.notes.trim().length>300)throw new Error("Each card needs notes of 1–300 characters.");
   if(!Array.isArray(card.keywords)||card.keywords.length<1||card.keywords.length>15||card.keywords.some(k=>typeof k!=="string"||!k.trim()||k.trim().length>40))throw new Error("Each card needs 1–15 keywords of at most 40 characters.");
   if(typeof card.active!=="boolean")throw new Error("Each card's active state must be boolean.");
-  return {id:card.id,topic:card.topic.trim(),notes:card.notes.trim(),keywords:[...new Set(card.keywords.map(k=>k.trim().toLocaleLowerCase()))],active:card.active};
+  return {id:card.id,topic:card.topic.trim(),notes:card.notes.trim(),keywords:[...new Set(card.keywords.map(k=>k.trim().toLowerCase()))],active:card.active};
  });
 }
 function currentContinuityState(){
