@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Hardened Model Manager GGUF download start and cancellation outcomes. Both mutations now record submission immediately after dispatch and before awaiting acknowledgement. Lost or malformed acknowledgements trigger canonical download-state read-back; the UI updates from the server snapshot when available and explicitly warns operators not to blindly retry while an outcome remains uncertain. A confirmed cancellation also refreshes the worker snapshot. Model Manager script cache key advanced to `20261220-131`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Hardened seven additional dashboard mutation boundaries: curiosity-card save, viewer-note save, event subscription/reaction settings save, stream safeguard/proactive settings save, Streamer.bot connection settings save, hardware desired-configuration save and inference-service apply now record submission before awaiting the response. Lost or malformed acknowledgements therefore reach their existing canonical read-back/reconciliation paths rather than being misreported as unsubmitted. Draft preservation and concurrency handling remain unchanged. Dashboard script cache key advanced to `20261220-167`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
