@@ -174,7 +174,7 @@ def list_character_profile_versions(data_dir: Path) -> list[dict]:
     try:
         names = sorted(os.listdir(directory_fd), reverse=True)
         for filename in names:
-            if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\\.json", filename):
+            if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\.json", filename):
                 continue
             try:
                 payload = _read_json_at(directory_fd, filename)
@@ -230,7 +230,7 @@ def _snapshot_current(data_dir: Path) -> None:
         _atomic_json(_history_dir(data_dir) / f"{version_id}.json", payload)
         versions = sorted(
             name for name in os.listdir(directory_fd)
-            if re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\\.json", name)
+            if re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\.json", name)
         )
         for old in versions[MAX_VERSIONS:]:
             try:
