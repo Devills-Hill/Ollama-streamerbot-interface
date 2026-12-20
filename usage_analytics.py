@@ -59,7 +59,8 @@ def _read(path: Path) -> dict:
         value = json.loads(raw.decode("utf-8"))
     finally:
         os.close(descriptor)
-    if not isinstance(value, dict) or value.get("schema_version") != 1 or not isinstance(value.get("days"), dict):
+    if (not isinstance(value, dict) or type(value.get("schema_version")) is not int
+            or value.get("schema_version") != 1 or not isinstance(value.get("days"), dict)):
         raise ValueError("Analytics data is invalid or unsupported.")
     # Recover individual daily rows without allowing corrupt counters to break
     # recording or introduce negative/boolean values into aggregate reports.
@@ -80,13 +81,19 @@ def _read(path: Path) -> dict:
 def _write(path: Path, payload: dict) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".usage-analytics-", suffix=".tmp", dir=path.parent)
     try:
+        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, sort_keys=True, separators=(",", ":"))
+            handle.write(json.dumps(payload, sort_keys=True, separators=(",", ":")))
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
         os.replace(temporary, path)
+        directory_flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_DIRECTORY", 0)
+        directory_fd = os.open(path.parent, directory_flags)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     except Exception:
         try:
             os.unlink(temporary)
