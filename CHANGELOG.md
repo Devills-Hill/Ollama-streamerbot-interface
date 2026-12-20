@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Hardened GGUF partial promotion by pinning the shared parent directory and performing the no-overwrite hard link and partial unlink relative to its descriptor. Added a parent-path replacement regression test. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run. Full-transaction parent pinning and ancestor traversal remain open.
+
+## December 20, 2026
 - Hardened GGUF partial-download exception cleanup: removed a blocking pathname read and now validates retained prefixes through a no-follow, nonblocking descriptor before preserving them. Invalid/special-file replacements are discarded. Added FIFO-replacement regression coverage. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run. Parent-directory pinning and descriptor-relative partial lifecycle remain open.
 
 ## December 20, 2026
