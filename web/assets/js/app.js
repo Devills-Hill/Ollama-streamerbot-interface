@@ -3745,7 +3745,7 @@ async function runSetupMutation(action){
   requestSubmitted=true;
   const result=await request;
   if(!result||typeof result.completed!=="boolean"||result.completed!==(action==="complete"))throw new Error("The server did not confirm the requested setup state.");
-  if(action==="complete"&&(!result.state||result.state.schema_version!==1||result.state.completed!==true||typeof result.state.completed_at!=="string"||!Number.isFinite(Date.parse(result.state.completed_at))||!/(?:Z|\\+00:00)$/.test(result.state.completed_at)))throw new Error("The server did not return a valid persisted setup-completion record.");
+  if(action==="complete"&&(!result.state||result.state.schema_version!==1||result.state.completed!==true||typeof result.state.completed_at!=="string"||!Number.isFinite(Date.parse(result.state.completed_at))||!/(?:Z|\+00:00)$/.test(result.state.completed_at)))throw new Error("The server did not return a valid persisted setup-completion record.");
   confirmed=true;
   const refreshed=await refreshSetup({afterMutation:true});
   if(!refreshed)announceStatus("setup-status",action==="complete"?"Setup was marked complete, but the follow-up checklist refresh failed. Refresh to inspect the current state.":"Setup was reopened, but the follow-up checklist refresh failed. Refresh to inspect the current state.");
