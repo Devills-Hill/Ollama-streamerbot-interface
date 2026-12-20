@@ -33,12 +33,31 @@ def _empty_day() -> dict:
 
 
 def _read(path: Path) -> dict:
-    if path.is_symlink():
-        raise ValueError("Analytics file must not be a symbolic link.")
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        descriptor = os.open(path, flags)
     except FileNotFoundError:
         return {"schema_version": 1, "days": {}}
+    try:
+        metadata = os.fstat(descriptor)
+        if not __import__("stat").S_ISREG(metadata.st_mode):
+            raise ValueError("Analytics file must be a regular file.")
+        if metadata.st_size > 1024 * 1024:
+            raise ValueError("Analytics data exceeds the 1 MiB read limit.")
+        chunks = []
+        remaining = 1024 * 1024 + 1
+        while remaining:
+            chunk = os.read(descriptor, min(65536, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        raw = b"".join(chunks)
+        if len(raw) > 1024 * 1024:
+            raise ValueError("Analytics data exceeds the 1 MiB read limit.")
+        value = json.loads(raw.decode("utf-8"))
+    finally:
+        os.close(descriptor)
     if not isinstance(value, dict) or value.get("schema_version") != 1 or not isinstance(value.get("days"), dict):
         raise ValueError("Analytics data is invalid or unsupported.")
     # Recover individual daily rows without allowing corrupt counters to break
