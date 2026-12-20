@@ -354,7 +354,13 @@ async function refreshModelFiles({duringMutation=false}={}){
  try{
   const result=await api("/api/v1/models/files");
   if(requestId!==modelFilesRequestId)return false;
-  if(!result||!Array.isArray(result.models)||result.models.some(model=>!model||typeof model.path!=="string"||!model.path||!Number.isFinite(model.size)||model.size<0)||(result.selection!==null&&result.selection!==undefined&&typeof result.selection!=="string"))throw new Error("The downloaded-model inventory response has an invalid shape.");
+  if(!result||!Array.isArray(result.models)||(result.selection!==null&&result.selection!==undefined&&(typeof result.selection!=="string"||(result.selection!==""&&result.selection!==result.selection.trim()))))throw new Error("The downloaded-model inventory response has an invalid shape.");
+  const seenModelPaths=new Set();
+  result.models.forEach((model,index)=>{
+   if(!model||typeof model.path!=="string"||!model.path.trim()||model.path!==model.path.trim()||!Number.isFinite(model.size)||model.size<0)throw new Error("The downloaded-model inventory contains an invalid entry at position "+(index+1)+"; the previous inventory and selection have been kept.");
+   if(seenModelPaths.has(model.path))throw new Error("The downloaded-model inventory contains duplicate file path "+model.path+"; the previous inventory and selection have been kept.");
+   seenModelPaths.add(model.path);
+  });
   const select=$("model-library"),previous=select.value,fragment=document.createDocumentFragment(),fallback=document.createElement("option");fallback.value="";fallback.textContent="Use MODEL_FILE from .env";fragment.appendChild(fallback);
   result.models.forEach(model=>{const option=document.createElement("option");option.value=model.path;option.textContent=model.path+" · "+(model.size/1073741824).toFixed(2)+" GiB";fragment.appendChild(option)});
   select.replaceChildren(fragment);modelSelectionBaseline=result.selection||"";select.value=result.selection||((result.models.some(model=>model.path===previous))?previous:"");
