@@ -373,9 +373,11 @@ async function refreshNetworkAllowlist({discard=false}={}){
  const unverifiedDraft=networkAllowlistBaseline===null&&Boolean(requestedEditorSnapshot.trim());
  if((dirty||unverifiedDraft)&&!discard){
   networkAllowlistConfirmingRefresh=true;renderNetworkAllowlistState("Waiting for confirmation to discard network allowlist edits…");
-  let confirmed=false;
+  let confirmed=false,confirmationError=null;
   try{confirmed=await window.LocalCastUI.confirmAction("Discard unsaved or unverified network allowlist edits and reload the saved allowlist?")}
+  catch(error){confirmationError=error}
   finally{networkAllowlistConfirmingRefresh=false;renderNetworkAllowlistState()}
+  if(confirmationError){renderNetworkAllowlistState("Network allowlist refresh confirmation failed: "+confirmationError.message+" Your current entries were preserved; retry refresh when ready.");return false}
   if(!confirmed)return false;
   const currentBaselineSnapshot=networkAllowlistBaseline===null?null:networkAllowlistBaseline.slice();
   if($("network-allowlist").value!==requestedEditorSnapshot||JSON.stringify(currentBaselineSnapshot)!==JSON.stringify(requestedBaselineSnapshot)){
