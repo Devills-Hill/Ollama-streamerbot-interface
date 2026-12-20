@@ -17,6 +17,29 @@ class EmergencyStopStoreTests(unittest.TestCase):
             set_emergency_stop(root, False)
             self.assertFalse(emergency_stop_active(root))
 
+    def test_state_reader_fails_closed_for_fifo_symlink_and_oversized_file(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            root = Path(directory)
+            state = root / "emergency-stop.json"
+            os.mkfifo(state)
+            self.assertTrue(emergency_stop_active(root))
+            state.unlink()
+
+            target = Path(outside) / "state.json"
+            target.write_text('{"schema_version":1,"enabled":false}', encoding="utf-8")
+            state.symlink_to(target)
+            self.assertTrue(emergency_stop_active(root))
+            state.unlink()
+
+            state.write_bytes(b" " * (16 * 1024 + 1))
+            self.assertTrue(emergency_stop_active(root))
+
+    def test_boolean_schema_version_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory) / "emergency-stop.json"
+            state.write_text('{"schema_version":true,"enabled":false}', encoding="utf-8")
+            self.assertTrue(emergency_stop_active(Path(directory)))
+
     def test_corrupt_state_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
