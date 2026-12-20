@@ -179,7 +179,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }
         with patch("headless_runtime.read_character_profile", return_value={"name": "Test Companion"}) as read_profile:
             with patch("headless_runtime.build_character_guidance", return_value="ACTIVE CHARACTER CARD: curious, dry-witted test companion"):
-                with patch.object(runtime, "_llama_inference", return_value={"choices": [{"message": {"content": "A characterful reaction."}}]}) as inference:
+                with patch.object(runtime, "_model_id", return_value="localcast-local"), \\
+                 patch.object(runtime, "_llama_inference", return_value={"choices": [{"message": {"content": "A characterful reaction."}}]}) as inference:
                     answer = runtime._generate_event_reaction(settings, "Twitch", "Follow", {"userName": "Viewer"})
 
         self.assertEqual(answer, "A characterful reaction.")
@@ -633,8 +634,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             )
         infer.assert_not_called()
         self.assertIn("17 cm", reply)
-        self.assertIn("penis", reply.casefold())
-        self.assertIn("fictional", reply.casefold())
+        self.assertIn("pp", reply.casefold())
+        self.assertNotIn("penis", reply.casefold())
         self.assertNotIn("consent", reply.casefold())
         self.assertNotIn("safety protocols", reply.casefold())
 
@@ -714,7 +715,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_pp_rng_joke_never_spells_out_the_abbreviation(self):
         for measurement in (1, 12, 30):
-            reply = HeadlessRuntime._pp_rng_joke_reply(measurement)
+            reply = HeadlessChatbotRuntime._pp_rng_joke_reply(measurement)
             self.assertIn(f"{measurement} cm", reply)
             self.assertIn("PP", reply)
             self.assertNotIn("penis", reply.casefold())
@@ -886,7 +887,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.conversation_history, [])
         self.assertEqual(runtime.character_state, "thoughtful")
         self.assertEqual(runtime.character_state_remaining, 0)
-        self.assertEqual(runtime.recent_movie_reference_keys, [])
         self.assertEqual(runtime.stream_topic_counts, {})
 
     def test_stream_offline_clears_temporary_context_but_preserves_persistent_viewer_memory(self):
@@ -1354,7 +1354,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.conversation_history.append({"role": "user", "content": "hello"})
         runtime.character_state = "excited"
         runtime.character_state_remaining = 2
-        runtime.recent_movie_reference_keys.append("information_hunger")
         runtime.stream_topic_counts["robotics"] = 2
         runtime.stream_event_context.append("Twitch/Follow")
         runtime.stream_event_counts["Twitch/Follow"] = 1
@@ -1393,7 +1392,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "temperature": 0.7, "top_p": 0.9, "top_k": 40, "repeat_penalty": 1.1,
             "num_predict": 180, "inference_timeout": 90,
         }
-        with patch.object(runtime, "_llama_inference", return_value={"choices":[{"message":{"content":"Welcome aboard!"}}]}) as inference:
+        with patch.object(runtime, "_model_id", return_value="localcast-local"), \\
+             patch.object(runtime, "_llama_inference", return_value={"choices":[{"message":{"content":"Welcome aboard!"}}]}) as inference:
             answer = runtime._generate_event_reaction(settings, "Twitch", "Follow", {"userName":"Viewer"})
         self.assertEqual(answer, "Welcome aboard!")
         prompt = inference.call_args.args[2][1]["content"]
@@ -1447,6 +1447,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime._maybe_react_to_event("Twitch", "Raid", runtime.session_generation, {
                 "userName": "AutonomousDonk", "viewers": 44,
             })
+            runtime.stream_state = "live"
+            runtime.stream_live.set()
             self.assertTrue(sent.wait(1))
         send.assert_called_once()
 
@@ -1876,17 +1878,15 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "event_reactions_enabled": False,
             "event_response_events_json": '{"Twitch":[]}',
         }
-        snapshots = iter((allowed, allowed, revoked))
+        generated = threading.Event()
         runtime = HeadlessChatbotRuntime(
-            settings_provider=lambda: next(snapshots),
+            settings_provider=lambda: revoked if generated.is_set() else allowed,
             llama_url="http://llama:8080/v1",
             data_dir=Path(tempfile.mkdtemp()),
         )
         runtime.connection = Mock()
         runtime.connected.set()
         runtime.stream_live.set()
-        generated = threading.Event()
-
         def generate(*args, **kwargs):
             generated.set()
             return "A safe synthetic reaction."
@@ -2025,7 +2025,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.snapshot()["event_reactions_sent"], 0)
         self.assertFalse(runtime.event_reaction_in_flight)
         self.assertTrue(any(
-            "global emergency stop" in line
+            "cancelled before delivery" in line and "emergency-stop state changed" in line
             for line in runtime.snapshot()["recent_logs"]
         ))
 
