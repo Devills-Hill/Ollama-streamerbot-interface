@@ -4,14 +4,15 @@ window.LocalCastUI = (() => {
  function setStatus(id,message,tone="neutral"){
   const node=document.getElementById(id);if(!node)return;
   const nextMessage=String(message??"");const nextClass="status"+(tone&&tone!=="neutral"?" "+tone:"");
+  node.setAttribute("role","status");node.setAttribute("aria-live","polite");node.setAttribute("aria-atomic","true");
   if(node.textContent===nextMessage&&node.className===nextClass)return;
   node.textContent=nextMessage;node.className=nextClass;
-  node.setAttribute("role","status");node.setAttribute("aria-live","polite");node.setAttribute("aria-atomic","true");
  }
  function announce(nodeOrId,message){
   const node=typeof nodeOrId==="string"?document.getElementById(nodeOrId):nodeOrId;if(!node)return;
-  const next=String(message??"");if(node.textContent===next)return;
-  node.textContent=next;node.setAttribute("role","status");node.setAttribute("aria-live","polite");node.setAttribute("aria-atomic","true");
+  const next=String(message??"");node.setAttribute("role","status");node.setAttribute("aria-live","polite");node.setAttribute("aria-atomic","true");
+  if(node.textContent===next)return;
+  node.textContent=next;
  }
  function confirmAction(message,options={}){
   const text=String(message||"Are you sure you want to continue?");
