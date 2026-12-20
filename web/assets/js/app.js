@@ -1135,7 +1135,7 @@ function validateSettingsApplyAcknowledgement(result,expectedModes){
  const keys=Object.keys(expectedModes).sort(),applyInfo=result?.apply_info;
  if(!applyInfo||typeof applyInfo!=="object"||Array.isArray(applyInfo)||JSON.stringify(Object.keys(applyInfo).sort())!==JSON.stringify(keys))return false;
  const descriptions={
-  runtime_restart:"Reconnect/restart the chatbot runtime to apply the bot identity, WebSocket URL or subscription changes.",
+  runtime_restart:"Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes.",
   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
   next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
   next_action:"Takes effect before the next allowlisted action is considered or executed.",
@@ -2200,13 +2200,13 @@ $("save-connection-settings").onclick=async()=>{
   saveRequestSubmitted=true;
   const result=await saveRequest;
   const expectedKeys=Object.keys(changes).sort();
-  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys)||!validateSettingsApplyAcknowledgement(result,{bot_login:"runtime_restart",stream_url:"runtime_restart",send_platform:"next_message"}))throw new Error("The server did not confirm the exact Streamer.bot connection settings and apply metadata submitted.");
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys)||!validateSettingsApplyAcknowledgement(result,{bot_login:"next_event",stream_url:"runtime_restart",send_platform:"next_message"}))throw new Error("The server did not confirm the exact Streamer.bot connection settings and apply metadata submitted.");
   const newerEdits=currentStreamerBotConnectionState()!==submittedState;
   acceptStreamerBotConnectionState(submittedState);
   // The next save must compare against this editor's confirmed write, not
   // the page-load snapshot that the server has now correctly rejected.
   savedStreamerBotConnectionExpectedValues=Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,{is_set:true,value}]));
-  announceStatus("connection-settings-status","Streamer.bot connection settings saved. The runtime will use them on its next connection/reconnect."+(newerEdits?" Changes made while the save was in progress remain unsaved; review the editor and save again when ready." :""));
+  announceStatus("connection-settings-status","Streamer.bot connection settings saved. Bot login takes effect on the next matching event; WebSocket URL changes require a runtime reconnect."+(newerEdits?" Changes made while the save was in progress remain unsaved; review the editor and save again when ready." :""));
   void refresh();
  }catch(error){
   saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
@@ -2517,7 +2517,7 @@ async function refreshConfigurationOverview(){
   const serviceKeys=Object.keys(result.restart_dependency_services);
   const pendingKeys=result.runtime_restart_pending_settings;
   const comparisonKeys=result.runtime_restart_comparison.map(item=>item.key);
-  const runtimeComparisonExpected=result.runtime_running&&result.runtime_start_settings_available?["bot_login","stream_url","stream_events_json"]:[];
+  const runtimeComparisonExpected=result.runtime_running&&result.runtime_start_settings_available?["stream_url","stream_events_json"]:[];
   const comparedPendingKeys=result.runtime_restart_comparison.filter(item=>item.saved_value!==item.running_value).map(item=>item.key);if(restartKeys.some(key=>typeof key!=="string"||!key)||restartKeySet.size!==restartKeys.length||serviceKeys.length!==restartKeys.length||serviceKeys.some(key=>!restartKeySet.has(key)||result.restart_dependency_services[key]!== (key==="model"?"llama.cpp inference service":"chatbot runtime"))||pendingKeys.some(key=>!["bot_login","stream_url","stream_events_json"].includes(key))||new Set(pendingKeys).size!==pendingKeys.length||comparisonKeys.length!==new Set(comparisonKeys).size||runtimeComparisonExpected.length!==comparisonKeys.length||runtimeComparisonExpected.some(key=>!comparisonKeys.includes(key))||pendingKeys.some(key=>!comparisonKeys.includes(key))||comparedPendingKeys.length!==pendingKeys.length||comparedPendingKeys.some(key=>!pendingKeys.includes(key))||(!result.runtime_running&&result.runtime_start_settings_available)||(!result.runtime_running&&pendingKeys.length))throw new Error("The configuration overview restart/runtime comparison is incomplete or inconsistent. Refresh the overview before relying on its apply status.");
   const applicationModesAllowed=new Set(["runtime_restart","model_reload","model_suitability","next_inference","next_event","next_message","next_proactive_check","next_memory_operation","next_action","next_obs_reconciliation","next_analytics_sample","next_runtime_operation"]);
   const applicationKeys=result.setting_application_groups.flatMap(group=>group.keys);
