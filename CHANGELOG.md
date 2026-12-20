@@ -1,3 +1,5 @@
+- December 20, 2026: corrected dashboard test-harness cache-buster normalization to strip `?v=...` from asset URLs and aligned the global-search stacking contract with `settings-search.css` (z-index 200). Tests not run. No builds/browser checks/deployments/GitHub Actions.
+
 - December 20, 2026: aligned the empty-model-overrides profile-apply regression test with the current preview/fingerprint/confirmation transaction. Both preview fingerprints are carried into apply, preserving stale-profile and stale-configuration rejection. Tests not run. No builds/browser checks/deployments/GitHub Actions.
 
 - December 20, 2026: migrated two stale dashboard UI contract checks to the current source layout: hardware refresh is asserted in app.js using its current options signature, and settings-search focus behavior is bounded by the current result-rendering boundary. No tests/builds/browser checks/deployments/GitHub Actions run.
