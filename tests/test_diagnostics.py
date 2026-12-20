@@ -264,5 +264,25 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["issues"][-1]["observed_at"], result["generated_at"])
 
 
+    def test_hardware_labels_reject_arbitrary_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                hardware={"hardware": {
+                    "cpu": {"model": "AMD Ryzen 9 7950X 16-Core Processor"},
+                    "gpu": {"name": "api_key=private-value", "available": True},
+                }},
+            )
+            hardware = result["hardware"]
+            self.assertEqual(hardware["cpu_model"], "AMD Ryzen 9 7950X 16-Core Processor")
+            self.assertEqual(hardware["gpu_name"], "not exposed")
+            self.assertNotIn("private-value", json.dumps(result))
+
+
 if __name__ == "__main__":
     unittest.main()
