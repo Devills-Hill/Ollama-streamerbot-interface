@@ -319,5 +319,23 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
 
 
+    def test_diagnostics_rejects_non_decimal_cgroup_memory_counters(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def malformed_counter(path, encoding=None):
+                return "+4096" if path.name == "memory.current" else "1_000_000"
+            with patch.object(Path, "read_text", malformed_counter):
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+            self.assertIsNone(result["resources"]["container_memory_current_bytes"])
+            self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
+
+
 if __name__ == "__main__":
     unittest.main()
