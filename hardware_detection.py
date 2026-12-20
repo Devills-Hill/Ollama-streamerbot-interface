@@ -18,6 +18,32 @@ _HOST_SYSTEM_TELEMETRY_CACHE = {}
 _HOST_SYSTEM_TELEMETRY_CACHE_LOCK = threading.Lock()
 
 
+def _cached_host_system_telemetry(cache_key: str) -> dict:
+    """Return a five-second, explicitly stale fallback for host CPU/memory."""
+    now = datetime.now(timezone.utc)
+    result = {
+        "source": "host /proc", "cpu_utilization_pct": None,
+        "memory_utilization_pct": None, "memory_used_mb": None,
+        "memory_total_mb": None, "metrics": {},
+    }
+    for key, value_key in (("cpu", "cpu_utilization_pct"), ("memory", "memory_utilization_pct")):
+        with _HOST_SYSTEM_TELEMETRY_CACHE_LOCK:
+            sample = _HOST_SYSTEM_TELEMETRY_CACHE.get((cache_key, key))
+        metric = {"status": "unavailable", "age_seconds": None}
+        if sample:
+            try:
+                captured = datetime.fromisoformat(sample["captured_at"])
+                age = (now - captured.astimezone(timezone.utc)).total_seconds()
+            except (KeyError, TypeError, ValueError, OverflowError):
+                age = HOST_SYSTEM_TELEMETRY_GRACE_SECONDS + 1
+            if 0 <= age <= HOST_SYSTEM_TELEMETRY_GRACE_SECONDS:
+                metric = {"status": "stale", "captured_at": captured.isoformat(), "age_seconds": round(age, 1)}
+                result[value_key] = sample["value"]
+                if key == "memory":
+                    result["memory_used_mb"] = sample.get("used_mb")
+                    result["memory_total_mb"] = sample.get("total_mb")
+        result["metrics"][key] = metric
+    return result
 
 
 def _read_int(path: Path) -> int | None:
@@ -117,6 +143,7 @@ def read_host_gpu_telemetry(
     }
     unavailable = {
         "status": "unavailable", "captured_at": None, "age_seconds": None,
+        "system": _cached_host_system_telemetry(os.path.abspath(os.fspath(path))),
         "gpus": [
             {"uuid": uuid, "name": str(item.get("name", ""))[:120],
              "utilization_gpu_pct": None, "memory_used_mb": None,
