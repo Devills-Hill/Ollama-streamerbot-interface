@@ -10,7 +10,7 @@ import llama_runtime
 class LlamaCppBackendTests(unittest.TestCase):
     def test_docker_compose_enables_gguf_jinja_templates(self):
         compose = Path(__file__).resolve().parents[1] / "docker-compose.yml"
-        self.assertRegex(compose.read_text(encoding="utf-8"), r"(?m)^\\s+- --jinja$")
+        self.assertRegex(compose.read_text(encoding="utf-8"), r"(?m)^\s+- --jinja$")
 
     def test_selects_only_a_model_advertised_by_the_server(self):
         self.assertEqual(
