@@ -11,6 +11,7 @@ from backup_manager import create_backup
 
 SCHEMA_VERSION = 1
 _SCHEMA_FILE = "application-schema.json"
+_MAX_SCHEMA_FILE_BYTES = 16 * 1024
 
 
 def _schema_path(data_dir: Path) -> Path:
@@ -20,17 +21,27 @@ def _schema_path(data_dir: Path) -> Path:
 def _read_version(data_dir: Path) -> int:
     path = _schema_path(data_dir)
     try:
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        descriptor = os.open(
+            path,
+            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0),
+        )
     except FileNotFoundError:
         return 0
     except OSError as exc:
         raise ValueError("Application schema marker is unavailable or must not be a symbolic link.") from exc
     try:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
             raise ValueError("Application schema marker must be a regular file.")
-        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+        if metadata.st_size > _MAX_SCHEMA_FILE_BYTES:
+            raise ValueError("Application schema marker exceeds the maximum supported file size.")
+        with os.fdopen(descriptor, "rb") as handle:
             descriptor = -1
-            payload = json.load(handle)
+            raw = handle.read(_MAX_SCHEMA_FILE_BYTES + 1)
+        if len(raw) > _MAX_SCHEMA_FILE_BYTES:
+            raise ValueError("Application schema marker exceeds the maximum supported file size.")
+        payload = json.loads(raw.decode("utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("Application schema marker is unreadable or invalid.") from exc
     finally:
@@ -89,7 +100,7 @@ def _write_version(data_dir: Path, version: int) -> None:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             os.fchmod(handle.fileno(), 0o600)
             json.dump({"schema_version": 1, "current_version": version}, handle)
-            handle.write("\n")
+            handle.write("\\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
