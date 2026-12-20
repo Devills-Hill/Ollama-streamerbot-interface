@@ -97,8 +97,10 @@ def _write(path: Path, items: list[dict[str, Any]]) -> None:
             fd = -1
             json.dump({"version": 1, "items": items[-_MAX_ITEMS:]}, stream, ensure_ascii=False, separators=(",", ":"))
             stream.write("\n")
+        # The temporary inode was already set to owner-only permissions before
+        # publication. Do not chmod through the destination pathname after replace:
+        # a concurrent local substitution could redirect that chmod to another file.
         os.replace(temp, path)
-        path.chmod(0o600)
     finally:
         if fd >= 0:
             os.close(fd)
