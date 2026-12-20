@@ -145,7 +145,8 @@ class DiagnosticsTests(unittest.TestCase):
                 runtime={
                     "running": True, "connected": True,
                     "handled_events": "not-a-number", "replies_sent": True,
-                    "dropped_events": -4, "conversation_context_messages": None,
+                    "dropped_events": -4, "capability_status": "token=private-value",
+                    "conversation_context_messages": None,
                     "conversation_context_characters": 12.5,
                     "stream_memory_topics": {"unexpected": "object"},
                     "transcript_bytes": 2048,
@@ -168,6 +169,8 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(runtime["context_characters"], 0)
             self.assertEqual(runtime["stream_memory_topics"], 0)
             self.assertEqual(runtime["transcript_bytes"], 2048)
+            self.assertEqual(runtime["capability_status"], "unknown")
+            self.assertNotIn("private-value", json.dumps(result))
             self.assertEqual(result["inference_metrics"]["period_days"], 14)
             self.assertEqual(result["components"]["streamerbot_capabilities"]["endpoints"], {"GetInfo": "ok"})
 
