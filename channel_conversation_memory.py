@@ -30,6 +30,12 @@ def _safe_timestamp(value: object) -> float:
         return 0.0
     return timestamp if math.isfinite(timestamp) else 0.0
 
+def _safe_speaker(value: object) -> str:
+    """Keep untrusted speaker labels on one plain-text line in prompt context."""
+    text = "".join(char for char in str(value or "") if char.isalnum() or char in {" ", "_", "-"})
+    return " ".join(text.split())[:60]
+
+
 def _safe(text: str) -> bool:
     if not text or len(text) > 1000:
         return False
@@ -55,23 +61,31 @@ def _read(path: Path, retention_days: int) -> list[dict[str, Any]]:
     if retention_days and time.time() - meta.st_mtime >= retention_days * 86400:
         path.unlink()
         return []
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    except OSError as exc:
+        raise ValueError("Channel digest must be a regular, non-symlink file.") from exc
     with os.fdopen(fd, "rb") as stream:
         meta = os.fstat(stream.fileno())
         if not stat.S_ISREG(meta.st_mode) or meta.st_size > _MAX_FILE_BYTES:
-            raise ValueError("Channel digest is invalid or too large.")
+            raise ValueError("Channel digest must be a regular file and must not be too large.")
         raw = stream.read(_MAX_FILE_BYTES + 1)
     if len(raw) > _MAX_FILE_BYTES:
         raise ValueError("Channel digest is too large.")
     data = json.loads(raw.decode("utf-8"))
-    if not isinstance(data, dict) or set(data) != {"version", "items"} or data["version"] != 1 or not isinstance(data["items"], list):
+    if (
+        not isinstance(data, dict) or set(data) != {"version", "items"}
+        or isinstance(data["version"], bool) or not isinstance(data["version"], int)
+        or data["version"] != 1 or not isinstance(data["items"], list)
+    ):
         raise ValueError("Channel digest format is invalid.")
     result = []
     for item in data["items"][-_MAX_ITEMS:]:
         if (isinstance(item, dict) and item.get("role") in {"user", "assistant"}
-                and isinstance(item.get("content"), str) and _safe(item["content"])):
+                and isinstance(item.get("content"), str)
+                and len(item["content"]) <= _MAX_ITEM_CHARS and _safe(item["content"])):
             result.append({
-                "role": item["role"], "speaker": str(item.get("speaker") or "")[:60],
+                "role": item["role"], "speaker": _safe_speaker(item.get("speaker")),
                 "content": item["content"][:_MAX_ITEM_CHARS],
                 "timestamp": _safe_timestamp(item.get("timestamp", 0)),
             })
@@ -86,8 +100,10 @@ def _write(path: Path, items: list[dict[str, Any]]) -> None:
             fd = -1
             json.dump({"version": 1, "items": items[-_MAX_ITEMS:]}, stream, ensure_ascii=False, separators=(",", ":"))
             stream.write("\n")
+        # The temporary inode was already set to owner-only permissions before
+        # publication. Do not chmod through the destination pathname after replace:
+        # a concurrent local substitution could redirect that chmod to another file.
         os.replace(temp, path)
-        path.chmod(0o600)
     finally:
         if fd >= 0:
             os.close(fd)
@@ -110,7 +126,7 @@ def append_channel_message(directory: str | Path, role: str, speaker: str, conte
         path = folder / "channel_conversation_digest.json"
         existing = _read(path, retention_days)
         candidate = {
-            "role": role, "speaker": str(speaker or "")[:60],
+            "role": role, "speaker": _safe_speaker(speaker),
             "content": text[:_MAX_ITEM_CHARS], "timestamp": time.time(),
         }
         normalized = re.sub(r"\s+", " ", candidate["content"]).casefold()

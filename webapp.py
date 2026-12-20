@@ -20,6 +20,7 @@ import math
 import re
 import os
 import secrets
+import shutil
 import socket
 import stat
 import tempfile
@@ -36,20 +37,20 @@ from runtime_settings import Settings as RuntimeSettings, validate_local_llama_u
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
-from viewer_conversation_memory import (VIEWER_CONVERSATION_MEMORY_LOCK, delete_viewer_history, list_viewer_digests, read_viewer_history, format_viewer_conversation_context, update_viewer_digest_item)
+from viewer_conversation_memory import (VIEWER_CONVERSATION_MEMORY_LOCK, ViewerDigestConflict, delete_viewer_history, list_viewer_digests, read_viewer_history, format_viewer_conversation_context, update_viewer_digest_item)
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
-from backup_scheduler import (BACKUP_SCHEDULE_LOCK, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
+from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
 from diagnostics import build_diagnostics
 from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
-from prompt_lab import (PROMPT_DRAFT_STORE_LOCK, PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, list_prompt_drafts,
+from prompt_lab import (PROMPT_DRAFT_STORE_LOCK, PROMPT_FIELDS, PromptDraftConflict, create_prompt_draft, delete_prompt_draft, list_prompt_drafts,
                         read_prompt_draft, restore_prompt_draft_version, update_prompt_draft)
 from capability_manager import build_capability_manifest
 from usage_analytics import USAGE_ANALYTICS_LOCK, delete_analytics, read_analytics
-from config_transfer import export_configuration, import_summary, validate_configuration_import
+from config_transfer import configuration_fingerprint, export_configuration, import_summary, validate_configuration_import
 from update_manager import create_pre_update_checkpoint, update_status
 from character_profile import (build_character_guidance, delete_named_character, export_named_character, import_named_character, list_named_characters,
                                list_character_profile_versions, read_character_profile, read_named_character,
@@ -58,13 +59,13 @@ from character_profile import (build_character_guidance, delete_named_character,
 from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings, read_host_gpu_telemetry,
                                 recommend_for_selected_model, save_hardware_settings, validate_hardware_settings)
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_active_profile, create_profile, delete_profile, duplicate_profile,
-                             list_profiles, profile_apply_summary, read_profile,
+                             list_profiles, profile_apply_summary, read_profile, validate_profile_settings,
                              save_profile, set_active_profile)
-from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, remove_downloaded_model, search_gguf_models, inspect_gguf_file, validate_repo_path)
+from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, list_stale_partial_downloads, normalize_hf_repo_reference, remove_downloaded_model, remove_stale_partial_download, search_gguf_models, inspect_gguf_file, validate_repo_path)
 from network_access import client_allowed, read_allowed_networks, save_allowed_networks
-from model_parameters import (apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle)
+from model_parameters import (PARAMETER_BOUNDS, ModelParametersConflict, apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle)
 from migration_manager import apply_migrations, migration_status
-from obs_connection_config import (obs_connection_config, save_obs_password, test_obs_connection, validate_obs_endpoint)
+from obs_connection_config import (obs_connection_config, obs_password_revision, save_obs_password, test_obs_connection, validate_obs_endpoint)
 
 LOG = logging.getLogger("localcast-ai-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
@@ -97,6 +98,7 @@ SAFE_SETTINGS = {
     "inference_timeout": (int, float),
     "model": str,
     "custom_instructions": str,
+    "consent_prompts_enabled": bool,
     "personality_state": str,
     "personality_preset": str,
     "personality_intensity": int,
@@ -283,17 +285,17 @@ SETTING_BOUNDS = {
     "trait_eccentricity": (0, 100), "humour_level": (0, 100),
 }
 
-SETTING_RESTART_KEYS = {"model", "stream_url", "stream_events_json", "bot_login"}
+SETTING_RESTART_KEYS = {"model", "stream_url", "stream_events_json"}
 
 _SETTING_NEXT_INFERENCE = {
-    "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty",
+    "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "consent_prompts_enabled",
     "num_predict", "context_messages", "custom_instructions", "personality_state",
     "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour",
     "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity",
     "response_length", "humour_level",
 }
 _SETTING_NEXT_EVENT = {
-    "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
+    "bot_login", "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
     "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds",
     "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics",
 }
@@ -305,15 +307,37 @@ _SETTING_NEXT_PROACTIVE = {
 _SETTING_NEXT_MEMORY = {"viewer_memory_enabled", "viewer_memory_retention_days"}
 _SETTING_NEXT_ACTION = {"action_execution_enabled", "action_allowlist_json", "action_cooldown_seconds"}
 
+# Every supported persisted setting must have an explicit consumption boundary.
+# Do not let a newly added SAFE_SETTINGS key silently inherit generic guidance.
+_SETTING_APPLY_CLASSIFIED_KEYS = (
+    SETTING_RESTART_KEYS
+    | {"obs_websocket_host", "obs_websocket_port", "model", "num_ctx", "usage_analytics_enabled"}
+    | _SETTING_NEXT_INFERENCE
+    | _SETTING_NEXT_EVENT
+    | _SETTING_NEXT_MESSAGE
+    | _SETTING_NEXT_PROACTIVE
+    | _SETTING_NEXT_MEMORY
+    | _SETTING_NEXT_ACTION
+)
+if _SETTING_APPLY_CLASSIFIED_KEYS != set(SAFE_SETTINGS):
+    _unclassified = sorted(set(SAFE_SETTINGS) - _SETTING_APPLY_CLASSIFIED_KEYS)
+    _unsupported = sorted(_SETTING_APPLY_CLASSIFIED_KEYS - set(SAFE_SETTINGS))
+    raise RuntimeError(
+        "Setting-consumption metadata must cover SAFE_SETTINGS exactly; "
+        f"unclassified={_unclassified}, unsupported={_unsupported}"
+    )
+
 
 def setting_apply_info(key: str) -> dict:
     """Describe when a persisted setting is consumed; never trigger a restart."""
     if key in {"obs_websocket_host", "obs_websocket_port"}:
-        return {"mode": "next_obs_reconciliation", "description": "Saving OBS connection settings requests a fresh OBS status query immediately when Streamer.bot is connected; otherwise they are used on the next connection."}
-    if key in {"bot_login", "stream_url", "stream_events_json"}:
+        return {"mode": "next_obs_reconciliation", "description": "After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection."}
+    if key == "bot_login":
+        return {"mode": "next_event", "description": "Takes effect when the next matching Streamer.bot event or queue operation is processed."}
+    if key in {"stream_url", "stream_events_json"}:
         return {
             "mode": "runtime_restart",
-            "description": "Reconnect/restart the chatbot runtime to apply the bot identity, WebSocket URL or subscription changes.",
+            "description": "Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes.",
         }
     if key == "model":
         return {
@@ -339,9 +363,79 @@ def setting_apply_info(key: str) -> dict:
         return {"mode": "next_action", "description": "Takes effect before the next allowlisted action is considered or executed."}
     if key == "usage_analytics_enabled":
         return {"mode": "next_analytics_sample", "description": "Controls collection at the next analytics/inference sample; it does not change existing records."}
-    return {"mode": "next_runtime_operation", "description": "Takes effect the next time the runtime reads this setting."}
+    raise ValueError(f"No explicit setting-consumption metadata is defined for: {key}")
 
 
+
+def setting_apply_metadata(keys) -> dict:
+    """Return consistent apply timing and affected-service guidance for saved settings."""
+    normalized = sorted({key for key in keys if isinstance(key, str) and key in SAFE_SETTINGS})
+    restart_services = {
+        key: ("llama.cpp inference service" if key == "model" else "chatbot runtime")
+        for key in normalized if key in SETTING_RESTART_KEYS
+    }
+    return {
+        "apply_info": {key: setting_apply_info(key) for key in normalized},
+        "restart_required": sorted(restart_services),
+        "restart_dependency_services": restart_services,
+    }
+
+
+def setting_user_help_info(key: str) -> dict:
+    """Return practical impact and change examples for the Advanced settings inventory."""
+    groups = {
+        "privacy": {"viewer_memory_enabled", "viewer_memory_retention_days", "usage_analytics_enabled"},
+        "safety": {"chat_output_enabled", "event_reactions_enabled", "action_execution_enabled", "action_allowlist_json", "action_cooldown_seconds", "offline_mode", "proactive_enabled"},
+        "output": {"send_platform"},
+        "events": {"stream_events_json", "event_response_events_json", "event_reaction_guidance_json", "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds", "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics"},
+        "inference": {"inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "context_messages", "num_ctx", "model"},
+        "personality": {"custom_instructions", "consent_prompts_enabled", "personality_state", "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length", "humour_level"},
+        "proactive": {"proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour"},
+        "connections": {"bot_login", "stream_url", "obs_websocket_host", "obs_websocket_port"},
+    }
+    help_text = {
+        "privacy": ("Changes what local usage or viewer information is retained. Viewer-memory retention affects stored profile lifetime; analytics is opt-in and does not retroactively erase existing records.", "Change this when enabling/disabling a privacy feature or shortening the period for which viewer information is retained."),
+        "safety": ("Changes whether public messages, proactive output or external Streamer.bot actions are permitted. These controls affect live-stream behaviour; Offline Test Mode continues to suppress outbound effects.", "Change this when intentionally enabling an output capability or keeping public output/actions disabled during setup."),
+        "events": ("Changes which Streamer.bot events are received or allowed to trigger work, how duplicates are handled, and how much event-related work or temporary stream context is retained.", "Change this when an event should no longer trigger a reaction, repeats too often, or event processing needs a smaller queue/context limit."),
+        "inference": ("Changes model selection, prompt context, generation behaviour or request limits. Larger context/output limits can increase memory use and inference time; sampling changes affect response variation.", "Change this when responses need a different length or style, inference is timing out, or the model needs a different suitability target."),
+        "personality": ("Changes the companion's prompt and response style. Consent prompts are off by default across chat replies, event reactions and proactive messages; enabling them adds consent reminders for genuinely sensitive personal topics. This setting does not disable privacy protections or core safety boundaries.", "Enable consent prompts only if you want the bot to proactively raise consent considerations; leave it off to avoid unsolicited consent questions and lectures in ordinary conversation and fictional channel games."),
+        "proactive": ("Changes how frequently the runtime may consider unsolicited messages. More restrictive quiet periods and cooldowns reduce interruptions; the hourly limit caps volume.", "Change this when proactive messages interrupt conversation too often or should be limited to fewer messages per hour."),
+        "connections": ("Changes which account or service the application connects to and where connection checks are sent. Incorrect values can prevent the related integration from connecting.", "Change this when moving to a different bot account, Streamer.bot host or OBS WebSocket endpoint."),
+        "output": ("Selects the platform used for outgoing chat messages. A mismatched platform can prevent replies from being delivered to the intended destination.", "Change this when the companion should send replies through a different configured chat platform."),
+    }
+    group = next((name for name, keys in groups.items() if key in keys), None)
+    impact, example = help_text.get(group, ("Changes the related application behaviour. Keep the current value unless you have a specific operational reason to adjust it.", "Change this when the behaviour described above does not match the way you want the companion to operate."))
+    recommendations = {
+        "privacy": "Keep viewer memory and aggregate analytics disabled unless you intend to use them. If enabling viewer memory, choose a finite retention period that meets your purpose: 0 means no time-based expiry, not immediate deletion. Enable aggregate analytics separately only if its local metrics are useful; it does not collect chat text or viewer IDs.",
+        "safety": "Keep public output, proactive messages and external actions disabled until each capability has been configured and deliberately tested; retain Offline Test Mode during setup.",
+        "events": "Subscribe only to event types you actually use, keep duplicate filtering enabled, and start with conservative queue and temporary-memory limits.",
+        "inference": "For optional general-chat sampling experiments, try temperature 0.7, Top P 0.9, Top K 40 and repeat penalty 1.1, changing one control at a time; these are not runtime defaults or universal values. Keep context, output and timeout limits within the selected model and available hardware's supported range, and increase them only for a measured need.",
+        "personality": "Start with the selected preset and moderate trait values; adjust one dimension at a time so changes remain understandable.",
+        "proactive": "Start with proactive output disabled or a low hourly cap and generous cooldowns; relax limits only if the stream benefits from more interruptions.",
+        "connections": "Use the known-good local/service endpoint and existing bot identity; change connection values only when the actual host or account changes.",
+        "output": "Keep the existing configured output platform unless you have verified that the runtime and destination use another platform.",
+    }
+    category_memberships = {}
+    for category, keys in groups.items():
+        for setting_key in keys:
+            category_memberships.setdefault(setting_key, []).append(category)
+    overlaps = {
+        setting_key: sorted(categories)
+        for setting_key, categories in category_memberships.items()
+        if len(categories) > 1
+    }
+    classified_help_keys = set(category_memberships)
+    if classified_help_keys != set(SAFE_SETTINGS) or overlaps:
+        missing = sorted(set(SAFE_SETTINGS) - classified_help_keys)
+        unsupported = sorted(classified_help_keys - set(SAFE_SETTINGS))
+        raise RuntimeError(
+            "Setting impact/help metadata must cover SAFE_SETTINGS exactly with no overlapping categories; "
+            f"unclassified={missing}, unsupported={unsupported}, overlapping={overlaps}"
+        )
+    if set(groups) != set(help_text) or set(groups) != set(recommendations):
+        raise RuntimeError("Every setting help category must define impact, example and recommendation text.")
+    recommendation = recommendations.get(group, "Keep the current value unless you have a specific reason to change it; compare the effect against the runtime default before applying.")
+    return {"impact": impact, "example": example, "recommendation": recommendation}
 
 def settings_compatibility_warnings(
     settings: dict | None = None, hardware_snapshot: dict | None = None
@@ -430,6 +524,7 @@ def settings_inventory() -> list[dict]:
         "inference_timeout": runtime_defaults.request_timeout,
         "custom_instructions": runtime_defaults.custom_character_instructions,
         "offline_mode": False,
+        "consent_prompts_enabled": False,
         "event_reaction_guidance_json": "{}",
         "viewer_memory_enabled": False,
         "usage_analytics_enabled": False,
@@ -444,11 +539,12 @@ def settings_inventory() -> list[dict]:
         "stream_events_json": "Events subscribed to from Streamer.bot. Manage these through the event subscription controls, not raw JSON.",
         "event_response_events_json": "Event types the bot is allowed to react to. Manage these through the event reaction selectors, not raw JSON.",
         "event_reaction_guidance_json": "Owner-written per-event reaction guidance. Manage this beneath each event React checkbox, not raw JSON.",
+        "event_reaction_cooldowns_json": "Per-event reaction cooldowns in seconds. Manage these in Stream → Events & reactions beside each event, not as raw JSON.",
         "send_platform": "Platform used for outgoing chat messages.",
         "chat_output_enabled": "Master permission for public chat replies and proactive/event messages.",
         "inference_timeout": "Maximum time allowed for one local model inference request, in seconds.",
         "model": "Preferred loaded llama.cpp model identifier; leave empty to use the first loaded model.",
-        "custom_instructions": "Owner-written character guidance appended to the protected the companion identity prompt.",
+        "custom_instructions": "Owner-written character guidance added alongside the active character profile; protected core identity and safety rules remain in force.",
         "personality_state": "Current high-level character mood/state preset.",
         "personality_preset": "Base personality style used when composing the character prompt.",
         "personality_intensity": "Strength of the selected personality style, from subtle to pronounced.",
@@ -464,7 +560,7 @@ def settings_inventory() -> list[dict]:
         "top_p": "Nucleus sampling threshold. Lower values narrow token selection.",
         "top_k": "Maximum candidate tokens considered during sampling.",
         "repeat_penalty": "Penalty applied to repeated tokens and phrases.",
-        "num_ctx": "Inference context window configured for the model request.",
+        "num_ctx": "Legacy model-suitability context target used when comparing models; actual llama.cpp context capacity is configured separately in Hardware & inference settings.",
         "num_predict": "Maximum number of tokens generated for one response.",
         "context_messages": "Number of recent conversation messages included as context.",
         "max_pending_replies": "Maximum queued replies before new work is rejected or deferred.",
@@ -474,8 +570,6 @@ def settings_inventory() -> list[dict]:
         "stream_memory_max_topics": "Maximum number of temporary stream topics retained.",
         "event_reactions_enabled": "Master permission for configured event-triggered reactions.",
         "offline_mode": "Capture local previews and suppress public chat output and external actions.",
-        "event_reaction_cooldown_seconds": "Minimum delay between event reactions.",
-        "event_reaction_max_per_hour": "Maximum number of event reactions allowed per hour.",
         "proactive_quiet_period_seconds": "Minimum quiet period before a proactive message may be considered.",
         "proactive_cooldown_seconds": "Minimum delay between proactive messages.",
         "proactive_max_per_hour": "Maximum number of proactive messages allowed per hour.",
@@ -490,31 +584,33 @@ def settings_inventory() -> list[dict]:
     # A setting has one canonical editor. The advanced inventory remains a
     # fallback for settings without a dedicated workspace, never a second editor.
     setting_owners = {
-        **{key: ("system-connection-settings", "Connection settings") for key in (
+        **{key: ("system-connection-settings", "Connections") for key in (
             "bot_login", "obs_websocket_host", "obs_websocket_port", "stream_url", "send_platform"
         )},
         **{key: ("streamerbot-event-settings", "Events & reactions") for key in (
             "stream_events_json", "event_response_events_json", "event_reaction_guidance_json",
-            "custom_instructions", "deduplicate_events", "event_dedup_window_seconds",
-            "stream_memory_max_topics", "viewer_memory_retention_days",
+            "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds", "stream_memory_max_topics",
             "proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour",
-            "event_reaction_cooldown_seconds", "event_reaction_max_per_hour"
         )},
+        "custom_instructions": ("character-identity", "Character identity"),
+        "viewer_memory_retention_days": ("viewer-profile-editor", "Viewer profile & retention"),
         **{key: ("streamerbot-guarded-actions", "Guarded actions") for key in (
             "action_allowlist_json", "action_cooldown_seconds"
         )},
-        **{key: ("system-central-permissions-and-outbound-controls", "Permissions & outbound") for key in (
+        **{key: ("system-central-permissions-and-outbound-controls", "Central permissions") for key in (
             "chat_output_enabled", "event_reactions_enabled", "action_execution_enabled",
             "proactive_enabled", "viewer_memory_enabled", "stream_memory_enabled"
         )},
         "offline_mode": ("system-offline-test-mode", "Offline test mode"),
         "usage_analytics_enabled": ("system-usage-and-performance-analytics", "Usage & analytics"),
-        **{key: ("personality-controls", "Personality & global inference") for key in (
+        "model": ("model-library-workspace", "Downloaded models"),
+        "inference_timeout": ("system-hardware-and-inference-settings", "Hardware & inference"),
+        **{key: ("personality-controls", "Personality & response defaults") for key in (
             "personality_state", "personality_preset", "personality_intensity",
             "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm",
             "trait_friendliness", "trait_eccentricity", "response_length", "humour_level",
-            "model", "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty",
-            "num_ctx", "num_predict", "context_messages", "max_pending_replies"
+            "temperature", "top_p", "top_k", "repeat_penalty", "num_ctx", "num_predict",
+            "context_messages", "max_pending_replies"
         )},
     }
     result = []
@@ -526,20 +622,71 @@ def settings_inventory() -> list[dict]:
         else:
             value = default_value
             is_set = False
-        category = (
-            "OBS connection" if key.startswith("obs_websocket") else
-            "Analytics and privacy" if "analytics" in key else
-            "Memory" if "memory" in key or "continuity" in key else
-            "Streamer.bot and events" if any(word in key for word in ("stream", "event", "action", "bot_login")) else
-            "Character" if any(word in key for word in ("personality", "trait", "humour", "instruction", "response_length")) else
-            "Proactive behaviour" if "proactive" in key else
-            "AI and inference" if any(word in key for word in ("model", "temperature", "top_", "repeat", "num_", "context", "inference", "pending")) else
-            "Other"
-        )
+        setting_categories = {
+            "bot_login": "Streamer.bot connection",
+            "stream_url": "Streamer.bot connection",
+            "obs_websocket_host": "OBS connection",
+            "obs_websocket_port": "OBS connection",
+            "send_platform": "Chat delivery",
+            "chat_output_enabled": "Safety & permissions",
+            "event_reactions_enabled": "Safety & permissions",
+            "action_execution_enabled": "Safety & permissions",
+            "action_allowlist_json": "Safety & permissions",
+            "action_cooldown_seconds": "Safety & permissions",
+            "offline_mode": "Safety & permissions",
+            "proactive_enabled": "Safety & permissions",
+            "stream_events_json": "Event handling & stream context",
+            "event_response_events_json": "Event handling & stream context",
+            "event_reaction_guidance_json": "Event handling & stream context",
+            "event_reaction_cooldowns_json": "Event handling & stream context",
+            "deduplicate_events": "Event handling & stream context",
+            "event_dedup_window_seconds": "Event handling & stream context",
+            "stream_memory_enabled": "Event handling & stream context",
+            "stream_memory_max_topics": "Event handling & stream context",
+            "custom_instructions": "Character & consent",
+            "consent_prompts_enabled": "Character & consent",
+            "personality_state": "Character & consent",
+            "personality_preset": "Character & consent",
+            "personality_intensity": "Character & consent",
+            "trait_curiosity": "Character & consent",
+            "trait_humour": "Character & consent",
+            "trait_enthusiasm": "Character & consent",
+            "trait_sarcasm": "Character & consent",
+            "trait_friendliness": "Character & consent",
+            "trait_eccentricity": "Character & consent",
+            "response_length": "Character & consent",
+            "humour_level": "Character & consent",
+            "model": "Model selection",
+            "inference_timeout": "Inference generation",
+            "temperature": "Inference generation",
+            "top_p": "Inference generation",
+            "top_k": "Inference generation",
+            "repeat_penalty": "Inference generation",
+            "num_predict": "Inference generation",
+            "num_ctx": "Model suitability & context",
+            "context_messages": "Model suitability & context",
+            "max_pending_replies": "Runtime queue",
+            "proactive_quiet_period_seconds": "Proactive behaviour",
+            "proactive_cooldown_seconds": "Proactive behaviour",
+            "proactive_max_per_hour": "Proactive behaviour",
+            "viewer_memory_enabled": "Viewer privacy & memory",
+            "viewer_memory_retention_days": "Viewer privacy & memory",
+            "usage_analytics_enabled": "Analytics & privacy",
+        }
+        category = setting_categories.get(key, "Unclassified")
         apply_info = setting_apply_info(key)
+        user_help = setting_user_help_info(key)
         result.append({
             "key": key,
-            "label": key.replace("_", " ").replace("top ", "top ").title(),
+            "label": {
+                "bot_login": "Twitch bot account login", "obs_websocket_host": "OBS WebSocket host", "obs_websocket_port": "OBS WebSocket port", "stream_url": "Streamer.bot WebSocket URL",
+                "stream_events_json": "Streamer.bot event subscriptions", "event_response_events_json": "Enabled event reactions", "event_reaction_guidance_json": "Per-event reaction guidance", "event_reaction_cooldowns_json": "Per-event reaction cooldowns",
+                "send_platform": "Chat output platform", "chat_output_enabled": "Public chat output", "inference_timeout": "Inference request timeout", "model": "Preferred model", "custom_instructions": "Additional character guidance",
+                "personality_state": "Character mood", "personality_preset": "Personality preset", "personality_intensity": "Personality intensity", "trait_curiosity": "Curiosity", "trait_humour": "Humour", "trait_enthusiasm": "Enthusiasm", "trait_sarcasm": "Playful sarcasm", "trait_friendliness": "Friendliness", "trait_eccentricity": "Quirkiness",
+                "response_length": "Response length", "humour_level": "Overall humour level", "temperature": "Sampling temperature", "top_p": "Top-P sampling threshold", "top_k": "Top-K candidate limit", "repeat_penalty": "Repetition penalty", "num_ctx": "Model suitability context target", "num_predict": "Maximum generated tokens", "context_messages": "Conversation context messages", "max_pending_replies": "Pending reply queue limit",
+                "deduplicate_events": "Duplicate event filtering", "event_dedup_window_seconds": "Event deduplication window", "stream_memory_enabled": "Temporary stream-topic memory", "stream_memory_max_topics": "Temporary topic limit", "event_reactions_enabled": "Event reaction permission", "offline_mode": "Offline test mode",
+                "proactive_quiet_period_seconds": "Proactive quiet period", "proactive_cooldown_seconds": "Proactive message cooldown", "proactive_max_per_hour": "Proactive hourly limit", "viewer_memory_enabled": "Long-term viewer memory", "viewer_memory_retention_days": "Viewer memory retention", "action_execution_enabled": "Guarded action execution", "action_allowlist_json": "Allowed Streamer.bot actions", "action_cooldown_seconds": "Action cooldown", "proactive_enabled": "Proactive messages", "usage_analytics_enabled": "Aggregate usage analytics"
+            }.get(key, key.replace("_", " ").title()),
             "description": descriptions.get(key, "Advanced application setting. Values are validated before they are saved."),
             "type": "number" if isinstance(expected, tuple) else expected.__name__,
             "value": value,
@@ -549,8 +696,16 @@ def settings_inventory() -> list[dict]:
             "minimum": SETTING_BOUNDS.get(key, (None, None))[0],
             "maximum": SETTING_BOUNDS.get(key, (None, None))[1],
             "restart_required": key in SETTING_RESTART_KEYS,
+            "restart_service": (
+                "llama.cpp inference service" if key == "model" else
+                "chatbot runtime" if key in SETTING_RESTART_KEYS else
+                ""
+            ),
             "apply_mode": apply_info["mode"],
             "apply_description": apply_info["description"],
+            "impact": user_help["impact"],
+            "example": user_help["example"],
+            "recommendation": user_help["recommendation"],
             "read_only": key in setting_owners,
             "dedicated_tab": setting_owners.get(key, ("", ""))[0],
             "dedicated_label": setting_owners.get(key, ("", ""))[1],
@@ -561,31 +716,86 @@ def settings_inventory() -> list[dict]:
 
 def configuration_overview() -> dict:
     """Summarise the saved profile, restart dependencies and effective model/hardware values."""
-    settings = safe_settings()
-    profiles = list_profiles(DATA_DIR)
-    active_profile = next((item for item in profiles if item.get("active") is True), None)
-    hardware: dict = {}
+    # Capture all persisted configuration domains from one generation. Without
+    # this lock, the overview could combine settings/profile metadata from before
+    # an import or profile apply with hardware/model overrides from after it.
+    with application_data_snapshot_lock():
+        settings = safe_settings()
+        profiles = list_profiles(DATA_DIR)
+        active_profile = next((item for item in profiles if item.get("active") is True), None)
+        hardware: dict = {}
+        try:
+            snapshot = hardware_dashboard_snapshot()
+            hardware = {
+                "desired": snapshot.get("desired", {}),
+                "applied": snapshot.get("applied", {}),
+                "restart_required": snapshot.get("restart_required") if isinstance(snapshot.get("restart_required"), bool) else None,
+                "selected_model": snapshot.get("selected_model"),
+            }
+        except (OSError, ValueError, TypeError):
+            hardware = {"available": False, "restart_required": None}
+        model_overrides_available = True
+        try:
+            effective = apply_model_parameters(settings, DATA_DIR, os.environ.get("MODEL_FILE", ""))
+            defaults = RuntimeSettings()
+            model_overrides = {}
+            for key in PARAMETER_BOUNDS:
+                global_value = settings.get(key, getattr(defaults, key, None))
+                effective_value = effective.get(key, global_value)
+                if effective_value != global_value:
+                    model_overrides[key] = {"global": global_value, "effective": effective_value}
+        except (OSError, ValueError, TypeError):
+            # An unreadable override store is not evidence that no overrides exist.
+            model_overrides = {}
+            model_overrides_available = False
+    with RUNTIME_LOCK:
+        runtime = RUNTIME
+    runtime_snapshot: dict = {}
+    if runtime is not None:
+        try:
+            runtime_snapshot = runtime.snapshot()
+        except (OSError, ValueError, TypeError):
+            runtime_snapshot = {}
+    runtime_running = runtime_snapshot.get("running") is True
+    runtime_start_settings = runtime_snapshot.get("runtime_start_settings")
+    runtime_restart_keys = ("stream_url", "stream_events_json")
+    streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
     try:
-        snapshot = hardware_dashboard_snapshot()
-        hardware = {
-            "desired": snapshot.get("desired", {}),
-            "applied": snapshot.get("applied", {}),
-            "restart_required": snapshot.get("restart_required") is True,
-            "selected_model": snapshot.get("selected_model"),
-        }
-    except (OSError, ValueError, TypeError):
-        hardware = {"available": False, "restart_required": None}
-    try:
-        effective = apply_model_parameters(settings, DATA_DIR, os.environ.get("MODEL_FILE", ""))
-        defaults = RuntimeSettings()
-        model_overrides = {}
-        for key in ("temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "num_ctx"):
-            global_value = settings.get(key, getattr(defaults, key, None))
-            effective_value = effective.get(key, global_value)
-            if effective_value != global_value:
-                model_overrides[key] = {"global": global_value, "effective": effective_value}
-    except (OSError, ValueError, TypeError):
-        model_overrides = {}
+        streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
+    except (TypeError, ValueError):
+        streamerbot_port = 8080
+    configured_stream_url = str(settings.get("stream_url") or "").strip()
+    default_stream_url = "ws://host.docker.internal:8080/"
+    effective_stream_url = (
+        configured_stream_url
+        if configured_stream_url and configured_stream_url != default_stream_url
+        else f"ws://{streamerbot_host}:{streamerbot_port}/"
+    )
+    runtime_start_settings_available = (
+        isinstance(runtime_start_settings, dict)
+        and all(
+            key in settings
+            and isinstance(settings.get(key), str)
+            and key in runtime_start_settings
+            and isinstance(runtime_start_settings.get(key), str)
+            for key in runtime_restart_keys
+        )
+    )
+    runtime_restart_comparison = (
+        [
+            {
+                "key": key,
+                "saved_value": effective_stream_url if key == "stream_url" else settings.get(key),
+                "running_value": runtime_start_settings.get(key),
+            }
+            for key in runtime_restart_keys
+        ]
+        if runtime_running and runtime_start_settings_available else []
+    )
+    runtime_restart_pending_settings = [
+        item["key"] for item in runtime_restart_comparison
+        if item["saved_value"] != item["running_value"]
+    ]
     selected = hardware.get("selected_model") if isinstance(hardware, dict) else None
     selected_model = None
     if isinstance(selected, dict):
@@ -594,14 +804,42 @@ def configuration_overview() -> dict:
             "effective_context": selected.get("effective_context"),
             "context_length": selected.get("context_length"),
         }
+    application_groups: dict[str, dict] = {}
+    for key in sorted(settings):
+        apply_info = setting_apply_info(key)
+        mode = apply_info.get("mode") if isinstance(apply_info, dict) else None
+        description = apply_info.get("description") if isinstance(apply_info, dict) else None
+        if not isinstance(mode, str) or not mode or not isinstance(description, str) or not description.strip():
+            raise RuntimeError(f"Setting-consumption metadata is incomplete for: {key}")
+        group = application_groups.setdefault(mode, {
+            "mode": mode,
+            "description": description,
+            "keys": [],
+        })
+        if group["description"] != description:
+            raise RuntimeError(f"Settings in consumption group {mode} have conflicting descriptions")
+        group["keys"].append(key)
+    setting_application_groups = sorted(application_groups.values(), key=lambda item: item["mode"])
+
     return {
         "active_configuration": active_profile.get("name") if active_profile else "Custom saved settings",
         "active_profile": active_profile,
         "saved_settings_count": len(settings),
         "restart_dependent_settings": sorted(key for key in settings if key in SETTING_RESTART_KEYS),
+        "restart_dependency_services": {
+            key: ("llama.cpp inference service" if key == "model" else "chatbot runtime")
+            for key in settings if key in SETTING_RESTART_KEYS
+        },
+        "setting_application_groups": setting_application_groups,
+        "runtime_running": runtime_running,
+        "runtime_start_settings_available": runtime_start_settings_available,
+        "runtime_connection_url_source": runtime_snapshot.get("runtime_connection_url_source") if runtime_running else None,
+        "runtime_restart_pending_settings": runtime_restart_pending_settings,
+        "runtime_restart_comparison": runtime_restart_comparison,
         "hardware": hardware,
         "selected_model": selected_model,
         "model_effective_overrides": model_overrides,
+        "model_effective_overrides_available": model_overrides_available,
     }
 
 
@@ -684,7 +922,7 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
             value = value.strip()
         if key == "custom_instructions" and len(value) > 4000:
             raise ValueError("custom_instructions must be at most 4000 characters")
-        if key == "bot_login" and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value):
+        if key == "bot_login" and value and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value):
             raise ValueError("bot_login must be a Twitch login containing 1-25 letters, numbers or underscores")
         if key == "stream_url":
             parsed = urlsplit(value)
@@ -761,14 +999,87 @@ MODEL_DOWNLOAD = {
     "status": "idle", "repo_id": "", "path": "", "downloaded": 0,
     "total": None, "error": "", "result": "",
 }
+MODEL_DOWNLOAD_STATE_FILE = DATA_DIR / "model-download-state.json"
 MODEL_DOWNLOAD_THREAD = None
 MODEL_DOWNLOAD_CANCEL = None
 MODEL_SELECTION_FILE = DATA_DIR / "model-selection.json"
 
 
+def _persist_model_download_locked() -> None:
+    """Atomically persist safe download metadata; never store credentials or worker state."""
+    if MODEL_DOWNLOAD_STATE_FILE.is_symlink():
+        raise OSError("model download state path must not be a symbolic link")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    payload = {
+        key: MODEL_DOWNLOAD.get(key)
+        for key in ("status", "repo_id", "path", "downloaded", "total", "error", "result")
+    }
+    fd, temporary = tempfile.mkstemp(prefix=".model-download-state-", suffix=".tmp", dir=DATA_DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), 0o600)
+            json.dump(payload, handle, ensure_ascii=False)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, MODEL_DOWNLOAD_STATE_FILE)
+        os.chmod(MODEL_DOWNLOAD_STATE_FILE, 0o600)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def _load_model_download_state() -> None:
+    """Restore the last safe snapshot and convert abandoned active jobs to interrupted."""
+    if MODEL_DOWNLOAD_STATE_FILE.is_symlink():
+        MODEL_DOWNLOAD.update({
+            "status": "recovery_error", "error": "The saved model-download recovery file is a symbolic link and was not trusted. Remove that symlink from the application data directory before starting another download; its target and any partial download were left untouched.",
+        })
+        LOG.warning("Ignoring symbolic-link model download state file.")
+        return
+    try:
+        payload = json.loads(MODEL_DOWNLOAD_STATE_FILE.read_text(encoding="utf-8"))
+        allowed = {"idle", "downloading", "cancelling", "completed", "failed", "cancelled", "interrupted"}
+        if not isinstance(payload, dict) or payload.get("status") not in allowed:
+            raise ValueError("invalid download state shape")
+        repo_id, path = payload.get("repo_id", ""), payload.get("path", "")
+        downloaded, total = payload.get("downloaded", 0), payload.get("total")
+        error, result = payload.get("error", ""), payload.get("result", "")
+        if (not all(isinstance(value, str) for value in (repo_id, path, error, result))
+                or not isinstance(downloaded, int) or isinstance(downloaded, bool) or downloaded < 0
+                or (total is not None and (not isinstance(total, int) or isinstance(total, bool) or total < 0))):
+            raise ValueError("invalid download state fields")
+        MODEL_DOWNLOAD.update({
+            "status": payload["status"], "repo_id": repo_id[:256], "path": path[:1024],
+            "downloaded": downloaded, "total": total, "error": error[:300], "result": result[:1024],
+        })
+        if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+            MODEL_DOWNLOAD.update({
+                "status": "interrupted",
+                "error": "Backend restarted before the download finished. The source-bound partial file is retained; start the same download again to resume.",
+            })
+            with MODEL_DOWNLOAD_LOCK:
+                _persist_model_download_locked()
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        MODEL_DOWNLOAD.update({
+            "status": "recovery_error",
+            "error": "The saved model-download recovery file could not be read or was invalid (" + type(exc).__name__ + "). No previous download state was assumed. You can start a new download; any partial file was left untouched.",
+        })
+        LOG.warning("Could not restore model download state: %s", type(exc).__name__)
+
+
+_load_model_download_state()
+
+
 RUNTIME = None
 RUNTIME_LOCK = threading.RLock()
 SETTINGS_LOCK = threading.RLock()
+INFERENCE_APPLY_LOCK = threading.Lock()
 VIEWER_MEMORY_LOCK = VIEWER_MEMORY_FILE_LOCK
 CHARACTER_CONTINUITY_FILE = DATA_DIR / "character_continuity.json"
 CHARACTER_CONTINUITY_LOCK = threading.RLock()
@@ -875,15 +1186,17 @@ def request_host_inference_apply() -> dict:
 
 def hardware_dashboard_snapshot() -> dict:
     hardware = detect_hardware()
+    saved_hardware = read_hardware_settings(DATA_DIR, hardware)
     selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
     metadata = None
     if selected:
         try:
             metadata = inspect_local_model(selected)
-            hardware["recommendations"] = recommend_for_selected_model(hardware, metadata)
+            hardware["recommendations"] = recommend_for_selected_model(
+                hardware, metadata, saved_hardware.get("inference_gpu_uuids", [])
+            )
         except (OSError, ValueError):
             metadata = None
-    saved_hardware = read_hardware_settings(DATA_DIR, hardware)
     if not saved_hardware.get("inference_gpu_uuids"):
         hardware["recommendations"]["backend_mode"] = "cpu"
         hardware["recommendations"]["gpu_layers"] = 0
@@ -917,7 +1230,9 @@ def validate_hardware_for_selected_model(payload: object) -> dict:
     metadata = None
     if selected:
         metadata = inspect_local_model(selected)
-        hardware["recommendations"] = recommend_for_selected_model(hardware, metadata)
+        hardware["recommendations"] = recommend_for_selected_model(
+            hardware, metadata, payload.get("inference_gpu_uuids", [])
+        )
     settings = validate_hardware_settings(payload, hardware)
     if metadata:
         limit = metadata.get("context_length")
@@ -974,6 +1289,44 @@ def save_model_selection(payload: object) -> dict:
     return {"selection": relative}
 
 
+def _mark_model_download_worker_exit() -> None:
+    """Ensure an abruptly exiting worker cannot leave the download marked active."""
+    with MODEL_DOWNLOAD_LOCK:
+        if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+            MODEL_DOWNLOAD.update({
+                "status": "failed",
+                "error": "Download worker exited before reporting a terminal result.",
+            })
+        try:
+            _persist_model_download_locked()
+        except OSError as exc:
+            LOG.error("Could not persist terminal model download state: %s", type(exc).__name__)
+
+
+def _start_model_download_worker(worker, thread_name: str, cancel_event: threading.Event) -> None:
+    """Start the reserved worker atomically and release download state on startup failure."""
+    global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
+    with MODEL_DOWNLOAD_LOCK:
+        if MODEL_DOWNLOAD_CANCEL is not cancel_event or MODEL_DOWNLOAD["status"] != "downloading":
+            raise RuntimeError("The model download reservation is no longer active.")
+        try:
+            thread = threading.Thread(target=worker, name=thread_name, daemon=True)
+            MODEL_DOWNLOAD_THREAD = thread
+            thread.start()
+        except Exception as exc:
+            MODEL_DOWNLOAD.update({
+                "status": "failed",
+                "error": f"WorkerStartError: {type(exc).__name__}: {exc}"[:300],
+            })
+            MODEL_DOWNLOAD_THREAD = None
+            MODEL_DOWNLOAD_CANCEL = None
+            try:
+                _persist_model_download_locked()
+            except OSError as persist_exc:
+                LOG.error("Could not persist model download worker-start failure: %s", type(persist_exc).__name__)
+            raise RuntimeError("The model download worker could not be started.") from exc
+
+
 def start_model_download(payload: object) -> None:
     global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
     with MODEL_DOWNLOAD_LOCK:
@@ -1019,11 +1372,29 @@ def start_model_download(payload: object) -> None:
             "status": "downloading", "repo_id": repo_id, "path": path,
             "downloaded": 0, "total": size, "error": "", "result": "",
         })
+        try:
+            _persist_model_download_locked()
+        except OSError as exc:
+            MODEL_DOWNLOAD.update({"status": "failed", "error": "Could not persist download recovery state; download was not started."})
+            MODEL_DOWNLOAD_CANCEL = None
+            raise RuntimeError("Could not save model download recovery state; no download was started.") from exc
+
+    last_persisted_bytes = 0
+    last_persisted_at = time.monotonic()
 
     def progress(downloaded: int, total: int | None) -> None:
+        nonlocal last_persisted_bytes, last_persisted_at
         with MODEL_DOWNLOAD_LOCK:
             MODEL_DOWNLOAD["downloaded"] = max(0, int(downloaded))
             MODEL_DOWNLOAD["total"] = total if isinstance(total, int) and total > 0 else size
+            now = time.monotonic()
+            if MODEL_DOWNLOAD["downloaded"] - last_persisted_bytes >= 8 * 1024 * 1024 or now - last_persisted_at >= 5:
+                try:
+                    _persist_model_download_locked()
+                    last_persisted_bytes = MODEL_DOWNLOAD["downloaded"]
+                    last_persisted_at = now
+                except OSError as exc:
+                    LOG.warning("Could not checkpoint model download progress: %s", type(exc).__name__)
 
     def worker() -> None:
         try:
@@ -1042,9 +1413,10 @@ def start_model_download(payload: object) -> None:
             with MODEL_DOWNLOAD_LOCK:
                 MODEL_DOWNLOAD["status"] = "failed"
                 MODEL_DOWNLOAD["error"] = f"{type(exc).__name__}: {exc}"[:300]
+        finally:
+            _mark_model_download_worker_exit()
 
-    MODEL_DOWNLOAD_THREAD = threading.Thread(target=worker, name="localcast-gguf-download", daemon=True)
-    MODEL_DOWNLOAD_THREAD.start()
+    _start_model_download_worker(worker, "localcast-gguf-download", cancel_event)
 
 
 def start_model_download_url(payload: object) -> None:
@@ -1098,10 +1470,27 @@ def start_model_download_url(payload: object) -> None:
         MODEL_DOWNLOAD_CANCEL = cancel_event
         MODEL_DOWNLOAD.update({"status":"downloading","repo_id":repo_id,"path":path,
                                "downloaded":0,"total":size,"error":"","result":""})
+        try:
+            _persist_model_download_locked()
+        except OSError as exc:
+            MODEL_DOWNLOAD.update({"status": "failed", "error": "Could not persist download recovery state; download was not started."})
+            MODEL_DOWNLOAD_CANCEL = None
+            raise RuntimeError("Could not save model download recovery state; no download was started.") from exc
+    last_persisted_bytes = 0
+    last_persisted_at = time.monotonic()
     def progress(downloaded, total):
+        nonlocal last_persisted_bytes, last_persisted_at
         with MODEL_DOWNLOAD_LOCK:
-            MODEL_DOWNLOAD["downloaded"] = int(downloaded)
+            MODEL_DOWNLOAD["downloaded"] = max(0, int(downloaded))
             MODEL_DOWNLOAD["total"] = total if isinstance(total, int) and total > 0 else size
+            now = time.monotonic()
+            if MODEL_DOWNLOAD["downloaded"] - last_persisted_bytes >= 8 * 1024 * 1024 or now - last_persisted_at >= 5:
+                try:
+                    _persist_model_download_locked()
+                    last_persisted_bytes = MODEL_DOWNLOAD["downloaded"]
+                    last_persisted_at = now
+                except OSError as exc:
+                    LOG.warning("Could not checkpoint direct model download progress: %s", type(exc).__name__)
     def worker():
         try:
             target = download_gguf(repo_id, path, MODEL_DIR, progress=progress,
@@ -1114,8 +1503,9 @@ def start_model_download_url(payload: object) -> None:
         except Exception as exc:
             with MODEL_DOWNLOAD_LOCK:
                 MODEL_DOWNLOAD.update({"status":"failed","error":f"{type(exc).__name__}: {exc}"[:300]})
-    MODEL_DOWNLOAD_THREAD = threading.Thread(target=worker, name="localcast-gguf-direct-download", daemon=True)
-    MODEL_DOWNLOAD_THREAD.start()
+        finally:
+            _mark_model_download_worker_exit()
+    _start_model_download_worker(worker, "localcast-gguf-direct-download", cancel_event)
 
 
 def cancel_model_download() -> None:
@@ -1124,6 +1514,10 @@ def cancel_model_download() -> None:
             raise RuntimeError("No model download is currently running.")
         MODEL_DOWNLOAD_CANCEL.set()
         MODEL_DOWNLOAD["status"] = "cancelling"
+        try:
+            _persist_model_download_locked()
+        except OSError as exc:
+            LOG.error("Could not persist model download cancellation state: %s", type(exc).__name__)
 
 
 def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None:
@@ -1235,9 +1629,15 @@ def dashboard_activity_snapshot() -> dict:
     with RUNTIME_LOCK:
         runtime = RUNTIME
     try:
-        selected_gpu_uuids = read_hardware_settings(DATA_DIR).get("inference_gpu_uuids", [])
+        inference_settings = read_hardware_settings(DATA_DIR)
+        selected_gpu_uuids = inference_settings.get("inference_gpu_uuids", [])
+        inference_hardware = {
+            "backend_mode": inference_settings.get("backend_mode", "unknown"),
+            "tuning_mode": inference_settings.get("tuning_mode", "unknown"),
+        }
     except (OSError, ValueError, TypeError):
         selected_gpu_uuids = []
+        inference_hardware = {"backend_mode": "unknown", "tuning_mode": "unknown"}
     return {
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "llama": llama_check(),
@@ -1248,6 +1648,7 @@ def dashboard_activity_snapshot() -> dict:
         },
         "gpu_telemetry": read_host_gpu_telemetry(),
         "inference_gpu_uuids": selected_gpu_uuids,
+        "inference_hardware": inference_hardware,
         "audit": read_recent_audit_events(),
     }
 
@@ -1270,8 +1671,8 @@ def save_viewer_memory(records: dict) -> dict:
 
 
 def update_viewer_memory(payload: object) -> dict:
-    if not isinstance(payload, dict) or set(payload) != {"user_id", "record"}:
-        raise ValueError("Viewer memory update requires exactly user_id and record.")
+    if not isinstance(payload, dict) or set(payload) != {"user_id", "record", "expected_record"}:
+        raise ValueError("Viewer memory update requires user_id, record and the saved editor baseline.")
     user_id = payload["user_id"]
     record = payload["record"]
     if not isinstance(user_id, str) or not user_id.isdigit() or not 1 <= len(user_id) <= 32:
@@ -1347,7 +1748,7 @@ def preview_personality(payload: object) -> dict:
     settings = apply_model_parameters(safe_settings(), DATA_DIR, os.environ.get("MODEL_FILE", ""))
     if "overrides" in payload:
         overrides = payload["overrides"]
-        if not isinstance(overrides, dict) or set(overrides) - PROMPT_FIELDS:
+        if not isinstance(overrides, dict) or set(overrides) - (PROMPT_FIELDS | {"consent_prompts_enabled"}):
             raise ValueError("Preview overrides contain unsupported or secret settings.")
         settings = validate_settings(overrides, current_settings=settings)
     traits = {
@@ -1368,6 +1769,7 @@ def preview_personality(payload: object) -> dict:
         intensity=settings.get("personality_intensity", 75),
         response_length=settings.get("response_length", "concise"),
         humour_level=settings.get("humour_level", 60),
+        consent_prompts_enabled=settings.get("consent_prompts_enabled", False) is True,
     )
     models = llama_check().get("models", [])
     model = select_loaded_model_id(
@@ -1436,8 +1838,14 @@ def llama_check() -> dict:
         response = requests.get(LLAMA_URL + "/models", timeout=2)
         response.raise_for_status()
         payload = response.json()
+        model_data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(model_data, list):
+            return {
+                "connected": False, "reachable": True, "state": "degraded",
+                "models": [], "detail": "llama.cpp returned an unexpected model-inventory response; readiness could not be confirmed.",
+            }
         models = [
-            item.get("id", "") for item in payload.get("data", [])
+            item.get("id", "") for item in model_data
             if isinstance(item, dict) and isinstance(item.get("id"), str) and item.get("id")
         ]
         if not models:
@@ -1515,6 +1923,35 @@ class Handler(BaseHTTPRequestHandler):
                 return False
         supplied = self.headers.get("Authorization", "")
         return secrets.compare_digest(supplied, "Bearer " + TOKEN)
+
+    def read_json_body(self):
+        """Read one bounded, complete JSON body and reject ambiguous JSON values."""
+        length_headers = self.headers.get_all("Content-Length", [])
+        if len(length_headers) != 1 or not re.fullmatch(r"[0-9]{1,10}", length_headers[0]):
+            raise ValueError("Request must contain exactly one valid Content-Length header")
+        length = int(length_headers[0])
+        if length <= 0 or length > MAX_BODY:
+            raise ValueError("Request body is empty or too large")
+        body = self.rfile.read(length)
+        if len(body) != length:
+            raise ValueError("Request body ended before Content-Length bytes were received")
+
+        def reject_constant(value):
+            raise ValueError(f"Non-standard JSON numeric constant is not allowed: {value}")
+
+        def reject_duplicate_keys(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("Duplicate JSON object keys are not allowed")
+                result[key] = value
+            return result
+
+        return json.loads(
+            body,
+            parse_constant=reject_constant,
+            object_pairs_hook=reject_duplicate_keys,
+        )
 
     def mutation_origin_allowed(self) -> bool:
         """Reject browser cross-origin mutations while allowing non-browser clients."""
@@ -1615,9 +2052,17 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/v1/security/network-allowlist":
             self.send_json(200, {"networks": read_allowed_networks(DATA_DIR), "client_ip": self.client_address[0]})
         elif self.path == "/api/v1/migrations/status":
-            self.send_json(200, migration_status(DATA_DIR))
+            # Do not expose an intermediate schema marker while migration
+            # application is creating its checkpoint or changing the layout.
+            with application_data_snapshot_lock():
+                result = migration_status(DATA_DIR)
+            self.send_json(200, result)
         elif self.path == "/api/v1/update/status":
-            self.send_json(200, update_status(DATA_DIR))
+            # Backup inventory and migration schema must describe the same
+            # application-data generation.
+            with application_data_snapshot_lock():
+                result = update_status(DATA_DIR)
+            self.send_json(200, result)
         elif self.path == "/api/v1/settings/inventory":
             self.send_json(200, {"settings": settings_inventory()})
         elif self.path == "/api/v1/configuration/overview":
@@ -1625,11 +2070,15 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/v1/settings/compatibility":
             self.send_json(200, {"warnings": settings_compatibility_warnings()})
         elif self.path == "/api/v1/config/export":
-            self.send_json(200, export_configuration(
-                {item["key"]: item["value"] for item in settings_inventory()},
-                read_hardware_settings(DATA_DIR), read_character_profile(DATA_DIR),
-                export_all_model_parameters(DATA_DIR),
-            ))
+            # Export all configuration domains from one generation so an
+            # overlapping save/import cannot produce a mixed JSON package.
+            with application_data_snapshot_lock():
+                exported = export_configuration(
+                    {item["key"]: item["value"] for item in settings_inventory()},
+                    read_hardware_settings(DATA_DIR), read_character_profile(DATA_DIR),
+                    export_all_model_parameters(DATA_DIR),
+                )
+            self.send_json(200, exported)
         elif urlsplit(self.path).path == "/api/v1/analytics":
             query = parse_qs(urlsplit(self.path).query)
             try:
@@ -1671,10 +2120,26 @@ class Handler(BaseHTTPRequestHandler):
                 runtime = RUNTIME
             snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
             capabilities = runtime.capability_snapshot() if runtime else {"status": "disconnected", "capabilities": {}}
+            setup_settings = safe_settings()
+            obs_setup = {"configured": False, "connected": False, "configuration_valid": False}
+            try:
+                obs_config = obs_connection_config(setup_settings, DATA_DIR)
+                obs_setup["configuration_valid"] = True
+                obs_setup["configured"] = bool(obs_config["host"])
+                if obs_setup["configured"]:
+                    try:
+                        test_obs_connection(obs_config["host"], obs_config["port"], obs_config["password"])
+                        obs_setup["connected"] = True
+                    except Exception as error:
+                        # Keep diagnostics useful without returning connection details or secrets.
+                        obs_setup["error_type"] = type(error).__name__[:80]
+            except Exception as error:
+                obs_setup = {"configured": False, "connected": False, "configuration_valid": False, "error_type": type(error).__name__[:80]}
             overview = build_setup_overview(
-                DATA_DIR, safe_settings(), llama_check(),
+                DATA_DIR, setup_settings, llama_check(),
                 tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
-                hardware=hardware_dashboard_snapshot(),
+                hardware=hardware_dashboard_snapshot(), obs=obs_setup,
+                emergency_stop=emergency_stop_active(DATA_DIR),
             )
             self.send_json(200, {"setup": overview})
         elif self.path == "/api/v1/emergency-stop":
@@ -1688,11 +2153,16 @@ class Handler(BaseHTTPRequestHandler):
                 for name, item in BUILTIN_PROFILE_TEMPLATES.items()
             ]})
         elif self.path == "/api/v1/profiles":
-            self.send_json(200, {"profiles": list_profiles(DATA_DIR)})
+            # Keep inventory metadata and the active marker from one profile generation.
+            with SETTINGS_LOCK:
+                profiles = list_profiles(DATA_DIR)
+            self.send_json(200, {"profiles": profiles})
         elif re.fullmatch(r"/api/v1/profiles/[a-f0-9]{12}", self.path):
             try:
                 profile_id = self.path.rsplit("/", 1)[1]
-                self.send_json(200, {"profile": read_profile(DATA_DIR, profile_id)})
+                with SETTINGS_LOCK:
+                    profile = read_profile(DATA_DIR, profile_id)
+                self.send_json(200, {"profile": profile})
             except (OSError, ValueError, TypeError, json.JSONDecodeError):
                 self.send_json(404, {"error": "Profile not found or invalid."})
         elif self.path == "/api/v1/permissions":
@@ -1788,17 +2258,22 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path in {"/api/settings", "/api/v1/settings"}:
             self.send_json(200, {"settings": safe_settings()})
         elif self.path == "/api/v1/obs/status":
-            config = obs_connection_config(safe_settings(), DATA_DIR)
+            with SETTINGS_LOCK:
+                config = obs_connection_config(safe_settings(), DATA_DIR)
+                credential_revision = obs_password_revision(DATA_DIR)
             self.send_json(200, {"host": config["host"], "port": config["port"],
                                  "password_configured": config["password_configured"],
-                                 "password_source": config["password_source"], "source": config["source"]})
+                                 "password_source": config["password_source"], "source": config["source"],
+                                 "credential_revision": credential_revision})
         elif self.path == "/api/v1/events":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Accel-Buffering", "no")
-            self.send_header("Connection", "close")
+            self.send_header("Connection", "keep-alive")
             self.end_headers()
+            last_payload = None
+            last_heartbeat = time.monotonic()
             try:
                 while True:
                     with RUNTIME_LOCK:
@@ -1806,10 +2281,56 @@ class Handler(BaseHTTPRequestHandler):
                     snapshot = runtime.snapshot() if runtime else {
                         "running": False, "connected": False, "stream_live": False,
                     }
-                    payload = "data: " + json.dumps({"runtime": snapshot, "download": model_download_snapshot(), "gpu_telemetry": read_host_gpu_telemetry()}) + "\n\n"
-                    self.wfile.write(payload.encode("utf-8"))
-                    self.wfile.flush()
-                    time.sleep(1)
+                    payload = {
+                        "runtime": snapshot,
+                        "download": model_download_snapshot(),
+                        "gpu_telemetry": read_host_gpu_telemetry(),
+                    }
+                    # Sampling timestamps and ages change even when the underlying
+                    # readings do not. Exclude those bookkeeping fields from the
+                    # change key so unchanged telemetry does not trigger a full push.
+                    comparison = dict(payload)
+                    runtime_payload = payload.get("runtime")
+                    if isinstance(runtime_payload, dict):
+                        comparable_runtime = dict(runtime_payload)
+                        # Uptime is a monotonic counter; the browser advances it
+                        # locally so it does not turn the SSE stream into polling.
+                        comparable_runtime.pop("uptime_seconds", None)
+                        comparison["runtime"] = comparable_runtime
+                    telemetry = payload.get("gpu_telemetry")
+                    if isinstance(telemetry, dict):
+                        comparable_telemetry = dict(telemetry)
+                        comparable_telemetry.pop("captured_at", None)
+                        comparable_telemetry.pop("age_seconds", None)
+                        system = comparable_telemetry.get("system")
+                        if isinstance(system, dict):
+                            system = dict(system)
+                            comparable_telemetry["system"] = system
+                            metrics = system.get("metrics")
+                            if isinstance(metrics, dict):
+                                system["metrics"] = {
+                                    name: {key: value for key, value in metric.items()
+                                           if key not in {"age_seconds", "captured_at"}}
+                                    if isinstance(metric, dict) else metric
+                                    for name, metric in metrics.items()
+                                }
+                        comparison["gpu_telemetry"] = comparable_telemetry
+                    current = json.dumps(comparison, separators=(",", ":"), sort_keys=True)
+                    # Push only changed state. Keep the connection alive with an
+                    # inexpensive SSE comment rather than repeating full snapshots.
+                    if current != last_payload:
+                        frame = "event: snapshot\ndata: " + json.dumps(
+                            payload, separators=(",", ":"), sort_keys=True
+                        ) + "\n\n"
+                        self.wfile.write(frame.encode("utf-8"))
+                        self.wfile.flush()
+                        last_payload = current
+                        last_heartbeat = time.monotonic()
+                    elif time.monotonic() - last_heartbeat >= 15:
+                        self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+                        last_heartbeat = time.monotonic()
+                    time.sleep(0.1)
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
                 return
         elif self.path == "/api/v1/runtime":
@@ -1874,6 +2395,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"download": model_download_snapshot()})
         elif self.path == "/api/v1/models/files":
             self.send_json(200, {"models": list_downloaded_models(), "selection": current_model_selection()})
+        elif self.path == "/api/v1/models/partials":
+            try:
+                partials = list_stale_partial_downloads(MODEL_DIR)
+                disk = shutil.disk_usage(MODEL_DIR)
+                self.send_json(200, {
+                    "partials": partials, "retention_days": 7,
+                    "disk": {"total_bytes": disk.total, "free_bytes": disk.free},
+                })
+            except (OSError, ValueError) as exc:
+                self.send_json(503, {"error": str(exc)[:240]})
         elif self.path == "/api/v1/streamerbot/capabilities":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
@@ -1896,7 +2427,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile"}:
+        if self.headers.get("Transfer-Encoding"):
+            self.send_json(400, {"error": "Transfer-Encoding is not supported"})
+            return
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1935,10 +2469,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"stopped": True, "runtime": snapshot})
             return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > MAX_BODY:
-                raise ValueError("Request body is empty or too large")
-            payload = json.loads(self.rfile.read(length))
+            payload = self.read_json_body()
             if self.path == "/api/v1/obs/reconcile":
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
@@ -1951,18 +2482,31 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/v1/obs/credentials":
                 try:
-                    if not isinstance(payload, dict) or set(payload) - {"password", "clear"}:
-                        raise ValueError("OBS credential request contains unsupported fields.")
+                    if (not isinstance(payload, dict) or set(payload) - {"password", "clear", "expected_revision"}
+                            or not isinstance(payload.get("expected_revision"), str) or not payload["expected_revision"]):
+                        raise ValueError("OBS credential updates require the non-secret revision loaded by the dashboard.")
                     clear = payload.get("clear", False)
                     if not isinstance(clear, bool):
                         raise ValueError("OBS credential clear flag must be boolean.")
                     password = payload.get("password")
                     if password is not None and not isinstance(password, str):
                         raise ValueError("OBS password must be text.")
-                    save_obs_password(DATA_DIR, password, clear=clear)
+                    if clear and password is not None:
+                        raise ValueError("Choose either password replacement or clear, not both.")
+                    with SETTINGS_LOCK:
+                        if payload["expected_revision"] != obs_password_revision(DATA_DIR):
+                            self.send_json(409, {"error": "The saved OBS credential changed after this editor loaded it. No credential change was applied; refresh the saved credential status before retrying."})
+                            return
+                        save_obs_password(DATA_DIR, password, clear=clear)
+                        config = obs_connection_config(safe_settings(), DATA_DIR)
+                        revision = obs_password_revision(DATA_DIR)
                     append_audit_event("obs_credentials_updated", {"cleared": clear, "password_changed": password is not None})
-                    config = obs_connection_config(safe_settings(), DATA_DIR)
-                    self.send_json(200, {"saved": True, "password_configured": config["password_configured"]})
+                    self.send_json(200, {
+                        "saved": True,
+                        "password_configured": config["password_configured"],
+                        "credential_revision": revision,
+                        **setting_apply_metadata(["obs_websocket_host", "obs_websocket_port"]),
+                    })
                 except (OSError, ValueError) as exc:
                     self.send_json(400, {"error": str(exc)[:200]})
                 return
@@ -1984,36 +2528,85 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/migrations/apply":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"}:
                     raise ValueError("Migration request requires explicit confirmation.")
-                with SETTINGS_LOCK:
+                # Migration checkpoint creation and schema writes must share the
+                # same store -> schedule -> archive lock order as backup/restore.
+                # This keeps the safety checkpoint from capturing a partially
+                # migrated data layout and avoids holding only SETTINGS_LOCK
+                # while waiting for the archive lock.
+                with application_data_snapshot_lock():
                     result = apply_migrations(DATA_DIR, payload["confirmation"])
                 append_audit_event("data_migrations_applied", {"migrations": result["applied"]})
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/parameters":
-                if not isinstance(payload, dict) or set(payload) != {"parameters"}:
-                    raise ValueError("Model parameter update requires a parameters object.")
+                if (not isinstance(payload, dict) or set(payload) != {"model", "parameters", "expected_parameters"}
+                        or not isinstance(payload.get("model"), str) or not payload["model"]
+                        or not isinstance(payload.get("expected_parameters"), dict)):
+                    raise ValueError("Model parameter update requires the expected active model, parameters and saved parameter baseline.")
                 with SETTINGS_LOCK:
                     active_model = selected_model_path(DATA_DIR, os.environ.get("MODEL_FILE", ""))
                     if not active_model:
                         raise ValueError("Select a GGUF model before configuring model-specific parameters.")
+                    if payload["model"] != active_model:
+                        self.send_json(409, {
+                            "error": "The active model changed after these overrides were loaded. The stale model-specific save was rejected; refresh the model selection and review overrides for the newly active model."
+                        })
+                        return
                     metadata = inspect_local_model(active_model)
                     model_limit = metadata.get("context_length")
                     server_context = read_hardware_settings(DATA_DIR)["context_size"]
                     effective_limit = min(model_limit, server_context) if isinstance(model_limit, int) else server_context
-                    parameters = save_model_parameters(
-                        DATA_DIR, active_model, payload["parameters"], effective_limit,
-                    )
+                    try:
+                        parameters = save_model_parameters(
+                            DATA_DIR, active_model, payload["parameters"], effective_limit,
+                            expected_parameters=payload["expected_parameters"],
+                        )
+                    except ModelParametersConflict as exc:
+                        self.send_json(409, {"error": str(exc)})
+                        return
                 append_audit_event("model_parameters_updated", {"model": active_model, "keys": sorted(parameters)})
-                self.send_json(200, {"model": active_model, "parameters": parameters, "context_limit": metadata.get("context_length")})
+                self.send_json(200, {
+                    "model": active_model,
+                    "parameters": parameters,
+                    "context_limit": metadata.get("context_length"),
+                    "apply_info": {
+                        "model_parameters": {
+                            "mode": "next_inference",
+                            "description": "These model-specific overrides are used by the next inference request for the selected GGUF. Saving them does not restart or reload the currently running llama.cpp service.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/security/network-allowlist":
-                if not isinstance(payload, dict) or set(payload) != {"networks", "confirmation"}:
-                    raise ValueError("Network allowlist update requires networks and confirmation.")
-                networks = save_allowed_networks(
-                    DATA_DIR, payload["networks"], self.client_address[0], payload["confirmation"],
-                )
+                if (not isinstance(payload, dict) or set(payload) != {"networks", "expected_networks", "confirmation"}
+                        or not isinstance(payload.get("expected_networks"), list)
+                        or any(not isinstance(value, str) for value in payload["expected_networks"])):
+                    raise ValueError("Network allowlist update requires networks, the previously loaded expected_networks list and confirmation.")
+                with SETTINGS_LOCK:
+                    current_networks = read_allowed_networks(DATA_DIR)
+                    if payload["expected_networks"] != current_networks:
+                        self.send_json(409, {
+                            "error": "The saved network allowlist changed since this editor was loaded. Refresh the saved list, review the current client IP and apply your changes again."
+                        })
+                        return
+                    networks = save_allowed_networks(
+                        DATA_DIR, payload["networks"], self.client_address[0], payload["confirmation"],
+                    )
                 append_audit_event("network_allowlist_updated", {"entry_count": len(networks)})
-                self.send_json(200, {"networks": networks, "client_ip": self.client_address[0]})
+                self.send_json(200, {
+                    "networks": networks,
+                    "client_ip": self.client_address[0],
+                    "apply_info": {
+                        "network_allowlist": {
+                            "mode": "next_request",
+                            "description": "The updated network allowlist is enforced on subsequent dashboard requests. The current save request has already passed authentication; a client excluded by the new list may lose access on its next request.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/security/token/rotate":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "ROTATE DASHBOARD TOKEN":
@@ -2031,19 +2624,53 @@ class Handler(BaseHTTPRequestHandler):
                         result = save_named_character(DATA_DIR, payload["profile"])
                         append_audit_event("character_created", {"character_id": result["id"]})
                         self.send_json(201, result); return
-                    if action == "save" and set(payload) == {"action", "character_id", "profile"}:
+                    if action == "save" and set(payload) == {"action", "character_id", "profile", "expected_updated_at"}:
+                        expected_updated_at = payload["expected_updated_at"]
+                        if not isinstance(expected_updated_at, str) or not expected_updated_at:
+                            raise ValueError("Saved character update requires its loaded revision timestamp.")
+                        current = next((item for item in list_named_characters(DATA_DIR) if item["id"] == payload["character_id"]), None)
+                        if current is None or current["updated_at"] != expected_updated_at:
+                            self.send_json(409, {"error": "This saved character changed after the library was loaded. No update was applied; refresh the library and review the latest entry before trying again."})
+                            return
                         result = save_named_character(DATA_DIR, payload["profile"], payload["character_id"])
                         append_audit_event("character_saved", {"character_id": result["id"]})
                         self.send_json(200, result); return
-                    if action == "load" and set(payload) == {"action", "character_id"}:
+                    if action == "load" and set(payload) == {"action", "character_id", "expected_profile"}:
+                        expected_profile = payload["expected_profile"]
+                        if not isinstance(expected_profile, dict):
+                            raise ValueError("Loading a saved character requires the active profile baseline loaded by the dashboard.")
+                        current_profile = read_character_profile(DATA_DIR)
+                        if expected_profile != current_profile:
+                            self.send_json(409, {
+                                "error": "The active character profile changed after this editor loaded it. No saved character was loaded; refresh the active profile and review it before trying again."
+                            })
+                            return
                         profile = read_named_character(DATA_DIR, payload["character_id"])
                         active = save_character_profile(DATA_DIR, profile)
                         append_audit_event("character_loaded", {"character_id": payload["character_id"], "name": profile["name"]})
-                        self.send_json(200, {"profile": active["profile"], "versions": active["versions"]}); return
-                    if action == "delete" and set(payload) == {"action", "character_id"}:
+                        self.send_json(200, {
+                            "profile": active["profile"],
+                            "versions": active["versions"],
+                            "apply_info": {
+                                "character_profile": {
+                                    "mode": "next_inference",
+                                    "description": "The loaded saved character becomes the active identity for the next inference prompt. Loading it does not restart the chatbot runtime.",
+                                }
+                            },
+                            "restart_required": [],
+                            "restart_dependency_services": {},
+                        }); return
+                    if action == "delete" and set(payload) == {"action", "character_id", "expected_updated_at"}:
+                        expected_updated_at = payload["expected_updated_at"]
+                        if not isinstance(expected_updated_at, str) or not expected_updated_at:
+                            raise ValueError("Saved character deletion requires its loaded revision timestamp.")
+                        current = next((item for item in list_named_characters(DATA_DIR) if item["id"] == payload["character_id"]), None)
+                        if current is None or current["updated_at"] != expected_updated_at:
+                            self.send_json(409, {"error": "This saved character changed after the library was loaded. No deletion was applied; refresh the library and review the latest entry before trying again."})
+                            return
                         characters = delete_named_character(DATA_DIR, payload["character_id"])
                         append_audit_event("character_deleted", {"character_id": payload["character_id"]})
-                        self.send_json(200, {"characters": characters}); return
+                        self.send_json(200, {"deleted_id": payload["character_id"], "characters": characters}); return
                     if action == "export" and set(payload) == {"action", "character_id"}:
                         document = export_named_character(DATA_DIR, payload["character_id"])
                         append_audit_event("character_exported", {"character_id": payload["character_id"]})
@@ -2054,35 +2681,79 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(201, result); return
                 raise ValueError("Saved character action payload is invalid.")
             if self.path == "/api/v1/character/profile":
+                if (not isinstance(payload, dict) or set(payload) != {"profile", "expected_profile"}
+                        or not isinstance(payload["profile"], dict)
+                        or not isinstance(payload["expected_profile"], dict)):
+                    raise ValueError("Character profile save requires the desired profile and its saved baseline.")
                 with SETTINGS_LOCK:
-                    result = save_character_profile(DATA_DIR, payload)
+                    current_profile = read_character_profile(DATA_DIR)
+                    if payload["expected_profile"] != current_profile:
+                        self.send_json(409, {
+                            "error": "The active character profile changed after this editor loaded it. No changes were saved; reload the active profile and review your draft before trying again."
+                        })
+                        return
+                    result = save_character_profile(DATA_DIR, payload["profile"])
                 append_audit_event("character_profile_saved", {"name": result["profile"]["name"], "version_count": len(result["versions"])})
-                self.send_json(200, result)
+                self.send_json(200, {
+                    **result,
+                    "apply_info": {
+                        "character_profile": {
+                            "mode": "next_inference",
+                            "description": "The saved character identity, personality traits and guidance are used when constructing the next inference prompt. Saving does not restart the chatbot runtime.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/character/profile/restore":
-                if not isinstance(payload, dict) or set(payload) != {"version_id", "confirmation"}:
-                    raise ValueError("Character restore requires a version ID and exact confirmation.")
+                if (not isinstance(payload, dict) or set(payload) != {"version_id", "confirmation", "expected_profile"}
+                        or not isinstance(payload["expected_profile"], dict)):
+                    raise ValueError("Character restore requires a version ID, exact confirmation and saved profile baseline.")
                 with SETTINGS_LOCK:
+                    current_profile = read_character_profile(DATA_DIR)
+                    if payload["expected_profile"] != current_profile:
+                        self.send_json(409, {
+                            "error": "The active character profile changed after this editor loaded it. No version was restored; reload the active profile and review it before trying again."
+                        })
+                        return
                     result = restore_character_profile_version(DATA_DIR, payload["version_id"], payload["confirmation"])
                 append_audit_event("character_profile_restored", {"version_id": payload["version_id"]})
-                self.send_json(200, result)
+                self.send_json(200, {
+                    **result,
+                    "apply_info": {
+                        "character_profile": {
+                            "mode": "next_inference",
+                            "description": "The restored character identity, personality traits and guidance are used when constructing the next inference prompt. Restoring a version does not restart the chatbot runtime.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/update/prepare":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "CREATE PRE-UPDATE BACKUP":
                     raise PermissionError("Type CREATE PRE-UPDATE BACKUP to confirm.")
-                checkpoint = create_pre_update_checkpoint(DATA_DIR)
+                # Match manual backups: the update checkpoint must capture
+                # one coordinated generation of all application data stores.
+                with application_data_snapshot_lock():
+                    checkpoint = create_pre_update_checkpoint(DATA_DIR)
                 append_audit_event("pre_update_backup_created", {"filename": checkpoint["filename"]})
                 self.send_json(201, {"checkpoint": checkpoint})
                 return
             if self.path == "/api/v1/analytics":
                 if not isinstance(payload, dict) or set(payload) != {"action", "confirmation"} or payload["action"] != "delete":
                     raise ValueError("Analytics request must explicitly request deletion.")
-                delete_analytics(DATA_DIR, payload["confirmation"])
+                # Analytics is part of the application-data snapshot. Use
+                # the global store lock order shared by backup and restore.
+                with application_data_snapshot_lock():
+                    delete_analytics(DATA_DIR, payload["confirmation"])
                 self.send_json(200, {"deleted": True})
                 return
             if self.path == "/api/v1/settings/bulk":
-                if not isinstance(payload, dict) or set(payload) != {"changes", "reset_keys"}:
-                    raise ValueError("Bulk settings update requires changes and reset_keys.")
+                if (not isinstance(payload, dict)
+                        or set(payload) not in ({"changes", "reset_keys"}, {"changes", "reset_keys", "expected_values"})):
+                    raise ValueError("Bulk settings update requires changes and reset_keys, with an optional expected_values snapshot.")
                 changes = payload["changes"]
                 reset_keys = payload["reset_keys"]
                 if (not isinstance(changes, dict) or not isinstance(reset_keys, list)
@@ -2090,8 +2761,29 @@ class Handler(BaseHTTPRequestHandler):
                         or len(set(reset_keys)) != len(reset_keys)
                         or set(changes) & set(reset_keys)):
                     raise ValueError("Bulk settings update contains invalid or overlapping keys.")
+                expected_values = payload.get("expected_values")
+                if expected_values is not None:
+                    touched_keys = set(changes) | set(reset_keys)
+                    if (not isinstance(expected_values, dict) or set(expected_values) != touched_keys
+                            or any(not isinstance(item, dict) or set(item) != {"is_set", "value"}
+                                   or not isinstance(item.get("is_set"), bool)
+                                   or (not item["is_set"] and item["value"] is not None)
+                                   for item in expected_values.values())):
+                        raise ValueError("Expected settings snapshot must exactly cover every changed/reset key.")
                 with SETTINGS_LOCK:
                     current = read_settings(strict=True)
+                    if expected_values is not None:
+                        stale_keys = [
+                            key for key, expected in expected_values.items()
+                            if (key in current) != expected["is_set"]
+                            or (expected["is_set"] and current.get(key) != expected["value"])
+                        ]
+                        if stale_keys:
+                            self.send_json(409, {
+                                "error": "One or more settings changed after this inventory was loaded. Refresh the inventory and review your pending edits before saving.",
+                                "conflict_keys": sorted(stale_keys)[:40],
+                            })
+                            return
                     candidate = validate_settings(changes, current_settings=current)
                     for key in reset_keys:
                         candidate.pop(key, None)
@@ -2100,9 +2792,9 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit_event("settings_bulk_updated", {"changed_keys": changed[:12], "reset_keys": reset_keys[:12]})
                 restart_keys = sorted((set(changed) | set(reset_keys)) & SETTING_RESTART_KEYS)
                 apply_keys = sorted(set(changed) | set(reset_keys))
-                apply_info = {key: setting_apply_info(key) for key in apply_keys}
+                apply_metadata = setting_apply_metadata(apply_keys)
                 self.send_json(200, {"saved": True, "changed_keys": changed, "reset_keys": reset_keys,
-                                     "restart_required": restart_keys, "apply_info": apply_info})
+                                     **apply_metadata})
                 return
             if self.path == "/api/v1/settings/reset":
                 if not isinstance(payload, dict) or set(payload) != {"keys"}:
@@ -2118,27 +2810,29 @@ class Handler(BaseHTTPRequestHandler):
                         current.pop(key, None)
                     atomic_save_settings(current)
                 append_audit_event("settings_reset", {"keys": keys[:12]})
-                self.send_json(200, {"reset": keys, "restart_required": sorted(set(keys) & SETTING_RESTART_KEYS),
-                                     "apply_info": {key: setting_apply_info(key) for key in keys}})
+                self.send_json(200, {"reset": keys, **setting_apply_metadata(keys)})
                 return
             if self.path == "/api/v1/config/import":
-                if not isinstance(payload, dict) or set(payload) not in ({"action", "package"}, {"action", "package", "confirmation"}):
-                    raise ValueError("Configuration import requires an action and package.")
+                if not isinstance(payload, dict) or (payload.get("action") == "preview" and set(payload) != {"action", "package"}) or (payload.get("action") == "apply" and set(payload) != {"action", "package", "confirmation", "base_fingerprint"}):
+                    raise ValueError("Configuration import requires an action, package and (for apply) the preview fingerprint and confirmation.")
                 if payload["action"] not in {"preview", "apply"}:
                     raise ValueError("Unsupported configuration import action.")
-                if payload["action"] == "apply" and payload.get("confirmation") != "IMPORT CONFIGURATION":
-                    raise PermissionError("Type IMPORT CONFIGURATION to confirm.")
+                if payload["action"] == "apply":
+                    if payload.get("confirmation") != "IMPORT CONFIGURATION":
+                        raise PermissionError("Type IMPORT CONFIGURATION to confirm.")
+                    if not isinstance(payload.get("base_fingerprint"), str) or not re.fullmatch(r"[a-f0-9]{64}", payload["base_fingerprint"]):
+                        raise ValueError("Configuration import is missing a valid preview fingerprint. Preview the package again.")
                 # Snapshot, validate, summarize and (for apply) commit against one
                 # configuration generation. Otherwise an ordinary settings save
                 # between validation and this lock could be silently overwritten.
-                with SETTINGS_LOCK:
+                with application_data_snapshot_lock():
                     current_settings = read_settings(strict=True)
                     current_hardware = read_hardware_settings(DATA_DIR)
                     current_character_profile = read_character_profile(DATA_DIR)
                     current_model_parameters = export_all_model_parameters(DATA_DIR)
                     validated = validate_configuration_import(
                         payload["package"],
-                        lambda candidate: validate_settings(candidate, current_settings=current_settings),
+                        lambda candidate: validate_profile_settings(candidate, current_settings, validate_settings),
                         validate_hardware_for_selected_model,
                         validate_character_profile,
                         validate_model_parameter_bundle,
@@ -2148,8 +2842,19 @@ class Handler(BaseHTTPRequestHandler):
                         current_character_profile, validated["character_profile"],
                         current_model_parameters, validated["model_parameters"],
                     )
+                    current_fingerprint = configuration_fingerprint(
+                        current_settings, current_hardware, current_character_profile, current_model_parameters
+                    )
                     if payload["action"] == "preview":
-                        self.send_json(200, {"summary": summary, "secret_fields_excluded": True})
+                        self.send_json(200, {
+                            "summary": summary, "secret_fields_excluded": True,
+                            "base_fingerprint": current_fingerprint,
+                        })
+                        return
+                    if payload["base_fingerprint"] != current_fingerprint:
+                        self.send_json(409, {
+                            "error": "Saved configuration changed after the import preview. Nothing was imported and no safety backup was created. Preview the package again, review the updated impact, and confirm again."
+                        })
                         return
                     checkpoint = create_backup(DATA_DIR)
                     try:
@@ -2170,10 +2875,32 @@ class Handler(BaseHTTPRequestHandler):
                     "character_profile_changed": summary["character_profile_changed"],
                     "model_parameters_changed": summary["model_parameters_changed"],
                 })
+                import_description = (
+                    "Configuration package imported and saved. Changed settings: "
+                    + (", ".join(summary["changed_settings"]) or "none")
+                    + "; hardware changes: " + (", ".join(summary["changed_hardware"]) or "none")
+                    + "; character profile: " + ("replaced" if summary["character_profile_changed"] else "unchanged")
+                    + "; per-model inference parameters: " + ("replaced" if summary["model_parameters_changed"] else "unchanged")
+                    + ". No service was restarted automatically. Review the affected services and explicitly apply/restart where required."
+                    if summary["requires_runtime_restart"] or summary["changed_hardware"]
+                    else (
+                        "Configuration package imported and saved. The selected model changed; reload the imported model in Model Management before expecting inference to use it. No service restart was required or performed."
+                        if summary["model_reload_required"]
+                        else "Configuration package imported and saved. Changes are available at their normal setting-consumption boundaries; no service restart was required and none was performed."
+                    )
+                )
                 self.send_json(200, {
                     "imported": True, "summary": summary,
                     "safety_checkpoint": checkpoint["filename"],
                     "restart_required": summary["requires_runtime_restart"],
+                    "apply_info": {
+                        "configuration_import": {
+                            "mode": "manual_apply" if summary["requires_runtime_restart"] or summary["changed_hardware"] or summary["model_reload_required"] else "next_consumption",
+                            "description": import_description,
+                        }
+                    },
+                    "restart_required_settings": summary["restart_required"],
+                    "restart_dependency_services": summary["restart_dependency_services"],
                 })
                 return
                 raise ValueError("Configuration import action must be preview or apply.")
@@ -2189,36 +2916,142 @@ class Handler(BaseHTTPRequestHandler):
                     draft = create_prompt_draft(DATA_DIR, payload["name"], clean)
                     self.send_json(201, {"draft": draft})
                     return
-                if payload["action"] == "update" and set(payload) == {"action", "draft_id", "name", "overrides"}:
+                if payload["action"] == "update" and set(payload) == {"action", "draft_id", "name", "overrides", "expected_version"}:
                     overrides = payload["overrides"]
                     if not isinstance(overrides, dict) or set(overrides) - PROMPT_FIELDS:
                         raise ValueError("Prompt draft contains unsupported settings.")
                     validated = validate_settings(overrides, current_settings=safe_settings())
                     clean = {key: validated[key] for key in overrides}
-                    draft = update_prompt_draft(DATA_DIR, payload["draft_id"], payload["name"], clean)
+                    try:
+                        draft = update_prompt_draft(DATA_DIR, payload["draft_id"], payload["name"], clean, payload["expected_version"])
+                    except PromptDraftConflict as exc:
+                        self.send_json(409, {"error": str(exc)})
+                        return
                     self.send_json(200, {"draft": draft})
                     return
-                if payload["action"] == "restore" and set(payload) == {"action", "draft_id", "version", "confirmation"}:
-                    draft = restore_prompt_draft_version(
-                        DATA_DIR, payload["draft_id"], payload["version"], payload["confirmation"]
-                    )
+                if payload["action"] == "restore" and set(payload) == {"action", "draft_id", "version", "confirmation", "expected_version"}:
+                    try:
+                        draft = restore_prompt_draft_version(
+                            DATA_DIR, payload["draft_id"], payload["version"], payload["confirmation"], payload["expected_version"]
+                        )
+                    except PromptDraftConflict as exc:
+                        self.send_json(409, {"error": str(exc)})
+                        return
                     self.send_json(200, {"draft": draft, "restored": True})
                     return
-                if payload["action"] == "delete" and set(payload) == {"action", "draft_id", "confirmation"}:
-                    delete_prompt_draft(DATA_DIR, payload["draft_id"], payload["confirmation"])
+                if payload["action"] == "delete" and set(payload) == {"action", "draft_id", "confirmation", "expected_version"}:
+                    try:
+                        delete_prompt_draft(DATA_DIR, payload["draft_id"], payload["confirmation"], payload["expected_version"])
+                    except PromptDraftConflict as exc:
+                        self.send_json(409, {"error": str(exc)})
+                        return
                     self.send_json(200, {"deleted": True})
                     return
                 raise ValueError("Unsupported prompt draft action or request shape.")
+            if self.path == "/api/v1/hardware/apply":
+                if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "APPLY INFERENCE SETTINGS":
+                    raise PermissionError("Type APPLY INFERENCE SETTINGS to confirm the llama.cpp service recreation.")
+                # Serialize applies with hardware saves so the desired profile cannot
+                # change between the preflight comparison and host-side recreation.
+                with INFERENCE_APPLY_LOCK:
+                    with SETTINGS_LOCK:
+                        before = hardware_dashboard_snapshot()
+                        if before.get("restart_required") is not True:
+                            self.send_json(409, {
+                                "error": "The saved inference settings already match the applied profile. Refresh hardware status before attempting another apply.",
+                                **before,
+                            })
+                            return
+                        desired_before = before.get("desired")
+                    try:
+                        host_result = request_host_inference_apply()
+                    except (OSError, RuntimeError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+                        # The host helper may have started recreating llama.cpp before
+                        # its acknowledgement failed. Report an uncertain mutation outcome;
+                        # the dashboard must read back canonical state before any retry.
+                        LOG.warning("Host inference apply did not complete cleanly (%s).", type(exc).__name__)
+                        self.send_json(503, {
+                            "error": "The host inference apply did not return a confirmed success. Refresh hardware status before retrying. " + str(exc)[:240],
+                        })
+                        return
+                    try:
+                        with SETTINGS_LOCK:
+                            after = hardware_dashboard_snapshot()
+                    except (OSError, RuntimeError, ValueError, TypeError) as exc:
+                        LOG.warning("Host inference apply completed but read-back failed (%s).", type(exc).__name__)
+                        append_audit_event("inference_hardware_apply_unconfirmed", {
+                            "reason": "post_apply_readback_failed",
+                        })
+                        self.send_json(503, {
+                            "error": "The host apply command completed, but the applied configuration could not be verified. Refresh hardware status before retrying.",
+                        })
+                        return
+                    if after.get("restart_required") is True:
+                        append_audit_event("inference_hardware_apply_unconfirmed", {
+                            "reason": "desired_applied_mismatch_after_apply",
+                        })
+                        self.send_json(503, {
+                            "error": "The host apply command completed, but llama.cpp still does not match the saved inference settings. Review hardware status before retrying.",
+                            "desired": after.get("desired", desired_before),
+                            "applied": after.get("applied", {}),
+                            "restart_required": True,
+                            "output": host_result.get("output", ""),
+                        })
+                        return
+                    append_audit_event("inference_hardware_applied", {
+                        "restart_required": False,
+                    })
+                    self.send_json(200, {
+                        "desired": after.get("desired", desired_before),
+                        "applied": after.get("applied", {}),
+                        "restart_required": False,
+                        "output": host_result.get("output", ""),
+                    })
+                return
             if self.path == "/api/v1/hardware":
-                with SETTINGS_LOCK:
-                    settings = save_hardware_settings(DATA_DIR, validate_hardware_for_selected_model(payload), hardware=hardware_dashboard_snapshot()["hardware"])
+                desired_keys = {"tuning_mode", "backend_mode", "inference_gpu_uuids", "cpu_threads", "gpu_layers", "context_size", "parallel"}
+                if (not isinstance(payload, dict) or set(payload) != desired_keys | {"expected_desired"}
+                        or not isinstance(payload.get("expected_desired"), dict)
+                        or set(payload["expected_desired"]) != desired_keys):
+                    raise ValueError("Hardware save requires the desired settings and the exact saved desired-state baseline.")
+                desired_payload = {key: payload[key] for key in desired_keys}
+                with INFERENCE_APPLY_LOCK, SETTINGS_LOCK:
+                    current_snapshot = hardware_dashboard_snapshot()
+                    if payload["expected_desired"] != current_snapshot["desired"]:
+                        self.send_json(409, {
+                            "error": "The saved inference hardware configuration changed after this editor loaded it. No changes were saved; refresh the hardware profile and review your draft before trying again."
+                        })
+                        return
+                    settings = save_hardware_settings(
+                        DATA_DIR, validate_hardware_for_selected_model(desired_payload),
+                        hardware=current_snapshot["hardware"],
+                    )
+                    result_snapshot = hardware_dashboard_snapshot()
                 append_audit_event("hardware_settings_saved", {
                     "backend_mode": settings["backend_mode"],
                     "cpu_threads": settings["cpu_threads"],
                     "gpu_layers": settings["gpu_layers"],
                     "context_size": settings["context_size"],
                 })
-                self.send_json(200, {"saved": True, **hardware_dashboard_snapshot()})
+                restart_pending = result_snapshot.get("restart_required") is True
+                self.send_json(200, {
+                    "saved": True,
+                    **result_snapshot,
+                    "apply_info": {
+                        "inference_hardware": {
+                            "mode": "explicit_apply" if restart_pending else "already_applied",
+                            "description": (
+                                "Desired inference hardware settings are saved but not yet applied. Use Apply inference settings to recreate only the llama.cpp inference service; the chatbot runtime is not restarted."
+                                if restart_pending else
+                                "The saved inference hardware settings already match the applied configuration; no service recreation is required."
+                            ),
+                        }
+                    },
+                    "restart_required": ["inference_hardware"] if restart_pending else [],
+                    "restart_dependency_services": (
+                        {"inference_hardware": "llama.cpp inference service"} if restart_pending else {}
+                    ),
+                })
                 return
             if self.path == "/api/v1/setup":
                 if isinstance(payload, dict) and payload == {"action": "offline_event_preview"}:
@@ -2243,34 +3076,45 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if not isinstance(payload, dict) or set(payload) != {"action", "confirmation"}:
                     raise ValueError("Setup state request requires an action and confirmation.")
+                action = payload["action"]
+                if action == "complete" and payload["confirmation"] != "COMPLETE SETUP":
+                    raise PermissionError("Type COMPLETE SETUP to confirm.")
+                if action == "reopen" and payload["confirmation"] != "REOPEN SETUP":
+                    raise PermissionError("Type REOPEN SETUP to confirm.")
+                if action not in {"complete", "reopen"}:
+                    raise ValueError("Unsupported setup action.")
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                 snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
                 capabilities = runtime.capability_snapshot() if runtime else {"status": "disconnected", "capabilities": {}}
-                overview = build_setup_overview(
-                    DATA_DIR, safe_settings(), llama_check(),
-                    tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
-                    hardware=hardware_dashboard_snapshot(),
-                )
-                if payload["action"] == "complete":
-                    if payload["confirmation"] != "COMPLETE SETUP":
-                        raise PermissionError("Type COMPLETE SETUP to confirm.")
-                    if not overview["required_ready"]:
-                        self.send_json(409, {"error": "Required setup steps are not ready.", "warnings": overview["warnings"]})
-                        return
-                    with SETTINGS_LOCK:
+                # Sample external/live readiness before locking persisted stores;
+                # never hold application-data locks across network or model probes.
+                inference_status = llama_check()
+                streamerbot_status = tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT)
+                # Read persisted readiness and commit the setup-state transition
+                # under the same application snapshot lock. A settings, hardware,
+                # profile or safety change cannot slip between preflight and commit.
+                with application_data_snapshot_lock():
+                    overview = build_setup_overview(
+                        DATA_DIR, safe_settings(), inference_status,
+                        streamerbot_status, snapshot, capabilities,
+                        hardware=hardware_dashboard_snapshot(),
+                        emergency_stop=emergency_stop_active(DATA_DIR),
+                    )
+                    if action == "complete":
+                        if not overview["required_ready"]:
+                            self.send_json(409, {"error": "Required setup steps are not ready.", "warnings": overview["warnings"]})
+                            return
                         state = mark_setup_complete(DATA_DIR)
+                    else:
+                        reopen_setup(DATA_DIR)
+                if action == "complete":
                     append_audit_event("setup_completed")
                     self.send_json(200, {"completed": True, "state": state})
-                    return
-                if payload["action"] == "reopen":
-                    if payload["confirmation"] != "REOPEN SETUP":
-                        raise PermissionError("Type REOPEN SETUP to confirm.")
-                    with SETTINGS_LOCK:
-                        reopen_setup(DATA_DIR)
+                else:
                     append_audit_event("setup_reopened")
                     self.send_json(200, {"completed": False})
-                    return
+                return
                 raise ValueError("Unsupported setup action.")
             if self.path == "/api/v1/profiles":
                 if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
@@ -2278,65 +3122,109 @@ class Handler(BaseHTTPRequestHandler):
                 action = payload["action"]
                 validator = lambda candidate: validate_settings(candidate, current_settings={})
                 if action == "template" and set(payload) == {"action", "name"}:
-                    template = BUILTIN_PROFILE_TEMPLATES.get(payload["name"])
-                    if template is None:
-                        raise ValueError("Unknown built-in profile template.")
-                    current_hardware = read_hardware_settings(DATA_DIR)
-                    result = create_profile(
-                        DATA_DIR, payload["name"], template["settings"], validator,
-                        hardware_settings=template_hardware_settings(payload["name"], current_hardware),
-                        hardware_validator=validate_hardware_for_selected_model,
-                        character_profile=read_character_profile(DATA_DIR),
-                        character_validator=validate_character_profile,
-                        model_parameters=export_all_model_parameters(DATA_DIR),
-                        model_parameters_validator=validate_model_parameter_bundle,
-                    )
-                    self.send_json(201, {"profile": result})
-                    return
-                if action == "create" and set(payload) == {"action", "name"}:
-                    current = safe_settings()
-                    profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
-                    result = create_profile(
-                        DATA_DIR, payload["name"], profile_settings, validator,
-                        hardware_settings=read_hardware_settings(DATA_DIR),
-                        hardware_validator=validate_hardware_for_selected_model,
-                        character_profile=read_character_profile(DATA_DIR),
-                        character_validator=validate_character_profile,
-                        model_parameters=export_all_model_parameters(DATA_DIR),
-                        model_parameters_validator=validate_model_parameter_bundle,
-                    )
-                    self.send_json(201, {"profile": result})
-                    return
-                if action == "import" and set(payload) == {"action", "profile"}:
-                    imported = payload["profile"]
-                    if not isinstance(imported, dict) or not {"name", "settings"} <= set(imported) or set(imported) - {"name", "settings", "hardware", "character_profile", "model_parameters"}:
-                        raise ValueError("Import requires profile name/settings and optional hardware/character profile.")
-                    hardware = imported.get("hardware", read_hardware_settings(DATA_DIR))
-                    character = imported.get("character_profile", read_character_profile(DATA_DIR))
-                    model_parameters = imported.get("model_parameters", export_all_model_parameters(DATA_DIR))
-                    result = create_profile(
-                        DATA_DIR, imported["name"], imported["settings"], validator,
-                        hardware_settings=hardware,
-                        hardware_validator=validate_hardware_for_selected_model,
-                        character_profile=character,
-                        character_validator=validate_character_profile,
-                        model_parameters=model_parameters,
-                        model_parameters_validator=validate_model_parameter_bundle,
-                    )
-                    self.send_json(201, {"profile": result})
-                    return
-                if action in {"update", "duplicate", "preview", "apply", "export", "delete"}:
-                    profile_id = payload.get("profile_id")
-                    profile = read_profile(DATA_DIR, profile_id)
-                    if action == "export" and set(payload) == {"action", "profile_id"}:
-                        self.send_json(200, {"profile": {"name": profile["name"], "settings": profile["settings"], "hardware": profile.get("hardware", {}), "character_profile": profile.get("character_profile", {}), "model_parameters": profile.get("model_parameters", {})}})
-                        return
-                    if action == "duplicate" and set(payload) == {"action", "profile_id", "name"}:
-                        result = duplicate_profile(DATA_DIR, profile_id, payload["name"], validator)
+                    with SETTINGS_LOCK:
+                        template = BUILTIN_PROFILE_TEMPLATES.get(payload["name"])
+                        if template is None:
+                            raise ValueError("Unknown built-in profile template.")
+                        current_hardware = read_hardware_settings(DATA_DIR)
+                        result = create_profile(
+                            DATA_DIR, payload["name"], template["settings"], validator,
+                            hardware_settings=template_hardware_settings(payload["name"], current_hardware),
+                            hardware_validator=validate_hardware_for_selected_model,
+                            character_profile=read_character_profile(DATA_DIR),
+                            character_validator=validate_character_profile,
+                            model_parameters=export_all_model_parameters(DATA_DIR),
+                            model_parameters_validator=validate_model_parameter_bundle,
+                        )
                         self.send_json(201, {"profile": result})
                         return
-                    if action == "update" and set(payload) == {"action", "profile_id", "name"}:
+                if action == "create" and set(payload) == {"action", "name"}:
+                    with SETTINGS_LOCK:
+                        current = safe_settings()
+                        profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
+                        result = create_profile(
+                            DATA_DIR, payload["name"], profile_settings, validator,
+                            hardware_settings=read_hardware_settings(DATA_DIR),
+                            hardware_validator=validate_hardware_for_selected_model,
+                            character_profile=read_character_profile(DATA_DIR),
+                            character_validator=validate_character_profile,
+                            model_parameters=export_all_model_parameters(DATA_DIR),
+                            model_parameters_validator=validate_model_parameter_bundle,
+                        )
+                        self.send_json(201, {"profile": result})
+                        return
+                if action == "import" and set(payload) == {"action", "profile"}:
+                    with SETTINGS_LOCK:
+                        imported = payload["profile"]
+                        if not isinstance(imported, dict) or not {"name", "settings"} <= set(imported) or set(imported) - {"name", "settings", "hardware", "character_profile", "model_parameters"}:
+                            raise ValueError("Import requires profile name/settings and optional hardware/character profile.")
+                        hardware = imported.get("hardware", read_hardware_settings(DATA_DIR))
+                        character = imported.get("character_profile", read_character_profile(DATA_DIR))
+                        model_parameters = imported.get("model_parameters", export_all_model_parameters(DATA_DIR))
+                        result = create_profile(
+                            DATA_DIR, imported["name"], imported["settings"], validator,
+                            hardware_settings=hardware,
+                            hardware_validator=validate_hardware_for_selected_model,
+                            character_profile=character,
+                            character_validator=validate_character_profile,
+                            model_parameters=model_parameters,
+                            model_parameters_validator=validate_model_parameter_bundle,
+                        )
+                        self.send_json(201, {"profile": result})
+                        return
+                if action in {"update", "duplicate", "preview", "apply", "export", "delete"}:
+                    profile_id = payload.get("profile_id")
+                    # Each supported action reads its canonical profile only after
+                    # acquiring the lock protecting that action's full operation.
+                    if action == "export" and set(payload) == {"action", "profile_id"}:
+                        # Keep the exported profile generation stable against
+                        # concurrent profile edits and deletes.
                         with SETTINGS_LOCK:
+                            profile = read_profile(DATA_DIR, profile_id)
+                            # Treat the persisted profile file as untrusted at every
+                            # outbound boundary, not only when it is applied/duplicated.
+                            exported_settings = validator(profile["settings"])
+                            exported_hardware = (
+                                validate_hardware_for_selected_model(profile["hardware"])
+                                if profile.get("hardware") else {}
+                            )
+                            exported_character = (
+                                validate_character_profile(profile["character_profile"])
+                                if profile.get("character_profile") else {}
+                            )
+                            exported_model_parameters = validate_model_parameter_bundle(
+                                profile.get("model_parameters", {})
+                            )
+                            exported = {"name": profile["name"], "settings": exported_settings,
+                                        "hardware": exported_hardware,
+                                        "character_profile": exported_character,
+                                        "model_parameters": exported_model_parameters}
+                        self.send_json(200, {"profile": exported})
+                        return
+                    if action == "duplicate" and set(payload) == {"action", "profile_id", "name", "expected_updated_at"}:
+                        if not isinstance(payload["expected_updated_at"], str) or not payload["expected_updated_at"]:
+                            raise ValueError("Profile duplication requires the saved source-profile revision.")
+                        with SETTINGS_LOCK:
+                            current_profile = read_profile(DATA_DIR, profile_id)
+                            if current_profile.get("updated_at") != payload["expected_updated_at"]:
+                                self.send_json(409, {"error": "The source profile changed after this list was loaded. It was not duplicated; refresh profiles and review the latest version before trying again."})
+                                return
+                            result = duplicate_profile(
+                                DATA_DIR, profile_id, payload["name"], validator,
+                                hardware_validator=validate_hardware_for_selected_model,
+                                character_validator=validate_character_profile,
+                                model_parameters_validator=validate_model_parameter_bundle,
+                            )
+                        self.send_json(201, {"profile": result})
+                        return
+                    if action == "update" and set(payload) == {"action", "profile_id", "name", "expected_updated_at"}:
+                        if not isinstance(payload["expected_updated_at"], str) or not payload["expected_updated_at"]:
+                            raise ValueError("Profile update requires the saved profile revision.")
+                        with SETTINGS_LOCK:
+                            current_profile = read_profile(DATA_DIR, profile_id)
+                            if current_profile.get("updated_at") != payload["expected_updated_at"]:
+                                self.send_json(409, {"error": "The selected saved profile changed after this list was loaded. It was not updated; refresh profiles and review the latest version before trying again."})
+                                return
                             current = safe_settings()
                             profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
                             result = save_profile(
@@ -2351,35 +3239,11 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(200, {"profile": result})
                         return
                     if action == "preview" and set(payload) == {"action", "profile_id"}:
-                        current = read_settings(strict=True)
-                        candidate = validate_settings(profile["settings"], current_settings=current)
-                        current_hardware = read_hardware_settings(DATA_DIR)
-                        candidate_hardware = (
-                            validate_hardware_for_selected_model(profile["hardware"])
-                            if profile.get("hardware") else current_hardware
-                        )
-                        current_character = read_character_profile(DATA_DIR)
-                        candidate_character = (
-                            validate_character_profile(profile["character_profile"])
-                            if profile.get("character_profile") else current_character
-                        )
-                        current_model_parameters = export_all_model_parameters(DATA_DIR)
-                        candidate_model_parameters = validate_model_parameter_bundle(profile["model_parameters"])
-                        self.send_json(200, {
-                            "summary": profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters),
-                            "profile": {"id": profile_id, "name": profile["name"]},
-                        })
-                        return
-                    if action == "apply" and set(payload) == {"action", "profile_id", "confirmation"}:
-                        if payload["confirmation"] != f"APPLY PROFILE {profile_id}":
-                            raise PermissionError("Type the exact APPLY PROFILE <id> confirmation.")
+                        # Preview all domains from one locked profile/config generation.
                         with SETTINGS_LOCK:
-                            # Re-read after acquiring the configuration lock so
-                            # an overlapping profile edit/delete cannot leave
-                            # this apply operating on a stale profile snapshot.
                             profile = read_profile(DATA_DIR, profile_id)
                             current = read_settings(strict=True)
-                            candidate = validate_settings(profile["settings"], current_settings=current)
+                            candidate = validate_profile_settings(profile["settings"], current, validate_settings)
                             current_hardware = read_hardware_settings(DATA_DIR)
                             candidate_hardware = (
                                 validate_hardware_for_selected_model(profile["hardware"])
@@ -2392,6 +3256,61 @@ class Handler(BaseHTTPRequestHandler):
                             )
                             current_model_parameters = export_all_model_parameters(DATA_DIR)
                             candidate_model_parameters = validate_model_parameter_bundle(profile["model_parameters"])
+                            base_fingerprint = configuration_fingerprint(
+                                current, current_hardware, current_character, current_model_parameters
+                            )
+                            profile_fingerprint = hashlib.sha256(
+                                json.dumps(profile, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                            ).hexdigest()
+                            self.send_json(200, {
+                                "summary": profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters),
+                                "profile": {"id": profile_id, "name": profile["name"]},
+                                "base_fingerprint": base_fingerprint,
+                                "profile_fingerprint": profile_fingerprint,
+                            })
+                            return
+                    if action == "apply" and set(payload) == {"action", "profile_id", "confirmation", "base_fingerprint", "profile_fingerprint"}:
+                        if payload["confirmation"] != f"APPLY PROFILE {profile_id}":
+                            raise PermissionError("Type the exact APPLY PROFILE <id> confirmation.")
+                        if not isinstance(payload.get("base_fingerprint"), str) or not re.fullmatch(r"[a-f0-9]{64}", payload["base_fingerprint"]):
+                            raise ValueError("Profile apply is missing a valid preview fingerprint. Preview the profile again.")
+                        if not isinstance(payload.get("profile_fingerprint"), str) or not re.fullmatch(r"[a-f0-9]{64}", payload["profile_fingerprint"]):
+                            raise ValueError("Profile apply is missing a valid saved-profile fingerprint. Preview the profile again.")
+                        with application_data_snapshot_lock():
+                            # Re-read after acquiring the application snapshot lock so
+                            # an overlapping profile edit/delete cannot leave
+                            # this apply operating on a stale profile snapshot.
+                            profile = read_profile(DATA_DIR, profile_id)
+                            current_profile_fingerprint = hashlib.sha256(
+                                json.dumps(profile, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                            ).hexdigest()
+                            if payload["profile_fingerprint"] != current_profile_fingerprint:
+                                self.send_json(409, {
+                                    "error": "The saved profile changed after its preview. Nothing was applied. Preview the latest profile again, review its impact, and confirm again."
+                                })
+                                return
+                            current = read_settings(strict=True)
+                            candidate = validate_profile_settings(profile["settings"], current, validate_settings)
+                            current_hardware = read_hardware_settings(DATA_DIR)
+                            candidate_hardware = (
+                                validate_hardware_for_selected_model(profile["hardware"])
+                                if profile.get("hardware") else current_hardware
+                            )
+                            current_character = read_character_profile(DATA_DIR)
+                            candidate_character = (
+                                validate_character_profile(profile["character_profile"])
+                                if profile.get("character_profile") else current_character
+                            )
+                            current_model_parameters = export_all_model_parameters(DATA_DIR)
+                            candidate_model_parameters = validate_model_parameter_bundle(profile["model_parameters"])
+                            current_fingerprint = configuration_fingerprint(
+                                current, current_hardware, current_character, current_model_parameters
+                            )
+                            if payload["base_fingerprint"] != current_fingerprint:
+                                self.send_json(409, {
+                                    "error": "Saved configuration changed after the profile preview. Nothing was applied. Preview the profile again, review the updated impact, and confirm again."
+                                })
+                                return
                             summary = profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters)
                             atomic_save_settings(candidate)
                             try:
@@ -2410,24 +3329,62 @@ class Handler(BaseHTTPRequestHandler):
                                 replace_all_model_parameters(DATA_DIR, current_model_parameters)
                                 raise
                         append_audit_event("configuration_profile_applied", {"profile_id": profile_id, "changed_keys": summary["changed_keys"][:12]})
-                        self.send_json(200, {"applied": True, "profile": profile["name"], "summary": summary})
+                        profile_apply_description = (
+                            "Saved profile “" + profile["name"] + "” is now the desired configuration. Changed settings: "
+                            + (", ".join(summary["changed_keys"]) or "none")
+                            + "; hardware changes: " + (", ".join(summary.get("hardware_changed_keys", [])) or "none")
+                            + "; character profile: " + ("changed" if summary.get("character_profile_changed") else "unchanged")
+                            + "; per-model inference parameters: " + ("changed" if summary.get("model_parameters_changed") else "unchanged")
+                            + ". Running services were not restarted. Review the affected services and explicitly apply/restart where required."
+                            if summary.get("restart_required_keys") or summary.get("hardware_changed_keys")
+                            else "Saved profile “" + profile["name"] + "” is now the desired configuration. Changes take effect at their normal consumption boundaries; no service restart was required and none was performed."
+                        )
+                        self.send_json(200, {
+                            "applied": True, "profile": profile["name"], "summary": summary,
+                            "apply_info": {
+                                "configuration_profile": {
+                                    "mode": "manual_apply" if summary.get("restart_required_keys") or summary.get("hardware_changed_keys") else "next_consumption",
+                                    "description": profile_apply_description,
+                                }
+                            },
+                            "restart_required_settings": summary.get("restart_required_keys", []),
+                            "restart_dependency_services": summary.get("restart_dependency_services", {}),
+                        })
                         return
-                    if action == "delete" and set(payload) == {"action", "profile_id", "confirmation"}:
+                    if action == "delete" and set(payload) == {"action", "profile_id", "confirmation", "expected_updated_at"}:
+                        if not isinstance(payload["expected_updated_at"], str) or not payload["expected_updated_at"]:
+                            raise ValueError("Profile deletion requires the saved profile revision.")
                         with SETTINGS_LOCK:
+                            current_profile = read_profile(DATA_DIR, profile_id)
+                            if current_profile.get("updated_at") != payload["expected_updated_at"]:
+                                self.send_json(409, {"error": "The selected saved profile changed after this list was loaded. It was not deleted; refresh profiles and review the latest version before trying again."})
+                                return
                             delete_profile(DATA_DIR, profile_id, payload["confirmation"])
                         append_audit_event("configuration_profile_deleted", {"profile_id": profile_id})
                         self.send_json(200, {"deleted": True, "profile_id": profile_id})
                         return
                 raise ValueError("Unsupported profile action or request shape.")
             if self.path == "/api/v1/emergency-stop":
-                if (not isinstance(payload, dict) or set(payload) != {"enabled", "confirmation"}
-                        or not isinstance(payload.get("enabled"), bool)):
-                    raise ValueError("Emergency-stop request requires enabled and confirmation.")
+                if (not isinstance(payload, dict)
+                        or set(payload) != {"enabled", "confirmation", "expected_enabled"}
+                        or not isinstance(payload.get("enabled"), bool)
+                        or not isinstance(payload.get("expected_enabled"), bool)):
+                    raise ValueError("Emergency-stop request requires enabled, expected_enabled and confirmation.")
                 enabled = payload["enabled"]
                 expected = "ENABLE EMERGENCY STOP" if enabled else "CLEAR EMERGENCY STOP"
                 if payload["confirmation"] != expected:
                     raise PermissionError("Emergency-stop change requires the exact typed confirmation.")
-                result = set_emergency_stop(DATA_DIR, enabled)
+                # Serialize the compare-and-write with every outbound effect and
+                # emergency-stop transition. The safety lock is re-entrant because
+                # set_emergency_stop also acquires it while persisting the state.
+                with OUTBOUND_EFFECT_LOCK:
+                    current_enabled = emergency_stop_active(DATA_DIR)
+                    if payload["expected_enabled"] != current_enabled:
+                        self.send_json(409, {
+                            "error": "Emergency-stop state changed after this dashboard loaded it. Refresh status and review the current state before trying again."
+                        })
+                        return
+                    result = set_emergency_stop(DATA_DIR, enabled)
                 if enabled:
                     with RUNTIME_LOCK:
                         runtime = RUNTIME
@@ -2437,18 +3394,51 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"emergency_stop": result})
                 return
             if self.path == "/api/v1/backups/schedule":
-                schedule = save_backup_schedule(DATA_DIR, payload)
+                if (not isinstance(payload, dict)
+                        or set(payload) != {"enabled", "interval_hours", "retention_count", "expected_schedule"}):
+                    raise ValueError("Schedule update requires the three desired values and the saved schedule baseline.")
+                expected = payload["expected_schedule"]
+                expected_keys = {"enabled", "interval_hours", "retention_count"}
+                if (not isinstance(expected, dict) or set(expected) != expected_keys
+                        or not isinstance(expected.get("enabled"), bool)
+                        or isinstance(expected.get("interval_hours"), bool)
+                        or not isinstance(expected.get("interval_hours"), int)
+                        or isinstance(expected.get("retention_count"), bool)
+                        or not isinstance(expected.get("retention_count"), int)):
+                    raise ValueError("Expected backup schedule baseline is invalid.")
+                with BACKUP_SCHEDULE_LOCK:
+                    current = read_backup_schedule(DATA_DIR)
+                    canonical = {key: current[key] for key in expected_keys}
+                    if expected != canonical:
+                        self.send_json(409, {
+                            "error": "The saved backup schedule changed after this editor loaded it. Refresh the saved schedule and review your draft before saving again."
+                        })
+                        return
+                    desired = {key: payload[key] for key in expected_keys}
+                    schedule = save_backup_schedule(DATA_DIR, desired)
                 append_audit_event("backup_schedule_updated", {
                     "enabled": schedule["enabled"],
                     "interval_hours": schedule["interval_hours"],
                     "retention_count": schedule["retention_count"],
                 })
-                self.send_json(200, {"saved": True, "schedule": schedule})
+                self.send_json(200, {
+                    "saved": True,
+                    "schedule": schedule,
+                    "apply_info": {
+                        "backup_schedule": {
+                            "mode": "next_scheduler_cycle",
+                            "description": "The updated automatic-backup enablement, interval and retention policy is used by the backup scheduler on its next scheduling cycle. A backup already in progress is not changed, and saving the schedule does not create a backup immediately.",
+                        },
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/backups":
                 if payload != {}:
                     raise ValueError("Backup creation request body must be an empty object.")
-                result = create_backup(DATA_DIR)
+                with application_data_snapshot_lock():
+                    result = create_backup(DATA_DIR)
                 append_audit_event("application_backup_created", {
                     "filename": result["filename"], "file_count": result["file_count"],
                 })
@@ -2463,7 +3453,7 @@ class Handler(BaseHTTPRequestHandler):
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                     if runtime and runtime.snapshot().get("running"):
-                        self.send_json(409, {"error": "Stop the the companion runtime before restoring application data."})
+                        self.send_json(409, {"error": "Stop the companion runtime before restoring application data."})
                         return
                     # Coordinate the multi-file restore with all dashboard
                     # configuration transactions (settings, profiles, hardware,
@@ -2479,31 +3469,46 @@ class Handler(BaseHTTPRequestHandler):
                     "filename": result["filename"],
                     "safety_checkpoint": result["safety_checkpoint"],
                 })
-                self.send_json(200, {"restore": result})
+                self.send_json(200, {"restore": result, **setting_apply_metadata(SAFE_SETTINGS.keys())})
                 return
             if self.path == "/api/v1/viewer-digests/item":
                 if not isinstance(payload, dict) or set(payload) not in (
-                    {"user_id", "index", "action"},
-                    {"user_id", "index", "action", "content"},
+                    {"user_id", "index", "action", "expected_item"},
+                    {"user_id", "index", "action", "expected_item", "content"},
                 ):
-                    raise ValueError("Digest update requires user_id, index, action and optional content.")
-                updated = update_viewer_digest_item(
-                    DATA_DIR / "viewer_conversations", payload["user_id"], payload["index"],
-                    payload["action"], payload.get("content", ""),
-                    safe_settings().get("viewer_memory_retention_days", 0),
-                )
+                    raise ValueError("Digest update requires user_id, index, action, exact saved excerpt baseline and optional content.")
+                try:
+                    updated = update_viewer_digest_item(
+                        DATA_DIR / "viewer_conversations", payload["user_id"], payload["index"],
+                        payload["action"], payload["expected_item"], payload.get("content", ""),
+                        safe_settings().get("viewer_memory_retention_days", 0),
+                    )
+                except ViewerDigestConflict as exc:
+                    self.send_json(409, {"error": str(exc)})
+                    return
                 append_audit_event("viewer_memory_saved", {"operation": "digest_" + str(payload["action"])})
-                self.send_json(200, {"items": updated})
+                self.send_json(200, {
+                    "items": updated,
+                    "apply_info": {
+                        "viewer_memory": {
+                            "mode": "next_inference",
+                            "description": "Pinned, edited, unpinned or deleted digest excerpts are reflected when building the next inference context for this viewer; this does not restart the chatbot or change an inference already in progress.",
+                        },
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/runtime/stream-context/clear":
                 if payload != {}:
                     raise ValueError("Stream context clear request body must be an empty object.")
+                # Constructing the stopped runtime is safe and gives the owner a
+                # way to clear persisted channel history even when it is not running.
                 with RUNTIME_LOCK:
-                    runtime = RUNTIME
-                if runtime:
-                    runtime.clear_stream_context()
+                    runtime = get_runtime()
+                    clear_result = runtime.clear_stream_context()
                 append_audit_event("stream_context_cleared")
-                self.send_json(200, {"cleared": True})
+                self.send_json(200, {"cleared": True, **clear_result})
                 return
             if self.path == "/api/v1/personality/preview":
                 self.send_json(200, preview_personality(payload))
@@ -2520,11 +3525,13 @@ class Handler(BaseHTTPRequestHandler):
                         "Runtime reply requires message and optional viewer ID/name with PP measurement and command type."
                     )
                 command_context = None
-                if "command_type" in payload:
-                    if (payload["command_type"] != "pp_rng_joke"
-                            or "viewer_name" not in payload
-                            or "pp_measurement" not in payload):
-                        raise ValueError("Unsupported structured command type or missing PP command fields.")
+                if "command_type" in payload and payload["command_type"] != "pp_rng_joke":
+                    raise ValueError("Unsupported structured command type.")
+                # Older Streamer.bot action copies send the already-rolled PP
+                # measurement but predate the explicit command_type field. The
+                # validated measurement is itself the structured command marker:
+                # never send this legacy PP payload through the LLM.
+                if "pp_measurement" in payload:
                     command_context = {
                         "type": "pp_rng_joke",
                         "measurement": payload["pp_measurement"],
@@ -2606,26 +3613,54 @@ class Handler(BaseHTTPRequestHandler):
                 start_model_download_url(payload)
                 self.send_json(202, {"started": True, "download": model_download_snapshot()})
                 return
+            if self.path == "/api/v1/models/partials/cleanup":
+                if not isinstance(payload, dict) or set(payload) != {"path", "confirmation"}:
+                    raise ValueError("Partial cleanup requires a relative path and exact confirmation.")
+                with MODEL_DOWNLOAD_LOCK:
+                    if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+                        raise RuntimeError("Cannot clean partial downloads while a model download is active.")
+                    result = remove_stale_partial_download(
+                        MODEL_DIR, payload["path"], confirmation=payload["confirmation"],
+                    )
+                append_audit_event("model_partial_removed", {
+                    "path": result["path"], "size_bytes": result["size_bytes"],
+                })
+                self.send_json(200, result)
+                return
             if self.path == "/api/v1/models/remove":
                 if not isinstance(payload, dict) or set(payload) != {"path", "confirmation"}:
                     raise ValueError("Model removal requires path and exact confirmation.")
                 # Serialize the active-selection check with model selection so
                 # a concurrent request cannot select a file as it is being removed.
-                with SETTINGS_LOCK:
-                    selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
-                    result = remove_downloaded_model(
-                        MODEL_DIR, payload["path"], active_model=selected,
-                        confirmation=payload["confirmation"],
-                    )
+                # Serialize deletion with both model selection and download lifecycle
+                # transitions. A GGUF must not be unlinked while its download worker
+                # is writing or finalizing that same target.
+                with MODEL_DOWNLOAD_LOCK:
+                    if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+                        raise RuntimeError("Cannot remove a model while a download is active or cancelling. Wait for the download to finish, then refresh the model inventory.")
+                    with SETTINGS_LOCK:
+                        selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
+                        result = remove_downloaded_model(
+                            MODEL_DIR, payload["path"], active_model=selected,
+                            confirmation=payload["confirmation"],
+                        )
                 append_audit_event("model_removed", {"path": result["path"], "size_bytes": result["size_bytes"]})
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/select":
-                if not isinstance(payload, dict) or set(payload) != {"path"}:
-                    raise ValueError("Model selection requires a relative GGUF path.")
-                # Keep file validation, compatibility checks and selection persistence
-                # in one transaction with model deletion and hardware/profile changes.
+                if (not isinstance(payload, dict) or set(payload) != {"path", "expected_selection"}
+                        or not isinstance(payload.get("path"), str)
+                        or not isinstance(payload.get("expected_selection"), str)):
+                    raise ValueError("Model selection requires a relative GGUF path and its exact previously saved selection.")
+                # Compare the selected target and persist the replacement in one transaction.
+                # This prevents two dashboards from silently overwriting each other's choice.
                 with SETTINGS_LOCK:
+                    current_selection = current_model_selection()
+                    if payload["expected_selection"] != current_selection:
+                        self.send_json(409, {
+                            "error": "The saved next-startup model selection changed after this picker was loaded. No selection was changed; refresh the inventory and review your draft before retrying."
+                        })
+                        return
                     metadata = inspect_local_model(payload["path"])
                     context = read_hardware_settings(DATA_DIR)["context_size"]
                     limit = metadata.get("context_length")
@@ -2634,8 +3669,8 @@ class Handler(BaseHTTPRequestHandler):
                     effective_limit = min(limit, context) if isinstance(limit, int) else context
                     if effective_context > effective_limit:
                         raise ValueError(f"Selected model supports a context limit of {effective_limit}; reduce the global or model-specific context before selecting it.")
-                    result = save_model_selection(payload)
-                self.send_json(200, result)
+                    result = save_model_selection({"path": payload["path"]})
+                self.send_json(200, {**result, **setting_apply_metadata(["model"])})
                 return
             if self.path == "/api/v1/models/download":
                 start_model_download(payload)
@@ -2681,29 +3716,186 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"cancel_requested": True})
                 return
             if self.path == "/api/v1/viewers":
-                viewers = update_viewer_memory(payload)
+                if not isinstance(payload, dict) or set(payload) != {"user_id", "record", "expected_record"}:
+                    raise ValueError("Viewer memory update requires user_id, record and the saved editor baseline.")
+                expected = payload["expected_record"]
+                baseline_keys = {
+                    "preferred_name", "interests", "community_jokes", "preferences",
+                    "relationship_context", "shared_moments",
+                }
+                if (not isinstance(expected, dict) or set(expected) != baseline_keys
+                        or not isinstance(expected["preferred_name"], str)
+                        or any(not isinstance(expected[key], list) or any(not isinstance(item, str) for item in expected[key])
+                               for key in baseline_keys - {"preferred_name"})):
+                    raise ValueError("Viewer saved baseline has an invalid shape.")
+                user_id = payload["user_id"]
+                if not isinstance(user_id, str) or not user_id.isdigit() or not 1 <= len(user_id) <= 32:
+                    raise ValueError("A numeric stable Twitch user ID is required.")
+                with VIEWER_MEMORY_LOCK:
+                    current_record = read_viewer_memory().get(user_id, {})
+                    current_baseline = {
+                        "preferred_name": current_record.get("preferred_name", ""),
+                        "interests": current_record.get("interests", []),
+                        "community_jokes": current_record.get("community_jokes", []),
+                        "preferences": current_record.get("preferences", []),
+                        "relationship_context": current_record.get("relationship_context", []),
+                        "shared_moments": current_record.get("shared_moments", []),
+                    }
+                    if expected != current_baseline:
+                        self.send_json(409, {
+                            "error": "This viewer's saved notes changed after the editor loaded them. Reload the latest profile and review your draft before saving again."
+                        })
+                        return
+                    viewers = update_viewer_memory(payload)
                 append_audit_event("viewer_memory_saved", {"viewer_id_hash": hashlib.sha256(payload["user_id"].encode()).hexdigest()[:16]})
-                self.send_json(200, {"saved": True, "viewers": viewers})
+                self.send_json(200, {
+                    "saved": True,
+                    "viewers": viewers,
+                    "apply_info": {
+                        "viewer_memory": {
+                            "mode": "next_inference",
+                            "description": "Saved viewer notes are available when the companion builds the next inference for that viewer. Saving notes does not restart the chatbot runtime.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/character/continuity":
-                continuity = save_character_continuity(payload)
+                expected_keys = {"interests", "expected_interests"}
+                if (not isinstance(payload, dict) or set(payload) != expected_keys
+                        or not isinstance(payload["interests"], list)
+                        or not isinstance(payload["expected_interests"], list)):
+                    raise ValueError("Continuity save requires desired cards and their saved card-object baseline.")
+                desired_interests = validate_curiosity_store(json.dumps(
+                    {"interests": payload["interests"]}, ensure_ascii=False
+                ))["interests"]
+                expected_interests = validate_curiosity_store(json.dumps(
+                    {"interests": payload["expected_interests"]}, ensure_ascii=False
+                ))["interests"]
+                with CHARACTER_CONTINUITY_LOCK:
+                    current = read_curiosity_store_file(CHARACTER_CONTINUITY_FILE)
+                    if expected_interests != current["interests"]:
+                        self.send_json(409, {
+                            "error": "Saved curiosity cards changed after this editor loaded them. Refresh the saved cards and review your draft before saving again."
+                        })
+                        return
+                    continuity = save_character_continuity({"interests": desired_interests})
                 append_audit_event("character_continuity_saved", {"card_count": len(continuity["interests"])})
-                self.send_json(200, {"saved": True, "continuity": continuity})
+                self.send_json(200, {
+                    "saved": True,
+                    "continuity": continuity,
+                    "apply_info": {
+                        "character_continuity": {
+                            "mode": "next_inference",
+                            "description": "Saved curiosity cards are available to the companion when constructing the next inference prompt. Saving them does not restart the chatbot runtime.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/character/continuity/reset":
-                if payload != {}:
-                    raise ValueError("Continuity reset request body must be an empty object.")
-                continuity = save_character_continuity({"interests": []})
+                if (not isinstance(payload, dict) or set(payload) != {"expected_interests"}
+                        or not isinstance(payload["expected_interests"], list)):
+                    raise ValueError("Continuity reset requires the saved card-object baseline.")
+                expected_interests = validate_curiosity_store(json.dumps(
+                    {"interests": payload["expected_interests"]}, ensure_ascii=False
+                ))["interests"]
+                with CHARACTER_CONTINUITY_LOCK:
+                    current = read_curiosity_store_file(CHARACTER_CONTINUITY_FILE)
+                    if expected_interests != current["interests"]:
+                        self.send_json(409, {
+                            "error": "Saved curiosity cards changed after this editor loaded them. Refresh and review the current cards before resetting again."
+                        })
+                        return
+                    continuity = save_character_continuity({"interests": []})
                 append_audit_event("character_continuity_reset")
-                self.send_json(200, {"reset": True, "continuity": continuity})
+                self.send_json(200, {
+                    "reset": True,
+                    "continuity": continuity,
+                    "apply_info": {
+                        "character_continuity": {
+                            "mode": "next_inference",
+                            "description": "Saved curiosity cards have been cleared; the next inference will use the updated continuity state. Resetting them does not restart the chatbot runtime.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
+            if self.path == "/api/v1/offline-mode/save":
+                if (not isinstance(payload, dict) or set(payload) != {"enabled", "expected_enabled"}
+                        or not isinstance(payload["enabled"], bool)
+                        or not isinstance(payload["expected_enabled"], bool)):
+                    raise ValueError("Offline Test Mode save requires the desired boolean and its saved baseline.")
+                with SETTINGS_LOCK:
+                    current = read_settings(strict=True)
+                    canonical = current.get("offline_mode", SAFE_SETTINGS["offline_mode"])
+                    if payload["expected_enabled"] != canonical:
+                        self.send_json(409, {
+                            "error": "Offline Test Mode changed after this dashboard loaded it. Refresh the saved setting and review your pending choice before saving again."
+                        })
+                        return
+                    settings = validate_settings({"offline_mode": payload["enabled"]}, current_settings=current)
+                    atomic_save_settings(settings)
+                append_audit_event("settings_updated", {"keys": ["offline_mode"]})
+                self.send_json(200, {"saved": True, "settings": safe_settings(), **setting_apply_metadata(["offline_mode"])})
+                return
+            if self.path == "/api/v1/permissions/save":
+                permission_keys = {
+                    "chat_output_enabled", "event_reactions_enabled", "action_execution_enabled",
+                    "proactive_enabled", "viewer_memory_enabled", "stream_memory_enabled",
+                }
+                if (not isinstance(payload, dict) or set(payload) != {"permissions", "expected_permissions"}
+                        or not isinstance(payload["permissions"], dict)
+                        or not isinstance(payload["expected_permissions"], dict)
+                        or set(payload["permissions"]) != permission_keys
+                        or set(payload["expected_permissions"]) != permission_keys
+                        or any(not isinstance(value, bool) for value in payload["permissions"].values())
+                        or any(not isinstance(value, bool) for value in payload["expected_permissions"].values())):
+                    raise ValueError("Permission save requires exactly six boolean values and their saved baseline.")
+                with SETTINGS_LOCK:
+                    current = read_settings(strict=True)
+                    canonical = {key: current.get(key, SAFE_SETTINGS[key]) for key in permission_keys}
+                    if payload["expected_permissions"] != canonical:
+                        self.send_json(409, {
+                            "error": "Permission settings changed after this editor loaded them. Refresh permissions and review your draft before saving again."
+                        })
+                        return
+                    settings = validate_settings(payload["permissions"], current_settings=current)
+                    atomic_save_settings(settings)
+                append_audit_event("settings_updated", {"keys": sorted(permission_keys)})
+                self.send_json(200, {"saved": True, "settings": safe_settings(), **setting_apply_metadata(permission_keys)})
+                return
+            # Optional per-key baselines let dedicated editors reject stale writes.
+            # Older clients remain compatible; protected editors must cover every changed key.
+            expected_values = payload.get("expected_values")
+            changes = {key: value for key, value in payload.items() if key != "expected_values"}
+            if expected_values is not None and (
+                not isinstance(expected_values, dict) or set(expected_values) != set(changes)
+            ):
+                raise ValueError("Expected settings must provide a saved baseline for every changed key.")
             # Merge and replace under one lock so concurrent partial updates cannot
             # overwrite one another's settings changes.
             with SETTINGS_LOCK:
-                settings = validate_settings(payload)
+                current = read_settings(strict=True)
+                if expected_values is not None:
+                    stale = [
+                        key for key, expected in expected_values.items()
+                        if current.get(key, SAFE_SETTINGS.get(key)) != expected
+                    ]
+                    if stale:
+                        self.send_json(409, {
+                            "error": "Settings changed after this editor loaded them: "
+                                     + ", ".join(sorted(stale))
+                                     + ". Refresh saved settings and review your draft before saving again."
+                        })
+                        return
+                settings = validate_settings(changes, current_settings=current)
                 atomic_save_settings(settings)
-            append_audit_event("settings_updated", {"keys": sorted(payload.keys())})
-            self.send_json(200, {"saved": True, "settings": safe_settings()})
+            append_audit_event("settings_updated", {"keys": sorted(changes.keys())})
+            self.send_json(200, {"saved": True, "settings": safe_settings(), **setting_apply_metadata(changes)})
         except PermissionError as exc:
             self.send_json(403, {"error": str(exc)[:240]})
         except requests.Timeout as exc:
@@ -2744,6 +3936,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
+        if self.headers.get("Transfer-Encoding"):
+            self.send_json(400, {"error": "Transfer-Encoding is not supported"})
+            return
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
@@ -2754,10 +3949,53 @@ class Handler(BaseHTTPRequestHandler):
         if not match:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
+        if self.headers.get("Content-Type", "").split(";", 1)[0].strip().casefold() != "application/json":
+            self.send_json(415, {"error": "Content-Type must be application/json"})
+            return
         try:
-            viewers = delete_viewer_memory(match.group(1))
-            append_audit_event("viewer_memory_deleted", {"viewer_id_hash": hashlib.sha256(match.group(1).encode()).hexdigest()[:16]})
-            self.send_json(200, {"deleted": True, "viewers": viewers})
+            payload = self.read_json_body()
+            baseline_keys = {
+                "preferred_name", "interests", "community_jokes", "preferences",
+                "relationship_context", "shared_moments",
+            }
+            if (not isinstance(payload, dict) or set(payload) != {"expected_record"}
+                    or not isinstance(payload["expected_record"], dict)
+                    or set(payload["expected_record"]) != baseline_keys
+                    or not isinstance(payload["expected_record"]["preferred_name"], str)
+                    or any(not isinstance(payload["expected_record"][key], list)
+                           or any(not isinstance(item, str) for item in payload["expected_record"][key])
+                           for key in baseline_keys - {"preferred_name"})):
+                raise ValueError("Viewer deletion requires the exact saved owner-note baseline.")
+            user_id = match.group(1)
+            with VIEWER_MEMORY_LOCK:
+                current_record = read_viewer_memory().get(user_id, {})
+                current_baseline = {
+                    "preferred_name": current_record.get("preferred_name", ""),
+                    "interests": current_record.get("interests", []),
+                    "community_jokes": current_record.get("community_jokes", []),
+                    "preferences": current_record.get("preferences", []),
+                    "relationship_context": current_record.get("relationship_context", []),
+                    "shared_moments": current_record.get("shared_moments", []),
+                }
+                if payload["expected_record"] != current_baseline:
+                    self.send_json(409, {
+                        "error": "This viewer's saved notes changed after the delete dialog was opened. Reload and review the current profile before deleting it."
+                    })
+                    return
+                viewers = delete_viewer_memory(user_id)
+            append_audit_event("viewer_memory_deleted", {"viewer_id_hash": hashlib.sha256(user_id.encode()).hexdigest()[:16]})
+            self.send_json(200, {
+                "deleted": True,
+                "viewers": viewers,
+                "apply_info": {
+                    "viewer_memory": {
+                        "mode": "next_inference",
+                        "description": "Deleted viewer notes are excluded when building the next inference context for this viewer; an inference already in progress is unaffected and no chatbot restart is required.",
+                    },
+                },
+                "restart_required": [],
+                "restart_dependency_services": {},
+            })
         except (ValueError, TypeError) as exc:
             self.send_json(400, {"error": str(exc)[:240]})
 

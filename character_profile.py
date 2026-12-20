@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import tempfile
+import stat
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -73,25 +73,42 @@ def validate_character_profile(payload: object) -> dict:
     return result
 
 
-def _atomic_json(path: Path, payload: dict) -> None:
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if path.parent.is_symlink() or path.is_symlink():
-        raise ValueError("Character profile paths must not be symbolic links.")
-    fd, temporary = tempfile.mkstemp(prefix=".character-profile-", suffix=".tmp", dir=path.parent)
+def _atomic_json_at(directory_fd: int, filename: str, payload: dict) -> None:
+    if filename in {"", ".", ".."} or "/" in filename or "\\\\" in filename:
+        raise ValueError("Character profile filename is invalid.")
+    if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+        raise ValueError("Character profile parent must be a directory.")
+    temporary = f".character-profile-{os.urandom(12).hex()}.tmp"
+    file_fd = None
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        file_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        file_fd = os.open(temporary, file_flags, 0o600, dir_fd=directory_fd)
+        os.fchmod(file_fd, 0o600)
+        with os.fdopen(file_fd, "w", encoding="utf-8") as handle:
+            file_fd = None
             json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
-        os.replace(temporary, path)
+        os.replace(temporary, filename, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+        os.fsync(directory_fd)
     except Exception:
+        if file_fd is not None:
+            os.close(file_fd)
         try:
-            os.unlink(temporary)
+            os.unlink(temporary, dir_fd=directory_fd)
         except OSError:
             pass
         raise
+
+
+def _atomic_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    directory_fd = _open_directory(path.parent)
+    try:
+        _atomic_json_at(directory_fd, path.name, payload)
+    finally:
+        os.close(directory_fd)
 
 
 def _profile_path(data_dir: Path) -> Path:
@@ -103,58 +120,136 @@ def _history_dir(data_dir: Path) -> Path:
     if path.is_symlink():
         raise ValueError("Character profile history must not be a symbolic link.")
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(path, 0o700)
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    directory_fd = os.open(path, flags)
+    try:
+        if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+            raise ValueError("Character profile history must be a directory.")
+        os.fchmod(directory_fd, 0o700)
+    finally:
+        os.close(directory_fd)
     return path
 
 
-def read_character_profile(data_dir: Path) -> dict:
-    path = _profile_path(data_dir)
-    if path.is_symlink():
-        raise ValueError("Character profile must not be a symbolic link.")
+def _read_json_at(directory_fd: int, filename: str, *, missing_ok: bool = False) -> dict | None:
+    if filename in {"", ".", ".."} or "/" in filename or "\\\\" in filename:
+        raise ValueError("Character profile filename is invalid.")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
-        stored = json.loads(path.read_text(encoding="utf-8"))
+        file_fd = os.open(filename, flags, dir_fd=directory_fd)
     except FileNotFoundError:
+        if missing_ok:
+            return None
+        raise
+    try:
+        if not stat.S_ISREG(os.fstat(file_fd).st_mode):
+            raise ValueError("Character profile storage entries must be regular files.")
+        with os.fdopen(file_fd, "r", encoding="utf-8") as handle:
+            file_fd = -1
+            return json.load(handle)
+    finally:
+        if file_fd >= 0:
+            os.close(file_fd)
+
+
+def _open_directory(path: Path) -> int:
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    directory_fd = os.open(path, flags)
+    if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+        os.close(directory_fd)
+        raise ValueError("Character profile storage path must be a directory.")
+    return directory_fd
+
+
+def read_character_profile(data_dir: Path) -> dict:
+    directory_fd = _open_directory(Path(data_dir))
+    try:
+        stored = _read_json_at(directory_fd, "character-profile.json", missing_ok=True)
+    finally:
+        os.close(directory_fd)
+    if stored is None:
         return default_character_profile()
-    if not isinstance(stored, dict) or stored.get("schema_version") != 1:
+    if not isinstance(stored, dict) or type(stored.get("schema_version")) is not int or stored.get("schema_version") != 1:
         raise ValueError("Character profile is invalid or unsupported.")
     return validate_character_profile(stored.get("profile"))
 
 
 def list_character_profile_versions(data_dir: Path) -> list[dict]:
-    directory = _history_dir(data_dir)
+    directory_fd = _open_directory(_history_dir(data_dir))
     versions = []
-    for path in sorted(directory.glob("*.json"), reverse=True):
-        if path.is_symlink() or not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\.json", path.name):
-            continue
-        try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            profile = validate_character_profile(payload.get("profile"))
-            versions.append({
-                "id": path.stem, "created_at": payload.get("created_at", ""),
-                "name": profile["name"], "description": profile["short_description"],
-            })
-        except (OSError, ValueError, TypeError, json.JSONDecodeError):
-            continue
-    return versions[-MAX_VERSIONS:]
+    try:
+        names = sorted(os.listdir(directory_fd), reverse=True)
+        for filename in names:
+            if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\.json", filename):
+                continue
+            try:
+                payload = _read_json_at(directory_fd, filename)
+                if (
+                    not isinstance(payload, dict)
+                    or type(payload.get("schema_version")) is not int
+                    or payload["schema_version"] != 1
+                ):
+                    continue
+                created_at = payload.get("created_at")
+                if not isinstance(created_at, str):
+                    continue
+                created = datetime.fromisoformat(created_at)
+                if (
+                    created.tzinfo is None
+                    or created.utcoffset() != timezone.utc.utcoffset(created)
+                    or created.isoformat(timespec="microseconds") != created_at
+                    or created.strftime("%Y%m%dT%H%M%SZ") != filename[:16]
+                ):
+                    continue
+                profile = validate_character_profile(payload.get("profile"))
+                versions.append({
+                    "id": filename[:-5], "created_at": created_at,
+                    "name": profile["name"], "description": profile["short_description"],
+                })
+            except (OSError, ValueError, TypeError, AttributeError, json.JSONDecodeError):
+                continue
+    finally:
+        os.close(directory_fd)
+    return versions[:MAX_VERSIONS]
 
 
 def _snapshot_current(data_dir: Path) -> None:
-    path = _profile_path(data_dir)
-    if not path.exists():
+    data_directory_fd = _open_directory(Path(data_dir))
+    try:
+        stored = _read_json_at(data_directory_fd, "character-profile.json", missing_ok=True)
+    finally:
+        os.close(data_directory_fd)
+    if stored is None:
         return
-    current = read_character_profile(data_dir)
-    directory = _history_dir(data_dir)
-    version_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(3).hex()
-    payload = {
-        "schema_version": 1,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "profile": current,
-    }
-    _atomic_json(directory / f"{version_id}.json", payload)
-    versions = sorted(directory.glob("*.json"), reverse=True)
-    for old in versions[MAX_VERSIONS:]:
-        if not old.is_symlink() and old.is_file():
-            old.unlink()
+    if not isinstance(stored, dict) or type(stored.get("schema_version")) is not int or stored.get("schema_version") != 1:
+        raise ValueError("Character profile is invalid or unsupported.")
+    current = validate_character_profile(stored.get("profile"))
+    directory_fd = _open_directory(_history_dir(data_dir))
+    try:
+        created_at = datetime.now(timezone.utc)
+        version_id = created_at.strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(3).hex()
+        payload = {
+            "schema_version": 1,
+            "created_at": created_at.isoformat(timespec="microseconds"),
+            "profile": current,
+        }
+        _atomic_json_at(directory_fd, f"{version_id}.json", payload)
+        versions = sorted(
+            name for name in os.listdir(directory_fd)
+            if re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\.json", name)
+        )
+        for old in versions[MAX_VERSIONS:]:
+            try:
+                entry_fd = os.open(old, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), dir_fd=directory_fd)
+                try:
+                    if stat.S_ISREG(os.fstat(entry_fd).st_mode):
+                        os.unlink(old, dir_fd=directory_fd)
+                finally:
+                    os.close(entry_fd)
+            except FileNotFoundError:
+                continue
+    finally:
+        os.close(directory_fd)
 
 
 def save_character_profile(data_dir: Path, payload: object) -> dict:
@@ -174,12 +269,27 @@ def restore_character_profile_version(data_dir: Path, version_id: str, confirmat
         raise ValueError("Character profile version ID is invalid.")
     if confirmation != f"RESTORE CHARACTER VERSION {version_id}":
         raise PermissionError("Type the exact RESTORE CHARACTER VERSION <id> confirmation.")
-    path = _history_dir(data_dir) / f"{version_id}.json"
-    if path.is_symlink():
-        raise ValueError("Character profile version must not be a symbolic link.")
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+    directory_fd = _open_directory(_history_dir(data_dir))
+    try:
+        payload = _read_json_at(directory_fd, f"{version_id}.json")
+    finally:
+        os.close(directory_fd)
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] != 1:
         raise ValueError("Character profile version is invalid or unsupported.")
+    created_at = payload.get("created_at")
+    if not isinstance(created_at, str):
+        raise ValueError("Character profile version timestamp is invalid.")
+    try:
+        created = datetime.fromisoformat(created_at)
+    except ValueError as exc:
+        raise ValueError("Character profile version timestamp is invalid.") from exc
+    if (
+        created.tzinfo is None
+        or created.utcoffset() != timezone.utc.utcoffset(created)
+        or created.isoformat(timespec="microseconds") != created_at
+        or created.strftime("%Y%m%dT%H%M%SZ") != version_id[:16]
+    ):
+        raise ValueError("Character profile version timestamp does not match its identity.")
     profile = validate_character_profile(payload.get("profile"))
     _snapshot_current(data_dir)
     _atomic_json(_profile_path(data_dir), {
@@ -226,25 +336,49 @@ def _read_named_character_store(data_dir: Path) -> dict:
         stored = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {"schema_version": 1, "characters": []}
-    if not isinstance(stored, dict) or stored.get("schema_version") != 1 or not isinstance(stored.get("characters"), list) or len(stored["characters"]) > MAX_SAVED_CHARACTERS:
+    if not isinstance(stored, dict) or type(stored.get("schema_version")) is not int or stored.get("schema_version") != 1 or not isinstance(stored.get("characters"), list) or len(stored["characters"]) > MAX_SAVED_CHARACTERS:
         raise ValueError("Saved character library is invalid or unsupported.")
     return stored
 
 def list_named_characters(data_dir: Path) -> list[dict]:
     result = []
+    seen_ids = set()
     for item in _read_named_character_store(data_dir)["characters"]:
-        if not isinstance(item, dict) or set(item) != {"id", "created_at", "updated_at", "profile"} or not isinstance(item["id"], str) or not re.fullmatch(r"[a-f0-9]{16}", item["id"]):
-            continue
+        if (not isinstance(item, dict)
+                or set(item) != {"id", "created_at", "updated_at", "profile"}
+                or not isinstance(item["id"], str)
+                or not re.fullmatch(r"[a-f0-9]{16}", item["id"])
+                or item["id"] in seen_ids):
+            raise ValueError("Saved character library contains an invalid or duplicate entry identity.")
+        seen_ids.add(item["id"])
+        for field in ("created_at", "updated_at"):
+            value = item[field]
+            if not isinstance(value, str):
+                raise ValueError("Saved character timestamps must be UTC strings.")
+            try:
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("Saved character timestamps must be valid UTC timestamps.") from exc
+            if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+                raise ValueError("Saved character timestamps must use UTC.")
         try:
             profile = validate_character_profile(item["profile"])
-        except (ValueError, TypeError):
-            continue
-        result.append({"id": item["id"], "name": profile["name"], "description": profile["short_description"], "updated_at": item["updated_at"], "created_at": item["created_at"]})
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Saved character library contains an invalid profile.") from exc
+        result.append({
+            "id": item["id"], "name": profile["name"],
+            "description": profile["short_description"],
+            "updated_at": item["updated_at"], "created_at": item["created_at"],
+        })
     return sorted(result, key=lambda item: (item["name"].casefold(), item["id"]))
 
 def save_named_character(data_dir: Path, payload: object, character_id: str | None = None) -> dict:
     profile = validate_character_profile(payload)
     store = _read_named_character_store(data_dir)
+    # Validate the complete inventory before any read-modify-write operation.
+    # Otherwise a corrupt unrelated entry can make the post-write inventory
+    # read fail after the requested mutation has already been committed.
+    list_named_characters(data_dir)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     if character_id is None:
         if len(store["characters"]) >= MAX_SAVED_CHARACTERS:
@@ -272,6 +406,8 @@ def read_named_character(data_dir: Path, character_id: str) -> dict:
 
 def delete_named_character(data_dir: Path, character_id: str) -> list[dict]:
     store = _read_named_character_store(data_dir)
+    # Reject an invalid inventory before removing anything from the store.
+    list_named_characters(data_dir)
     remaining = [entry for entry in store["characters"] if not (isinstance(entry, dict) and entry.get("id") == character_id)]
     if len(remaining) == len(store["characters"]):
         raise ValueError("Saved character was not found.")
@@ -291,17 +427,15 @@ def export_named_character(data_dir: Path, character_id: str) -> dict:
 def import_named_character(data_dir: Path, document: object) -> dict:
     if not isinstance(document, dict) or set(document) != {"format", "schema_version", "profile"}:
         raise ValueError("Character import file must contain format, schema_version and profile only.")
-    if document.get("format") != CHARACTER_EXPORT_FORMAT or document.get("schema_version") != 1:
+    if document.get("format") != CHARACTER_EXPORT_FORMAT or type(document.get("schema_version")) is not int or document.get("schema_version") != 1:
         raise ValueError("This character file format or version is not supported.")
     profile = validate_character_profile(document["profile"])
     store = _read_named_character_store(data_dir)
+    # Import duplicate detection must use a complete, validated inventory;
+    # malformed entries must not be silently skipped before a later write.
+    list_named_characters(data_dir)
     for item in store["characters"]:
-        if not isinstance(item, dict):
-            continue
-        try:
-            existing_profile = validate_character_profile(item.get("profile"))
-        except (ValueError, TypeError):
-            continue
+        existing_profile = validate_character_profile(item["profile"])
         if existing_profile == profile:
             raise ValueError(
                 f"An identical character profile is already saved as '{existing_profile['name']}'. Nothing was imported."

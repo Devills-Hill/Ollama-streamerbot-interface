@@ -1,29 +1,45 @@
-"""Privacy regression tests for Streamer.bot action audit records."""
+"""Privacy regression tests for the current web application audit log."""
+
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import streamerbot_ai
-from streamerbot_ai import Chatbot
+import webapp
 
 
 class ActionAuditPrivacyTests(unittest.TestCase):
-    def test_audit_record_contains_metadata_but_no_action_argument_values(self):
-        bot = object.__new__(Chatbot)
+    def test_action_audit_records_only_non_sensitive_operation_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
-            audit_path = Path(directory) / "action_audit.jsonl"
-            bot.action_audit_file = audit_path
-            bot.log = lambda _message: None
-            with patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
-                bot._audit_action("action-123", "Safe scene switch", "requested", "request-456")
-            record = json.loads(audit_path.read_text(encoding="utf-8").strip())
-        self.assertEqual(record["action_id"], "action-123")
-        self.assertEqual(record["action_name"], "Safe scene switch")
-        self.assertEqual(record["outcome"], "requested")
-        self.assertEqual(record["request_id"], "request-456")
-        self.assertFalse({"arguments", "args", "password", "viewer_memory"} & record.keys())
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(
+                webapp, "AUDIT_FILE", root / "audit.jsonl"
+            ):
+                webapp.append_audit_event(
+                    "action_execution_requested",
+                    {"action_id_hash": "a" * 64},
+                )
+            record = json.loads((root / "audit.jsonl").read_text(encoding="utf-8").strip())
+        self.assertEqual(record["event"], "action_execution_requested")
+        self.assertEqual(record["metadata"], {"action_id_hash": "a" * 64})
+        encoded = json.dumps(record).casefold()
+        for forbidden in ("arguments", "password", "viewer_memory", "secret-value"):
+            self.assertNotIn(forbidden, encoded)
+
+    def test_audit_rejects_unregistered_event_and_unbounded_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(
+                webapp, "AUDIT_FILE", root / "audit.jsonl"
+            ):
+                with self.assertRaises(ValueError):
+                    webapp.append_audit_event("arbitrary_event", {})
+                with self.assertRaises(ValueError):
+                    webapp.append_audit_event(
+                        "action_execution_requested", {str(index): index for index in range(13)}
+                    )
+            self.assertFalse((root / "audit.jsonl").exists())
 
 
 if __name__ == "__main__":

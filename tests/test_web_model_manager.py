@@ -28,6 +28,9 @@ class ModelDownloadServiceTests(unittest.TestCase):
         self.model_dir_patch = patch.object(webapp, "MODEL_DIR", self.model_dir)
         self.model_dir_patch.start()
         self.addCleanup(self.model_dir_patch.stop)
+        self.state_file_patch = patch.object(webapp, "MODEL_DOWNLOAD_STATE_FILE", self.model_dir / "download-state.json")
+        self.state_file_patch.start()
+        self.addCleanup(self.state_file_patch.stop)
         self.addCleanup(self.temp.cleanup)
 
     def tearDown(self):
@@ -71,6 +74,92 @@ class ModelDownloadServiceTests(unittest.TestCase):
         self.assertEqual(snapshot["status"], "completed")
         self.assertEqual(snapshot["downloaded"], 100)
         self.assertEqual(snapshot["result"], "nested/model.Q4_K_M.gguf")
+
+    def test_worker_start_failure_releases_download_reservation(self):
+        with patch("webapp.get_model_details", return_value=self.details()), \
+             patch("webapp.list_gguf_files", return_value=self.catalogue()), \
+             patch("webapp.threading.Thread.start", side_effect=RuntimeError("thread limit reached")):
+            with self.assertRaisesRegex(RuntimeError, "worker could not be started"):
+                webapp.start_model_download(self.payload())
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "failed")
+        self.assertIn("thread limit reached", snapshot["error"])
+        self.assertIsNone(webapp.MODEL_DOWNLOAD_THREAD)
+        self.assertIsNone(webapp.MODEL_DOWNLOAD_CANCEL)
+        persisted = __import__("json").loads(webapp.MODEL_DOWNLOAD_STATE_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(persisted["status"], "failed")
+
+    def test_unexpected_worker_exit_is_reported_as_failed(self):
+        def abort_worker(*args, **kwargs):
+            raise SystemExit("simulated worker exit")
+
+        with patch("webapp.get_model_details", return_value=self.details()), \
+             patch("webapp.list_gguf_files", return_value=self.catalogue()), \
+             patch("webapp.download_gguf", side_effect=abort_worker):
+            webapp.start_model_download(self.payload())
+            worker = webapp.MODEL_DOWNLOAD_THREAD
+            worker.join(timeout=2)
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "failed")
+        self.assertIn("exited before reporting", snapshot["error"])
+
+    def test_download_state_is_persisted_after_worker_completion(self):
+        def fake_download(repo_id, path, destination, progress, **kwargs):
+            progress(100, 100)
+            return Path(destination) / path
+
+        with patch("webapp.get_model_details", return_value=self.details()), \
+             patch("webapp.list_gguf_files", return_value=self.catalogue()), \
+             patch("webapp.download_gguf", side_effect=fake_download):
+            webapp.start_model_download(self.payload())
+            webapp.MODEL_DOWNLOAD_THREAD.join(timeout=2)
+        persisted = __import__("json").loads(webapp.MODEL_DOWNLOAD_STATE_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(persisted["status"], "completed")
+        self.assertEqual(persisted["result"], "nested/model.Q4_K_M.gguf")
+        self.assertNotIn("token", persisted)
+
+    def test_active_download_state_restores_as_interrupted(self):
+        webapp.MODEL_DOWNLOAD_STATE_FILE.write_text(
+            __import__("json").dumps({
+                "status": "downloading", "repo_id": "owner/model",
+                "path": "nested/model.Q4_K_M.gguf", "downloaded": 40,
+                "total": 100, "error": "", "result": "",
+            }),
+            encoding="utf-8",
+        )
+        webapp._load_model_download_state()
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "interrupted")
+        self.assertEqual(snapshot["downloaded"], 40)
+        self.assertIn("start the same download again to resume", snapshot["error"])
+        persisted = __import__("json").loads(webapp.MODEL_DOWNLOAD_STATE_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(persisted["status"], "interrupted")
+
+    def test_corrupt_download_journal_is_visible_and_does_not_assume_idle(self):
+        webapp.MODEL_DOWNLOAD_STATE_FILE.write_text("{not valid json", encoding="utf-8")
+        webapp._load_model_download_state()
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "recovery_error")
+        self.assertIn("could not be read or was invalid", snapshot["error"])
+        self.assertIn("partial file was left untouched", snapshot["error"])
+
+    def test_symlink_download_journal_is_rejected_with_visible_warning(self):
+        target = self.model_dir / "outside-state.json"
+        target.write_text(__import__("json").dumps({
+            "status": "completed", "repo_id": "owner/model",
+            "path": "nested/model.Q4_K_M.gguf", "downloaded": 100,
+            "total": 100, "error": "", "result": "nested/model.Q4_K_M.gguf",
+        }), encoding="utf-8")
+        webapp.MODEL_DOWNLOAD_STATE_FILE.symlink_to(target)
+        webapp._load_model_download_state()
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "recovery_error")
+        self.assertIn("symbolic link", snapshot["error"])
+        self.assertIn("Remove that symlink", snapshot["error"])
+        with self.assertRaises(OSError):
+            with webapp.MODEL_DOWNLOAD_LOCK:
+                webapp._persist_model_download_locked()
+        self.assertEqual(__import__("json").loads(target.read_text(encoding="utf-8"))["status"], "completed")
 
     def test_private_repository_is_rejected(self):
         with patch("webapp.get_model_details", return_value={"access": "gated"}):

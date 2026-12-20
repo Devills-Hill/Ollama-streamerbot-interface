@@ -38,10 +38,12 @@ def is_eligible_chat_message(data: Any) -> bool:
 
 
 def reply_target_login(reply: Any) -> str:
-    """Return the direct reply target, falling back to the thread root."""
+    """Return only an explicit direct reply target; never infer one from a thread root."""
     if not isinstance(reply, dict):
         return ""
+    # The direct recipient takes precedence. A thread-root author is not
+    # necessarily the recipient, so root metadata is never a fallback.
     return str(
         reply.get("userLogin") or reply.get("parentUserLogin")
-        or reply.get("parent_user_login") or reply.get("threadUserLogin") or ""
+        or reply.get("parent_user_login") or ""
     ).strip().casefold()

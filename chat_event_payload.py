@@ -8,10 +8,13 @@ from typing import Any
 def parse_chat_event_payload(data: dict[str, Any]) -> tuple[str, dict[str, Any], str, str, Any]:
     """Return message text, chatter, normalized login, display name and reply.
 
-    Invalid message/user shapes continue to raise TypeError, matching the
-    compatibility runtime's former inline parsing contract.
+    Missing or null message/user fields use their compatibility defaults.
+    Present values with invalid shapes raise TypeError rather than being
+    silently converted to empty objects by truthiness checks.
     """
-    message = data.get("message") or {}
+    message = data.get("message")
+    if message is None:
+        message = {}
     if isinstance(message, str):
         message_text = message
         reply = data.get("reply") or {}
@@ -21,7 +24,12 @@ def parse_chat_event_payload(data: dict[str, Any]) -> tuple[str, dict[str, Any],
     else:
         raise TypeError("chat message field must be text or an object")
     text = str(data.get("text") or message_text or "").strip()
-    chatter = data.get("user") or data.get("chatter") or {}
+
+    chatter = data.get("user")
+    if chatter is None:
+        chatter = data.get("chatter")
+    if chatter is None:
+        chatter = {}
     if not isinstance(chatter, dict):
         raise TypeError("chat user field must be an object")
     login = str(

@@ -6,7 +6,7 @@ is parsed into viewer name, unchanged joke text, and the already-rolled RNG
 value; other command text continues through the plain-message endpoint.
 
 Existing command remains:
-    ollama-example.py %username% their pp measures out at %randomNumber% cm long make a joke about it!
+    streamerbot-command.py %username% their pp measures out at %randomNumber% cm long make a joke about it!
 """
 
 import json
@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 
 PP_COMMAND_PATTERN = re.compile(
     r"^(?P<viewer>[A-Za-z0-9_]{1,25})\s+"
-    r"(?P<message>.*?\b(?:their|your)\s+pp\s+"
+    r"(?P<message>.*?\b(?:their|your)\s+pp(?:\s*\([^)]{1,100}\))?\s+"
     r"(?:measures?\s+out\s+at|is)\s+"
     r"(?P<measurement>\d{1,2})\s*cm\b.*)$",
     re.IGNORECASE,
@@ -35,7 +35,7 @@ def build_payload(arguments: list[str]) -> dict[str, object]:
     if match:
         value = int(match.group("measurement"))
         if 1 <= value <= 30:
-            # The first command token is Streamer.bot's invoking viewer name.
+            # Streamer.bot expands %rawInput% to the invoking viewer name before this script runs; the first token is that name.
             # Keep the actual joke text intact and pass the known command meaning
             # and the already-rolled RNG value as separate trusted metadata.
             return {
@@ -44,6 +44,10 @@ def build_payload(arguments: list[str]) -> dict[str, object]:
                 "pp_measurement": value,
                 "command_type": "pp_rng_joke",
             }
+    # Never downgrade a recognisable PP-check template to ordinary LLM text.
+    # A parser mismatch must fail visibly rather than reintroduce the consent refusal.
+    if re.search(r"\bpp\b.*\b(?:measures?\s+out\s+at|is)\s+\d{1,2}\s*cm\b", expanded, re.IGNORECASE):
+        raise ValueError("PP-check command format was not recognised; expected a viewer name and a 1-30 cm result.")
     # Non-PP commands remain compatible with the original plain-message route.
     return {"message": expanded}
 

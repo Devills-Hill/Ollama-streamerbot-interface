@@ -41,18 +41,20 @@ class DashboardActivityTests(unittest.TestCase):
 
 
     def test_live_dashboard_ui_contains_operational_sections_and_refresh(self):
-        html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
+        root = Path(__file__).resolve().parents[1] / "web"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        app_js = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         for contract in (
             'data-workspace-subnav="dashboard"',
             'id="live-dashboard"',
             'id="dashboard-gpu-list"',
             'id="dashboard-runtime-log"',
-            'id="dashboard-audit-log"',
+            'id="dashboard-bot-activity"',
             'id="dashboard-refresh"',
-            'api("/api/v1/dashboard")',
         ):
             with self.subTest(contract=contract):
                 self.assertIn(contract, html)
+        self.assertIn('api("/api/v1/dashboard")', app_js)
 
 
 class DockerImagePackagingTests(unittest.TestCase):
@@ -196,7 +198,7 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
 class CommandBridgeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        script = Path(__file__).resolve().parents[1] / "ollama-example.py"
+        script = Path(__file__).resolve().parents[1] / "streamerbot-command.py"
         spec = importlib.util.spec_from_file_location("nr5_command_bridge", script)
         cls.bridge = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.bridge)
@@ -222,11 +224,10 @@ class CommandBridgeTests(unittest.TestCase):
         self.assertEqual(payload["command_type"], "pp_rng_joke")
 
     def test_invalid_pp_rng_does_not_create_trusted_command_metadata(self):
-        payload = self.bridge.build_payload([
-            "ExampleUser their pp measures out at 31 cm long make a joke!"
-        ])
-        self.assertEqual(set(payload), {"message"})
-        self.assertNotIn("command_type", payload)
+        with self.assertRaisesRegex(ValueError, "1-30 cm"):
+            self.bridge.build_payload([
+                "ExampleUser their pp measures out at 31 cm long make a joke!"
+            ])
 
     def test_non_pp_command_keeps_plain_message_compatibility(self):
         self.assertEqual(
@@ -252,10 +253,10 @@ class WebSettingsTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         update = source.index('if action == "update" and set(payload)')
         update_lock = source.index("with SETTINGS_LOCK:", update)
-        update_save = source.index("result = save_profile(", update)
+        update_save = source.index("result = save_profile(", update_lock)
         self.assertLess(update_lock, update_save)
         apply = source.index('if action == "apply" and set(payload)')
-        apply_lock = source.index("with SETTINGS_LOCK:", apply)
+        apply_lock = source.index("with application_data_snapshot_lock():", apply)
         apply_read = source.index("profile = read_profile(DATA_DIR, profile_id)", apply_lock)
         apply_write = source.index("atomic_save_settings(candidate)", apply_read)
         self.assertLess(apply_lock, apply_read)
@@ -264,32 +265,30 @@ class WebSettingsTests(unittest.TestCase):
         delete_lock = source.index("with SETTINGS_LOCK:", delete)
         delete_call = source.index("delete_profile(DATA_DIR, profile_id", delete_lock)
         self.assertLess(delete_lock, delete_call)
-
     def test_configuration_import_snapshot_validation_and_apply_share_one_lock(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         post_start = source.index("    def do_POST(self):")
         route = source.index('if self.path == "/api/v1/config/import":', post_start)
         route_end = source.find('            if self.path == "', route + 1)
         block = source[route:route_end if route_end >= 0 else len(source)]
-        lock = block.index("with SETTINGS_LOCK:")
+        lock = block.index("with application_data_snapshot_lock():")
         snapshot = block.index("current_settings = read_settings(strict=True)")
         validation = block.index("validated = validate_configuration_import(")
         preview = block.index('if payload["action"] == "preview":')
         backup = block.index("checkpoint = create_backup(DATA_DIR)")
-        apply_write = block.index("atomic_save_settings(validated[\"settings\"])")
+        apply_write = block.index('atomic_save_settings(validated["settings"])')
         self.assertLess(lock, snapshot)
         self.assertLess(snapshot, validation)
         self.assertLess(validation, preview)
         self.assertLess(preview, backup)
         self.assertLess(backup, apply_write)
-        self.assertEqual(block.count("with SETTINGS_LOCK:"), 1)
-
+        self.assertEqual(block.count("with application_data_snapshot_lock():"), 1)
     def test_remaining_configuration_mutations_share_dashboard_lock(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         post_start = source.index("    def do_POST(self):")
         cases = [
             ('if self.path == "/api/v1/models/parameters":', "parameters = save_model_parameters("),
-            ('if self.path == "/api/v1/character/profile":', "result = save_character_profile(DATA_DIR, payload)"),
+            ('if self.path == "/api/v1/character/profile":', "result = save_character_profile(DATA_DIR, payload[\"profile\"])"),
             ('if self.path == "/api/v1/character/profile/restore":', "result = restore_character_profile_version("),
             ('if self.path == "/api/v1/hardware":', "settings = save_hardware_settings("),
         ]
@@ -298,29 +297,24 @@ class WebSettingsTests(unittest.TestCase):
                 start = source.index(route_marker, post_start)
                 end = source.find('            if self.path == "', start + len(route_marker))
                 block = source[start:end if end >= 0 else len(source)]
-                lock = block.index("with SETTINGS_LOCK:")
+                lock_markers = ("with INFERENCE_APPLY_LOCK, SETTINGS_LOCK:", "with SETTINGS_LOCK:")
+                lock_positions = [block.find(marker) for marker in lock_markers if block.find(marker) >= 0]
+                self.assertTrue(lock_positions, "configuration mutation must be protected by the settings transaction lock")
                 write = block.index(mutation)
-                self.assertLess(lock, write)
-
+                self.assertLess(min(lock_positions), write)
     def test_model_selection_and_removal_share_dashboard_lock(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
-        cases = [
-            ('if self.path == "/api/v1/models/remove":', "remove_downloaded_model("),
-            ('if self.path == "/api/v1/models/select":', "result = save_model_selection(payload)"),
-        ]
-        for route_marker, mutation in cases:
-            with self.subTest(route=route_marker):
-                start = source.index(route_marker)
-                end = source.find('if self.path == "', start + len(route_marker))
-                block = source[start:end if end >= 0 else len(source)]
-                lock = block.index("with SETTINGS_LOCK:")
-                operation = block.index(mutation)
-                self.assertLess(lock, operation)
-        remove_block = source.split('if self.path == "/api/v1/models/remove":', 1)[1].split('if self.path == "/api/v1/models/select":', 1)[0]
+        remove_start = source.index('if self.path == "/api/v1/models/remove":')
+        remove_end = source.index('if self.path == "/api/v1/models/select":', remove_start)
+        remove_block = source[remove_start:remove_end]
+        self.assertLess(remove_block.index("with MODEL_DOWNLOAD_LOCK:"), remove_block.index("remove_downloaded_model("))
+        self.assertLess(remove_block.index("with SETTINGS_LOCK:"), remove_block.index("remove_downloaded_model("))
         self.assertLess(remove_block.index("selected = current_model_selection()"), remove_block.index("remove_downloaded_model("))
-        select_block = source.split('if self.path == "/api/v1/models/select":', 1)[1].split('if self.path == "/api/v1/models/download":', 1)[0]
-        self.assertLess(select_block.index("inspect_local_model("), select_block.index("result = save_model_selection(payload)"))
-
+        select_start = remove_end
+        select_end = source.index('if self.path == "/api/v1/models/download":', select_start)
+        select_block = source[select_start:select_end]
+        self.assertLess(select_block.index("with SETTINGS_LOCK:"), select_block.index("result = save_model_selection("))
+        self.assertLess(select_block.index("inspect_local_model("), select_block.index("result = save_model_selection("))
     def test_backup_restore_serializes_runtime_lifecycle_and_configuration(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         start = source.split('if self.path == "/api/v1/runtime/start":', 1)[1].split('if self.path == "/api/v1/runtime/stop":', 1)[0]
@@ -331,6 +325,8 @@ class WebSettingsTests(unittest.TestCase):
         lifecycle_lock = restore.index("with RUNTIME_LOCK:")
         settings_lock = restore.index("with (SETTINGS_LOCK")
         restore_call = restore.index("restore_backup(DATA_DIR, payload[\"filename\"])")
+        self.assertIn("Stop the companion runtime before restoring application data.", restore)
+        self.assertNotIn("Stop the the companion runtime", restore)
         self.assertLess(lifecycle_lock, settings_lock)
         self.assertLess(settings_lock, restore_call)
         for lock in (
@@ -346,14 +342,13 @@ class WebSettingsTests(unittest.TestCase):
     def test_setup_and_migration_mutations_share_restore_configuration_lock(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         migration = source.split('if self.path == "/api/v1/migrations/apply":', 1)[1].split('if self.path == "/api/v1/models/parameters":', 1)[0]
-        self.assertLess(migration.index("with SETTINGS_LOCK:"), migration.index("apply_migrations(DATA_DIR"))
+        self.assertLess(migration.index("with application_data_snapshot_lock():"), migration.index("apply_migrations(DATA_DIR"))
         post_start = source.index("def do_POST")
         setup_start = source.index('if self.path == "/api/v1/setup":', post_start)
         setup_end = source.index('if self.path == "/api/v1/profiles":', setup_start)
         setup = source[setup_start:setup_end]
-        self.assertLess(setup.index("with SETTINGS_LOCK:"), setup.index("mark_setup_complete(DATA_DIR)"))
-        self.assertLess(setup.index("with SETTINGS_LOCK:", setup.index("if payload[\"action\"] == \"reopen\":")), setup.index("reopen_setup(DATA_DIR)"))
-
+        self.assertLess(setup.index("with application_data_snapshot_lock():"), setup.index("mark_setup_complete(DATA_DIR)"))
+        self.assertLess(setup.index("with application_data_snapshot_lock():"), setup.index("reopen_setup(DATA_DIR)"))
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
             '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',
@@ -451,8 +446,6 @@ class WebSettingsTests(unittest.TestCase):
             "stream_memory_max_topics": 10,
             "context_messages": 12,
             "event_reactions_enabled": True,
-            "event_reaction_cooldown_seconds": 300,
-            "event_reaction_max_per_hour": 3,
             "proactive_enabled": False,
             "proactive_quiet_period_seconds": 600,
             "proactive_cooldown_seconds": 1200,
@@ -465,8 +458,6 @@ class WebSettingsTests(unittest.TestCase):
         for payload in (
             {"stream_memory_max_topics": 0},
             {"context_messages": 201},
-            {"event_reaction_cooldown_seconds": 0},
-            {"event_reaction_max_per_hour": 61},
             {"proactive_quiet_period_seconds": 59},
             {"proactive_cooldown_seconds": 86401},
             {"proactive_max_per_hour": 13},
@@ -496,6 +487,10 @@ class WebSettingsTests(unittest.TestCase):
                         {"event_dedup_window_seconds": 3601}):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
+
+    def test_empty_bot_login_is_valid_unconfigured_state(self):
+        merged = webapp.validate_settings({"bot_login": ""}, current_settings={})
+        self.assertEqual(merged["bot_login"], "")
 
     def test_connection_and_runtime_settings_are_validated(self):
         merged = webapp.validate_settings({"bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/", "stream_memory_enabled": True, "proactive_enabled": False, "num_ctx": 4096})
@@ -734,6 +729,23 @@ class WebDownloadedModelSelectionTests(unittest.TestCase):
 
 
 class WebModelServiceFailureTests(unittest.TestCase):
+    def test_partial_download_listing_returns_disk_capacity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = self._server()
+            request = urllib.request.Request(
+                base + "/api/v1/models/partials",
+                headers={"Authorization": "Bearer " + webapp.TOKEN},
+            )
+            with patch.object(webapp, "MODEL_DIR", Path(directory)), \
+                 patch("webapp.list_stale_partial_downloads", return_value=[]) as listing:
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    payload = json.loads(response.read())
+            self.assertEqual(payload["partials"], [])
+            self.assertEqual(payload["retention_days"], 7)
+            self.assertGreater(payload["disk"]["total_bytes"], 0)
+            self.assertGreaterEqual(payload["disk"]["free_bytes"], 0)
+            listing.assert_called_once_with(Path(directory))
+
     def _server(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
         worker = threading.Thread(target=server.serve_forever, daemon=True)
@@ -987,6 +999,8 @@ class WebRuntimeControlTests(unittest.TestCase):
             )
             with urllib.request.urlopen(request, timeout=2) as response:
                 self.assertEqual(response.headers.get("Content-Type"), "text/event-stream; charset=utf-8")
+                event_line = response.readline()
+                self.assertEqual(event_line, b"event: snapshot\n")
                 line = response.readline()
                 self.assertTrue(line.startswith(b"data: "))
                 payload = json.loads(line[len(b"data: "):])
@@ -1030,6 +1044,157 @@ class WebRuntimeControlTests(unittest.TestCase):
         finally:
             webapp.RUNTIME = original
 
+    def test_token_mode_rejects_unauthenticated_post_before_parsing_or_mutating(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/character/continuity/reset",
+            data=b"not-json",
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"), \
+             patch("webapp.save_character_continuity") as save:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 401)
+        self.assertEqual(json.loads(caught.exception.read()), {"error": "Authentication required"})
+        save.assert_not_called()
+
+    def test_token_mode_rejects_unauthenticated_delete_before_reading_viewer_state(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/viewers/12345",
+            data=b"not-json",
+            method="DELETE",
+            headers={"Content-Type": "application/json"},
+        )
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"), \
+             patch("webapp.read_viewer_memory") as read_memory:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 401)
+        self.assertEqual(json.loads(caught.exception.read()), {"error": "Authentication required"})
+        read_memory.assert_not_called()
+
+    def test_authenticated_json_mutation_rejects_cross_origin_even_with_same_site_fetch_metadata(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/character/continuity/reset",
+            data=b'{"expected_interests":[]}',
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json; charset=utf-8",
+                "Origin": "http://attacker.example",
+                "Sec-Fetch-Site": "same-site",
+            },
+        )
+        with patch("webapp.save_character_continuity") as save:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 403)
+        self.assertEqual(json.loads(caught.exception.read()), {"error": "Cross-origin mutation request rejected"})
+        save.assert_not_called()
+
+    def test_json_body_rejects_duplicate_content_length_headers(self):
+        from email.message import Message
+        from io import BytesIO
+
+        handler = object.__new__(webapp.Handler)
+        handler.headers = Message()
+        handler.headers.add_header("Content-Length", "2")
+        handler.headers.add_header("Content-Length", "2")
+        handler.rfile = BytesIO(b"{}")
+        with self.assertRaisesRegex(ValueError, "exactly one valid Content-Length"):
+            webapp.Handler.read_json_body(handler)
+
+    def test_json_body_rejects_comma_joined_content_length_values(self):
+        from email.message import Message
+        from io import BytesIO
+
+        handler = object.__new__(webapp.Handler)
+        handler.headers = Message()
+        handler.headers["Content-Length"] = "2, 2"
+        handler.rfile = BytesIO(b"{}")
+        with self.assertRaisesRegex(ValueError, "exactly one valid Content-Length"):
+            webapp.Handler.read_json_body(handler)
+
+    def test_post_rejects_transfer_encoding_before_bodyless_runtime_mutation(self):
+        base = self._server()
+        runtime = Mock()
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/start",
+            data=b"",
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Transfer-Encoding": "chunked",
+            },
+        )
+        with patch("webapp.get_runtime", return_value=runtime):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 400)
+        self.assertIn("Transfer-Encoding is not supported", caught.exception.read().decode("utf-8"))
+        runtime.start.assert_not_called()
+
+    def test_delete_rejects_transfer_encoding_before_reading_viewer_state(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/viewers/12345",
+            data=b"{}",
+            method="DELETE",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+                "Transfer-Encoding": "chunked",
+            },
+        )
+        with patch("webapp.read_viewer_memory") as read_memory:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 400)
+        self.assertIn("Transfer-Encoding is not supported", caught.exception.read().decode("utf-8"))
+        read_memory.assert_not_called()
+
+    def test_json_mutation_rejects_nonstandard_numeric_constants_before_mutation(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/character/continuity/reset",
+            data=b'{"expected_interests":NaN}',
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch("webapp.save_character_continuity") as save:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 400)
+        self.assertIn("Non-standard JSON numeric constant", caught.exception.read().decode())
+        caught.exception.close()
+        save.assert_not_called()
+
+    def test_json_mutation_rejects_duplicate_object_keys_before_mutation(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/character/continuity/reset",
+            data=b'{"expected_interests":[],"expected_interests":["spoofed"]}',
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch("webapp.save_character_continuity") as save:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 400)
+        self.assertIn("Duplicate JSON object keys", caught.exception.read().decode())
+        caught.exception.close()
+        save.assert_not_called()
+
     def test_json_mutation_rejects_simple_text_plain_content_type(self):
         base = self._server()
         request = urllib.request.Request(
@@ -1050,6 +1215,7 @@ class WebRuntimeControlTests(unittest.TestCase):
     def test_authenticated_stream_context_clear_endpoint_clears_and_audits_ephemeral_runtime_state(self):
         base = self._server()
         runtime = Mock()
+        runtime.clear_stream_context.return_value = {}
         request = urllib.request.Request(
             base + "/api/v1/runtime/stream-context/clear",
             data=b"{}",
@@ -1150,6 +1316,41 @@ class WebRuntimeControlTests(unittest.TestCase):
             command_context={"type": "pp_rng_joke", "measurement": 18},
         )
 
+    def test_legacy_pp_payload_without_command_type_still_bypasses_llm(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True}
+        runtime.resolve_twitch_user_id.return_value = "123456"
+        runtime.generate_command_reply.return_value = "A deterministic joke"
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/reply",
+            data=json.dumps({
+                "message": "their pp measures out at 18 cm long make a joke!",
+                "viewer_name": "ExampleUser",
+                "pp_measurement": 18,
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (
+                patch.object(webapp, "RUNTIME", runtime),
+                patch.object(webapp, "VIEWER_MEMORY_FILE", root / "viewer_memory.json"),
+                patch.object(webapp, "DATA_DIR", root),
+                patch.object(webapp, "append_audit_event"),
+            ):
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertEqual(json.loads(response.read())["reply"], "A deterministic joke")
+        runtime.generate_command_reply.assert_called_once_with(
+            "their pp measures out at 18 cm long make a joke!",
+            display="ExampleUser", viewer_id="123456",
+            command_context={"type": "pp_rng_joke", "measurement": 18},
+        )
+
     def test_command_reply_still_sends_when_active_viewer_lookup_fails(self):
         base = self._server()
         runtime = Mock()
@@ -1184,7 +1385,8 @@ class WebRuntimeControlTests(unittest.TestCase):
                     self.assertEqual(json.loads(response.read())["reply"], "A silly reply")
                 self.assertEqual(webapp.read_viewer_memory(), {})
         runtime.generate_command_reply.assert_called_once_with(
-            "ExampleUser their pp measures out at 18 cm long make a joke!", viewer_id=None,
+            "ExampleUser their pp measures out at 18 cm long make a joke!", display="ExampleUser",
+            viewer_id=None, command_context={"type": "pp_rng_joke", "measurement": 18},
         )
 
     def test_command_reply_records_invoking_viewers_generated_stat_and_passes_viewer_id(self):
@@ -1219,7 +1421,8 @@ class WebRuntimeControlTests(unittest.TestCase):
                     [18],
                 )
         runtime.generate_command_reply.assert_called_once_with(
-            "Viewer asks for a joke", viewer_id="123456",
+            "Viewer asks for a joke", display="Streamer.bot command",
+            viewer_id="123456", command_context={"type": "pp_rng_joke", "measurement": 18},
         )
 
     def test_offline_command_reply_does_not_persist_viewer_rng_stat(self):
@@ -1249,7 +1452,8 @@ class WebRuntimeControlTests(unittest.TestCase):
             self.assertTrue(payload["offline_mode"])
         record_measurement.assert_not_called()
         runtime.generate_command_reply.assert_called_once_with(
-            "Viewer asks for a joke", viewer_id="123456",
+            "Viewer asks for a joke", display="Streamer.bot command",
+            viewer_id="123456", command_context={"type": "pp_rng_joke", "measurement": 18},
         )
 
     def test_authenticated_stop_endpoint_stops_existing_runtime(self):
@@ -1288,6 +1492,23 @@ class WebPersonalityPreviewTests(unittest.TestCase):
         self.assertIn("Current personality state:", completion.call_args.args[2][0]["content"])
         self.assertEqual(completion.call_args.kwargs["timeout"], 90)
 
+    def test_preview_uses_unsaved_overrides_without_persisting_them(self):
+        overrides = {
+            "personality_state": "playful",
+            "personality_intensity": 42,
+            "consent_prompts_enabled": True,
+        }
+        with patch("webapp.safe_settings", return_value={}), \
+             patch("webapp.PersonalityEngine.build_character_prompt", return_value="preview system prompt") as prompt_builder, \
+             patch("webapp.llama_check", return_value={"models": ["nr5-local"]}), \
+             patch("webapp.llama_chat_completion", return_value={"choices": [{"message": {"content": "Preview"}}]}), \
+             patch("webapp.llama_response_text", return_value="Preview"):
+            result = webapp.preview_personality({"message": "Say hello.", "overrides": overrides})
+        self.assertEqual(result["preview"], "Preview")
+        self.assertEqual(prompt_builder.call_args.kwargs["configured_state"], "playful")
+        self.assertEqual(prompt_builder.call_args.kwargs["intensity"], 42)
+        self.assertIs(prompt_builder.call_args.kwargs["consent_prompts_enabled"], True)
+
     def test_preview_uses_configured_inference_timeout(self):
         with patch("webapp.safe_settings", return_value={"inference_timeout": 110}), \
              patch("webapp.llama_check", return_value={"models": ["nr5-local"]}), \
@@ -1321,6 +1542,10 @@ class WebViewerMemoryTests(unittest.TestCase):
                 body = json.dumps({
                     "user_id": "123456",
                     "record": {"preferred_name": "Ada", "interests": ["robotics"]},
+                    "expected_record": {
+                        "preferred_name": "", "interests": [], "community_jokes": [],
+                        "preferences": [], "relationship_context": [], "shared_moments": [],
+                    },
                 }).encode()
                 save_request = urllib.request.Request(
                     base + "/api/v1/viewers",
@@ -1341,7 +1566,11 @@ class WebViewerMemoryTests(unittest.TestCase):
                 delete_request = urllib.request.Request(
                     base + "/api/v1/viewers/123456",
                     method="DELETE",
-                    headers={"Authorization": "Bearer " + webapp.TOKEN},
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                    data=json.dumps({"expected_record": {
+                        "preferred_name": "Ada", "interests": ["robotics"], "community_jokes": [],
+                        "preferences": [], "relationship_context": [], "shared_moments": [],
+                    }}).encode(),
                 )
                 with urllib.request.urlopen(delete_request, timeout=2) as response:
                     self.assertTrue(json.loads(response.read())["deleted"])
@@ -1362,6 +1591,11 @@ class WebViewerMemoryTests(unittest.TestCase):
                 webapp.update_viewer_memory({
                     "user_id": "123456",
                     "record": {"preferred_name": "Viewer", "interests": ["robots"]},
+                    "expected_record": {
+                        "pp_measurements": [17],
+                        "relationship_context": ["long-time community regular"],
+                        "shared_moments": ["helped test the bot"],
+                    },
                 })
                 saved = webapp.read_viewer_memory()["123456"]
                 self.assertEqual(saved["pp_measurements"], [17])
@@ -1384,6 +1618,7 @@ class WebViewerMemoryTests(unittest.TestCase):
                         "interests": ["astronomy", "robotics"],
                         "community_jokes": [],
                     },
+                    "expected_record": {},
                 })
                 saved = webapp.read_viewer_memory()["123456"]
                 self.assertIn("I love astronomy.", saved["fact_provenance"][0]["source_message"])
@@ -1408,6 +1643,7 @@ class WebViewerMemoryTests(unittest.TestCase):
                     webapp.update_viewer_memory({
                         "user_id": "123456",
                         "record": {"preferred_name": 123, "interests": []},
+                        "expected_record": {},
                     })
                 self.assertEqual(webapp.read_viewer_memory(), {})
 
@@ -1484,6 +1720,21 @@ class WebViewerMemoryTests(unittest.TestCase):
 
 
 
+def _open_json_response(request, *, timeout=3):
+    """Decode an API response and retain bounded server diagnostics on HTTP errors."""
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        try:
+            detail = error.read(4096).decode("utf-8", errors="replace")
+        except OSError:
+            detail = "<response body unavailable>"
+        raise AssertionError(
+            f"{request.full_url} returned HTTP {error.code}: {detail[:1000]}"
+        ) from error
+
+
 class WebBackupCentreTests(unittest.TestCase):
     def _server(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
@@ -1496,6 +1747,9 @@ class WebBackupCentreTests(unittest.TestCase):
 
     def test_backup_inventory_requires_authentication(self):
         base = self._server()
+        auth_mode = patch.object(webapp, "WEB_AUTH_MODE", "token")
+        auth_mode.start()
+        self.addCleanup(auth_mode.stop)
         with self.assertRaises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(base + "/api/v1/backups", timeout=2)
         self.assertEqual(caught.exception.code, 401)
@@ -1532,20 +1786,23 @@ class WebBackupCentreTests(unittest.TestCase):
 
     def test_emergency_stop_requires_authentication_and_typed_confirmation(self):
         base = self._server()
+        auth_mode = patch.object(webapp, "WEB_AUTH_MODE", "token")
+        auth_mode.start()
+        self.addCleanup(auth_mode.stop)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
                 with self.assertRaises(urllib.error.HTTPError) as caught:
                     urllib.request.urlopen(
                         urllib.request.Request(
-                            base + "/api/v1/emergency-stop", data=b'{"enabled":true,"confirmation":"ENABLE EMERGENCY STOP"}',
+                            base + "/api/v1/emergency-stop", data=b'{"enabled":true,"confirmation":"ENABLE EMERGENCY STOP","expected_enabled":false}',
                             method="POST", headers={"Content-Type": "application/json"},
                         ), timeout=2,
                     )
                 self.assertEqual(caught.exception.code, 401)
                 request = urllib.request.Request(
                     base + "/api/v1/emergency-stop",
-                    data=b'{"enabled":true,"confirmation":"wrong"}',
+                    data=b'{"enabled":true,"confirmation":"wrong","expected_enabled":false}',
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
@@ -1554,7 +1811,7 @@ class WebBackupCentreTests(unittest.TestCase):
                 self.assertEqual(caught.exception.code, 403)
                 request = urllib.request.Request(
                     base + "/api/v1/emergency-stop",
-                    data=b'{"enabled":true,"confirmation":"ENABLE EMERGENCY STOP"}',
+                    data=b'{"enabled":true,"confirmation":"ENABLE EMERGENCY STOP","expected_enabled":false}',
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
@@ -1592,7 +1849,8 @@ class WebBackupCentreTests(unittest.TestCase):
         base = self._server()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"):
+            (root / "settings.json").write_text("{}", encoding="utf-8")
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.object(webapp, "validate_hardware_for_selected_model", side_effect=lambda payload: {key: value for key, value in payload.items() if key in {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}}), patch.dict("os.environ", {"MODEL_FILE": ""}):
                 imported = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "import", "profile": {
@@ -1609,12 +1867,24 @@ class WebBackupCentreTests(unittest.TestCase):
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
-                with urllib.request.urlopen(preview, timeout=3) as response:
-                    summary = json.loads(response.read())["summary"]
+                preview_payload = _open_json_response(preview)
+                summary = preview_payload["summary"]
+                preview_request = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "preview", "profile_id": profile["id"]}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                preview = _open_json_response(preview_request)
                 apply_request = urllib.request.Request(
                     base + "/api/v1/profiles",
-                    data=json.dumps({"action": "apply", "profile_id": profile["id"],
-                                     "confirmation": "APPLY PROFILE " + profile["id"]}).encode(),
+                    data=json.dumps({
+                        "action": "apply",
+                        "profile_id": profile["id"],
+                        "confirmation": "APPLY PROFILE " + profile["id"],
+                        "base_fingerprint": preview["base_fingerprint"],
+                        "profile_fingerprint": preview["profile_fingerprint"],
+                    }).encode(),
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
@@ -1632,7 +1902,8 @@ class WebBackupCentreTests(unittest.TestCase):
             root = Path(directory)
             from model_parameters import read_model_parameters, save_model_parameters
             save_model_parameters(root, "previous.gguf", {"temperature": 0.2})
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
+            (root / "settings.json").write_text("{}", encoding="utf-8")
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.object(webapp, "validate_hardware_for_selected_model", side_effect=lambda payload: {key: value for key, value in payload.items() if key in {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}}), patch.dict("os.environ", {"MODEL_FILE": ""}):
                 imported = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "import", "profile": {
@@ -1645,10 +1916,19 @@ class WebBackupCentreTests(unittest.TestCase):
                 )
                 with urllib.request.urlopen(imported, timeout=3) as response:
                     profile = json.loads(response.read())["profile"]
+                preview_request = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "preview", "profile_id": profile["id"]}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                preview = _open_json_response(preview_request)
                 apply_request = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "apply", "profile_id": profile["id"],
-                                     "confirmation": "APPLY PROFILE " + profile["id"]}).encode(),
+                                     "confirmation": "APPLY PROFILE " + profile["id"],
+                                     "base_fingerprint": preview["base_fingerprint"],
+                                     "profile_fingerprint": preview["profile_fingerprint"]}).encode(),
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
@@ -1660,13 +1940,13 @@ class WebBackupCentreTests(unittest.TestCase):
         base = self._server()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "settings.json").write_text('{"temperature":0.7,"chat_output_enabled":true}', encoding="utf-8")
+            (root / "settings.json").write_text('{"temperature":0.7,"chat_output_enabled":true,"proactive_enabled":false}', encoding="utf-8")
             from hardware_detection import save_hardware_settings
             save_hardware_settings(root, {
                 "tuning_mode": "manual", "backend_mode": "cpu",
                 "cpu_threads": 1, "gpu_layers": 0, "context_size": 4096, "parallel": 1,
             })
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"):
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.object(webapp, "validate_hardware_for_selected_model", side_effect=lambda payload: {key: value for key, value in payload.items() if key in {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}}), patch.dict("os.environ", {"MODEL_FILE": ""}):
                 export_request = urllib.request.Request(
                     base + "/api/v1/config/export",
                     headers={"Authorization": "Bearer " + webapp.TOKEN},
@@ -1674,20 +1954,23 @@ class WebBackupCentreTests(unittest.TestCase):
                 with urllib.request.urlopen(export_request, timeout=3) as response:
                     package = json.loads(response.read())
                 self.assertNotIn("stream_url", package["settings"])
+                self.assertIs(package["settings"]["consent_prompts_enabled"], False)
                 package["settings"]["temperature"] = 0.4
+                package["settings"]["proactive_enabled"] = True
                 preview_request = urllib.request.Request(
                     base + "/api/v1/config/import",
                     data=json.dumps({"action": "preview", "package": package}).encode(),
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
-                with urllib.request.urlopen(preview_request, timeout=3) as response:
-                    preview = json.loads(response.read())
+                preview = _open_json_response(preview_request)
                 self.assertIn("temperature", preview["summary"]["changed_settings"])
+                self.assertNotIn("proactive_enabled", preview["summary"]["changed_settings"])
                 apply_request = urllib.request.Request(
                     base + "/api/v1/config/import",
                     data=json.dumps({"action": "apply", "package": package,
-                                     "confirmation": "IMPORT CONFIGURATION"}).encode(),
+                                     "confirmation": "IMPORT CONFIGURATION",
+                                     "base_fingerprint": preview["base_fingerprint"]}).encode(),
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
@@ -1695,8 +1978,39 @@ class WebBackupCentreTests(unittest.TestCase):
                     applied = json.loads(response.read())
                 self.assertTrue(applied["imported"])
                 self.assertTrue((root / "backups" / applied["safety_checkpoint"]).exists())
-                self.assertEqual(json.loads((root / "settings.json").read_text())["temperature"], 0.4)
+                saved_settings = json.loads((root / "settings.json").read_text())
+                self.assertEqual(saved_settings["temperature"], 0.4)
+                self.assertIs(saved_settings["proactive_enabled"], False)
 
+
+    def test_profile_export_rejects_tampered_model_parameters(self):
+        base = self._server()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"):
+                imported = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "import", "profile": {
+                        "name": "Export Validation", "settings": {"temperature": 0.4},
+                    }}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(imported, timeout=3) as response:
+                    profile = json.loads(response.read())["profile"]
+                profile_path = root / "profiles" / (profile["id"] + ".json")
+                stored = json.loads(profile_path.read_text(encoding="utf-8"))
+                stored["model_parameters"] = {"model.gguf": {"unexpected_secret": "must-not-export"}}
+                profile_path.write_text(json.dumps(stored), encoding="utf-8")
+                export_request = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "export", "profile_id": profile["id"]}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as raised:
+                    urllib.request.urlopen(export_request, timeout=3)
+                self.assertEqual(raised.exception.code, 400)
 
     def test_complete_settings_inventory_and_atomic_bulk_update(self):
         base = self._server()
@@ -1733,7 +2047,7 @@ class WebBackupCentreTests(unittest.TestCase):
             settings_path = root / "settings.json"
             settings_path.write_text("{}", encoding="utf-8")
             payload = {
-                "stream_events_json": '{"Twitch":["UpcomingAd"]}',
+                "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","UpcomingAd"]}',
                 "event_response_events_json": '{"Twitch":["UpcomingAd"]}',
                 "event_reaction_cooldowns_json": '{"Twitch":{"UpcomingAd":900}}',
                 "event_reactions_enabled": True,
@@ -1743,7 +2057,7 @@ class WebBackupCentreTests(unittest.TestCase):
                  patch.object(webapp, "append_audit_event"):
                 update = urllib.request.Request(
                     base + "/api/v1/settings/bulk",
-                    data=json.dumps({"changes": payload}).encode(),
+                    data=json.dumps({"changes": payload, "reset_keys": []}).encode(),
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )

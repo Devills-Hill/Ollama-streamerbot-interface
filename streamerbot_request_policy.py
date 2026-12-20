@@ -26,8 +26,11 @@ def validate_request_envelope(request_name: Any, timeout: Any, payload: dict[str
     """Reject invalid request names, timeouts and attempts to override correlation fields."""
     if not isinstance(request_name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,63}", request_name):
         raise ValueError("Streamer.bot request name must be a valid API request identifier.")
-    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
-            or not math.isfinite(timeout) or timeout <= 0 or timeout > 120):
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        raise ValueError("Streamer.bot request timeout must be a finite value greater than 0 and at most 120 seconds.")
+    # Integers are always finite; math.isfinite() can overflow converting huge ints.
+    if ((isinstance(timeout, float) and not math.isfinite(timeout))
+            or timeout <= 0 or timeout > 120):
         raise ValueError("Streamer.bot request timeout must be a finite value greater than 0 and at most 120 seconds.")
     if not isinstance(payload, dict) or {"request", "id"} & payload.keys():
         raise ValueError("Streamer.bot request payload cannot override the request name or correlation ID.")

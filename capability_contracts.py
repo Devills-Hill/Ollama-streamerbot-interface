@@ -6,6 +6,8 @@ executable plugins: they cannot name entry points, shell commands or modules.
 from __future__ import annotations
 
 import copy
+import json
+import math
 import re
 from typing import Any, Protocol, runtime_checkable
 
@@ -56,6 +58,48 @@ class ActionHandler(Protocol):
     def execute(self, action_id: str, confirmation: str) -> dict[str, Any]: ...
 
 
+def _validate_config_schema(schema: object) -> None:
+    """Accept only bounded JSON data for declarative capability configuration."""
+    if not isinstance(schema, dict) or len(schema) > 64:
+        raise ValueError("Capability configuration schema must be a bounded declarative object.")
+    pending = [(schema, 0)]
+    node_count = 0
+    while pending:
+        item, depth = pending.pop()
+        node_count += 1
+        if node_count > 512 or depth > 8:
+            raise ValueError("Capability configuration schema exceeds structural limits.")
+        if isinstance(item, dict):
+            if len(item) > 128:
+                raise ValueError("Capability configuration schema object is too large.")
+            for key, child in item.items():
+                if not isinstance(key, str) or len(key) > 128:
+                    raise ValueError("Capability configuration schema keys must be bounded strings.")
+                pending.append((child, depth + 1))
+        elif isinstance(item, list):
+            if len(item) > 128:
+                raise ValueError("Capability configuration schema array is too large.")
+            pending.extend((child, depth + 1) for child in item)
+        elif isinstance(item, str):
+            if len(item) > 4096:
+                raise ValueError("Capability configuration schema string is too large.")
+        elif item is None or type(item) is bool:
+            continue
+        elif type(item) is int:
+            if item.bit_length() > 4096:
+                raise ValueError("Capability configuration schema integer is too large.")
+        elif type(item) is float:
+            if not math.isfinite(item):
+                raise ValueError("Capability configuration schema numbers must be finite.")
+        else:
+            raise ValueError("Capability configuration schema must contain only JSON values.")
+    try:
+        encoded = json.dumps(schema, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
+    except (TypeError, ValueError, RecursionError, OverflowError) as exc:
+        raise ValueError("Capability configuration schema is not valid bounded JSON data.") from exc
+    if len(encoded) > 16 * 1024:
+        raise ValueError("Capability configuration schema exceeds the 16 KiB limit.")
+
 def validate_capability_manifest(value: object) -> dict:
     required = {
         "schema_version", "id", "version", "type", "dependencies",
@@ -63,7 +107,7 @@ def validate_capability_manifest(value: object) -> dict:
     }
     if not isinstance(value, dict) or set(value) != required:
         raise ValueError("Capability manifest has missing or unsupported fields.")
-    if isinstance(value["schema_version"], bool) or value["schema_version"] != MANIFEST_SCHEMA_VERSION:
+    if type(value["schema_version"]) is not int or value["schema_version"] != MANIFEST_SCHEMA_VERSION:
         raise ValueError("Capability manifest schema version is unsupported.")
     if not isinstance(value["id"], str) or not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", value["id"]):
         raise ValueError("Capability manifest ID is invalid.")
@@ -78,14 +122,24 @@ def validate_capability_manifest(value: object) -> dict:
         raise ValueError("Capability dependency ID is invalid.")
     if len(set(dependencies)) != len(dependencies):
         raise ValueError("Capability dependencies must be unique.")
-    if not isinstance(value["config_schema"], dict) or len(value["config_schema"]) > 64:
-        raise ValueError("Capability configuration schema must be a bounded declarative object.")
+    if value["id"] in dependencies:
+        raise ValueError("A capability cannot depend on itself.")
+    _validate_config_schema(value["config_schema"])
     compatibility = value["compatibility"]
     if not isinstance(compatibility, dict) or set(compatibility) != {"minimum_app_version", "maximum_app_version"}:
         raise ValueError("Capability compatibility declaration is invalid.")
+    parsed_versions = {}
     for version_key in ("minimum_app_version", "maximum_app_version"):
-        if not isinstance(compatibility[version_key], str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", compatibility[version_key]):
-            raise ValueError("Capability compatibility versions must use semantic version format.")
+        version_text = compatibility[version_key]
+        if (
+            not isinstance(version_text, str)
+            or len(version_text) > 32
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version_text)
+        ):
+            raise ValueError("Capability compatibility versions must use bounded semantic version format.")
+        parsed_versions[version_key] = tuple(int(part) for part in version_text.split("."))
+    if parsed_versions["minimum_app_version"] > parsed_versions["maximum_app_version"]:
+        raise ValueError("Capability minimum app version cannot exceed its maximum.")
     permissions = value["permissions"]
     if not isinstance(permissions, list) or len(permissions) > len(ALLOWED_PERMISSIONS):
         raise ValueError("Capability permissions must be a bounded list.")

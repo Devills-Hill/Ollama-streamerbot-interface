@@ -1,6 +1,7 @@
 """Transcript policy, record-shaping, and bounded file-diagnostic helpers."""
 
 import json
+import math
 import os
 from collections.abc import Mapping
 
@@ -20,33 +21,53 @@ def chat_history_policy(environ: Mapping[str, str] | None = None) -> tuple[int, 
 
 
 def decode_chat_history_tail(tail: bytes, limit: int = 200) -> list[dict[str, str]]:
-    """Decode bounded prompt context from a transcript byte tail."""
+    """Decode bounded, schema-valid prompt context from a transcript byte tail."""
+    if not isinstance(tail, bytes) or isinstance(limit, bool) or not isinstance(limit, int):
+        return []
+    bounded_limit = min(max(limit, 0), 200)
+    if bounded_limit == 0:
+        return []
     history: list[dict[str, str]] = []
     for line in tail.decode("utf-8", errors="replace").splitlines():
         try:
             item = json.loads(line)
         except (TypeError, ValueError):
             continue
-        role = item.get("role") if isinstance(item, dict) else None
-        content = item.get("content") if isinstance(item, dict) else None
-        if isinstance(role, str) and role in {"user", "assistant"} and isinstance(content, str) and content:
-            history.append({"role": role, "content": content[:1000]})
-    return history[-max(0, int(limit)):]
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = item.get("content")
+        timestamp = item.get("timestamp")
+        if (
+            isinstance(role, str) and role in {"user", "assistant"}
+            and isinstance(content, str) and 0 < len(content) <= 1000
+            and isinstance(timestamp, (int, float)) and not isinstance(timestamp, bool)
+            and 0 <= timestamp <= 8640000000000 and math.isfinite(timestamp)
+        ):
+            history.append({"role": role, "content": content})
+    return history[-bounded_limit:]
 
 
 def build_chat_history_entry(
     role: str, username: str, login: str, message: str, timestamp: float,
 ) -> dict[str, object] | None:
     """Shape one bounded public chat transcript record."""
-    if not isinstance(role, str) or role not in {"user", "assistant"} or not isinstance(message, str) or not message.strip():
+    if (
+        not isinstance(role, str) or role not in {"user", "assistant"}
+        or not isinstance(message, str) or not message.strip()
+        or not isinstance(timestamp, (int, float)) or isinstance(timestamp, bool)
+        or not 0 <= timestamp <= 8640000000000 or not math.isfinite(timestamp)
+    ):
         return None
     safe_username = str(username or "")[:100]
+    safe_login = str(login or "")[:100]
+    content = f"{safe_username}: {message}" if role == "user" else message
     return {
-        "timestamp": timestamp,
+        "timestamp": float(timestamp),
         "role": role,
         "username": safe_username,
-        "login": str(login or "")[:100],
-        "content": (f"{username}: {message}" if role == "user" else message)[:1000],
+        "login": safe_login,
+        "content": content[:1000],
     }
 
 def chat_history_file_sizes(active_path, backup_path) -> tuple[int, int]:

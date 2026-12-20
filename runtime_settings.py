@@ -5,15 +5,42 @@ import json
 import math
 import os
 import re
+import stat
 import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
+APP_DIR = Path.home() / ".config" / "localcast-ai"
 CONFIG_FILE = APP_DIR / "settings.json"
 BOT_LOGIN_DEFAULT = ""
+
+MAX_SETTINGS_FILE_BYTES = 4 * 1024 * 1024
+
+
+def _read_settings_text(settings_path: Path) -> str:
+    """Read a bounded regular settings file through a pinned no-follow descriptor."""
+    flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    descriptor = -1
+    try:
+        descriptor = os.open(settings_path, flags)
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError("Settings file must be a regular file.")
+        if metadata.st_size > MAX_SETTINGS_FILE_BYTES:
+            raise ValueError("Settings file exceeds the maximum supported size.")
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = -1
+            payload = handle.read(MAX_SETTINGS_FILE_BYTES + 1)
+        if len(payload) > MAX_SETTINGS_FILE_BYTES:
+            raise ValueError("Settings file exceeds the maximum supported size.")
+        return payload.decode("utf-8")
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
 
 
 def _parse_json_integer(value: str) -> int | None:
@@ -22,13 +49,6 @@ def _parse_json_integer(value: str) -> int | None:
         return int(value)
     except (ValueError, OverflowError):
         return None
-
-def valid_gpu_selection(value: Any) -> bool:
-    if not isinstance(value, str):
-        return False
-    if value in {"auto", "-1"}:
-        return True
-    return bool(re.fullmatch(r"GPU-[A-Za-z0-9-]+(?:,GPU-[A-Za-z0-9-]+)*", value))
 
 def validate_local_llama_url(value: str, allowed_hosts: set[str] | None = None) -> str:
     """Require loopback inference unless an explicit trusted service hostname is supplied."""
@@ -48,9 +68,7 @@ def validate_local_llama_url(value: str, allowed_hosts: set[str] | None = None) 
 
 @dataclass
 class Settings:
-    ollama_url: str = "http://127.0.0.1:8081/v1"
     model: str = ""
-    ollama_gpu_selection: str = "auto"  # Legacy setting; no longer used.
     llama_cpp_gpu_uuid: str = ""
     llama_server_executable: str = "llama-server"
     llama_model_path: str = ""
@@ -123,7 +141,7 @@ class Settings:
     def load(cls, config_file: Path | None = None) -> "Settings":
         settings_path = config_file or CONFIG_FILE
         try:
-            raw = json.loads(settings_path.read_text(encoding="utf-8"), parse_int=_parse_json_integer)
+            raw = json.loads(_read_settings_text(settings_path), parse_int=_parse_json_integer)
             if not isinstance(raw, dict):
                 return cls()
             defaults = cls()
@@ -186,16 +204,9 @@ class Settings:
             }
             for field, (minimum, maximum) in numeric_ranges.items():
                 value = getattr(candidate, field)
-                if not minimum <= value <= maximum:
+                if (not minimum <= value <= maximum
+                        or (field == "top_p" and value <= minimum)):
                     setattr(candidate, field, getattr(defaults, field))
-            if not valid_gpu_selection(candidate.ollama_gpu_selection):
-                candidate.ollama_gpu_selection = defaults.ollama_gpu_selection
-            if candidate.ollama_url == "http://127.0.0.1:11434":
-                candidate.ollama_url = defaults.ollama_url
-            try:
-                candidate.ollama_url = validate_local_llama_url(candidate.ollama_url)
-            except ValueError:
-                candidate.ollama_url = defaults.ollama_url
             if not isinstance(candidate.llama_cpp_gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", candidate.llama_cpp_gpu_uuid):
                 candidate.llama_cpp_gpu_uuid = ""
             if not candidate.llama_server_executable.strip():
@@ -207,8 +218,10 @@ class Settings:
             return cls()
 
     def save(self, config_file: Path | None = None, app_dir: Path | None = None) -> None:
-        settings_dir = app_dir or (config_file.parent if config_file is not None else APP_DIR)
-        settings_path = config_file or (settings_dir / "settings.json")
+        settings_path = config_file or ((app_dir or APP_DIR) / "settings.json")
+        # Keep the temporary file beside the destination so replacement stays
+        # atomic and cannot fail with EXDEV across filesystem boundaries.
+        settings_dir = settings_path.parent
         settings_dir.mkdir(parents=True, exist_ok=True)
         temporary_path: Path | None = None
         try:
@@ -219,12 +232,18 @@ class Settings:
                 temporary_path = Path(temporary.name)
                 temporary.write(json.dumps(asdict(self), indent=2))
                 temporary.write("\n")
-            try:
-                temporary_path.chmod(0o600)
-            except OSError:
-                pass
+                os.fchmod(temporary.fileno(), 0o600)
+                temporary.flush()
+                os.fsync(temporary.fileno())
             os.replace(temporary_path, settings_path)
             temporary_path = None
+            directory_flags = (os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                               | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0))
+            directory_fd = os.open(settings_dir, directory_flags)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         finally:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)

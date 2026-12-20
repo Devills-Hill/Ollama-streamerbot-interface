@@ -5,7 +5,7 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: localcast-ai-web
-    restart: unless-stopped
+    restart: always
     healthcheck:
       test:
         - CMD
@@ -34,7 +34,7 @@ services:
       LLAMA_MODEL: ${LLAMA_MODEL:-}
       MODEL_DIR: /models
       WEB_AUTH_MODE: ${WEB_AUTH_MODE:-lan}
-      APP_VERSION: ${APP_VERSION:-unknown}
+      APP_VERSION: ${APP_VERSION:-1.2-dev}
       APP_BRANCH: ${APP_BRANCH:-unknown}
       APP_COMMIT: ${APP_COMMIT:-unknown}
       HOST_GPU_TELEMETRY_FILE: /host-runtime/gpu-telemetry/gpu-telemetry.json
@@ -60,7 +60,7 @@ services:
       context: .
       dockerfile: Dockerfile.gpu-monitor
     container_name: localcast-ai-gpu-monitor
-    restart: unless-stopped
+    restart: always
     init: true
     read_only: true
     tmpfs:
@@ -74,7 +74,7 @@ services:
     cpus: 0.25
     network_mode: none
     environment:
-      GPU_TELEMETRY_INTERVAL_SECONDS: "1"
+      GPU_TELEMETRY_INTERVAL_SECONDS: "2"
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: utility
     volumes:
@@ -92,7 +92,7 @@ services:
     profiles: ["inference"]
     image: ghcr.io/ggml-org/llama.cpp:server-cuda
     container_name: localcast-ai-llama
-    restart: unless-stopped
+    restart: always
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
       interval: 30s

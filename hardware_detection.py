@@ -5,12 +5,45 @@ import json
 import math
 import os
 import re
+import stat
 import tempfile
 from pathlib import Path
 from datetime import datetime, timezone
+import threading
 
 
 SCHEMA_VERSION = 1
+HOST_SYSTEM_TELEMETRY_GRACE_SECONDS = 5.0
+_HOST_SYSTEM_TELEMETRY_CACHE = {}
+_HOST_SYSTEM_TELEMETRY_CACHE_LOCK = threading.Lock()
+
+
+def _cached_host_system_telemetry(cache_key: str) -> dict:
+    """Return a five-second, explicitly stale fallback for host CPU/memory."""
+    now = datetime.now(timezone.utc)
+    result = {
+        "source": "host /proc", "cpu_utilization_pct": None,
+        "memory_utilization_pct": None, "memory_used_mb": None,
+        "memory_total_mb": None, "metrics": {},
+    }
+    for key, value_key in (("cpu", "cpu_utilization_pct"), ("memory", "memory_utilization_pct")):
+        with _HOST_SYSTEM_TELEMETRY_CACHE_LOCK:
+            sample = _HOST_SYSTEM_TELEMETRY_CACHE.get((cache_key, key))
+        metric = {"status": "unavailable", "age_seconds": None}
+        if sample:
+            try:
+                captured = datetime.fromisoformat(sample["captured_at"])
+                age = (now - captured.astimezone(timezone.utc)).total_seconds()
+            except (KeyError, TypeError, ValueError, OverflowError):
+                age = HOST_SYSTEM_TELEMETRY_GRACE_SECONDS + 1
+            if 0 <= age <= HOST_SYSTEM_TELEMETRY_GRACE_SECONDS:
+                metric = {"status": "stale", "captured_at": captured.isoformat(), "age_seconds": round(age, 1)}
+                result[value_key] = sample["value"]
+                if key == "memory":
+                    result["memory_used_mb"] = sample.get("used_mb")
+                    result["memory_total_mb"] = sample.get("total_mb")
+        result["metrics"][key] = metric
+    return result
 
 
 def _read_int(path: Path) -> int | None:
@@ -19,6 +52,26 @@ def _read_int(path: Path) -> int | None:
         return int(value) if value.isdigit() else None
     except (OSError, ValueError):
         return None
+
+
+
+MAX_HOST_GPU_JSON_BYTES = 1_048_576
+
+
+def _read_host_gpu_json(path: Path) -> object:
+    """Read a bounded JSON file without following links or blocking on special files."""
+    flags = (
+        os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    )
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError("Host GPU data is not a regular file.")
+        raw = stream.read(MAX_HOST_GPU_JSON_BYTES + 1)
+    if len(raw) > MAX_HOST_GPU_JSON_BYTES:
+        raise ValueError("Host GPU data exceeds the supported size limit.")
+    return json.loads(raw.decode("utf-8"))
 
 
 def detect_host_gpus(inventory_path: Path | None = None) -> list[dict]:
@@ -47,12 +100,11 @@ def detect_host_gpus(inventory_path: Path | None = None) -> list[dict]:
         return result
 
     try:
-        if not path.is_symlink():
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            result = normalise(payload.get("gpus", []) if isinstance(payload, dict) else [])
-            if result:
-                return result
-    except (OSError, ValueError, TypeError):
+        payload = _read_host_gpu_json(path)
+        result = normalise(payload.get("gpus", []) if isinstance(payload, dict) else [])
+        if result:
+            return result
+    except (OSError, ValueError, TypeError, UnicodeError):
         pass
 
     # The GPU monitor already publishes UUID, name and VRAM every few seconds.
@@ -60,10 +112,11 @@ def detect_host_gpus(inventory_path: Path | None = None) -> list[dict]:
     # separate manual inventory-refresh command.
     telemetry_path = Path(os.environ.get("HOST_GPU_TELEMETRY_FILE", "/host-runtime/gpu-telemetry.json"))
     try:
-        if telemetry_path.is_symlink():
-            return []
-        telemetry = json.loads(telemetry_path.read_text(encoding="utf-8"))
-        if not isinstance(telemetry, dict) or telemetry.get("schema_version") != SCHEMA_VERSION or telemetry.get("status") != "live":
+        telemetry = _read_host_gpu_json(telemetry_path)
+        if (not isinstance(telemetry, dict)
+                or type(telemetry.get("schema_version")) is not int
+                or telemetry.get("schema_version") != SCHEMA_VERSION
+                or telemetry.get("status") != "live"):
             return []
         captured = datetime.fromisoformat(str(telemetry.get("captured_at", "")).replace("Z", "+00:00"))
         if captured.tzinfo is None:
@@ -107,6 +160,7 @@ def read_host_gpu_telemetry(
     }
     unavailable = {
         "status": "unavailable", "captured_at": None, "age_seconds": None,
+        "system": _cached_host_system_telemetry(os.path.abspath(os.fspath(path))),
         "gpus": [
             {"uuid": uuid, "name": str(item.get("name", ""))[:120],
              "utilization_gpu_pct": None, "memory_used_mb": None,
@@ -116,23 +170,37 @@ def read_host_gpu_telemetry(
         ],
     }
     try:
-        if path.is_symlink():
-            return {**unavailable, "error": "Telemetry file is not a regular file."}
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        # Pin the telemetry inode before reading it. A pathname symlink check
+        # followed by Path.read_text() leaves a swap window in which a replaced
+        # path could redirect this privileged host-data read.
+        flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        descriptor = os.open(path, flags)
+        with os.fdopen(descriptor, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                return {**unavailable, "error": "Telemetry file is not a regular file."}
+            raw_payload = stream.read(1_048_577)
+        if len(raw_payload) > 1_048_576:
+            return {**unavailable, "error": "GPU telemetry file exceeds the supported size limit."}
+        payload = json.loads(raw_payload.decode("utf-8"))
     except FileNotFoundError:
         return {**unavailable, "error": "GPU telemetry monitor has not published data yet."}
     except (OSError, ValueError, TypeError):
         return {**unavailable, "error": "GPU telemetry data is unavailable or invalid."}
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+    if (not isinstance(payload, dict)
+            or type(payload.get("schema_version")) is not int
+            or payload.get("schema_version") != 1):
         return {**unavailable, "error": "GPU telemetry schema is unsupported."}
     captured_at = payload.get("captured_at")
     try:
         captured = datetime.fromisoformat(str(captured_at).replace("Z", "+00:00"))
         if captured.tzinfo is None:
             raise ValueError("timestamp must include timezone")
-        age = max(0.0, (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds())
+        age = (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds()
     except (TypeError, ValueError, OverflowError):
         return {**unavailable, "error": "GPU telemetry timestamp is invalid."}
+    if age < -5:
+        return {**unavailable, "error": "GPU telemetry timestamp is in the future."}
+    age = max(0.0, age)
 
     is_live = payload.get("status") == "live" and age <= stale_after_seconds
     samples = {}
@@ -184,12 +252,141 @@ def read_host_gpu_telemetry(
         "GPU telemetry is stale." if status == "stale"
         else "GPU telemetry monitor reported unavailable data."
     )
+    raw_system = payload.get("system")
+    raw_system = raw_system if isinstance(raw_system, dict) else {}
+    raw_metrics = raw_system.get("metrics")
+    raw_metrics = raw_metrics if isinstance(raw_metrics, dict) else {}
+    system = {"source": "host /proc", "metrics": {}}
+    telemetry_cache_key = os.path.abspath(os.fspath(path))
+    cached_memory_pair = None
+    for key, value_key in (("cpu", "cpu_utilization_pct"), ("memory", "memory_utilization_pct")):
+        raw_metric = raw_metrics.get(key)
+        raw_metric = raw_metric if isinstance(raw_metric, dict) else {}
+        raw_status = raw_metric.get("status")
+        metric_status = raw_status if isinstance(raw_status, str) and raw_status in {"live", "stale", "warming_up", "unavailable"} else "unavailable"
+        value = raw_system.get(value_key)
+        valid_value = (
+            not isinstance(value, bool) and isinstance(value, (int, float))
+            and math.isfinite(value) and 0 <= value <= 100
+        )
+        if metric_status in {"live", "stale"} and not valid_value:
+            metric_status = "unavailable"
+
+        metric = {"status": metric_status}
+        raw_captured = raw_metric.get("captured_at")
+        parsed_metric_time = None
+        if isinstance(raw_captured, str) and len(raw_captured) <= 64:
+            try:
+                parsed_metric_time = datetime.fromisoformat(raw_captured.replace("Z", "+00:00"))
+                if parsed_metric_time.tzinfo is None:
+                    parsed_metric_time = None
+            except ValueError:
+                parsed_metric_time = None
+
+        if metric_status == "live":
+            if parsed_metric_time is None:
+                metric_status = "unavailable"
+            else:
+                metric_age = (datetime.now(timezone.utc) - parsed_metric_time.astimezone(timezone.utc)).total_seconds()
+                if metric_age < -5:
+                    metric_status = "unavailable"
+                elif metric_age > stale_after_seconds:
+                    metric_status = "stale"
+                metric["age_seconds"] = round(max(0.0, metric_age), 1) if metric_status in {"live", "stale"} else None
+        else:
+            raw_age = raw_metric.get("age_seconds")
+            if (not isinstance(raw_age, bool) and isinstance(raw_age, (int, float))
+                    and math.isfinite(raw_age) and raw_age >= 0):
+                metric["age_seconds"] = round(min(float(raw_age), 604800.0), 1)
+            else:
+                metric["age_seconds"] = None
+
+        # Keep only genuinely fresh, validated samples. If the host collector
+        # briefly omits a metric, reuse its last sample for at most five seconds
+        # and explicitly label it stale with its real sample age.
+        now = datetime.now(timezone.utc)
+        sample_age = None
+        if parsed_metric_time is not None:
+            sample_age = (now - parsed_metric_time.astimezone(timezone.utc)).total_seconds()
+            if sample_age < -5:
+                metric_status = "unavailable"
+                sample_age = None
+            else:
+                sample_age = max(0.0, sample_age)
+
+        memory_pair_valid = (
+            not isinstance(raw_system.get("memory_used_mb"), bool)
+            and isinstance(raw_system.get("memory_used_mb"), (int, float))
+            and math.isfinite(raw_system.get("memory_used_mb"))
+            and 0 <= raw_system.get("memory_used_mb") <= 2147483647
+            and not isinstance(raw_system.get("memory_total_mb"), bool)
+            and isinstance(raw_system.get("memory_total_mb"), (int, float))
+            and math.isfinite(raw_system.get("memory_total_mb"))
+            and 0 < raw_system.get("memory_total_mb") <= 2147483647
+            and raw_system.get("memory_used_mb") <= raw_system.get("memory_total_mb")
+        ) if key == "memory" else True
+
+        if (metric_status == "live" and valid_value and sample_age is not None
+                and sample_age <= stale_after_seconds and memory_pair_valid):
+            cached_sample = {
+                "value": float(value),
+                "captured_at": parsed_metric_time.isoformat(),
+            }
+            if key == "memory":
+                cached_sample["used_mb"] = float(raw_system["memory_used_mb"])
+                cached_sample["total_mb"] = float(raw_system["memory_total_mb"])
+            with _HOST_SYSTEM_TELEMETRY_CACHE_LOCK:
+                _HOST_SYSTEM_TELEMETRY_CACHE[(telemetry_cache_key, key)] = cached_sample
+
+        if metric_status in {"unavailable", "warming_up"}:
+            with _HOST_SYSTEM_TELEMETRY_CACHE_LOCK:
+                cached_sample = _HOST_SYSTEM_TELEMETRY_CACHE.get((telemetry_cache_key, key))
+            if cached_sample:
+                try:
+                    cached_time = datetime.fromisoformat(cached_sample["captured_at"])
+                    cached_age = (now - cached_time.astimezone(timezone.utc)).total_seconds()
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    cached_age = HOST_SYSTEM_TELEMETRY_GRACE_SECONDS + 1
+                if 0 <= cached_age <= HOST_SYSTEM_TELEMETRY_GRACE_SECONDS:
+                    value = cached_sample["value"]
+                    valid_value = True
+                    metric_status = "stale"
+                    parsed_metric_time = cached_time
+                    sample_age = cached_age
+                    if key == "memory":
+                        cached_memory_pair = (cached_sample.get("used_mb"), cached_sample.get("total_mb"))
+
+        if parsed_metric_time is not None:
+            metric["captured_at"] = parsed_metric_time.isoformat()
+        if sample_age is None and metric_status == "stale":
+            sample_age = metric.get("age_seconds")
+        metric["age_seconds"] = round(sample_age, 1) if sample_age is not None and metric_status in {"live", "stale"} else None
+        metric["status"] = metric_status
+        system[value_key] = float(value) if valid_value and metric_status in {"live", "stale"} else None
+        system["metrics"][key] = metric
+
+    memory_status = system["metrics"]["memory"]["status"]
+    raw_used, raw_total = (
+        cached_memory_pair if cached_memory_pair is not None
+        else (raw_system.get("memory_used_mb"), raw_system.get("memory_total_mb"))
+    )
+    valid_memory_pair = (
+        memory_status in {"live", "stale"}
+        and not isinstance(raw_used, bool) and isinstance(raw_used, (int, float))
+        and math.isfinite(raw_used) and 0 <= raw_used <= 2147483647
+        and not isinstance(raw_total, bool) and isinstance(raw_total, (int, float))
+        and math.isfinite(raw_total) and 0 < raw_total <= 2147483647
+        and raw_used <= raw_total
+    )
+    system["memory_used_mb"] = float(raw_used) if valid_memory_pair else None
+    system["memory_total_mb"] = float(raw_total) if valid_memory_pair else None
+
     return {
         "status": status,
         "captured_at": captured.isoformat(),
         "age_seconds": round(age, 1),
         "gpus": metrics,
-        "system": payload.get("system", {}) if isinstance(payload.get("system"), dict) else {},
+        "system": system,
         "error": error,
     }
 
@@ -227,11 +424,15 @@ def detect_hardware() -> dict:
                          "reason":"CPU-only is the safe default until an operator explicitly selects one or more host GPUs."}}
 
 
-def recommend_for_selected_model(hardware: dict, model: dict) -> dict:
+def recommend_for_selected_model(
+    hardware: dict, model: dict, selected_gpu_uuids: list[str] | None = None
+) -> dict:
     """Return a conservative, explainable recommendation for one inspected GGUF.
 
     Layer offload is an estimate based on GGUF file size and a reserved VRAM
-    budget; it is not a guarantee of successful loading.
+    budget; it is not a guarantee of successful loading. When assignments are
+    supplied, estimate against only those GPUs. Multiple selected devices
+    contribute their individual post-reserve VRAM budgets.
     """
     recommendations = dict(hardware.get("recommendations", {}))
     context_limit = model.get("context_length")
@@ -246,22 +447,28 @@ def recommend_for_selected_model(hardware: dict, model: dict) -> dict:
     gpu = hardware.get("gpu", {}) if isinstance(hardware, dict) else {}
     file_size = model.get("size_bytes")
     block_count = model.get("block_count")
-    vram_mb = gpu.get("memory_mb") if isinstance(gpu, dict) else None
+    selected_ids = selected_gpu_uuids if isinstance(selected_gpu_uuids, list) else None
+    if selected_ids is None:
+        selected_devices = [gpu] if isinstance(gpu, dict) and gpu.get("available") is True else []
+    else:
+        selected_set = {uuid for uuid in selected_ids if isinstance(uuid, str)}
+        selected_devices = [item for item in hardware.get("gpus", []) if item.get("uuid") in selected_set]
+    selected_vram = [item.get("memory_mb") for item in selected_devices]
+    has_vram_inventory = bool(selected_devices) and all(isinstance(value, int) and not isinstance(value, bool) and value > 0 for value in selected_vram)
     if (
-        gpu.get("available") is True
-        and isinstance(vram_mb, int) and vram_mb > 0
+        has_vram_inventory
         and isinstance(file_size, int) and file_size > 0
         and isinstance(block_count, int) and block_count > 0
     ):
-        reserved_mb = max(1536, int(vram_mb * 0.20))
-        weight_budget_mb = max(0, vram_mb - reserved_mb)
+        reserved_mb = sum(max(1536, int(value * 0.20)) for value in selected_vram)
+        weight_budget_mb = sum(max(0, value - max(1536, int(value * 0.20))) for value in selected_vram)
         estimated_layers = int(block_count * weight_budget_mb / (file_size / (1024 * 1024)))
         recommendations["gpu_layers"] = min(99, block_count, max(0, estimated_layers))
         recommendations["backend_mode"] = "cuda" if recommendations["gpu_layers"] > 0 else "auto"
         fit_reason = (
             f"Selected GGUF: {model.get('name', model.get('filename', 'model'))}; "
             f"estimated GPU offload {recommendations['gpu_layers']}/{block_count} layers "
-            f"with {reserved_mb} MiB VRAM reserved. This is an estimate; first-load validation is still required."
+            f"across {len(selected_devices)} selected GPU(s), with {reserved_mb} MiB reserved in total. This is an estimate; first-load validation is still required."
         )
     else:
         recommendations["gpu_layers"] = 0
@@ -452,12 +659,21 @@ def hardware_snapshot(data_dir: Path, hardware: dict | None = None) -> dict:
     desired = read_hardware_settings(data_dir, hardware)
     applied = read_applied_hardware_settings(data_dir, hardware)
     warnings = []
-    gpu_memory = hardware.get("gpu", {}).get("memory_mb") or 0
+    selected_gpu_ids = set(desired.get("inference_gpu_uuids", []))
+    selected_gpu_memory = [
+        item.get("memory_mb") for item in hardware.get("gpus", [])
+        if item.get("uuid") in selected_gpu_ids
+        and isinstance(item.get("memory_mb"), int)
+        and not isinstance(item.get("memory_mb"), bool)
+        and item.get("memory_mb") > 0
+    ]
+    gpu_memory = sum(selected_gpu_memory) if len(selected_gpu_memory) == len(selected_gpu_ids) and selected_gpu_ids else 0
     ram_bytes = hardware.get("memory", {}).get("total_bytes") or 0
-    if desired["gpu_layers"] >= 80 and gpu_memory and gpu_memory < 8192:
-        warnings.append("High GPU offload with less than 8 GiB VRAM may leave insufficient memory for the selected model and context.")
-    if desired["context_size"] > 8192 and gpu_memory and gpu_memory <= 8192:
-        warnings.append("Context above 8192 tokens can significantly increase VRAM use on this GPU; reduce context or GPU offload if llama.cpp fails to load.")
+    if desired["backend_mode"] != "cpu" and gpu_memory:
+        if desired["gpu_layers"] >= 80 and gpu_memory < 8192:
+            warnings.append("High GPU offload with less than 8 GiB combined assigned VRAM may leave insufficient memory for the selected model and context.")
+        if desired["context_size"] > 8192 and gpu_memory <= 8192:
+            warnings.append("Context above 8192 tokens can significantly increase VRAM use across the assigned GPUs; reduce context or GPU offload if llama.cpp fails to load.")
     if desired["context_size"] > 16384 and ram_bytes and ram_bytes < 16 * 1024**3:
         warnings.append("Large context with less than 16 GiB visible memory may cause memory pressure.")
     if desired["parallel"] > 1:
@@ -468,7 +684,7 @@ def hardware_snapshot(data_dir: Path, hardware: dict | None = None) -> dict:
         "hardware": hardware,
         "desired": desired,
         "applied": applied,
-        "restart_required": applied != desired,
+        "restart_required": applied != desired if applied is not None else None,
         "warnings": warnings,
         "apply_command": "bash docker-apply-inference.sh",
         "scope": "llama.cpp inference container only; backend and persistent volumes are not restarted or modified by saving settings",

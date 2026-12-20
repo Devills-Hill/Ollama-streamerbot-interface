@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
+import stat
 import tempfile
 import threading
 from datetime import date, datetime, timedelta, timezone
@@ -32,14 +34,47 @@ def _empty_day() -> dict:
 
 
 def _read(path: Path) -> dict:
-    if path.is_symlink():
-        raise ValueError("Analytics file must not be a symbolic link.")
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        descriptor = os.open(path, flags)
     except FileNotFoundError:
         return {"schema_version": 1, "days": {}}
-    if not isinstance(value, dict) or value.get("schema_version") != 1 or not isinstance(value.get("days"), dict):
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError("Analytics file must be a regular file.")
+        if metadata.st_size > 1024 * 1024:
+            raise ValueError("Analytics data exceeds the 1 MiB read limit.")
+        chunks = []
+        remaining = 1024 * 1024 + 1
+        while remaining:
+            chunk = os.read(descriptor, min(65536, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        raw = b"".join(chunks)
+        if len(raw) > 1024 * 1024:
+            raise ValueError("Analytics data exceeds the 1 MiB read limit.")
+        value = json.loads(raw.decode("utf-8"))
+    finally:
+        os.close(descriptor)
+    if (not isinstance(value, dict) or type(value.get("schema_version")) is not int
+            or value.get("schema_version") != 1 or not isinstance(value.get("days"), dict)):
         raise ValueError("Analytics data is invalid or unsupported.")
+    # Recover individual daily rows without allowing corrupt counters to break
+    # recording or introduce negative/boolean values into aggregate reports.
+    fields = _empty_day()
+    normalized_days = {}
+    for day, row in value["days"].items():
+        if not isinstance(day, str) or not isinstance(row, dict):
+            continue
+        normalized = {}
+        for key, default in fields.items():
+            counter = row.get(key, default)
+            normalized[key] = counter if isinstance(counter, int) and not isinstance(counter, bool) and counter >= 0 else default
+        normalized_days[day] = normalized
+    value["days"] = normalized_days
     return value
 
 
@@ -47,12 +82,18 @@ def _write(path: Path, payload: dict) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".usage-analytics-", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, sort_keys=True, separators=(",", ":"))
+            os.fchmod(handle.fileno(), 0o600)
+            handle.write(json.dumps(payload, sort_keys=True, separators=(",", ":")))
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
         os.replace(temporary, path)
+        directory_flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_DIRECTORY", 0)
+        directory_fd = os.open(path.parent, directory_flags)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     except Exception:
         try:
             os.unlink(temporary)
@@ -102,19 +143,26 @@ def _resource_sample_changes(data_dir: Path) -> dict:
     except (AttributeError, OSError, TypeError, ValueError):
         pass
     try:
-        current_raw = Path("/sys/fs/cgroup/memory.current").read_text(encoding="ascii").strip()
-        current = int(current_raw)
-        if current >= 0:
-            changes["container_memory_current_bytes_max"] = current
-            limit_raw = Path("/sys/fs/cgroup/memory.max").read_text(encoding="ascii").strip()
-            if limit_raw != "max":
-                limit = int(limit_raw)
-                if limit > 0:
-                    percent_milli = int(round(current / limit * 100_000))
-                    changes["container_memory_percent_milli_total"] = percent_milli
-                    changes["container_memory_percent_reports"] = 1
-                    changes["container_memory_percent_milli_max"] = percent_milli
-    except (OSError, TypeError, ValueError):
+        current_raw = Path("/sys/fs/cgroup/memory.current").read_text(encoding="ascii")
+        if current_raw.endswith("\n"):
+            current_raw = current_raw[:-1]
+        if len(current_raw) <= 20 and re.fullmatch(r"[0-9]+", current_raw):
+            current = int(current_raw)
+            if current <= 18446744073709551615:
+                changes["container_memory_current_bytes_max"] = current
+                limit_raw = Path("/sys/fs/cgroup/memory.max").read_text(encoding="ascii")
+                if limit_raw.endswith("\n"):
+                    limit_raw = limit_raw[:-1]
+                if limit_raw == "max":
+                    pass
+                elif len(limit_raw) <= 20 and re.fullmatch(r"[0-9]+", limit_raw):
+                    limit = int(limit_raw)
+                    if 0 < limit <= 18446744073709551615:
+                        percent_milli = int(round(current / limit * 100_000))
+                        changes["container_memory_percent_milli_total"] = percent_milli
+                        changes["container_memory_percent_reports"] = 1
+                        changes["container_memory_percent_milli_max"] = percent_milli
+    except (OSError, TypeError, ValueError, OverflowError):
         pass
     if changes:
         changes["resource_samples"] = 1

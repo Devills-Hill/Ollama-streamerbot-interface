@@ -15,6 +15,11 @@ MAX_HISTORY = 10
 MAX_DRAFTS = 100
 _STORE_LOCK = threading.RLock()
 PROMPT_DRAFT_STORE_LOCK = _STORE_LOCK
+
+
+class PromptDraftConflict(Exception):
+    """A prompt draft changed since the editor loaded its version."""
+
 PROMPT_FIELDS = {
     "custom_instructions", "personality_state", "personality_preset",
     "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm",
@@ -128,9 +133,20 @@ def read_prompt_draft(data_dir: Path, draft_id: str) -> dict:
     return result
 
 
-def update_prompt_draft(data_dir: Path, draft_id: str, name: str, overrides: dict) -> dict:
+def _require_expected_version(current: dict, expected_version: object) -> None:
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        raise ValueError("A valid expected prompt-draft version is required. Reload the draft before changing it.")
+    if current["version"] != expected_version:
+        raise PromptDraftConflict(
+            f"This prompt draft is now version {current['version']}; your editor loaded version {expected_version}. "
+            "Reload it and review your changes before retrying."
+        )
+
+
+def update_prompt_draft(data_dir: Path, draft_id: str, name: str, overrides: dict, expected_version: int) -> dict:
     with _STORE_LOCK:
         current = read_prompt_draft(data_dir, draft_id)
+        _require_expected_version(current, expected_version)
         clean_name, clean_overrides = _clean(name, overrides)
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         history = (current["history"] + [
@@ -143,9 +159,10 @@ def update_prompt_draft(data_dir: Path, draft_id: str, name: str, overrides: dic
         _write(_directory(data_dir) / f"{current['id']}.json", updated)
         return updated
 
-def restore_prompt_draft_version(data_dir: Path, draft_id: str, version: int, confirmation: str) -> dict:
+def restore_prompt_draft_version(data_dir: Path, draft_id: str, version: int, confirmation: str, expected_version: int) -> dict:
     with _STORE_LOCK:
         current = read_prompt_draft(data_dir, draft_id)
+        _require_expected_version(current, expected_version)
         if confirmation != f"RESTORE PROMPT {current['id']} VERSION {version}":
             raise PermissionError("Type the exact RESTORE PROMPT <id> VERSION <version> confirmation.")
         if isinstance(version, bool) or not isinstance(version, int):
@@ -185,12 +202,13 @@ def list_prompt_drafts(data_dir: Path) -> list[dict]:
     return result
 
 
-def delete_prompt_draft(data_dir: Path, draft_id: str, confirmation: str) -> None:
+def delete_prompt_draft(data_dir: Path, draft_id: str, confirmation: str, expected_version: int) -> None:
     with _STORE_LOCK:
         directory = _directory(data_dir)
         identifier = _id(draft_id)
         if confirmation != f"DELETE PROMPT {identifier}":
             raise PermissionError("Type the exact DELETE PROMPT <id> confirmation.")
-        read_prompt_draft(data_dir, identifier)
+        current = read_prompt_draft(data_dir, identifier)
+        _require_expected_version(current, expected_version)
         (directory / f"{identifier}.json").unlink()
 

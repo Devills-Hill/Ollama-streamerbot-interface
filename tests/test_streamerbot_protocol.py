@@ -1,5 +1,6 @@
 """Tests for the UI-independent Streamer.bot protocol helpers."""
 
+import json
 import unittest
 
 from streamerbot_protocol import StreamerBotProtocol
@@ -60,6 +61,20 @@ class StreamerBotProtocolTests(unittest.TestCase):
         self.assertEqual(
             selected,
             {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
+        )
+
+    def test_obs_awareness_preset_does_not_match_unrelated_category_substrings(self):
+        selected = StreamerBotProtocol.build_event_preset(
+            "OBS Awareness",
+            {
+                "Jobs": ["JobStarted"],
+                "OBSStudio": ["SceneChanged"],
+                "OBS": ["RecordingStarted"],
+            },
+        )
+        self.assertEqual(
+            selected,
+            {"OBSStudio": ["SceneChanged"], "OBS": ["RecordingStarted"]},
         )
 
     def test_event_normalizer_preserves_payload_and_parses_timestamp(self):
@@ -128,6 +143,50 @@ class StreamerBotProtocolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             StreamerBotProtocol.validate_discovery_response("Unknown", {"status": "ok"})
 
+    def test_broadcaster_rejects_non_finite_numeric_account_values(self):
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=invalid), self.assertRaisesRegex(ValueError, "non-finite"):
+                StreamerBotProtocol.validate_discovery_response(
+                    "GetBroadcaster",
+                    {"status": "ok", "connected": ["Twitch"],
+                     "platforms": {"Twitch": {"viewerCount": invalid}}},
+                )
+
+    def test_broadcaster_accepts_finite_numeric_account_values(self):
+        response = StreamerBotProtocol.validate_discovery_response(
+            "GetBroadcaster",
+            {"status": "ok", "connected": ["Twitch"],
+             "platforms": {"Twitch": {"viewerCount": 12, "ratio": 1.5, "enabled": True}}},
+        )
+        self.assertEqual(response["platforms"]["Twitch"]["viewerCount"], 12)
+
+    def test_discovery_response_bounds_unvalidated_nested_fields(self):
+        oversized_account = {f"field{i}": i for i in range(257)}
+        with self.assertRaisesRegex(ValueError, "oversized object"):
+            StreamerBotProtocol.validate_discovery_response(
+                "GetBroadcaster",
+                {"status": "ok", "platforms": {"Twitch": oversized_account}},
+            )
+
+        deeply_nested = {"value": "ok"}
+        for _ in range(9):
+            deeply_nested = {"nested": deeply_nested}
+        with self.assertRaisesRegex(ValueError, "structure limits"):
+            StreamerBotProtocol.validate_discovery_response(
+                "GetInfo", {"status": "ok", "info": {}, "extension": deeply_nested},
+            )
+
+        with self.assertRaisesRegex(ValueError, "oversized text"):
+            StreamerBotProtocol.validate_discovery_response(
+                "GetActions", {"status": "ok", "actions": [], "extension": "x" * 4097},
+            )
+
+    def test_discovery_response_rejects_non_json_and_non_finite_extra_values(self):
+        for invalid in (object(), float("nan"), float("inf")):
+            with self.subTest(value=type(invalid).__name__), self.assertRaises(ValueError):
+                StreamerBotProtocol.validate_discovery_response(
+                    "GetInfo", {"status": "ok", "info": {}, "extension": invalid},
+                )
     def test_hello_packet_validation_and_authentication_modes(self):
         info, auth = StreamerBotProtocol.validate_hello_packet({
             "request": "Hello",
@@ -145,6 +204,39 @@ class StreamerBotProtocolTests(unittest.TestCase):
             StreamerBotProtocol.validate_hello_packet({
                 "request": "Hello", "info": {}, "authentication": {"salt": "only-salt"},
             })
+
+
+    def test_subscription_parser_bounds_payload_and_names(self):
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.parse_subscriptions(" " * (256 * 1024 + 1))
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.parse_subscriptions('{"Twitch": ["' + ("x" * 161) + '"]}')
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.parse_subscriptions(
+                '{"Twitch": [' + ','.join('"Event%d"' % i for i in range(1001)) + ']}'
+            )
+
+    def test_subscription_parser_rejects_excessive_total_categories(self):
+        payload = {f"Category{i}": [f"Event{i}"] for i in range(101)}
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.parse_subscriptions(json.dumps(payload))
+
+    def test_event_metadata_and_timestamp_strings_are_bounded(self):
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.normalize_event({
+                "event": {"source": "T" * 161, "type": "ChatMessage"}, "data": {},
+            })
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.normalize_event({
+                "event": "E" * 161, "data": {},
+            })
+
+    def test_get_events_rejects_excessive_aggregate_entries(self):
+        events = {f"Category{i}": [f"Event{j}" for j in range(5000)] for i in range(5)}
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.validate_discovery_response(
+                "GetEvents", {"status": "ok", "events": events},
+            )
 
 
 if __name__ == "__main__":

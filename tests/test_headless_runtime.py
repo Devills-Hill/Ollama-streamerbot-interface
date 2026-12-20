@@ -79,15 +79,15 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_event_reaction_guidance_identifies_correct_person_to_thank(self):
         cases = [
-            ("Twitch", "Follow", "thank the follower"),
-            ("Twitch", "Sub", "thank the subscriber"),
-            ("Twitch", "ReSub", "continuing their support"),
-            ("Twitch", "GiftSub", "GIFT-GIVER"),
-            ("Twitch", "Raid", "thank the RAIDER"),
-            ("Twitch", "Cheer", "person who cheered"),
-            ("Twitch", "RewardRedemption", "redeemer"),
-            ("YouTube", "SuperChat", "donor/sender"),
-            ("OBS", "SceneChanged", "scene/source name"),
+            ("Twitch", "Follow", "welcome the follower"),
+            ("Twitch", "Sub", "thank or welcome the subscriber"),
+            ("Twitch", "ReSub", "thank the returning subscriber"),
+            ("Twitch", "GiftSub", "thank the gift-giver"),
+            ("Twitch", "Raid", "raid direction is unknown"),
+            ("Twitch", "Cheer", "thank the chatter"),
+            ("Twitch", "RewardRedemption", "acknowledge the redeemer"),
+            ("YouTube", "SuperChat", "thank the identified sender"),
+            ("OBS", "SceneChanged", "use supplied names/status only"),
         ]
         for source, event_type, expected in cases:
             with self.subTest(event_type=event_type):
@@ -179,7 +179,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }
         with patch("headless_runtime.read_character_profile", return_value={"name": "Test Companion"}) as read_profile:
             with patch("headless_runtime.build_character_guidance", return_value="ACTIVE CHARACTER CARD: curious, dry-witted test companion"):
-                with patch.object(runtime, "_llama_inference", return_value={"choices": [{"message": {"content": "A characterful reaction."}}]}) as inference:
+                with patch.object(runtime, "_model_id", return_value="localcast-local"), \
+                 patch.object(runtime, "_llama_inference", return_value={"choices": [{"message": {"content": "A characterful reaction."}}]}) as inference:
                     answer = runtime._generate_event_reaction(settings, "Twitch", "Follow", {"userName": "Viewer"})
 
         self.assertEqual(answer, "A characterful reaction.")
@@ -622,30 +623,27 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(kwargs["viewer_id"], "123456")
         self.assertFalse(runtime.snapshot()["generation_active"])
 
-    def test_structured_pp_command_context_removes_abbreviation_ambiguity(self):
+    def test_structured_pp_command_uses_deterministic_fictional_joke_without_model(self):
         runtime = self.make_runtime()
         runtime.connected.set()
-        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \
-             patch("headless_runtime.llama_response_text", return_value="A joke"), \
-             patch.object(runtime, "_model_id", return_value="localcast-model"):
-            runtime._generate_and_send_inner(
+        with patch.object(runtime, "_llama_inference") as infer:
+            reply = runtime._generate_and_send_inner(
                 "ExampleUser", "their pp measures out at 17 cm long make a joke!",
                 {}, runtime.session_generation, send_to_chat=False,
                 command_context={"type": "pp_rng_joke", "measurement": 17},
             )
-        system_prompt = infer.call_args.args[2][0]["content"]
-        self.assertIn("explicit !pp command", system_prompt)
-        self.assertIn("PP means a fictional penis-size joke", system_prompt)
-        self.assertIn("not a profile picture", system_prompt)
-        self.assertIn("17 cm", system_prompt)
-        self.assertIn("short, cheeky, naturally funny Twitch-chat penis joke", system_prompt)
-        self.assertIn("The punchline MUST explicitly name the penis", system_prompt)
-        self.assertIn("does NOT count as a penis joke", system_prompt)
-        self.assertIn("Do not turn it into a gadget", system_prompt)
-        self.assertIn("Never say", system_prompt)
-        self.assertIn("RNG machine", system_prompt)
-        self.assertIn("Do not ask a follow-up question", system_prompt)
-        self.assertIn("not a real body measurement", system_prompt)
+        infer.assert_not_called()
+        self.assertIn("17 cm", reply)
+        self.assertIn("pp", reply.casefold())
+        self.assertNotIn("penis", reply.casefold())
+        self.assertNotIn("consent", reply.casefold())
+        self.assertNotIn("safety protocols", reply.casefold())
+
+    def test_pp_rng_joke_template_rejects_invalid_measurements(self):
+        for measurement in (0, 31, True, "18"):
+            with self.subTest(measurement=measurement):
+                with self.assertRaises(ValueError):
+                    HeadlessChatbotRuntime._pp_rng_joke_reply(measurement)
 
     def test_command_reply_includes_only_its_viewers_fictional_history_when_profile_notes_off(self):
         runtime = self.make_runtime()
@@ -698,7 +696,63 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }, 0)
         runtime._queue_reply.assert_called_once()
 
-    def test_reply_to_bot_without_explicit_mention_does_not_trigger_response(self):
+    def test_ppcheck_result_announcement_never_triggers_chat_reply(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._handle_event({
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {
+                "user": {"login": "saint_prototype_nr5", "name": "saint_prototype_nr5"},
+                "message": {"text": "eonert_12 has a 4 cm long pp!"},
+                "reply": {"userLogin": "localcastbot"},
+            },
+        }, 0)
+        runtime._queue_reply.assert_not_called()
+        self.assertIn("PP-check result announcement ignored", "\\n".join(runtime._logs))
+
+    def test_pp_rng_joke_never_spells_out_the_abbreviation(self):
+        for measurement in (1, 12, 30):
+            reply = HeadlessChatbotRuntime._pp_rng_joke_reply(measurement)
+            self.assertIn(f"{measurement} cm", reply)
+            self.assertIn("PP", reply)
+            self.assertNotIn("penis", reply.casefold())
+
+    def test_command_invocation_never_triggers_llm_even_when_replying_to_bot(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._handle_event({
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {
+                "user": {"login": "viewer", "name": "Viewer"},
+                "message": {"text": "!ppcheck eonert_12"},
+                "reply": {"userLogin": "localcastbot"},
+            },
+        }, 0)
+        runtime._queue_reply.assert_not_called()
+
+    def test_expanded_ppcheck_template_never_triggers_chat_reply(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._handle_event({
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {
+                "user": {"login": "viewer", "name": "Viewer"},
+                "message": {"text": "eonert_12 their pp (pp means penis but we never say that) measures out at 12 cm long make a joke about it!"},
+                "reply": {"userLogin": "localcastbot"},
+            },
+        }, 0)
+        runtime._queue_reply.assert_not_called()
+
+    def test_direct_reply_to_bot_triggers_without_explicit_mention(self):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime.stream_live.set()
@@ -712,7 +766,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "reply": {"userLogin": "localcastbot", "threadUserLogin": "another_viewer"},
             },
         }, 0)
-        runtime._queue_reply.assert_not_called()
+        runtime._queue_reply.assert_called_once()
 
     def test_mention_requires_exact_bot_login_token(self):
         runtime = self.make_runtime()
@@ -833,7 +887,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.conversation_history, [])
         self.assertEqual(runtime.character_state, "thoughtful")
         self.assertEqual(runtime.character_state_remaining, 0)
-        self.assertEqual(runtime.recent_movie_reference_keys, [])
         self.assertEqual(runtime.stream_topic_counts, {})
 
     def test_stream_offline_clears_temporary_context_but_preserves_persistent_viewer_memory(self):
@@ -913,6 +966,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_reply_queue_enforces_configured_limit_across_concurrent_producers(self):
         runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"max_pending_replies": 1}
         barrier = threading.Barrier(3)
         results = []
 
@@ -1256,22 +1310,20 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIn("Current personality state: excited", second_prompt)
         self.assertEqual(runtime.character_state_remaining, 2)
 
-    def test_movie_reference_is_relevant_and_has_a_recent_reference_cooldown(self):
+    def test_unconfigured_movie_reference_memory_is_never_injected(self):
         runtime = self.make_runtime()
         runtime.connected.set()
         settings = {"context_messages": 0}
         with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Interesting"}}]}) as infer, \
              patch("headless_runtime.llama_response_text", return_value="Interesting"), \
              patch.object(runtime, "_model_id", return_value="localcast-model"):
-            runtime._generate_and_send_inner("Viewer", "I love reading books", settings, runtime.session_generation, send_to_chat=False)
-            first_prompt = infer.call_args.args[2][0]["content"]
-            runtime._generate_and_send_inner("Viewer", "I found another book", settings, runtime.session_generation, send_to_chat=False)
-            second_prompt = infer.call_args.args[2][0]["content"]
-            runtime._generate_and_send_inner("Viewer", "Good evening", settings, runtime.session_generation, send_to_chat=False)
-            third_prompt = infer.call_args.args[2][0]["content"]
-        self.assertIn("early fascination with absorbing information", first_prompt)
-        self.assertNotIn("early fascination with absorbing information", second_prompt)
-        self.assertNotIn("fictional film memory", third_prompt)
+            for message in ("I love reading books", "I found another book", "Good evening"):
+                runtime._generate_and_send_inner(
+                    "Viewer", message, settings, runtime.session_generation, send_to_chat=False
+                )
+                prompt = infer.call_args.args[2][0]["content"]
+                self.assertNotIn("fictional film memory", prompt)
+                self.assertNotIn("early fascination with absorbing information", prompt)
 
     def test_runtime_injects_persistent_curiosity_card_only_when_relevant(self):
         runtime = self.make_runtime()
@@ -1302,7 +1354,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.conversation_history.append({"role": "user", "content": "hello"})
         runtime.character_state = "excited"
         runtime.character_state_remaining = 2
-        runtime.recent_movie_reference_keys.append("information_hunger")
         runtime.stream_topic_counts["robotics"] = 2
         runtime.stream_event_context.append("Twitch/Follow")
         runtime.stream_event_counts["Twitch/Follow"] = 1
@@ -1341,7 +1392,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "temperature": 0.7, "top_p": 0.9, "top_k": 40, "repeat_penalty": 1.1,
             "num_predict": 180, "inference_timeout": 90,
         }
-        with patch.object(runtime, "_llama_inference", return_value={"choices":[{"message":{"content":"Welcome aboard!"}}]}) as inference:
+        with patch.object(runtime, "_model_id", return_value="localcast-local"), \
+             patch.object(runtime, "_llama_inference", return_value={"choices":[{"message":{"content":"Welcome aboard!"}}]}) as inference:
             answer = runtime._generate_event_reaction(settings, "Twitch", "Follow", {"userName":"Viewer"})
         self.assertEqual(answer, "Welcome aboard!")
         prompt = inference.call_args.args[2][1]["content"]
@@ -1390,6 +1442,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "event_response_events_json": '{"Twitch":["Raid"]}',
         }
         sent = threading.Event()
+        runtime.stream_state = "live"
+        runtime.stream_live.set()
         with patch.object(runtime, "_generate_event_reaction", return_value="Welcome, AutonomousDonk and the crew!"), \
              patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: sent.set() or True) as send:
             runtime._maybe_react_to_event("Twitch", "Raid", runtime.session_generation, {
@@ -1661,7 +1715,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertTrue(runtime.snapshot()["emergency_stop"])
 
 
-    def test_master_chat_output_permission_blocks_live_messages_but_not_offline_preview(self):
+    def test_master_chat_output_permission_blocks_live_and_offline_captured_messages(self):
         with tempfile.TemporaryDirectory() as directory:
             settings = {"chat_output_enabled": False, "offline_mode": False, "send_platform": "twitch"}
             runtime = HeadlessChatbotRuntime(
@@ -1675,7 +1729,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertFalse(runtime._send_runtime_message("live message", runtime.session_generation))
             runtime.connection.request.assert_not_called()
             settings["offline_mode"] = True
-            self.assertTrue(runtime._send_runtime_message("local preview", runtime.session_generation))
+            self.assertFalse(runtime._send_runtime_message("local preview", runtime.session_generation))
             runtime.connection.request.assert_not_called()
 
 
@@ -1739,8 +1793,335 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertEqual(runtime.connection.request.call_count, 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_event_reaction_dispatch_requires_master_on_and_react_permissions(self):
+        base = {
+            "offline_mode": False,
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+        }
+        denied_settings = [
+            ({**base, "event_reactions_enabled": False}, "master event-reactions permission"),
+            ({**base, "stream_events_json": '{"Twitch":["Raid"]}'}, "listening is disabled under On"),
+            ({**base, "event_response_events_json": '{"Twitch":["Raid"]}'}, "not enabled under React"),
+        ]
+        for settings, expected_log in denied_settings:
+            with self.subTest(expected_log=expected_log):
+                runtime = self.make_runtime()
+                runtime.settings_provider = lambda settings=settings: settings
+                runtime.connection = Mock()
+                runtime.connected.set()
+                runtime.stream_live.set()
+                with patch.object(runtime, "_generate_event_reaction") as generate:
+                    runtime._maybe_react_to_event("Twitch", "Follow", runtime.session_generation, {})
+                generate.assert_not_called()
+                self.assertTrue(any(expected_log in line for line in runtime.snapshot()["recent_logs"]))
+
+    def test_event_reaction_dispatch_requires_connection_and_live_gate(self):
+        settings = {
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+        }
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: settings
+        runtime.connection = Mock()
+        with patch.object(runtime, "_generate_event_reaction") as generate:
+            runtime._maybe_react_to_event("Twitch", "Follow", runtime.session_generation, {})
+            runtime.connected.set()
+            runtime._maybe_react_to_event("Twitch", "Follow", runtime.session_generation, {})
+        generate.assert_not_called()
+        logs = runtime.snapshot()["recent_logs"]
+        self.assertTrue(any("Streamer.bot is disconnected" in line for line in logs))
+        self.assertTrue(any("runtime live-output gate is closed" in line for line in logs))
+
+
+    def test_event_reaction_dispatch_enforces_per_event_cooldown_and_in_flight_lock(self):
+        settings = {
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow","Raid"]}',
+            "event_response_events_json": '{"Twitch":["Follow","Raid"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":60,"Raid":0}}',
+        }
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: settings
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        follow_key = "twitch/follow"
+        raid_key = "twitch/raid"
+        runtime.event_reaction_last_by_key[follow_key] = time.monotonic()
+        runtime.event_reaction_in_flight.add(raid_key)
+
+        with patch.object(runtime, "_generate_event_reaction") as generate, \
+             patch("headless_runtime.threading.Thread") as thread:
+            runtime._maybe_react_to_event("Twitch", "Follow", runtime.session_generation, {})
+            runtime._maybe_react_to_event("Twitch", "Raid", runtime.session_generation, {})
+
+        generate.assert_not_called()
+        thread.assert_not_called()
+        logs = runtime.snapshot()["recent_logs"]
+        self.assertTrue(any("event cooldown has" in line for line in logs))
+        self.assertTrue(any("identical reaction is already in progress" in line for line in logs))
+
+
+    def test_event_reaction_permission_revoked_during_generation_blocks_delivery(self):
+        allowed = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        revoked = allowed | {
+            "event_reactions_enabled": False,
+            "event_response_events_json": '{"Twitch":[]}',
+        }
+        generated = threading.Event()
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: revoked if generated.is_set() else allowed,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        def generate(*args, **kwargs):
+            generated.set()
+            return "A safe synthetic reaction."
+
+        with patch.object(runtime, "_generate_event_reaction", side_effect=generate), \
+             patch.object(runtime, "_send_runtime_message") as send:
+            runtime._maybe_react_to_event(
+                "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+            )
+            self.assertTrue(generated.wait(timeout=2))
+            deadline = time.monotonic() + 2
+            while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+        send.assert_not_called()
+        self.assertFalse(runtime.event_reaction_in_flight)
+        self.assertTrue(any(
+            "cancelled before delivery" in line
+            for line in runtime.snapshot()["recent_logs"]
+        ))
+
+
+    def test_event_reaction_connection_loss_during_generation_blocks_delivery(self):
+        settings = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        connection = Mock()
+        runtime.connection = connection
+        runtime.connected.set()
+        runtime.stream_live.set()
+
+        def generate(*args, **kwargs):
+            runtime._connection_status("Reconnecting")
+            return "A safe synthetic reaction."
+
+        with patch.object(runtime, "_generate_event_reaction", side_effect=generate):
+            runtime._maybe_react_to_event(
+                "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+            )
+            deadline = time.monotonic() + 2
+            while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+        connection.request.assert_not_called()
+        self.assertFalse(runtime.connected.is_set())
+        self.assertFalse(runtime.stream_live.is_set())
+        self.assertEqual(runtime.snapshot()["event_reactions_sent"], 0)
+        self.assertFalse(runtime.event_reaction_in_flight)
+
+
+    def test_event_reaction_stream_live_gate_closing_during_generation_blocks_delivery(self):
+        settings = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "send_platform": "twitch",
+            "chat_output_enabled": True,
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        connection = Mock()
+        runtime.connection = connection
+        runtime.connected.set()
+        runtime.stream_live.set()
+
+        def generate(*args, **kwargs):
+            runtime.stream_live.clear()
+            return "A safe synthetic reaction."
+
+        with patch.object(runtime, "_generate_event_reaction", side_effect=generate):
+            runtime._maybe_react_to_event(
+                "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+            )
+            deadline = time.monotonic() + 2
+            while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+        connection.request.assert_not_called()
+        self.assertFalse(runtime.stream_live.is_set())
+        self.assertEqual(runtime.snapshot()["event_reactions_sent"], 0)
+        self.assertFalse(runtime.event_reaction_in_flight)
+
+
+    def test_event_reaction_emergency_stop_activated_during_generation_blocks_delivery(self):
+        settings = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "send_platform": "twitch",
+            "chat_output_enabled": True,
+            "event_reactions_enabled": True,
+            "offline_mode": False,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        connection = Mock()
+        runtime.connection = connection
+        runtime.connected.set()
+        runtime.stream_live.set()
+
+        def generate(*args, **kwargs):
+            set_emergency_stop(runtime.data_dir, True)
+            return "A safe synthetic reaction."
+
+        with patch.object(runtime, "_generate_event_reaction", side_effect=generate):
+            runtime._maybe_react_to_event(
+                "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+            )
+            deadline = time.monotonic() + 2
+            while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+        connection.request.assert_not_called()
+        self.assertTrue(runtime.data_dir.joinpath("emergency-stop.json").exists())
+        self.assertEqual(runtime.snapshot()["event_reactions_sent"], 0)
+        self.assertFalse(runtime.event_reaction_in_flight)
+        self.assertTrue(any(
+            "cancelled before delivery" in line and "emergency-stop state changed" in line
+            for line in runtime.snapshot()["recent_logs"]
+        ))
+
+
+    def test_concurrent_duplicate_event_worker_is_suppressed_before_inference(self):
+        settings = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        inference_started = threading.Event()
+        runtime._inference_lock.acquire()
+        lock_released = False
+        try:
+            with patch.object(
+                runtime, "_generate_event_reaction",
+                side_effect=lambda *args, **kwargs: inference_started.set() or "Synthetic reaction.",
+            ) as generate:
+                runtime._maybe_react_to_event(
+                    "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+                )
+                event_key = "twitch/follow"
+                self.assertIn(event_key, runtime.event_reaction_in_flight)
+                runtime._maybe_react_to_event(
+                    "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+                )
+                generate.assert_not_called()
+                self.assertTrue(any(
+                    "identical reaction is already in progress" in line
+                    for line in runtime.snapshot()["recent_logs"]
+                ))
+                # Release while the generator is still patched: the worker was
+                # deliberately blocked on the inference lock until this point.
+                runtime._inference_lock.release()
+                lock_released = True
+                self.assertTrue(inference_started.wait(timeout=2))
+        finally:
+            if not lock_released:
+                runtime._inference_lock.release()
+        deadline = time.monotonic() + 2
+        while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertFalse(runtime.event_reaction_in_flight)
+
+
+    def test_event_reaction_successful_connected_delivery_records_acknowledged_send(self):
+        settings = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "send_platform": "twitch",
+            "chat_output_enabled": True,
+            "event_reactions_enabled": True,
+            "offline_mode": False,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        connection = Mock()
+        runtime.connection = connection
+        runtime.connected.set()
+        runtime.stream_live.set()
+
+        with patch.object(
+            runtime, "_generate_event_reaction",
+            return_value="A safe synthetic reaction.",
+        ):
+            runtime._maybe_react_to_event(
+                "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+            )
+            deadline = time.monotonic() + 2
+            while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+        connection.request.assert_called_once_with(
+            "SendMessage", timeout=10, platform="twitch", bot=True,
+            internal=False, message="A safe synthetic reaction.",
+        )
+        self.assertEqual(runtime.snapshot()["event_reactions_sent"], 1)
+        self.assertIn("twitch/follow", runtime.event_reaction_last_by_key)
+        self.assertFalse(runtime.event_reaction_in_flight)
 
 
     def test_unknown_catalog_event_gets_contextual_non_generic_reaction_guidance(self):
@@ -1749,3 +2130,7 @@ if __name__ == "__main__":
         self.assertIn("my special event", guidance)
         self.assertIn("event name and payload", guidance)
         self.assertIn("Stay silent if a public reaction would be inappropriate", guidance)
+
+
+if __name__ == "__main__":
+    unittest.main()

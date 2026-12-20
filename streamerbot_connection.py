@@ -64,6 +64,31 @@ class StreamerBotConnection:
         self._lifecycle_lock = threading.Lock()
         self.discovered: dict[str, dict[str, Any]] = {}
 
+    MAX_INBOUND_MESSAGE_BYTES = 1024 * 1024
+
+    @classmethod
+    def _decode_packet(cls, raw: str | bytes) -> Any:
+        """Decode one bounded UTF-8 JSON WebSocket message, rejecting non-standard constants."""
+        if isinstance(raw, bytes):
+            if len(raw) > cls.MAX_INBOUND_MESSAGE_BYTES:
+                raise ValueError("Streamer.bot WebSocket message exceeds the 1 MiB limit.")
+            text = raw.decode("utf-8")
+        elif isinstance(raw, str):
+            try:
+                encoded_size = len(raw.encode("utf-8"))
+            except UnicodeEncodeError as exc:
+                raise ValueError("Streamer.bot WebSocket message is not valid UTF-8 text.") from exc
+            if encoded_size > cls.MAX_INBOUND_MESSAGE_BYTES:
+                raise ValueError("Streamer.bot WebSocket message exceeds the 1 MiB limit.")
+            text = raw
+        else:
+            raise TypeError("Streamer.bot WebSocket message must be text or bytes.")
+
+        def reject_constant(value: str) -> None:
+            raise ValueError(f"Streamer.bot WebSocket message contains invalid JSON number {value}.")
+
+        return json.loads(text, parse_constant=reject_constant)
+
     @staticmethod
     def _notify(callback: Callable[..., None], *args: Any) -> None:
         """Keep application callbacks from breaking the transport lifecycle."""
@@ -138,7 +163,7 @@ class StreamerBotConnection:
                 raw = current.recv()
             except websocket.WebSocketTimeoutException:
                 continue
-            packet = json.loads(raw)
+            packet = self._decode_packet(raw)
             if isinstance(packet, dict) and str(packet.get("id", "")) == request_id:
                 if packet.get("status") not in {"ok", "error"}:
                     raise RuntimeError("Streamer.bot returned an invalid handshake status")
@@ -284,7 +309,7 @@ class StreamerBotConnection:
                     self._socket = new_socket
                 if self.stop_event.is_set():
                     raise ConnectionError("Streamer.bot connection was stopped during connect.")
-                hello = json.loads(self._socket.recv())
+                hello = self._decode_packet(self._socket.recv())
                 info, auth = StreamerBotProtocol.validate_hello_packet(hello)
                 self._log(
                     "Connected to " + str(info.get("name", "Streamer.bot")) +
@@ -310,7 +335,7 @@ class StreamerBotConnection:
                         continue
                     if not raw:
                         raise ConnectionError("Streamer.bot closed the WebSocket")
-                    packet = json.loads(raw)
+                    packet = self._decode_packet(raw)
                     if isinstance(packet, dict):
                         self._dispatch_packet(packet)
             except Exception as exc:

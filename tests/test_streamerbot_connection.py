@@ -14,6 +14,23 @@ class StreamerBotConnectionTests(unittest.TestCase):
             **kwargs,
         )
 
+    def test_inbound_packet_decoder_bounds_utf8_messages(self):
+        valid = '{"status":"ok"}'
+        self.assertEqual(StreamerBotConnection._decode_packet(valid), {"status": "ok"})
+        self.assertEqual(StreamerBotConnection._decode_packet(valid.encode("utf-8")), {"status": "ok"})
+        oversized = " " * (StreamerBotConnection.MAX_INBOUND_MESSAGE_BYTES + 1)
+        with self.assertRaisesRegex(ValueError, "1 MiB"):
+            StreamerBotConnection._decode_packet(oversized)
+        with self.assertRaisesRegex(ValueError, "1 MiB"):
+            StreamerBotConnection._decode_packet(oversized.encode("utf-8"))
+
+    def test_inbound_packet_decoder_rejects_invalid_utf8_and_nonstandard_numbers(self):
+        with self.assertRaises(UnicodeDecodeError):
+            StreamerBotConnection._decode_packet(b"\xff")
+        for raw in ('{"value":NaN}', '{"value":Infinity}', '{"value":-Infinity}'):
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "invalid JSON number"):
+                StreamerBotConnection._decode_packet(raw)
+
     def test_requires_websocket_url_and_valid_configuration(self):
         with self.assertRaises(ValueError):
             StreamerBotConnection("http://127.0.0.1:8080/", {})
@@ -255,6 +272,91 @@ class StreamerBotConnectionTests(unittest.TestCase):
         with patch("streamerbot_connection.threading.Thread") as thread:
             connection.start()
         thread.assert_not_called()
+
+
+    def test_run_reconnects_and_repeats_subscription_handshake(self):
+        import json
+
+        import threading
+
+        connection = self.make_connection(reconnect_min=0.25, reconnect_max=0.5)
+        pending = {"event": threading.Event(), "response": None, "completed": False}
+        connection._pending_requests["pending-request"] = pending
+        received = []
+        statuses = []
+        connection.on_event = lambda event: (received.append(event), connection.stop_event.set())
+        connection.on_status = statuses.append
+
+        class FakeSocket:
+            def __init__(self, *, disconnect_after_subscribe=False):
+                self.sent = []
+                self.recv_count = 0
+                self.closed = False
+                self.disconnect_after_subscribe = disconnect_after_subscribe
+
+            def send(self, payload):
+                self.sent.append(json.loads(payload))
+
+            def recv(self):
+                self.recv_count += 1
+                if self.recv_count == 1:
+                    return json.dumps({
+                        "request": "Hello",
+                        "info": {"name": "Streamer.bot", "version": "1.0"},
+                        "authentication": {},
+                    })
+                if self.recv_count == 2:
+                    request = self.sent[-1]
+                    self.assert_subscription(request)
+                    return json.dumps({"id": request["id"], "status": "ok"})
+                if self.disconnect_after_subscribe:
+                    raise ConnectionError("simulated socket loss")
+                return json.dumps({
+                    "event": {"source": "Twitch", "type": "StreamOnline"},
+                    "data": {"title": "Live"},
+                })
+
+            @staticmethod
+            def assert_subscription(request):
+                if request.get("request") != "Subscribe":
+                    raise AssertionError("connection did not subscribe after Hello")
+
+            def settimeout(self, _timeout):
+                pass
+
+            def close(self):
+                self.closed = True
+
+        first = FakeSocket(disconnect_after_subscribe=True)
+        second = FakeSocket()
+        with patch("streamerbot_connection.websocket.create_connection",
+                   side_effect=[first, second]) as create_connection, \
+             patch.object(connection.stop_event, "wait", return_value=False):
+            connection._run()
+
+        self.assertEqual(create_connection.call_count, 2)
+        self.assertTrue(first.closed)
+        self.assertTrue(second.closed)
+        self.assertEqual(
+            [packet.get("request") for packet in first.sent],
+            ["Subscribe"],
+        )
+        self.assertEqual(
+            [packet.get("request") for packet in second.sent],
+            ["Subscribe"],
+        )
+        self.assertEqual(len(received), 1)
+        self.assertEqual(received[0]["type"], "StreamOnline")
+        self.assertEqual(statuses.count("Connected"), 2)
+        self.assertEqual(statuses[-1], "Disconnected")
+        self.assertTrue(pending["event"].is_set())
+        self.assertEqual(pending["response"], {
+            "status": "error", "error": "Streamer.bot disconnected",
+        })
+        self.assertTrue(pending["completed"])
+        self.assertFalse(connection.connected.is_set())
+        self.assertIsNone(connection._socket)
+
 
 
 if __name__ == "__main__":

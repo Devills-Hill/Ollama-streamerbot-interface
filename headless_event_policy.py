@@ -1,6 +1,7 @@
 """Pure event-route and reaction guidance policies for the Docker headless runtime."""
 
 import re
+from typing import Any
 
 
 def classify_event_route(
@@ -41,15 +42,16 @@ def event_category(event_type: str) -> str:
     return "other"
 
 
-def event_context_from_data(data: dict | None) -> str:
-    """Extract bounded descriptive facts; never pass raw event payloads to the model."""
+def event_context_from_data(data: dict | None, event_type: str = "") -> str:
+    """Extract bounded descriptive facts; explicitly separate moderation target and actor."""
     import re
 
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
         "username", "user", "displayname", "login", "name", "viewer", "raider",
-        "userlogin", "userdisplayname", "frombroadcaster", "frombroadcasterusername",
+        "userlogin", "userdisplayname", "frombroadcaster", "frombroadcasterusername", "frombroadcasterdisplayname",
+        "tobroadcaster", "tobroadcasterusername", "tobroadcasterdisplayname",
         "gifter", "giftername", "recipient", "recipientname", "receiver", "receivername",
         "amount", "bits", "months", "streakmonths", "cumulativemonths", "tier",
         "subplan", "subscriptiontier", "giftcount", "viewers", "raidviewercount",
@@ -60,6 +62,12 @@ def event_context_from_data(data: dict | None) -> str:
         "description", "donation", "currency", "total",
     }
     values: list[str] = []
+
+    def clean_value(value: object) -> str:
+        clean = " ".join(str(value).split())
+        clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
+        return clean[:100]
 
     def visit(item, depth: int = 0) -> None:
         if depth > 2 or len(values) >= 12:
@@ -76,11 +84,9 @@ def event_context_from_data(data: dict | None) -> str:
                                 visit(nested, depth + 1)
                     continue
                 if isinstance(value, (str, int, float)) and not isinstance(value, bool):
-                    clean = " ".join(str(value).split())
-                    clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
-                    clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
+                    clean = clean_value(value)
                     if clean:
-                        values.append(f"{str(key)[:32]}={clean[:100]}")
+                        values.append(f"{str(key)[:32]}={clean}")
                 elif isinstance(value, dict):
                     visit(value, depth + 1)
         elif isinstance(item, list):
@@ -88,8 +94,53 @@ def event_context_from_data(data: dict | None) -> str:
                 visit(value, depth + 1)
 
     visit(data)
-    return "; ".join(values)[:700] if values else "No additional event details were supplied."
+    details = "; ".join(values)[:700] if values else "No additional event details were supplied."
+    event_name = re.sub(r"[^a-z0-9]", "", str(event_type).casefold())
+    if any(token in event_name for token in ("ban", "timeout", "unban", "moderation")):
+        def find_value(keys: tuple[str, ...]) -> str:
+            # Search each alias across the complete bounded payload in priority
+            # order, so an earlier generic userName cannot beat targetUserName.
+            for alias in keys:
+                wanted = re.sub(r"[^a-z0-9]", "", alias.casefold())
+                found = ""
+                def search(item: object, depth: int = 0) -> None:
+                    nonlocal found
+                    if found or depth > 2:
+                        return
+                    if isinstance(item, dict):
+                        for key, value in item.items():
+                            normalized = re.sub(r"[^a-z0-9]", "", str(key).casefold())
+                            if normalized == wanted and isinstance(value, (str, int)) and not isinstance(value, bool):
+                                candidate = clean_value(value)
+                                if candidate:
+                                    found = candidate
+                                    return
+                            if isinstance(value, (dict, list)):
+                                search(value, depth + 1)
+                    elif isinstance(item, list):
+                        for value in item[:5]:
+                            search(value, depth + 1)
+                search(data)
+                if found:
+                    return found
+            return ""
 
+        target = find_value((
+            "bannedUserName", "bannedUsername", "targetUserName", "targetUsername",
+            "targetLogin", "targetDisplayName", "userName", "username", "userDisplayName",
+            "userLogin", "user",
+        ))
+        actor = find_value((
+            "moderatorName", "moderatorUsername", "moderatorLogin", "actorName",
+            "performedBy", "broadcasterName", "fromBroadcasterUsername",
+        ))
+        if target:
+            details += f"; MODERATION TARGET (person the action applies to)={target}"
+        if actor:
+            details += f"; MODERATOR/ACTOR (person who performed the action; NOT the target)={actor}"
+        if not target:
+            details += "; MODERATION TARGET=not identified in supplied fields; do not guess from the moderator/actor"
+    return details[:1000]
 
 def scene_name_from_event(data: dict) -> str:
     """Extract a bounded scene label from common OBS event payload shapes."""
@@ -200,8 +251,38 @@ def event_reaction_cooldown_seconds(
     return value if 0 <= value <= 86400 else 0
 
 
-def event_reaction_guidance(source: str, event_type: str) -> str:
-    """Return a contextual instruction for every event supplied by GetEvents."""
+def _raid_identity(data: Any, aliases: set[str]) -> str:
+    """Find a bounded broadcaster identity in a nested Streamer.bot event payload."""
+    if isinstance(data, dict):
+        for key, value in data.items():
+            normalized = re.sub(r"[^a-z0-9]", "", str(key).casefold())
+            if normalized in aliases:
+                if isinstance(value, dict):
+                    nested = _raid_identity(value, {"username", "displayname", "login", "name"})
+                    if nested:
+                        return nested
+                elif isinstance(value, (str, int)) and not isinstance(value, bool):
+                    identity = str(value).strip().lstrip("@")
+                    if identity:
+                        return identity[:100]
+        for value in data.values():
+            if isinstance(value, (dict, list)):
+                identity = _raid_identity(value, aliases)
+                if identity:
+                    return identity
+    elif isinstance(data, list):
+        for value in data[:10]:
+            identity = _raid_identity(value, aliases)
+            if identity:
+                return identity
+    return ""
+
+
+def event_reaction_guidance(
+    source: str, event_type: str, event_data: dict | None = None,
+    channel_login: str = "",
+) -> str:
+    """Return contextual instructions, resolving raid direction before describing it."""
     name = re.sub(r"[^a-z0-9]", "", str(event_type or "").casefold())
     readable = re.sub(r"([a-z0-9])([A-Z])", lambda match: match.group(1) + " " + match.group(2), str(event_type or "event"))
     readable = re.sub(r"[_-]+", " ", readable).strip().lower() or "event"
@@ -215,7 +296,33 @@ def event_reaction_guidance(source: str, event_type: str) -> str:
     if any(x in name for x in ("subscription", "subscribe", "newsub", "subscribed", "sub")):
         return "For this " + category + " subscription event, thank or welcome the subscriber by name; do not assume paid, gifted, or renewed status."
     if "raid" in name:
-        return "For this " + category + " raid event, welcome the incoming community and thank the identified raider; use only supplied viewer count."
+        sender = _raid_identity(event_data, {"frombroadcaster", "frombroadcasterusername", "frombroadcasterdisplayname"})
+        destination = _raid_identity(event_data, {"tobroadcaster", "tobroadcasterusername", "tobroadcasterdisplayname"})
+        owner = str(channel_login or "").strip().lstrip("@").casefold()
+        sender_login = sender.casefold()
+        destination_login = destination.casefold()
+        if name.startswith("raidstarted") or name.startswith("raidstart") or (
+            sender_login and destination_login and owner
+            and sender_login == owner and destination_login != owner
+        ):
+            return (
+                "This is an OUTGOING raid: this channel is sending its community to "
+                + (destination if destination else "another channel")
+                + ". Describe the channel as starting/sending a raid; do NOT welcome an incoming raid, "
+                "do NOT say this channel was raided, and do NOT thank the destination as a raider. "
+                "Use only supplied viewer count."
+            )
+        if sender_login and destination_login and owner and destination_login == owner and sender_login != owner:
+            return (
+                "This is an INCOMING raid from " + sender + " to this channel. Welcome the incoming "
+                "community and thank the raider; do NOT describe this channel as sending a raid. "
+                "Use only supplied viewer count."
+            )
+        return (
+            "Raid direction is UNKNOWN from the supplied event metadata. Do NOT assume this channel "
+            "was raided or that it sent a raid. Describe only the neutral raid activity supported by "
+            "the supplied details; do not invent a raider, destination, or direction."
+        )
     if any(x in name for x in ("cheer", "bits")):
         return "For this " + category + " cheer event, thank the chatter and acknowledge only the supplied Bits amount."
     if any(x in name for x in ("superchat", "supersticker", "donation", "donordrive", "kofi", "tip", "patreon", "fourthwall", "streamlabs", "tipeee", "treatstream")):

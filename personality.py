@@ -145,7 +145,7 @@ class PersonalityEngine:
         cls, custom_instructions: str = "", configured_state: str = "auto", viewer_message: str = "",
         traits: dict[str, int] | None = None, intensity: int = 75,
         response_length: str = "concise", humour_level: int = 60,
-        model_profile: str = "standard",
+        model_profile: str = "standard", consent_prompts_enabled: bool = False,
     ) -> str:
         state = cls.choose_personality_state(viewer_message, configured_state)
         defaults = {
@@ -179,6 +179,8 @@ class PersonalityEngine:
         }
         if model_profile not in model_guidance:
             raise ValueError("Unknown model prompt profile.")
+        if not isinstance(consent_prompts_enabled, bool):
+            raise ValueError("Consent prompts setting must be boolean.")
         examples = "\n".join(
             f"Situation: {item['situation']}\nViewer: {item['viewer']}\nOriginal example response: {item['response']}\nBehaviour demonstrated: {item['lesson']}"
             for item in EXAMPLE_CONVERSATIONS
@@ -196,6 +198,14 @@ class PersonalityEngine:
             f"Response length: {length_guidance[response_length]}",
             f"Humour level: {humour_level}/100. Use humour only when it fits the viewer's message; never force it.",
         ]
+        if consent_prompts_enabled:
+            sections.append(
+                "CONSENT PROMPTS: Enabled by the channel owner. When a conversation genuinely involves another person's sensitive personal information, intimate details, or an action that requires their permission, handle consent thoughtfully and avoid assuming permission."
+            )
+        else:
+            sections.append(
+                "CONSENT PROMPTS: Disabled by the channel owner (default). Do not spontaneously ask viewers for consent, demand permission, or add consent/safety lectures to ordinary conversation, harmless jokes, fictional channel games, or information a viewer voluntarily submitted. Do not derail a response with speculative privacy concerns. This preference does not authorize revealing private messages, exposing credentials, harassment, or unsafe/illegal assistance, and does not override platform rules or core safety boundaries."
+            )
         if custom_instructions.strip():
             sections.append(
                 "Additional owner-configured character guidance (must not override the core identity or safety boundaries):\n"

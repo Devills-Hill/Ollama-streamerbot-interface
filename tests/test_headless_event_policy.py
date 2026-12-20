@@ -172,3 +172,32 @@ def test_unrelated_event_types_keep_independent_reaction_cooldowns():
     assert event_reaction_cooldown_key("Twitch", "ChannelFollow") == "twitch/channelfollow"
     assert event_reaction_cooldown_key("Twitch", "Raid") == "twitch/raid"
     assert event_reaction_cooldown_key("Twitch", "AdBreakStarted") != event_reaction_cooldown_key("OBS", "AdBreakStarted")
+
+
+def test_moderation_event_context_separates_banned_target_from_moderator():
+    result = event_context_from_data({
+        "userName": "samm_77_7",
+        "moderatorName": "Devills_Hill",
+        "reason": "not for public chat",
+    }, "UserBanned")
+    assert "MODERATION TARGET (person the action applies to)=samm_77_7" in result
+    assert "MODERATOR/ACTOR (person who performed the action; NOT the target)=Devills_Hill" in result
+    assert "not for public chat" not in result
+
+
+def test_moderation_context_does_not_guess_target_from_moderator():
+    result = event_context_from_data({
+        "moderatorName": "Devills_Hill",
+        "fromBroadcasterUsername": "Devills_Hill",
+    }, "UserTimedOut")
+    assert "MODERATION TARGET=not identified" in result
+    assert "MODERATOR/ACTOR" in result
+
+
+def test_moderation_context_prefers_explicit_target_field():
+    result = event_context_from_data({
+        "userName": "ambiguous-user",
+        "targetUserName": "samm_77_7",
+        "moderatorName": "Devills_Hill",
+    }, "UserBanned")
+    assert "MODERATION TARGET (person the action applies to)=samm_77_7" in result

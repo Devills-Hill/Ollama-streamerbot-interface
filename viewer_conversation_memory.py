@@ -5,6 +5,11 @@ from pathlib import Path
 from typing import Any
 
 _LOCK = threading.RLock()
+
+
+class ViewerDigestConflict(Exception):
+    """The selected digest excerpt no longer matches the loaded editor target."""
+
 VIEWER_CONVERSATION_MEMORY_LOCK = _LOCK
 _MAX_BYTES = 512 * 1024
 _MAX_MESSAGES = 100
@@ -23,7 +28,33 @@ def _safe_timestamp(value: object) -> float:
         timestamp = float(value)
     except (OverflowError, ValueError):
         return 0.0
-    return timestamp if math.isfinite(timestamp) else 0.0
+    return timestamp if math.isfinite(timestamp) and 0 <= timestamp <= 8640000000000 else 0.0
+
+
+def _safe_prompt_label(value: object) -> str:
+    """Keep viewer-controlled display names on one plain-text prompt line."""
+    text = "".join(char for char in str(value or "") if char.isalnum() or char in {" ", "_", "-"})
+    return " ".join(text.split())[:100]
+
+
+def _safe_prompt_excerpt(value: str, limit: int) -> str:
+    """Flatten chat text and remove control/bidirectional overrides from prompt context."""
+    bidi_controls = {
+        "\u061c", "\u200e", "\u200f", "\u202a", "\u202b", "\u202c",
+        "\u202d", "\u202e", "\u2066", "\u2067", "\u2068", "\u2069", "\ufeff",
+    }
+    text = "".join(
+        char for char in value
+        if char not in bidi_controls and not (ord(char) < 32 or 0x7f <= ord(char) <= 0x9f)
+    )
+    return " ".join(text.split())[:limit]
+
+
+def _validate_retention_days(retention_days: object) -> None:
+    """Validate retention policy independently of whether a persistence file exists."""
+    if (not isinstance(retention_days, int) or isinstance(retention_days, bool)
+            or not 0 <= retention_days <= 3650):
+        raise ValueError("Viewer history retention days must be between 0 and 3650.")
 
 
 def _identity(user_id: str) -> str:
@@ -45,11 +76,14 @@ def _read(path: Path, retention_days: int = 0) -> list[dict[str, Any]]:
     if retention_days and time.time() - meta.st_mtime >= retention_days * 86400:
         path.unlink()
         return []
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    except OSError as exc:
+        raise ValueError("Viewer history must be a regular, non-symlink file.") from exc
     with os.fdopen(fd, "rb") as stream:
         meta = os.fstat(stream.fileno())
         if not stat.S_ISREG(meta.st_mode) or meta.st_size > _MAX_BYTES:
-            raise ValueError("Viewer history is invalid or too large.")
+            raise ValueError("Viewer history must be a regular file and must not be too large.")
         raw = stream.read(_MAX_BYTES + 1)
     if len(raw) > _MAX_BYTES:
         raise ValueError("Viewer history is too large.")
@@ -61,10 +95,13 @@ def _read(path: Path, retention_days: int = 0) -> list[dict[str, Any]]:
         raise ValueError("Viewer history identity or format is invalid.")
     result = []
     for item in data["messages"][-_MAX_MESSAGES:]:
-        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and isinstance(item.get("content"), str):
+        if (isinstance(item, dict) and isinstance(item.get("role"), str)
+                and item["role"] in {"user", "assistant"} and isinstance(item.get("content"), str)
+                and len(item["content"]) <= 1000
+                and ("pinned" not in item or isinstance(item["pinned"], bool))):
             result.append({
-                "role": item["role"], "display": str(item.get("display") or "")[:100],
-                "content": item["content"][:1000], "timestamp": _safe_timestamp(item.get("timestamp", 0)), "pinned": bool(item.get("pinned", False)),
+                "role": item["role"], "display": _safe_prompt_label(item.get("display")),
+                "content": _safe_prompt_excerpt(item["content"], 1000), "timestamp": _safe_timestamp(item.get("timestamp", 0)), "pinned": item.get("pinned", False),
             })
     return result
 
@@ -85,11 +122,14 @@ def _read_summary(path: Path, identity: str, retention_days: int = 0) -> list[di
     if retention_days and time.time() - meta.st_mtime >= retention_days * 86400:
         path.unlink()
         return []
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    except OSError as exc:
+        raise ValueError("Viewer summary must be a regular, non-symlink file.") from exc
     with os.fdopen(fd, "rb") as stream:
         meta = os.fstat(stream.fileno())
         if not stat.S_ISREG(meta.st_mode) or meta.st_size > 64 * 1024:
-            raise ValueError("Viewer summary is invalid or too large.")
+            raise ValueError("Viewer summary must be a regular file and must not be too large.")
         raw = stream.read(64 * 1024 + 1)
     if len(raw) > 64 * 1024:
         raise ValueError("Viewer summary is too large.")
@@ -101,12 +141,14 @@ def _read_summary(path: Path, identity: str, retention_days: int = 0) -> list[di
         raise ValueError("Viewer summary identity or format is invalid.")
     items = []
     for item in data["items"][-_MAX_SUMMARY_ITEMS:]:
-        if (isinstance(item, dict) and item.get("role") in {"user", "assistant"}
-                and isinstance(item.get("content"), str)):
+        if (isinstance(item, dict) and isinstance(item.get("role"), str)
+                and item["role"] in {"user", "assistant"} and isinstance(item.get("content"), str)
+                and len(item["content"]) <= _MAX_SUMMARY_ITEM_CHARS
+                and ("pinned" not in item or isinstance(item["pinned"], bool))):
             items.append({
-                "role": item["role"], "display": str(item.get("display") or "")[:100],
-                "content": item["content"][:_MAX_SUMMARY_ITEM_CHARS],
-                "timestamp": _safe_timestamp(item.get("timestamp", 0)), "pinned": bool(item.get("pinned", False)),
+                "role": item["role"], "display": _safe_prompt_label(item.get("display")),
+                "content": _safe_prompt_excerpt(item["content"], _MAX_SUMMARY_ITEM_CHARS),
+                "timestamp": _safe_timestamp(item.get("timestamp", 0)), "pinned": item.get("pinned", False),
             })
     return items
 
@@ -122,7 +164,6 @@ def _write_summary(path: Path, identity: str, items: list[dict[str, Any]]) -> No
                       stream, ensure_ascii=False, separators=(",", ":"))
             stream.write("\n")
         os.replace(temp, path)
-        path.chmod(0o600)
     finally:
         if fd >= 0:
             os.close(fd)
@@ -165,8 +206,8 @@ def _merge_summary(existing: list[dict[str, Any]], evicted: list[dict[str, Any]]
             score += 1
         candidates.append((score, float(item.get("timestamp", 0)), {
             "role": item.get("role", "user"),
-            "display": str(item.get("display") or "")[:100],
-            "content": content[:_MAX_SUMMARY_ITEM_CHARS],
+            "display": _safe_prompt_label(item.get("display")),
+            "content": _safe_prompt_excerpt(content, _MAX_SUMMARY_ITEM_CHARS),
             "timestamp": float(item.get("timestamp", 0)),
             "pinned": bool(item.get("pinned", False)),
         }))
@@ -180,8 +221,9 @@ def _merge_summary(existing: list[dict[str, Any]], evicted: list[dict[str, Any]]
 
 
 def append_viewer_message(directory: str | Path, user_id: str, role: str, display: str, content: str, retention_days: int = 0) -> None:
+    _validate_retention_days(retention_days)
     identity = _identity(user_id)
-    if role not in {"user", "assistant"}:
+    if not isinstance(role, str) or role not in {"user", "assistant"}:
         raise ValueError("Unsupported conversation role.")
     text = str(content or "").strip()
     if not text:
@@ -189,7 +231,7 @@ def append_viewer_message(directory: str | Path, user_id: str, role: str, displa
     folder = Path(directory)
     target = folder / (identity + ".json")
     summary_target = _summary_path(folder, identity)
-    entry = {"role": role, "display": str(display or "")[:100], "content": text[:1000], "timestamp": time.time()}
+    entry = {"role": role, "display": _safe_prompt_label(display), "content": _safe_prompt_excerpt(text, 1000), "timestamp": time.time()}
     with _LOCK:
         folder.mkdir(parents=True, exist_ok=True)
         folder_meta = folder.lstat()
@@ -217,7 +259,6 @@ def append_viewer_message(directory: str | Path, user_id: str, role: str, displa
                 json.dump({"user_id": identity, "messages": messages}, stream, ensure_ascii=False, separators=(",", ":"))
                 stream.write("\n")
             os.replace(temp, target)
-            target.chmod(0o600)
         finally:
             if fd >= 0:
                 os.close(fd)
@@ -265,12 +306,33 @@ def format_viewer_conversation_context(
             overlap = len(terms & content_terms)
             if overlap:
                 summary_ranked.append((overlap, index))
-        summary_indices = {index for _, index in sorted(summary_ranked, key=lambda pair: (-pair[0], -pair[1]))[:4]}
-        summary_indices.update(range(max(0, len(summary) - 2), len(summary)))
-        for index in sorted(summary_indices):
+        # Pinned excerpts are explicit owner selections: always consider them
+        # before relevance-ranked and recent fallback excerpts.
+        pinned_indices = {index for index, item in enumerate(summary) if item["pinned"]}
+        relevant_indices = {
+            index for _, index in sorted(summary_ranked, key=lambda pair: (-pair[0], -pair[1]))[:4]
+        }
+        recent_indices = set(range(max(0, len(summary) - 2), len(summary)))
+        candidate_indices = pinned_indices | relevant_indices | recent_indices
+        selected_summary = []
+        summary_chars = 0
+        for index in sorted(
+            candidate_indices,
+            key=lambda item_index: (
+                0 if item_index in pinned_indices else 1,
+                -next((score for score, ranked_index in summary_ranked if ranked_index == item_index), 0),
+                -item_index,
+            ),
+        ):
             item = summary[index]
             speaker = item["display"] or ("Viewer" if item["role"] == "user" else "Number 5")
-            summary_lines.append(f"{speaker}: {item['content']}")
+            line = f"{speaker}: {item['content']}"
+            added_chars = len(line) + (1 if selected_summary else 0)
+            if summary_chars + added_chars > _MAX_SUMMARY_CHARS:
+                continue
+            selected_summary.append((index, line))
+            summary_chars += added_chars
+        summary_lines = [line for _, line in sorted(selected_summary)]
     if not selected and not summary_lines:
         return ""
     sections = []
@@ -330,8 +392,8 @@ def list_viewer_digests(directory: str | Path, retention_days: int = 0) -> dict[
 
 
 def update_viewer_digest_item(
-    directory: str | Path, user_id: str, index: int, action: str, content: str = "",
-    retention_days: int = 0,
+    directory: str | Path, user_id: str, index: int, action: str, expected_item: dict,
+    content: str = "", retention_days: int = 0,
 ) -> list[dict[str, Any]]:
     """Owner-only caller may pin/unpin or remove one exact digest excerpt."""
     identity = _identity(user_id)
@@ -339,6 +401,15 @@ def update_viewer_digest_item(
         raise ValueError("Digest item index must be a non-negative integer.")
     if action not in {"pin", "unpin", "delete", "edit"}:
         raise ValueError("Unsupported digest item action.")
+    expected_keys = {"role", "display", "content", "timestamp", "pinned"}
+    if (not isinstance(expected_item, dict) or set(expected_item) != expected_keys
+            or expected_item.get("role") not in {"user", "assistant"}
+            or not isinstance(expected_item.get("display"), str)
+            or not isinstance(expected_item.get("content"), str)
+            or isinstance(expected_item.get("timestamp"), bool)
+            or not isinstance(expected_item.get("timestamp"), (int, float))
+            or not isinstance(expected_item.get("pinned"), bool)):
+        raise ValueError("Digest mutation requires the exact saved excerpt baseline.")
     if action == "edit":
         content = str(content or "").strip()
         if not content or len(content) > _MAX_SUMMARY_ITEM_CHARS or not _summary_text_is_safe(content):
@@ -349,6 +420,8 @@ def update_viewer_digest_item(
         items = _read_summary(path, identity, retention_days)
         if index >= len(items):
             raise ValueError("Digest item no longer exists; refresh the viewer digest.")
+        if items[index] != expected_item:
+            raise ViewerDigestConflict("This conversation excerpt changed after the digest was loaded. Refresh the viewer digest and review the current excerpt before trying again.")
         if action == "delete":
             items.pop(index)
         elif action == "edit":

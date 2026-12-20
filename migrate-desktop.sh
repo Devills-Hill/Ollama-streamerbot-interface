@@ -3,7 +3,11 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
-SETTINGS_FILE="${1:-$HOME/.config/ollama-streamerbot-interface/settings.json}"
+SETTINGS_FILE="${1:-$HOME/.config/localcast-ai/settings.json}"
+LEGACY_SETTINGS_FILE="$HOME/.config/ollama-streamerbot-interface/settings.json"
+if [[ ( $# -eq 0 || -z "${1:-}" ) && ! -f "$SETTINGS_FILE" && -f "$LEGACY_SETTINGS_FILE" ]]; then
+  SETTINGS_FILE="$LEGACY_SETTINGS_FILE"
+fi
 MODEL_SOURCE="${2:-}"
 
 if [[ ! -f "$ROOT_DIR/.env" ]]; then
@@ -52,13 +56,15 @@ if source.is_file():
         raise SystemExit("Legacy settings file is unreadable or invalid JSON.")
 
 allowed = {
-    "bot_login", "stream_url", "stream_events_json", "send_platform",
+    "bot_login", "stream_url", "stream_events_json", "event_response_events_json", "send_platform",
     "personality_state", "personality_preset", "personality_intensity",
     "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm",
     "trait_friendliness", "trait_eccentricity", "response_length", "humour_level",
     "temperature", "top_p", "top_k", "repeat_penalty", "num_ctx", "num_predict",
-    "context_messages", "stream_memory_enabled", "viewer_memory_enabled",
-    "proactive_enabled", "inference_timeout", "custom_instructions",
+    "context_messages", "max_pending_replies", "action_cooldown_seconds", "deduplicate_events", "event_dedup_window_seconds",
+    "stream_memory_enabled", "stream_memory_max_topics", "viewer_memory_enabled",
+    "proactive_quiet_period_seconds", "proactive_cooldown_seconds",
+    "proactive_max_per_hour", "inference_timeout", "model", "custom_instructions",
 }
 settings = {key: value for key, value in raw.items() if key in allowed}
 if not isinstance(settings.get("bot_login"), str) or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", settings["bot_login"]):
@@ -96,7 +102,12 @@ for key, low, high in (
     ("temperature", 0, 2), ("top_p", 0.000001, 1),
     ("top_k", 0, 1000), ("repeat_penalty", 0.5, 2),
     ("num_ctx", 256, 131072), ("num_predict", 1, 8192),
-    ("context_messages", 0, 200), ("inference_timeout", 5, 120),
+    ("context_messages", 0, 200), ("max_pending_replies", 1, 1000),
+    ("action_cooldown_seconds", 1, 3600),
+    ("event_dedup_window_seconds", 1, 3600), ("stream_memory_max_topics", 1, 50),
+    ("proactive_quiet_period_seconds", 60, 86400),
+    ("proactive_cooldown_seconds", 60, 86400), ("proactive_max_per_hour", 0, 12),
+    ("inference_timeout", 5, 120),
 ):
     value = settings.get(key)
     if value is not None and (
@@ -104,19 +115,53 @@ for key, low, high in (
         or not math.isfinite(value) or not low <= value <= high
     ):
         settings.pop(key, None)
-for key in ("stream_memory_enabled", "viewer_memory_enabled", "proactive_enabled"):
+for key in ("deduplicate_events", "stream_memory_enabled", "viewer_memory_enabled"):
     if key in settings and not isinstance(settings[key], bool):
         settings.pop(key, None)
 for key, limit in (("model", 200), ("custom_instructions", 4000)):
     if key in settings and (not isinstance(settings[key], str) or len(settings[key]) > limit):
         settings.pop(key, None)
+response_events = settings.get("event_response_events_json")
+if response_events is not None:
+    try:
+        parsed_response_events = json.loads(response_events) if isinstance(response_events, str) and len(response_events) <= 4000 else None
+        if (not isinstance(parsed_response_events, dict) or len(parsed_response_events) > 64
+                or any(not isinstance(source, str) or not source or len(source) > 64
+                       or not isinstance(events, list) or len(events) > 256
+                       or any(not isinstance(event, str) or not event or len(event) > 128 for event in events)
+                       or len(set(events)) != len(events)
+                       for source, events in parsed_response_events.items())):
+            raise ValueError()
+        settings["event_response_events_json"] = json.dumps(parsed_response_events, ensure_ascii=False, separators=(",", ":"))
+    except (ValueError, TypeError):
+        settings.pop("event_response_events_json", None)
 subscriptions = settings.get("stream_events_json")
 try:
-    parsed_subscriptions = json.loads(subscriptions) if isinstance(subscriptions, str) else None
-    twitch_events = {name.casefold() for category, names in parsed_subscriptions.items() if isinstance(category, str) and category.casefold() == "twitch" for name in names}
+    parsed_subscriptions = json.loads(subscriptions) if isinstance(subscriptions, str) and len(subscriptions) <= 4000 else None
+    if not isinstance(parsed_subscriptions, dict) or not parsed_subscriptions or len(parsed_subscriptions) > 64:
+        raise ValueError()
+    cleaned_subscriptions = {}
+    for category, names in parsed_subscriptions.items():
+        if not isinstance(category, str) or not category.strip() or len(category) > 64:
+            raise ValueError()
+        if (not isinstance(names, list) or len(names) > 256
+                or any(not isinstance(name, str) or not name.strip() or len(name) > 128 for name in names)):
+            raise ValueError()
+        category_name = category.strip()
+        canonical = next((existing for existing in cleaned_subscriptions if existing.casefold() == category_name.casefold()), category_name)
+        target = cleaned_subscriptions.setdefault(canonical, [])
+        seen = {name.casefold() for name in target}
+        for name in names:
+            normalized = name.strip()
+            if normalized.casefold() not in seen:
+                target.append(normalized)
+                seen.add(normalized.casefold())
+    cleaned_subscriptions = {category: names for category, names in cleaned_subscriptions.items() if names}
+    twitch_events = {name.casefold() for category, names in cleaned_subscriptions.items() if category.casefold() == "twitch" for name in names}
     if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
         raise ValueError()
-except (ValueError, TypeError, AttributeError):
+    settings["stream_events_json"] = json.dumps(cleaned_subscriptions, ensure_ascii=False, separators=(",", ":"))
+except (ValueError, TypeError):
     settings["stream_events_json"] = '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}'
 # Never import passwords, local llama URLs, action allowlists, execution switches,
 # desktop-only paths or GPU selections. Those must be configured separately.

@@ -1,4 +1,5 @@
 """Tests for privacy-preserving usage analytics."""
+import os
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -8,6 +9,23 @@ from usage_analytics import delete_analytics, read_analytics, record_action, rec
 
 
 class UsageAnalyticsTests(unittest.TestCase):
+    def test_analytics_rejects_boolean_schema_version(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "usage-analytics.json"
+            path.write_text(json.dumps({"schema_version": True, "days": {}}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid or unsupported"):
+                read_analytics(Path(directory))
+
+    def test_analytics_writer_sets_private_mode_before_atomic_publish(self):
+        from usage_analytics import _write
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "usage-analytics.json"
+            with patch("usage_analytics.os.fchmod", wraps=os.fchmod) as chmod:
+                _write(path, {"schema_version": 1, "days": {}})
+            chmod.assert_called_once()
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
     def test_records_aggregate_usage_without_content(self):
         with tempfile.TemporaryDirectory() as directory:
             record_inference(Path(directory), {"usage": {"prompt_tokens": 12, "completion_tokens": 7}}, 250)
@@ -46,6 +64,31 @@ class UsageAnalyticsTests(unittest.TestCase):
             self.assertEqual(result["suppressed_messages"], 3)
             self.assertEqual(result["suppressed_outputs"], 3)
 
+
+    def test_corrupt_daily_rows_are_sanitized_before_update_and_aggregation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "usage-analytics.json"
+            from datetime import date, timedelta
+            import json
+            today = date.today().isoformat()
+            yesterday = (date.today() - timedelta(days=1)).isoformat()
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "days": {
+                    today: None,
+                    yesterday: {
+                        "inference_requests": -4,
+                        "inference_successes": True,
+                        "chat_messages_received": "12",
+                    },
+                },
+            }), encoding="utf-8")
+            record_chat_received(root, 2)
+            totals = read_analytics(root, 7)["totals"]
+            self.assertEqual(totals["chat_messages_received"], 2)
+            self.assertEqual(totals["inference_requests"], 0)
+            self.assertEqual(totals["inference_successes"], 0)
 
     def test_existing_daily_rows_are_backfilled_with_new_outcome_counters(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -118,6 +161,50 @@ class UsageAnalyticsTests(unittest.TestCase):
             self.assertEqual(totals["container_memory_percent_average"], 50.0)
             self.assertEqual(totals["container_memory_percent_max"], 75.0)
             self.assertEqual(totals["container_memory_current_bytes_max"], 2000)
+
+    def test_resource_sampler_rejects_malformed_cgroup_counters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            malformed_limits = (" 8192", "8192 ", "+8192", "8192\n\n", "9" * 21, "18446744073709551616")
+            for malformed in malformed_limits:
+                with self.subTest(limit=repr(malformed)):
+                    def read_counter(path, encoding=None):
+                        return "4096\n" if path.name == "memory.current" else malformed
+                    with patch("pathlib.Path.read_text", side_effect=read_counter, autospec=True):
+                        from usage_analytics import _resource_sample_changes
+                        changes = _resource_sample_changes(root)
+                    self.assertEqual(changes.get("container_memory_current_bytes_max"), 4096)
+                    self.assertNotIn("container_memory_percent_reports", changes)
+            def malformed_current(path, encoding=None):
+                return " 4096" if path.name == "memory.current" else "8192"
+            with patch("pathlib.Path.read_text", side_effect=malformed_current, autospec=True):
+                from usage_analytics import _resource_sample_changes
+                changes = _resource_sample_changes(root)
+            self.assertNotIn("container_memory_current_bytes_max", changes)
+            self.assertNotIn("container_memory_percent_reports", changes)
+
+    def test_resource_sampler_records_load_when_cgroup_counters_are_unavailable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("usage_analytics.os.getloadavg", return_value=(1.25, 0.0, 0.0)), patch(
+                "pathlib.Path.read_text", side_effect=OSError("unavailable")
+            ):
+                from usage_analytics import _resource_sample_changes
+                changes = _resource_sample_changes(root)
+            self.assertEqual(changes["load_average_1m_milli_total"], 1250)
+            self.assertEqual(changes["load_average_1m_reports"], 1)
+            self.assertNotIn("container_memory_current_bytes_max", changes)
+
+    def test_resource_sampler_accepts_single_kernel_trailing_newline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def read_counter(path, encoding=None):
+                return "4096\n" if path.name == "memory.current" else "8192\n"
+            with patch("pathlib.Path.read_text", side_effect=read_counter, autospec=True):
+                from usage_analytics import _resource_sample_changes
+                changes = _resource_sample_changes(root)
+            self.assertEqual(changes["container_memory_current_bytes_max"], 4096)
+            self.assertEqual(changes["container_memory_percent_reports"], 1)
 
     def test_resource_utilisation_is_unavailable_when_container_limit_is_not_exposed(self):
         with tempfile.TemporaryDirectory() as directory:

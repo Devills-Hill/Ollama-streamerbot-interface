@@ -15,6 +15,38 @@ class ConfigurationTransferTests(unittest.TestCase):
         self.assertNotIn("stream_url", exported["settings"])
         self.assertNotIn("api_token", exported["settings"])
 
+    def test_export_redacts_camel_case_and_punctuation_secret_keys_recursively(self):
+        exported = export_configuration({
+            "temperature": 0.7,
+            "apiKey": "must-not-export",
+            "accessToken": "must-not-export",
+            "streamUrl": "must-not-export",
+            "safe_setting": {"private.key": "must-not-export", "quality": "clear"},
+        }, {}, {"voiceStyle": "must-not-export", "name": "Companion"})
+        serialized = __import__("json").dumps(exported)
+        for secret in ("must-not-export", "apiKey", "accessToken", "streamUrl", "private.key", "voiceStyle"):
+            self.assertNotIn(secret, serialized)
+        self.assertEqual(exported["settings"]["safe_setting"], {"quality": "clear"})
+        self.assertEqual(exported["character_profile"]["name"], "Companion")
+
+    def test_import_rejects_camel_case_and_punctuation_secret_keys(self):
+        hardware = {"tuning_mode": "manual", "backend_mode": "cpu", "cpu_threads": 4,
+                    "gpu_layers": 0, "context_size": 4096, "parallel": 1}
+        validator = lambda value: value
+        for secret_key in ("apiKey", "accessToken", "private.key", "streamUrl"):
+            package = {
+                "schema_version": 1,
+                "settings": {"temperature": 0.7, secret_key: "must-not-import"},
+                "hardware": hardware,
+                "character_profile": default_character_profile(),
+                "model_parameters": {},
+            }
+            with self.subTest(secret_key=secret_key), self.assertRaises(ValueError):
+                validate_configuration_import(
+                    package, validator, validator, validate_character_profile,
+                    validate_model_parameter_bundle,
+                )
+
     def test_import_rejects_secret_fields_and_unsupported_schema(self):
         hardware = {"tuning_mode": "manual", "backend_mode": "cpu", "cpu_threads": 4, "gpu_layers": 0, "context_size": 4096, "parallel": 1}
         validator = lambda value: value

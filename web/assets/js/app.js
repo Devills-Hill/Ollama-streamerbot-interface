@@ -1,79 +1,395 @@
 
-let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let lastCapabilityStatus="";
+let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let configurationOverviewRefreshRequest=0;let configurationOverviewRefreshInFlight=false;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let gpuTelemetryRefreshInFlight=false;let dashboardRefreshInFlight=false;let lastCapabilityStatus="";
 const $=id=>document.getElementById(id);
-async function api(path,options={}){
- const {timeoutMs=15000,...requestOptions}=options;const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
+const CONFIGURATION_MODE_KEY="localcast-config-mode";
+let configurationModeObserver=null;
+function syncConfigurationModeControls(root=document){
+ const advanced=document.documentElement.dataset.configurationMode==="advanced";
+ const controls=[];
+ if(root?.nodeType===1)controls.push(root);
+ root?.querySelectorAll?.("[data-config-mode-hidden], [data-config-advanced=\"true\"]").forEach(node=>controls.push(node));
+ for(const node of controls){
+  if(node.matches('[data-config-advanced="true"]')){
+   if(advanced){
+    if(Object.prototype.hasOwnProperty.call(node.dataset,"configModeHidden")){
+     node.hidden=node.dataset.configModeHidden!=="true";
+     delete node.dataset.configModeHidden;
+    }
+   }else{
+    if(!Object.prototype.hasOwnProperty.call(node.dataset,"configModeHidden"))node.dataset.configModeHidden=node.hidden?"false":"true";
+    node.hidden=true;
+   }
+  }else if(Object.prototype.hasOwnProperty.call(node.dataset,"configModeHidden")){
+   node.hidden=node.dataset.configModeHidden!=="true";
+   delete node.dataset.configModeHidden;
+  }
+ }
+}
+function observeConfigurationModeControls(){
+ if(configurationModeObserver||!document.documentElement)return;
+ configurationModeObserver=new MutationObserver(records=>{
+  for(const record of records){
+   if(record.type==="attributes"){
+    syncConfigurationModeControls(record.target);
+    continue;
+   }
+   for(const node of record.addedNodes){
+    if(node.nodeType===1||node.nodeType===11)syncConfigurationModeControls(node);
+   }
+  }
+ });
+ configurationModeObserver.observe(document.documentElement,{
+  childList:true,subtree:true,attributes:true,attributeFilter:["data-config-advanced"]
+ });
+}
+function currentWorkspacePanel(){
+ const aliases={personality:"companion",memory:"companion",streamerbot:"stream"};
+ const storedTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
+ const requestedTab=aliases[storedTab]||storedTab;
+ const allowed=["dashboard","companion","stream","models","safety","system"];
+ const activeTab=allowed.includes(requestedTab)?requestedTab:"dashboard";
+ const savedIds=[sessionStorage.getItem("nr5-active-workspace-panel-"+storedTab),sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab)];
+ for(const savedId of new Set(savedIds.filter(Boolean))){
+  const savedPanel=$(savedId);
+  if(savedPanel?.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===activeTab)return savedPanel;
+ }
+ return document.querySelector('[data-tab-section="'+activeTab+'"][data-workspace-panel]:not([hidden])');
+}
+function applyConfigurationMode(mode,{persist=true}={}){
+ const selected=mode==="advanced"?"advanced":"basic";
+ const activePanel=currentWorkspacePanel();
+ if(persist&&selected==="basic"&&activePanel&&typeof pendingConfigurationEditorEdits==="function"){
+  const pending=pendingConfigurationEditorEdits();
+  const advancedOnlyDrafts={
+   "personality-controls":["Personality and response defaults"],
+   "character-identity":["Character profile"],
+   "streamerbot-event-settings":["Stream safeguards and proactive behaviour"],
+   "system-hardware-and-inference-settings":["Hardware and inference allocation"],
+   "system-backup-centre":["Automatic backup schedule"],
+   "viewer-profile-editor":["Viewer deletion target (Advanced privacy operation)"],
+   "model-library-workspace":[],
+  };
+  const hidesEntireWorkspace=activePanel.dataset.configAdvanced==="true";
+  const hiddenDraftLabels=hidesEntireWorkspace?pending:pending.filter(item=>(advancedOnlyDrafts[activePanel.id]||[]).includes(item));
+  const relevantDrafts=hiddenDraftLabels.filter(item=>activePanel.id==="prompt-laboratory"||item!=="Prompt laboratory");
+  const hasAdvancedControls=hidesEntireWorkspace||Boolean(advancedOnlyDrafts[activePanel.id]);
+  const inProgress=hasAdvancedControls&&pending.some(item=>item.startsWith("An editor save, refresh, preview, import or system operation"));
+  if(inProgress){window.alert("Wait for the current save, refresh, preview, import or system operation in this Advanced workspace to finish before switching to Basic mode.");return false}
+  const signature=relevantDrafts.join("|");
+  if(relevantDrafts.length&&signature!==acknowledgedNavigationDraftSignature){
+   const scope=hidesEntireWorkspace?"hide this Advanced workspace":"hide Advanced-only controls in this workspace";
+   if(!window.confirm("You have unsaved changes in: "+relevantDrafts.join(", ")+". Switching to Basic mode will "+scope+"; drafts remain in memory but will not be saved. Continue?"))return false;
+   acknowledgedNavigationDraftSignature=signature;
+  }
+ }
+ if(persist){try{localStorage.setItem(CONFIGURATION_MODE_KEY,selected)}catch{}}
+ document.documentElement.dataset.configurationMode=selected;
+ const advanced=selected==="advanced";
+ const visibleActivePanel=activePanel;
+ const basicButton=$("configuration-mode-basic"),advancedButton=$("configuration-mode-advanced");
+ if(basicButton)basicButton.setAttribute("aria-pressed",String(!advanced));
+ if(advancedButton)advancedButton.setAttribute("aria-pressed",String(advanced));
+ syncConfigurationModeControls();
+ if(!advanced&&visibleActivePanel?.dataset.configAdvanced==="true")activateWorkspacePanel("system-configuration-overview");
+}
+function initialiseConfigurationMode(){
+ observeConfigurationModeControls();
+ let mode="advanced";
  try{
-  const response=await fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
-  let data={};try{data=await response.json()}catch{if(!response.ok)throw new Error("Server returned HTTP "+response.status+" without a readable error response.");throw new Error("Server returned an invalid response. Check the backend container logs.")}
-  if(!response.ok)throw new Error(data.error||("HTTP "+response.status+" "+response.statusText));
+  const savedMode=localStorage.getItem(CONFIGURATION_MODE_KEY);
+  if(savedMode==="basic"||savedMode==="advanced")mode=savedMode;
+ }catch{}
+ applyConfigurationMode(mode,{persist:false});
+ $("configuration-mode-basic")?.addEventListener("click",()=>applyConfigurationMode("basic"));
+ $("configuration-mode-advanced")?.addEventListener("click",()=>applyConfigurationMode("advanced"));
+ document.addEventListener("localcast:reveal-advanced-settings",()=>applyConfigurationMode("advanced"));
+}
+
+function settingApplyLabel(key){
+ const labels={
+  model_parameters:"Model-specific inference overrides",
+  character_profile:"Character profile",
+  character_continuity:"Character continuity",
+  viewer_memory:"Viewer memory",
+  network_allowlist:"Network allowlist",
+  inference_hardware:"Inference hardware",
+  obs_websocket_host:"OBS WebSocket host",
+  obs_websocket_port:"OBS WebSocket port",
+  bot_login:"Streamer.bot login",
+  stream_url:"Streamer.bot WebSocket URL",
+  send_platform:"Outgoing chat platform",
+  stream_events_json:"Streamer.bot event subscriptions",
+  usage_analytics_enabled:"Usage analytics",
+  offline_mode:"Offline Test Mode",
+  action_allowlist_json:"Guarded Actions allowlist",
+  action_cooldown_seconds:"Guarded Actions cooldown",
+  num_ctx:"Legacy context target",
+  num_predict:"Maximum response tokens",
+  context_messages:"Conversation context messages",
+  inference_timeout:"Inference timeout"
+ };
+ if(labels[key])return labels[key];
+ const acronyms={api:"API",cpu:"CPU",gpu:"GPU",gguf:"GGUF",http:"HTTP",https:"HTTPS",id:"ID",ip:"IP",obs:"OBS",ram:"RAM",url:"URL",vram:"VRAM",websocket:"WebSocket"};
+ return String(key).split("_").filter(Boolean).map((part,index)=>{
+  const normalized=part.toLowerCase();
+  return acronyms[normalized]||((index===0)?normalized.charAt(0).toUpperCase()+normalized.slice(1):normalized);
+ }).join(" ");
+}
+
+let mutationFeedbackSequence=0;
+async function api(path,options={}){
+ const {timeoutMs=15000,feedback=true,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const trackMutationFeedback=isMutation&&feedback!==false;const feedbackSequence=trackMutationFeedback?++mutationFeedbackSequence:0;const feedbackNode=trackMutationFeedback?$("setting-apply-feedback"):null;if(feedbackNode){feedbackNode.textContent="Submitting change… Waiting for the backend to confirm the result.";feedbackNode.hidden=false}const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);let requestSubmitted=false;
+ try{
+  const pendingRequest=fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
+  requestSubmitted=true;
+  const response=await pendingRequest;
+  let data={};try{data=await response.json()}catch{if(!response.ok){const error=new Error("Server returned HTTP "+response.status+" without a readable error response.");error.status=response.status;throw error}throw new Error("Server returned an invalid response. Check the backend container logs.")}
+  if(!response.ok){const error=new Error(data.error||("HTTP "+response.status+" "+response.statusText));error.status=response.status;error.responseData=data;throw error}
+  if(trackMutationFeedback&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
+   const applyInfoPresent=Object.prototype.hasOwnProperty.call(data,"apply_info");
+   const applyInfoValid=data.apply_info!==null&&typeof data.apply_info==="object"&&!Array.isArray(data.apply_info);
+   if(applyInfoPresent&&applyInfoValid){
+    const feedback=feedbackNode;
+    const rawApplyEntries=Object.entries(data.apply_info);
+    const invalidApplyKeys=rawApplyEntries.filter(([key,info])=>typeof key!=="string"||!key.trim()||key!==key.trim()||!info||typeof info!=="object"||Array.isArray(info)||typeof info.mode!=="string"||!info.mode.trim()||info.mode!==info.mode.trim()||typeof info.description!=="string"||!info.description.trim()||info.description!==info.description.trim()).map(([key])=>String(key));
+    const entries=rawApplyEntries.filter(([key,info])=>typeof key==="string"&&key.trim()&&key===key.trim()&&info&&typeof info==="object"&&!Array.isArray(info)&&typeof info.mode==="string"&&info.mode.trim()&&info.mode===info.mode.trim()&&typeof info.description==="string"&&info.description.trim()&&info.description===info.description.trim());
+    const serviceMapPresent=Object.prototype.hasOwnProperty.call(data,"restart_dependency_services");
+    const serviceMapValid=data.restart_dependency_services!==null&&typeof data.restart_dependency_services==="object"&&!Array.isArray(data.restart_dependency_services);
+    const rawServices=serviceMapValid?Object.entries(data.restart_dependency_services):[];
+    const invalidServiceEntries=rawServices.filter(([key,service])=>typeof key!=="string"||!key.trim()||key!==key.trim()||typeof service!=="string"||!service.trim()||service!==service.trim());
+    const invalidServiceMap=!serviceMapPresent||!serviceMapValid;
+    const serviceEntries=rawServices.filter(([key,service])=>typeof key==="string"&&key.trim()&&key===key.trim()&&typeof service==="string"&&service.trim()&&service===service.trim());
+    const restart=serviceEntries.map(([key,service])=>key+" → "+service);
+    const restartRequirementPresent=Object.prototype.hasOwnProperty.call(data,"restart_required");
+    const rawRestartRequired=data.restart_required;
+    const invalidRestartRequired=Array.isArray(rawRestartRequired)?rawRestartRequired.filter(key=>typeof key!=="string"||!key.trim()||key!==key.trim()):[];
+    const invalidRestartRequirementType=restartRequirementPresent&&!Array.isArray(rawRestartRequired);
+    const validRestartRequired=Array.isArray(rawRestartRequired)&&invalidRestartRequired.length===0?rawRestartRequired:null;
+    const duplicateRestartKeys=validRestartRequired&&new Set(validRestartRequired).size!==validRestartRequired.length;
+    const restartRequired=validRestartRequired?[...new Set(validRestartRequired)]:null;
+    const mappedKeys=new Set(serviceEntries.map(([key])=>key));
+    const missingServices=restartRequired?restartRequired.filter(key=>!mappedKeys.has(key)):[];
+    const unexpectedServices=restartRequired?serviceEntries.map(([key])=>key).filter(key=>!restartRequired.includes(key)):[];
+    const applyInfoKeys=new Set(entries.map(([key])=>key));
+    const missingRestartApplyInfo=restartRequired?restartRequired.filter(key=>!applyInfoKeys.has(key)):[];
+    const inconsistentRestartMetadata=invalidServiceMap||invalidServiceEntries.length>0||invalidRestartRequirementType||invalidRestartRequired.length>0||duplicateRestartKeys||missingServices.length>0||unexpectedServices.length>0||missingRestartApplyInfo.length>0;
+    const restartMessage=inconsistentRestartMetadata
+     ?" Restart metadata is incomplete or inconsistent. Required settings: "+((restartRequired&&restartRequired.join(", "))||"none")+". Known affected services: "+(restart.join("; ")||"none")+". Invalid service map: "+(invalidServiceMap?"yes":"no")+". Invalid restart requirement type: "+(invalidRestartRequirementType?"yes":"no")+". Missing service mappings: "+(missingServices.join(", ")||"none")+". Unexpected service mappings: "+(unexpectedServices.join(", ")||"none")+". Missing apply metadata: "+(missingRestartApplyInfo.join(", ")||"none")+". Check the owning editor's guidance before taking action."
+     :restartRequired===null
+      ?" The response did not include an explicit restart requirement list; check the owning editor's guidance before assuming no service action is needed."
+      :restartRequired.length
+       ?" Affected service restart/recreation required: "+restart.join("; ")+"."
+       :" No service restart or recreation is declared for these changes; follow the consumption timing above.";
+    const applySummary=entries.length?entries.map(([key,info])=>settingApplyLabel(key)+": "+info.description).join(" "):"Settings saved.";
+    const incompleteApplyMessage=rawApplyEntries.length===0?" Apply/consumption guidance is incomplete: the response contained an empty apply_info map. The save response was successful, but refresh the owning editor and review its apply guidance before assuming all changes are active.":invalidApplyKeys.length?" Apply/consumption guidance is incomplete for response entries: "+invalidApplyKeys.join(", ")+". The save response was successful, but refresh the owning editor and review its apply guidance before assuming all changes are active.":"";
+    feedback.textContent=applySummary+incompleteApplyMessage+restartMessage;
+    feedback.hidden=false;
+   }else if(applyInfoPresent&&!applyInfoValid){
+    feedbackNode.textContent="Request completed, but the server returned malformed apply/consumption guidance. Refresh the owning workspace and verify saved values and any required service action before assuming the change is active.";
+    feedbackNode.hidden=false;
+   }else{
+    feedbackNode.textContent="Request completed. Check the owning workspace for the operation result and any follow-up action.";
+    feedbackNode.hidden=false;
+   }
+  }
   return data;
  }catch(error){
-  if(error.name==="AbortError")throw new Error("The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend");
-  if(error instanceof TypeError)throw new Error("Cannot reach the dashboard backend. Check that the backend container is healthy and port 8000 is reachable.");
-  throw error;
+  let reportedError=error;
+  if(error.name==="AbortError")reportedError=new Error("The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend");
+  else if(error instanceof TypeError)reportedError=new Error("Cannot reach the dashboard backend. Check that the backend container is healthy and port 8000 is reachable.");
+  if(trackMutationFeedback&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
+   const feedback=feedbackNode;
+   if(feedback){
+    const status=Number.isInteger(error.status)?error.status:null;
+    const detail=reportedError.message||"The request failed.";
+    feedback.textContent=!requestSubmitted
+     ?"Not submitted — "+detail+" No change was submitted by this request."
+     :status===409
+      ?"Conflict — the server rejected the submitted change. "+detail+" Refresh the canonical state and review your draft before retrying."
+      :status!==null&&status>=400&&status<500
+       ?"Request rejected — the server did not accept the submitted change. "+detail
+       :"Request outcome unconfirmed — the server may have applied the change before the response failed. Refresh canonical state before retrying; do not assume the previously active runtime state changed. "+detail;
+    feedback.hidden=false;
+   }
+  }
+  reportedError.requestSubmitted=requestSubmitted;
+  throw reportedError;
  }finally{window.clearTimeout(timeout)}
 }
 
 window.LocalCastModelManager.configure({api,getElement:$,announceStatus});
 window.LocalCastEventSubscriptions.configure({getElement:$,announceStatus,announceStatusNode});
 
+let canonicalSettingGuidancePromise=null,canonicalSettingGuidanceLoaded=false;
+async function loadCanonicalSettingGuidance(){
+ if(canonicalSettingGuidanceLoaded||!hasDashboardSession())return false;
+ if(canonicalSettingGuidancePromise)return canonicalSettingGuidancePromise;
+ canonicalSettingGuidancePromise=(async()=>{
+  const result=await api("/api/v1/settings/inventory");
+  if(!result||!Array.isArray(result.settings))throw new Error("The settings guidance inventory is unavailable.");
+  const groups=new Map();
+  result.settings.forEach(item=>{
+   if(!item||typeof item.dedicated_tab!=="string"||!item.dedicated_tab||typeof item.dedicated_label!=="string")return;
+   if(!groups.has(item.dedicated_tab))groups.set(item.dedicated_tab,[]);
+   groups.get(item.dedicated_tab).push(item);
+  });
+  let rendered=0;
+  groups.forEach((items,tabId)=>{
+   const panel=$(tabId);
+   if(!panel||!panel.hasAttribute("data-workspace-panel")||panel.querySelector("[data-canonical-setting-guidance='true']"))return;
+   const details=document.createElement("details");
+   details.id="canonical-setting-guidance-"+tabId;
+   details.dataset.canonicalSettingGuidance="true";
+   details.className="canonical-setting-guidance";
+   const summary=document.createElement("summary");
+   summary.textContent="Setting guidance and suggested starting points ("+items.length+")";
+   details.appendChild(summary);
+   const intro=document.createElement("p");
+   intro.className="muted";
+   intro.textContent="Reference for the settings owned by this workspace. Suggestions are workload-dependent, do not change values, and are not applied automatically.";
+   details.appendChild(intro);
+   const grid=document.createElement("div");
+   grid.className="canonical-setting-guidance-grid";
+   items.forEach(item=>{
+    const card=document.createElement("article");
+    card.className="canonical-setting-guidance-item";
+    const heading=document.createElement("h4");
+    heading.textContent=item.dedicated_label||item.label||item.key;
+    card.appendChild(heading);
+    const addLine=(label,value)=>{
+     if(typeof value!=="string"||!value.trim())return;
+     const line=document.createElement("p");
+     const strong=document.createElement("strong");
+     strong.textContent=label+": ";
+     line.append(strong,document.createTextNode(value));
+     card.appendChild(line);
+    };
+    if(item.label&&item.label!==item.dedicated_label)addLine("Setting",item.label);
+    addLine("Purpose",item.description);
+    addLine("Impact",item.impact);
+    addLine("When to change",item.example);
+    addLine("Suggested starting point",item.recommendation);
+    const defaultValue=item.default===null||item.default===undefined?"Not defined":item.default===true?"Enabled":item.default===false?"Disabled":String(item.default)===""?"Empty":String(item.default);
+    addLine("Runtime default",defaultValue);
+    addLine("Apply timing",item.apply_description);
+    if(item.restart_required&&item.restart_service)addLine("Manual follow-up","A change may require recreating "+item.restart_service+". Saving does not restart it automatically.");
+    grid.appendChild(card);
+   });
+   details.appendChild(grid);
+   const introNode=panel.querySelector(":scope > p.muted");
+   if(introNode)introNode.insertAdjacentElement("afterend",details);
+   else panel.appendChild(details);
+   rendered+=items.length;
+  });
+  canonicalSettingGuidanceLoaded=true;
+  return rendered>0;
+ })().catch(error=>{
+  console.warn("Canonical setting guidance could not be loaded:",error.message);
+  return false;
+ }).finally(()=>{canonicalSettingGuidancePromise=null});
+ return canonicalSettingGuidancePromise;
+}
+function showWorkspacePanel(target){
+  if(!target||!target.hasAttribute("data-workspace-panel"))return;
+  const tab=target.dataset.tabSection;
+  document.querySelectorAll('[data-tab-section="'+tab+'"][data-workspace-panel]').forEach(panel=>{panel.hidden=panel!==target});
+  document.querySelectorAll("[data-workspace-panel-link]").forEach(button=>{
+   const selected=button.dataset.workspacePanelLink===target.id;
+   button.classList.toggle("active",selected);
+   button.setAttribute("aria-current",selected?"page":"false");
+  });
+  if(tab==="system"){
+   const intro=document.getElementById("system-page-intro");
+   const eyebrow=intro&&intro.querySelector(".system-eyebrow");
+   const heading=intro&&intro.querySelector("h2");
+   const description=intro&&intro.querySelector("p");
+   const link=document.querySelector('[data-workspace-panel-link="'+target.id+'"]');
+   const group=link&&link.closest(".system-nav-group");
+   const category=group&&group.querySelector("span");
+   const title=link?link.textContent.trim():(target.querySelector(":scope > h2")?.textContent.trim()||"System");
+   const detail=target.querySelector(":scope > p.muted");
+   if(eyebrow)eyebrow.textContent="SYSTEM / "+(category?category.textContent.trim():"WORKSPACE");
+   if(heading)heading.textContent=title;
+   if(description)description.textContent=detail?detail.textContent.trim():"Manage this LocalCast AI workspace.";
+  }
+  sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id);
+  void loadCanonicalSettingGuidance();
+}
+function focusWorkspaceHeading(target){
+  if(!target||target.hidden)return;
+  const heading=target.dataset.tabSection==="system"
+    ?document.querySelector("#system-page-intro h2")
+    :(target.querySelector(":scope > h2")||target.querySelector("h2"));
+  if(!heading)return;
+  if(!heading.hasAttribute("tabindex"))heading.setAttribute("tabindex","-1");
+  heading.focus({preventScroll:true});
+  target.scrollIntoView({block:"start",behavior:"auto"});
+}
 function activateWorkspacePanel(id){
- const target=document.getElementById(id);
- if(!target||!target.hasAttribute("data-workspace-panel"))return;
- const tab=target.dataset.tabSection;
- document.querySelectorAll('[data-tab-section="'+tab+'"][data-workspace-panel]').forEach(panel=>{panel.hidden=panel!==target});
- document.querySelectorAll("[data-workspace-panel-link]").forEach(button=>{
-  const selected=button.dataset.workspacePanelLink===target.id;
-  button.classList.toggle("active",selected);
-  button.setAttribute("aria-current",selected?"page":"false");
- });
- if(tab==="system"){
-  const intro=document.getElementById("system-page-intro");
-  const eyebrow=intro&&intro.querySelector(".system-eyebrow");
-  const heading=intro&&intro.querySelector("h2");
-  const description=intro&&intro.querySelector("p");
-  const link=document.querySelector('[data-workspace-panel-link="'+target.id+'"]');
-  const group=link&&link.closest(".system-nav-group");
-  const category=group&&group.querySelector("span");
-  const title=link?link.textContent.trim():(target.querySelector(":scope > h2")?.textContent.trim()||"System");
-  const detail=target.querySelector(":scope > p.muted");
-  if(eyebrow)eyebrow.textContent="SYSTEM / "+(category?category.textContent.trim():"WORKSPACE");
-  if(heading)heading.textContent=title;
-  if(description)description.textContent=detail?detail.textContent.trim():"Manage this LocalCast AI workspace.";
- }
- sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id);
+  const target=document.getElementById(id);
+  if(!target||!target.hasAttribute("data-workspace-panel"))return;
+  const activated=activateTab(target.dataset.tabSection,id);
+  if(activated!==false)focusWorkspaceHeading(target);
+  return activated;
 }
-function activateTab(name){
- const allowed=["dashboard","overview","personality","streamerbot","models","memory","system"];
- const active=allowed.includes(name)?name:"overview";
- document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});
- const dashboard=document.getElementById("dashboard");
- if(dashboard)dashboard.classList.toggle("system-nav-active",active==="system");
- document.querySelectorAll("[data-tab-button]").forEach(button=>{
-  const selected=button.dataset.tabButton===active;
-  button.classList.toggle("active",selected);
-  button.setAttribute("aria-selected",String(selected));
-  button.tabIndex=selected?0:-1;
- });
- const defaults={dashboard:"live-dashboard",overview:"setup-wizard",personality:"personality-controls",streamerbot:"streamerbot-event-settings",models:"model-download-url",memory:"viewer-profile-editor",system:"system-configuration-overview"};
- const saved=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
- const savedPanel=saved?document.getElementById(saved):null;
- const restored=savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?saved:defaults[active];
- activateWorkspacePanel(restored);
- sessionStorage.setItem("nr5-active-tab",active);
+let acknowledgedNavigationDraftSignature="";
+document.addEventListener("input",()=>{acknowledgedNavigationDraftSignature=""});
+document.addEventListener("change",()=>{acknowledgedNavigationDraftSignature=""});
+function activateTab(name,targetId){
+  const aliases={personality:"companion",memory:"companion",streamerbot:"stream"};
+  const requested=aliases[name]||name;
+  const allowed=["dashboard","companion","stream","models","safety","system"];
+  const active=allowed.includes(requested)?requested:"dashboard";
+  const currentTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
+  const currentPanel=currentWorkspacePanel();
+  const requestedPanel=targetId?document.getElementById(targetId):null;
+  const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",models:"model-library-workspace",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
+  const savedId=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
+  const savedPanel=savedId?document.getElementById(savedId):null;
+  const nextPanel=requestedPanel&&requestedPanel.hasAttribute("data-workspace-panel")&&requestedPanel.dataset.tabSection===active?requestedPanel:(savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?savedPanel:document.getElementById(defaults[active]));
+  if(currentPanel&&nextPanel&&currentPanel!==nextPanel&&typeof pendingConfigurationEditorEdits==="function"){
+    const pending=pendingConfigurationEditorEdits().filter(item=>currentPanel.id==="prompt-laboratory"||item!=="Prompt laboratory");
+    const inProgress=pending.filter(item=>item.startsWith("An editor save, refresh, preview, import or system operation"));
+    if(inProgress.length){window.alert("Wait for the current save, refresh, preview, import or system operation to finish before changing pages.");return false}
+    const signature=pending.join("|");
+    if(pending.length&&signature!==acknowledgedNavigationDraftSignature){
+      if(!window.confirm("You have unsaved changes in: "+pending.join(", ")+". Leaving this page will keep those drafts in memory, but they will not be saved. Continue?"))return false;
+      acknowledgedNavigationDraftSignature=signature;
+    }
+  }
+  document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});
+  const dashboard=document.getElementById("dashboard");
+  if(dashboard)dashboard.classList.toggle("system-nav-active",active==="system");
+  document.querySelectorAll("[data-workspace-subnav]").forEach(nav=>{nav.hidden=nav.dataset.workspaceSubnav!==active});
+  document.querySelectorAll("[data-tab-button]").forEach(button=>{
+   const selected=button.dataset.tabButton===active;
+   button.classList.toggle("active",selected);
+   button.setAttribute("aria-pressed",String(selected));
+  });
+  const restored=nextPanel?nextPanel.id:defaults[active];
+  showWorkspacePanel(document.getElementById(restored));
+  sessionStorage.setItem("nr5-active-tab",active);
+  return true;
 }
-document.querySelectorAll("[data-workspace-panel-link]").forEach(button=>{
- button.addEventListener("click",()=>{
-  const id=button.dataset.workspacePanelLink;
-  const panel=document.getElementById(id);
-  if(!panel)return;
-  activateTab(panel.dataset.tabSection);
-  activateWorkspacePanel(id);
-  window.scrollTo({top:0,behavior:"smooth"});
- });
-});
 window.LocalCastSettingsSearch.init({activateTab,activateWorkspacePanel});
+document.addEventListener("click",event=>{
+ const panelLink=event.target.closest("[data-workspace-panel-link]");
+ if(panelLink){
+  event.preventDefault();
+  activateWorkspacePanel(panelLink.dataset.workspacePanelLink);
+  return;
+ }
+ const tabButton=event.target.closest("[data-tab-button]");
+ if(tabButton){
+  event.preventDefault();
+  const activated=activateTab(tabButton.dataset.tabButton);
+  if(activated!==false){
+   const activeTab=tabButton.dataset.tabButton;
+   const panelId=sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab);
+   focusWorkspaceHeading(document.getElementById(panelId));
+  }
+ }
+});
 
 function status(id,connected){window.LocalCastUI.setStatus(id,connected?"Connected":"Unavailable",connected?"ok":"bad")}
 function announceStatus(id,message){const node=$(id);if(!node)return;if(["model-download-status","hardware-gpu-telemetry-status","dashboard-gpu-status","llama-status"].includes(id)){node.textContent=message;return}window.LocalCastUI.announce(node,message)}
@@ -91,63 +407,338 @@ async function refresh(){try{const data=await api("/api/v1/health");renderLlamaS
 function renderModelDownload(download){return window.LocalCastModelManager.renderDownload(download)}
 function renderEventCategoryVisibility(){return window.LocalCastEventSubscriptions.renderCategoryVisibility()}
 function renderEventSubscriptions(){return window.LocalCastEventSubscriptions.renderSubscriptions()}
-async function refreshNetworkAllowlist(){
- try{
-  const result=await api("/api/v1/security/network-allowlist");if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The network allowlist response has an invalid shape.");
-  $("network-allowlist").value=result.networks.join("\n");announceStatus("network-allowlist-status","Current client IP: "+result.client_ip+" · "+(result.networks.length?"Restricted by "+result.networks.length+" network(s).":"No app-level network restriction."));
- }catch(error){announceStatus("network-allowlist-status","Network allowlist unavailable: "+error.message+" The previous allowlist editor contents remain displayed.")}
+let networkAllowlistBaseline=null,networkAllowlistSaveBusy=false,networkAllowlistRefreshBusy=false,networkAllowlistConfirmingRefresh=false,networkAllowlistSaveError="";
+function readNetworkAllowlistEditor(){return $("network-allowlist").value.split("\n").map(item=>item.trim()).filter(Boolean)}
+function renderNetworkAllowlistState(message){
+ const dirty=networkAllowlistBaseline!==null&&JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networkAllowlistBaseline);
+ const busy=networkAllowlistSaveBusy||networkAllowlistRefreshBusy||networkAllowlistConfirmingRefresh;
+ $("network-allowlist").disabled=busy;
+ $("network-allowlist-save").disabled=busy||!dirty;
+ $("network-allowlist-refresh").disabled=busy;
+ $("network-allowlist-refresh").textContent=dirty?"Discard edits & refresh":"Refresh saved allowlist";
+ $("system-security-and-deployment")?.setAttribute("aria-busy",String(busy));
+ if(message)announceStatus("network-allowlist-status",message);
+ else if(networkAllowlistSaveError)announceStatus("network-allowlist-status",networkAllowlistSaveError);
+ else if(busy)announceStatus("network-allowlist-status",networkAllowlistSaveBusy?"Applying network allowlist…":"Loading saved network allowlist…");
+ else if(dirty)announceStatus("network-allowlist-status","Unsaved network allowlist edits. Refresh will ask before discarding them.");
+ return dirty;
 }
-$("network-allowlist-refresh").onclick=refreshNetworkAllowlist;
+$("network-allowlist").addEventListener("input",()=>{networkAllowlistSaveError="";renderNetworkAllowlistState()});
+async function readNetworkAllowlistSnapshot(){
+ const result=await api("/api/v1/security/network-allowlist");
+ if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The network allowlist response has an invalid shape.");
+ return {networks:result.networks.slice(),client_ip:result.client_ip};
+}
+async function refreshNetworkAllowlist({discard=false}={}){
+ if(networkAllowlistSaveBusy||networkAllowlistRefreshBusy||networkAllowlistConfirmingRefresh)return false;
+ const dirty=renderNetworkAllowlistState();
+ const requestedEditorSnapshot=$("network-allowlist").value;
+ const requestedBaselineSnapshot=networkAllowlistBaseline===null?null:networkAllowlistBaseline.slice();
+ const unverifiedDraft=networkAllowlistBaseline===null&&Boolean(requestedEditorSnapshot.trim());
+ if((dirty||unverifiedDraft)&&!discard){
+  networkAllowlistConfirmingRefresh=true;renderNetworkAllowlistState("Waiting for confirmation to discard network allowlist edits…");
+  let confirmed=false,confirmationError=null;
+  try{confirmed=await window.LocalCastUI.confirmAction("Discard unsaved or unverified network allowlist edits and reload the saved allowlist?")}
+  catch(error){confirmationError=error}
+  finally{networkAllowlistConfirmingRefresh=false;renderNetworkAllowlistState()}
+  if(confirmationError){renderNetworkAllowlistState("Network allowlist refresh confirmation failed: "+confirmationError.message+" Your current entries were preserved; retry refresh when ready.");return false}
+  if(!confirmed)return false;
+  const currentBaselineSnapshot=networkAllowlistBaseline===null?null:networkAllowlistBaseline.slice();
+  if($("network-allowlist").value!==requestedEditorSnapshot||JSON.stringify(currentBaselineSnapshot)!==JSON.stringify(requestedBaselineSnapshot)){
+   renderNetworkAllowlistState("Network allowlist refresh cancelled because the editor or saved baseline changed while discard confirmation was open. Your current entries were preserved.");
+   return false;
+  }
+ }
+ networkAllowlistRefreshBusy=true;renderNetworkAllowlistState();
+ try{
+  const snapshot=await readNetworkAllowlistSnapshot();
+  networkAllowlistBaseline=snapshot.networks.slice();
+  $("network-allowlist").value=snapshot.networks.join("\n");
+  networkAllowlistSaveError="";
+  renderNetworkAllowlistState("Current client IP: "+snapshot.client_ip+" · "+(snapshot.networks.length?"Restricted by "+snapshot.networks.length+" network(s).":"No app-level network restriction."));
+  return true;
+ }catch(error){announceStatus("network-allowlist-status","Network allowlist unavailable: "+error.message+" The previous allowlist editor contents were retained.");return false}
+ finally{networkAllowlistRefreshBusy=false;renderNetworkAllowlistState()}
+}
+$("network-allowlist-refresh").onclick=()=>refreshNetworkAllowlist();
 $("network-allowlist-save").onclick=async()=>{
- const networks=$("network-allowlist").value.split("\n").map(item=>item.trim()).filter(Boolean);
- const confirmation=window.prompt("Type APPLY NETWORK ALLOWLIST to apply these "+networks.length+" network entries. Your current client IP must be included.");
- if(confirmation!=="APPLY NETWORK ALLOWLIST")return;
- try{const result=await api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,confirmation})});announceStatus("network-allowlist-status","Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed.")}
- catch(error){announceStatus("network-allowlist-status","Network allowlist not saved: "+error.message)}
+ if(networkAllowlistSaveBusy||networkAllowlistRefreshBusy)return;
+ const networks=readNetworkAllowlistEditor();
+ if(networkAllowlistBaseline!==null&&JSON.stringify(networks)===JSON.stringify(networkAllowlistBaseline))return;
+ networkAllowlistSaveBusy=true;networkAllowlistSaveError="";renderNetworkAllowlistState();
+ let saveRequestSubmitted=false;
+ try{
+  const confirmation=window.prompt("Type APPLY NETWORK ALLOWLIST to apply these "+networks.length+" network entries. Your current client IP must be included.");
+  if(confirmation!=="APPLY NETWORK ALLOWLIST")return;
+  
+  const savePromise=api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,expected_networks:networkAllowlistBaseline===null?null:networkAllowlistBaseline.slice(),confirmation})});
+  saveRequestSubmitted=true;
+  const result=await savePromise;
+  if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The server response could not confirm the applied allowlist. Refresh before retrying.");
+  networkAllowlistBaseline=result.networks.slice();
+  const newerEdits=JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networks);
+  if(!newerEdits)$("network-allowlist").value=result.networks.join("\n");
+  networkAllowlistSaveError="";
+  renderNetworkAllowlistState("Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."+(newerEdits?" Newer editor changes remain unsaved.":""));
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){
+   try{
+    const snapshot=await readNetworkAllowlistSnapshot();
+    networkAllowlistBaseline=snapshot.networks.slice();
+    networkAllowlistSaveError="Save rejected because another administrator changed the saved network allowlist. Your editor contents were preserved. Review the refreshed saved list and current client IP ("+snapshot.client_ip+"), then deliberately reapply if still appropriate.";
+   }catch(readError){
+    networkAllowlistBaseline=null;
+    networkAllowlistSaveError="Save rejected because the saved network allowlist changed concurrently, but the latest list could not be loaded: "+readError.message+" Your editor contents were retained and saving is locked until Refresh saved allowlist succeeds.";
+   }
+  }else if(saveRequestSubmitted){
+   try{
+    const snapshot=await readNetworkAllowlistSnapshot();
+    networkAllowlistBaseline=snapshot.networks.slice();
+    const matchesSubmitted=JSON.stringify(snapshot.networks)===JSON.stringify(networks);
+    networkAllowlistSaveError=matchesSubmitted
+     ?"Save response was uncertain, but canonical read-back matches the submitted network list. Current editor contents were preserved; current client IP: "+snapshot.client_ip+"."
+     :"Save response was uncertain and canonical read-back differs from the submitted network list. Current editor contents were preserved; review the saved list before retrying. Current client IP: "+snapshot.client_ip+".";
+   }catch(readError){
+    networkAllowlistBaseline=null;
+    networkAllowlistSaveError="Network allowlist save outcome is unknown: "+error.message+" Canonical read-back also failed: "+readError.message+" Your editor contents were retained, and saving is locked until Refresh saved allowlist succeeds.";
+   }
+  }else networkAllowlistSaveError="Network allowlist save was not submitted: "+error.message+" Your editor contents were retained; correct the issue before retrying.";
+  announceStatus("network-allowlist-status",networkAllowlistSaveError);
+ }finally{networkAllowlistSaveBusy=false;renderNetworkAllowlistState()}
 };
+let dashboardTokenRotationBusy=false;
+function renderDashboardTokenRotationState(){
+ $("dashboard-token-rotate").disabled=dashboardTokenRotationBusy;
+ $("dashboard-token-copy").disabled=dashboardTokenRotationBusy||!$("dashboard-token-new").value;
+ $("system-security-and-deployment")?.setAttribute("aria-busy",String(dashboardTokenRotationBusy));
+}
 $("dashboard-token-rotate").onclick=async()=>{
+ if(dashboardTokenRotationBusy)return;
  const confirmation=window.prompt("Type ROTATE DASHBOARD TOKEN to invalidate the current dashboard token.");
  if(confirmation!=="ROTATE DASHBOARD TOKEN")return;
+ dashboardTokenRotationBusy=true;renderDashboardTokenRotationState();
+ announceStatus("dashboard-token-status","Rotating dashboard token… Keep this page open until the new token is displayed.");
+ let rotationRequestSubmitted=false;
  try{
-  const result=await api("/api/v1/security/token/rotate",{method:"POST",body:JSON.stringify({confirmation})});
-  accessToken=result.token;localStorage.setItem("nr5-token",accessToken);$("token").value=accessToken;$("dashboard-token-new").value=accessToken;
-  announceStatus("dashboard-token-status","Token rotated. The previous token is invalid. Copy and store the new token securely.");
- }catch(error){announceStatus("dashboard-token-status","Token rotation failed: "+error.message)}
+  
+  const rotationPromise=api("/api/v1/security/token/rotate",{method:"POST",body:JSON.stringify({confirmation})});
+  rotationRequestSubmitted=true;
+  const result=await rotationPromise;
+  if(!result||result.rotated!==true||typeof result.token!=="string"||result.token.length<32)throw new Error("The server response did not contain a valid replacement token.");
+  accessToken=result.token;
+  $("token").value=result.token;
+  $("dashboard-token-new").value=result.token;
+  let stored=false;
+  try{localStorage.setItem("nr5-token",result.token);stored=true}catch(error){}
+  announceStatus("dashboard-token-status",stored
+   ?"Token rotated. The previous token is invalid. The new token is displayed once; copy and store it securely. Other dashboard sessions using the old token must authenticate again."
+   :"Token rotated, but browser storage could not be updated. Copy the displayed new token now and update the dashboard token field/storage before reloading. The previous token is invalid.");
+ }catch(error){
+   rotationRequestSubmitted=rotationRequestSubmitted||error.requestSubmitted===true;
+  announceStatus("dashboard-token-status",rotationRequestSubmitted
+   ?"Token rotation outcome is unknown: "+error.message+" The server may already have invalidated the previous token. No replacement token was received, so do not assume the current token works. Recover access using the deployment's token configuration before retrying."
+   :"Token rotation was not submitted: "+error.message+" The existing token has not been changed by this dashboard request.");
+ }
+ finally{dashboardTokenRotationBusy=false;renderDashboardTokenRotationState()}
 };
 $("dashboard-token-copy").onclick=async()=>{
- try{await navigator.clipboard.writeText($("dashboard-token-new").value);announceStatus("dashboard-token-status","New token copied to clipboard.")}
- catch(error){announceStatus("dashboard-token-status","Clipboard unavailable; select and copy the token manually.")}
+ if(dashboardTokenRotationBusy)return;
+ const token=$("dashboard-token-new").value;
+ if(!token){announceStatus("dashboard-token-status","Rotate the token first; no new token is available to copy.");return}
+ try{await navigator.clipboard.writeText(token);announceStatus("dashboard-token-status","New token copied to clipboard. Store it securely.")}
+ catch(error){announceStatus("dashboard-token-status","Clipboard unavailable; select and copy the displayed token manually.")}
 };
+let migrationStatusKnown=false,migrationStatusRefreshBusy=false,migrationApplyBusy=false,pendingMigrationCount=0;
+function renderMigrationApplyState(){
+ const button=$("migration-apply"),help=$("migration-apply-help");
+ const canApply=migrationStatusKnown&&pendingMigrationCount>0&&!migrationApplyBusy;
+ if(button)button.disabled=!canApply;
+ if(help)help.textContent=migrationApplyBusy
+  ?"A migration request is in progress; wait for its confirmed result and refreshed status."
+  :!migrationStatusKnown
+   ?"Pending migrations are unknown. Refresh update status before applying anything."
+   :pendingMigrationCount===0
+    ?"No pending data migrations are reported. No migration action is needed."
+    :pendingMigrationCount+" pending data migration(s) are available. Create or verify a recent backup before applying them.";
+}
 async function refreshUpdateStatus(){
+ if(migrationStatusRefreshBusy){announceStatus("update-status","An update-status refresh is already in progress.");return false}
+ migrationStatusRefreshBusy=true;
+ migrationStatusKnown=false;
+ renderMigrationApplyState();
  try{
   const result=await api("/api/v1/update/status");
-  if(!result||["version","branch","commit","release_check","release_source_note","update_method","automatic_deployment","deployment_boundary","recovery_method","release_notes"].some(key=>typeof result[key]!=="string")||!(typeof result.configuration_schema==="string"||typeof result.configuration_schema==="number")||!result.migrations||!Array.isArray(result.migrations.pending)||result.migrations.pending.some(item=>!item||typeof item.title!=="string")||(result.last_backup!==null&&result.last_backup!==undefined&&(!result.last_backup||typeof result.last_backup.filename!=="string"||!Number.isFinite(result.last_backup.file_count))))throw new Error("The update-status response has an invalid shape.");
-  const report="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+(result.last_backup?result.last_backup.filename+" · "+result.last_backup.file_count+" files":"none")+
-   "\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nInstalled release notes:\n"+result.release_notes+
-   "\nPending migrations: "+(result.migrations.pending.map(item=>item.title).join(", ")||"none")+" (target schema "+result.migrations.target_version+").";
-  $("update-details").textContent=report;
-  announceStatus("update-status","Installed build information loaded.");
- }catch(error){announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.")}
+  if(!result||typeof result!=="object")throw new Error("The update-status response has an invalid shape.");
+  const requiredUpdateStrings=["version","branch","commit","release_check","release_source_note","update_method","deployment_boundary","recovery_method","release_notes"];
+  if(requiredUpdateStrings.some(key=>typeof result[key]!=="string"))throw new Error("The update-status response is missing required text fields.");
+  if(typeof result.automatic_deployment!=="boolean"||!(typeof result.configuration_schema==="string"||typeof result.configuration_schema==="number"))throw new Error("The update-status response has invalid deployment or schema metadata.");
+  if(!result.migrations||!Array.isArray(result.migrations.pending)||!Number.isSafeInteger(result.migrations.target_version)||result.migrations.pending.some(item=>!item||typeof item.title!=="string"||!item.title.trim()||typeof item.description!=="string"||!item.description.trim()||!Number.isSafeInteger(item.version)||item.version<1||item.version>result.migrations.target_version)||new Set(result.migrations.pending.map(item=>item.version)).size!==result.migrations.pending.length||result.migrations.pending.some((item,index,items)=>index>0&&item.version<=items[index-1].version))throw new Error("The update-status response has invalid migration data.");
+  const backup=result.last_backup;
+  if(backup!==null&&backup!==undefined&&(!backup||typeof backup.filename!=="string"||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(backup.filename)||typeof backup.created_at!=="string"||!Number.isFinite(Date.parse(backup.created_at))||!/(?:Z|\+00:00)$/.test(backup.created_at)||!Number.isSafeInteger(backup.file_count)||backup.file_count<0||!Number.isSafeInteger(backup.size_bytes)||backup.size_bytes<0||backup.scope!=="application-data-only"||backup.includes_models!==false))throw new Error("The update-status response has an invalid backup record.");
+  pendingMigrationCount=result.migrations.pending.length;migrationStatusKnown=true;renderMigrationApplyState();
+  const backupSummary=backup?backup.filename+" · "+backup.file_count+" files":"No verified application-data backup is recorded.";
+  const migrationSummary=result.migrations.pending.length?result.migrations.pending.map(item=>"v"+item.version+" · "+item.title+" — "+item.description).join("\n"):"No pending data migrations are reported.";
+  const releaseNotesSummary=result.release_notes.trim()?result.release_notes:"No release notes are bundled with the installed build.";
+  const maintenanceGuidance=[];
+  if(!backup)maintenanceGuidance.push("No verified application-data backup is recorded. Create a pre-update backup before applying migrations or other recovery-sensitive changes; model files are stored separately.");
+  if(!result.migrations.pending.length)maintenanceGuidance.push("No pending data migrations are reported for this installation. No migration action is needed.");
+  if(!result.release_notes.trim())maintenanceGuidance.push("No release notes are bundled with the installed build. This does not indicate an update failure; review the project changelog when release details are needed.");
+  const report="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+backupSummary+"\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nPending migrations: "+migrationSummary+" (target schema "+result.migrations.target_version+")."+(maintenanceGuidance.length?"\n\nMaintenance guidance:\n"+maintenanceGuidance.map(item=>"• "+item).join("\n"):"");
+  const versionLabel=$("sidebar-app-version");if(versionLabel)versionLabel.textContent="Version "+result.version; $("update-details").textContent=report;
+  const migrationEmpty=$("maintenance-migration-empty-state");
+  if(migrationEmpty){
+   migrationEmpty.hidden=result.migrations.pending.length>0;
+   migrationEmpty.replaceChildren();
+   if(!result.migrations.pending.length){
+    const heading=document.createElement("h3");heading.textContent="No pending data migrations";
+    const explanation=document.createElement("p");explanation.className="muted";explanation.textContent="The installed application-data schema is current according to this status check. No migration action is required. Refresh update status after installing a different build.";
+    migrationEmpty.append(heading,explanation);
+   }
+  }
+  const releaseNotesContent=$("maintenance-release-notes-content");
+  const releaseNotesText=$("maintenance-release-notes-text");
+  if(releaseNotesContent&&releaseNotesText){
+   const hasReleaseNotes=Boolean(result.release_notes.trim());
+   releaseNotesContent.hidden=!hasReleaseNotes;
+   releaseNotesText.textContent=hasReleaseNotes?result.release_notes:"";
+  }
+  const releaseNotesEmpty=$("maintenance-release-notes-empty-state");
+  if(releaseNotesEmpty){
+   releaseNotesEmpty.hidden=Boolean(result.release_notes.trim());
+   releaseNotesEmpty.replaceChildren();
+   if(!result.release_notes.trim()){
+    const heading=document.createElement("h3");heading.textContent="No installed release notes";
+    const explanation=document.createElement("p");explanation.className="muted";explanation.textContent="The installed build does not include bundled release notes. This is not an update failure; consult the project changelog when you need the changes associated with a release.";
+    releaseNotesEmpty.append(heading,explanation);
+   }
+  }
+   const recoveryEmpty=$("maintenance-empty-state");
+   if(recoveryEmpty){
+    recoveryEmpty.hidden=Boolean(backup);
+    recoveryEmpty.replaceChildren();
+    if(!backup){
+     const heading=document.createElement("h3");
+     heading.textContent="No verified recovery point";
+     const explanation=document.createElement("p");
+     explanation.className="muted";
+     explanation.id="maintenance-empty-state-copy";
+     explanation.textContent="This installation has no verified application-data backup recorded. Create and verify a pre-update backup before applying migrations or other recovery-sensitive changes. Model files are stored separately and are not included.";
+     const action=document.createElement("button");
+     action.type="button";action.className="secondary";action.textContent="Create verified pre-update backup";
+     action.setAttribute("aria-describedby","maintenance-empty-state-copy update-status");
+     action.addEventListener("click",()=> $("update-backup")?.click());
+     recoveryEmpty.append(heading,explanation,action);
+    }
+   }
+  announceStatus("update-status",backup?"Installed build information loaded. A verified recovery point is recorded.":"Installed build information loaded. No verified recovery point is recorded; create and verify a pre-update backup before applying migrations or other recovery-sensitive changes.");
+  return true;
+ }catch(error){const versionLabel=$("sidebar-app-version");if(versionLabel){versionLabel.textContent="Version unavailable";versionLabel.title="Could not load installed version: "+error.message}announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.");return false}
+ finally{migrationStatusRefreshBusy=false}
 }
 $("update-refresh").onclick=refreshUpdateStatus;
 $("migration-apply").onclick=async()=>{
+ if(!migrationStatusKnown||pendingMigrationCount<1||migrationApplyBusy){announceStatus("update-status","Migration action is unavailable because no pending migration has been confirmed or another migration is in progress. Refresh update status before trying again.");return;}
  const confirmation=window.prompt("Type APPLY DATA MIGRATIONS to create a safety checkpoint and apply pending additive data migrations.");
  if(confirmation!=="APPLY DATA MIGRATIONS")return;
- try{const result=await api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Applied "+result.applied.length+" migration(s). Safety checkpoint: "+(result.safety_checkpoint||"not required"));await refreshUpdateStatus()}
- catch(error){announceStatus("update-status","Migration was not applied: "+error.message)}
+ migrationApplyBusy=true;renderMigrationApplyState();
+ let requestSubmitted=false;
+ let migrationConfirmed=false;
+ try{
+  
+  const migrationPromise=api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});
+   requestSubmitted=true;
+   const result=await migrationPromise;
+  if(!result||!Array.isArray(result.applied)||result.applied.some(item=>typeof item!=="string"||!["initial-data-layout"].includes(item))||new Set(result.applied).size!==result.applied.length||!(result.safety_checkpoint===null||typeof result.safety_checkpoint==="string"&&/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(result.safety_checkpoint))||!result.status||!Number.isSafeInteger(result.status.current_version)||!Number.isSafeInteger(result.status.target_version)||!Array.isArray(result.status.pending)||result.status.pending.length!==0||result.status.current_version!==result.status.target_version)throw new Error("The server did not return a complete, confirmed migration result.");
+  migrationConfirmed=true;
+  const refreshed=await refreshUpdateStatus();
+  announceStatus("update-status","Applied "+result.applied.length+" migration(s). Safety checkpoint: "+(result.safety_checkpoint||"not required")+(refreshed?" Installed migration status refreshed.":" Migration is confirmed, but the follow-up status refresh failed; refresh status and inspect the pending list before another migration."));
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(requestSubmitted&&!migrationConfirmed){
+   const refreshed=await refreshUpdateStatus();
+   announceStatus("update-status","Migration outcome is unconfirmed: "+error.message+" The request was submitted, so the server may have applied migrations. "+(refreshed?"Installed status was refreshed; inspect the pending-migration list and last verified backup before retrying.":"The status refresh also failed; the outcome remains unknown. Restore status access and inspect the pending-migration list and last verified backup before retrying.")+" A successful migration creates a safety checkpoint before applying the additive data-layout change.");
+  }else if(!requestSubmitted)announceStatus("update-status","Migration request was not submitted: "+error.message+" No migration was requested.");
+  else announceStatus("update-status","Migration was confirmed, but a follow-up operation failed: "+error.message+" Refresh update status and inspect the pending list before another migration.");
+ }finally{
+  migrationApplyBusy=false;renderMigrationApplyState();
+ }
 };
 $("update-backup").onclick=async()=>{
  const confirmation=window.prompt("Type CREATE PRE-UPDATE BACKUP to create and verify a pre-update checkpoint.");
  if(confirmation!=="CREATE PRE-UPDATE BACKUP")return;
- try{const result=await api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);await refreshUpdateStatus();await refreshBackups()}
- catch(error){announceStatus("update-status","Pre-update backup failed: "+error.message)}
+ let requestSubmitted=false;
+ try{
+  
+  const backupPromise=api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});
+   requestSubmitted=true;
+   const result=await backupPromise;
+  const checkpoint=result?.checkpoint;
+  if(!checkpoint||typeof checkpoint.filename!=="string"||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(checkpoint.filename)||typeof checkpoint.created_at!=="string"||!Number.isFinite(Date.parse(checkpoint.created_at))||!/(?:Z|\+00:00)$/.test(checkpoint.created_at)||!Number.isSafeInteger(checkpoint.file_count)||checkpoint.file_count<0||!Number.isSafeInteger(checkpoint.size_bytes)||checkpoint.size_bytes<0||checkpoint.scope!=="application-data-only"||checkpoint.includes_models!==false)throw new Error("The server did not return complete, verified pre-update checkpoint inventory metadata.");
+  announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);
+  await refreshUpdateStatus();await refreshBackups();
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(requestSubmitted){
+   await refreshUpdateStatus();await refreshBackups({afterMutation:true});
+   announceStatus("update-status","Pre-update backup outcome is unconfirmed: "+error.message+" The server may have created and verified the checkpoint before the response failed. Update status and backup inventory have been refreshed, but inspect the listed backup and its contents before relying on it or retrying.");
+  }else announceStatus("update-status","Pre-update backup was not submitted: "+error.message+" No checkpoint creation was requested.");
+ }
 };
+let savedAnalyticsEnabled=null,analyticsLoading=false,analyticsSaving=false,analyticsDeleting=false;
+function renderAnalyticsControlState(){
+ const locked=analyticsLoading||analyticsSaving||analyticsDeleting;
+ const enabledControl=$("analytics-enabled"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh"),deleteButton=$("analytics-delete");
+ if(enabledControl)enabledControl.disabled=locked||savedAnalyticsEnabled===null;
+ [periodControl,refreshButton,deleteButton].forEach(control=>{if(control)control.disabled=locked});
+ $("system-usage-and-performance-analytics")?.setAttribute("aria-busy",String(locked));
+}
 async function refreshAnalytics(){
- const panel=$("system-usage-and-performance-analytics"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh");
- panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;
+ if(analyticsSaving||analyticsDeleting||analyticsLoading)return false;
+ const panel=$("system-usage-and-performance-analytics"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh"),enabledControl=$("analytics-enabled"),deleteButton=$("analytics-delete");
+ analyticsLoading=true;renderAnalyticsControlState();
+ panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;if(deleteButton)deleteButton.disabled=true;
  announceStatus("analytics-status","Loading aggregate analytics…");
  try{
-  const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);if(!result||!result.totals||typeof result.totals!=="object"||Array.isArray(result.totals)||!Array.isArray(result.daily)||result.daily.some(day=>!day||typeof day!=="object"||typeof day.date!=="string"))throw new Error("The analytics response has an invalid shape.");const t=result.totals;const root=$("analytics-totals"),fragment=document.createDocumentFragment();
+  const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);
+  const dailyFields=["inference_requests","inference_successes","inference_failures","generated_responses","delivered_messages","delivery_failures","suppressed_messages","resource_samples","load_average_1m_milli_total","load_average_1m_reports","load_average_1m_milli_max","container_memory_current_bytes_max","container_memory_percent_milli_total","container_memory_percent_reports","container_memory_percent_milli_max","prompt_tokens","completion_tokens","token_reports","inference_ms_total","inference_ms_max","prompt_speed_milli_total","prompt_speed_reports","completion_speed_milli_total","completion_speed_reports","chat_messages_received","chat_messages_sent","event_reactions_sent","proactive_messages_sent","suppressed_outputs","actions_executed","offline_previews","chat_inferences","event_inferences","proactive_inferences","preview_inferences"];
+  const derivedFields=["load_average_1m_average","container_memory_percent_average","container_memory_percent_max","inference_ms_average","token_count","prompt_tokens_per_second","completion_tokens_per_second"];
+  const validDayDate=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&(()=>{const date=new Date(value+"T00:00:00Z");return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value})();
+  const validCounter=value=>Number.isSafeInteger(value)&&value>=0;
+  if(!result||typeof result.enabled!=="boolean"||!Number.isSafeInteger(result.period_days)||result.period_days!==period||!Number.isSafeInteger(result.retention_days)||result.retention_days<1||!result.totals||typeof result.totals!=="object"||Array.isArray(result.totals)||!Array.isArray(result.daily)||result.daily.length>period||result.daily.some((day,index)=>!day||typeof day!=="object"||Array.isArray(day)||!validDayDate(day.date)||(index>0&&result.daily[index-1].date>=day.date)||dailyFields.some(key=>!validCounter(day[key])||day.container_memory_percent_milli_max>100000))||dailyFields.some(key=>!validCounter(result.totals[key]))||derivedFields.some(key=>result.totals[key]!==null&&(!Number.isFinite(result.totals[key])||result.totals[key]<0))||result.totals.container_memory_percent_average>100||result.totals.container_memory_percent_max>100||result.totals.token_count!==result.totals.prompt_tokens+result.totals.completion_tokens||!Number.isSafeInteger(result.totals.token_count))throw new Error("The analytics response contains malformed dates, counters, period metadata or derived metrics; the previous report has been preserved.");
+  const t=result.totals;const root=$("analytics-totals"),fragment=document.createDocumentFragment();
+  const activityKeys=["inference_requests","generated_responses","delivered_messages","suppressed_messages","delivery_failures","inference_failures","token_count","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
+  const hasUsageActivity=activityKeys.some(key=>Number(t[key]||0)>0);
+  const hasSystemTelemetry=["load_average_1m_average","container_memory_percent_max"].some(key=>typeof t[key]==="number"&&Number.isFinite(t[key]));
+  const hasActivity=hasUsageActivity||hasSystemTelemetry;
+  const emptyState=$("analytics-empty-state");
+  if(emptyState){
+   emptyState.hidden=hasActivity;
+   emptyState.replaceChildren();
+   if(!hasActivity){
+    const heading=document.createElement("h3");
+    heading.textContent="No aggregate activity yet";
+    const explanation=document.createElement("p");
+    explanation.className="muted";
+    explanation.id="analytics-empty-state-copy";
+    explanation.textContent=result.enabled
+     ?"No activity has been recorded in this reporting window yet. Metrics will appear after the companion processes chat, inference or stream events."
+     :"No activity is available because aggregate analytics are disabled. Enable analytics to begin collecting privacy-safe totals; existing chat text and viewer identities are not collected.";
+    emptyState.append(heading,explanation);
+    if(!result.enabled){
+     const enable=document.createElement("button");
+     enable.type="button";enable.className="secondary";enable.textContent="Enable aggregate analytics";
+     enable.setAttribute("aria-describedby","analytics-empty-state-copy analytics-status");
+     enable.addEventListener("click",()=>{
+      const control=$("analytics-enabled");
+      if(!control||control.disabled||analyticsSaving||analyticsLoading||analyticsDeleting)return;
+      control.checked=true;
+      control.dispatchEvent(new Event("change",{bubbles:true}));
+     });
+     emptyState.appendChild(enable);
+    }
+   }
+  }
   const metrics=[
    ["Inference requests",t.inference_requests],["Generated responses",t.generated_responses],["Delivered messages",t.delivered_messages],["Suppressed messages",t.suppressed_messages],["Delivery failures",t.delivery_failures],["Inference failures",t.inference_failures],
    ["Tokens",t.token_count],["Prompt throughput",t.prompt_tokens_per_second===null?"Not reported":t.prompt_tokens_per_second+" tokens/s"],["Generation throughput",t.completion_tokens_per_second===null?"Not reported":t.completion_tokens_per_second+" tokens/s"],["Average latency",t.inference_ms_average+" ms"],["Maximum latency",t.inference_ms_max+" ms"],["System load average",t.load_average_1m_average===null?"Not reported":t.load_average_1m_average],["Container memory (max)",t.container_memory_percent_max===null?"Not reported":t.container_memory_percent_max+"%"],
@@ -155,16 +746,26 @@ async function refreshAnalytics(){
    ["Proactive messages",t.proactive_messages_sent],["Actions executed",t.actions_executed],["Offline previews",t.offline_previews]
   ];
   metrics.forEach(([name,value])=>{const card=document.createElement("article");card.className="card";const title=document.createElement("strong");title.textContent=String(value);card.appendChild(title);const label=document.createElement("p");label.className="muted";label.textContent=name;card.appendChild(label);fragment.appendChild(card)});
-  const dailyText=(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("\n")||"No usage data recorded yet.";
-  root.replaceChildren(fragment);$("analytics-daily").textContent=dailyText||"No usage data recorded yet.";$("analytics-enabled").checked=result.enabled===true;
+  const dailyActivityKeys=["resource_samples","inference_requests","inference_successes","inference_failures","generated_responses","delivered_messages","delivery_failures","suppressed_messages","load_average_1m_reports","container_memory_percent_reports","prompt_tokens","completion_tokens","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
+  const dailyHasActivity=(result.daily||[]).some(day=>dailyActivityKeys.some(key=>Number(day[key]||0)>0));
+  const dailyOutput=$("analytics-daily");
+  const dailyText=dailyHasActivity?(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("\n"):"No daily activity is recorded in this reporting window. Keep aggregate analytics enabled and allow the companion to process chat, inference or stream events; choose a longer reporting window if activity may fall outside this period.";
+  dailyOutput.className=dailyHasActivity?"muted":"empty-state";
+  dailyOutput.textContent=dailyText;$("analytics-enabled").checked=result.enabled===true;savedAnalyticsEnabled=enabledControl.checked;
   lastAnalyticsReport=result;
   announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.");
+  return true;
  }catch(error){
+  if(lastAnalyticsReport&&[7,14,30].includes(Number(lastAnalyticsReport.period_days))&&periodControl){
+   // Keep the period selector aligned with the report still visible/exportable.
+   periodControl.value=String(lastAnalyticsReport.period_days);
+  }
   announceStatus("analytics-status",lastAnalyticsReport
-   ?"Refresh failed: "+error.message+" The previous successful report remains displayed."
+   ?"Refresh failed: "+error.message+" The previous successful "+lastAnalyticsReport.period_days+"-day report remains displayed and selected; export still uses that report."
    :"Analytics unavailable: "+error.message);
+  return false;
  }finally{
-  panel?.setAttribute("aria-busy","false");if(periodControl)periodControl.disabled=false;if(refreshButton)refreshButton.disabled=false;
+  analyticsLoading=false;renderAnalyticsControlState();
  }
 }
 $("analytics-refresh").onclick=refreshAnalytics;
@@ -178,18 +779,92 @@ $("analytics-export").onclick=()=>{
  announceStatus("analytics-status","Privacy-safe aggregate CSV export created; no viewer or chat content is included.");
 };
 $("analytics-enabled").onchange=async()=>{
- try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:$("analytics-enabled").checked})});announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+($("analytics-enabled").checked?"enabled":"disabled")+". The running runtime reads the current setting.")}
- catch(error){announceStatus("analytics-status","Could not save analytics preference: "+error.message);await refreshAnalytics()}
+ const control=$("analytics-enabled"),submitted=control.checked;
+ if(analyticsSaving||analyticsLoading||analyticsDeleting){if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;return}
+ let saveRequestSubmitted=false,needsReadBack=false;
+ analyticsSaving=true;control.dataset.saving="true";renderAnalyticsControlState();
+ try{
+  if(savedAnalyticsEnabled===null){throw new Error("The saved analytics preference baseline is unavailable. Refresh analytics before changing this setting.");}
+  const request=api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:submitted,expected_values:{usage_analytics_enabled:savedAnalyticsEnabled}})});
+   saveRequestSubmitted=true;
+   const result=await request;
+  if(!result||result.saved!==true||!result.settings||result.settings.usage_analytics_enabled!==submitted||!validateSingleSettingApplyAcknowledgement(result,"usage_analytics_enabled","next_analytics_sample","Controls collection at the next analytics/inference sample; it does not change existing records."))throw new Error("The server did not confirm the requested analytics preference and its exact apply metadata.");
+  savedAnalyticsEnabled=submitted;
+  announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The setting is consumed at the next analytics/inference sample; existing records are unchanged.");
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(saveRequestSubmitted&&error.status===409){
+   savedAnalyticsEnabled=null;needsReadBack=true;
+   announceStatus("analytics-status","The analytics preference changed in another editor. This stale save was rejected; refreshing the canonical preference before you try again.");
+  }else if(saveRequestSubmitted){
+   savedAnalyticsEnabled=null;control.checked=submitted;needsReadBack=true;
+   announceStatus("analytics-status","Analytics preference acknowledgement is uncertain: "+error.message+" Reading the canonical analytics preference before advising whether to retry.");
+  }else{
+   if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;
+   announceStatus("analytics-status","Analytics preference save was not submitted: "+error.message+" The previous saved value is retained.");
+  }
+ }finally{
+  analyticsSaving=false;control.dataset.saving="false";renderAnalyticsControlState();
+ }
+ if(needsReadBack){
+  const refreshed=await refreshAnalytics();
+  if(refreshed){
+   const matches=savedAnalyticsEnabled===submitted;
+   announceStatus("analytics-status",matches
+    ?"Analytics preference reconciled: the canonical saved value matches the submitted "+(submitted?"enabled":"disabled")+" choice. The report and saved baseline have been refreshed."
+    :"Analytics preference reconciled: the canonical saved value differs from the submitted choice. The checkbox now shows the saved server value; review it before making another change.");
+  }else{
+   savedAnalyticsEnabled=null;
+   announceStatus("analytics-status","Analytics preference outcome remains unknown because canonical read-back failed. The checkbox is not a verified saved value; refresh analytics successfully before changing the preference or retrying.");
+  }
+ }
 };
 $("analytics-delete").onclick=async()=>{
+ if(analyticsDeleting||analyticsLoading||analyticsSaving)return;
  const confirmation=window.prompt("Type DELETE ANALYTICS to permanently delete the stored aggregate history.");
  if(confirmation!=="DELETE ANALYTICS")return;
- try{await api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation})});announceStatus("analytics-status","Analytics history deleted.");await refreshAnalytics()}
- catch(error){announceStatus("analytics-status","Could not delete analytics history: "+error.message)}
+ analyticsDeleting=true;
+ const panel=$("system-usage-and-performance-analytics");
+ renderAnalyticsControlState();
+ announceStatus("analytics-status","Deleting aggregate analytics history…");
+ let requestSubmitted=false,deleted=false,deleteOutcomeUnknown=false,deleteError="";
+ try{
+  
+  const deletePromise=api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation})});
+  requestSubmitted=true;
+  const result=await deletePromise;
+  if(result?.deleted!==true)throw new Error("The server did not confirm analytics history deletion.");
+  deleted=true;
+  announceStatus("analytics-status","Analytics history deletion confirmed. Refreshing the report…");
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  deleteError=error.message;
+  deleteOutcomeUnknown=requestSubmitted;
+  announceStatus("analytics-status",requestSubmitted?"Analytics history deletion is unconfirmed: "+error.message+" The server may have completed deletion before the response failed. Refreshing the report to inspect the current state…":"Analytics history deletion was not submitted: "+error.message+" No deletion request was sent.");
+ }
+ finally{
+  analyticsDeleting=false;renderAnalyticsControlState();
+ }
+ if(deleted||deleteOutcomeUnknown){
+   // A confirmed or uncertain deletion invalidates the previous report and its export source.
+  // If the request reached the server, the old report may no longer represent retained history.
+  lastAnalyticsReport=null;
+  $("analytics-totals")?.replaceChildren();
+  const daily=$("analytics-daily");if(daily){daily.textContent=deleted?"Analytics history was deleted. Refresh to load the current report.":"Analytics deletion outcome is unconfirmed. Refresh to load the current report; the previous report is no longer available for export.";daily.className="empty-state"}
+  const emptyState=$("analytics-empty-state");if(emptyState){emptyState.hidden=true;emptyState.replaceChildren()}
+  const refreshed=await refreshAnalytics();
+  if(deleted)announceStatus("analytics-status",refreshed?"Analytics history deletion confirmed. The report has been refreshed; review the current totals and enabled preference.":"Analytics history deletion confirmed by the server, but the follow-up report could not be loaded. The deletion remains confirmed; refresh analytics to inspect the current totals and enabled preference.");
+  else announceStatus("analytics-status",refreshed?"Deletion response was lost or invalid ("+deleteError+"). The analytics report has been refreshed; inspect its current totals and enabled state before retrying.":"Deletion response was lost or invalid ("+deleteError+"), and the follow-up report could not be loaded. The deletion outcome remains unknown; refresh analytics before retrying.");
+ }
 };
 
 function formatDiscoveredEntries(result,field,label){if(!result||result.status!=="ok")return label+" unavailable. "+(result?.error||"Connect to Streamer.bot and refresh capabilities.");const entries=Array.isArray(result[field])?result[field]:[];if(!entries.length)return "0 "+label.toLowerCase()+" discovered.";const heading=entries.length+" "+label.toLowerCase()+" discovered.";return heading+"\\n\\n"+entries.map((item,index)=>{const title=item.name||item.eventName||item.id||("Entry "+(index+1));return title+"\\n"+JSON.stringify(item,null,2)}).join("\\n\\n").slice(0,60000)}
-async function refreshStreamerBotCapabilities(){
+let streamerBotCapabilityRefreshBusy=false;
+function renderStreamerBotCapabilityRefreshState(){const button=$('capability-refresh');if(button)button.disabled=streamerBotCapabilityRefreshBusy}
+async function refreshStreamerBotCapabilities({afterRequest=false}={}){
+ if(streamerBotCapabilityRefreshBusy&&!afterRequest)return false;
+ if(!afterRequest)streamerBotCapabilityRefreshBusy=true;
+ renderStreamerBotCapabilityRefreshState();
  try{
   let result=await api("/api/v1/streamerbot/capabilities");
   let polls=0;
@@ -216,54 +891,404 @@ async function refreshStreamerBotCapabilities(){
   announceStatus("capability-status",result.status==="refreshing"
    ?"Discovery is taking longer than expected. Check the Streamer.bot connection and refresh again."
    :(result.status||"unknown"));
- }catch(error){announceStatus("capability-status","Capability discovery failed: "+error.message+" The previous successful capability details and action options remain displayed.")}
+  return true;
+ }catch(error){announceStatus("capability-status","Capability discovery failed: "+error.message+" The previous successful capability details and action options remain displayed.");return false}
+ finally{if(!afterRequest)streamerBotCapabilityRefreshBusy=false;renderStreamerBotCapabilityRefreshState()}
 }
-async function requestCapabilityRefresh(){try{await api("/api/v1/streamerbot/capabilities/refresh",{method:"POST",body:"{}"});announceStatus("capability-status","Refreshing…");await refreshStreamerBotCapabilities()}catch(e){announceStatus("capability-status",e.message)}}
+async function requestCapabilityRefresh(){if(streamerBotCapabilityRefreshBusy)return false;streamerBotCapabilityRefreshBusy=true;renderStreamerBotCapabilityRefreshState();try{await api("/api/v1/streamerbot/capabilities/refresh",{method:"POST",body:"{}"});announceStatus("capability-status","Refreshing…");return await refreshStreamerBotCapabilities({afterRequest:true})}catch(e){announceStatus("capability-status","Capability refresh failed: "+e.message);return false}finally{streamerBotCapabilityRefreshBusy=false;renderStreamerBotCapabilityRefreshState()}}
 function searchModels(){return window.LocalCastModelManager.searchModels()}
 function startDirectUrlDownload(url){return window.LocalCastModelManager.startDirectUrlDownload(url)}
 function inspectModel(){return window.LocalCastModelManager.inspectModel()}
 function showSelectedModel(){return window.LocalCastModelManager.showSelectedModel()}
 function beginModelDownload(){return window.LocalCastModelManager.beginModelDownload()}
 function cancelModelDownload(){return window.LocalCastModelManager.cancelModelDownload()}
-function refreshModelParameters(){return window.LocalCastModelManager.refreshModelParameters()}
+function refreshModelParameters(options){return window.LocalCastModelManager.refreshModelParameters(options)}
 function refreshModelFiles(){return window.LocalCastModelManager.refreshModelFiles()}
+function refreshPartialDownloads(){return window.LocalCastModelManager.refreshPartialDownloads()}
 function setActiveModel(){return window.LocalCastModelManager.setActiveModel()}
-function renderRuntime(runtime){const connected=runtime.connected;const running=runtime.running;const streamState=runtime.stream_state||"unknown";const offlineMode=runtime.offline_mode===true||(runtime.offline_mode===undefined&&$("offline-mode").checked);announceStatus("offline-mode-status",offlineMode?"ENABLED · all outbound chat suppressed":"Disabled");$("offline-output").textContent=(runtime.offline_outputs||[]).length?(runtime.offline_outputs||[]).join("\n\n"):"No offline test output yet.";if(runtime.capability_status&&runtime.capability_status!==lastCapabilityStatus){lastCapabilityStatus=runtime.capability_status;if(runtime.capability_status==="ready"||runtime.capability_status==="partial"||runtime.capability_status==="failed")void refreshStreamerBotCapabilities()}announceStatus("runtime-status",offlineMode?(connected?"Connected · OFFLINE TEST MODE":running?"OFFLINE TEST MODE · waiting for Streamer.bot":"Stopped · OFFLINE TEST MODE enabled"):(connected?(streamState==="live"?"Connected · stream live":streamState==="offline"?"Connected · stream offline":"Connected · "+(runtime.stream_state_detail||"stream state unknown")):(running?"Starting / reconnecting":"Chatbot stopped")));$("runtime-status").className="status "+(connected?"ok":"");$("runtime-details").textContent=`${runtime.generation_active?"Generating for "+runtime.current_viewer+" · ":""}Chat messages ${runtime.chat_messages_seen||0} · Events ${runtime.handled_events||0} · Replies ${runtime.replies_sent||0} · Context ${runtime.conversation_context_messages||0} · Stream topics ${runtime.stream_memory_topics||0} · Proactive ${runtime.proactive_messages_sent||0} · Event reactions ${runtime.event_reactions_sent||0} · Dropped ${runtime.dropped_events||0}${runtime.last_error?" · "+runtime.last_error:""}`;const recentLogs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];let latestConnection=-1;recentLogs.forEach((entry,index)=>{if(/Connected to Streamer\.bot/i.test(entry))latestConnection=index});const visibleLogs=connected&&latestConnection>=0?recentLogs.slice(latestConnection):recentLogs.slice(-12);$("runtime-log-label").textContent=connected&&latestConnection>=0?"Current connection activity":"Recent runtime activity (last 12 entries)";$("runtime-logs").textContent=visibleLogs.join("\n")||"No runtime activity recorded yet.";$("runtime-start").disabled=running;$("runtime-stop").disabled=!running;$("runtime-start-help").textContent=running?"Unavailable while the chatbot runtime is already running.":"Start the chatbot after llama.cpp and Streamer.bot are ready."; $("runtime-stop-help").textContent=running?"Stops the chatbot runtime only; it does not stop llama.cpp or Streamer.bot.":"Unavailable because the chatbot runtime is already stopped."}
+function renderRuntime(runtime){const connected=runtime.connected;const running=runtime.running;lastRuntimeRunning=running;const streamState=runtime.stream_state||"unknown";const offlineMode=runtime.offline_mode===true||(runtime.offline_mode===undefined&&$("offline-mode").checked);announceStatus("offline-mode-status",offlineMode?"ENABLED · all outbound chat suppressed":"Disabled");$("offline-output").textContent=(runtime.offline_outputs||[]).length?(runtime.offline_outputs||[]).join("\n\n"):"No offline test output yet.";if(runtime.capability_status&&runtime.capability_status!==lastCapabilityStatus){lastCapabilityStatus=runtime.capability_status;if(runtime.capability_status==="ready"||runtime.capability_status==="partial"||runtime.capability_status==="failed")void refreshStreamerBotCapabilities()}announceStatus("runtime-status",offlineMode?(connected?"Connected · OFFLINE TEST MODE":running?"OFFLINE TEST MODE · waiting for Streamer.bot":"Stopped · OFFLINE TEST MODE enabled"):(connected?(streamState==="live"?"Connected · stream live":streamState==="offline"?"Connected · stream offline":"Connected · "+(runtime.stream_state_detail||"stream state unknown")):(running?"Starting / reconnecting":"Chatbot stopped")));$("runtime-status").className="status "+(connected?"ok":"");$("runtime-details").textContent=`${runtime.generation_active?"Generating for "+runtime.current_viewer+" · ":""}Chat messages ${runtime.chat_messages_seen||0} · Events ${runtime.handled_events||0} · Replies ${runtime.replies_sent||0} · Context ${runtime.conversation_context_messages||0} · Stream topics ${runtime.stream_memory_topics||0} · Proactive ${runtime.proactive_messages_sent||0} · Event reactions ${runtime.event_reactions_sent||0} · Dropped ${runtime.dropped_events||0}${runtime.last_error?" · "+runtime.last_error:""}`;const dashboardAppDetail=$("dashboard-app-detail");if(dashboardAppDetail)dashboardAppDetail.textContent="Generation "+(runtime.generation??"—")+" · handled "+(runtime.handled_events??0)+" events · replies "+(runtime.replies_sent??0);setDashboardUptime(runtime);const recentLogs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];let latestConnection=-1;recentLogs.forEach((entry,index)=>{if(/Connected to Streamer\.bot/i.test(entry))latestConnection=index});const visibleLogs=connected&&latestConnection>=0?recentLogs.slice(latestConnection):recentLogs.slice(-12);$("runtime-log-label").textContent=connected&&latestConnection>=0?"Current connection activity":"Recent runtime activity (last 12 entries)";$("runtime-logs").textContent=visibleLogs.join("\n")||"No runtime activity recorded yet.";renderRuntimeControlState();$("runtime-start-help").textContent=running?"Unavailable while the chatbot runtime is already running.":"Start the chatbot after llama.cpp and Streamer.bot are ready."; $("runtime-stop-help").textContent=running?"Stops the chatbot runtime only; it does not stop llama.cpp or Streamer.bot.":"Unavailable because the chatbot runtime is already stopped."}
+let runtimeStatusRefreshInFlight=false;
+let modelDownloadStatusRefreshInFlight=false;
 async function refreshRuntime(){
- try{
-  const result=await api("/api/v1/runtime"),runtime=result&&result.runtime;
-  if(!runtime||typeof runtime.running!=="boolean"||typeof runtime.connected!=="boolean")throw new Error("The runtime status response has an invalid shape.");
-  renderRuntime(runtime);
- }catch(error){announceStatus("runtime-status","Runtime status unavailable: "+error.message+" The previous runtime snapshot remains displayed.")}
- try{
-  const result=await api("/api/v1/models/download");
-  if(!result||!result.download||typeof result.download!=="object")throw new Error("The model-download status response has an invalid shape.");
-  renderModelDownload(result.download);
- }catch(error){announceStatus("model-download-status","Download status unavailable: "+error.message+" Runtime status remains available.")}
+ let runtimeRefreshed=false;
+ if(!runtimeStatusRefreshInFlight){
+  runtimeStatusRefreshInFlight=true;
+  try{
+   const result=await api("/api/v1/runtime"),runtime=result&&result.runtime;
+   if(!runtime||typeof runtime.running!=="boolean"||typeof runtime.connected!=="boolean")throw new Error("The runtime status response has an invalid shape.");
+   renderRuntime(runtime);runtimeRefreshed=true;
+  }catch(error){announceStatus("runtime-status","Runtime status unavailable: "+error.message+" The previous runtime snapshot remains displayed.")}
+  finally{runtimeStatusRefreshInFlight=false}
+ }
+ if(!modelDownloadStatusRefreshInFlight){
+  modelDownloadStatusRefreshInFlight=true;
+  try{
+   const result=await api("/api/v1/models/download");
+   if(!result||!result.download||typeof result.download!=="object")throw new Error("The model-download status response has an invalid shape.");
+   renderModelDownload(result.download);
+  }catch(error){announceStatus("model-download-status","Download status unavailable: "+error.message+" Runtime status remains available.")}
+  finally{modelDownloadStatusRefreshInFlight=false}
+ }
+ return runtimeRefreshed;
 }
+let dashboardUptimeBase=null;
+function formatUptimeSeconds(seconds){
+ const total=Math.max(0,Math.floor(seconds)),days=Math.floor(total/86400),hours=Math.floor((total%86400)/3600),minutes=Math.floor((total%3600)/60),remaining=total%60;
+ const parts=[];if(days)parts.push(days+"d");if(hours||days)parts.push(hours+"h");if(minutes||hours||days)parts.push(minutes+"m");if(!days&&!hours&&!minutes||remaining)parts.push(remaining+"s");
+ return "Uptime "+parts.join(" ");
+}
+function renderDashboardUptime(){
+ const target=$("dashboard-app-uptime");if(!target)return;
+ if(!dashboardUptimeBase){target.textContent="Uptime —";return}
+ const elapsed=Math.max(0,(Date.now()-dashboardUptimeBase.receivedAt)/1000);
+ target.textContent=formatUptimeSeconds(dashboardUptimeBase.seconds+elapsed);
+}
+function setDashboardUptime(runtime){
+ if(runtime.running!==true||!Number.isFinite(runtime.uptime_seconds)||runtime.uptime_seconds<0)dashboardUptimeBase=null;
+ else dashboardUptimeBase={seconds:runtime.uptime_seconds,receivedAt:Date.now()};
+ renderDashboardUptime();
+}
+window.setInterval(renderDashboardUptime,1000);
 function dashboardStatus(id,connected,label){const node=$(id);announceStatus(id,label);node.className="status "+(connected?"ok":"bad")}
+function dashboardStatusUnknown(id,label){const node=$(id);announceStatus(id,label);node.className="status"}
 function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime started",runtime_stopped:"Bot runtime stopped",settings_updated:"Settings updated",hardware_settings_saved:"Inference hardware settings saved",action_execution_requested:"Streamer.bot action requested",action_execution_completed:"Streamer.bot action completed",action_execution_failed:"Streamer.bot action failed",emergency_stop_enabled:"Emergency stop enabled",emergency_stop_cleared:"Emergency stop cleared",application_backup_created:"Backup created",application_backup_restored:"Backup restored",configuration_profile_applied:"Configuration profile applied",configuration_imported:"Configuration imported",setup_completed:"Setup marked complete",setup_reopened:"Setup reopened",model_removed:"Model removed",model_parameters_updated:"Model inference settings updated",character_loaded:"Character loaded",character_saved:"Character saved",character_created:"Character created",character_deleted:"Character deleted",viewer_memory_saved:"Viewer memory updated",viewer_memory_deleted:"Viewer memory deleted"};return labels[event]||String(event||"Activity").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())}
 function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
  window.LocalCastDashboardLive.renderGpuTelemetry(telemetry,selectedUuids,$,announceStatus);
 }
+function renderDashboardAttention(runtime,llama,streamerbot,telemetry,selectedGpuUuids=[]){
+ const items=[];
+ const add=(level,title,detail,target,label)=>{
+  items.push({level,title,detail,target,label});
+ };
+ if(runtime.running!==true){
+  add("info","Companion runtime is stopped","The web interface is available, but chat and event reactions are not being processed.","system-connection-settings","Open Stream connections");
+ }else if(runtime.connected!==true){
+  add("warning","Streamer.bot is not connected",streamerbot.connected===true?"The endpoint is reachable, but the companion WebSocket is disconnected.":"The configured Streamer.bot endpoint is not reachable.", "system-connection-settings","Check Streamer.bot connection");
+ }
+ if(llama.state!=="ready"){
+  add("warning","Inference service is not ready",llama.detail||"The model service is not reporting ready; replies may not be generated.","model-library-workspace","Open model library");
+ }
+ if(typeof runtime.last_error==="string"&&runtime.last_error.trim()){
+  add("warning","Recent runtime error",runtime.last_error.trim().slice(0,320),"system-connection-settings","Inspect runtime");
+ }
+ const metrics=telemetry&&telemetry.system&&telemetry.system.metrics;
+ for(const [key,label] of [["cpu","Host CPU"],["memory","Host memory"]]){
+  const metric=metrics&&metrics[key];
+  if(metric&&["stale","unavailable"].includes(metric.status)){
+   add(metric.status==="stale"?"warning":"info",label+" telemetry "+metric.status,
+    metric.status==="stale"?"The last valid reading is being retained; check host telemetry freshness.":"No valid host reading is currently available.",
+    "system-hardware-and-inference-settings","Open hardware settings");
+  }
+ }
+ const gpuInventory=Array.isArray(telemetry?.gpus)?telemetry.gpus:[];
+ const gpuById=new Map(gpuInventory.filter(gpu=>gpu&&typeof gpu.uuid==="string").map(gpu=>[gpu.uuid,gpu]));
+ const selectedIds=Array.isArray(selectedGpuUuids)?selectedGpuUuids.filter(id=>typeof id==="string"):[];
+ if(selectedIds.length&&!gpuInventory.length){
+  add("warning","Assigned inference GPU inventory unavailable","The saved inference configuration selects GPU(s), but the dashboard has no host GPU inventory to confirm their presence or telemetry.","system-hardware-and-inference-settings","Inspect GPU settings");
+ }else{
+  selectedIds.forEach(id=>{
+   if(!gpuById.has(id))add("warning","Selected inference GPU not detected","A GPU selected for llama.cpp ("+id+") is absent from the current host inventory. Check device visibility and the inference GPU assignment.","system-hardware-and-inference-settings","Inspect GPU settings");
+  });
+ }
+ gpuInventory.forEach(gpu=>{
+  const status=String(gpu.telemetry_status||telemetry?.status||"").toLowerCase();
+  if(status==="stale"||status==="unavailable"||status==="error"){
+   const selected=selectedIds.includes(gpu.uuid);
+   add(status==="stale"||selected?"warning":"info",(selected?"Inference GPU":"Host GPU")+" telemetry "+status,
+    status==="stale"?"The last GPU reading is retained and may no longer reflect current utilisation, temperature or VRAM.":selected?"The selected inference GPU has no current telemetry reading.":"This GPU has no current telemetry reading.",
+    "system-hardware-and-inference-settings","Inspect GPU telemetry");
+  }
+ });
+ const root=$("dashboard-attention-list"),count=$("dashboard-attention-count");
+ if(!root||!count)return;
+ count.textContent=items.length?items.length+" item"+(items.length===1?"":"s"):"All clear";
+ root.replaceChildren();
+ if(!items.length){
+  const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No current service or telemetry issues detected.";root.appendChild(empty);return;
+ }
+ items.forEach(item=>{
+  const row=document.createElement("div");row.className="live-dashboard-attention-item is-"+item.level;
+  const copy=document.createElement("div");
+  const title=document.createElement("strong");title.textContent=item.title;
+  const detail=document.createElement("p");detail.className="configuration-overview-muted";detail.textContent=item.detail;
+  copy.append(title,detail);
+  const action=document.createElement("button");action.type="button";action.className="secondary";action.textContent=item.label;action.title=item.label+": "+item.title;action.setAttribute("aria-label",item.label+": "+item.title);
+  action.addEventListener("click",()=>activateWorkspacePanel(item.target));
+  row.append(copy,action);root.appendChild(row);
+ });
+}
+let dashboardRequestSequence=0;let dashboardLastCapturedAt=0;
 function renderDashboardActivity(data){
  const runtime=data.runtime||{};const llama=data.llama||{};const streamerbot=data.streamerbot||{};window.dashboardInferenceGpuUuids=data.inference_gpu_uuids||[];
  const running=runtime.running===true;dashboardStatus("dashboard-app-status",running,running?"Running":"Stopped");
- $("dashboard-app-detail").textContent=runtime.last_error?"Last error: "+runtime.last_error:"Generation "+(runtime.generation??"—")+" · handled "+(runtime.handled_events??0)+" events · replies "+(runtime.replies_sent??0);
- const llamaReady=llama.state==="ready";dashboardStatus("dashboard-llama-status",llamaReady,llama.state==="ready"?"Ready":llama.state||"Unavailable");$("dashboard-llama-detail").textContent=(llama.models||[]).join(", ")||llama.detail||"No loaded model reported";
- const sbConnected=runtime.connected===true;const sbReachable=streamerbot.connected===true;dashboardStatus("dashboard-streamerbot-status",sbConnected,sbConnected?"WebSocket connected":sbReachable?"Reachable · runtime disconnected":"Unavailable");$("dashboard-streamerbot-detail").textContent=(streamerbot.target||"Configured Streamer.bot endpoint")+(sbReachable&&!sbConnected?" · TCP reachable":"");
- const streamLive=runtime.stream_live===true;const streamState=runtime.stream_state||"unknown";dashboardStatus("dashboard-stream-status",streamLive,streamLive?"Live":streamState==="offline"?"Offline":running?(runtime.stream_state_detail||"Waiting for stream status"):"Not running");const streamSource=runtime.stream_state_source==="obs_websocket"?"OBS WebSocket":runtime.stream_state_source==="streamerbot_event"?"Streamer.bot event":"";$("dashboard-stream-detail").textContent=[streamSource,runtime.stream_state_checked_at?"Checked "+runtime.stream_state_checked_at:""].filter(Boolean).join(" · ")||"Configure OBS WebSocket to reconcile the current stream state on startup; otherwise the next Streamer.bot lifecycle event will establish it.";
+ $("dashboard-app-detail").textContent=runtime.last_error?"Last error: "+runtime.last_error:"Generation "+(runtime.generation??"—")+" · handled "+(runtime.handled_events??0)+" events · replies "+(runtime.replies_sent??0);setDashboardUptime(runtime);
+ const llamaReady=llama.state==="ready";dashboardStatus("dashboard-llama-status",llamaReady,llama.state==="ready"?"Ready":llama.state||"Unavailable");
+ const inference=data.inference_hardware||{},backendLabel=inference.backend_mode==="cuda"?"CUDA":inference.backend_mode==="cpu"?"CPU-only":inference.backend_mode==="auto"?"Automatic backend":"Backend unknown",tuningLabel=inference.tuning_mode==="manual"?"Manual tuning":inference.tuning_mode==="automatic"?"Automatic tuning":"Tuning unknown";
+ const gpuNames=new Map((data.gpu_telemetry?.gpus||[]).map(gpu=>[gpu.uuid,gpu.name||gpu.uuid]));
+ const selectedGpuNames=(data.inference_gpu_uuids||[]).map(id=>gpuNames.get(id)||id);
+ const modelLabel=(llama.models||[]).join(", ")||llama.detail||"No loaded model reported";
+ const lastResponseAt=typeof runtime.last_response_at==="string"&&runtime.last_response_at?runtime.last_response_at:"";const lastResponseLatency=Number.isFinite(runtime.last_response_latency_ms)&&runtime.last_response_latency_ms>=0?runtime.last_response_latency_ms:null;const responseSummary=lastResponseAt?"Last model response "+lastResponseAt+(lastResponseLatency===null?"":" · inference "+(lastResponseLatency>=1000?(lastResponseLatency/1000).toFixed(2)+" s":Math.round(lastResponseLatency)+" ms")):"No successful model response recorded this runtime";$("dashboard-llama-detail").textContent=[modelLabel,backendLabel,tuningLabel,selectedGpuNames.length?"Assigned GPU(s): "+selectedGpuNames.join(", "):"No inference GPU assigned",responseSummary].join(" · ");
+ const sbConnected=runtime.connected===true;const sbReachable=streamerbot.connected===true;dashboardStatus("dashboard-streamerbot-status",sbConnected,sbConnected?"WebSocket connected":sbReachable?"Reachable · runtime disconnected":"Unavailable");const sbLastConnected=typeof runtime.streamerbot_last_connected_at==="string"&&runtime.streamerbot_last_connected_at?runtime.streamerbot_last_connected_at:"";const sbLastDisconnected=typeof runtime.streamerbot_last_disconnected_at==="string"&&runtime.streamerbot_last_disconnected_at?runtime.streamerbot_last_disconnected_at:"";const sbConnectionHistory=sbConnected?(sbLastConnected?" · Connected since "+sbLastConnected:""):(sbLastConnected?" · Last connected "+sbLastConnected:" · No successful connection recorded");const sbDisconnectDetail=!sbConnected&&sbLastDisconnected?" · Last disconnect "+sbLastDisconnected:"";$("dashboard-streamerbot-detail").textContent=(streamerbot.target||"Configured Streamer.bot endpoint")+(sbReachable&&!sbConnected?" · TCP reachable":"")+sbConnectionHistory+sbDisconnectDetail;
+ const obsVerified=runtime.stream_state_source==="obs_websocket";
+ if(obsVerified)dashboardStatus("dashboard-obs-status",true,"Last OBS check succeeded");
+ else dashboardStatusUnknown("dashboard-obs-status",runtime.stream_state_source==="streamerbot_event"?"Not verified by OBS":"Not checked");
+ const obsDetail=typeof runtime.stream_state_detail==="string"?runtime.stream_state_detail:"";const obsChecked=runtime.stream_state_checked_at?" · Last check "+runtime.stream_state_checked_at:"";$("dashboard-obs-detail").textContent=obsVerified?(obsDetail||"OBS supplied the current stream state.")+obsChecked:(runtime.stream_state_source==="streamerbot_event"?"Stream state is currently sourced from Streamer.bot events. Configure and test OBS WebSocket in Stream → Connections to verify OBS directly."+(obsChecked):(obsDetail||"No successful OBS WebSocket stream-state check has been reported. Configure and test it in Stream → Connections.")+obsChecked);
+ const streamLive=runtime.stream_live===true;const streamState=runtime.stream_state||"unknown";dashboardStatus("dashboard-stream-status",streamLive,streamLive?"Live":streamState==="offline"?"Offline":running?(runtime.stream_state_detail||"Waiting for stream status"):"Not running");const streamSource=runtime.stream_state_source==="obs_websocket"?"OBS WebSocket":runtime.stream_state_source==="streamerbot_event"?"Streamer.bot event":"";$("dashboard-stream-detail").textContent=[streamSource,runtime.stream_state_checked_at?"Checked "+runtime.stream_state_checked_at:""].filter(Boolean).join(" · ")||"Stream state is not yet confirmed.";
  renderDashboardGpuTelemetry(data.gpu_telemetry,data.inference_gpu_uuids||[]);
+ renderDashboardAttention(runtime,llama,streamerbot,data.gpu_telemetry,data.inference_gpu_uuids||[]);
  const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("\n")||"No runtime activity recorded yet.";
  const activityRoot=$("dashboard-bot-activity");activityRoot.replaceChildren();const activity=Array.isArray(runtime.recent_activity)?runtime.recent_activity:[];
- activity.slice(-80).reverse().forEach(item=>{const row=document.createElement("div");row.className="live-dashboard-audit-item";const label=document.createElement("strong");label.textContent=String(item.message||"Bot activity") ;const time=document.createElement("time");const parsed=Date.parse(item.timestamp||"");time.textContent=Number.isFinite(parsed)?new Date(parsed).toLocaleString():"Time unavailable";row.append(label,time);activityRoot.appendChild(row)});
+ activity.slice(-80).reverse().forEach(item=>{const row=document.createElement("div");row.className="live-dashboard-audit-item";const category=document.createElement("span");category.className="live-dashboard-audit-category";category.textContent=({event:"Event",chat:"Chat",bot:"Bot"})[item.category]||"Activity";const label=document.createElement("strong");label.textContent=item.message;const time=document.createElement("time");const parsed=Date.parse(item.timestamp||"");time.textContent=Number.isFinite(parsed)?new Date(parsed).toLocaleString():"Time unavailable";row.append(category,label,time);activityRoot.appendChild(row)});
  if(!activity.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No bot activity yet. Incoming events and chatter interactions will appear here.";activityRoot.appendChild(empty)}
- $("dashboard-updated").textContent="Updated "+new Date(data.captured_at||Date.now()).toLocaleTimeString();
+ const capturedAt=Date.parse(data.captured_at);const ageMs=Math.max(0,Date.now()-capturedAt);const ageLabel=ageMs<1000?"just now":Math.round(ageMs/1000)+"s ago";$("dashboard-updated").textContent=(ageMs>60000?"STALE · ":"Updated ")+new Date(capturedAt).toLocaleTimeString()+" · snapshot "+ageLabel;
 }
-async function refreshLiveDashboard(){if(!hasDashboardSession())return;try{const data=await api("/api/v1/dashboard");if(!data||!data.runtime||typeof data.runtime!=="object"||typeof data.runtime.running!=="boolean"||typeof data.runtime.connected!=="boolean"||typeof data.runtime.stream_live!=="boolean"||!Array.isArray(data.runtime.recent_logs)||data.runtime.recent_logs.some(line=>typeof line!=="string")||(data.runtime.recent_activity!==undefined&&(!Array.isArray(data.runtime.recent_activity)||data.runtime.recent_activity.some(item=>!item||typeof item.message!=="string")))||!data.llama||typeof data.llama!=="object"||typeof data.llama.state!=="string"||!Array.isArray(data.llama.models)||data.llama.models.some(model=>typeof model!=="string")||!data.streamerbot||typeof data.streamerbot!=="object"||typeof data.streamerbot.connected!=="boolean"||!data.gpu_telemetry||typeof data.gpu_telemetry!=="object"||!Array.isArray(data.gpu_telemetry.gpus)||!Array.isArray(data.inference_gpu_uuids)||data.inference_gpu_uuids.some(id=>typeof id!=="string"))throw new Error("The live dashboard response has an invalid shape.");renderDashboardActivity(data)}catch(error){$("dashboard-updated").textContent="Dashboard refresh failed: "+error.message+" The previous live snapshot remains displayed."}}
+const parseStrictDashboardTimestamp=value=>{if(typeof value!=="string")return null;const match=value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/);if(!match)return null;const [year,month,day,hour,minute,second]=match.slice(1,7).map(Number);const leapYear=year%4===0&&(year%100!==0||year%400===0);const daysInMonth=[31,leapYear?29:28,31,30,31,30,31,31,30,31,30,31][month-1];if(month<1||month>12||day<1||day>daysInMonth||hour>23||minute>59||second>59||(match[8]&&(Number(match[9])>14||(Number(match[9])===14&&Number(match[10])!==0)||Number(match[10])>59)))return null;const timestamp=Date.parse(value);return Number.isFinite(timestamp)?timestamp:null;};
+const validDashboardActivity=item=>!!item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.message==="string"&&item.message.length<=240&&typeof item.category==="string"&&item.category.length<=24&&parseStrictDashboardTimestamp(item.timestamp)!==null;
+async function refreshLiveDashboard(){if(!hasDashboardSession()||dashboardRefreshInFlight)return;dashboardRefreshInFlight=true;const requestSequence=++dashboardRequestSequence;try{const data=await api("/api/v1/dashboard");if(requestSequence!==dashboardRequestSequence)return;if(!data||!data.runtime||typeof data.runtime!=="object"||typeof data.runtime.running!=="boolean"||typeof data.runtime.connected!=="boolean"||typeof data.runtime.stream_live!=="boolean"||(data.runtime.uptime_seconds!==undefined&&(!Number.isFinite(data.runtime.uptime_seconds)||data.runtime.uptime_seconds<0))||!Array.isArray(data.runtime.recent_logs)||data.runtime.recent_logs.some(line=>typeof line!=="string")||(data.runtime.recent_activity!==undefined&&(!Array.isArray(data.runtime.recent_activity)||data.runtime.recent_activity.length>80||data.runtime.recent_activity.some(item=>!validDashboardActivity(item))))||!data.llama||typeof data.llama!=="object"||typeof data.llama.state!=="string"||!Array.isArray(data.llama.models)||data.llama.models.some(model=>typeof model!=="string")||!data.streamerbot||typeof data.streamerbot!=="object"||typeof data.streamerbot.connected!=="boolean"||!data.gpu_telemetry||typeof data.gpu_telemetry!=="object"||!Array.isArray(data.gpu_telemetry.gpus)||!Array.isArray(data.inference_gpu_uuids)||data.inference_gpu_uuids.some(id=>typeof id!=="string")||!data.inference_hardware||typeof data.inference_hardware.backend_mode!=="string"||typeof data.inference_hardware.tuning_mode!=="string")throw new Error("The live dashboard response has an invalid shape.");const capturedAt=parseStrictDashboardTimestamp(data.captured_at);if(capturedAt===null||capturedAt>Date.now()+60000)throw new Error("The live dashboard response has a missing or invalid server capture time.");if(capturedAt<dashboardLastCapturedAt)return;dashboardLastCapturedAt=capturedAt;renderDashboardActivity(data)}catch(error){if(requestSequence!==dashboardRequestSequence)return;const previous=$("dashboard-updated").textContent;const previousLabel=dashboardLastCapturedAt?" Last successful snapshot: "+new Date(dashboardLastCapturedAt).toLocaleTimeString()+".":"";$("dashboard-updated").textContent="Refresh failed: "+error.message+" Previous snapshot retained."+previousLabel;}finally{dashboardRefreshInFlight=false}}
 $("dashboard-refresh").onclick=refreshLiveDashboard;
 async function connectRuntimeEvents(){while(hasDashboardSession()){try{const response=await fetch("/api/v1/events",{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});if(!response.ok||!response.body)throw new Error("Runtime event stream unavailable");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";while(hasDashboardSession()){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const frames=buffer.split("\n\n");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("\n").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download);if(Array.isArray(payload.inference_gpu_uuids))window.dashboardInferenceGpuUuids=payload.inference_gpu_uuids;if(payload.gpu_telemetry)renderDashboardGpuTelemetry(payload.gpu_telemetry,window.dashboardInferenceGpuUuids||[])}}}}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
-async function loadSettings(){const {settings}=await api("/api/v1/settings");$("offline-mode").checked=settings.offline_mode??false;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;}
+async function loadSettings(){const {settings}=await api("/api/v1/settings");const eventKeys=["stream_events_json","event_response_events_json","event_reaction_guidance_json","event_reaction_cooldowns_json"];const behaviourKeys=["deduplicate_events","event_dedup_window_seconds","stream_memory_max_topics","proactive_quiet_period_seconds","proactive_cooldown_seconds","proactive_max_per_hour"];const connectionKeys=["bot_login","stream_url","send_platform"];savedStreamerBotConnectionExpectedValues=Object.fromEntries(connectionKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));savedStreamEventExpectedValues=Object.fromEntries(eventKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));savedStreamBehaviourExpectedValues=Object.fromEntries(behaviourKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));$("offline-mode").checked=settings.offline_mode??false;acceptOfflineModeState();$("consent-prompts-enabled").checked=settings.consent_prompts_enabled===true;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;acceptActionSettings();updateActionSettingsSaveState();$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;savedCharacterGuidanceIsSet=Object.prototype.hasOwnProperty.call(settings,"custom_instructions");savedViewerRetentionIsSet=Object.prototype.hasOwnProperty.call(settings,"viewer_memory_retention_days");savedCharacterGuidance=$("custom-instructions").value;savedViewerRetention=Number($("viewer-memory-retention").value);updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;acceptStreamerBotConnectionState();acceptStreamEventSettings();acceptStreamBehaviourSettings();updateStreamEventSaveState();updateStreamBehaviourSaveState();acceptPersonalityEditorState();acceptLegacyModelControls();}
+
+let savedModelIdentifier=null,modelIdentifierSaving=false,modelIdentifierSaveError="";
+let savedInferenceTimeout=null,inferenceTimeoutSaving=false,inferenceTimeoutSaveError="";
+function acceptLegacyModelControls(){
+ savedModelIdentifier=$("model-id").value.trim();
+ savedInferenceTimeout=Number($("inference-timeout").value);
+ updateModelIdentifierState();
+ updateInferenceTimeoutState();
+}
+function updateModelIdentifierState(message){
+ const button=$("model-id-save"),status=$("model-id-status");if(!button||!status)return;
+ const value=$("model-id").value.trim(),dirty=savedModelIdentifier!==null&&value!==savedModelIdentifier;
+ button.disabled=modelIdentifierSaving||!dirty;
+ status.textContent=message||modelIdentifierSaveError||(modelIdentifierSaving?"Saving model identifier…":dirty?"Unsaved model identifier change.":"Model identifier saved.");
+}
+function updateInferenceTimeoutState(message){
+ const button=$("inference-timeout-save"),status=$("inference-timeout-status");if(!button||!status)return;
+ const value=Number($("inference-timeout").value),dirty=savedInferenceTimeout!==null&&value!==savedInferenceTimeout;
+ button.disabled=inferenceTimeoutSaving||!dirty;
+ status.textContent=message||inferenceTimeoutSaveError||(inferenceTimeoutSaving?"Saving inference timeout…":dirty?"Unsaved inference timeout change.":"Inference timeout saved.");
+}
+$("model-id").addEventListener("input",()=>{modelIdentifierSaveError="";updateModelIdentifierState()});
+$("model-id-save").onclick=async()=>{
+ if(modelIdentifierSaving)return;
+ const submitted=$("model-id").value.trim();
+ if(submitted.length>200){updateModelIdentifierState("Model identifier must be 200 characters or fewer.");return}
+ if(savedModelIdentifier===null){updateModelIdentifierState("Saved model baseline is unavailable. Refresh settings before saving.");return}
+ modelIdentifierSaveError="";modelIdentifierSaving=true;updateModelIdentifierState();
+ let saveRequestSubmitted=false;
+ try{
+  const request=api("/api/v1/settings",{method:"POST",body:JSON.stringify({model:submitted,expected_values:{model:savedModelIdentifier}})});
+   saveRequestSubmitted=true;
+   const result=await request;
+  if(!result||result.saved!==true||!result.settings||result.settings.model!==submitted||!validateSingleSettingApplyAcknowledgement(result,"model","model_reload","Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model."))throw new Error("The server did not confirm the requested model identifier and its exact apply/restart metadata.");
+  savedModelIdentifier=submitted;
+  updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){
+   try{
+    savedModelIdentifier=await readBackSavedSetting("model",value=>typeof value==="string");
+    modelIdentifierSaveError="Save rejected because the model identifier changed in another editor. Your draft was preserved; review the refreshed saved value before deliberately reapplying.";
+   }catch(readError){savedModelIdentifier=null;modelIdentifierSaveError="Save rejected because the model identifier changed concurrently, but the latest saved value could not be loaded: "+readError.message+" Your draft was retained; refresh settings before retrying."}
+  }else if(saveRequestSubmitted){
+   try{
+    const canonical=await readBackSavedSetting("model",value=>typeof value==="string");
+    savedModelIdentifier=canonical;
+    if(canonical===submitted)modelIdentifierSaveError=$("model-id").value.trim()===submitted?"Save response was lost; settings read-back confirms the model identifier is saved.":"Submitted model identifier is saved; newer editor changes remain unsaved.";
+    else modelIdentifierSaveError="Model identifier save response was unconfirmed, and settings read-back shows a different saved value. Your editor draft was preserved; review before retrying.";
+   }catch(readError){savedModelIdentifier=null;modelIdentifierSaveError="Model identifier save outcome is unknown: "+error.message+" Settings read-back also failed: "+readError.message+" Your edit was retained; refresh saved settings before retrying."}
+  }
+  else modelIdentifierSaveError="Model identifier save was not submitted: "+error.message+" Your edit and previously verified saved value were retained.";
+ }
+ finally{modelIdentifierSaving=false;updateModelIdentifierState()}
+};
+$("inference-timeout").addEventListener("input",()=>{inferenceTimeoutSaveError="";updateInferenceTimeoutState()});
+$("inference-timeout-save").onclick=async()=>{
+ if(inferenceTimeoutSaving)return;
+ const submitted=Number($("inference-timeout").value);
+ if(!Number.isInteger(submitted)||submitted<5||submitted>120){updateInferenceTimeoutState("Inference timeout must be a whole number from 5 to 120 seconds.");return}
+ if(savedInferenceTimeout===null){updateInferenceTimeoutState("Saved inference-timeout baseline is unavailable. Refresh settings before saving.");return}
+ inferenceTimeoutSaveError="";inferenceTimeoutSaving=true;updateInferenceTimeoutState();
+ let saveRequestSubmitted=false;
+ try{
+  const savePromise=api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted,expected_values:{inference_timeout:savedInferenceTimeout}})});
+  saveRequestSubmitted=true;
+  const result=await savePromise;
+  if(!result||result.saved!==true||!result.settings||result.settings.inference_timeout!==submitted||!validateSingleSettingApplyAcknowledgement(result,"inference_timeout","next_inference","Takes effect on the next model inference request."))throw new Error("The server did not confirm the requested inference timeout and its exact apply/restart metadata.");
+  savedInferenceTimeout=submitted;
+  updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){
+   try{
+    savedInferenceTimeout=await readBackSavedSetting("inference_timeout",value=>Number.isInteger(value)&&value>=5&&value<=120);
+    inferenceTimeoutSaveError="Save rejected because the inference timeout changed in another editor. Your draft was preserved; review the refreshed saved value before deliberately reapplying.";
+   }catch(readError){savedInferenceTimeout=null;inferenceTimeoutSaveError="Save rejected because the inference timeout changed concurrently, but the latest saved value could not be loaded: "+readError.message+" Your draft was retained; refresh settings before retrying."}
+  }else if(saveRequestSubmitted){
+   try{
+    const canonical=await readBackSavedSetting("inference_timeout",value=>Number.isInteger(value)&&value>=5&&value<=120);
+    savedInferenceTimeout=canonical;
+    if(canonical===submitted)inferenceTimeoutSaveError=Number($("inference-timeout").value)===submitted?"Save response was lost; settings read-back confirms the inference timeout is saved.":"Submitted inference timeout is saved; newer editor changes remain unsaved.";
+    else inferenceTimeoutSaveError="Inference timeout save response was unconfirmed, and settings read-back shows a different saved value. Your editor draft was preserved; review before retrying.";
+   }catch(readError){savedInferenceTimeout=null;inferenceTimeoutSaveError="Inference timeout save outcome is unknown: "+error.message+" Settings read-back also failed: "+readError.message+" Your edit was retained; refresh saved settings before retrying."}
+  }
+  else inferenceTimeoutSaveError="Inference timeout save was not submitted: "+error.message+" Your edit and previously verified saved value were retained.";
+ }
+ finally{inferenceTimeoutSaving=false;updateInferenceTimeoutState()}
+};
+
+let savedCharacterGuidance=null;
+let savedViewerRetention=null;
+let savedCharacterGuidanceIsSet=false;
+let savedViewerRetentionIsSet=false;
+let characterGuidanceSaveError="";
+let viewerRetentionSaveError="";
+function updateCharacterGuidanceSaveState(){
+ const button=$("save-character-guidance");if(!button)return;
+ const dirty=savedCharacterGuidance!==null&&$("custom-instructions").value!==savedCharacterGuidance;
+ button.disabled=!dirty||button.dataset.saving==="true";
+ $("character-guidance-status").textContent=characterGuidanceSaveError||(dirty?"Unsaved character guidance changes.":"Character guidance saved.");
+}
+function updateViewerRetentionSaveState(){
+ const button=$("save-viewer-retention");if(!button)return;
+ const value=Number($("viewer-memory-retention").value);
+ const dirty=savedViewerRetention!==null&&value!==savedViewerRetention;
+ button.disabled=!dirty||button.dataset.saving==="true";
+ $("viewer-retention-status").textContent=viewerRetentionSaveError||(dirty?"Unsaved retention policy changes.":"Viewer retention policy saved.");
+}
+$("custom-instructions").addEventListener("input",()=>{characterGuidanceSaveError="";updateCharacterGuidanceSaveState()});
+$("custom-instructions").addEventListener("change",()=>{characterGuidanceSaveError="";updateCharacterGuidanceSaveState()});
+$("viewer-memory-retention").addEventListener("input",()=>{viewerRetentionSaveError="";updateViewerRetentionSaveState()});
+$("viewer-memory-retention").addEventListener("change",()=>{viewerRetentionSaveError="";updateViewerRetentionSaveState()});
+async function readBackSavedSetting(key,validateValue){
+ const response=await api("/api/v1/settings");
+ if(!response||!response.settings||!Object.prototype.hasOwnProperty.call(response.settings,key)||!validateValue(response.settings[key]))throw new Error("The settings read-back did not return a valid saved value for "+key+".");
+ return response.settings[key];
+}
+function validateSingleSettingApplyAcknowledgement(result,key,mode,description){
+ const applyInfo=result?.apply_info;
+ const entry=applyInfo&&typeof applyInfo==="object"&&!Array.isArray(applyInfo)&&Object.keys(applyInfo).length===1?applyInfo[key]:null;
+ const entryValid=!!entry&&typeof entry==="object"&&!Array.isArray(entry)&&Object.keys(entry).sort().join(",")==="description,mode"&&entry.mode===mode&&entry.description===description;
+ const services=result?.restart_dependency_services;
+ return entryValid&&Array.isArray(result?.restart_required)&&result.restart_required.length===0&&!!services&&typeof services==="object"&&!Array.isArray(services)&&Object.keys(services).length===0;
+}
+function validateSettingsApplyAcknowledgement(result,expectedModes){
+ const keys=Object.keys(expectedModes).sort(),applyInfo=result?.apply_info;
+ if(!applyInfo||typeof applyInfo!=="object"||Array.isArray(applyInfo)||JSON.stringify(Object.keys(applyInfo).sort())!==JSON.stringify(keys))return false;
+ const descriptions={
+  runtime_restart:"Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes.",
+  model_reload:"Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model.",
+  next_obs_reconciliation:"After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection.",
+  next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
+  next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
+  next_action:"Takes effect before the next allowlisted action is considered or executed.",
+  next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
+  next_memory_operation:"Takes effect on the next memory read, write or retention operation.",
+  next_analytics_sample:"Controls collection at the next analytics/inference sample; it does not change existing records.",
+  next_inference:"Takes effect on the next model inference request.",
+  model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings."
+ };
+ if(!keys.every(key=>{const entry=applyInfo[key];return !!entry&&typeof entry==="object"&&!Array.isArray(entry)&&Object.keys(entry).sort().join(",")==="description,mode"&&entry.mode===expectedModes[key]&&entry.description===descriptions[entry.mode]}))return false;
+ const restartKeys=keys.filter(key=>expectedModes[key]==="runtime_restart").sort();
+ const expectedServices=Object.fromEntries(restartKeys.map(key=>[key,"chatbot runtime"]));
+ const services=result?.restart_dependency_services;
+ return exactStringList(result?.restart_required,restartKeys)&&!!services&&typeof services==="object"&&!Array.isArray(services)&&JSON.stringify(Object.keys(services).sort())===JSON.stringify(restartKeys)&&restartKeys.every(key=>services[key]===expectedServices[key]);
+}
+$("save-character-guidance").onclick=async()=>{
+ const button=$("save-character-guidance");if(button.dataset.saving==="true")return;const submitted=$("custom-instructions").value;
+ characterGuidanceSaveError="";button.dataset.saving="true";updateCharacterGuidanceSaveState();
+ let requestSubmitted=false;
+ try{
+  if(savedCharacterGuidance===null)throw new Error("The saved character-guidance baseline is unavailable. Refresh settings before saving.");
+  const request=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[],expected_values:{custom_instructions:{is_set:savedCharacterGuidanceIsSet,value:savedCharacterGuidanceIsSet?savedCharacterGuidance:null}}})});
+  requestSubmitted=true;
+  const result=await request;
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["custom_instructions"])||!validateSingleSettingApplyAcknowledgement(result,"custom_instructions","next_inference","Takes effect on the next model inference request."))throw new Error("The server did not confirm that only the submitted character-guidance setting was saved, including its exact apply metadata.");
+  savedCharacterGuidance=submitted;savedCharacterGuidanceIsSet=true;
+  $("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance saved.":"Submitted guidance saved; newer edits remain unsaved.";
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){
+   try{
+    const response=await api("/api/v1/settings"),settings=response&&response.settings;
+    if(!settings||typeof settings!=="object"||Array.isArray(settings))throw new Error("Settings read-back was invalid.");
+    savedCharacterGuidanceIsSet=Object.prototype.hasOwnProperty.call(settings,"custom_instructions");
+savedCharacterGuidance=savedCharacterGuidanceIsSet?settings.custom_instructions:"";
+    if(typeof savedCharacterGuidance!=="string")throw new Error("Character guidance baseline was invalid.");
+    characterGuidanceSaveError="Character guidance changed in another editor. The latest saved baseline was refreshed; your draft was preserved. Review before saving again.";
+   }catch(readError){savedCharacterGuidance=null;characterGuidanceSaveError="Character guidance changed in another editor, but the latest saved baseline could not be loaded. Your draft was preserved; refresh settings before saving."}
+  }else if(requestSubmitted){
+   try{
+    const canonical=await readBackSavedSetting("custom_instructions",value=>typeof value==="string");
+    savedCharacterGuidance=canonical;savedCharacterGuidanceIsSet=true;
+    if(canonical===submitted)$("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance save confirmed by settings read-back.":"Submitted guidance is saved; newer editor changes remain unsaved.";
+    else characterGuidanceSaveError="The save response was not confirmed, and read-back shows a different saved value. Your editor draft was preserved; the saved value was reconciled. Review before retrying.";
+   }catch(readError){savedCharacterGuidance=null;characterGuidanceSaveError="Character guidance save outcome is unknown: "+error.message+" A settings read-back also failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
+  }else characterGuidanceSaveError="Character guidance was not saved; no request was submitted: "+error.message;
+ }
+ finally{button.dataset.saving="false";updateCharacterGuidanceSaveState()}
+};
+$("save-viewer-retention").onclick=async()=>{
+ const button=$("save-viewer-retention");if(button.dataset.saving==="true")return;const submitted=Number($("viewer-memory-retention").value);
+ if(!Number.isInteger(submitted)||submitted<0||submitted>3650){$("viewer-retention-status").textContent="Enter a whole number from 0 to 3650.";return}
+ viewerRetentionSaveError="";button.dataset.saving="true";updateViewerRetentionSaveState();
+ let requestSubmitted=false;
+ try{
+  if(savedViewerRetention===null)throw new Error("The saved viewer-retention baseline is unavailable. Refresh settings before saving.");
+  const request=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[],expected_values:{viewer_memory_retention_days:{is_set:savedViewerRetentionIsSet,value:savedViewerRetentionIsSet?savedViewerRetention:null}}})});
+  requestSubmitted=true;
+  const result=await request;
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["viewer_memory_retention_days"])||!validateSingleSettingApplyAcknowledgement(result,"viewer_memory_retention_days","next_memory_operation","Takes effect on the next memory read, write or retention operation."))throw new Error("The server did not confirm that only the submitted viewer-retention setting was saved, including its exact apply metadata.");
+  savedViewerRetention=submitted;savedViewerRetentionIsSet=true;
+  $("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention policy saved.":"Submitted policy saved; newer edits remain unsaved.";
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){
+   try{
+    const response=await api("/api/v1/settings"),settings=response&&response.settings;
+    if(!settings||typeof settings!=="object"||Array.isArray(settings))throw new Error("Settings read-back was invalid.");
+    savedViewerRetentionIsSet=Object.prototype.hasOwnProperty.call(settings,"viewer_memory_retention_days");
+    savedViewerRetention=savedViewerRetentionIsSet?settings.viewer_memory_retention_days:0;
+    if(!Number.isInteger(savedViewerRetention)||savedViewerRetention<0||savedViewerRetention>3650)throw new Error("Viewer retention baseline was invalid.");
+    viewerRetentionSaveError="Viewer retention changed in another editor. The latest saved baseline was refreshed; your draft was preserved. Review before saving again.";
+   }catch(readError){savedViewerRetention=null;viewerRetentionSaveError="Viewer retention changed in another editor, but the latest saved baseline could not be loaded. Your draft was preserved; refresh settings before saving."}
+  }else if(requestSubmitted){
+   try{
+    const canonical=await readBackSavedSetting("viewer_memory_retention_days",value=>Number.isInteger(value)&&value>=0&&value<=3650);
+    savedViewerRetention=canonical;savedViewerRetentionIsSet=true;
+    if(canonical===submitted)$("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention save confirmed by settings read-back.":"Submitted retention policy is saved; newer editor changes remain unsaved.";
+    else viewerRetentionSaveError="The save response was not confirmed, and read-back shows a different saved retention value. Your editor draft was preserved; the saved value was reconciled. Review before retrying.";
+   }catch(readError){savedViewerRetention=null;viewerRetentionSaveError="Viewer retention save outcome is unknown: "+error.message+" A settings read-back also failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
+  }else viewerRetentionSaveError="Viewer retention was not saved; no request was submitted: "+error.message;
+ }
+ finally{button.dataset.saving="false";updateViewerRetentionSaveState()}
+};
+const streamerBotConnectionFieldIds=["bot-login","stream-url","send-platform"];
+let savedStreamerBotConnectionState=null,savedStreamerBotConnectionExpectedValues=null,streamerBotConnectionSaveError="";
+function currentStreamerBotConnectionState(){
+ return JSON.stringify({
+  bot_login:$("bot-login").value.trim(),
+  stream_url:$("stream-url").value.trim(),
+  send_platform:$("send-platform").value
+ });
+}
+function updateStreamerBotConnectionEditState(){
+ const dirty=savedStreamerBotConnectionState!==null&&currentStreamerBotConnectionState()!==savedStreamerBotConnectionState;
+ const button=$("save-connection-settings");
+ if(button)button.disabled=!dirty||button.dataset.saving==="true";
+ const state=$("connection-settings-edit-state");
+ if(state)state.textContent=streamerBotConnectionSaveError||(dirty?"Unsaved changes — save before leaving this page.":"All connection settings saved.");
+ return dirty;
+}
+function acceptStreamerBotConnectionState(state=currentStreamerBotConnectionState()){
+ savedStreamerBotConnectionState=state;
+ updateStreamerBotConnectionEditState();
+}
+streamerBotConnectionFieldIds.forEach(id=>{
+ $(id).addEventListener("input",()=>{streamerBotConnectionSaveError="";updateStreamerBotConnectionEditState()});
+ $(id).addEventListener("change",()=>{streamerBotConnectionSaveError="";updateStreamerBotConnectionEditState()});
+});
 async function unlockDashboard(){
  const button=$("unlock");const token=$("token").value.trim();
  if(!token&&!lanAccess){$("login-error").textContent="Paste the web UI token first.";return}
@@ -279,7 +1304,7 @@ async function unlockDashboard(){
   try{await refreshConfigurationOverview()}catch(error){console.warn("Configuration overview could not be refreshed:",error)}
   // Authentication is complete. Optional panels must never block dashboard access.
   if(gpuTelemetryPoll===null)gpuTelemetryPoll=window.setInterval(()=>{if(hasDashboardSession())void refreshGpuTelemetry()},1000);
-  void refresh();void refreshViewers();void refreshStreamerBotCapabilities();void refreshAnalytics();void refreshUpdateStatus();void refreshNetworkAllowlist();void refreshModelFiles();void refreshModelParameters();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshBackupSchedule();void refreshObsConfig();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();void refreshSetup();void refreshPromptDrafts();void refreshCharacterProfile();void refreshHardware().then(()=>refreshGpuTelemetry());void refreshAdvancedSettings();
+  void refresh();void refreshViewers();void refreshStreamerBotCapabilities();void refreshAnalytics();void refreshUpdateStatus();void refreshNetworkAllowlist();void refreshModelFiles();void refreshPartialDownloads();void refreshModelParameters();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshBackupSchedule();void refreshObsConfig();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();void refreshSetup();void refreshPromptDrafts();void refreshCharacterProfile();void refreshHardware().then(()=>refreshGpuTelemetry());void refreshAdvancedSettings();
  }catch(error){
   accessToken="";
   localStorage.removeItem("nr5-token");
@@ -299,20 +1324,83 @@ $("unlock").onclick=unlockDashboard;
 $("token").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();unlockDashboard()}});
 $("refresh").onclick=refresh;
 $("capability-refresh").onclick=requestCapabilityRefresh;
-function updateActionExecuteState(){const button=$("action-execute"),help=$("action-execute-help");if(!button||!help)return;const id=$("action-select").value;let allowed=[];try{allowed=JSON.parse($("action-allowlist-json").value||"[]")}catch{}const option=$("action-select").selectedOptions[0];const isEnabled=Boolean(id&&option&&!option.disabled);const isAllowed=Array.isArray(allowed)&&allowed.includes(id);const confirmation=$("action-confirmation").value.trim();const ready=isEnabled&&isAllowed&&confirmation==="RUN "+id;button.disabled=!ready;help.textContent=!id?"Select a discovered Streamer.bot action first.":!isEnabled?"This action is disabled in Streamer.bot; enable it there before use.":!isAllowed?"Add this exact action ID to the allowlist and save action safety settings.":confirmation!=="RUN "+id?"Type RUN followed by the exact action ID: RUN "+id+".":"Ready to submit. The backend still enforces global permissions, emergency stop and cooldowns."}
+function updateActionExecuteState(){const button=$("action-execute"),help=$("action-execute-help");if(!button||!help)return;const id=$("action-select").value;let allowed=[];try{if(savedActionSettings!==null)allowed=JSON.parse(JSON.parse(savedActionSettings).action_allowlist_json||"[]")}catch{}const option=$("action-select").selectedOptions[0];const isEnabled=Boolean(id&&option&&!option.disabled);const isAllowed=Array.isArray(allowed)&&allowed.includes(id);const confirmation=$("action-confirmation").value.trim();const ready=savedActionSettings!==null&&isEnabled&&isAllowed&&confirmation==="RUN "+id;button.disabled=!ready;help.textContent=!id?"Select a discovered Streamer.bot action first.":!isEnabled?"This action is disabled in Streamer.bot; enable it there before use.":savedActionSettings===null?"Refresh saved action settings before executing an action.":!isAllowed?"This exact action ID is not in the saved allowlist. Save the allowlist change before execution.":confirmation!=="RUN "+id?"Type RUN followed by the exact action ID: RUN "+id+".":"Ready to submit. The backend still enforces global permissions, emergency stop and cooldowns."}
 function renderActionAllowlist(){
  const root=$("action-allowlist-list");root.replaceChildren();
  let ids=[];try{ids=JSON.parse($("action-allowlist-json").value||"[]")}catch(error){$("action-result").textContent="Saved action allowlist is invalid; correct it through a validated import or reset.";announceStatus("action-status","Saved action allowlist is invalid. Correct it through a validated import or reset.")}
  if(!Array.isArray(ids))ids=[];
- if(!ids.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No actions are allowlisted.";root.appendChild(empty)}
- ids.forEach(id=>{const row=document.createElement("div");row.className="row";const name=document.createElement("code");name.textContent=id;row.appendChild(name);const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";remove.onclick=()=>{const next=ids.filter(value=>value!==id);$("action-allowlist-json").value=JSON.stringify(next);renderActionAllowlist();announceStatus("action-status","Removed "+id+" from the local allowlist. Save action safety settings to persist the change.")};row.appendChild(remove);root.appendChild(row)});
+ if(!ids.length){const empty=document.createElement("div");empty.className="empty-state";const heading=document.createElement("h4");heading.textContent="No actions are allowlisted";const description=document.createElement("p");description.textContent="Guarded Streamer.bot execution starts with an empty allowlist. Refresh capabilities, review a discovered action, add only an exact ID you trust, then save the settings. The master Actions permission and typed confirmation remain required; adding an ID alone does not enable execution.";empty.append(heading,description);root.appendChild(empty)}
+ ids.forEach(id=>{const row=document.createElement("div");row.className="row";const name=document.createElement("code");name.textContent=id;row.appendChild(name);const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";remove.title="Remove "+id+" from the action allowlist";remove.setAttribute("aria-label","Remove Streamer.bot action "+id+" from the allowlist");remove.disabled=actionSettingsSaveBusy;remove.onclick=()=>{if(actionSettingsSaveBusy)return;const next=ids.filter(value=>value!==id);$("action-allowlist-json").value=JSON.stringify(next);renderActionAllowlist();announceStatus("action-status","Removed "+id+" from the local allowlist. Save action safety settings to persist the change.")};row.appendChild(remove);root.appendChild(row)});
  updateActionExecuteState();
+ updateActionSettingsSaveState();
 }
 $("action-select").addEventListener("change",updateActionExecuteState);
 $("action-confirmation").addEventListener("input",updateActionExecuteState);
-$("action-allow-selected").onclick=()=>{try{const id=$("action-select").value;if(!id)throw new Error("Select a discovered action first.");const ids=JSON.parse($("action-allowlist-json").value||"[]");if(!Array.isArray(ids))throw new Error("Allowlist is invalid.");if(!ids.includes(id))ids.push(id);$("action-allowlist-json").value=JSON.stringify(ids);renderActionAllowlist();announceStatus("action-status","Added "+id+" to the local allowlist. Save action safety settings to persist changes.")}catch(e){$("action-result").textContent=e.message;announceStatus("action-status","Could not add action: "+e.message)}};
-$("action-settings-save").onclick=async()=>{announceStatus("action-status","Saving action allowlist and cooldown settings…");try{const allowlist=JSON.parse($("action-allowlist-json").value||"[]");if(!Array.isArray(allowlist))throw new Error("The action allowlist must be a JSON array.");await api("/api/v1/settings",{method:"POST",body:JSON.stringify({action_allowlist_json:JSON.stringify(allowlist),action_cooldown_seconds:Number($("action-cooldown").value)})});$("action-result").textContent="Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.";announceStatus("action-status","Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.")}catch(e){$("action-result").textContent=e.message;announceStatus("action-status","Action safety settings were not saved: "+e.message)}};
-$("action-execute").onclick=async()=>{if($("action-execute").disabled)return;const button=$("action-execute");button.disabled=true;announceStatus("action-status","Submitting the explicitly confirmed Streamer.bot action request…");try{const result=await api("/api/v1/actions/execute",{method:"POST",body:JSON.stringify({action_id:$("action-select").value,confirmation:$("action-confirmation").value})});$("action-result").textContent=JSON.stringify(result,null,2);$("action-confirmation").value="";announceStatus("action-status","Streamer.bot action request completed. Review the returned result below.")}catch(e){$("action-result").textContent=e.message;announceStatus("action-status","Streamer.bot action request failed: "+e.message)}finally{updateActionExecuteState()}};
+$("action-allow-selected").onclick=()=>{if(actionSettingsSaveBusy)return;try{const id=$("action-select").value;if(!id)throw new Error("Select a discovered action first.");const ids=JSON.parse($("action-allowlist-json").value||"[]");if(!Array.isArray(ids))throw new Error("Allowlist is invalid.");if(!ids.includes(id))ids.push(id);$("action-allowlist-json").value=JSON.stringify(ids);renderActionAllowlist();announceStatus("action-status","Added "+id+" to the local allowlist. Save action safety settings to persist changes.")}catch(e){$("action-result").textContent=e.message;announceStatus("action-status","Could not add action: "+e.message)}};
+let savedActionSettings=null;
+let actionSettingsSaveBusy=false;
+function currentActionSettings(){return JSON.stringify({action_allowlist_json:$("action-allowlist-json").value||"[]",action_cooldown_seconds:Number($("action-cooldown").value)})}
+function acceptActionSettings(snapshot=currentActionSettings()){savedActionSettings=snapshot;updateActionExecuteState()}
+function updateActionSettingsSaveState(message){
+ const dirty=savedActionSettings!==null&&currentActionSettings()!==savedActionSettings;
+ const button=$("action-settings-save"),status=$("action-settings-edit-state");
+ button.disabled=!dirty||actionSettingsSaveBusy;
+ $("action-cooldown").disabled=actionSettingsSaveBusy;
+ $("action-select").disabled=actionSettingsSaveBusy;
+ $("action-allow-selected").disabled=actionSettingsSaveBusy;
+ $("action-allowlist-list").querySelectorAll("button").forEach(control=>{control.disabled=actionSettingsSaveBusy});
+ if(status)status.textContent=message||(actionSettingsSaveBusy?"Saving action allowlist and cooldown settings…":dirty?"Unsaved action allowlist or cooldown changes.":savedActionSettings===null?"Action safety settings have not loaded yet.":"Action safety settings saved.");
+}
+$("action-cooldown").addEventListener("input",()=>updateActionSettingsSaveState());
+$("action-cooldown").addEventListener("change",()=>updateActionSettingsSaveState());
+async function readBackActionSettings(){
+ const result=await api("/api/v1/settings");
+ if(!result||!result.settings||typeof result.settings.action_allowlist_json!=="string"||!Number.isInteger(result.settings.action_cooldown_seconds)||result.settings.action_cooldown_seconds<1||result.settings.action_cooldown_seconds>3600)throw new Error("The saved action settings response is incomplete or invalid.");
+ let ids;try{ids=JSON.parse(result.settings.action_allowlist_json)}catch(error){throw new Error("The saved action allowlist is not valid JSON.")}
+ if(!Array.isArray(ids)||ids.length>100||ids.some(id=>typeof id!=="string"||!id.trim()||id.length>128)||new Set(ids).size!==ids.length)throw new Error("The saved action allowlist contains invalid or duplicate IDs.");
+ return JSON.stringify({action_allowlist_json:JSON.stringify(ids),action_cooldown_seconds:result.settings.action_cooldown_seconds});
+}
+$("action-settings-save").onclick=async()=>{
+ if(actionSettingsSaveBusy||savedActionSettings===null||currentActionSettings()===savedActionSettings)return;
+ const submitted=currentActionSettings(),snapshot=JSON.parse(submitted);let allowlist=[];
+ try{allowlist=JSON.parse(snapshot.action_allowlist_json)}catch(error){updateActionSettingsSaveState("The action allowlist JSON is invalid: "+error.message);return}
+ const serializedAllowlist=JSON.stringify(allowlist);
+ if(!Array.isArray(allowlist)||allowlist.length>100||serializedAllowlist.length>4000||allowlist.some(id=>typeof id!=="string"||!id||id.length>128)||new Set(allowlist).size!==allowlist.length){updateActionSettingsSaveState("The action allowlist must be a unique list of up to 100 exact, non-empty action IDs (128 characters maximum each; 4000 characters total).");return}
+ if(!Number.isInteger(snapshot.action_cooldown_seconds)||snapshot.action_cooldown_seconds<1||snapshot.action_cooldown_seconds>3600){updateActionSettingsSaveState("Action cooldown must be a whole number from 1 to 3600 seconds.");return}
+ const submittedSnapshot=JSON.stringify({action_allowlist_json:serializedAllowlist,action_cooldown_seconds:snapshot.action_cooldown_seconds});
+ actionSettingsSaveBusy=true;updateActionSettingsSaveState("Saving action allowlist and cooldown settings…");
+ let saveError=null,saveRequestSubmitted=false;
+ try{
+  const changes={action_allowlist_json:JSON.stringify(allowlist),action_cooldown_seconds:snapshot.action_cooldown_seconds};
+  const baseline=JSON.parse(savedActionSettings);
+  const expected_values={action_allowlist_json:baseline.action_allowlist_json,action_cooldown_seconds:baseline.action_cooldown_seconds};
+  const request=api("/api/v1/settings",{method:"POST",body:JSON.stringify({...changes,expected_values})});
+  saveRequestSubmitted=true;
+  const result=await request;
+  if(!result||result.saved!==true||!result.settings||!Object.entries(changes).every(([key,value])=>result.settings[key]===value)||!validateSettingsApplyAcknowledgement(result,{action_allowlist_json:"next_action",action_cooldown_seconds:"next_action"}))throw new Error("The server did not confirm the submitted action allowlist, cooldown values and exact apply metadata.");
+  acceptActionSettings(submittedSnapshot);
+  $("action-result").textContent="Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.";announceStatus("action-status","Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.");
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(!saveRequestSubmitted){
+   saveError="Action safety settings were not submitted: "+error.message;
+   $("action-result").textContent=saveError;announceStatus("action-status",saveError);
+  }else{
+   try{
+    const canonical=await readBackActionSettings();savedActionSettings=canonical;
+    const matches=canonical===submittedSnapshot;
+    saveError=error.status===409?"The action safety settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your current draft was preserved. Review before retrying.":matches?"Save response was uncertain, but canonical read-back confirms the submitted action allowlist and cooldown are saved.": "Save response was uncertain. Canonical read-back found different saved action settings; your current editor draft was preserved. Review before retrying.";
+    $("action-result").textContent=saveError;announceStatus("action-status",saveError);
+   }catch(readError){
+    savedActionSettings=null;
+    saveError="Action settings save outcome is unknown: "+error.message+" Canonical read-back failed: "+readError.message+" Refresh saved settings before another save or action execution.";
+    $("action-result").textContent=saveError;announceStatus("action-status",saveError);
+   }
+  }
+ }
+ finally{actionSettingsSaveBusy=false;updateActionSettingsSaveState(saveError||undefined);updateActionExecuteState()}
+};
+$("action-execute").onclick=async()=>{if($("action-execute").disabled)return;const button=$("action-execute");button.disabled=true;let requestSubmitted=false;announceStatus("action-status","Submitting the explicitly confirmed Streamer.bot action request…");try{const request=api("/api/v1/actions/execute",{method:"POST",body:JSON.stringify({action_id:$("action-select").value,confirmation:$("action-confirmation").value})});requestSubmitted=true;const result=await request;$("action-result").textContent=JSON.stringify(result,null,2);$("action-confirmation").value="";announceStatus("action-status","Streamer.bot action request completed. Review the returned result below.")}catch(e){requestSubmitted=requestSubmitted||e.requestSubmitted===true;$("action-result").textContent=e.message;if(requestSubmitted)$("action-confirmation").value="";announceStatus("action-status",requestSubmitted?"Streamer.bot action outcome is unconfirmed: "+e.message+" The action may already have executed. Its typed confirmation was cleared to prevent accidental resubmission. Check Streamer.bot’s action history/state before entering a new confirmation.":"Streamer.bot action request was not submitted: "+e.message)}finally{updateActionExecuteState()}};
 $("hf-direct-download").onclick=()=>startDirectUrlDownload();
 $("hf-direct-url").addEventListener("paste",event=>{
  const pasted=(event.clipboardData||window.clipboardData)?.getData("text")?.trim()||"";
@@ -344,6 +1432,7 @@ $("gguf-files").onchange=showSelectedModel;
 $("model-download").onclick=beginModelDownload;
 $("model-cancel").onclick=cancelModelDownload;
 $("model-library-refresh").onclick=refreshModelFiles;
+$("model-partials-refresh").onclick=refreshPartialDownloads;
 $("model-inspect").onclick=async()=>{
  const path=$("model-library").value;if(!path){$("model-inspection").textContent="Select a downloaded GGUF first.";return}
  try{
@@ -355,74 +1444,350 @@ $("model-remove").onclick=async()=>{
  const path=$("model-library").value;if(!path){announceStatus("model-selection-status","Select a downloaded model first.");return}
  const confirmation=window.prompt("Type DELETE MODEL "+path+" to remove this inactive GGUF file.");
  if(confirmation!=="DELETE MODEL "+path)return;
- try{await api("/api/v1/models/remove",{method:"POST",body:JSON.stringify({path,confirmation})});announceStatus("model-selection-status","Removed "+path+".");await refreshModelFiles()}
- catch(error){announceStatus("model-selection-status","Model was not removed: "+error.message)}
+ try{await window.LocalCastModelManager.removeModel(path,confirmation)}
+ catch(error){announceStatus("model-selection-status","Model was not removed or could not be confirmed: "+error.message+" Refresh the model list before retrying.")}
 };
 $("model-set-active").onclick=setActiveModel;
 $("preset").onchange=()=>{const presets={"Balanced companion":[65,45,55,20,90,35],"Quiet observer":[45,20,30,10,80,15]};const values=presets[$("preset").value];["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"].forEach((id,index)=>$(id).value=values[index])};
-$("save-offline-mode").onclick=async()=>{try{const enabled=$("offline-mode").checked;await api("/api/v1/settings",{method:"POST",body:JSON.stringify({offline_mode:enabled})});announceStatus("offline-mode-status",enabled?"ENABLED · all outbound chat suppressed":"Disabled");$("notice").textContent=enabled?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";await refreshRuntime()}catch(e){announceStatus("offline-mode-status","Save failed: "+e.message)}};
-$("runtime-start").onclick=async()=>{try{await api("/api/v1/runtime/start",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
-$("runtime-stop").onclick=async()=>{try{await api("/api/v1/runtime/stop",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
-$("clear-stream-context").onclick=async()=>{try{await api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"});$("notice").textContent="Temporary conversation and stream context cleared.";await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
-async function refreshViewers(){const output=$("viewer-list"),previous=Boolean(output.textContent.trim());output.setAttribute("aria-busy","true");announceStatus("viewer-list-status","Loading viewer notes…");try{const result=await api("/api/v1/viewers");if(!result||(!Array.isArray(result.viewers)&&(!result.viewers||typeof result.viewers!=="object")))throw new Error("The viewer-profile response has an invalid shape.");const viewers=result.viewers;output.textContent=JSON.stringify(viewers,null,2);const count=Array.isArray(viewers)?viewers.length:Object.keys(viewers).length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). The detailed owner-only records are shown below.")}catch(e){announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""))}finally{output.setAttribute("aria-busy","false")}}
-async function refreshViewerDigests(){
+let savedOfflineMode=null,offlineModeSaving=false,offlineModeSaveError="";
+function acceptOfflineModeState(){savedOfflineMode=$("offline-mode").checked;updateOfflineModeSaveState()}
+function updateOfflineModeSaveState(message){
+ const button=$("save-offline-mode"),dirty=savedOfflineMode!==null&&$("offline-mode").checked!==savedOfflineMode;
+ const operationBusy=offlineModeSaving||runtimeControlBusy;
+ $("offline-mode").disabled=operationBusy||savedOfflineMode===null;
+ button.disabled=operationBusy||savedOfflineMode===null||!dirty;
+ $("system-offline-test-mode")?.setAttribute("aria-busy",String(operationBusy));
+ announceStatus("offline-mode-status",message||offlineModeSaveError||(offlineModeSaving?"Saving Offline Test Mode…":dirty?"Unsaved Offline Test Mode change.":"Offline Test Mode setting saved."));
+ return dirty;
+}
+$("offline-mode").addEventListener("change",()=>{offlineModeSaveError="";updateOfflineModeSaveState()});
+$("save-offline-mode").onclick=async()=>{
+ if(offlineModeSaving)return;
+ if(runtimeControlBusy){updateOfflineModeSaveState("Wait for the runtime operation to finish before changing Offline Test Mode.");return}
+ if(savedOfflineMode===null){updateOfflineModeSaveState("Load the saved Offline Test Mode setting before saving.");return}
+ const button=$("save-offline-mode"),submitted=$("offline-mode").checked;
+ let saveRequestSubmitted=false;
+ offlineModeSaveError="";offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();renderRuntimeControlState();
+ try{
+  const savePromise=api("/api/v1/offline-mode/save",{method:"POST",body:JSON.stringify({enabled:submitted,expected_enabled:savedOfflineMode})});
+  saveRequestSubmitted=true;
+  const result=await savePromise;
+  const applyInfo=result?.apply_info;
+  const applyEntry=applyInfo&&typeof applyInfo==="object"&&!Array.isArray(applyInfo)&&Object.keys(applyInfo).length===1?applyInfo.offline_mode:null;
+  const applyInfoValid=!!applyEntry&&typeof applyEntry==="object"&&!Array.isArray(applyEntry)&&Object.keys(applyEntry).sort().join(",")==="description,mode"&&applyEntry.mode==="next_message"&&typeof applyEntry.description==="string"&&applyEntry.description.trim().length>0&&applyEntry.description===applyEntry.description.trim();
+  const restartServices=result?.restart_dependency_services;
+  const restartServicesValid=!!restartServices&&typeof restartServices==="object"&&!Array.isArray(restartServices)&&Object.keys(restartServices).length===0;
+  if(!result||result.saved!==true||!result.settings||result.settings.offline_mode!==submitted||!applyInfoValid||!Array.isArray(result.restart_required)||result.restart_required.length!==0||!restartServicesValid)throw new Error("The server did not confirm the requested Offline Test Mode value and its exact apply/restart metadata.");
+  savedOfflineMode=submitted;
+  updateOfflineModeSaveState(submitted?"ENABLED · all outbound chat suppressed":"Disabled · normal live safeguards apply");
+  $("notice").textContent=submitted?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";
+  void refreshRuntime();
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(saveRequestSubmitted){
+   savedOfflineMode=null;
+   offlineModeSaveError="Offline Test Mode save was not confirmed: "+error.message+" The server may have saved the submitted value. The editor is locked until the saved setting is reloaded; do not assume the previous mode is still active.";
+   if(error.status===409){
+    try{
+     const current=await api("/api/v1/settings");
+     if(!current?.settings||typeof current.settings.offline_mode!=="boolean")throw new Error("The settings response did not include a valid offline_mode value.");
+     savedOfflineMode=current.settings.offline_mode;
+     offlineModeSaveError="";
+     updateOfflineModeSaveState("Conflict: saved mode is now "+(savedOfflineMode?"ENABLED":"Disabled")+". Your pending choice was kept; review it before saving again.");
+    }catch(refreshError){
+     offlineModeSaveError="Offline Test Mode save was rejected because another editor changed it. Your pending choice was kept, but the latest saved baseline could not be loaded ("+refreshError.message+"). Refresh before saving again.";
+    }
+   }else try{
+    const current=await api("/api/v1/settings");
+    if(!current?.settings||typeof current.settings.offline_mode!=="boolean")throw new Error("The settings response did not include a valid offline_mode value.");
+    savedOfflineMode=current.settings.offline_mode;
+    offlineModeSaveError="";
+    updateOfflineModeSaveState(current.settings.offline_mode===submitted
+     ?"Reconciled from saved settings: "+(submitted?"ENABLED · all outbound chat suppressed.":"Disabled · normal live safeguards apply.")
+     :"Save outcome is uncertain; canonical settings show "+(savedOfflineMode?"Offline Test Mode ENABLED":"Offline Test Mode disabled")+". Your submitted choice was preserved for review.");
+   }catch(refreshError){
+    offlineModeSaveError+=" Refresh the saved settings before making another change ("+refreshError.message+").";
+   }
+  }else offlineModeSaveError="Offline Test Mode save was not submitted: "+error.message+" Your selection was retained; correct the issue before retrying.";
+ }
+ finally{offlineModeSaving=false;button.dataset.saving="false";updateOfflineModeSaveState();renderRuntimeControlState()}
+};
+let runtimeControlBusy=false;
+let lastRuntimeRunning=null;
+function renderRuntimeControlState(message){
+ const operationBusy=runtimeControlBusy||offlineModeSaving;
+ ["runtime-start","runtime-stop","clear-stream-context"].forEach(id=>{const control=$(id);if(!control)return;const runtimeStateUnavailable=lastRuntimeRunning===null;const stateDisablesControl=id==="runtime-start"?lastRuntimeRunning===true:id==="runtime-stop"?lastRuntimeRunning===false:false;control.disabled=operationBusy||runtimeStateUnavailable&&id!=="clear-stream-context"||stateDisablesControl});
+ $("runtime-status")?.closest(".card")?.setAttribute("aria-busy",String(operationBusy));
+ if(message)announceStatus("runtime-control-status",message);
+}
+async function runRuntimeControl(label,operation,{success,refresh=true}={}){
+ if(runtimeControlBusy)return false;
+ if(offlineModeSaving){renderRuntimeControlState("Wait for the Offline Test Mode save to finish before starting a runtime operation.");return false}
+ runtimeControlBusy=true;renderRuntimeControlState(label+"…");
+ updateOfflineModeSaveState();
+ try{
+  const result=await operation();
+  if(refresh)await refreshRuntime();
+  const successMessage=typeof success==="function"?success(result):success;
+  renderRuntimeControlState(successMessage||label+" completed.");
+  return result??true;
+ }catch(error){
+  const submitted=error?.requestSubmitted===true;
+  const rejected=submitted&&Number.isInteger(error.status)&&error.status>=400&&error.status<500;
+  renderRuntimeControlState(submitted&&!rejected
+   ?label+" outcome is unconfirmed: "+error.message+" The backend may have completed the operation before acknowledgement failed. Refresh runtime status and inspect the operation's saved data/logs before retrying; do not assume it failed."
+   :label+(rejected?" was rejected: ":" could not be started: ")+error.message);
+  return false;
+ }finally{runtimeControlBusy=false;renderRuntimeControlState();updateOfflineModeSaveState()}
+}
+$("runtime-start").onclick=()=>runRuntimeControl("Starting companion runtime",()=>api("/api/v1/runtime/start",{method:"POST"}),{success:"Companion runtime start request completed; check runtime health for its current state."});
+$("runtime-stop").onclick=()=>runRuntimeControl("Stopping companion runtime",()=>api("/api/v1/runtime/stop",{method:"POST"}),{success:"Companion runtime stop request completed; check runtime health for its current state."});
+$("clear-stream-context").onclick=async()=>{
+ let confirmed=false;
+ try{confirmed=await window.LocalCastUI.confirmAction("Clear the temporary stream context and permanently remove the saved channel conversation transcript and channel digest? Queued and in-flight replies using the old context will be invalidated. Owner-managed viewer profiles and facts, saved settings and the running/stopped state are not deleted or changed.");}
+ catch(error){renderRuntimeControlState("Stream-context clearing was cancelled because confirmation could not be completed: "+error.message+" No clearing request was submitted; runtime and saved conversation data remain unchanged. Retry when confirmation is available.");return}
+ if(!confirmed)return;
+ return runRuntimeControl("Clearing temporary conversation and stream context",async()=>{
+  const result=await api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"});
+  if(!result||result.cleared!==true||result.ephemeral_context_cleared!==true||result.queued_replies_invalidated!==true||typeof result.persistent_channel_history_cleared!=="boolean")throw new Error("The server did not return a complete stream-context clearing result.");
+  return result;
+ },{success:result=>result.persistent_channel_history_cleared
+  ?"Temporary context and queued replies were cleared; the saved channel transcript and digest were also removed. Viewer profiles and facts remain unchanged."
+  :"Temporary context and queued replies were cleared, but the saved channel transcript or digest could not be fully removed. Check runtime logs before assuming persistent history is gone."});
+};
+const viewerFieldIds=["viewer-id","viewer-name","viewer-interests","viewer-jokes","viewer-preferences","viewer-relationship","viewer-moments"];
+let savedViewerEditorState=JSON.stringify(viewerFieldIds.map(id=>$(id).value));
+let savedViewerRecords={};
+let viewerListLoadRequest=0;
+let viewerSaveBusy=false;
+let viewerDeleteBusy=false;
+let viewerDiscardConfirming=false;
+function currentViewerEditorState(){return JSON.stringify(viewerFieldIds.map(id=>$(id).value))}
+function updateViewerEditorState(message){
+ const baselineKnown=savedViewerEditorState!==null;
+ const dirty=!baselineKnown||currentViewerEditorState()!==savedViewerEditorState;
+ $("viewer-save").disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||!baselineKnown||!dirty;
+ $("viewer-refresh").disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming;
+ $("viewer-delete").disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming;
+ $("viewer-record-select").disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming;
+ $("viewer-delete-id").disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming;
+ viewerFieldIds.forEach(id=>$(id).disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming);
+ $("viewer-edit-state").textContent=message||(viewerDiscardConfirming?"Waiting for confirmation to discard viewer-note edits…":viewerSaveBusy?"Saving viewer notes…":!baselineKnown?"Saved viewer notes must be refreshed before another save.":dirty?"Unsaved viewer-note changes. Loading another profile or refreshing asks before replacing them.":"Viewer-note editor is saved.");
+ return dirty;
+}
+function acceptViewerEditorState(snapshot=currentViewerEditorState()){savedViewerEditorState=snapshot;updateViewerEditorState()}
+function clearViewerEditor(){
+ viewerFieldIds.forEach(id=>$(id).value="");
+ acceptViewerEditorState();
+}
+function loadViewerRecord(userId){
+ const record=savedViewerRecords[userId];
+ if(!record)return false;
+ $("viewer-id").value=userId;
+ $("viewer-name").value=record.preferred_name||"";
+ $("viewer-interests").value=Array.isArray(record.interests)?record.interests.join(", "):"";
+ $("viewer-jokes").value=Array.isArray(record.community_jokes)?record.community_jokes.join(", "):"";
+ $("viewer-preferences").value=Array.isArray(record.preferences)?record.preferences.join(", "):"";
+ $("viewer-relationship").value=Array.isArray(record.relationship_context)?record.relationship_context.join(", "):"";
+ $("viewer-moments").value=Array.isArray(record.shared_moments)?record.shared_moments.join(", "):"";
+ acceptViewerEditorState();
+ announceStatus("viewer-editor-status","Loaded saved notes for Twitch user "+userId+". Changes are local until saved.");
+ return true;
+}
+viewerFieldIds.forEach(id=>$(id).addEventListener("input",updateViewerEditorState));
+let viewerSelectionRequest=0;
+$("viewer-record-select").addEventListener("change",async()=>{
+ const selectionRequest=++viewerSelectionRequest;
+ const id=$("viewer-record-select").value;if(!id)return;
+ const editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-id").value;
+ if(viewerDiscardConfirming)return;
+ if(updateViewerEditorState()){
+  viewerDiscardConfirming=true;updateViewerEditorState();
+  let confirmed=false,confirmationError=null;
+  try{confirmed=await window.LocalCastUI.confirmAction("Load another viewer profile and discard the unsaved edits?")}
+  catch(error){confirmationError=error}
+  finally{viewerDiscardConfirming=false;updateViewerEditorState()}
+  if(confirmationError){
+   if(selectionRequest===viewerSelectionRequest&&$("viewer-record-select").value===id)$("viewer-record-select").value=selectedViewerId;
+   announceStatus("viewer-editor-status","Viewer profile switch cancelled because discard confirmation failed: "+confirmationError.message+" Your current entries were preserved; retry when confirmation is available.");
+   return;
+  }
+  if(!confirmed){
+   if(selectionRequest===viewerSelectionRequest&&$("viewer-record-select").value===id)$("viewer-record-select").value=selectedViewerId;
+   return;
+  }
+ }
+ if(selectionRequest!==viewerSelectionRequest)return;
+ if(currentViewerEditorState()!==editorSnapshot||$("viewer-id").value!==selectedViewerId||$("viewer-record-select").value!==id){
+  announceStatus("viewer-editor-status","Viewer profile switch cancelled because the editor or selected profile changed while discard confirmation was open. Your current entries were preserved.");
+  updateViewerEditorState();
+  return;
+ }
+ loadViewerRecord(id);
+});
+$("viewer-create-first").onclick=()=>{$("viewer-id").focus();$("viewer-id").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});};
+async function refreshViewers({discard=false,preserveDraft=false,afterDelete=false}={}){
+ if(viewerDiscardConfirming){announceStatus("viewer-list-status","Wait for the viewer discard confirmation to finish before refreshing.");return false}
+ if(viewerDeleteBusy&&!afterDelete){announceStatus("viewer-list-status","Refresh paused while a viewer record is being deleted.");return false}
+ if(viewerSaveBusy&&!preserveDraft){announceStatus("viewer-list-status","Refresh paused while viewer notes are being saved.");return false}
+ const output=$("viewer-list"),previous=Boolean(output.textContent.trim());
+ const editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-record-select").value;
+ if(!preserveDraft&&updateViewerEditorState()&&!discard){
+  viewerDiscardConfirming=true;updateViewerEditorState();
+  let confirmed=false,confirmationError=null;
+  try{confirmed=await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?")}
+  catch(error){confirmationError=error}
+  finally{viewerDiscardConfirming=false;updateViewerEditorState()}
+  if(confirmationError){announceStatus("viewer-list-status","Viewer refresh cancelled because discard confirmation failed: "+confirmationError.message+" Your current editor entries were preserved; retry when confirmation is available.");return false}
+  if(!confirmed)return false;
+  if(currentViewerEditorState()!==editorSnapshot||$("viewer-record-select").value!==selectedViewerId){
+   announceStatus("viewer-editor-status","Viewer refresh cancelled because the editor or selected profile changed while discard confirmation was open. Your current entries were preserved.");
+   updateViewerEditorState();
+   return false;
+  }
+ }
+ const requestId=++viewerListLoadRequest;
+ output.setAttribute("aria-busy","true");$("viewer-refresh").disabled=true;announceStatus("viewer-list-status","Loading viewer notes…");
+ try{
+  const result=await api("/api/v1/viewers");
+  if(requestId!==viewerListLoadRequest)return false;
+  if(!result||(!Array.isArray(result.viewers)&&(!result.viewers||typeof result.viewers!=="object")))throw new Error("The viewer-profile response has an invalid shape.");
+  const viewers=result.viewers;
+  savedViewerRecords=Array.isArray(viewers)?Object.fromEntries(viewers.filter(v=>v&&v.user_id!==undefined).map(v=>[String(v.user_id),v])):viewers;
+  const ids=Object.keys(savedViewerRecords).sort(),editorChangedDuringLoad=currentViewerEditorState()!==editorSnapshot;
+  const select=$("viewer-record-select"),selectionToPreserve=select.value||selectedViewerId;select.replaceChildren(new Option(ids.length?"Choose a saved viewer profile":"No saved viewer profiles yet — enter a Twitch user ID below", ""));
+  ids.forEach(id=>select.add(new Option((savedViewerRecords[id].preferred_name||"Viewer")+" · "+id,id)));
+  if(ids.includes(selectionToPreserve))select.value=selectionToPreserve;
+  output.classList.toggle("empty-state",!ids.length);output.textContent=ids.length?JSON.stringify(viewers,null,2):"No saved viewer profiles yet. Create the first owner-managed profile using a stable numeric Twitch user ID; add only useful, non-sensitive notes the viewer would reasonably expect the companion to retain.";const createButton=$("viewer-create-first");if(createButton)createButton.hidden=ids.length>0;
+  if(editorChangedDuringLoad)announceStatus("viewer-editor-status","Your viewer-note edits made during refresh were preserved. Review the refreshed saved list before loading another profile.");
+  else if(!preserveDraft&&$("viewer-id").value&&savedViewerRecords[$("viewer-id").value])loadViewerRecord($("viewer-id").value);
+  else if(discard)clearViewerEditor();
+  const count=ids.length;announceStatus("viewer-list-status",count?"Loaded "+count+" viewer profile(s). Select a record to edit its owner-only notes."+(editorChangedDuringLoad?" Your newer editor draft was preserved.":""):"No saved viewer profiles yet. Enter a numeric Twitch user ID and save viewer notes to create a profile.");return true;
+ }catch(e){if(requestId===viewerListLoadRequest)announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""));return false}
+ finally{if(requestId===viewerListLoadRequest){output.setAttribute("aria-busy","false");$("viewer-refresh").disabled=viewerSaveBusy||viewerDeleteBusy}}
+}
+
+let viewerDigestLoadRequest=0;
+let viewerDigestRefreshInFlight=false;
+async function refreshViewerDigests({afterMutation=false}={}){
+ if(viewerDigestRefreshInFlight){announceStatus("digest-status","The viewer-digest list is already refreshing. Wait for it to finish before requesting another refresh.");return false}
+ if(viewerDigestMutationInFlight&&!afterMutation){announceStatus("digest-status","A viewer-digest change is being saved; refresh will be available when it finishes.");return false}
+ viewerDigestRefreshInFlight=true;
+ const requestId=++viewerDigestLoadRequest;
  const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount),openViewers=new Set(Array.from(root.querySelectorAll("details[data-viewer-id][open]"),item=>item.dataset.viewerId));root.setAttribute("aria-busy","true");announceStatus("digest-status","Loading…");
  try{
-  const result=await api("/api/v1/viewer-digests");const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items))||Object.values(digests).some(items=>items.some(item=>!item||typeof item.content!=="string")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
+  const result=await api("/api/v1/viewer-digests");if(requestId!==viewerDigestLoadRequest)return;const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.entries(digests).some(([userId,items])=>!/^[0-9]{1,32}$/.test(userId)||!Array.isArray(items)||items.length>12||items.some(item=>!item||!["user","assistant"].includes(item.role)||typeof item.content!=="string"||!item.content.trim()||item.content.length>180||typeof item.display!=="string"||item.display.length>100||typeof item.timestamp!=="number"||!Number.isFinite(item.timestamp)||item.timestamp<0||item.timestamp>8640000000000||typeof item.pinned!=="boolean")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
   const viewerIds=Object.keys(digests).sort();
-  if(!viewerIds.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No long-term conversation digests have been created yet.";fragment.appendChild(empty)}
+  if(!viewerIds.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No long-term conversation digests yet. Digests are created automatically when a viewer’s saved conversation history grows beyond 100 turns; older turns are then condensed into a small set of excerpts. Until that threshold is reached, recent turns remain in the viewer timeline rather than this list. The configured viewer-history retention period can also expire both recent history and digests.";fragment.appendChild(empty)}
   viewerIds.forEach(userId=>{
    const card=document.createElement("details");card.className="card viewer-digest-card";card.dataset.viewerId=userId;card.open=openViewers.has(userId);
    const heading=document.createElement("summary");heading.textContent="Twitch user "+userId+" · "+digests[userId].length+" excerpt(s)";card.appendChild(heading);
    digests[userId].forEach((item,index)=>{
     count++;const entry=document.createElement("div");entry.style.cssText="border-top:1px solid #30394a;padding:10px 0";
-    const meta=document.createElement("small");meta.textContent=(item.role==="assistant"?"Companion":"Viewer")+" · "+(item.timestamp?new Date(item.timestamp*1000).toLocaleString():"timestamp unavailable")+(item.pinned?" · PINNED":"");entry.appendChild(meta);
+    const meta=document.createElement("small");meta.textContent=(item.role==="assistant"?"Companion":"Viewer")+" · "+(item.timestamp!==null&&item.timestamp!==undefined?new Date(item.timestamp*1000).toLocaleString():"timestamp unavailable")+(item.pinned?" · PINNED":"");entry.appendChild(meta);
     const body=document.createElement("p");body.textContent=item.content;entry.appendChild(body);
     const actions=document.createElement("div");actions.className="row";
-    const pin=document.createElement("button");pin.className="secondary";pin.textContent=item.pinned?"Unpin":"Pin";pin.onclick=()=>updateDigestItem(userId,index,item.pinned?"unpin":"pin");
-    const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit excerpt";edit.onclick=()=>{const revised=window.prompt("Edit this saved historical excerpt (max 180 characters):",item.content);if(revised!==null&&revised.trim()!==item.content)updateDigestItem(userId,index,"edit",revised)};
-    const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove excerpt";remove.onclick=async()=>{if(await window.LocalCastUI.confirmAction("Remove this historical excerpt for user "+userId+"?"))updateDigestItem(userId,index,"delete")};
+    const pin=document.createElement("button");pin.className="secondary";pin.textContent=item.pinned?"Unpin":"Pin";pin.title=(item.pinned?"Remove pin from":"Pin")+" this excerpt for Twitch user "+userId;pin.setAttribute("aria-label",(item.pinned?"Unpin":"Pin")+" conversation excerpt "+(index+1)+" for Twitch user "+userId);pin.onclick=()=>updateDigestItem(userId,index,item.pinned?"unpin":"pin",undefined,item);
+    const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit excerpt";edit.title="Edit saved conversation excerpt "+(index+1)+" for Twitch user "+userId;edit.setAttribute("aria-label","Edit conversation excerpt "+(index+1)+" for Twitch user "+userId);edit.onclick=()=>{const revised=window.prompt("Edit this saved historical excerpt (1–180 characters):",item.content);if(revised===null)return;const normalized=revised.trim();if(!normalized){announceStatus("digest-status","A conversation excerpt cannot be empty. The saved excerpt was not changed.");return}if(normalized.length>180){announceStatus("digest-status","Conversation excerpts are limited to 180 characters. Shorten the text before saving; the saved excerpt was not changed.");return}if(normalized!==item.content)updateDigestItem(userId,index,"edit",normalized,item)};
+    const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove excerpt";remove.title="Permanently remove saved conversation excerpt "+(index+1)+" for Twitch user "+userId;remove.setAttribute("aria-label","Remove conversation excerpt "+(index+1)+" for Twitch user "+userId);remove.onclick=async()=>{let confirmed=false;try{confirmed=await window.LocalCastUI.confirmAction("Remove this historical excerpt for user "+userId+"?")}catch(error){announceStatus("digest-status","Excerpt removal cancelled because confirmation failed: "+error.message+" No deletion request was submitted; the saved excerpt was preserved. Retry when confirmation is available.");return}if(confirmed)updateDigestItem(userId,index,"delete",undefined,item)};
     actions.append(pin,edit,remove);entry.appendChild(actions);card.appendChild(entry);
    });fragment.appendChild(card);
   });
   root.replaceChildren(fragment);
-  announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).");
- }catch(e){announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""))}finally{root.setAttribute("aria-busy","false")}
+  announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).");return true;
+ }catch(e){if(requestId===viewerDigestLoadRequest)announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""));return false}finally{viewerDigestRefreshInFlight=false;root.setAttribute("aria-busy","false")}
 }
-async function updateDigestItem(userId,index,action,content){
- try{const payload={user_id:userId,index,action};if(content!==undefined)payload.content=content;await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});await refreshViewerDigests()}
- catch(e){announceStatus("digest-status",e.message)}
+let viewerDigestMutationInFlight=false;
+async function updateDigestItem(userId,index,action,content,expectedItem){
+ if(viewerDigestRefreshInFlight){announceStatus("digest-status","The viewer-digest list is refreshing. Wait for it to finish before changing an excerpt.");return}
+ if(viewerDigestMutationInFlight){announceStatus("digest-status","A viewer-digest change is already being saved. Wait for it to finish before making another change.");return}
+ viewerDigestMutationInFlight=true;
+ const root=$("digest-list"),refresh=$("digest-refresh"),refreshWasDisabled=refresh.disabled;
+ const previousButtons=Array.from(root.querySelectorAll("button"),button=>({button,disabled:button.disabled}));
+ root.setAttribute("aria-busy","true");
+ previousButtons.forEach(item=>{item.button.disabled=true});
+ refresh.disabled=true;
+ let mutationRequestSubmitted=false;
+ try{
+  if(!expectedItem){announceStatus("digest-status","The selected excerpt has no saved baseline. Refresh the viewer digest before changing it.");return}
+  const card=Array.from(root.querySelectorAll("details[data-viewer-id]")).find(item=>item.dataset.viewerId===userId);
+  const expectedCount=card?card.children.length-1:-1;
+  if(expectedCount<1||index>=expectedCount){announceStatus("digest-status","The selected excerpt is no longer represented in the loaded digest list. Refresh before changing it.");return}
+  const payload={user_id:userId,index,action,expected_item:{role:expectedItem.role,display:expectedItem.display,content:expectedItem.content,timestamp:expectedItem.timestamp,pinned:expectedItem.pinned}};if(content!==undefined)payload.content=content;
+  
+  const mutationRequest=api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});
+  mutationRequestSubmitted=true;
+  const result=await mutationRequest;
+  const validItems=items=>Array.isArray(items)&&items.length<=12&&items.every(item=>item&&typeof item==="object"&&!Array.isArray(item)&&Object.keys(item).length===5&&["role","display","content","timestamp","pinned"].every(key=>Object.prototype.hasOwnProperty.call(item,key))&&["user","assistant"].includes(item.role)&&typeof item.display==="string"&&item.display.length<=100&&typeof item.content==="string"&&!!item.content.trim()&&item.content.length<=180&&typeof item.timestamp==="number"&&Number.isFinite(item.timestamp)&&item.timestamp>=0&&item.timestamp<=8640000000000&&typeof item.pinned==="boolean");
+  if(!result||!validItems(result.items))throw new Error("The server did not return a valid canonical viewer-digest item list.");
+  const returned=result.items;
+  if(action==="delete"){
+   if(returned.length!==expectedCount-1)throw new Error("The server response did not confirm removal of exactly one digest excerpt.");
+  }else{
+   if(returned.length!==expectedCount||!returned[index])throw new Error("The server response did not preserve the expected digest excerpt count.");
+   const actual=returned[index],expectedPinned=action==="pin"?true:action==="unpin"?false:expectedItem.pinned,expectedContent=action==="edit"?content.trim():expectedItem.content;
+   if(actual.role!==expectedItem.role||actual.display!==expectedItem.display||actual.content!==expectedContent||actual.timestamp!==expectedItem.timestamp||actual.pinned!==expectedPinned)throw new Error("The server response did not confirm the requested digest excerpt change.");
+  }
+  if(await refreshViewerDigests({afterMutation:true}))announceStatus("digest-status","Viewer-digest change was confirmed and the refreshed digest list is current.");
+  else announceStatus("digest-status","Viewer-digest change was confirmed by the server, but the digest list could not be refreshed. Refresh the list before making another change.");
+ }catch(e){
+  mutationRequestSubmitted=mutationRequestSubmitted||e.requestSubmitted===true;
+  if(e.status===409){
+   const refreshed=await refreshViewerDigests({afterMutation:true});
+   announceStatus("digest-status","This excerpt changed after it was loaded. The stale action was rejected; "+(refreshed?"the latest digest is displayed. Review the excerpt before trying again.":"the digest could not be refreshed. Refresh before making another change."));
+  }else if(!mutationRequestSubmitted)announceStatus("digest-status","Viewer-digest change was not submitted: "+e.message);
+  else{
+   const refreshed=await refreshViewerDigests({afterMutation:true});
+   announceStatus("digest-status","Viewer-digest change outcome is uncertain: "+e.message+(refreshed?" The digest list was refreshed; inspect the affected viewer’s excerpt before retrying.":" The digest list could not be refreshed; do not assume the change did or did not complete."));
+  }
+ }
+ finally{
+  viewerDigestMutationInFlight=false;
+  root.removeAttribute("aria-busy");
+  previousButtons.forEach(item=>{if(item.button.isConnected)item.button.disabled=item.disabled});
+  refresh.disabled=refreshWasDisabled;
+ }
 }
 $("digest-refresh").onclick=refreshViewerDigests;
+let viewerTimelineLoadRequest=0,viewerTimelineLoadInFlight=false;
 async function loadViewerTimeline(){
+ if(viewerTimelineLoadInFlight){announceStatus("timeline-status","The conversation timeline is already loading. Wait for it to finish before requesting another load.");return}
+ const requestId=++viewerTimelineLoadRequest;viewerTimelineLoadInFlight=true;
  const userId=$("timeline-user-id").value.trim();const query=$("timeline-query").value.trim();
  const root=$("timeline-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("timeline-status","Loading retained conversation turns and context preview…");
- if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("timeline-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
+ if(!/^[0-9]{1,32}$/.test(userId)){viewerTimelineLoadInFlight=false;announceStatus("timeline-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
-  const data=await api("/api/v1/viewer-history?"+params.toString());
-  if(!data||!Array.isArray(data.messages)||data.messages.some(item=>!item||typeof item.content!=="string"))throw new Error("The conversation timeline response has an invalid shape.");
+  const data=await api("/api/v1/viewer-history?"+params.toString());if(requestId!==viewerTimelineLoadRequest)return;
+  if($("timeline-user-id").value.trim()!==userId||$("timeline-query").value.trim()!==query){announceStatus("timeline-status","The viewer or search text changed while this timeline was loading. The previous results remain displayed; load again to inspect the current fields.");return}
+  if(!data||!Array.isArray(data.messages)||data.messages.length>100||data.messages.some(item=>!item||!["user","assistant"].includes(item.role)||typeof item.content!=="string"||item.content.length>1000||!Number.isFinite(item.timestamp)||item.timestamp<0||item.timestamp>8640000000000||(item.display!==undefined&&(typeof item.display!=="string"||item.display.length>100)))||(data.context_preview!==undefined&&(typeof data.context_preview!=="string"||data.context_preview.length>3000)))throw new Error("The conversation timeline response has an invalid shape.");
   const visibleMessages=data.messages.filter(item=>!query||item.content.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   visibleMessages.forEach(item=>{
    const row=document.createElement("article");row.style.cssText="border-top:1px solid #30394a;padding:10px 0";
    const meta=document.createElement("small");meta.textContent=(item.display|| (item.role==="assistant"?"Companion":"Viewer"))+" · "+new Date(item.timestamp*1000).toLocaleString();row.appendChild(meta);
    const body=document.createElement("p");body.textContent=item.content;row.appendChild(body);fragment.appendChild(row);
   });
-  if(!data.messages.length){const empty=document.createElement("p");empty.textContent="No retained recent conversation turns for this viewer.";fragment.appendChild(empty)}
-  else if(!visibleMessages.length){const empty=document.createElement("p");empty.textContent="No timeline turns match that search text.";fragment.appendChild(empty)}
+  if(!data.messages.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No retained recent conversation turns for this viewer.";fragment.appendChild(empty)}
+  else if(!visibleMessages.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No timeline turns match that search text.";fragment.appendChild(empty)}
   root.replaceChildren(fragment);$("timeline-preview").textContent=data.context_preview||"No matching older context was selected for this query.";
   announceStatus("timeline-status","Loaded "+visibleMessages.length+" matching turn(s) from "+data.messages.length+" retained turn(s).");
- }catch(e){announceStatus("timeline-status","Timeline unavailable: "+e.message+(hadPrevious?" The previous timeline remains displayed.":""))}finally{root.setAttribute("aria-busy","false")}
+ }catch(e){if(requestId===viewerTimelineLoadRequest)announceStatus("timeline-status","Timeline unavailable: "+e.message+(hadPrevious?" The previous timeline remains displayed.":""))}finally{if(requestId===viewerTimelineLoadRequest){viewerTimelineLoadInFlight=false;root.setAttribute("aria-busy","false")}}
 }
 $("timeline-load").onclick=loadViewerTimeline;
+let viewerFactsLoadRequest=0,viewerFactsLoadInFlight=false;
 async function loadViewerFacts(){
+ if(viewerFactsLoadInFlight){announceStatus("facts-status","Viewer fact provenance is already loading. Wait for it to finish before requesting another load.");return}
+ const requestId=++viewerFactsLoadRequest;viewerFactsLoadInFlight=true;
  const userId=$("facts-user-id").value.trim();const query=$("facts-query").value.trim();
  const root=$("facts-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("facts-status","Loading…");
- if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("facts-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
+ if(!/^[0-9]{1,32}$/.test(userId)){viewerFactsLoadInFlight=false;announceStatus("facts-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
-  const data=await api("/api/v1/viewer-facts?"+params.toString());
-  if(!data||!Array.isArray(data.facts)||!data.profile||typeof data.profile!=="object")throw new Error("The viewer-facts response has an invalid shape.");
+  const data=await api("/api/v1/viewer-facts?"+params.toString());if(requestId!==viewerFactsLoadRequest)return;
+  if($("facts-user-id").value.trim()!==userId||$("facts-query").value.trim()!==query){announceStatus("facts-status","The viewer or search text changed while fact provenance was loading. The previous results remain displayed; load again to inspect the current fields.");return}
+  const profileKeys=["preferred_name","interests","preferences","community_jokes","relationship_context","shared_moments"],factKeys=["field","value","origin","source_message","observed_at","confidence","status"];
+  const validProfile=profile=>profile&&typeof profile==="object"&&!Array.isArray(profile)&&Object.keys(profile).every(key=>profileKeys.includes(key))&&(!Object.prototype.hasOwnProperty.call(profile,"preferred_name")||(typeof profile.preferred_name==="string"&&profile.preferred_name.length<=40))&&["interests","preferences","community_jokes"].every(key=>!Object.prototype.hasOwnProperty.call(profile,key)||(Array.isArray(profile[key])&&profile[key].length<=20&&profile[key].every(value=>typeof value==="string"&&!!value.trim()&&value.length<=120)))&&["relationship_context","shared_moments"].every(key=>!Object.prototype.hasOwnProperty.call(profile,key)||(Array.isArray(profile[key])&&profile[key].length<=12&&profile[key].every(value=>typeof value==="string"&&!!value.trim()&&value.length<=160)));
+  if(!data||data.user_id!==userId||!Array.isArray(data.facts)||data.facts.length>200||!validProfile(data.profile)||data.facts.some(fact=>!fact||typeof fact!=="object"||Array.isArray(fact)||Object.keys(fact).length!==factKeys.length||!factKeys.every(key=>Object.prototype.hasOwnProperty.call(fact,key))||!["preferred_name","interests","preferences","community_jokes"].includes(fact.field)||!["viewer_explicit","owner"].includes(fact.origin)||typeof fact.value!=="string"||!fact.value.trim()||fact.value.length>120||!["active","superseded","retracted"].includes(fact.status)||typeof fact.confidence!=="number"||!Number.isFinite(fact.confidence)||fact.confidence<0||fact.confidence>1||typeof fact.observed_at!=="number"||!Number.isFinite(fact.observed_at)||fact.observed_at<0||fact.observed_at>8640000000000||typeof fact.source_message!=="string"||fact.source_message.length>2000))throw new Error("The viewer-facts response has an invalid shape.");
   const profile=document.createElement("section");profile.className="card";
   const heading=document.createElement("h3");heading.textContent="Current profile values";profile.appendChild(heading);
   const profileBody=document.createElement("pre");profileBody.textContent=JSON.stringify(data.profile,null,2);profile.appendChild(profileBody);fragment.appendChild(profile);
@@ -430,94 +1795,686 @@ async function loadViewerFacts(){
   const factsHeading=document.createElement("h3");factsHeading.textContent="Fact provenance ("+data.facts.length+")";facts.appendChild(factsHeading);
   data.facts.forEach(fact=>{
    const entry=document.createElement("article");entry.style.cssText="border-top:1px solid #30394a;padding:10px 0";
-   const meta=document.createElement("small");meta.textContent=fact.field+" · "+fact.origin+" · confidence "+Number(fact.confidence).toFixed(2)+" · "+fact.status+" · "+(fact.observed_at?new Date(fact.observed_at*1000).toLocaleString():"date unavailable");entry.appendChild(meta);
+   const meta=document.createElement("small");meta.textContent=fact.field+" · "+fact.origin+" · confidence "+Number(fact.confidence).toFixed(2)+" · "+fact.status+" · "+(fact.observed_at!==null&&fact.observed_at!==undefined?new Date(fact.observed_at*1000).toLocaleString():"date unavailable");entry.appendChild(meta);
    const value=document.createElement("p");value.textContent=fact.value;entry.appendChild(value);
    if(fact.source_message){const source=document.createElement("details");const summary=document.createElement("summary");summary.textContent="View safe source message";source.appendChild(summary);const sourceText=document.createElement("p");sourceText.textContent=fact.source_message;source.appendChild(sourceText);entry.appendChild(source)}
    facts.appendChild(entry);
   });
-  if(!data.facts.length){const empty=document.createElement("p");empty.textContent="No provenance records match. Legacy facts may predate provenance tracking.";facts.appendChild(empty)}
+  if(!data.facts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No provenance records match. Legacy facts may predate provenance tracking.";facts.appendChild(empty)}
   fragment.appendChild(facts);root.replaceChildren(fragment);announceStatus("facts-status","Inspected viewer "+userId+".");
- }catch(e){announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}finally{root.setAttribute("aria-busy","false")}
+ }catch(e){if(requestId===viewerFactsLoadRequest)announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}finally{if(requestId===viewerFactsLoadRequest){viewerFactsLoadInFlight=false;root.setAttribute("aria-busy","false")}}
 }
 $("facts-load").onclick=loadViewerFacts;
 
-async function refreshCharacterContinuity(){
+const continuityCardsRoot=$("character-continuity-cards");
+let savedContinuityState=null,continuitySaveBusy=false,continuityRefreshBusy=false,continuityResetBusy=false,continuityConfirming=false;
+function normalizeContinuityCards(value){
+ if(!Array.isArray(value)||value.length>20)throw new Error("Saved curiosity cards must be a list of at most 20 cards.");
+ const ids=new Set();
+ return value.map(card=>{
+  if(!card||typeof card!=="object"||Array.isArray(card)||Object.keys(card).sort().join(",")!=="active,id,keywords,notes,topic")throw new Error("A curiosity card has an invalid shape.");
+  if(typeof card.id!=="string"||!/^[a-z0-9_-]{1,32}$/.test(card.id)||ids.has(card.id))throw new Error("Curiosity-card IDs must be unique short slugs.");
+  ids.add(card.id);
+  if(typeof card.topic!=="string"||!card.topic.trim()||card.topic.trim().length>80)throw new Error("Each card needs a topic of 1–80 characters.");
+  if(typeof card.notes!=="string"||!card.notes.trim()||card.notes.trim().length>300)throw new Error("Each card needs notes of 1–300 characters.");
+  if(!Array.isArray(card.keywords)||card.keywords.length<1||card.keywords.length>15||card.keywords.some(k=>typeof k!=="string"||!k.trim()||k.trim().length>40))throw new Error("Each card needs 1–15 keywords of at most 40 characters.");
+  if(typeof card.active!=="boolean")throw new Error("Each card's active state must be boolean.");
+  return {id:card.id,topic:card.topic.trim(),notes:card.notes.trim(),keywords:[...new Set(card.keywords.map(k=>k.trim().toLowerCase()))],active:card.active};
+ });
+}
+function currentContinuityState(){
+ return JSON.stringify([...continuityCardsRoot.querySelectorAll("[data-continuity-card]")].map(card=>{
+  const field=name=>card.querySelector('[data-field="'+name+'"]');
+  return {id:card.dataset.cardId,topic:field("topic").value.trim(),notes:field("notes").value.trim(),keywords:field("keywords").value.split(",").map(k=>k.trim()).filter(Boolean),active:field("active").checked};
+ }));
+}
+function renderContinuityCards(cards){
+ continuityCardsRoot.replaceChildren();
+ if(!cards.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No curiosity cards saved. Add a card to give the companion a durable topic to reconnect with.";continuityCardsRoot.append(empty);return}
+ for(const card of cards){
+  const fieldset=document.createElement("fieldset");fieldset.className="continuity-card-editor";fieldset.dataset.continuityCard="true";fieldset.dataset.cardId=card.id;
+  const legend=document.createElement("legend");legend.textContent=card.topic||"New curiosity card";fieldset.append(legend);
+  const addField=(labelText,name,tag,value,maxLength,helpText)=>{
+   const label=document.createElement("label");label.textContent=labelText;
+   const control=document.createElement(tag);control.dataset.field=name;
+   if(tag==="textarea"){control.rows=3;control.maxLength=maxLength}else{control.type="text";control.maxLength=maxLength}
+   control.value=value;label.append(control);fieldset.append(label);
+   if(helpText){const help=document.createElement("small");help.className="muted";help.textContent=helpText;fieldset.append(help)}
+   return control;
+  };
+  const topic=addField("Topic","topic","input",card.topic,80,"A short subject the companion can recognise.");
+  addField("Notes","notes","textarea",card.notes,300,"What should the companion remember about this interest?");
+  addField("Keywords (comma-separated)","keywords","input",card.keywords.join(", "),600,"Use 1–15 short words or phrases that may appear in chat.");
+  const activeLabel=document.createElement("label");const active=document.createElement("input");active.type="checkbox";active.dataset.field="active";active.checked=card.active;activeLabel.append(active,document.createTextNode(" Active — allow this card to match chat"));fieldset.append(activeLabel);
+  const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.dataset.removeContinuityCard="true";remove.textContent="Remove card";remove.setAttribute("aria-label","Remove curiosity card: "+card.topic);fieldset.append(remove);
+  topic.addEventListener("input",()=>{legend.textContent=topic.value.trim()||"New curiosity card"});
+  continuityCardsRoot.append(fieldset);
+ }
+}
+function makeContinuityCard(){
+ const bytes=new Uint8Array(8);crypto.getRandomValues(bytes);
+ return {id:"card-"+Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join(""),topic:"",notes:"",keywords:[""],active:true};
+}
+function updateContinuityEditState(message){
+ const dirty=savedContinuityState!==null&&currentContinuityState()!==savedContinuityState,locked=continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming;
+ continuityCardsRoot.querySelectorAll("input,textarea,button").forEach(control=>control.disabled=locked);
+ $("continuity-add").disabled=locked||continuityCardsRoot.querySelectorAll("[data-continuity-card]").length>=20;
+ $("continuity-save").disabled=locked||!dirty;
+ $("continuity-refresh").disabled=locked;$("continuity-reset").disabled=locked;
+ $("continuity-edit-state").textContent=message||(continuityConfirming?"Waiting for confirmation before replacing or resetting saved curiosity cards…":continuitySaveBusy?"Saving the submitted curiosity-card snapshot…":continuityRefreshBusy?"Loading the saved curiosity-card snapshot…":continuityResetBusy?"Resetting saved curiosity cards…":dirty?"Unsaved changes — save or discard before reloading/resetting.":"All changes saved.");
+ return dirty;
+}
+function acceptContinuityState(){savedContinuityState=currentContinuityState();updateContinuityEditState()}
+continuityCardsRoot.addEventListener("input",updateContinuityEditState);
+continuityCardsRoot.addEventListener("change",updateContinuityEditState);
+continuityCardsRoot.addEventListener("click",event=>{
+ const button=event.target.closest("[data-remove-continuity-card]");if(!button||continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming)return;
+ button.closest("[data-continuity-card]").remove();
+ if(!continuityCardsRoot.querySelector("[data-continuity-card]"))renderContinuityCards([]);
+ updateContinuityEditState();
+});
+$("continuity-add").onclick=()=>{
+ if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming)return;
+ const existing=[...continuityCardsRoot.querySelectorAll("[data-continuity-card]")];
+ if(existing.length>=20){announceStatus("continuity-status","A maximum of 20 curiosity cards can be saved.");return}
+ const cards=existing.map(card=>{const field=name=>card.querySelector('[data-field="'+name+'"]');return {id:card.dataset.cardId,topic:field("topic").value,notes:field("notes").value,keywords:field("keywords").value.split(",").map(k=>k.trim()).filter(Boolean),active:field("active").checked}});
+ cards.push(makeContinuityCard());renderContinuityCards(cards);updateContinuityEditState();
+ const first=continuityCardsRoot.querySelector('[data-continuity-card] [data-field="topic"]');if(first)first.focus();
+};
+function normalizeContinuityCardsFromEditor(){
+ const raw=[...continuityCardsRoot.querySelectorAll("[data-continuity-card]")].map(card=>{
+  const field=name=>card.querySelector('[data-field="'+name+'"]');
+  return {id:card.dataset.cardId,topic:field("topic").value,notes:field("notes").value,keywords:field("keywords").value.split(",").map(k=>k.trim()).filter(Boolean),active:field("active").checked};
+ });
+ return normalizeContinuityCards(raw);
+}
+async function refreshCharacterContinuity({discard=false}={}){
+ if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming){updateContinuityEditState("Wait for the current curiosity-card operation to finish before refreshing.");return false}
+ const requestedEditorSnapshot=currentContinuityState();
+ if(updateContinuityEditState()&&!discard){
+  continuityConfirming=true;updateContinuityEditState();let confirmed=false,confirmationError=null;
+  try{confirmed=await window.LocalCastUI.confirmAction("Reload saved curiosity cards and discard the unsaved edits in this editor?")}
+  catch(error){confirmationError=error}finally{continuityConfirming=false;updateContinuityEditState()}
+  if(confirmationError){updateContinuityEditState("Curiosity-card refresh confirmation failed: "+confirmationError.message+" Your current edits were preserved; retry refresh when ready.");return false}
+  if(!confirmed)return false;
+ }
+ if(currentContinuityState()!==requestedEditorSnapshot){updateContinuityEditState("The editor changed while refresh confirmation was open. Your newer edits were preserved; refresh was cancelled.");return false}
+ continuityRefreshBusy=true;updateContinuityEditState();
  try{
   const result=await api("/api/v1/character/continuity"),continuity=result&&result.continuity;
-  if(!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The continuity response has an invalid shape.");
-  $("character-continuity-text").value=continuity.interests.join("\n");announceStatus("continuity-status","Loaded "+continuity.interests.length+" owner-curated interest card(s).");
- }catch(error){announceStatus("continuity-status","Could not refresh curiosity cards: "+error.message+" The previous editor contents remain displayed.")}
+  const cards=normalizeContinuityCards(continuity&&continuity.interests);
+  const savedText=JSON.stringify(cards);savedContinuityState=savedText;
+  if(currentContinuityState()!==requestedEditorSnapshot){updateContinuityEditState("Saved curiosity cards were refreshed. Edits made while loading were preserved and remain unsaved.");return true}
+  renderContinuityCards(cards);acceptContinuityState();announceStatus("continuity-status","Loaded "+cards.length+" owner-curated curiosity card(s).");return true;
+ }catch(error){announceStatus("continuity-status","Could not refresh curiosity cards: "+error.message+" The previous editor contents remain displayed.");return false}
+ finally{continuityRefreshBusy=false;updateContinuityEditState()}
 }
-$("continuity-refresh").onclick=refreshCharacterContinuity;
-$("continuity-save").onclick=async()=>{try{const data={interests:$("character-continuity-text").value.split("\n").map(x=>x.trim()).filter(Boolean)};const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify(data)});$("character-continuity-text").value=result.continuity.interests.join("\n");announceStatus("continuity-status","Saved "+result.continuity.interests.length+" validated card(s).");}catch(e){announceStatus("continuity-status",e.message)}};
-$("continuity-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?"))return;try{const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:"{}"});$("character-continuity-text").value=result.continuity.interests.join("\n");announceStatus("continuity-status","Curiosity cards reset.");}catch(e){announceStatus("continuity-status",e.message)}};
-$("viewer-refresh").onclick=refreshViewers;
-$("viewer-save").onclick=async()=>{try{const id=$("viewer-id").value.trim();const record={preferred_name:$("viewer-name").value.trim(),interests:$("viewer-interests").value.split(",").map(x=>x.trim()).filter(Boolean),community_jokes:$("viewer-jokes").value.split(",").map(x=>x.trim()).filter(Boolean),preferences:$("viewer-preferences").value.split(",").map(x=>x.trim()).filter(Boolean),relationship_context:$("viewer-relationship").value.split(",").map(x=>x.trim()).filter(Boolean),shared_moments:$("viewer-moments").value.split(",").map(x=>x.trim()).filter(Boolean)};await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});$("notice").textContent="Viewer notes saved.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
-$("viewer-delete").onclick=async()=>{const id=$("viewer-delete-id").value.trim();if(!id){$("notice").textContent="Enter a Twitch user ID before deleting a viewer record.";return}if(!await window.LocalCastUI.confirmAction("Permanently delete the saved viewer profile and associated retained memory for Twitch user "+id+"? This cannot be undone.",{title:"Delete viewer memory",confirmText:"Delete viewer record",danger:true}))return;try{await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});$("notice").textContent="Viewer record deleted.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
-$("reset-streamerbot-defaults").onclick=async()=>{
- if(!await window.LocalCastUI.confirmAction("Restore ONLY these 10 inference settings to defaults? No connection, personality, memory, event, proactive, or action settings will be changed."))return;
- const defaults={
-  inference_timeout:90,
-  temperature:0.75,
-  top_p:0.9,
-  top_k:40,
-  repeat_penalty:1.1,
-  num_ctx:4096,
-  num_predict:180,
-  context_messages:20,
-  max_pending_replies:25,
-  stream_memory_max_topics:12
- };
+$("continuity-refresh").onclick=()=>refreshCharacterContinuity();
+async function readBackCharacterContinuity(){
+ const result=await api("/api/v1/character/continuity");
+ return JSON.stringify(normalizeContinuityCards(result&&result.continuity&&result.continuity.interests));
+}
+$("continuity-save").onclick=async()=>{
+ if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming)return;
+ let submittedCards,submittedText;
+ try{submittedCards=normalizeContinuityCardsFromEditor();submittedText=JSON.stringify(submittedCards)}
+ catch(error){announceStatus("continuity-status","Cannot save curiosity cards: "+error.message);return}
+ if(savedContinuityState===null){announceStatus("continuity-status","Refresh saved curiosity cards before saving because the saved baseline is unavailable.");return}
+ const submittedEditorSnapshot=currentContinuityState();
+ continuitySaveBusy=true;$("continuity-save").dataset.saving="true";updateContinuityEditState();let saveRequestSubmitted=false;
  try{
-  await api("/api/v1/settings",{method:"POST",body:JSON.stringify(defaults)});
-  $("inference-timeout").value=defaults.inference_timeout;
-  $("temperature").value=defaults.temperature;
-  $("top-p").value=defaults.top_p;
-  $("top-k").value=defaults.top_k;
-  $("repeat-penalty").value=defaults.repeat_penalty;
-  $("num-ctx").value=defaults.num_ctx;
-  $("num-predict").value=defaults.num_predict;
-  $("context-messages").value=defaults.context_messages;
-  $("max-pending-replies").value=defaults.max_pending_replies;
-  $("stream-memory-max-topics").value=defaults.stream_memory_max_topics;
-  $("notice").textContent="Only the 10 selected inference settings were restored. Every other setting was left unchanged.";
- }catch(e){$("notice").textContent="Could not restore selected defaults: "+e.message}
+  const expected_interests=JSON.parse(savedContinuityState);
+  const saveRequest=api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify({interests:submittedCards,expected_interests})});
+  saveRequestSubmitted=true;const result=await saveRequest;
+  if(!result||result.saved!==true)throw new Error("The server did not confirm the submitted curiosity-card snapshot.");
+  const canonical=normalizeContinuityCards(result.continuity&&result.continuity.interests),canonicalText=JSON.stringify(canonical);
+  if(canonicalText!==submittedText)throw new Error("The server returned a different curiosity-card snapshot.");
+  savedContinuityState=canonicalText;
+  if(currentContinuityState()===submittedEditorSnapshot){renderContinuityCards(canonical);acceptContinuityState();announceStatus("continuity-status","Saved "+canonical.length+" validated curiosity card(s).")}
+  else{updateContinuityEditState();announceStatus("continuity-status","Saved the submitted "+canonical.length+" curiosity card(s). Newer edits made during the save were preserved and remain unsaved.")}
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(saveRequestSubmitted){
+   try{const canonical=await readBackCharacterContinuity();savedContinuityState=canonical;updateContinuityEditState();announceStatus("continuity-status",error.status===409?"Saved curiosity cards changed in another editor. The latest saved baseline was reloaded; your draft was preserved for review.":"Curiosity-card save response was unconfirmed: "+error.message+" Saved cards were reloaded. "+(canonical===submittedText?"Read-back confirms the submitted cards are saved.":"The saved cards differ from the submitted snapshot; your editor contents were preserved for review."))}
+   catch(readError){savedContinuityState=null;updateContinuityEditState("Save outcome unknown — reload saved curiosity cards before editing or retrying.");announceStatus("continuity-status","Curiosity-card save outcome is unknown: "+error.message+" Read-back failed: "+readError.message+" Your editor contents were retained; reload saved cards before retrying.")}
+  }else{updateContinuityEditState();announceStatus("continuity-status","Curiosity-card save was not submitted: "+error.message+" The editor contents were retained.")}
+ }finally{$("continuity-save").dataset.saving="false";continuitySaveBusy=false;updateContinuityEditState()}
 };
-$("save-streamerbot-event-settings").onclick=()=> $("save-runtime").click();
-$("save-connection-settings").onclick=async()=>{const button=$("save-connection-settings");button.disabled=true;announceStatus("connection-settings-status","Saving Streamer.bot connection settings…");try{await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{bot_login:$("bot-login").value.trim(),stream_url:$("stream-url").value.trim(),send_platform:$("send-platform").value},reset_keys:[]})});announceStatus("connection-settings-status","Streamer.bot connection settings saved. The runtime will use them on its next connection/reconnect.");await refresh()}catch(error){announceStatus("connection-settings-status","Streamer.bot settings were not saved: "+error.message)}finally{button.disabled=false}};
- $("save-runtime").onclick=async()=>{try{const payload={bot_login:$("bot-login").value.trim(),stream_url:$("stream-url").value.trim(),stream_events_json:$("stream-events-json").value,event_response_events_json:$("event-response-events-json").value,event_reaction_guidance_json:$("event-reaction-guidance-json").value,send_platform:$("send-platform").value,inference_timeout:Number($("inference-timeout").value),custom_instructions:$("custom-instructions").value,temperature:Number($("temperature").value),top_p:Number($("top-p").value),top_k:Number($("top-k").value),repeat_penalty:Number($("repeat-penalty").value),num_ctx:Number($("num-ctx").value),num_predict:Number($("num-predict").value),context_messages:Number($("context-messages").value),max_pending_replies:Number($("max-pending-replies").value),deduplicate_events:$("deduplicate-events").checked,event_dedup_window_seconds:Number($("event-dedup-window").value),stream_memory_max_topics:Number($("stream-memory-max-topics").value),viewer_memory_retention_days:Number($("viewer-memory-retention").value),proactive_quiet_period_seconds:Number($("proactive-quiet").value),proactive_cooldown_seconds:Number($("proactive-cooldown").value),proactive_max_per_hour:Number($("proactive-hourly-cap").value),event_reaction_cooldowns_json:$("event-reaction-cooldowns-json").value||"{}",};payload.model=$("model-id").value.trim();await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});$("notice").textContent="Saved. Event On/React permissions apply immediately. Streamer.bot subscription changes take effect after the runtime reconnects; other settings follow their listed apply timing."}catch(e){$("notice").textContent=e.message}};
-$("save").onclick=async()=>{try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});$("notice").textContent="Saved. Settings are persisted in the Docker data volume."}catch(e){$("notice").textContent=e.message}};
-$("preview").onclick=async()=>{try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("preview-message").value})});$("preview-output").textContent=result.preview+"\n\nModel: "+result.model}catch(e){$("preview-output").textContent=e.message}};
+$("continuity-reset").onclick=async()=>{
+ if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming)return;
+ const requestedEditorSnapshot=currentContinuityState();continuityConfirming=true;updateContinuityEditState();let confirmed=false,confirmationError=null;
+ try{
+  if(updateContinuityEditState()&&!await window.LocalCastUI.confirmAction("Reset saved curiosity cards and discard the unsaved edits in this editor?"))return;
+  confirmed=await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?");
+ }catch(error){confirmationError=error}finally{continuityConfirming=false;updateContinuityEditState()}
+ if(confirmationError){announceStatus("continuity-status","Curiosity-card reset confirmation failed: "+confirmationError.message+" No reset request was submitted; your saved cards and current editor contents were preserved. Retry when ready.");return}
+ if(!confirmed)return;
+ if(currentContinuityState()!==requestedEditorSnapshot){updateContinuityEditState("The editor changed while reset confirmation was open. Your newer edits were preserved; reset was cancelled.");return}
+ if(savedContinuityState===null){announceStatus("continuity-status","Refresh saved curiosity cards before resetting because the saved baseline is unavailable.");return}
+ continuityResetBusy=true;updateContinuityEditState();let resetRequestSubmitted=false;
+ try{
+  const expected_interests=JSON.parse(savedContinuityState);
+  const resetPromise=api("/api/v1/character/continuity/reset",{method:"POST",body:JSON.stringify({expected_interests})});
+  resetRequestSubmitted=true;const result=await resetPromise;
+  const canonical=normalizeContinuityCards(result&&result.continuity&&result.continuity.interests);
+  if(!result||result.reset!==true||canonical.length!==0)throw new Error("The server did not confirm an empty curiosity-card reset.");
+  renderContinuityCards([]);acceptContinuityState();announceStatus("continuity-status","Curiosity cards reset.");
+ }catch(error){
+  resetRequestSubmitted=resetRequestSubmitted||error.requestSubmitted===true;
+  if(resetRequestSubmitted){
+   try{const canonical=await readBackCharacterContinuity();savedContinuityState=canonical;
+    if(canonical==="[]"){if(currentContinuityState()===canonical){renderContinuityCards([]);acceptContinuityState();announceStatus("continuity-status","Reset response was unconfirmed, but saved-card read-back confirms all curiosity cards are cleared.")}else{updateContinuityEditState();announceStatus("continuity-status","Saved-card read-back confirms all curiosity cards are cleared. Your editor contents were preserved and remain unsaved.")}}
+    else{updateContinuityEditState();announceStatus("continuity-status",error.status===409?"Saved curiosity cards changed in another editor. The latest baseline was reloaded; no reset was applied. Review the current cards before retrying.":"Reset response was unconfirmed: "+error.message+" Saved-card read-back shows "+JSON.parse(canonical).length+" card(s) remain. The editor contents were preserved; inspect before retrying.")}
+   }catch(readError){savedContinuityState=null;updateContinuityEditState("Reset outcome unknown — reload saved curiosity cards before retrying.");announceStatus("continuity-status","Curiosity-card reset outcome is unknown: "+error.message+" Read-back failed: "+readError.message+" Reload saved cards before retrying.")}
+  }else{updateContinuityEditState();announceStatus("continuity-status","Curiosity-card reset was not submitted: "+error.message)}
+ }finally{continuityResetBusy=false;updateContinuityEditState()}
+};
+
+$("viewer-refresh").onclick=refreshViewers;
+function viewerRecordEditorSnapshot(id,record){
+ if(!record||typeof record!=="object"||Array.isArray(record))throw new Error("The saved viewer record is invalid.");
+ const list=key=>{if(!Array.isArray(record[key]??[] )||(record[key]??[]).some(value=>typeof value!=="string"))throw new Error("The saved viewer record contains an invalid "+key+" field.");return (record[key]??[]).join(", ")};
+ if(typeof (record.preferred_name??"")!=="string")throw new Error("The saved viewer record contains an invalid preferred name.");
+ return JSON.stringify([id,record.preferred_name??"",list("interests"),list("community_jokes"),list("preferences"),list("relationship_context"),list("shared_moments")]);
+}
+function viewerRecordConflictBaseline(record){
+ const source=record&&typeof record==="object"&&!Array.isArray(record)?record:{};
+ const baseline={preferred_name:source.preferred_name??"",interests:source.interests??[],community_jokes:source.community_jokes??[],preferences:source.preferences??[],relationship_context:source.relationship_context??[],shared_moments:source.shared_moments??[]};
+ if(typeof baseline.preferred_name!=="string"||Object.entries(baseline).some(([key,value])=>key!=="preferred_name"&&(!Array.isArray(value)||value.some(item=>typeof item!=="string"))))throw new Error("The saved viewer baseline is invalid; refresh the viewer list before saving.");
+ return baseline;
+}
+async function readBackViewerRecord(userId){
+ const result=await api("/api/v1/viewers"),viewers=result&&result.viewers;
+ if(!viewers||typeof viewers!=="object"||Array.isArray(viewers)||!Object.prototype.hasOwnProperty.call(viewers,userId))throw new Error("The saved viewer record was not present in the canonical viewer list.");
+ const record=viewers[userId];
+ const snapshot=viewerRecordEditorSnapshot(userId,record);
+ return {record,snapshot};
+}
+$("viewer-save").onclick=async()=>{
+ if(viewerSaveBusy||viewerDeleteBusy)return;
+ const id=$("viewer-id").value.trim();
+ if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-editor-status","Enter a numeric Twitch user ID (1–32 digits).");return}
+ const split=fieldId=>$(fieldId).value.split(",").map(x=>x.trim()).filter(Boolean);
+ const submittedValues=viewerFieldIds.map(fieldId=>$(fieldId).value);
+ const submittedState=JSON.stringify(submittedValues);
+ const record={preferred_name:$("viewer-name").value.trim(),interests:split("viewer-interests"),community_jokes:split("viewer-jokes"),preferences:split("viewer-preferences"),relationship_context:split("viewer-relationship"),shared_moments:split("viewer-moments")};
+ const submittedCanonicalSnapshot=viewerRecordEditorSnapshot(id,record);
+ let saveRequestSubmitted=false;
+ viewerSaveBusy=true;$("viewer-save").dataset.saving="true";updateViewerEditorState("Saving the submitted viewer-note snapshot… New edits will remain unsaved.");
+ try{
+  const expected_record=viewerRecordConflictBaseline(savedViewerRecords[id]);
+  const saveRequest=api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record,expected_record})});
+  saveRequestSubmitted=true;
+  const result=await saveRequest;
+  if(!result||result.saved!==true||!result.viewers||!Object.prototype.hasOwnProperty.call(result.viewers,id))throw new Error("The server did not confirm the submitted viewer record.");
+  const savedRecord=result.viewers[id];
+  const canonicalSnapshot=viewerRecordEditorSnapshot(id,savedRecord);
+  savedViewerRecords[id]=savedRecord;
+  const newerEdits=currentViewerEditorState()!==submittedState;
+  savedViewerEditorState=newerEdits?canonicalSnapshot:submittedState;
+  announceStatus("viewer-editor-status",newerEdits
+   ?"Saved the submitted notes for Twitch user "+id+". Newer editor changes were preserved and remain unsaved."
+   :"Saved owner notes for Twitch user "+id+".");
+  const viewerListRefreshed=await refreshViewers({preserveDraft:true});
+  if(!viewerListRefreshed){
+   announceStatus("viewer-editor-status","Saved the submitted notes for Twitch user "+id+"; the canonical save response was confirmed. However, the viewer list could not be refreshed. The editor's saved baseline is current, but the list may be stale; refresh it before selecting or editing another viewer.");
+  }
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(saveRequestSubmitted){
+   try{
+    const canonical=await readBackViewerRecord(id);
+    savedViewerRecords[id]=canonical.record;
+    savedViewerEditorState=canonical.snapshot;
+    updateViewerEditorState();
+    const matches=canonical.snapshot===submittedCanonicalSnapshot;
+    announceStatus("viewer-editor-status",error.status===409?"This viewer's saved notes changed in another editor. The latest canonical record was reloaded; your draft was preserved for review.":"Viewer-note save response was unconfirmed: "+error.message+" Canonical saved notes were reloaded. "+(matches?"The saved record matches the submitted snapshot.":"The saved record differs from the submitted snapshot; your editor draft was preserved for review before retrying."));
+    try{
+     const viewerListRefreshed=await refreshViewers({preserveDraft:true});
+     if(!viewerListRefreshed)announceStatus("viewer-editor-status","Canonical viewer-note read-back completed, but the viewer list could not be refreshed. The saved record was reconciled; refresh the list before selecting or editing another viewer.");
+    }catch(refreshError){
+     announceStatus("viewer-editor-status","Canonical viewer-note read-back completed, but refreshing the viewer list failed: "+refreshError.message+" The saved record was reconciled; refresh the list before selecting or editing another viewer.");
+    }
+   }catch(readError){
+    savedViewerEditorState=null;
+    updateViewerEditorState("Viewer-note save outcome unknown — refresh saved viewer notes before retrying.");
+    announceStatus("viewer-editor-status","Viewer-note save outcome is unknown: "+error.message+" Canonical read-back failed: "+readError.message+" Your editor contents were retained; refresh saved notes before retrying.");
+   }
+  }else{updateViewerEditorState();announceStatus("viewer-editor-status","Viewer-note save was not submitted: "+error.message+" The editor contents were retained; correct the issue before retrying.")}
+ }
+ finally{$("viewer-save").dataset.saving="false";viewerSaveBusy=false;updateViewerEditorState()}
+};
+$("viewer-delete").onclick=async()=>{
+ if(viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming)return;
+ const id=$("viewer-delete-id").value.trim();
+ if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-list-status","Enter a numeric Twitch user ID before deleting a viewer record.");return}
+ if($("viewer-id").value===id&&updateViewerEditorState()){
+  announceStatus("viewer-editor-status","Save or explicitly discard this viewer's unsaved notes before deleting the profile; deletion would also clear the matching editor.");
+  return;
+ }
+ const editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-id").value;
+ viewerDiscardConfirming=true;updateViewerEditorState();
+ let confirmed=false;
+ try{confirmed=await window.LocalCastUI.confirmAction("Permanently delete the owner-managed viewer profile and its associated viewer-memory record for Twitch user "+id+"? This cannot be undone. Separate retained conversation timeline and digest history are not the same record and may remain subject to their own retention or removal controls.",{title:"Delete viewer profile and memory",confirmText:"Delete viewer record",danger:true})}
+ catch(error){announceStatus("viewer-editor-status","Viewer deletion cancelled because confirmation failed: "+error.message+" No deletion request was submitted; the saved profile and associated viewer memory remain unchanged. Retry when confirmation is available.");return}
+ finally{viewerDiscardConfirming=false;updateViewerEditorState()}
+ if(!confirmed)return;
+ if(currentViewerEditorState()!==editorSnapshot||$("viewer-id").value!==selectedViewerId){
+  announceStatus("viewer-editor-status","Viewer deletion cancelled because the editor changed while confirmation was open. Your current entries were preserved; review them before retrying.");
+  updateViewerEditorState();
+  return;
+ }
+ if($("viewer-id").value===id&&updateViewerEditorState()){
+  announceStatus("viewer-editor-status","Deletion cancelled because this viewer now has unsaved notes. Save or explicitly discard the draft before deleting the profile.");
+  return;
+ }
+ viewerDeleteBusy=true;updateViewerEditorState("Deleting viewer profile and associated viewer memory…");
+ let deleteRequestSubmitted=false,deleteConfirmed=false;
+ try{
+  const expected_record=viewerRecordConflictBaseline(savedViewerRecords[id]);
+  const deletePromise=api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE",body:JSON.stringify({expected_record})});
+  deleteRequestSubmitted=true;
+  const result=await deletePromise;
+  if(!result||result.deleted!==true||!result.viewers||typeof result.viewers!=="object"||Array.isArray(result.viewers)||Object.prototype.hasOwnProperty.call(result.viewers,id))throw new Error("The server did not confirm deletion of the exact viewer record.");
+  deleteConfirmed=true;
+  delete savedViewerRecords[id];
+  const selector=$("viewer-record-select");
+  Array.from(selector.options).filter(option=>option.value===id).forEach(option=>option.remove());
+  if($("viewer-id").value===id)clearViewerEditor();
+  $("viewer-delete-id").value="";
+  const refreshed=await refreshViewers({discard:true,afterDelete:true});
+  announceStatus("viewer-list-status",refreshed?"Deleted the owner-managed viewer profile and associated viewer-memory record for Twitch user "+id+". The viewer list was refreshed. Separate retained conversation timeline and digest history may remain subject to their own retention or removal controls.":"Viewer profile and associated memory deletion were confirmed, but the viewer list could not be refreshed. Refresh the list before further edits. Separate retained conversation timeline and digest history may remain subject to their own retention or removal controls.");
+ }catch(error){
+  deleteRequestSubmitted=deleteRequestSubmitted||error.requestSubmitted===true;
+  if(deleteConfirmed){announceStatus("viewer-list-status","Viewer profile and associated memory deletion were confirmed, but the follow-up viewer-list refresh failed: "+error.message+" Refresh the list before further edits. Separate conversation timeline and digest history may remain subject to their own retention or removal controls.")}
+  else if(!deleteRequestSubmitted){announceStatus("viewer-list-status","Viewer record was not deleted; no deletion request was submitted: "+error.message)}
+  else{
+   const refreshed=await refreshViewers({preserveDraft:true});
+   if(error.status===409)announceStatus("viewer-list-status","Deletion was rejected because this viewer's saved notes changed. The latest viewer list was reloaded; no deletion was applied. Review the current profile before trying again.");
+   else if(!refreshed)announceStatus("viewer-list-status","Viewer deletion outcome is unknown: "+error.message+" The saved viewer list could not be refreshed. Refresh and inspect it before retrying; associated memory deletion is not independently verified.");
+   else if(!Object.prototype.hasOwnProperty.call(savedViewerRecords,id))announceStatus("viewer-list-status","The deletion request was submitted but its response was not confirmed: "+error.message+" Twitch user "+id+" is absent from the refreshed viewer-profile list. This confirms list absence only; associated viewer-memory deletion and separate conversation/digest retention are not independently verified.");
+   else announceStatus("viewer-list-status","The deletion request was submitted but its response was not confirmed: "+error.message+" Twitch user "+id+" remains in the refreshed viewer-profile list. Inspect the record and associated memory before retrying.");
+  }
+ }
+ finally{viewerDeleteBusy=false;updateViewerEditorState()}
+};
+
+const streamEventSettingIds=["stream-events-json","event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"];
+let savedStreamEventSettings=null,savedStreamEventExpectedValues=null;
+let savedStreamBehaviourSettings=null,savedStreamBehaviourExpectedValues=null;
+let streamEventSaveBusy=false,streamEventSaveError="";
+let streamBehaviourSaveBusy=false,streamBehaviourSaveError="";
+function currentStreamEventSettings(){
+ const snapshot={};
+ for(const id of streamEventSettingIds)snapshot[id]=$(id).value|| (id==="event-reaction-cooldowns-json"?"{}":"{}");
+ return JSON.stringify(snapshot);
+}
+function currentStreamBehaviourSettings(){
+ return JSON.stringify({
+  deduplicate_events:$("deduplicate-events").checked,
+  event_dedup_window_seconds:Number($("event-dedup-window").value),
+  stream_memory_max_topics:Number($("stream-memory-max-topics").value),
+  proactive_quiet_period_seconds:Number($("proactive-quiet").value),
+  proactive_cooldown_seconds:Number($("proactive-cooldown").value),
+  proactive_max_per_hour:Number($("proactive-hourly-cap").value)
+ });
+}
+function acceptStreamEventSettings(snapshot=currentStreamEventSettings()){savedStreamEventSettings=snapshot}
+function acceptStreamBehaviourSettings(snapshot=currentStreamBehaviourSettings()){savedStreamBehaviourSettings=snapshot}
+function updateStreamEventSaveState(message){
+ const dirty=savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings;
+ const button=$("save-streamerbot-event-settings"),status=$("event-settings-save-status");
+ button.disabled=!dirty||streamEventSaveBusy;
+ if(status)status.textContent=message||streamEventSaveError||(dirty?"Unsaved event subscription or reaction changes.":savedStreamEventSettings===null?"Event settings have not loaded yet.":"Event subscriptions and reactions saved.");
+}
+function updateStreamBehaviourSaveState(message){
+ const dirty=savedStreamBehaviourSettings!==null&&currentStreamBehaviourSettings()!==savedStreamBehaviourSettings;
+ const button=$("save-stream-behaviour"),status=$("stream-behaviour-save-status");
+ button.disabled=!dirty||streamBehaviourSaveBusy;
+ if(status)status.textContent=message||streamBehaviourSaveError||(dirty?"Unsaved stream safeguard or proactive behaviour changes.":savedStreamBehaviourSettings===null?"Stream behaviour settings have not loaded yet.":"Stream safeguards and proactive limits saved.");
+}
+document.addEventListener("localcast-event-settings-changed",()=>{streamEventSaveError="";updateStreamEventSaveState()});
+for(const id of ["deduplicate-events","event-dedup-window","stream-memory-max-topics","proactive-quiet","proactive-cooldown","proactive-hourly-cap"]){
+ $(id).addEventListener("input",()=>{streamBehaviourSaveError="";updateStreamBehaviourSaveState()});
+ $(id).addEventListener("change",()=>{streamBehaviourSaveError="";updateStreamBehaviourSaveState()});
+}
+$("save-streamerbot-event-settings").onclick=async()=>{
+ if(streamEventSaveBusy)return;
+ const button=$("save-streamerbot-event-settings");
+ if(savedStreamEventSettings===null||currentStreamEventSettings()===savedStreamEventSettings)return;
+ const submitted=currentStreamEventSettings(),snapshot=JSON.parse(submitted),previousSavedSnapshot=savedStreamEventSettings;
+ streamEventSaveError="";streamEventSaveBusy=true;updateStreamEventSaveState("Saving event subscriptions and reactions…");
+ let saveRequestSubmitted=false;
+ try{
+  const changes={
+   stream_events_json:snapshot["stream-events-json"],
+   event_response_events_json:snapshot["event-response-events-json"],
+   event_reaction_guidance_json:snapshot["event-reaction-guidance-json"],
+   event_reaction_cooldowns_json:snapshot["event-reaction-cooldowns-json"]
+  };
+  if(!savedStreamEventExpectedValues)throw new Error("The saved event-settings baseline is unavailable. Refresh settings before saving.");
+  const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamEventExpectedValues})});
+  saveRequestSubmitted=true;
+  const result=await saveRequest;
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(changes).sort())||!validateSettingsApplyAcknowledgement(result,{stream_events_json:"runtime_restart",event_response_events_json:"next_event",event_reaction_guidance_json:"next_event",event_reaction_cooldowns_json:"next_event"}))throw new Error("The server did not confirm the exact event subscription and reaction settings, including their apply/restart metadata.");
+  const previousSnapshot=JSON.parse(savedStreamEventSettings);
+  const changedEditorKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
+  const applyNotes=[];
+  if(changedEditorKeys.includes("stream-events-json"))applyNotes.push("Event subscriptions take effect after the Streamer.bot runtime reconnects.");
+  if(changedEditorKeys.some(key=>["event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"].includes(key)))applyNotes.push("Reaction choices, instructions and cooldowns take effect on the next matching event.");
+  acceptStreamEventSettings(submitted);
+  // Every key in this successful bulk mutation is now explicitly persisted.
+  // Advance the concurrency baseline with the exact submitted snapshot so a
+  // later save from this editor does not conflict with its own previous save.
+  savedStreamEventExpectedValues=Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,{is_set:true,value}]));
+  const newerEventEdits=currentStreamEventSettings()!==submitted;
+  updateStreamEventSaveState("Event settings saved. "+(applyNotes.length?applyNotes.join(" "):"No apply timing changed.")+(newerEventEdits?" Newer edits remain unsaved; review and save them separately.":""));
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(saveRequestSubmitted){
+   try{
+    const response=await api("/api/v1/settings"),settings=response&&response.settings;
+    const keys={"stream-events-json":"stream_events_json","event-response-events-json":"event_response_events_json","event-reaction-guidance-json":"event_reaction_guidance_json","event-reaction-cooldowns-json":"event_reaction_cooldowns_json"};
+    const canonical={};
+    for(const [id,key] of Object.entries(keys)){if(!settings||typeof settings[key]!=="string")throw new Error("Saved settings did not contain a valid "+key+" value.");canonical[id]=settings[key]}
+    savedStreamEventSettings=JSON.stringify(canonical);
+    const eventKeys=["stream_events_json","event_response_events_json","event_reaction_guidance_json","event_reaction_cooldowns_json"];savedStreamEventExpectedValues=Object.fromEntries(eventKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
+    const matches=currentStreamEventSettings()===savedStreamEventSettings;const previous=JSON.parse(previousSavedSnapshot);const changed=Object.keys(canonical).filter(key=>canonical[key]!==previous[key]);const applyNotes=[];if(changed.includes("stream-events-json"))applyNotes.push("Confirmed saved event subscriptions take effect after the Streamer.bot runtime reconnects.");if(changed.some(key=>["event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"].includes(key)))applyNotes.push("Confirmed saved reaction choices, instructions and cooldowns take effect on the next matching event.");streamEventSaveError=error.status===409?"Event subscriptions or reaction settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your draft was preserved. Review before retrying.":"Event-settings save response was unconfirmed: "+error.message+" Canonical settings were reloaded. "+(matches?"Read-back confirms the submitted values are saved. "+applyNotes.join(" "):"Your editor draft differs from the saved values and was preserved; review before retrying.");
+   }catch(readError){savedStreamEventSettings=null;streamEventSaveError="Event-settings save outcome is unknown: "+error.message+" Settings read-back failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
+  }else streamEventSaveError="Event settings were not submitted: "+error.message+" The previous saved baseline and editor draft were retained.";
+ }
+ finally{streamEventSaveBusy=false;updateStreamEventSaveState()}
+};
+$("save-stream-behaviour").onclick=async()=>{
+ if(streamBehaviourSaveBusy)return;
+ if(savedStreamBehaviourSettings===null||currentStreamBehaviourSettings()===savedStreamBehaviourSettings)return;
+ const button=$("save-stream-behaviour");
+ const submitted=currentStreamBehaviourSettings(),snapshot=JSON.parse(submitted),previousSavedSnapshot=savedStreamBehaviourSettings;
+ const bounds=[
+  ["event_dedup_window_seconds",1,3600],["stream_memory_max_topics",1,50],
+  ["proactive_quiet_period_seconds",60,86400],["proactive_cooldown_seconds",60,86400],
+  ["proactive_max_per_hour",0,12]
+ ];
+ for(const [key,min,max] of bounds){
+  if(!Number.isInteger(snapshot[key])||snapshot[key]<min||snapshot[key]>max){
+   updateStreamBehaviourSaveState(key.replaceAll("_"," ")+" must be a whole number from "+min+" to "+max+".");return;
+  }
+ }
+ streamBehaviourSaveError="";streamBehaviourSaveBusy=true;updateStreamBehaviourSaveState("Saving stream safeguards and proactive limits…");
+ let saveRequestSubmitted=false;
+ try{
+  if(!savedStreamBehaviourExpectedValues)throw new Error("The saved stream-behaviour baseline is unavailable. Refresh settings before saving.");
+  const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[],expected_values:savedStreamBehaviourExpectedValues})});
+  saveRequestSubmitted=true;
+  const result=await saveRequest;
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(snapshot).sort())||!validateSettingsApplyAcknowledgement(result,{deduplicate_events:"next_event",event_dedup_window_seconds:"next_event",stream_memory_max_topics:"next_event",proactive_quiet_period_seconds:"next_proactive_check",proactive_cooldown_seconds:"next_proactive_check",proactive_max_per_hour:"next_proactive_check"}))throw new Error("The server did not confirm the exact stream safeguard and proactive settings, including their apply metadata.");
+  const previousSnapshot=JSON.parse(savedStreamBehaviourSettings);
+  const changedBehaviourKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
+  const applyNotes=[];
+  if(changedBehaviourKeys.some(key=>["deduplicate_events","event_dedup_window_seconds","stream_memory_max_topics"].includes(key)))applyNotes.push("Event deduplication and temporary topic limits take effect when the next matching event or queue operation is processed.");
+  if(changedBehaviourKeys.some(key=>["proactive_quiet_period_seconds","proactive_cooldown_seconds","proactive_max_per_hour"].includes(key)))applyNotes.push("Proactive limits take effect at the next proactive-message eligibility check.");
+  acceptStreamBehaviourSettings(submitted);
+  // Keep the expected_values snapshot in step with the just-confirmed save.
+  savedStreamBehaviourExpectedValues=Object.fromEntries(Object.entries(snapshot).map(([key,value])=>[key,{is_set:true,value}]));
+  const newerBehaviourEdits=currentStreamBehaviourSettings()!==submitted;
+  updateStreamBehaviourSaveState("Stream safeguards and proactive limits saved. "+(applyNotes.length?applyNotes.join(" "):"No apply timing changed.")+(newerBehaviourEdits?" Newer edits remain unsaved; review and save them separately." : ""));
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(saveRequestSubmitted){
+   try{
+    const response=await api("/api/v1/settings"),settings=response&&response.settings;
+    const validators={deduplicate_events:value=>typeof value==="boolean",event_dedup_window_seconds:value=>Number.isInteger(value)&&value>=1&&value<=3600,stream_memory_max_topics:value=>Number.isInteger(value)&&value>=1&&value<=50,proactive_quiet_period_seconds:value=>Number.isInteger(value)&&value>=60&&value<=86400,proactive_cooldown_seconds:value=>Number.isInteger(value)&&value>=60&&value<=86400,proactive_max_per_hour:value=>Number.isInteger(value)&&value>=0&&value<=12};
+    const canonical={};
+    for(const [key,validate] of Object.entries(validators)){if(!settings||!Object.prototype.hasOwnProperty.call(settings,key)||!validate(settings[key]))throw new Error("Saved settings did not contain a valid "+key+" value.");canonical[key]=settings[key]}
+    savedStreamBehaviourSettings=JSON.stringify(canonical);
+    const behaviourKeys=Object.keys(validators);savedStreamBehaviourExpectedValues=Object.fromEntries(behaviourKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
+    const matches=currentStreamBehaviourSettings()===savedStreamBehaviourSettings;const previous=JSON.parse(previousSavedSnapshot);const changed=Object.keys(canonical).filter(key=>canonical[key]!==previous[key]);const applyNotes=[];if(changed.some(key=>["deduplicate_events","event_dedup_window_seconds","stream_memory_max_topics"].includes(key)))applyNotes.push("Confirmed saved event-deduplication and temporary-topic limits take effect when the next matching event or queue operation is processed.");if(changed.some(key=>["proactive_quiet_period_seconds","proactive_cooldown_seconds","proactive_max_per_hour"].includes(key)))applyNotes.push("Confirmed saved proactive limits take effect at the next proactive-message eligibility check.");streamBehaviourSaveError=error.status===409?"Stream safeguards or proactive limits changed in another editor. This stale save was rejected; canonical settings were refreshed and your draft was preserved. Review before retrying.":"Stream-behaviour save response was unconfirmed: "+error.message+" Canonical settings were reloaded. "+(matches?"Read-back confirms the submitted values are saved. "+applyNotes.join(" "):"Your editor draft differs from the saved values and was preserved; review before retrying.");
+   }catch(readError){savedStreamBehaviourSettings=null;streamBehaviourSaveError="Stream-behaviour save outcome is unknown: "+error.message+" Settings read-back failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
+  }else streamBehaviourSaveError="Stream behaviour settings were not submitted: "+error.message+" The previous saved baseline and editor draft were retained.";
+ }
+ finally{streamBehaviourSaveBusy=false;updateStreamBehaviourSaveState()}
+};
+$("save-connection-settings").onclick=async()=>{
+ const button=$("save-connection-settings");
+ if(button.dataset.saving==="true")return;
+ if(!updateStreamerBotConnectionEditState())return;
+ const submittedState=currentStreamerBotConnectionState();
+ const changes=JSON.parse(submittedState);
+ streamerBotConnectionSaveError="";
+ button.dataset.saving="true";button.disabled=true;
+ announceStatus("connection-settings-status","Saving Streamer.bot connection settings…");
+ let saveRequestSubmitted=false;
+ try{
+  if(!savedStreamerBotConnectionExpectedValues)throw new Error("The saved Streamer.bot connection baseline is unavailable. Refresh settings before saving.");
+  const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamerBotConnectionExpectedValues})});
+  saveRequestSubmitted=true;
+  const result=await saveRequest;
+  const expectedKeys=Object.keys(changes).sort();
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys)||!validateSettingsApplyAcknowledgement(result,{bot_login:"next_event",stream_url:"runtime_restart",send_platform:"next_message"}))throw new Error("The server did not confirm the exact Streamer.bot connection settings and apply metadata submitted.");
+  const newerEdits=currentStreamerBotConnectionState()!==submittedState;
+  acceptStreamerBotConnectionState(submittedState);
+  // The next save must compare against this editor's confirmed write, not
+  // the page-load snapshot that the server has now correctly rejected.
+  savedStreamerBotConnectionExpectedValues=Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,{is_set:true,value}]));
+  announceStatus("connection-settings-status","Streamer.bot connection settings saved. Bot login takes effect on the next matching event; WebSocket URL changes require a runtime reconnect."+(newerEdits?" Changes made while the save was in progress remain unsaved; review the editor and save again when ready." :""));
+  void refresh();
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(saveRequestSubmitted){
+   try{
+    const latest=await api("/api/v1/settings");
+    const settings=latest&&latest.settings;
+    if(!settings||typeof settings!=="object"||typeof settings.bot_login!=="string"||typeof settings.stream_url!=="string"||typeof settings.send_platform!=="string")throw new Error("The settings response did not contain all three connection values.");
+    const connectionKeys=["bot_login","stream_url","send_platform"];
+    savedStreamerBotConnectionExpectedValues=Object.fromEntries(connectionKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
+    const canonical=JSON.stringify({bot_login:settings.bot_login.trim(),stream_url:settings.stream_url.trim(),send_platform:settings.send_platform});
+    savedStreamerBotConnectionState=canonical;
+    const submittedMatches=canonical===submittedState;
+    const newerEdits=currentStreamerBotConnectionState()!==submittedState;
+    streamerBotConnectionSaveError=error.status===409?"Streamer.bot connection settings changed in another editor. This stale save was rejected; the canonical baseline was refreshed and your editor draft was preserved. Review before retrying.":"The save response was not confirmed: "+error.message+" A fresh settings read completed. "+(submittedMatches?"Canonical read-back confirms the submitted connection values are saved."+(newerEdits?" Newer edits made while the save was in progress remain unsaved; review the editor before saving again.":""):"Canonical read-back differs from the submitted connection values; your editor draft was preserved. Review the saved baseline before retrying.");
+    announceStatus("connection-settings-status",streamerBotConnectionSaveError);
+   }catch(refreshError){
+    savedStreamerBotConnectionState=null;savedStreamerBotConnectionExpectedValues=null;
+    streamerBotConnectionSaveError="Streamer.bot settings outcome is unknown: "+error.message+" The save request was submitted and the follow-up settings read failed ("+refreshError.message+"). Your editor values were retained; refresh settings before retrying.";
+    announceStatus("connection-settings-status",streamerBotConnectionSaveError);
+   }
+  }else{
+   streamerBotConnectionSaveError="Streamer.bot settings were not submitted: "+error.message+" Your editor values and previously verified saved baseline were retained.";
+   announceStatus("connection-settings-status",streamerBotConnectionSaveError);
+  }
+ }finally{
+  button.dataset.saving="false";
+  updateStreamerBotConnectionEditState();
+ }
+};
+ 
+const PERSONALITY_EDITOR_FIELDS=["consent-prompts-enabled","preset","state","intensity","humour","response-length","trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity","temperature","top-p","top-k","repeat-penalty","num-ctx","num-predict","context-messages","max-pending-replies"];
+let savedPersonalityEditor=null,personalitySaveBusy=false,personalitySaveError="",personalityPreviewBusy=false;
+function readPersonalityEditor(){
+ const value={};
+ PERSONALITY_EDITOR_FIELDS.forEach(id=>{const el=$(id);value[id]=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:Number(el.value)});
+ return value;
+}
+function updatePersonalityEditorState(message){
+ const button=$("save"),status=$("personality-edit-state");
+ if(!button||!status)return;
+ const dirty=savedPersonalityEditor!==null&&JSON.stringify(readPersonalityEditor())!==JSON.stringify(savedPersonalityEditor);
+ button.disabled=personalitySaveBusy||personalityPreviewBusy||!savedPersonalityEditor||!dirty;
+ status.textContent=message||personalitySaveError||(personalitySaveBusy?"Saving personality, response defaults and conversation behaviour…":personalityPreviewBusy?"Generating a preview · saving is temporarily unavailable…":!savedPersonalityEditor?"Load saved settings before editing.":dirty?"Unsaved personality or response-default changes.":"Personality, response defaults and conversation behaviour are saved.");
+}
+function acceptPersonalityEditorState(){savedPersonalityEditor=readPersonalityEditor();updatePersonalityEditorState();}
+PERSONALITY_EDITOR_FIELDS.forEach(id=>{const el=$(id);const changed=()=>{personalitySaveError="";updatePersonalityEditorState()};el.addEventListener("input",changed);el.addEventListener("change",changed)});
+$("save").onclick=async()=>{
+ if(personalitySaveBusy)return;
+ if(personalityPreviewBusy){updatePersonalityEditorState("Wait for the unsaved personality preview to finish before saving.");return}
+ const snapshot=readPersonalityEditor();
+ const payload={
+  consent_prompts_enabled:snapshot["consent-prompts-enabled"],
+  personality_preset:snapshot.preset,personality_state:snapshot.state,
+  personality_intensity:snapshot.intensity,humour_level:snapshot.humour,
+  response_length:snapshot["response-length"],trait_curiosity:snapshot.trait_curiosity,
+  trait_humour:snapshot.trait_humour,trait_enthusiasm:snapshot.trait_enthusiasm,
+  trait_sarcasm:snapshot.trait_sarcasm,trait_friendliness:snapshot.trait_friendliness,
+  trait_eccentricity:snapshot.trait_eccentricity,
+  temperature:snapshot.temperature,top_p:snapshot["top-p"],top_k:snapshot["top-k"],
+  repeat_penalty:snapshot["repeat-penalty"],num_ctx:snapshot["num-ctx"],num_predict:snapshot["num-predict"],
+  context_messages:snapshot["context-messages"],max_pending_replies:snapshot["max-pending-replies"]
+ };
+ const numeric=[["intensity",0,100],["humour",0,100],["trait_curiosity",0,100],["trait_humour",0,100],["trait_enthusiasm",0,100],["trait_sarcasm",0,100],["trait_friendliness",0,100],["trait_eccentricity",0,100],["temperature",0,2],["top-p",0.000001,1],["top-k",0,1000],["repeat-penalty",0.5,2],["num-ctx",256,131072],["num-predict",1,8192],["context-messages",0,200],["max-pending-replies",1,1000]];
+ for(const [id,min,max] of numeric){const value=snapshot[id];if(!Number.isFinite(value)||value<min||value>max){updatePersonalityEditorState("Cannot save: "+id+" must be between "+min+" and "+max+".");$(id).focus();return;}}
+ if(!Number.isInteger(snapshot["top-k"])||!Number.isInteger(snapshot["num-ctx"])||!Number.isInteger(snapshot["num-predict"])||!Number.isInteger(snapshot["context-messages"])||!Number.isInteger(snapshot["max-pending-replies"])){updatePersonalityEditorState("Cannot save: Top K, model context target, maximum reply tokens, conversation context and pending-reply limit must be whole numbers.");return;}
+ personalitySaveError="";personalitySaveBusy=true;updatePersonalityEditorState();
+ let saveRequestSubmitted=false;
+ try{
+  if(!savedPersonalityEditor)throw new Error("The saved personality settings baseline is unavailable. Refresh settings before saving.");
+  const expected_values={
+   consent_prompts_enabled:savedPersonalityEditor["consent-prompts-enabled"],
+   personality_preset:savedPersonalityEditor.preset,personality_state:savedPersonalityEditor.state,
+   personality_intensity:savedPersonalityEditor.intensity,humour_level:savedPersonalityEditor.humour,
+   response_length:savedPersonalityEditor["response-length"],trait_curiosity:savedPersonalityEditor.trait_curiosity,
+   trait_humour:savedPersonalityEditor.trait_humour,trait_enthusiasm:savedPersonalityEditor.trait_enthusiasm,
+   trait_sarcasm:savedPersonalityEditor.trait_sarcasm,trait_friendliness:savedPersonalityEditor.trait_friendliness,
+   trait_eccentricity:savedPersonalityEditor.trait_eccentricity,temperature:savedPersonalityEditor.temperature,
+   top_p:savedPersonalityEditor["top-p"],top_k:savedPersonalityEditor["top-k"],
+   repeat_penalty:savedPersonalityEditor["repeat-penalty"],num_ctx:savedPersonalityEditor["num-ctx"],
+   num_predict:savedPersonalityEditor["num-predict"],context_messages:savedPersonalityEditor["context-messages"],
+   max_pending_replies:savedPersonalityEditor["max-pending-replies"]
+  };
+  const savePromise=api("/api/v1/settings",{method:"POST",body:JSON.stringify({...payload,expected_values})});
+  saveRequestSubmitted=true;
+  const result=await savePromise;
+  if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value)||!validateSettingsApplyAcknowledgement(result,{consent_prompts_enabled:"next_inference",personality_preset:"next_inference",personality_state:"next_inference",personality_intensity:"next_inference",humour_level:"next_inference",response_length:"next_inference",trait_curiosity:"next_inference",trait_humour:"next_inference",trait_enthusiasm:"next_inference",trait_sarcasm:"next_inference",trait_friendliness:"next_inference",trait_eccentricity:"next_inference",temperature:"next_inference",top_p:"next_inference",top_k:"next_inference",repeat_penalty:"next_inference",num_ctx:"model_suitability",num_predict:"next_inference",context_messages:"next_inference",max_pending_replies:"next_event"}))throw new Error("The server did not confirm every submitted personality and response setting, including exact apply metadata.");
+  savedPersonalityEditor=snapshot;
+  const newerEdits=JSON.stringify(readPersonalityEditor())!==JSON.stringify(snapshot);
+  updatePersonalityEditorState(newerEdits
+   ?"Submitted personality and response settings saved. Newer edits made during the save remain unsaved; review the editor and save again when ready. Per-model overrides remain separate."
+   :"Saved personality, global response defaults, conversation context and reply queue limits. Per-model overrides remain separate.");
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(!saveRequestSubmitted){
+   personalitySaveError="Save was not submitted: "+error.message+" Your edits were retained.";
+  }else{
+   try{
+    const readback=await api("/api/v1/settings");
+    const settings=readback&&readback.settings;
+    const fields={"consent-prompts-enabled":"consent_prompts_enabled",preset:"personality_preset",state:"personality_state",intensity:"personality_intensity",humour:"humour_level","response-length":"response_length",trait_curiosity:"trait_curiosity",trait_humour:"trait_humour",trait_enthusiasm:"trait_enthusiasm",trait_sarcasm:"trait_sarcasm",trait_friendliness:"trait_friendliness",trait_eccentricity:"trait_eccentricity",temperature:"temperature","top-p":"top_p","top-k":"top_k","repeat-penalty":"repeat_penalty","num-ctx":"num_ctx","num-predict":"num_predict","context-messages":"context_messages","max-pending-replies":"max_pending_replies"};
+    const canonical={};
+    for(const [field,key] of Object.entries(fields)){
+     if(!settings||typeof settings[key]!==typeof payload[key])throw new Error("Canonical settings are missing or have an invalid type for "+key+".");
+     canonical[field]=settings[key];
+    }
+    savedPersonalityEditor=canonical;
+    const matches=Object.entries(payload).every(([key,value])=>settings[key]===value);
+    const newerEdits=JSON.stringify(readPersonalityEditor())!==JSON.stringify(snapshot);
+    personalitySaveError=error.status===409
+     ?"Personality or response settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your editor draft was preserved. Review before retrying."
+     :matches?"Save response was uncertain, but canonical read-back confirms the submitted personality and response settings are saved."+(newerEdits?" Newer edits made while the save was in progress remain unsaved; review the editor before saving again.":"")
+     :"Save response was uncertain. Canonical read-back found different saved settings; your editor draft was preserved. Review before retrying.";
+   }catch(readError){
+    savedPersonalityEditor=null;
+    personalitySaveError="Save outcome is unknown: "+error.message+" Canonical settings read-back failed: "+readError.message+" Refresh saved settings before saving again.";
+   }
+  }
+ }
+ finally{personalitySaveBusy=false;updatePersonalityEditorState(personalitySaveError||undefined);}
+};
+$("preview").onclick=async()=>{
+ const button=$("preview");if(personalitySaveBusy||personalityPreviewBusy)return;
+ const snapshot=readPersonalityEditor();
+ const overrides={
+  consent_prompts_enabled:snapshot["consent-prompts-enabled"],
+  personality_preset:snapshot.preset,personality_state:snapshot.state,
+  personality_intensity:snapshot.intensity,humour_level:snapshot.humour,
+  response_length:snapshot["response-length"],
+  trait_curiosity:snapshot.trait_curiosity,trait_humour:snapshot.trait_humour,
+  trait_enthusiasm:snapshot.trait_enthusiasm,trait_sarcasm:snapshot.trait_sarcasm,
+  trait_friendliness:snapshot.trait_friendliness,trait_eccentricity:snapshot.trait_eccentricity
+ };
+ personalityPreviewBusy=true;button.disabled=true;button.setAttribute("aria-busy","true");updatePersonalityEditorState();
+ $("preview-output").textContent="Generating a preview with the current editor values. Settings will not be saved.";
+ try{
+  const result=await api("/api/v1/personality/preview",{feedback:false,method:"POST",body:JSON.stringify({message:$("preview-message").value,overrides})});
+  $("preview-output").textContent=result.preview+"\n\nModel: "+result.model+"\n\nPreview only — settings were not saved.";
+ }catch(error){$("preview-output").textContent="Preview failed: "+error.message}
+ finally{personalityPreviewBusy=false;button.disabled=false;button.removeAttribute("aria-busy");updatePersonalityEditorState()}
+};
 let detectedHardware=null;
+let hardwareOperationBusy=false;
+let hardwareRefreshInFlight=false;
+let hardwareConfigurationKnown=false;
+function updateHardwareOperationState(){
+ const busy=hardwareOperationBusy||hardwareRefreshInFlight;
+ ["hardware-save","hardware-apply-now","hardware-refresh","hardware-recommend","hardware-tuning","hardware-mode","hardware-threads","hardware-gpu-layers","hardware-context","hardware-parallel"].forEach(id=>{const el=$(id);if(el)el.disabled=busy||((id==="hardware-save"||id==="hardware-apply-now")&&!hardwareConfigurationKnown)||(id==="hardware-apply-now"?!window.hardwareApplyPending:false)||(id==="hardware-mode"||id==="hardware-threads"||id==="hardware-gpu-layers"||id==="hardware-context"||id==="hardware-parallel"?$("hardware-tuning").value==="automatic":false)});
+ $("hardware-gpu-list").querySelectorAll("input[type=checkbox]").forEach(el=>{el.disabled=busy||!hardwareConfigurationKnown});
+}
 let advancedSettings=[];
+let advancedSettingsSaving=false;
+let advancedSettingsBaselineKnown=false;
+let advancedSettingsRefreshRequest=0;
+let advancedSettingsRefreshInFlight=false;
 const pendingSettingResets=new Set();
+function isValidAdvancedSettingsInventory(settings){
+ if(!Array.isArray(settings))return false;
+ const seen=new Set();
+ return settings.every(item=>{
+  if(!item||typeof item.key!=="string"||!item.key||seen.has(item.key)||typeof item.label!=="string"||typeof item.category!=="string"||typeof item.description!=="string"||!["bool","str","int","number"].includes(item.type)||typeof item.impact!=="string"||typeof item.example!=="string"||typeof item.recommendation!=="string"||typeof item.apply_mode!=="string"||typeof item.apply_description!=="string"||typeof item.restart_required!=="boolean"||typeof item.restart_service!=="string"||typeof item.is_set!=="boolean"||typeof item.read_only!=="boolean"||typeof item.dedicated_tab!=="string"||typeof item.dedicated_label!=="string"||!Object.prototype.hasOwnProperty.call(item,"value")||!Object.prototype.hasOwnProperty.call(item,"default")||!Array.isArray(item.options)||item.options.some(value=>typeof value!=="string")||!Object.prototype.hasOwnProperty.call(item,"minimum")||(item.minimum!==null&&(typeof item.minimum!=="number"||!Number.isFinite(item.minimum)))||!Object.prototype.hasOwnProperty.call(item,"maximum")||(item.maximum!==null&&(typeof item.maximum!=="number"||!Number.isFinite(item.maximum)))||(item.minimum!==null&&item.maximum!==null&&item.minimum>item.maximum))return false;
+  const validValue=value=>item.type==="bool"?typeof value==="boolean":item.type==="str"?typeof value==="string":item.type==="int"?Number.isSafeInteger(value):typeof value==="number"&&Number.isFinite(value);
+  if(!validValue(item.value)||!validValue(item.default))return false;
+  seen.add(item.key);return true;
+ });
+}
 function renderAdvancedSettings(){
  const query=$("advanced-settings-search").value.trim().toLowerCase();
  const root=$("advanced-settings-list");root.replaceChildren();
- const filtered=advancedSettings.filter(item=>(item.key+" "+item.label+" "+item.category+" "+item.description).toLowerCase().includes(query));
+ const filtered=advancedSettings.filter(item=>(item.key+" "+item.label+" "+item.category+" "+item.description+" "+(item.impact||"")+" "+(item.example||"")).toLowerCase().includes(query));
  const groups=new Map();
  filtered.forEach(item=>{if(!groups.has(item.category))groups.set(item.category,[]);groups.get(item.category).push(item)});
  if(!filtered.length){const empty=document.createElement("p");empty.className="muted";empty.textContent=query?"No supported settings match this filter.":"No supported settings are available in the inventory.";root.appendChild(empty)}
  groups.forEach((items,category)=>{
   const section=document.createElement("section");section.className="settings-category-section";
   const heading=document.createElement("h3");heading.className="settings-category-heading";heading.textContent=category+" ("+items.length+")";section.appendChild(heading);
+  const groupKeys=items.filter(item=>!item.read_only).map(item=>item.key);
+  if(groupKeys.length){
+   const resetGroup=document.createElement("button");resetGroup.type="button";resetGroup.className="secondary settings-group-reset";
+   const allPending=groupKeys.every(key=>pendingSettingResets.has(key));
+   resetGroup.textContent=allPending?"Undo pending group reset":"Reset editable settings in group…";resetGroup.title=(allPending?"Undo the staged runtime-default reset for ":"Stage runtime-default resets for ")+category+" ("+groupKeys.length+" editable settings)";resetGroup.setAttribute("aria-label",(allPending?"Undo pending reset for ":"Stage runtime-default reset for ")+category+" settings");
+   resetGroup.disabled=advancedSettingsSaving||advancedSettingsRefreshInFlight;
+   resetGroup.onclick=async()=>{
+    if(advancedSettingsSaving||advancedSettingsRefreshInFlight){announceStatus("advanced-settings-status","Wait for the current settings operation to finish before changing staged group resets.");return}
+    if(groupKeys.every(key=>pendingSettingResets.has(key))){
+     groupKeys.forEach(key=>pendingSettingResets.delete(key));
+     announceStatus("advanced-settings-status","Pending runtime-default reset cleared for "+category+". No settings were saved.");
+    }else{
+     const refreshRequestAtConfirmation=advancedSettingsRefreshRequest;
+     let confirmed;
+     try{confirmed=await window.LocalCastUI.confirmAction("Mark all "+groupKeys.length+" editable "+category+" settings to use their runtime defaults? This only stages the reset; nothing changes until you click Save changes and resets.");}
+     catch(error){announceStatus("advanced-settings-status","Could not confirm the group reset: "+error.message+" No settings were staged. Your current editor values were preserved; try again when confirmation is available.");return}
+     if(!confirmed)return;
+     if(advancedSettingsSaving||advancedSettingsRefreshInFlight||refreshRequestAtConfirmation!==advancedSettingsRefreshRequest){announceStatus("advanced-settings-status","The settings inventory changed or another settings operation started while confirmation was open. No group resets were staged; review the current settings and try again.");return}
+     groupKeys.forEach(key=>pendingSettingResets.add(key));
+     announceStatus("advanced-settings-status",groupKeys.length+" "+category+" setting reset(s) staged. Review the pending changes, then save to persist them.");
+    }
+    renderAdvancedSettings();
+   };
+   section.appendChild(resetGroup);
+  }
   const grid=document.createElement("div");grid.className="settings-category-grid";section.appendChild(grid);
   root.appendChild(section);
   items.forEach(item=>{
    const card=document.createElement("article");card.className="setting-card";
-   const label=document.createElement("label");label.htmlFor="advanced-setting-"+item.key;label.textContent=item.label+(item.restart_required?" · restart required":"");card.appendChild(label);
-   const desc=document.createElement("p");desc.className="muted";desc.textContent=item.description+" · "+item.key;card.appendChild(desc);
-   const apply=document.createElement("p");apply.className="muted";apply.textContent="Apply timing: "+(item.apply_description||"Next runtime operation.");card.appendChild(apply);
+   const label=document.createElement("label");label.htmlFor="advanced-setting-"+item.key;label.textContent=item.label+(item.restart_required?" · restart/recreate "+(item.restart_service||"required service"):"");label.title=[item.description,item.impact,item.example,item.apply_description].filter(Boolean).join(" ");card.appendChild(label);
+   const desc=document.createElement("p");desc.className="muted";desc.id="advanced-setting-description-"+item.key;desc.textContent=item.description+" · "+item.key;card.appendChild(desc);const impact=document.createElement("p");impact.className="muted";impact.id="advanced-setting-impact-"+item.key;impact.textContent="Impact: "+(item.impact||"See the setting description; change only when you have a specific operational reason.");card.appendChild(impact);const example=document.createElement("small");example.className="muted";example.id="advanced-setting-example-"+item.key;example.textContent="When to change: "+(item.example||"When the current behaviour does not meet your operational needs.");card.appendChild(example);const recommendation=document.createElement("p");recommendation.className="muted";recommendation.id="advanced-setting-recommendation-"+item.key;recommendation.textContent="Suggested starting point: "+(item.recommendation||"Keep the current value unless you have a specific reason to change it.");card.appendChild(recommendation);
+   const apply=document.createElement("p");apply.className="muted";apply.id="advanced-setting-apply-"+item.key;apply.textContent="Apply timing: "+(item.apply_description||"Next runtime operation.");card.appendChild(apply);const defaultInfo=document.createElement("small");defaultInfo.className="muted";const defaultLabel=item.default===true?"Enabled":item.default===false?"Disabled":item.default===null||item.default===undefined?"Not defined":String(item.default);defaultInfo.textContent="Runtime default: "+defaultLabel;card.appendChild(defaultInfo);
    let control;
    if(item.type==="bool"){control=document.createElement("input");control.type="checkbox";control.checked=item.value===true;control.style.width="auto"}
    else if(item.options&&item.options.length){control=document.createElement("select");const empty=document.createElement("option");empty.value="";empty.textContent=item.is_set?"Choose a value":"Use runtime default";control.appendChild(empty);item.options.forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;control.appendChild(option)});control.value=item.is_set?String(item.value):""}
    else if(item.key.endsWith("_json")||item.key==="custom_instructions"){control=document.createElement("textarea");control.rows=4;control.value=item.is_set?String(item.value):""}
    else if(item.type==="int"||item.type==="float"||item.type==="number"){control=document.createElement("input");control.type="number";control.step=item.type==="int"?"1":"0.01";if(item.minimum!==null)control.min=item.minimum;if(item.maximum!==null)control.max=item.maximum;control.value=item.is_set?String(item.value):""}
    else{control=document.createElement("input");control.type="text";control.value=item.is_set?String(item.value):""}
-   control.id="advanced-setting-"+item.key;control.dataset.key=item.key;control.dataset.type=item.type;control.dataset.isSet=String(item.is_set);control.disabled=!!item.read_only;control.addEventListener("input",renderConfigurationOverview);control.addEventListener("change",renderConfigurationOverview);card.appendChild(control);
-   const controlHelp=document.createElement("small");controlHelp.className="muted";controlHelp.id="advanced-setting-help-"+item.key;const updateControlHelp=()=>{const resetPending=pendingSettingResets.has(item.key);control.disabled=!!item.read_only||resetPending;controlHelp.hidden=!item.read_only&&!resetPending;controlHelp.textContent=item.read_only?"Read-only here. Manage this setting in "+(item.dedicated_label||"its dedicated workspace")+".":resetPending?"This setting will use its runtime default when the pending changes are saved.":"";if(controlHelp.hidden)control.removeAttribute("aria-describedby");else control.setAttribute("aria-describedby",controlHelp.id)};updateControlHelp();card.appendChild(controlHelp);
-   if(item.read_only){const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="Manage in "+(item.dedicated_label||"dedicated workspace");open.onclick=()=>item.dedicated_tab?activateWorkspacePanel(item.dedicated_tab):activateTab("system");card.appendChild(open)}
-   const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.disabled=!!item.read_only;reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.onclick=()=>{if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";updateControlHelp();renderConfigurationOverview()};
+   control.id="advanced-setting-"+item.key;control.dataset.key=item.key;control.dataset.type=item.type;control.dataset.isSet=String(item.is_set);control.disabled=!!item.read_only||advancedSettingsSaving;control.title=[item.description,item.impact,item.example,item.recommendation,item.apply_description].filter(Boolean).join(" ");control.setAttribute("aria-describedby",["advanced-setting-description-"+item.key,"advanced-setting-impact-"+item.key,"advanced-setting-example-"+item.key,"advanced-setting-recommendation-"+item.key,"advanced-setting-apply-"+item.key].join(" "));control.addEventListener("input",renderConfigurationOverview);control.addEventListener("change",renderConfigurationOverview);card.appendChild(control);
+   const controlHelp=document.createElement("small");controlHelp.className="muted";controlHelp.id="advanced-setting-help-"+item.key;const updateControlHelp=()=>{const resetPending=pendingSettingResets.has(item.key);control.disabled=!!item.read_only||resetPending||advancedSettingsSaving;controlHelp.hidden=!item.read_only&&!resetPending;controlHelp.textContent=item.read_only?"Read-only here. Manage this setting in "+(item.dedicated_label||"its dedicated workspace")+".":resetPending?"This setting will use its runtime default when the pending changes are saved.":"";const describedBy=["advanced-setting-description-"+item.key,"advanced-setting-impact-"+item.key,"advanced-setting-example-"+item.key,"advanced-setting-apply-"+item.key];if(!controlHelp.hidden)describedBy.push(controlHelp.id);control.setAttribute("aria-describedby",describedBy.join(" "))};updateControlHelp();card.appendChild(controlHelp);
+   if(item.read_only){const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="Manage in "+(item.dedicated_label||"dedicated workspace");open.title="Open the canonical editor for "+item.label+".";open.setAttribute("aria-label","Manage "+item.label+" in "+(item.dedicated_label||"its dedicated workspace"));open.onclick=()=>item.dedicated_tab?activateWorkspacePanel(item.dedicated_tab):activateTab("system");card.appendChild(open)}
+   const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.dataset.resetKey=item.key;reset.disabled=!!item.read_only||advancedSettingsSaving||advancedSettingsRefreshInFlight;reset.title="Stage this setting to use its runtime default. The change is not saved until you choose Save changes.";reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.title=(pendingSettingResets.has(item.key)?"Undo staged reset for ":"Stage reset for ")+item.label+"; changes are saved only with Save changes.";reset.setAttribute("aria-label",(pendingSettingResets.has(item.key)?"Undo pending runtime-default reset for ":"Use runtime default for ")+item.label);reset.onclick=()=>{if(advancedSettingsSaving||advancedSettingsRefreshInFlight){announceStatus("advanced-settings-status","Wait for the current settings operation to finish before changing staged resets.");return}if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.title=(pendingSettingResets.has(item.key)?"Undo staged reset for ":"Stage reset for ")+item.label+"; changes are saved only with Save changes.";reset.setAttribute("aria-label",(pendingSettingResets.has(item.key)?"Undo pending runtime-default reset for ":"Use runtime default for ")+item.label);updateControlHelp();renderConfigurationOverview()};
    card.appendChild(reset);grid.appendChild(card);
   });
  });
@@ -537,6 +2494,12 @@ function pendingAdvancedSettingChanges(){
  }
  return Array.from(changed).sort();
 }
+function runtimeComparisonValue(value){
+ if(value===null||value===undefined)return "Not set";
+ if(typeof value==="string")return value;
+ if(typeof value==="object")return JSON.stringify(value);
+ return String(value);
+}
 function renderConfigurationOverview(){
  const container=$("configuration-overview");
  if(!container)return;
@@ -554,7 +2517,7 @@ function renderConfigurationOverview(){
  const grid=el("div","configuration-overview-grid");
  const profile=card("PROFILE","Active configuration","The saved profile currently associated with this setup.","system-configuration-profiles");metric(profile,"Configuration",data.active_configuration||"Custom saved settings");metric(profile,"Saved settings",valueText(data.saved_settings_count),"Supported application settings stored by the companion.");grid.append(profile);
  const inference=card("INFERENCE","Model & inference","Selected model, effective context and model-specific parameter overrides.","system-hardware-and-inference-settings");metric(inference,"Selected model",model?.name||"No model metadata available");metric(inference,"Effective context",valueText(model?.effective_context),model?.context_length?"GGUF context limit: "+Number(model.context_length).toLocaleString():"Context limit not reported");
- const overrideEntries=Object.entries(overrides),overrideBox=el("div","configuration-overview-subsection");overrideBox.append(el("strong","","Model-specific overrides"));if(overrideEntries.length){const rows=el("div","configuration-overview-override-list");overrideEntries.forEach(([key,value])=>{const row=el("div","configuration-overview-override");row.append(el("span","",keyName(key)),el("span","","Global "+valueText(value?.global)+" → Effective "+valueText(value?.effective)));rows.append(row)});overrideBox.append(rows)}else overrideBox.append(el("p","configuration-overview-muted","No model-specific overrides are active; global inference settings apply."));inference.append(overrideBox);grid.append(inference);
+ const overrideEntries=Object.entries(overrides),overrideBox=el("div","configuration-overview-subsection");overrideBox.append(el("strong","","Model-specific overrides"));if(data.model_effective_overrides_available!==true)overrideBox.append(el("p","configuration-overview-muted","Model-specific override status is unavailable. The override store could not be read reliably; refresh the overview before assuming global settings apply."));else if(overrideEntries.length){const rows=el("div","configuration-overview-override-list");overrideEntries.forEach(([key,value])=>{const row=el("div","configuration-overview-override");row.append(el("span","",keyName(key)),el("span","","Global "+valueText(value?.global)+" → Effective "+valueText(value?.effective)));rows.append(row)});overrideBox.append(rows)}else overrideBox.append(el("p","configuration-overview-muted","No model-specific overrides are active; global inference settings apply."));inference.append(overrideBox);grid.append(inference);
  const hardwareCard=card("HARDWARE","Hardware allocation","Hardware tuning is optional. Desired and applied values are shown separately; nothing is applied from this page.","system-hardware-and-inference-settings");
  const hwRows=[["backend_mode","Inference mode"],["tuning_mode","Tuning policy"],["cpu_threads","CPU threads"],["gpu_layers","GPU layers"],["context_size","Context size"],["parallel","Parallel slots"]];
  if(desired){const values=el("div","configuration-overview-hardware-grid");hwRows.filter(([key])=>desired[key]!==undefined&&desired[key]!==null).forEach(([key,label])=>metric(values,label,valueText(desired[key])));hardwareCard.append(values)}else hardwareCard.append(el("p","configuration-overview-muted","Desired hardware settings are not available."));
@@ -568,36 +2531,148 @@ function renderConfigurationOverview(){
  if(appliedAvailable){const appliedBox=el("div","configuration-overview-applied");appliedBox.append(el("strong","","Last applied"));hwRows.filter(([key])=>applied[key]!==undefined&&applied[key]!==null).forEach(([key,label])=>appliedBox.append(el("span","",label+": "+valueText(applied[key]))));hardwareCard.append(appliedBox)}
  grid.append(hardwareCard);
  const changes=card("CHANGES","Configuration changes","Browser edits are not saved until explicitly saved. Reload-dependent settings are listed separately.","system-complete-supported-settings-inventory"),unsavedBox=el("div","configuration-overview-subsection");unsavedBox.append(el("strong","","Unsaved edits in this browser"));metric(unsavedBox,"Pending edits",String(unsaved.length));list(unsavedBox,unsaved.map(keyName),"No unsaved edits detected.");changes.append(unsavedBox);
- const restartBox=el("div","configuration-overview-subsection");restartBox.append(el("strong","","Settings requiring a manual reload"));metric(restartBox,"Reload-dependent settings",String(restartKeys.length));list(restartBox,restartKeys.map(keyName),"No reload-dependent settings are currently saved.");changes.append(restartBox);grid.append(changes);
+ const restartBox=el("div","configuration-overview-subsection");restartBox.append(el("strong","","Settings with restart/reload dependencies"),el("p","configuration-overview-muted","These saved settings are consumed only after their affected service reloads. The runtime comparison below reports whether the currently running chatbot is behind the saved values."));metric(restartBox,"Reload-dependent settings",String(restartKeys.length));const restartServices=data.restart_dependency_services&&typeof data.restart_dependency_services==="object"?data.restart_dependency_services:{};list(restartBox,restartKeys.map(key=>keyName(key)+" — "+(restartServices[key]||"manual reload required")),"No reload-dependent settings are currently saved.");changes.append(restartBox);
+ const runtimeBox=el("div","configuration-overview-subsection");runtimeBox.append(el("strong","","Running chatbot vs saved settings"));
+ if(!data.runtime_running){runtimeBox.append(el("p","configuration-overview-muted","The chatbot runtime is stopped. There is no active runtime configuration to compare; the next start will load the currently saved connection settings."))}
+ else if(!data.runtime_start_settings_available){runtimeBox.append(el("p","configuration-overview-muted","The chatbot is running, but its startup-settings snapshot is unavailable. The dashboard cannot confirm whether restart-bound settings match; restart the runtime during a suitable maintenance window to establish a fresh baseline."))}
+ else if(data.runtime_restart_pending_settings.length){runtimeBox.append(el("p","configuration-overview-state-label is-warning","Saved connection settings differ from the values loaded when the chatbot started."),el("p","configuration-overview-muted","Restart the chatbot runtime to load these saved changes. The current running connection continues using its startup configuration until then."));
+  const comparisons=Array.isArray(data.runtime_restart_comparison)?data.runtime_restart_comparison.filter(item=>item&&data.runtime_restart_pending_settings.includes(item.key)):[];
+  const comparisonByKey=new Map(comparisons.map(item=>[item.key,item]));
+  data.runtime_restart_pending_settings.forEach(key=>{
+   const item=comparisonByKey.get(key),row=el("div","configuration-overview-override"),label=el("strong","",keyName(key));
+   const values=el("span","",item?"Saved: "+runtimeComparisonValue(item.saved_value)+" | Loaded: "+runtimeComparisonValue(item.running_value):"Saved/loaded values unavailable — refresh the overview.");
+   row.append(label,values);runtimeBox.append(row);
+  });
+  runtimeBox.append(el("p","configuration-overview-muted","Runtime endpoint source: "+(typeof data.runtime_connection_url_source==="string"&&data.runtime_connection_url_source?data.runtime_connection_url_source:"not reported")+". Exact saved and startup-loaded values are shown above."))
+ }
+ else{runtimeBox.append(el("p","configuration-overview-state-label is-ok","The running chatbot's restart-bound settings match the saved values."),el("p","configuration-overview-muted","This comparison covers event subscriptions and the effective WebSocket endpoint actually loaded by the runtime, including Docker host/port environment overrides. A saved placeholder URL is not assumed to be the endpoint in use. Inference-model reload state is shown separately in Hardware & inference. Runtime endpoint source: "+(typeof data.runtime_connection_url_source==="string"&&data.runtime_connection_url_source?data.runtime_connection_url_source:"not reported")+"."))}
+ changes.append(runtimeBox);
+ const applicationBox=el("div","configuration-overview-subsection");
+ applicationBox.append(el("strong","","When saved settings take effect"),el("p","configuration-overview-muted","This map covers every saved setting and shows the next operation that consumes it. It describes consumption timing, not proof that a particular inference, event or action has already run with the new value."));
+ const applicationGroups=Array.isArray(data.setting_application_groups)?data.setting_application_groups:[];
+ const modeLabels={runtime_restart:"After chatbot runtime restart",model_reload:"After model reload",model_suitability:"During model suitability checks",next_inference:"Next inference request",next_event:"Next matching event or queue operation",next_message:"Next outbound message",next_proactive_check:"Next proactive eligibility check",next_memory_operation:"Next memory operation",next_action:"Before next action execution",next_obs_reconciliation:"Next OBS status reconciliation",next_analytics_sample:"Next analytics sample",next_runtime_operation:"Next runtime operation"};
+ if(applicationGroups.length){
+  applicationGroups.forEach(group=>{
+   const block=el("div","configuration-overview-application-group");
+   block.append(el("strong","",modeLabels[group.mode]),el("p","configuration-overview-muted",group.description));
+   list(block,group.keys.map(keyName),"No settings in this group.");applicationBox.append(block);
+  });
+ }else applicationBox.append(el("p","configuration-overview-muted","Setting consumption timing is unavailable. Refresh the overview to try again."));
+ const terminologyBox=el("div","configuration-overview-subsection");
+ terminologyBox.append(el("strong","","Configuration state terminology"),el("p","configuration-overview-muted","These labels describe different stages of a setting; one does not automatically prove another."));
+ [
+  ["Saved","The value has been persisted by the application. It may still be waiting for its documented consumption boundary or an explicit apply/restart."],
+  ["Draft / pending","An editor contains changes that have not yet been saved. Other workspaces and the running service continue to use their existing state."],
+  ["Applied","An apply operation has submitted the desired configuration to its target. Confirm the target service status or read-back before assuming it is active."],
+  ["Running","The value or configuration currently held by the active service. It can differ from the latest saved value when a reload, reconnect or restart is pending."],
+  ["Inherited","A blank per-model override uses the corresponding global inference setting; it does not mean the setting is disabled or zero."],
+  ["Restart pending","A saved value differs from the configuration loaded by a service at startup. The running service continues with its loaded value until its documented restart or reconnect occurs."],
+  ["Desired vs applied hardware","Desired hardware settings are the configuration you saved. Applied hardware settings are the profile the inference service reports using; save and explicit Apply are separate operations."],
+  ["Next operation","A setting marked for the next inference, event, message or other operation is read at that future consumption boundary. It does not retroactively change work already in progress."],
+  ["Reconcile","Refresh or compare reported state with the desired configuration. Reconciliation alone does not save settings, apply hardware or restart a service."]
+ ].forEach(([term,description])=>{const row=el("div","configuration-overview-application-group");row.append(el("strong","",term),el("p","configuration-overview-muted",description));terminologyBox.append(row)});
+ changes.append(terminologyBox);
+ changes.append(applicationBox);grid.append(changes);
  const workspaces=card("WORKSPACES","Where to make changes","This overview is intentionally read-only. Edit settings, hardware, profiles and transfers in their own workspaces.","system-complete-supported-settings-inventory"),links=el("div","configuration-overview-workspace-links");
  [["All settings","system-complete-supported-settings-inventory"],["Hardware & inference","system-hardware-and-inference-settings"],["Profiles","system-configuration-profiles"],["Import & export","system-configuration-import-and-export"]].forEach(([label,target])=>{const button=el("button","configuration-overview-link",label);button.type="button";button.onclick=()=>activateWorkspacePanel(target);links.append(button)});workspaces.append(links);grid.append(workspaces);root.append(grid);container.replaceChildren(root);
 }
 async function refreshConfigurationOverview(){
+ if(configurationOverviewRefreshInFlight)return false;
+ configurationOverviewRefreshInFlight=true;
  const panel=$("system-configuration-overview"),button=$("configuration-overview-refresh");
+ const requestId=++configurationOverviewRefreshRequest;
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const result=await api("/api/v1/configuration/overview");
-  if(!result||typeof result!=="object"||Array.isArray(result)||!result.hardware||typeof result.hardware!=="object"||!Array.isArray(result.restart_dependent_settings)||!result.model_effective_overrides||typeof result.model_effective_overrides!=="object")throw new Error("The configuration overview response has an invalid shape.");
+  if(requestId!==configurationOverviewRefreshRequest)return false;
+  if(!result||typeof result!=="object"||Array.isArray(result)||!result.hardware||typeof result.hardware!=="object"||!Array.isArray(result.restart_dependent_settings)||!result.restart_dependency_services||typeof result.restart_dependency_services!=="object"||Array.isArray(result.restart_dependency_services)||Object.values(result.restart_dependency_services).some(value=>typeof value!=="string")||!result.model_effective_overrides||typeof result.model_effective_overrides!=="object"||Array.isArray(result.model_effective_overrides)||typeof result.model_effective_overrides_available!=="boolean"||typeof result.runtime_running!=="boolean"||typeof result.runtime_start_settings_available!=="boolean"||!Array.isArray(result.runtime_restart_pending_settings)||result.runtime_restart_pending_settings.some(key=>typeof key!=="string")||!Array.isArray(result.runtime_restart_comparison)||result.runtime_restart_comparison.some(item=>!item||typeof item.key!=="string"||typeof item.saved_value!=="string"||typeof item.running_value!=="string")||!Array.isArray(result.setting_application_groups)||result.setting_application_groups.some(group=>!group||typeof group.mode!=="string"||typeof group.description!=="string"||!Array.isArray(group.keys)||group.keys.some(key=>typeof key!=="string"||!key.trim()||key!==key.trim())))throw new Error("The configuration overview response has an invalid shape.");
+  const modelOverrideKeys=new Set(["temperature","top_p","top_k","repeat_penalty","num_ctx","num_predict","inference_timeout"]);const modelOverrideEntries=Object.entries(result.model_effective_overrides);if((!result.model_effective_overrides_available&&modelOverrideEntries.length)||modelOverrideEntries.some(([key,value])=>!modelOverrideKeys.has(key)||!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).length!==2||!Object.hasOwn(value,"global")||!Object.hasOwn(value,"effective")||typeof value.global!=="number"||!Number.isFinite(value.global)||typeof value.effective!=="number"||!Number.isFinite(value.effective)||value.global===value.effective))throw new Error("The configuration overview model-override map is malformed or incomplete. Refresh the overview before relying on effective inference values.");
+  const restartKeys=result.restart_dependent_settings;
+  const restartKeySet=new Set(restartKeys);
+  const serviceKeys=Object.keys(result.restart_dependency_services);
+  const pendingKeys=result.runtime_restart_pending_settings;
+  const comparisonKeys=result.runtime_restart_comparison.map(item=>item.key);
+  const runtimeComparisonExpected=result.runtime_running&&result.runtime_start_settings_available?["stream_url","stream_events_json"]:[];
+  const comparedPendingKeys=result.runtime_restart_comparison.filter(item=>item.saved_value!==item.running_value).map(item=>item.key);if(restartKeys.some(key=>typeof key!=="string"||!key)||restartKeySet.size!==restartKeys.length||serviceKeys.length!==restartKeys.length||serviceKeys.some(key=>!restartKeySet.has(key)||result.restart_dependency_services[key]!== (key==="model"?"llama.cpp inference service":"chatbot runtime"))||pendingKeys.some(key=>!["stream_url","stream_events_json"].includes(key))||new Set(pendingKeys).size!==pendingKeys.length||comparisonKeys.length!==new Set(comparisonKeys).size||runtimeComparisonExpected.length!==comparisonKeys.length||runtimeComparisonExpected.some(key=>!comparisonKeys.includes(key))||pendingKeys.some(key=>!comparisonKeys.includes(key))||comparedPendingKeys.length!==pendingKeys.length||comparedPendingKeys.some(key=>!pendingKeys.includes(key))||(!result.runtime_running&&result.runtime_start_settings_available)||(!result.runtime_running&&pendingKeys.length))throw new Error("The configuration overview restart/runtime comparison is incomplete or inconsistent. Refresh the overview before relying on its apply status.");
+  const applicationModeDescriptions={
+   next_obs_reconciliation:"After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection.",
+   runtime_restart:"Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes.",
+   model_reload:"Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model.",
+   model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings.",
+   next_inference:"Takes effect on the next model inference request.",
+   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
+   next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
+   next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
+   next_memory_operation:"Takes effect on the next memory read, write or retention operation.",
+   next_action:"Takes effect before the next allowlisted action is considered or executed.",
+   next_analytics_sample:"Controls collection at the next analytics/inference sample; it does not change existing records."
+  };
+  const applicationModesAllowed=new Set(Object.keys(applicationModeDescriptions));
+  const applicationKeys=result.setting_application_groups.flatMap(group=>group.keys);
+  const uniqueApplicationKeys=new Set(applicationKeys);
+  const applicationModes=result.setting_application_groups.map(group=>group.mode);
+  const applicationRestartKeys=result.setting_application_groups.filter(group=>group.mode==="runtime_restart"||group.mode==="model_reload").flatMap(group=>group.keys);
+  const applicationRestartKeySet=new Set(applicationRestartKeys);
+  if(!Number.isInteger(result.saved_settings_count)||result.saved_settings_count<0||applicationKeys.length!==result.saved_settings_count||uniqueApplicationKeys.size!==applicationKeys.length||new Set(applicationModes).size!==applicationModes.length||applicationRestartKeys.length!==restartKeys.length||applicationRestartKeySet.size!==applicationRestartKeys.length||restartKeys.some(key=>!applicationRestartKeySet.has(key))||applicationRestartKeys.some(key=>!restartKeySet.has(key))||result.setting_application_groups.some(group=>!applicationModesAllowed.has(group.mode)||group.description!==applicationModeDescriptions[group.mode]||!group.keys.length))throw new Error("The configuration overview setting-consumption map is incomplete, contains non-canonical timing descriptions or duplicates settings. Refresh the overview; do not assume the displayed application timing is complete.");
   configurationOverview=result;
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
- }catch(error){announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.")}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
+  return true;
+ }catch(error){
+  if(requestId!==configurationOverviewRefreshRequest)return false;
+  announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.");return false;
+ }finally{
+  if(requestId===configurationOverviewRefreshRequest){panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
+  configurationOverviewRefreshInFlight=false;
+ }
 }
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings({allowPending=false}={}){
+ if(advancedSettingsRefreshInFlight)return false;
  const panel=$("system-complete-supported-settings-inventory"),button=$("advanced-settings-refresh");
- if(!allowPending&&pendingAdvancedSettingChanges().length){announceStatus("advanced-settings-status","Refresh paused: save or discard the current unsaved setting edits first. Your edits have been preserved.");return}
+ if(!allowPending&&pendingAdvancedSettingChanges().length){announceStatus("advanced-settings-status","Refresh paused: save or discard the current unsaved setting edits first. Your edits have been preserved.");return false}
+ advancedSettingsRefreshInFlight=true;
+ const requestId=++advancedSettingsRefreshRequest;
+ const draftAtDispatch=JSON.stringify(pendingAdvancedSettingChanges());
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
+ const saveButton=$("advanced-settings-save");if(saveButton)saveButton.disabled=true;
+ $("advanced-settings-list").querySelectorAll(".settings-group-reset").forEach(control=>control.disabled=true);
+  $("advanced-settings-list").querySelectorAll("[data-reset-key]").forEach(control=>control.disabled=true);
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
-  if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string"||typeof item.category!=="string"||typeof item.description!=="string"||typeof item.type!=="string"||(item.options!==undefined&&!Array.isArray(item.options))||(item.options&&item.options.some(value=>typeof value!=="string")))||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
+  if(requestId!==advancedSettingsRefreshRequest)return false;
+  if(!result||!isValidAdvancedSettingsInventory(result.settings)||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
   const warnings=compatibility.warnings;if(warnings.some(item=>!item||typeof item.message!=="string"))throw new Error("The compatibility warning list is malformed.");
-  advancedSettings=result.settings;pendingSettingResets.clear();renderAdvancedSettings();$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected.";
- }catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed."}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
+  if(JSON.stringify(pendingAdvancedSettingChanges())!==draftAtDispatch){
+   announceStatus("advanced-settings-status","Refresh completed, but the settings editor changed while the request was in flight. Your newer draft was preserved; save or discard it before refreshing again.");
+   return false;
+  }
+  advancedSettings=result.settings;advancedSettingsBaselineKnown=true;pendingSettingResets.clear();renderAdvancedSettings();$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected.";
+  return true;
+ }catch(error){
+  if(requestId!==advancedSettingsRefreshRequest)return false;
+  announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed.";return false;
+ }finally{
+  if(requestId===advancedSettingsRefreshRequest){panel?.setAttribute("aria-busy","false");if(button)button.disabled=advancedSettingsSaving;if(saveButton)saveButton.disabled=advancedSettingsSaving||!advancedSettingsBaselineKnown;$("advanced-settings-list").querySelectorAll(".settings-group-reset").forEach(control=>control.disabled=advancedSettingsSaving);$("advanced-settings-list").querySelectorAll("[data-reset-key]").forEach(control=>{const item=advancedSettings.find(entry=>entry.key===control.dataset.resetKey);control.disabled=advancedSettingsSaving||!!item?.read_only})}
+  advancedSettingsRefreshInFlight=false;
+ }
 }
 $("advanced-settings-refresh").onclick=refreshAdvancedSettings;
 $("advanced-settings-search").oninput=renderAdvancedSettings;
+function setAdvancedSettingsSaving(saving){
+ advancedSettingsSaving=saving;
+ const save=$("advanced-settings-save"),refresh=$("advanced-settings-refresh"),search=$("advanced-settings-search");
+ if(save)save.disabled=saving||advancedSettingsRefreshInFlight||!advancedSettingsBaselineKnown;
+ if(refresh)refresh.disabled=saving||advancedSettingsRefreshInFlight;
+ if(search)search.disabled=saving;
+ $("advanced-settings-list").querySelectorAll("input,select,textarea,button").forEach(control=>{
+  const key=control.dataset.key||control.dataset.resetKey||control.dataset.itemKey;
+  const item=advancedSettings.find(entry=>entry.key===key);
+  control.disabled=saving||!!item?.read_only||!!(control.dataset.key&&pendingSettingResets.has(key));
+ });
+}
 $("advanced-settings-save").onclick=async()=>{
+ if(advancedSettingsSaving||advancedSettingsRefreshInFlight||!advancedSettingsBaselineKnown){if(advancedSettingsRefreshInFlight)announceStatus("advanced-settings-status","Wait for the settings inventory refresh to finish before saving. Any edits made during refresh remain in the editor.");return}
  const changes={};
  for(const item of advancedSettings){
   if(pendingSettingResets.has(item.key)||item.read_only)continue;
@@ -610,65 +2685,359 @@ $("advanced-settings-save").onclick=async()=>{
  }
  const reset_keys=Array.from(pendingSettingResets);
  if(!Object.keys(changes).length&&!reset_keys.length){announceStatus("advanced-settings-status","No changes to save.");return}
+ const submittedChanges=JSON.parse(JSON.stringify(changes)),submittedResets=[...reset_keys];
+ const expected_values={};
+ for(const key of [...Object.keys(changes),...reset_keys]){
+  const item=advancedSettings.find(entry=>entry.key===key);
+  if(!item){announceStatus("advanced-settings-status","The saved baseline for "+key+" is unavailable. Refresh the inventory before saving.");return}
+  expected_values[key]={is_set:item.is_set===true,value:item.is_set===true?item.value:null};
+ }
+ setAdvancedSettingsSaving(true);
+ announceStatus("advanced-settings-status","Saving settings… Editing is paused until the save is confirmed.");
+ let requestSubmitted=false,saveConfirmed=false;
  try{
-  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys})});
+  const request=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys,expected_values})});
+  requestSubmitted=true;
+  const result=await request;
+  const expectedChanged=Object.keys(changes).sort(),expectedReset=[...reset_keys].sort();
+  const expectedTouched=[...expectedChanged,...expectedReset].sort();
+  const exactStringList=(value,expected)=>Array.isArray(value)&&value.every(item=>typeof item==="string"&&item.trim()===item)&&new Set(value).size===value.length&&JSON.stringify([...value].sort())===JSON.stringify(expected);
+  const applyDescriptions={
+   next_obs_reconciliation:"After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection.",
+   runtime_restart:"Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes.",
+   model_reload:"Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model.",
+   model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings.",
+   next_inference:"Takes effect on the next model inference request.",
+   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
+   next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
+   next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
+   next_memory_operation:"Takes effect on the next memory read, write or retention operation.",
+   next_action:"Takes effect before the next allowlisted action is considered or executed.",
+   next_analytics_sample:"Controls collection at the next analytics/inference sample; it does not change existing records."
+  };
+  const applyInfo=result&&result.apply_info&&typeof result.apply_info==="object"&&!Array.isArray(result.apply_info)?result.apply_info:null;
+  const applyKeys=applyInfo?Object.keys(applyInfo).sort():[];
+  const applyInfoValid=!!applyInfo&&JSON.stringify(applyKeys)===JSON.stringify(expectedTouched)&&applyKeys.every(key=>{
+   const info=applyInfo[key];
+   return info&&typeof info==="object"&&!Array.isArray(info)&&Object.keys(info).sort().join(",")==="description,mode"&&Object.prototype.hasOwnProperty.call(applyDescriptions,info.mode)&&info.description===applyDescriptions[info.mode];
+  });
+  const expectedRestart=applyInfo?expectedTouched.filter(key=>["runtime_restart","model_reload"].includes(applyInfo[key]?.mode)).sort():[];
+  const expectedServices=Object.fromEntries(expectedRestart.map(key=>[key,key==="model"?"llama.cpp inference service":"chatbot runtime"]));
+  const serviceMap=result&&result.restart_dependency_services&&typeof result.restart_dependency_services==="object"&&!Array.isArray(result.restart_dependency_services)?result.restart_dependency_services:null;
+  const serviceKeys=serviceMap?Object.keys(serviceMap).sort():[];
+  const serviceMapValid=!!serviceMap&&JSON.stringify(serviceKeys)===JSON.stringify(expectedRestart)&&serviceKeys.every(key=>serviceMap[key]===expectedServices[key]);
+  if(!result||result.saved!==true||!exactStringList(result.changed_keys,expectedChanged)||!exactStringList(result.reset_keys,expectedReset)||!exactStringList(result.restart_required,expectedRestart)||!applyInfoValid||!serviceMapValid)throw new Error("The server did not confirm the exact settings, resets and complete apply/restart metadata submitted.");
+  saveConfirmed=true;
   announceStatus("advanced-settings-status","Saved "+result.changed_keys.length+" setting(s), reset "+result.reset_keys.length+". Restart required: "+(result.restart_required.join(", ")||"none")+". Apply timing is listed beside each setting.");
-  await refreshAdvancedSettings({allowPending:true});await refreshPermissions();await refreshProfiles();await refreshHardware();await refreshConfigurationOverview();
- }catch(error){announceStatus("advanced-settings-status","Settings were not saved: "+error.message)}
+  if(!await refreshAdvancedSettings({allowPending:true})){
+   advancedSettingsBaselineKnown=false;
+   announceStatus("advanced-settings-status","The server confirmed the settings save, but the follow-up inventory refresh failed. Your editor values remain visible; refresh the inventory before another save.");
+  }
+  void Promise.allSettled([refreshPermissions(),refreshProfiles(),refreshHardware(),refreshConfigurationOverview()]);
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(requestSubmitted){
+   advancedSettingsBaselineKnown=false;setAdvancedSettingsSaving(true);
+   announceStatus("advanced-settings-status",error.status===409?"The saved settings changed in another editor. No part of this bulk save was applied; refreshing the canonical inventory while preserving your pending edits.":"Settings save outcome is uncertain: "+error.message+" Reading back the canonical inventory before allowing another save.");
+   try{
+    const readback=await api("/api/v1/settings/inventory");
+    if(!readback||!isValidAdvancedSettingsInventory(readback.settings))throw new Error("The canonical settings inventory is malformed or contains duplicate/incomplete setting records.");
+    const byKey=new Map(readback.settings.map(item=>[item.key,item]));
+    const changedMatch=Object.entries(submittedChanges).every(([key,value])=>byKey.has(key)&&byKey.get(key).is_set===true&&JSON.stringify(byKey.get(key).value)===JSON.stringify(value));
+    const resetMatch=submittedResets.every(key=>byKey.has(key)&&byKey.get(key).is_set===false);
+    advancedSettings=readback.settings;
+    advancedSettingsBaselineKnown=true;
+    const matched=changedMatch&&resetMatch;
+    announceStatus("advanced-settings-status",matched?"The canonical inventory confirms all submitted settings and runtime-default resets. Your current editor values were preserved; newer edits, if any, remain visible.":"The canonical inventory was refreshed, but one or more submitted values differ from the server's saved state. The saved baseline is updated and your editor draft is preserved; review before retrying.");
+    setAdvancedSettingsSaving(false);
+    void Promise.allSettled([refreshPermissions(),refreshProfiles(),refreshHardware(),refreshConfigurationOverview()]);
+   }catch(readError){
+    advancedSettingsBaselineKnown=false;
+    setAdvancedSettingsSaving(false);
+    announceStatus("advanced-settings-status","Settings save outcome remains unknown: "+error.message+" Canonical inventory read-back failed: "+readError.message+" Your editor values and pending reset selections were preserved. Refresh the inventory before another save.");
+   }
+  }else{
+   announceStatus("advanced-settings-status","Settings save failed before submission: "+error.message+" No save request was sent; the previous saved baseline is unchanged.");
+  }
+ }finally{
+  setAdvancedSettingsSaving(false);
+ }
 };
-async function refreshObsConfig(){
+let savedObsConfig=null;
+const initialObsConfig={host:$("obs-websocket-host").value.trim(),port:$("obs-websocket-port").value};
+function currentObsConfig(){
+ return {host:$("obs-websocket-host").value.trim(),port:$("obs-websocket-port").value,password:$("obs-websocket-password").value};
+}
+function updateObsConfigEditState(){
+ const current=currentObsConfig(),saved=savedObsConfig;
+ const baseline=saved||initialObsConfig;
+ const dirty=current.host!==baseline.host||current.port!==String(baseline.port)||current.password!=="";
+ $("obs-config-save").disabled=!dirty;
+ $("obs-config-refresh").textContent=dirty?"Discard edits & refresh":"Refresh saved settings";
+ if(dirty)announceStatus("obs-config-status","Unsaved OBS connection edits. Saving host/port and any new password is separate from testing; refresh will ask before discarding these edits.");
+ return dirty;
+}
+$("obs-config-save").disabled=true;
+["obs-websocket-host","obs-websocket-port","obs-websocket-password"].forEach(id=>$(id).addEventListener("input",updateObsConfigEditState));
+let obsConfigOperationBusy=false;
+let obsConfigRefreshConfirming=false;
+let obsConfigClearConfirming=false;
+function renderObsConfigOperationState(){
+ const busy=obsConfigOperationBusy||obsConfigRefreshConfirming||obsConfigClearConfirming;
+ ["obs-websocket-host","obs-websocket-port","obs-websocket-password"].forEach(id=>$(id).disabled=busy);
+ ["obs-config-refresh","obs-config-save","obs-config-clear","obs-config-test"].forEach(id=>$(id).disabled=busy);
+ document.querySelector(".obs-connection-settings")?.setAttribute("aria-busy",String(busy));
+ if(!busy)updateObsConfigEditState();
+}
+async function refreshObsConfig({discard=false,afterOperation=false}={}){
+ if((obsConfigOperationBusy&&!afterOperation)||obsConfigRefreshConfirming||obsConfigClearConfirming)return false;
+ if(!afterOperation&&updateObsConfigEditState()&&!discard){
+  const requestedEditorSnapshot=JSON.stringify(["obs-websocket-host","obs-websocket-port","obs-websocket-password"].map(id=>$(id).value));
+  const requestedBaselineSnapshot=JSON.stringify(savedObsConfig);
+  obsConfigRefreshConfirming=true;renderObsConfigOperationState();
+  let confirmed=false,confirmationError=null;
+  try{confirmed=await window.LocalCastUI.confirmAction("Discard the unsaved OBS host, port or password entry and reload the saved settings?")}
+  catch(error){confirmationError=error}
+  finally{obsConfigRefreshConfirming=false;renderObsConfigOperationState()}
+  if(confirmationError){announceStatus("obs-config-status","OBS refresh confirmation failed: "+confirmationError.message+" Your current entries were preserved; retry refresh when ready.");return false}
+  if(!confirmed)return false;
+  const currentEditorSnapshot=JSON.stringify(["obs-websocket-host","obs-websocket-port","obs-websocket-password"].map(id=>$(id).value));
+  if(currentEditorSnapshot!==requestedEditorSnapshot||JSON.stringify(savedObsConfig)!==requestedBaselineSnapshot){
+   announceStatus("obs-config-status","OBS refresh cancelled because the editor or saved baseline changed while discard confirmation was open. Your current entries were preserved.");
+   updateObsConfigEditState();
+   return false;
+  }
+ }
+ if(!afterOperation)obsConfigOperationBusy=true;
+ renderObsConfigOperationState();
  try{
   const result=await api("/api/v1/obs/status");
-  if(!result||typeof result.host!=="string"||!Number.isInteger(result.port)||result.port<1||result.port>65535||typeof result.password_configured!=="boolean"||typeof result.password_source!=="string"||typeof result.source!=="string")throw new Error("The OBS configuration response has an invalid shape.");
+  if(!result||typeof result.host!=="string"||!Number.isInteger(result.port)||result.port<1||result.port>65535||typeof result.password_configured!=="boolean"||typeof result.password_source!=="string"||typeof result.source!=="string"||typeof result.credential_revision!=="string"||!result.credential_revision)throw new Error("The OBS configuration response has an invalid shape.");
   $("obs-websocket-host").value=result.host||"";
   $("obs-websocket-port").value=String(result.port||4455);
   $("obs-websocket-password").value="";
-  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"&&result.password_configured?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+".");
- }catch(error){announceStatus("obs-config-status","OBS settings unavailable: "+error.message)}
+  savedObsConfig={host:result.host||"",port:result.port||4455,password_configured:result.password_configured,password_source:result.password_source,source:result.source,credential_revision:result.credential_revision};
+  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"&&result.password_configured?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+". Saved host/port credentials do not prove OBS is currently reachable; use Test OBS connection to verify the live WebSocket connection.");
+  return true;
+ }catch(error){announceStatus("obs-config-status","OBS settings unavailable: "+error.message+" Your current editor contents were retained.");return false}
+ finally{if(!afterOperation)obsConfigOperationBusy=false;renderObsConfigOperationState()}
 }
-$("obs-config-refresh").onclick=refreshObsConfig;
+$("obs-config-refresh").onclick=()=>refreshObsConfig();
 $("obs-config-save").onclick=async()=>{
- const host=$("obs-websocket-host").value.trim();
- const port=Number($("obs-websocket-port").value);
- if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");return}
- const password=$("obs-websocket-password").value;
+ if(obsConfigOperationBusy||obsConfigClearConfirming||obsConfigRefreshConfirming)return;
+ const host=$("obs-websocket-host").value.trim(),port=Number($("obs-websocket-port").value),password=$("obs-websocket-password").value;
+ if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");updateObsConfigEditState();return}
+ obsConfigOperationBusy=true;renderObsConfigOperationState();
+ let hostPortSubmitted=false,hostPortSaved=false,credentialSubmitted=false,credentialSaved=false,reconciliationSubmitted=false;
  try{
-  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{obs_websocket_host:host,obs_websocket_port:port},reset_keys:[]})});
-  let credentialMessage="Existing saved password was kept.";
-  if(password!==""){
-   const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({password})});
-   credentialMessage=result.password_configured?"Password stored securely.":"No password stored.";
-   $("obs-websocket-password").value="";
+  const obsExpectedValues={};
+  for(const key of ["obs_websocket_host","obs_websocket_port"]){
+   const saved=advancedSettings.find(item=>item.key===key);
+   if(!advancedSettingsBaselineKnown||!saved||typeof saved.is_set!=="boolean")throw new Error("The saved OBS host/port baseline is unavailable. Refresh the Advanced settings inventory before saving.");
+   obsExpectedValues[key]={is_set:saved.is_set,value:saved.is_set?saved.value:null};
   }
-  const reconciliation=await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
-  announceStatus("obs-config-status","OBS host and port saved. "+credentialMessage+" "+reconciliation.detail);
-  await refreshObsConfig();await refreshAdvancedSettings();
- }catch(error){announceStatus("obs-config-status","OBS settings were not fully saved: "+error.message)}
+  const hostPortSavePromise=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{obs_websocket_host:host,obs_websocket_port:port},reset_keys:[],expected_values:obsExpectedValues})});
+  hostPortSubmitted=true;
+  const settingsResult=await hostPortSavePromise;
+  if(!settingsResult||settingsResult.saved!==true||!Array.isArray(settingsResult.changed_keys)||!["obs_websocket_host","obs_websocket_port"].every(key=>settingsResult.changed_keys.includes(key)))throw new Error("The server did not confirm both OBS host and port settings.");
+  hostPortSaved=true;
+  if(savedObsConfig)savedObsConfig={...savedObsConfig,host,port};
+  // Host/port are a separate committed mutation from the optional password.
+  // Advance their canonical inventory baseline immediately so a later
+  // credential/reconciliation failure cannot leave the next endpoint save
+  // comparing against the pre-save values.
+  advancedSettings=advancedSettings.map(item=>item.key==="obs_websocket_host"?{...item,is_set:true,value:host}:item.key==="obs_websocket_port"?{...item,is_set:true,value:port}:item);
+  if(password!==""){
+   if(!savedObsConfig||!savedObsConfig.credential_revision)throw new Error("The saved OBS credential baseline is unavailable. Refresh OBS settings before replacing the password.");
+   const credentialSavePromise=api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({password,expected_revision:savedObsConfig?.credential_revision})});
+   credentialSubmitted=true;
+   const result=await credentialSavePromise;
+   if(!result||result.saved!==true||result.password_configured!==true||typeof result.credential_revision!=="string"||!result.credential_revision)throw new Error("The credential endpoint did not confirm a configured password and its new revision.");
+   savedObsConfig={...savedObsConfig,host,port,password_configured:true,password_source:"dashboard",credential_revision:result.credential_revision};
+   credentialSaved=true;
+  }else credentialSaved=true;
+  const reconciliationPromise=api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
+  reconciliationSubmitted=true;
+  const reconciliation=await reconciliationPromise;
+  if(!reconciliation||typeof reconciliation.scheduled!=="boolean"||typeof reconciliation.detail!=="string")throw new Error("The OBS reconciliation response could not be verified.");
+  announceStatus("obs-config-status","OBS host and port saved. "+(password!==""?"New password stored securely.":"Existing saved password was kept.")+" "+reconciliation.detail+" Saving/reconciling configuration is separate from a successful live connection test; use Test OBS connection to confirm reachability.");
+  await refreshObsConfig({discard:true,afterOperation:true});await refreshAdvancedSettings();
+ }catch(error){
+  if(!hostPortSaved)hostPortSubmitted=hostPortSubmitted||error.requestSubmitted===true;
+  else if(password!==""&&!credentialSaved)credentialSubmitted=credentialSubmitted||error.requestSubmitted===true;
+  else if(hostPortSaved&&!reconciliationSubmitted)reconciliationSubmitted=error.requestSubmitted===true;
+  let outcome="";
+  if(hostPortSubmitted||credentialSubmitted){
+   try{
+    const canonical=await api("/api/v1/obs/status");
+    if(!canonical||typeof canonical.host!=="string"||!Number.isInteger(canonical.port)||canonical.port<1||canonical.port>65535||typeof canonical.password_configured!=="boolean"||typeof canonical.password_source!=="string"||typeof canonical.source!=="string"||typeof canonical.credential_revision!=="string"||!canonical.credential_revision)throw new Error("The OBS status response has an invalid shape.");
+    savedObsConfig={host:canonical.host,port:canonical.port,password_configured:canonical.password_configured,password_source:canonical.password_source,source:canonical.source,credential_revision:canonical.credential_revision};
+    const endpointMatches=canonical.host===host&&canonical.port===port;
+    const hostPortConflict=error.status===409&&!hostPortSaved;
+    const credentialConflict=error.status===409&&credentialSubmitted&&!credentialSaved;
+    outcome=hostPortConflict?"The host/port save was rejected because another editor changed the saved OBS endpoint after this editor loaded it. No host/port values from this request were applied.":endpointMatches?"Canonical read-back confirms the submitted OBS host and port are saved.":"Canonical read-back differs from the submitted OBS host and port; inspect the saved endpoint before retrying.";
+    if(hostPortConflict)advancedSettingsBaselineKnown=false;
+    if(credentialSubmitted)outcome+=credentialConflict?" The credential replacement was rejected because another editor changed the saved credential. No password from this request was applied.":" The password endpoint was submitted, but status exposes only whether a password is configured—not whether it matches the new secret, so credential persistence remains unverified"+(canonical.password_configured?". A password is configured.":". No password is currently reported as configured.")+".";
+    else if(password==="")outcome+=" No password change was submitted; the existing credential was left untouched.";
+    if(reconciliationSubmitted)outcome+=" OBS configuration reconciliation was submitted, but its acknowledgement was not confirmed; inspect/retry reconciliation after refreshing saved settings.";
+    else if(hostPortSaved)outcome+=" OBS configuration reconciliation was not submitted; the saved endpoint/credential values remain saved, but runtime reconciliation still needs attention.";
+   }catch(readError){outcome=" Canonical OBS read-back also failed ("+readError.message+"); the saved endpoint/credential outcome remains unknown. Do not retry until saved status can be refreshed."}
+  }
+  const progress=hostPortSaved?(credentialSaved?"OBS settings were saved, but reconciliation or follow-up refresh failed.":"OBS host and port were acknowledged, but the password step did not complete."):hostPortSubmitted?"The OBS host/port save was submitted but not acknowledged.":"No OBS host/port save was submitted.";
+  announceStatus("obs-config-status",progress+" "+outcome+" "+error.message+" Your current editor values were preserved; refresh saved settings before retrying.");
+ }finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 $("obs-config-clear").onclick=async()=>{
- if(!await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required."))return;
- try{await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true})});await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});$("obs-websocket-password").value="";announceStatus("obs-config-status","Saved OBS password cleared. The deployment environment password, if configured, may still be used as fallback.");await refreshObsConfig()}
- catch(error){announceStatus("obs-config-status","Could not clear OBS password: "+error.message)}
+ if(obsConfigOperationBusy||obsConfigClearConfirming||obsConfigRefreshConfirming)return;
+ if(updateObsConfigEditState()){
+  announceStatus("obs-config-status","OBS password clearing is blocked while host, port or password edits are unsaved. Save the connection changes or discard them with Refresh saved settings before clearing the saved password; no editor values were changed.");
+  return;
+ }
+ if(!savedObsConfig||!savedObsConfig.credential_revision){announceStatus("obs-config-status","The saved OBS credential baseline is unavailable. Refresh OBS settings before clearing the password.");return}
+ const requestedCredentialRevision=savedObsConfig.credential_revision;
+ obsConfigClearConfirming=true;renderObsConfigOperationState();
+ let confirmed=false;
+ try{confirmed=await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required.")}
+ catch(error){announceStatus("obs-config-status","OBS password clearing was cancelled because confirmation failed: "+error.message);return}
+ finally{obsConfigClearConfirming=false;renderObsConfigOperationState()}
+ if(!confirmed)return;
+ if(obsConfigOperationBusy||!savedObsConfig||savedObsConfig.credential_revision!==requestedCredentialRevision){announceStatus("obs-config-status","OBS password clearing was cancelled because the saved credential changed while confirmation was open. Refresh saved OBS settings before trying again.");return}
+ obsConfigOperationBusy=true;renderObsConfigOperationState();
+ let clearSubmitted=false,clearAcknowledged=false,reconciliationSubmitted=false;
+ try{
+  const clearPromise=api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true,expected_revision:savedObsConfig?.credential_revision})});
+  clearSubmitted=true;
+  const result=await clearPromise;
+  if(!result||result.saved!==true||typeof result.password_configured!=="boolean"||typeof result.credential_revision!=="string"||!result.credential_revision)throw new Error("The server did not confirm the credential update and its new revision.");
+  savedObsConfig={...savedObsConfig,password_configured:result.password_configured,password_source:result.password_configured?"environment":"none",credential_revision:result.credential_revision};
+  clearAcknowledged=true;
+  const reconciliationPromise=api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
+  reconciliationSubmitted=true;
+  const reconciliation=await reconciliationPromise;
+  if(!reconciliation||typeof reconciliation.scheduled!=="boolean"||typeof reconciliation.detail!=="string")throw new Error("OBS reconciliation could not be confirmed.");
+  $("obs-websocket-password").value="";
+  announceStatus("obs-config-status","Saved OBS dashboard password cleared. "+reconciliation.detail+" "+(result.password_configured?"An environment password fallback remains configured.":"No OBS password is reported as configured."));
+  await refreshObsConfig({discard:true,afterOperation:true});
+ }catch(error){
+  let outcome="";
+  if(clearSubmitted){
+   try{
+    const canonical=await api("/api/v1/obs/status");
+    if(!canonical||typeof canonical.host!=="string"||!Number.isInteger(canonical.port)||canonical.port<1||canonical.port>65535||typeof canonical.password_configured!=="boolean"||typeof canonical.password_source!=="string"||typeof canonical.source!=="string"||typeof canonical.credential_revision!=="string"||!canonical.credential_revision)throw new Error("The OBS status response has an invalid shape.");
+    savedObsConfig={host:canonical.host,port:canonical.port,password_configured:canonical.password_configured,password_source:canonical.password_source,source:canonical.source,credential_revision:canonical.credential_revision};
+    if(canonical.password_source==="dashboard"){
+     outcome="Canonical read-back reports a dashboard-stored password is still present; the clear operation is not reflected in saved status. Do not retry until you have reviewed the credential state.";
+    }else if(canonical.password_source==="environment"){
+     outcome="Canonical read-back confirms the dashboard-stored password is cleared; an environment password fallback remains configured.";
+    }else if(canonical.password_source==="none"){
+     outcome="Canonical read-back confirms no OBS password is configured.";
+    }else{
+     outcome="Canonical read-back reports an unrecognised password source ("+canonical.password_source+"); credential-clear outcome remains uncertain.";
+    }
+   }catch(readError){outcome=" Canonical OBS status read-back also failed ("+readError.message+"); credential-clear outcome remains unknown. Do not retry until saved status can be refreshed."}
+  }
+  $("obs-websocket-password").value="";
+  announceStatus("obs-config-status",(error.status===409?"The OBS password clear was rejected because another editor changed the saved credential. No clear was applied.":clearAcknowledged?(reconciliationSubmitted?"The OBS dashboard password clear was acknowledged, but reconciliation was submitted without a confirmed acknowledgement or the follow-up refresh failed.":"The OBS dashboard password clear was acknowledged, but reconciliation was not submitted or the follow-up refresh failed."):"The OBS password-clear request was submitted but not acknowledged.")+" "+outcome+" "+error.message);
+ }finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 $("obs-config-test").onclick=async()=>{
+ if(obsConfigOperationBusy||obsConfigClearConfirming||obsConfigRefreshConfirming)return;
  const host=$("obs-websocket-host").value.trim(),port=Number($("obs-websocket-port").value),password=$("obs-websocket-password").value;
  if(!host){announceStatus("obs-config-status","Enter the OBS host or IP address before testing.");return}
  if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");return}
+ obsConfigOperationBusy=true;renderObsConfigOperationState();
  announceStatus("obs-config-status","Connecting to OBS WebSocket and requesting stream status…");
  try{
   const payload={host,port};if(password!=="")payload.password=password;
-  const result=await api("/api/v1/obs/test",{method:"POST",body:JSON.stringify(payload)});
-  announceStatus("obs-config-status","OBS WebSocket connected successfully · stream is "+result.stream_state+". The test did not change OBS or stream state.");
- }catch(error){announceStatus("obs-config-status","OBS connection failed: "+error.message)}
+  const result=await api("/api/v1/obs/test",{feedback:false,method:"POST",body:JSON.stringify(payload)});
+  if(!result||typeof result.stream_state!=="string")throw new Error("The OBS test response could not be verified.");
+  announceStatus("obs-config-status","OBS WebSocket connected successfully · stream is "+result.stream_state+". The test did not change OBS or stream state. "+(updateObsConfigEditState()?"Unsaved editor changes remain; save them separately.":""));
+ }catch(error){announceStatus("obs-config-status","OBS connection failed: "+error.message+(updateObsConfigEditState()?" Unsaved editor changes remain.":""))}
+ finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
+let savedConfigTransferDraft="";
+function pendingConfigurationEditorEdits({includeTransferDraft=true,includeImportPreparation=true}={}){
+ const pending=[];
+ const add=(label,dirty)=>{if(dirty)pending.push(label)};
+ if(includeTransferDraft)add("Configuration import/export JSON draft",$("config-transfer-json").value.trim()!==""&&$("config-transfer-json").value!==savedConfigTransferDraft);
+ add("Personality and response defaults",savedPersonalityEditor!==null&&JSON.stringify(readPersonalityEditor())!==JSON.stringify(savedPersonalityEditor));
+ add("Offline Test Mode",savedOfflineMode!==null&&$("offline-mode").checked!==savedOfflineMode);
+ add("Aggregate analytics preference",savedAnalyticsEnabled!==null&&$("analytics-enabled").checked!==savedAnalyticsEnabled);
+ add("Streamer.bot connection",savedStreamerBotConnectionState!==null&&currentStreamerBotConnectionState()!==savedStreamerBotConnectionState);
+ add("OBS connection",(()=>{const current=currentObsConfig(),baseline=savedObsConfig||initialObsConfig;return current.host!==baseline.host||current.port!==String(baseline.port)||current.password!==""})());
+  add("Network allowlist",networkAllowlistBaseline!==null&&JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networkAllowlistBaseline));
+ add("Character guidance",savedCharacterGuidance!==null&&$("custom-instructions").value!==savedCharacterGuidance);
+ add("Viewer retention",savedViewerRetention!==null&&Number($("viewer-memory-retention").value)!==savedViewerRetention);
+ add("Model identifier",savedModelIdentifier!==null&&$("model-id").value.trim()!==savedModelIdentifier);
+ add("Inference timeout",savedInferenceTimeout!==null&&Number($("inference-timeout").value)!==savedInferenceTimeout);
+ add("Viewer profile notes",currentViewerEditorState()!==savedViewerEditorState);
+ add("Viewer deletion target (Advanced privacy operation)",Boolean($("viewer-delete-id")?.value.trim()));
+ add("Character continuity",savedContinuityState!==null&&currentContinuityState()!==savedContinuityState);
+ add("Stream event subscriptions and reactions",savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings);
+ add("Stream safeguards and proactive behaviour",savedStreamBehaviourSettings!==null&&currentStreamBehaviourSettings()!==savedStreamBehaviourSettings);
+ add("Guarded action settings",savedActionSettings!==null&&currentActionSettings()!==savedActionSettings);
+ add("Character profile",characterProfileIsDirty());
+ add("Prompt laboratory",savedPromptLabState!==null&&currentPromptLabState()!==savedPromptLabState);
+ add("Central permissions",savedPermissionValues!==null&&permissionControlIds.some(id=>$(id).checked!==savedPermissionValues[id]));
+ add("Hardware and inference allocation",hasPendingHardwareEdits());
+ add("Configuration profile draft",profileEditorDirty());
+ add("Advanced settings",pendingAdvancedSettingChanges().length>0);
+ add("Next-startup model selection",window.LocalCastModelManager.hasPendingSelectionEdits());
+ add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
+ add("Automatic backup schedule",backupScheduleDirty());
+ const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
+ // Background reads, telemetry refreshes and non-mutating previews may finish while another workspace is open.
+ // Only block navigation for writes, destructive/system operations, and explicit import/restore workflows.
+ const navigationMutationBusy=configurationImportStarting||configurationImportBusy||networkAllowlistSaveBusy||dashboardTokenRotationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||backupScheduleSaving||backupCreateInFlight||backupRestoreInFlight||setupMutationBusy||advancedSettingsSaving||continuityResetBusy||migrationApplyBusy||activeSaveButtons.length>0;
+ add("An editor save, import, restore or system change is still in progress",navigationMutationBusy);
+ return pending;
+}
+let configurationImportBusy=false,configurationImportStarting=false;
+function setConfigurationImportBusy(busy){
+ const wasBusy=configurationImportBusy;
+ configurationImportBusy=busy;
+ document.querySelectorAll("[data-workspace-panel] input,[data-workspace-panel] select,[data-workspace-panel] textarea,[data-workspace-panel] button").forEach(control=>{
+  if(control.id==="emergency-stop-toggle")return;
+  if(busy){
+   if(!control.hasAttribute("data-import-disabled-state"))control.setAttribute("data-import-disabled-state",control.disabled?"true":"false");
+   control.disabled=true;
+  }else if(control.hasAttribute("data-import-disabled-state")){
+   control.disabled=control.getAttribute("data-import-disabled-state")==="true";
+   control.removeAttribute("data-import-disabled-state");
+  }
+ });
+ if(wasBusy&&!busy){
+  updateModelIdentifierState();updateInferenceTimeoutState();updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();
+  updateStreamerBotConnectionEditState();updateActionSettingsSaveState();updateOfflineModeSaveState();updateViewerEditorState();
+  updateContinuityEditState();updateStreamEventSaveState();updateStreamBehaviourSaveState();updatePersonalityEditorState();
+  updateObsConfigEditState();updateCharacterProfileEditState();updatePromptLabEditState();renderProfileEditorState();
+  updatePermissionEditState();renderBackupScheduleState();applyHardwareTuningMode();
+  if(typeof window.hardwareApplyPending==="boolean")$("hardware-apply-now").disabled=!window.hardwareApplyPending;
+  window.LocalCastModelManager?.updateEditorState?.();
+ }
+}
+function validateConfigImportApplyAcknowledgement(result,expectedSummary){if(!result||typeof result!=="object"||Array.isArray(result)||result.imported!==true||typeof result.safety_checkpoint!=="string"||!result.safety_checkpoint.trim()||typeof result.restart_required!=="boolean"||result.restart_required!==expectedSummary.requires_runtime_restart||!isValidConfigImportSummary(result.summary,{requireRuntimeRestart:true})||JSON.stringify(result.summary)!==JSON.stringify(expectedSummary))return false;const summary=result.summary,requiresManualApply=summary.requires_runtime_restart||summary.changed_hardware.length>0||summary.model_reload_required,expectedMode=requiresManualApply?"manual_apply":"next_consumption";let description;if(summary.requires_runtime_restart||summary.changed_hardware.length){description="Configuration package imported and saved. Changed settings: "+(summary.changed_settings.join(", ")||"none")+"; hardware changes: "+(summary.changed_hardware.join(", ")||"none")+"; character profile: "+(summary.character_profile_changed?"replaced":"unchanged")+"; per-model inference parameters: "+(summary.model_parameters_changed?"replaced":"unchanged")+". No service was restarted automatically. Review the affected services and explicitly apply/restart where required.";}else if(summary.model_reload_required){description="Configuration package imported and saved. The selected model changed; reload the imported model in Model Management before expecting inference to use it. No service restart was required or performed.";}else{description="Configuration package imported and saved. Changes are available at their normal setting-consumption boundaries; no service restart was required and none was performed.";}const info=result.apply_info,entry=info&&typeof info==="object"&&!Array.isArray(info)&&Object.keys(info).length===1?info.configuration_import:null;if(!entry||typeof entry!=="object"||Array.isArray(entry)||Object.keys(entry).sort().join(",")!=="description,mode"||entry.mode!==expectedMode||entry.description!==description||!Array.isArray(result.restart_required_settings)||JSON.stringify(result.restart_required_settings)!==JSON.stringify(summary.restart_required))return false;const dependencies=result.restart_dependency_services;if(!dependencies||typeof dependencies!=="object"||Array.isArray(dependencies)||Object.keys(dependencies).length!==Object.keys(summary.restart_dependency_services).length)return false;return Object.entries(summary.restart_dependency_services).every(([key,value])=>Object.hasOwn(dependencies,key)&&dependencies[key]===value)}
+function isValidConfigImportSummary(summary,{requireRuntimeRestart=false}={}){if(!summary||typeof summary!=="object"||Array.isArray(summary))return false;const validNames=values=>Array.isArray(values)&&values.every(value=>typeof value==="string"&&value.length>0&&value===value.trim())&&new Set(values).size===values.length; if(!validNames(summary.changed_settings)||!validNames(summary.changed_hardware)||!validNames(summary.restart_required)||typeof summary.character_profile_changed!=="boolean"||typeof summary.model_parameters_changed!=="boolean"||typeof summary.model_reload_required!=="boolean"||summary.model_reload_required!==summary.changed_settings.includes("model"))return false;const services=summary.restart_dependency_services;if(!services||typeof services!=="object"||Array.isArray(services))return false;const restartKeys=[...summary.restart_required].sort();if(Object.keys(services).sort().join("|")!==restartKeys.join("|"))return false;for(const key of restartKeys){const expected=key==="model"||summary.changed_hardware.includes(key)?"llama.cpp inference service":"chatbot runtime";if(typeof services[key]!=="string"||services[key]!==expected)return false;}if(requireRuntimeRestart&&typeof summary.requires_runtime_restart!=="boolean")return false;return !requireRuntimeRestart||summary.requires_runtime_restart===(restartKeys.length>0);}
 async function previewConfigImport(){
- const packageData=JSON.parse($("config-transfer-json").value);
- const preview=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"preview",package:packageData})});
- $("config-transfer-summary").textContent="Changed settings: "+(preview.summary.changed_settings.join(", ")||"none")+"\nChanged hardware: "+(preview.summary.changed_hardware.join(", ")||"none")+"\nRestart required: "+(preview.summary.requires_runtime_restart?"YES":"No")+"\nRestart keys: "+(preview.summary.restart_required.join(", ")||"none")+"\nSecret fields excluded: "+preview.secret_fields_excluded;
- return {packageData,summary:preview.summary};
+ const sourceText=$("config-transfer-json").value;
+ const packageData=JSON.parse(sourceText);
+ const preview=await api("/api/v1/config/import",{feedback:false,method:"POST",body:JSON.stringify({action:"preview",package:packageData})});
+ if($("config-transfer-json").value!==sourceText)throw new Error("The import JSON changed while its preview was being checked. Review the current draft and preview it again.");
+ const summary=preview&&preview.summary;
+ if(!isValidConfigImportSummary(summary,{requireRuntimeRestart:true})||preview.secret_fields_excluded!==true||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint))throw new Error("The import preview response is incomplete or invalid.");
+ $("config-transfer-summary").textContent=
+  "Changed settings: "+(summary.changed_settings.join(", ")||"none")+
+  "\\nChanged hardware: "+(summary.changed_hardware.join(", ")||"none")+
+  "\\nCharacter profile: "+(summary.character_profile_changed?"will be replaced":"unchanged")+
+  "\\nPer-model inference parameters: "+(summary.model_parameters_changed?"will be replaced":"unchanged")+
+  "\\nModel reload required: "+(summary.model_reload_required?"YES — select/reload the imported model in Model Management":"No")+
+  "\\nRestart/apply required: "+(summary.requires_runtime_restart?"YES":"No")+
+  "\\nRestart keys: "+(summary.restart_required.join(", ")||"none")+
+  "\\nAffected services: "+(Object.entries(summary.restart_dependency_services||{}).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\\nSecret fields excluded: yes";
+ return {packageData,summary,baseFingerprint:preview.base_fingerprint,sourceText};
 }
 $("config-export").onclick=async()=>{
- try{const result=await api("/api/v1/config/export");$("config-transfer-json").value=JSON.stringify(result,null,2);announceStatus("config-transfer-status","Secret-filtered configuration export ready.")}
+ try{const originalDraft=$("config-transfer-json").value;const result=await api("/api/v1/config/export");if(!result||result.schema_version!==1||!result.settings||typeof result.settings!=="object"||!result.hardware||typeof result.hardware!=="object"||!result.character_profile||typeof result.character_profile!=="object"||!result.model_parameters||typeof result.model_parameters!=="object")throw new Error("The configuration export response is incomplete or invalid.");if($("config-transfer-json").value!==originalDraft){announceStatus("config-transfer-status","Export is ready, but the JSON editor changed while the request was in progress. Your draft was preserved; export again when ready to replace it.");return;}const exportedText=JSON.stringify(result,null,2);$("config-transfer-json").value=exportedText;savedConfigTransferDraft=exportedText;announceStatus("config-transfer-status","Secret-filtered configuration export ready.")}
  catch(error){announceStatus("config-transfer-status","Export failed: "+error.message)}
 };
 $("config-copy").onclick=async()=>{
@@ -680,19 +3049,105 @@ $("config-preview").onclick=async()=>{
  catch(error){announceStatus("config-transfer-status","Import preview failed: "+error.message)}
 };
 $("config-apply").onclick=async()=>{
+ if(configurationImportStarting||configurationImportBusy){announceStatus("config-transfer-status","A configuration import is already being prepared or applied. Wait for it to finish before starting another.");return;}
+ configurationImportStarting=true;
+ let importRequestSubmitted=false;
  try{
+  const pending=pendingConfigurationEditorEdits({includeTransferDraft:false,includeImportPreparation:false});
+  if(pending.length){
+   announceStatus("config-transfer-status","Import blocked: save or discard these unsaved editors first: "+pending.join(", ")+". No configuration was changed.");
+   return;
+  }
   const preview=await previewConfigImport();
-  if(!await window.LocalCastUI.confirmAction("Apply this configuration? Changed settings: "+preview.summary.changed_settings.length+"; hardware changes: "+preview.summary.changed_hardware.length+". A verified safety backup will be created first. No service will restart."))return;
+  const summary=preview.summary;
+  const impact="Apply this configuration? Changed settings: "+summary.changed_settings.length+"; hardware changes: "+summary.changed_hardware.length+"; character profile: "+(summary.character_profile_changed?"will be replaced":"unchanged")+"; per-model inference parameters: "+(summary.model_parameters_changed?"will be replaced":"unchanged")+"; model reload: "+(summary.model_reload_required?"required after import":"not required")+". A verified safety backup will be created first. Affected services: "+(Object.entries(summary.restart_dependency_services||{}).map(([key,service])=>key+" → "+service).join(", ")||"none")+". No service restarts automatically.";
+  if(!await window.LocalCastUI.confirmAction(impact))return;
   const confirmation=window.prompt("Type IMPORT CONFIGURATION to confirm.");
   if(confirmation!=="IMPORT CONFIGURATION")return;
-  const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation})});
-  announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint);
-  $("config-transfer-summary").textContent=JSON.stringify(result.summary,null,2)+"\nRestart required: "+result.restart_required;
-  await refreshHardware();await refreshPermissions();await refreshProfiles();await refreshCharacterProfile();
- }catch(error){announceStatus("config-transfer-status","Import failed: "+error.message)}
+  if($("config-transfer-json").value!==preview.sourceText){
+   announceStatus("config-transfer-status","Import cancelled because the JSON draft changed during confirmation. Review the current draft and preview it again. No configuration was changed.");
+   return;
+  }
+  const finalPending=pendingConfigurationEditorEdits({includeTransferDraft:false,includeImportPreparation:false});
+  if(finalPending.length){
+   announceStatus("config-transfer-status","Import cancelled because editor state changed during confirmation: "+finalPending.join(", ")+". Save or discard those changes, then preview again. No configuration was changed.");
+   return;
+  }
+  setConfigurationImportBusy(true);
+  const importPromise=api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation,base_fingerprint:preview.baseFingerprint})});
+  importRequestSubmitted=true;
+  const result=await importPromise;
+  if(!validateConfigImportApplyAcknowledgement(result,summary))throw new Error("The server response did not confirm a complete, internally consistent configuration-import acknowledgement. Refresh configuration state before retrying.");
+  savedConfigTransferDraft=$("config-transfer-json").value;
+  announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint+". "+(result.restart_required?"Some changes require a separate manual apply/restart; no service was restarted automatically.":"No service restart is required.")+(result.summary.model_reload_required?" The imported model selection still requires a separate model reload in Model Management.":""));
+  $("config-transfer-summary").textContent=
+   "Imported settings: "+(result.summary.changed_settings.join(", ")||"none")+
+   "\\nChanged hardware: "+(result.summary.changed_hardware.join(", ")||"none")+
+   "\\nCharacter profile: "+(result.summary.character_profile_changed?"replaced":"unchanged")+
+   "\\nPer-model inference parameters: "+(result.summary.model_parameters_changed?"replaced":"unchanged")+
+   "\\nModel reload required: "+result.summary.model_reload_required+
+   "\\nManual apply/restart required: "+result.restart_required+
+   "\\nAffected services: "+(Object.entries(result.summary.restart_dependency_services||{}).map(([key,service])=>key+" → "+service).join(", ")||"none")+
+   "\\nSafety backup: "+result.safety_checkpoint;
+  const reconciliation=[
+   ["Hardware & inference",()=>refreshHardware({allowPending:true})],
+   ["OBS connection",()=>refreshObsConfig({discard:true})],
+   ["Aggregate analytics preference",()=>refreshAnalytics()],
+   ["Central permissions",()=>refreshPermissions({discard:true})],
+   ["Character profile",()=>refreshCharacterProfile({discard:true})],
+   ["Per-model inference overrides",()=>refreshModelParameters({discard:true})],
+   ["Saved configuration profiles",()=>refreshProfiles()],
+   ["Advanced settings inventory",()=>refreshAdvancedSettings({allowPending:true})],
+   ["Configuration overview",()=>refreshConfigurationOverview()]
+  ];
+  const [settingsReload,runtimeReload]=await Promise.allSettled([Promise.resolve().then(()=>loadSettings()),Promise.resolve().then(()=>refreshRuntime())]);
+  const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
+  const failed=[...(settingsReload.status!=="fulfilled"?["Global settings"]:[]),...(runtimeReload.status!=="fulfilled"||runtimeReload.value!==true?["Runtime status"]:[]),...reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label)];
+  if(failed.length){
+   announceStatus("config-transfer-status","Configuration imported successfully, but some editor refreshes could not be confirmed: "+failed.join(", ")+". The import was not rolled back. Use each listed editor's Refresh control to reconcile its displayed values before further edits. Review diagnostics and any separately required restart.");
+  }else{
+   announceStatus("config-transfer-status","Configuration imported and all affected editor refreshes were confirmed. Review hardware, model overrides and diagnostics before applying any separately required restart.");
+  }
+ }catch(error){
+  importRequestSubmitted=importRequestSubmitted||error.requestSubmitted===true;
+  if(!importRequestSubmitted){
+   announceStatus("config-transfer-status","Import was not submitted: "+error.message);
+  }else{
+   try{
+    const reconciled=await previewConfigImport();
+    const summary=reconciled.summary;
+    const matches=summary.changed_settings.length===0&&summary.changed_hardware.length===0
+     &&summary.character_profile_changed===false&&summary.model_parameters_changed===false;
+    if(!matches){
+     announceStatus("config-transfer-status","The import request was submitted but its result is uncertain. Canonical read-back still differs from the package: settings "+(summary.changed_settings.join(", ")||"none")+", hardware "+(summary.changed_hardware.join(", ")||"none")+", character profile "+(summary.character_profile_changed?"differs":"matches")+", per-model parameters "+(summary.model_parameters_changed?"differ":"match")+". Do not retry yet; inspect configuration and backup history, then preview again.");
+    }else{
+     savedConfigTransferDraft=$("config-transfer-json").value;
+     const reconciliation=[
+      ["Hardware & inference",()=>refreshHardware({allowPending:true})],
+      ["OBS connection",()=>refreshObsConfig({discard:true})],
+      ["Aggregate analytics preference",()=>refreshAnalytics()],
+      ["Central permissions",()=>refreshPermissions({discard:true})],
+      ["Character profile",()=>refreshCharacterProfile({discard:true})],
+      ["Per-model inference overrides",()=>refreshModelParameters({discard:true})],
+      ["Saved configuration profiles",()=>refreshProfiles()],
+      ["Advanced settings inventory",()=>refreshAdvancedSettings({allowPending:true})],
+      ["Configuration overview",()=>refreshConfigurationOverview()]
+     ];
+     const [settingsReload,runtimeReload]=await Promise.allSettled([Promise.resolve().then(()=>loadSettings()),Promise.resolve().then(()=>refreshRuntime())]);
+     const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
+     const refreshFailed=[...(settingsReload.status!=="fulfilled"?["global settings"]:[]),...(runtimeReload.status!=="fulfilled"||runtimeReload.value!==true?["runtime status"]:[]),...reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label)];
+     announceStatus("config-transfer-status","The submitted import response was lost, but canonical read-back now matches the package across settings, hardware, character profile and per-model parameters. The imported state is reconciled, but the safety-checkpoint filename and transaction acknowledgement are unavailable. "+(refreshFailed.length?"Some editor refreshes remain unconfirmed: "+refreshFailed.join(", ")+".":"Editor refreshes were confirmed.")+" Inspect backup history before any retry; review separately required manual apply/restarts.");
+    }
+   }catch(reconcileError){
+    announceStatus("config-transfer-status","The import request was submitted but its outcome remains unknown; canonical read-back failed: "+reconcileError.message+". Do not retry until configuration and backup history have been inspected.");
+   }
+  }
+ }
+ finally{setConfigurationImportBusy(false);configurationImportStarting=false}
 };
 async function refreshGpuTelemetry(){
- if(!hasDashboardSession()||$("dashboard").classList.contains("hidden"))return;
+ if(!hasDashboardSession()||$("dashboard").classList.contains("hidden")||gpuTelemetryRefreshInFlight)return;
+ gpuTelemetryRefreshInFlight=true;
  const root=$("hardware-gpu-telemetry");
  try{
   const result=await api("/api/v1/hardware/telemetry");
@@ -729,10 +3184,10 @@ async function refreshGpuTelemetry(){
   root.replaceChildren(fragment);
   announceStatus("hardware-gpu-telemetry-status","Telemetry "+(result.status||"unavailable")+
    (result.age_seconds===null||result.age_seconds===undefined?"":" · sample "+result.age_seconds+"s ago")+
-   " · polling every 1s"+(result.error?" · "+result.error:""));
+   " · live stream updates"+(result.error?" · "+result.error:""));
  }catch(error){
   announceStatus("hardware-gpu-telemetry-status","GPU telemetry unavailable: "+error.message+(root.childElementCount?" The previous telemetry snapshot remains displayed.":""));
- }
+ }finally{gpuTelemetryRefreshInFlight=false}
 }
 function hasPendingHardwareEdits(){
  if(!detectedHardware||!detectedHardware.desired)return false;
@@ -748,16 +3203,19 @@ function hasPendingHardwareEdits(){
   ||Number($("hardware-parallel").value)!==desired.parallel;
 }
 async function refreshHardware({allowPending=false}={}){
+ if(hardwareRefreshInFlight){announceStatus("hardware-status","Hardware refresh already in progress; the existing request remains authoritative.");return false}
+ if(hardwareOperationBusy&&!allowPending){announceStatus("hardware-status","Hardware refresh paused while an inference operation is in progress.");return false}
  const hadPrevious=Boolean(detectedHardware);
- if(!allowPending&&hasPendingHardwareEdits()){announceStatus("hardware-status","Refresh paused: save the current inference edits first. Your unsaved hardware selections have been preserved.");return}
+ if(!allowPending&&hasPendingHardwareEdits()){announceStatus("hardware-status","Refresh paused: save the current inference edits first. Your unsaved hardware selections have been preserved.");return false}
+ hardwareRefreshInFlight=true;updateHardwareOperationState();
  try{
   const result=await api("/api/v1/hardware",{timeoutMs:60000});
   const h=result&&result.hardware,desired=result&&result.desired;
-  if(!h||!h.cpu||typeof h.cpu.model!=="string"||!Number.isFinite(h.cpu.logical_cores)||!h.memory||!h.gpu||!h.recommendations||!Array.isArray(h.gpus)||h.gpus.some(gpu=>!gpu||typeof gpu.uuid!=="string"||typeof gpu.name!=="string"||!Number.isFinite(gpu.memory_mb)||!Number.isFinite(gpu.memory_free_mb))||!desired||!Array.isArray(desired.inference_gpu_uuids)||typeof result.restart_required!=="boolean"||(result.warnings!==undefined&&(!Array.isArray(result.warnings)||result.warnings.some(item=>typeof item!=="string")))){throw new Error("Hardware API returned an incomplete or malformed detection snapshot.");}
+  const seenGpuUuids=new Set();const validGpuInventory=Array.isArray(h?.gpus)&&h.gpus.every(gpu=>{if(!gpu||typeof gpu.uuid!=="string"||!/^GPU-[A-Za-z0-9-]+$/.test(gpu.uuid)||seenGpuUuids.has(gpu.uuid)||typeof gpu.name!=="string"||!gpu.name.trim()||gpu.name!==gpu.name.trim()||!Number.isFinite(gpu.memory_mb)||gpu.memory_mb<0||!Number.isFinite(gpu.memory_free_mb)||gpu.memory_free_mb<0||gpu.memory_free_mb>gpu.memory_mb)return false;seenGpuUuids.add(gpu.uuid);return true});const validGpuSelection=Array.isArray(desired?.inference_gpu_uuids)&&new Set(desired.inference_gpu_uuids).size===desired.inference_gpu_uuids.length&&desired.inference_gpu_uuids.every(uuid=>typeof uuid==="string"&&seenGpuUuids.has(uuid));if(!h||!h.cpu||typeof h.cpu.model!=="string"||!Number.isFinite(h.cpu.logical_cores)||!h.memory||!h.gpu||!h.recommendations||!validGpuInventory||!desired||!validGpuSelection||typeof result.restart_required!=="boolean"||(result.warnings!==undefined&&(!Array.isArray(result.warnings)||result.warnings.some(item=>typeof item!=="string")))){throw new Error("Hardware API returned an incomplete or malformed detection snapshot.");}
   const gpuList=$("hardware-gpu-list"),fragment=document.createDocumentFragment();
   h.gpus.forEach(gpu=>{
    const label=document.createElement("label");label.className="hardware-gpu-option";
-   const check=document.createElement("input");check.type="checkbox";check.value=gpu.uuid;check.checked=(result.desired.inference_gpu_uuids||[]).includes(gpu.uuid);
+   const check=document.createElement("input");check.type="checkbox";check.value=gpu.uuid;check.checked=(result.desired.inference_gpu_uuids||[]).includes(gpu.uuid);check.setAttribute("aria-label","Use "+gpu.name+" ("+gpu.uuid+") for inference");check.setAttribute("aria-describedby","hardware-gpu-assignment-help");check.title="Select this detected GPU for inference. This changes the desired assignment only; save and apply hardware settings to update llama.cpp.";
    const detail=document.createElement("span");detail.textContent=gpu.name+" · "+Math.round(gpu.memory_mb)+" MiB VRAM · "+Math.round(gpu.memory_free_mb)+" MiB free · "+gpu.uuid;
    label.append(check,detail);fragment.appendChild(label);
   });
@@ -765,6 +3223,7 @@ async function refreshHardware({allowPending=false}={}){
   gpuList.replaceChildren(fragment);
 
   detectedHardware={...h,desired:result.desired,applied:result.applied,restart_required:result.restart_required,apply_command:result.apply_command,selected_model:result.selected_model,warnings:result.warnings||[]};
+  hardwareConfigurationKnown=true;
   $("hardware-detection").textContent=[
    "CPU: "+h.cpu.model+" · "+h.cpu.logical_cores+" logical cores",
    "Memory visible to backend: "+(h.memory.total_bytes?Math.round(h.memory.total_bytes/1024/1024)+" MiB":"unavailable"),
@@ -784,18 +3243,21 @@ async function refreshHardware({allowPending=false}={}){
   $("hardware-context").value=result.desired.context_size;$("hardware-parallel").value=result.desired.parallel;
   const cudaOption=$("hardware-mode").querySelector('option[value="cuda"]');cudaOption.disabled=!h.gpu.available;cudaOption.textContent=h.gpu.available?"CUDA GPU offload":"CUDA GPU offload (no supported GPU detected)";
   applyHardwareTuningMode();
-  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nApply with the button below.":""));window.hardwareApplyPending=result.restart_required===true;$("hardware-apply-now").disabled=!window.hardwareApplyPending;const applyHelp=$("hardware-apply-help");if(applyHelp)applyHelp.textContent=window.hardwareApplyPending?"Unapplied inference changes are ready. Applying them restarts only llama.cpp; the chatbot backend is not restarted.":"No unapplied inference changes. Save desired settings first; this button becomes available only when the saved settings require an inference restart.";
+  const applyState=result.restart_required===true?"YES":result.restart_required===false?"No":"Unknown";const applyDetail=result.restart_required===true?"\nApply with the button below.":result.restart_required===false?"":"\nNo confirmed applied baseline is available; refresh/review the applied configuration before assuming inference settings are current.";announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+applyState+applyDetail);window.hardwareApplyPending=result.restart_required===true;$("hardware-apply-now").disabled=!window.hardwareApplyPending;const applyHelp=$("hardware-apply-help");if(applyHelp)applyHelp.textContent=window.hardwareApplyPending?"Unapplied inference changes are ready. Applying them restarts only llama.cpp; the chatbot backend is not restarted.":result.restart_required===false?"The applied configuration matches the saved settings.":"Apply status is unknown because no valid applied baseline is available; refresh/review hardware status before assuming settings are active.";
   announceStatus("hardware-status","Hardware profile loaded.");
- }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message+(hadPrevious?" The previous hardware configuration remains displayed.":""));if(!hadPrevious)$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs."}
+  return true;
+ }catch(error){hardwareConfigurationKnown=false;updateHardwareOperationState();announceStatus("hardware-status","Hardware detection failed: "+error.message+(hadPrevious?" The previous hardware configuration remains displayed but is not verified for further saves.":""));if(!hadPrevious)$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs.";return false}
+ finally{hardwareRefreshInFlight=false;updateHardwareOperationState()}
 }
-$("hardware-refresh").onclick=refreshHardware;
+$("hardware-refresh").onclick=()=>refreshHardware();
 $("hardware-recommend").onclick=()=>{
- if(!detectedHardware)return;
+ if(hardwareOperationBusy||hardwareRefreshInFlight||!detectedHardware)return;
  $("hardware-tuning").value="automatic";
  const r=detectedHardware.recommendations;
  $("hardware-mode").value=r.backend_mode;$("hardware-threads").value=r.cpu_threads;
  $("hardware-gpu-layers").value=r.gpu_layers;$("hardware-context").value=r.context_size;$("hardware-parallel").value=r.parallel;
  applyHardwareTuningMode();
+ announceStatus("hardware-status","Hardware-aware recommendations loaded into the editor as unsaved values. Save desired settings to persist them; apply separately to recreate llama.cpp when required.");
 };
 function applyHardwareTuningMode(){
  const automatic=$("hardware-tuning").value==="automatic";
@@ -810,47 +3272,167 @@ function applyHardwareTuningMode(){
   $("hardware-gpu-layers").value=selected.length?(Number(r.gpu_layers)>0?r.gpu_layers:99):0;$("hardware-context").value=r.context_size;
   $("hardware-parallel").value=r.parallel;
  }
+ updateHardwareOperationState();
 }
 $("hardware-gpu-list").addEventListener("change",()=>{
  if($("hardware-tuning").value==="automatic")applyHardwareTuningMode();
 });
-$("hardware-tuning").onchange=applyHardwareTuningMode;
+$("hardware-tuning").onchange=()=>{
+ if($("hardware-tuning").value==="manual"&&document.documentElement.dataset.configurationMode!=="advanced")document.dispatchEvent(new CustomEvent("localcast:reveal-advanced-settings"));
+ applyHardwareTuningMode();
+};
 $("hardware-mode").onchange=()=>{
  if($("hardware-mode").value==="cpu")$("hardware-gpu-layers").value=0;
  else if($("hardware-mode").value==="cuda"&&Number($("hardware-gpu-layers").value)===0)$("hardware-gpu-layers").value=99;
 };
+function validateHardwareSaveAcknowledgement(result,submitted){const keys=["tuning_mode","backend_mode","inference_gpu_uuids","cpu_threads","gpu_layers","context_size","parallel"];if(!result||typeof result!=="object"||Array.isArray(result)||result.saved!==true||!result.desired||typeof result.desired!=="object"||Array.isArray(result.desired)||!result.applied||typeof result.applied!=="object"||Array.isArray(result.applied)||typeof result.restart_required!=="boolean")return false;const desired=result.desired;if(Object.keys(desired).sort().join("|")!==[...keys].sort().join("|")||keys.some(key=>key==="inference_gpu_uuids"? !Array.isArray(desired[key])||JSON.stringify(desired[key])!==JSON.stringify(submitted[key]):desired[key]!==submitted[key]))return false;const pending=result.restart_required,expectedRestart=pending?["inference_hardware"]:[];if(!Array.isArray(result.restart_required_settings)||JSON.stringify(result.restart_required_settings)!==JSON.stringify(expectedRestart))return false;const dependencies=result.restart_dependency_services;if(!dependencies||typeof dependencies!=="object"||Array.isArray(dependencies)||Object.keys(dependencies).sort().join("|")!==(pending?"inference_hardware":""))return false;if(pending&&dependencies.inference_hardware!=="llama.cpp inference service")return false;const info=result.apply_info,entry=info&&typeof info==="object"&&!Array.isArray(info)&&Object.keys(info).length===1?info.inference_hardware:null;const expectedMode=pending?"explicit_apply":"already_applied",expectedDescription=pending?"Desired inference hardware settings are saved but not yet applied. Use Apply inference settings to recreate only the llama.cpp inference service; the chatbot runtime is not restarted.":"The saved inference hardware settings already match the applied configuration; no service recreation is required.";return !!entry&&typeof entry==="object"&&!Array.isArray(entry)&&Object.keys(entry).sort().join("|")==="description|mode"&&entry.mode===expectedMode&&entry.description===expectedDescription}
 $("hardware-save").onclick=async()=>{
- const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
- try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Settings saved. Use Apply inference settings to restart llama.cpp with confirmation.");window.hardwareApplyPending=result.restart_required===true;announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));$("hardware-apply-now").disabled=!window.hardwareApplyPending;await refreshHardware({allowPending:true});await refreshConfigurationOverview()}
- catch(error){announceStatus("hardware-status","Could not save hardware settings: "+error.message)}
-};
-$("hardware-apply-now").onclick=async()=>{
- if(!window.confirm("Apply the saved inference settings now? Only the llama.cpp container will be recreated. The chatbot may be unable to generate replies while it restarts."))return;
- const button=$("hardware-apply-now");button.disabled=true;button.textContent="Applying…";
- announceStatus("hardware-status","Applying inference settings on the host. This may take several minutes.");
+ if(hardwareOperationBusy||hardwareRefreshInFlight||!hardwareConfigurationKnown)return;
+ const button=$("hardware-save");hardwareOperationBusy=true;button.dataset.saving="true";updateHardwareOperationState();
+ const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value),expected_desired:detectedHardware?.desired?{...detectedHardware.desired,inference_gpu_uuids:[...detectedHardware.desired.inference_gpu_uuids]}:null};
+ let saveRequestSubmitted=false,saveConfirmed=false;
+ if(!payload.expected_desired){hardwareOperationBusy=false;button.dataset.saving="false";hardwareConfigurationKnown=false;updateHardwareOperationState();announceStatus("hardware-status","Saved hardware baseline is unavailable. Refresh hardware before saving.");return}
  try{
-  const result=await api("/api/v1/hardware/apply",{timeoutMs:930000,method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
-  announceStatus("hardware-status","Inference settings applied. llama.cpp is healthy.");
+  const saveRequest=api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});
+  saveRequestSubmitted=true;
+  const result=await saveRequest;
+  if(!validateHardwareSaveAcknowledgement(result,payload))throw new Error("The hardware save response did not confirm the exact submitted desired configuration and its apply/restart metadata.");
+  saveConfirmed=true;hardwareConfigurationKnown=true;
+  window.hardwareApplyPending=result.restart_required===true;
+  announceStatus("hardware-status","Hardware settings saved. Use Apply inference settings to restart llama.cpp with confirmation.");
+  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));
+  const refreshed=await refreshHardware({allowPending:true});
+  if(!refreshed)announceStatus("hardware-status","Hardware settings were confirmed saved, but the follow-up hardware refresh failed. The saved response was acknowledged; refresh hardware before making further changes.");
+  await refreshConfigurationOverview();
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(saveConfirmed){
+   hardwareConfigurationKnown=false;updateHardwareOperationState();
+   announceStatus("hardware-status","Hardware settings were confirmed saved, but follow-up reconciliation failed: "+error.message+" Refresh hardware before making further changes.");
+  }else if(saveRequestSubmitted&&error.status===409){
+   announceStatus("hardware-status","Another editor changed the saved inference hardware configuration. Refreshing the saved baseline while preserving your draft.");
+   const draft={...payload,inference_gpu_uuids:[...payload.inference_gpu_uuids]};
+   const refreshed=await refreshHardware({allowPending:true});
+   if(refreshed){
+    $("hardware-tuning").value=draft.tuning_mode;
+    $("hardware-mode").value=draft.backend_mode;
+    $("hardware-threads").value=String(draft.cpu_threads);
+    $("hardware-gpu-layers").value=String(draft.gpu_layers);
+    $("hardware-context").value=String(draft.context_size);
+    $("hardware-parallel").value=String(draft.parallel);
+    $("hardware-gpu-list").querySelectorAll("input[type=checkbox]").forEach(input=>{input.checked=draft.inference_gpu_uuids.includes(input.value)});
+    applyHardwareTuningMode();
+    updateHardwareOperationState();
+    announceStatus("hardware-status","The save was rejected because the saved hardware profile changed elsewhere. The latest saved baseline is loaded and your draft was preserved; review it before saving again.");
+   }else{
+    hardwareConfigurationKnown=false;updateHardwareOperationState();
+    announceStatus("hardware-status","The save was rejected because the saved hardware profile changed elsewhere, but the latest baseline could not be loaded. Your draft was preserved; refresh hardware before saving.");
+   }
+  }else if(saveRequestSubmitted){
+   hardwareConfigurationKnown=false;updateHardwareOperationState();
+   announceStatus("hardware-status","Hardware save outcome is uncertain: "+error.message+" Reading back the canonical desired/applied hardware configuration before allowing another save.");
+   const reconciled=await refreshHardware({allowPending:true});
+   if(reconciled){
+    const canonical=detectedHardware.desired;
+    const matches=canonical&&canonical.tuning_mode===payload.tuning_mode&&canonical.backend_mode===payload.backend_mode&&JSON.stringify([...(canonical.inference_gpu_uuids||[])].sort())===JSON.stringify([...payload.inference_gpu_uuids].sort())&&canonical.cpu_threads===payload.cpu_threads&&canonical.gpu_layers===payload.gpu_layers&&canonical.context_size===payload.context_size&&canonical.parallel===payload.parallel;
+    announceStatus("hardware-status",matches?"The canonical hardware read-back matches the submitted settings. The save is confirmed; review desired-versus-applied status before applying llama.cpp.":"The canonical hardware read-back completed but differs from the submitted settings. The saved baseline now reflects the server; review it before editing or retrying.");
+    await refreshConfigurationOverview();
+   }else{
+    hardwareConfigurationKnown=false;updateHardwareOperationState();
+    announceStatus("hardware-status","Hardware save outcome remains unknown because canonical read-back failed. Your displayed values are not verified; use Refresh hardware to establish the saved baseline before another save or apply.");
+   }
+  }else{
+   announceStatus("hardware-status","Hardware save failed before submission: "+error.message+" No save request was sent; the previous saved baseline is unchanged.");
+  }
+ }
+ finally{button.dataset.saving="false";hardwareOperationBusy=false;updateHardwareOperationState()}
+};
+function validateHardwareApplyAcknowledgement(result,expected){const keys=["tuning_mode","backend_mode","inference_gpu_uuids","cpu_threads","gpu_layers","context_size","parallel"];const matches=value=>!!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).sort().join("|")===[...keys].sort().join("|")&&keys.every(key=>key==="inference_gpu_uuids"?Array.isArray(value[key])&&JSON.stringify(value[key])===JSON.stringify(expected[key]):value[key]===expected[key]);return !!result&&typeof result==="object"&&!Array.isArray(result)&&matches(expected)&&matches(result.desired)&&matches(result.applied)&&keys.every(key=>key==="inference_gpu_uuids"?JSON.stringify(result.desired[key])===JSON.stringify(expected[key]):result.desired[key]===expected[key])&&keys.every(key=>key==="inference_gpu_uuids"?JSON.stringify(result.applied[key])===JSON.stringify(expected[key]):result.applied[key]===expected[key])&&result.restart_required===false&&(result.output===undefined||typeof result.output==="string")}
+$("hardware-apply-now").onclick=async()=>{
+ if(hardwareOperationBusy||!window.hardwareApplyPending)return;
+ if(!window.confirm("Apply the saved inference settings now? Only the llama.cpp container will be recreated. The chatbot may be unable to generate replies while it restarts."))return;
+ const button=$("hardware-apply-now");hardwareOperationBusy=true;button.dataset.saving="true";button.textContent="Applying…";updateHardwareOperationState();
+ announceStatus("hardware-status","Applying inference settings on the host. This may take several minutes.");
+ let applyRequestSubmitted=false,applyAcknowledged=false,applyResponse=null;
+ const expectedApplied=detectedHardware?.desired?{...detectedHardware.desired,inference_gpu_uuids:[...detectedHardware.desired.inference_gpu_uuids]}:null;
+ try{
+  if(!expectedApplied)throw new Error("The saved desired hardware profile is unavailable. Refresh hardware before applying.");
+  const applyRequest=api("/api/v1/hardware/apply",{timeoutMs:930000,method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
+  applyRequestSubmitted=true;
+  const result=await applyRequest;
+  if(!validateHardwareApplyAcknowledgement(result,expectedApplied))throw new Error("The apply response did not confirm that the exact saved desired hardware profile is now applied; checking the canonical applied state.");
+  applyAcknowledged=true;applyResponse=result;
   announceStatus("hardware-apply-status","Applied configuration: "+JSON.stringify(result.applied)+"\nDesired configuration: "+JSON.stringify(result.desired)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.output?"\n\n"+result.output:""));
-  await refreshHardware();await refreshConfigurationOverview();
- }catch(error){announceStatus("hardware-status","Inference apply failed: "+error.message);await refreshHardware()}
- finally{button.textContent="Apply inference settings…";button.disabled=!window.hardwareApplyPending}
+ }catch(error){
+  applyRequestSubmitted=applyRequestSubmitted||error.requestSubmitted===true;
+  if(!applyRequestSubmitted){
+   announceStatus("hardware-status","Inference apply was not submitted: "+error.message+" The saved desired settings are unchanged.");
+   return;
+  }
+  announceStatus("hardware-status","Inference apply acknowledgement is unavailable: "+error.message+" Reading back the canonical desired/applied state before deciding whether another apply is needed.");
+ }
+ finally{
+  if(applyRequestSubmitted){
+   const refreshed=await refreshHardware({allowPending:true});
+   await refreshConfigurationOverview();
+   if(refreshed){
+    const pending=detectedHardware?.restart_required===true;
+    if(applyAcknowledged&&applyResponse){
+     if(pending)announceStatus("hardware-status","The apply endpoint acknowledged the operation, but canonical read-back still reports unapplied inference changes. Review the refreshed state before another apply.");
+     else announceStatus("hardware-status","The apply endpoint acknowledged the operation and canonical read-back confirms the desired inference configuration is now applied.");
+    }else if(!pending){
+     announceStatus("hardware-status","The apply acknowledgement was not received, but canonical read-back confirms there are no remaining desired-versus-applied inference changes. The operation is reconciled; transaction acknowledgement remains unavailable.");
+    }else{
+     announceStatus("hardware-status","Canonical read-back confirms inference changes are still pending. The apply outcome is not confirmed; review host/container status before deciding whether to retry.");
+    }
+   }else{
+    announceStatus("hardware-status",applyAcknowledged?"The apply endpoint acknowledged the operation, but canonical applied-state read-back failed. Do not assume the inference service is healthy; refresh hardware before another apply.":"The apply request was submitted but its outcome remains unknown because canonical applied-state read-back failed. Do not retry until hardware status can be refreshed.");
+   }
+  }
+  button.dataset.saving="false";button.textContent="Apply inference settings…";hardwareOperationBusy=false;updateHardwareOperationState();
+ }
 };
 // The former copy-host-command control was removed when inference apply became
 // an in-dashboard, confirmed operation. Do not bind a handler to that retired ID.
 
+let profileTemplatesRefreshInFlight=false;
 async function refreshProfileTemplates(){
+ if(profileTemplatesRefreshInFlight||profileOperationBusy||profileRefreshBusy)return false;
+ profileTemplatesRefreshInFlight=true;
+ renderProfileEditorState();
  try{
-  const result=await api("/api/v1/profiles/templates");if(!result||!Array.isArray(result.templates)||result.templates.some(item=>!item||typeof item.name!=="string"||typeof item.description!=="string"))throw new Error("The profile-template response has an invalid shape.");
-  const select=$("profile-template"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a starting profile";fragment.appendChild(empty);
+  const result=await api("/api/v1/profiles/templates");const templates=result?.templates;if(!Array.isArray(templates)||templates.length>32||templates.some(item=>!item||typeof item!=="object"||Array.isArray(item)||typeof item.name!=="string"||item.name!==item.name.trim()||item.name.length<1||item.name.length>48||typeof item.description!=="string"||item.description!==item.description.trim()||item.description.length<1||item.description.length>240)||new Set(templates.map(item=>item.name)).size!==templates.length)throw new Error("The profile-template response has invalid names, descriptions or duplicate entries.");
+  const select=$("profile-template"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.templates.length?"Choose a starting profile":"No built-in templates are currently available";fragment.appendChild(empty);
   result.templates.forEach(item=>{const option=document.createElement("option");option.value=item.name;option.textContent=item.name+" — "+item.description;fragment.appendChild(option)});
-  select.replaceChildren(fragment);if(result.templates.some(item=>item.name===previous))select.value=previous;
- }catch(error){announceStatus("profiles-status","Could not refresh profile templates: "+error.message+" The previous template list remains displayed.")}
+  select.replaceChildren(fragment);if(result.templates.some(item=>item.name===previous))select.value=previous;renderProfilesEmptyState(Math.max(0,$("profile-select").options.length-1));renderProfileEditorState();
+ }catch(error){announceStatus("profiles-status","Could not refresh profile templates: "+error.message+" The previous template list remains displayed.");renderProfileEditorState();return false}
+ finally{profileTemplatesRefreshInFlight=false;renderProfileEditorState()}
 }
 $("profile-create-template").onclick=async()=>{
+ if(profileTemplatesRefreshInFlight||profileOperationBusy||profileRefreshBusy){announceStatus("profiles-status","Wait for profile refresh activity to finish before creating a template profile.");return}
  const name=$("profile-template").value;if(!name){announceStatus("profiles-status","Choose a built-in template first.");return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});$("profile-name").value=result.profile.name;announceStatus("profiles-status","Created "+name+" profile. Review it before applying.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;$("profile-load-help").textContent="Reloads saved data and discards unsaved edits in the profile name/JSON editor.";await loadSelectedProfile()}
- catch(error){announceStatus("profiles-status","Could not create template: "+error.message)}
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Create a profile from this template"))return;
+ setProfileOperationBusy(true);
+ let createSubmitted=false,creationConfirmed=false;
+ try{
+  const createPromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});
+  createSubmitted=true;
+  const result=await createPromise;
+  if(!result||!validateCreatedProfileIdentity(result.profile,name))throw new Error("The server did not confirm the template profile identity.");
+  creationConfirmed=true;
+  profileEditorSelectedId=result.profile.id;await refreshProfiles({discard:true});$("profile-select").value=result.profile.id;
+  if(!await loadSelectedProfile({discard:true}))throw new Error("The template was created, but its saved contents could not be loaded.");
+  announceStatus("profiles-status","Created saved profile from "+name+". Review it; it has not been applied.");
+ }catch(error){
+  createSubmitted=createSubmitted||error.requestSubmitted===true;
+  if(creationConfirmed){
+   announceStatus("profiles-status","The saved profile was created, but a follow-up refresh/load failed: "+error.message+" Refresh the profile list before retrying; the profile has not been applied.");
+  }else if(createSubmitted){
+   const refreshed=await refreshProfiles({discard:true});
+   announceStatus("profiles-status","Template creation outcome is uncertain: "+error.message+(refreshed?" The saved-profile inventory was refreshed; inspect it for the new template before retrying.":" The saved-profile inventory could not be refreshed; do not assume creation failed or retry until you can inspect it."));
+  }else announceStatus("profiles-status","Could not create template; no creation request was submitted: "+error.message);
+ }
+ finally{setProfileOperationBusy(false)}
 };
 let setupOverview=null;
 function characterListValue(id){return $(id).value.split("\n").map(item=>item.trim()).filter(Boolean)}
@@ -865,51 +3447,335 @@ function renderCharacterExamples(examples){
  $("character-examples").value=(examples||[]).map(item=>"User: "+item.user+"\nCompanion: "+item.character).join("\n---\n");
 }
 function characterProfileValue(){return {name:$("character-name").value,short_description:$("character-short").value,description:$("character-description").value,backstory:$("character-backstory").value,voice_style:$("character-voice").value,vocabulary:$("character-vocabulary").value,catchphrases:characterListValue("character-catchphrases"),avoid_phrases:characterListValue("character-avoid"),likes:characterListValue("character-likes"),dislikes:characterListValue("character-dislikes"),interests:characterListValue("character-interests"),boundaries:characterListValue("character-boundaries"),examples:characterExamplesValue()};}
+let namedCharacterRevisions=new Map();
+let namedCharacterRefreshInFlight=false;
+let promptDraftRefreshInFlight=false;
+async function validateCharacterLibraryInventoryResponse(result){
+ if(!result||typeof result!=="object"||Array.isArray(result)||Object.keys(result).sort().join(",")!=="characters"||!Array.isArray(result.characters)||result.characters.length>100)throw new Error("The saved-character response has an invalid inventory envelope.");
+ const seen=new Set();
+ const validUtc=value=>{if(typeof value!=="string")return false;const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(?:Z|\+00:00)$/.exec(value);if(!match)return false;const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]),hour=Number(match[4]),minute=Number(match[5]),second=Number(match[6]);const leap=year%4===0&&(year%100!==0||year%400===0);const monthDays=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];return month>=1&&month<=12&&day>=1&&day<=monthDays[month-1]&&hour<=23&&minute<=59&&second<=59&&Number.isFinite(Date.parse(value))};
+ for(const item of result.characters){if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="created_at,description,id,name,updated_at"||typeof item.id!=="string"||!/^[a-f0-9]{16}$/.test(item.id)||seen.has(item.id)||typeof item.name!=="string"||!item.name.trim()||item.name!==item.name.trim()||Array.from(item.name).length>48||typeof item.description!=="string"||item.description!==item.description.trim()||Array.from(item.description).length>240||!validUtc(item.created_at)||!validUtc(item.updated_at))throw new Error("The saved-character response contains an invalid or duplicate inventory entry.");seen.add(item.id)}
+ return result.characters;
+}
 async function refreshNamedCharacters(preferredId){
+ if(namedCharacterRefreshInFlight)return false;
+ namedCharacterRefreshInFlight=true;
  try{
-  const result=await api("/api/v1/character/profiles");if(!result||!Array.isArray(result.characters)||result.characters.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The saved-character response has an invalid shape.");
-  const select=$("character-library-select"),previous=preferredId||select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a saved character";fragment.appendChild(empty);
+  const result=await api("/api/v1/character/profiles");const characters=validateCharacterLibraryInventoryResponse(result);
+  namedCharacterRevisions=new Map(result.characters.map(item=>[item.id,item.updated_at]));
+  const select=$("character-library-select"),previous=preferredId||select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.characters.length?"Choose a saved character":"No saved characters yet — create one or import a character JSON file";fragment.appendChild(empty);
   result.characters.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.description?" · "+item.description:"");fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.characters.some(item=>item.id===previous))select.value=previous;
-  announceStatus("character-library-status",result.characters.length+" saved character(s) in your library.");
- }catch(error){announceStatus("character-library-status","Saved character library unavailable: "+error.message+" The previous character list remains displayed.")}
+  const emptyState=$("character-library-empty-state");
+  if(emptyState){emptyState.hidden=result.characters.length>0;emptyState.replaceChildren();if(!result.characters.length){const message=document.createElement("p");message.className="muted";message.textContent="Your character library is empty. Save the current editor as a named character, or import a character JSON file. Creating a library entry does not apply or replace the active character until you explicitly load it.";const create=document.createElement("button");create.type="button";create.className="secondary";create.textContent="Name a new character";create.setAttribute("aria-describedby","character-library-empty-state");create.addEventListener("click",()=> $("character-library-create")?.click());const importAction=document.createElement("button");importAction.type="button";importAction.className="secondary";importAction.textContent="Import character JSON";importAction.setAttribute("aria-describedby","character-library-empty-state");importAction.addEventListener("click",()=> $("character-library-import")?.click());emptyState.append(message,create,document.createTextNode(" "),importAction)}}
+  announceStatus("character-library-status",result.characters.length?result.characters.length+" saved character(s) in your library.":"No saved characters yet. Save the current editor as a named character or import a character JSON file; loading remains a separate explicit action.");
+  return true;
+ }catch(error){announceStatus("character-library-status","Saved character library unavailable: "+error.message+" The previous character list remains displayed.");return false}
+ finally{namedCharacterRefreshInFlight=false}
 }
-async function refreshCharacterProfile(){
+let savedCharacterProfile=null;
+function characterProfileIsDirty(){
+ if(!savedCharacterProfile)return false;
+ try{return JSON.stringify(characterProfileValue())!==savedCharacterProfile}catch{return true}
+}
+let characterProfileRefreshInFlight=false,characterProfileConfirming=false;
+function updateCharacterProfileEditState(){
+ const dirty=characterProfileIsDirty(),saving=$("character-profile-save").dataset.saving==="true",loading=characterProfileRefreshInFlight,confirming=characterProfileConfirming,restore=$("character-profile-restore"),versionSelect=$("character-profile-versions");
+ ["character-name","character-short","character-description","character-backstory","character-voice","character-vocabulary","character-catchphrases","character-avoid","character-likes","character-dislikes","character-interests","character-boundaries","character-examples"].forEach(id=>$(id).disabled=confirming);
+ $("character-profile-save").disabled=!dirty||saving||loading||confirming;
+ restore.disabled=!versionSelect.value||!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"||saving||loading||confirming||restore.dataset.saving==="true";
+ $("character-profile-refresh").disabled=saving||loading||confirming;
+ $("character-profile-refresh").textContent=loading?"Refreshing active profile…":dirty?"Discard edits & reload":"Reload active profile";
+ if(confirming)announceStatus("character-profile-status","Waiting for confirmation to discard character profile edits…");
+ else if(saving)announceStatus("character-profile-status","Saving the submitted character profile snapshot. New edits remain unsaved and will be preserved.");
+ else if(loading)announceStatus("character-profile-status","Refreshing the canonical active character profile. Changes made while loading will remain as an unsaved draft.");
+ else if(dirty)announceStatus("character-profile-status","Unsaved character profile edits. Save them before leaving, or reload and explicitly discard them.");
+ return dirty;
+}
+["character-name","character-short","character-description","character-backstory","character-voice","character-vocabulary","character-catchphrases","character-avoid","character-likes","character-dislikes","character-interests","character-boundaries","character-examples"].forEach(id=>{
+ $(id).addEventListener("input",updateCharacterProfileEditState);
+ $(id).addEventListener("change",updateCharacterProfileEditState);
+});
+$("character-profile-save").disabled=true;
+function normalizeCharacterProfileAcknowledgement(profile){
+ const textFields=["name","short_description","description","backstory","voice_style","vocabulary"];
+ const listFields=["catchphrases","avoid_phrases","likes","dislikes","interests","boundaries"];
+ const expectedKeys=[...textFields,...listFields,"examples"].sort().join(",");
+ if(!profile||typeof profile!=="object"||Array.isArray(profile)||Object.keys(profile).sort().join(",")!==expectedKeys)throw new Error("The server returned an incomplete character profile.");
+ const clean={};
+ for(const key of textFields){if(typeof profile[key]!=="string")throw new Error("The server returned invalid character profile text.");clean[key]=profile[key].trim()}
+ if(!clean.name)throw new Error("The server returned an empty character name.");
+ for(const key of listFields){
+  if(!Array.isArray(profile[key]))throw new Error("The server returned an invalid "+key+" list.");
+  const values=[];for(const item of profile[key]){if(typeof item!=="string"||!item.trim())throw new Error("The server returned an empty or invalid "+key+" entry.");const value=item.trim().replace(/\s+/g," ");if(!values.includes(value))values.push(value)}
+  clean[key]=values;
+ }
+ if(!Array.isArray(profile.examples)||profile.examples.length>5)throw new Error("The server returned invalid character examples.");
+ clean.examples=profile.examples.map(item=>{
+  if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="character,user"||typeof item.user!=="string"||!item.user.trim()||typeof item.character!=="string"||!item.character.trim())throw new Error("The server returned an invalid character example.");
+  return {user:item.user.trim(),character:item.character.trim()};
+ });
+ return clean;
+}
+function applyCharacterProfileEditor(profile){
+ $("character-name").value=profile.name;$("character-short").value=profile.short_description;$("character-description").value=profile.description;$("character-backstory").value=profile.backstory;$("character-voice").value=profile.voice_style;$("character-vocabulary").value=profile.vocabulary;
+ $("character-catchphrases").value=profile.catchphrases.join("\n");$("character-avoid").value=profile.avoid_phrases.join("\n");$("character-likes").value=profile.likes.join("\n");$("character-dislikes").value=profile.dislikes.join("\n");$("character-interests").value=profile.interests.join("\n");$("character-boundaries").value=profile.boundaries.join("\n");renderCharacterExamples(profile.examples);
+}
+function validateCharacterProfileVersions(versions){
+ if(!Array.isArray(versions)||versions.length>20)throw new Error("The character version history exceeds its supported size.");
+ const seen=new Set();
+ for(const item of versions){
+  if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="created_at,description,id,name"||typeof item.id!=="string"||!/^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}$/.test(item.id)||seen.has(item.id)||typeof item.name!=="string"||!item.name.trim()||item.name!==item.name.trim()||Array.from(item.name).length>48||typeof item.description!=="string"||item.description!==item.description.trim()||Array.from(item.description).length>240||typeof item.created_at!=="string"||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.\d{6}\+00:00$/.test(item.created_at)||!Number.isFinite(Date.parse(item.created_at)))throw new Error("The character version history contains an invalid entry.");
+  const versionTime=new Date(item.created_at),canonicalTime=versionTime.toISOString().slice(0,19).replace(/[-:]/g,"")+"Z";
+  if(versionTime.toISOString().slice(0,19)!==item.created_at.slice(0,19)||canonicalTime!==item.id.slice(0,16))throw new Error("A character version ID does not match its creation timestamp.");
+  seen.add(item.id);
+ }
+ return versions;
+}
+async function refreshCharacterProfile({discard=false,preserveDraft=false}={}){
+ if(characterProfileRefreshInFlight||characterProfileConfirming||$("character-profile-save").dataset.saving==="true"){
+  announceStatus("character-profile-status","The active character profile is already being saved or refreshed. Wait for it to finish before reloading.");
+  return false;
+ }
+ const requestedEditorSnapshot=JSON.stringify(characterProfileValue());
+ if(characterProfileIsDirty()&&!discard&&!preserveDraft){
+  characterProfileConfirming=true;updateCharacterProfileEditState();
+  let confirmed=false,confirmationError=null;
+  try{confirmed=await window.LocalCastUI.confirmAction("Discard the unsaved character profile edits and reload the active saved profile?")}
+  catch(error){confirmationError=error}
+  finally{characterProfileConfirming=false;updateCharacterProfileEditState()}
+  if(confirmationError){announceStatus("character-profile-status","Character profile refresh confirmation failed: "+confirmationError.message+" Your current edits were preserved; retry refresh when ready.");return false}
+  if(!confirmed)return false;
+  if(JSON.stringify(characterProfileValue())!==requestedEditorSnapshot){
+   announceStatus("character-profile-status","The character editor changed while confirmation was open. Reload was cancelled; your newer edits were preserved.");
+   return false;
+  }
+ }
+ characterProfileRefreshInFlight=true;updateCharacterProfileEditState();
  try{
   const result=await api("/api/v1/character/profile"),p=result&&result.profile;
-  const listFields=["catchphrases","avoid_phrases","likes","dislikes","interests","boundaries"];
-  if(!p||["name","short_description","description","backstory","voice_style","vocabulary"].some(key=>typeof p[key]!=="string")||listFields.some(key=>!Array.isArray(p[key])||p[key].some(value=>typeof value!=="string"))||!Array.isArray(p.examples)||p.examples.some(item=>!item||typeof item.user!=="string"||typeof item.character!=="string")||!Array.isArray(result.versions)||result.versions.some(item=>!item||typeof item.id!=="string"||typeof item.name!=="string"||typeof item.created_at!=="string"))throw new Error("The active character response has an invalid shape.");
-  const select=$("character-profile-versions"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Previous versions";fragment.appendChild(empty);
+  const canonicalProfile=normalizeCharacterProfileAcknowledgement(p);
+  validateCharacterProfileVersions(result.versions);
+  const keepDraft=preserveDraft||JSON.stringify(characterProfileValue())!==requestedEditorSnapshot;
+  const select=$("character-profile-versions"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.versions.length?"Previous versions":"No previous versions available yet";fragment.appendChild(empty);
   result.versions.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.created_at+" · "+item.name;fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.versions.some(item=>item.id===previous))select.value=previous;
-  $("character-name").value=p.name;$("character-short").value=p.short_description;$("character-description").value=p.description;$("character-backstory").value=p.backstory;$("character-voice").value=p.voice_style;$("character-vocabulary").value=p.vocabulary;
-  $("character-catchphrases").value=p.catchphrases.join("\n");$("character-avoid").value=p.avoid_phrases.join("\n");$("character-likes").value=p.likes.join("\n");$("character-dislikes").value=p.dislikes.join("\n");$("character-interests").value=p.interests.join("\n");$("character-boundaries").value=p.boundaries.join("\n");renderCharacterExamples(p.examples);
-  announceStatus("character-profile-status","Active character loaded · "+result.versions.length+" previous version(s).");await refreshNamedCharacters();
- }catch(error){announceStatus("character-profile-status","Character profile unavailable: "+error.message+" The previous editor contents remain displayed.")}
+  if(!keepDraft)applyCharacterProfileEditor(canonicalProfile);
+  savedCharacterProfile=JSON.stringify(canonicalProfile);
+  announceStatus("character-profile-status",keepDraft
+   ?"The canonical active character profile and version history were refreshed. Your editor changes made during the request remain as an unsaved draft."
+   :result.versions.length?"Active character loaded · "+result.versions.length+" previous version(s).":"Active character loaded. No previous versions are available yet; saving changes to this profile will preserve the current saved profile in version history.");
+  await refreshNamedCharacters();return true;
+ }catch(error){announceStatus("character-profile-status","Character profile unavailable: "+error.message+" The previous editor contents remain displayed.");return false}
+ finally{characterProfileRefreshInFlight=false;updateCharacterProfileEditState()}
 }
-$("character-profile-refresh").onclick=refreshCharacterProfile;
-$("character-profile-save").onclick=async()=>{try{const profile=characterProfileValue();const result=await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});const selected=$("character-library-select").value;if(selected){await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selected,profile})});await refreshNamedCharacters(selected)}announceStatus("character-profile-status","Active character profile saved. Previous versions retained: "+result.versions.length+".")}catch(error){announceStatus("character-profile-status","Character profile was not saved: "+error.message)}};
-$("character-library-create").onclick=async()=>{try{const profile=characterProfileValue();const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"create",profile})});await refreshNamedCharacters(result.id);announceStatus("character-library-status","Saved new character: "+profile.name+".")}catch(error){announceStatus("character-library-status","Could not create character: "+error.message)}};
-$("character-library-save").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to update.");return}try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:id,profile:characterProfileValue()})});await refreshNamedCharacters(id);announceStatus("character-library-status","Saved character updated.")}catch(error){announceStatus("character-library-status","Could not update character: "+error.message)}};
-$("character-library-load").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to load.");return}try{const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"load",character_id:id})});await refreshCharacterProfile();$("character-library-select").value=id;announceStatus("character-library-status","Loaded "+result.profile.name+" as active. Previous active profile retained in version history.")}catch(error){announceStatus("character-library-status","Could not load character: "+error.message)}};
-$("character-library-delete").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to delete.");return}const name=$("character-library-select").selectedOptions[0]?.textContent||"this character";if(!await window.LocalCastUI.confirmAction("Delete "+name+" from the saved character library? The active profile and version history are not changed."))return;try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"delete",character_id:id})});await refreshNamedCharacters();announceStatus("character-library-status","Saved character deleted. The active profile was not changed.")}catch(error){announceStatus("character-library-status","Could not delete character: "+error.message)}};
-$("character-library-export").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to export.");return}try{const exportDocument=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"export",character_id:id})});const blob=new Blob([JSON.stringify(exportDocument,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(exportDocument.profile.name||"character").trim().replace(/[^a-z0-9._-]+/gi,"-").replace(/^-+|-+$/g,"").toLowerCase()+"-character.json";link.click();URL.revokeObjectURL(url);announceStatus("character-library-status","Character exported as a portable JSON file.")}catch(error){announceStatus("character-library-status","Could not export character: "+error.message)}};
-$("character-library-import").onclick=()=> $("character-library-import-file").click();
-$("character-library-import-file").onchange=async event=>{const file=event.target.files&&event.target.files[0];if(!file)return;try{if(file.size>262144)throw new Error("Character import files must be 256 KB or smaller.");const importedDocument=JSON.parse(await file.text());const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"import",document:importedDocument})});await refreshNamedCharacters(result.id);announceStatus("character-library-status","Imported "+(importedDocument.profile&&importedDocument.profile.name||"character")+" as a new saved character. The active character was not changed.")}catch(error){announceStatus("character-library-status","Could not import character: "+error.message)}finally{event.target.value=""}};
-$("character-profile-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Restore the default companion character profile? The current profile will be saved as a previous version."))return;const profile={name:"Companion",short_description:"",description:"",backstory:"",voice_style:"",vocabulary:"",catchphrases:[],avoid_phrases:[],likes:[],dislikes:[],interests:[],boundaries:[],examples:[]};try{await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});await refreshCharacterProfile();announceStatus("character-profile-status","Default character profile restored; previous version retained.")}catch(error){announceStatus("character-profile-status","Could not restore defaults: "+error.message)}};
-$("character-profile-restore").onclick=async()=>{const id=$("character-profile-versions").value;if(!id){announceStatus("character-profile-status","Select a previous version first.");return}const confirmation=window.prompt("Type RESTORE CHARACTER VERSION "+id+" to restore this version.");if(confirmation!=="RESTORE CHARACTER VERSION "+id)return;try{await api("/api/v1/character/profile/restore",{method:"POST",body:JSON.stringify({version_id:id,confirmation})});await refreshCharacterProfile();announceStatus("character-profile-status","Previous character profile restored.")}catch(error){announceStatus("character-profile-status","Restore failed: "+error.message)}};
-async function refreshPromptDrafts(){
+$("character-profile-versions").addEventListener("change",updateCharacterProfileEditState);
+$("character-profile-refresh").onclick=()=>refreshCharacterProfile();
+$("character-profile-save").onclick=async()=>{
+ const button=$("character-profile-save");if(button.dataset.saving==="true"||characterProfileRefreshInFlight)return;
+ if(!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"){announceStatus("character-profile-status","The saved character baseline is unavailable. Reload the active profile before saving; your current editor draft remains visible.");return}
+ const profile=characterProfileValue(),submittedSnapshot=JSON.stringify(profile),expectedProfile=JSON.parse(savedCharacterProfile);
+ const selectedCharacterId=$("character-library-select").value,expectedCharacterRevision=selectedCharacterId?namedCharacterRevisions.get(selectedCharacterId):null;
+ if(selectedCharacterId&&!expectedCharacterRevision){announceStatus("character-profile-status","The selected saved-character revision is unknown. Refresh the character library before saving; the active profile was not changed.");return}
+ button.dataset.saving="true";updateCharacterProfileEditState();
+ let requestSubmitted=false,activeSaved=false;
  try{
-  const result=await api("/api/v1/prompt-drafts");if(!result||!Array.isArray(result.drafts)||result.drafts.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The prompt-draft response has an invalid shape.");
-  const select=$("prompt-draft-select"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a draft";fragment.appendChild(empty);
+  const request=api("/api/v1/character/profile",{method:"POST",body:JSON.stringify({profile,expected_profile:expectedProfile})});
+  requestSubmitted=true;
+  const result=await request;
+  const canonicalProfile=normalizeCharacterProfileAcknowledgement(result&&result.profile);
+  const expectedCanonical=normalizeCharacterProfileAcknowledgement(profile);
+  if(JSON.stringify(canonicalProfile)!==JSON.stringify(expectedCanonical))throw new Error("The server acknowledgement does not match the submitted character profile.");
+  validateCharacterProfileVersions(result.versions);
+  activeSaved=true;savedCharacterProfile=JSON.stringify(canonicalProfile);
+  if(JSON.stringify(characterProfileValue())===submittedSnapshot)applyCharacterProfileEditor(canonicalProfile);
+  if(selectedCharacterId){
+   let libraryUpdateSubmitted=false;
+   try{
+    const libraryUpdateRequest=api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selectedCharacterId,profile,expected_updated_at:expectedCharacterRevision})});
+    libraryUpdateSubmitted=true;
+    const libraryResult=await libraryUpdateRequest;
+    validateCharacterLibraryMutationAcknowledgement(libraryResult,selectedCharacterId,profile);
+    const refreshed=await refreshNamedCharacters(selectedCharacterId);
+    if(!refreshed){announceStatus("character-profile-status","Active character profile was saved, but saved library entry "+selectedCharacterId+" could not be refreshed. Inspect the library before retrying its update.");return}
+   }catch(error){
+    libraryUpdateSubmitted=libraryUpdateSubmitted||error.requestSubmitted===true;
+    if(error.status===409){await refreshNamedCharacters(selectedCharacterId);announceStatus("character-profile-status","Active character profile was saved, but saved library entry "+selectedCharacterId+" changed elsewhere. Its update was rejected before mutation; the latest library list was refreshed. Review the entry before retrying.");}
+    else if(!libraryUpdateSubmitted)announceStatus("character-profile-status","Active character profile was saved, but the saved library entry update was not submitted: "+error.message+" The library entry was not changed by this step; retry its update after reviewing the active profile.");
+    else announceStatus("character-profile-status","Active character profile was saved, but saved library entry "+selectedCharacterId+" update outcome is uncertain: "+error.message+" Refresh and inspect the entry before retrying.");
+    return;
+   }
+  }
+  announceStatus("character-profile-status","Active character profile saved. Previous versions retained: "+result.versions.length+".");
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(activeSaved)announceStatus("character-profile-status","Active profile was saved, but a follow-up step failed: "+error.message);
+  else if(requestSubmitted&&error.status===409){
+   savedCharacterProfile=null;
+   announceStatus("character-profile-status","The active character profile changed in another editor. This save was rejected before mutation; your current draft is preserved. Reload the active profile and review the latest saved version before reapplying your changes.");
+  }else if(requestSubmitted){
+   savedCharacterProfile="__save_outcome_unknown__";
+   announceStatus("character-profile-status","The profile save request was submitted, but its outcome could not be confirmed: "+error.message+" Your editor draft has been preserved. Reload the active profile to reconcile the saved version before retrying; do not assume the save failed.");
+  }else announceStatus("character-profile-status","Character profile was not saved; no save request was submitted: "+error.message);
+ }finally{button.dataset.saving="false";updateCharacterProfileEditState()}
+};
+let characterLibraryMutationInFlight=false;
+async function runCharacterLibraryMutation(button,operation){
+ if(characterLibraryMutationInFlight)return false;
+ characterLibraryMutationInFlight=true;
+ const controls=["character-library-create","character-library-save","character-library-load","character-library-delete","character-library-import","character-library-import-file","character-library-export"];
+ const previous=controls.map(id=>({id,disabled:$(id).disabled}));
+ controls.forEach(id=>{$(id).disabled=true});
+ if(button)button.dataset.saving="true";
+ try{await operation();return true}
+ finally{if(button)button.dataset.saving="false";characterLibraryMutationInFlight=false;previous.forEach(item=>$(item.id).disabled=item.disabled)}
+}
+function characterLibraryIds(){return new Set(Array.from($("character-library-select").options).map(option=>option.value).filter(Boolean))}
+function validateCharacterLibraryDeletionAcknowledgement(result,expectedId){
+ if(!result||typeof result!=="object"||Array.isArray(result)||Object.keys(result).sort().join(",")!=="characters,deleted_id"||result.deleted_id!==expectedId||!Array.isArray(result.characters)||result.characters.length>100)throw new Error("The server returned an invalid saved-character deletion acknowledgement.");
+ const validUtc=value=>{if(typeof value!=="string")return false;const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:Z|\+00:00)$/.exec(value);if(!match)return false;const timestamp=Date.parse(value);if(!Number.isFinite(timestamp))return false;const date=new Date(timestamp);return date.getUTCFullYear()===Number(match[1])&&date.getUTCMonth()+1===Number(match[2])&&date.getUTCDate()===Number(match[3])&&date.getUTCHours()===Number(match[4])&&date.getUTCMinutes()===Number(match[5])&&date.getUTCSeconds()===Number(match[6])};
+ const seen=new Set();
+ for(const item of result.characters){
+  if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="created_at,description,id,name,updated_at"||typeof item.id!=="string"||!/^[a-f0-9]{16}$/.test(item.id)||item.id===expectedId||seen.has(item.id)||typeof item.name!=="string"||!item.name.trim()||item.name!==item.name.trim()||Array.from(item.name).length>48||typeof item.description!=="string"||item.description!==item.description.trim()||Array.from(item.description).length>240||!validUtc(item.created_at)||!validUtc(item.updated_at))throw new Error("The saved-character deletion acknowledgement contains an invalid remaining inventory entry.");
+  seen.add(item.id);
+ }
+ return expectedId;
+}
+function validateCharacterLibraryMutationAcknowledgement(result,expectedId=null,expectedProfile=null){
+ if(!result||typeof result!=="object"||Array.isArray(result)||Object.keys(result).sort().join(",")!=="characters,id"||typeof result.id!=="string"||!/^[a-f0-9]{16}$/.test(result.id)||(expectedId!==null&&result.id!==expectedId)||!Array.isArray(result.characters)||result.characters.length>100)throw new Error("The server returned an invalid saved-character mutation acknowledgement.");
+ const validUtc=value=>{if(typeof value!=="string")return false;const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:Z|\+00:00)$/.exec(value);if(!match)return false;const timestamp=Date.parse(value);if(!Number.isFinite(timestamp))return false;const date=new Date(timestamp);return date.getUTCFullYear()===Number(match[1])&&date.getUTCMonth()+1===Number(match[2])&&date.getUTCDate()===Number(match[3])&&date.getUTCHours()===Number(match[4])&&date.getUTCMinutes()===Number(match[5])&&date.getUTCSeconds()===Number(match[6])};
+ const seen=new Set();let target=null;
+ for(const item of result.characters){
+  if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="created_at,description,id,name,updated_at"||typeof item.id!=="string"||!/^[a-f0-9]{16}$/.test(item.id)||seen.has(item.id)||typeof item.name!=="string"||!item.name.trim()||item.name!==item.name.trim()||Array.from(item.name).length>48||typeof item.description!=="string"||item.description!==item.description.trim()||Array.from(item.description).length>240||!validUtc(item.created_at)||!validUtc(item.updated_at))throw new Error("The saved-character mutation acknowledgement contains an invalid inventory entry.");
+  seen.add(item.id);if(item.id===result.id)target=item;
+ }
+ if(!target)throw new Error("The saved-character mutation acknowledgement omitted its target entry.");
+ if(expectedProfile!==null){
+  const canonical=normalizeCharacterProfileAcknowledgement(expectedProfile);
+  if(target.name!==canonical.name||target.description!==canonical.short_description)throw new Error("The saved-character mutation acknowledgement does not match the submitted profile.");
+ }
+ return result.id;
+}
+function validateCharacterExportDocument(document){
+ const profile=document&&document.profile,listLimits={catchphrases:[12,160],avoid_phrases:[12,160],likes:[20,120],dislikes:[20,120],interests:[20,120],boundaries:[20,240]},textLimits={name:48,short_description:240,description:3000,backstory:3000,voice_style:1200,vocabulary:1200};
+ const length=value=>Array.from(value).length;
+ if(!document||typeof document!=="object"||Array.isArray(document)||Object.keys(document).sort().join(",")!=="format,profile,schema_version"||document.format!=="saint-character-profile"||typeof document.schema_version!=="number"||!Number.isInteger(document.schema_version)||document.schema_version!==1||!profile||typeof profile!=="object"||Array.isArray(profile))throw new Error("The export response has an unsupported document format or schema.");
+ if(Object.keys(profile).sort().join(",")!=="backstory,boundaries,catchphrases,description,dislikes,examples,interests,likes,name,short_description,voice_style,vocabulary"||Object.entries(textLimits).some(([key,limit])=>typeof profile[key]!=="string"||length(profile[key])>limit)||!profile.name.trim())throw new Error("The exported character profile has incomplete or invalid text fields.");
+ for(const [key,[maximum,itemLimit]] of Object.entries(listLimits)){
+  const values=profile[key];if(!Array.isArray(values)||values.length>maximum)throw new Error("The exported character profile contains an invalid "+key+" list.");
+  const normalized=new Set();for(const value of values){if(typeof value!=="string"||!value.trim()||length(value.trim())>itemLimit||value!==value.trim().replace(/\s+/g," "))throw new Error("The exported character profile contains an invalid "+key+" entry.");const canonical=value.trim().replace(/\s+/g," ");if(normalized.has(canonical))throw new Error("The exported character profile contains duplicate "+key+" entries.");normalized.add(canonical)}
+ }
+ if(!Array.isArray(profile.examples)||profile.examples.length>5||profile.examples.some(item=>!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="character,user"||typeof item.user!=="string"||!item.user.trim()||length(item.user)>500||typeof item.character!=="string"||!item.character.trim()||length(item.character)>800))throw new Error("The exported character profile contains invalid example conversations.");
+ return document;
+}
+async function reconcileCharacterLibraryMutation(action,{id="",beforeIds=new Set(),error}={}){
+ const refreshed=await refreshNamedCharacters(id);
+ if(!refreshed){announceStatus("character-library-status",action+" request was submitted, but its outcome is unconfirmed: "+error.message+" The saved-character list could not be refreshed; do not retry until it has been refreshed and inspected.");return false}
+ const currentIds=characterLibraryIds();
+ if(action==="Create"||action==="Import"){
+  const candidates=Array.from(currentIds).filter(candidate=>!beforeIds.has(candidate));
+  announceStatus("character-library-status",action+" request was submitted but its response was not confirmed: "+error.message+(candidates.length?" Newly visible character ID(s): "+candidates.join(", ")+". These are candidates only and may have been created by another operation. Inspect the list before retrying.":" No new character is visible in the refreshed list. Inspect before retrying."));
+ }else if(action==="Delete"){
+  announceStatus("character-library-status",error.message+(id&&!currentIds.has(id)?" The selected character is absent from the refreshed list.":" The selected character remains in the refreshed list; deletion is not confirmed. Inspect before retrying."));
+ }else if(action==="Update"){
+  announceStatus("character-library-status","The update request was submitted but its response was not confirmed: "+error.message+" The selected entry is still listed, but list presence cannot confirm its contents. Inspect or reload it before retrying.");
+ }else{
+  const refreshedProfile=await refreshCharacterProfile({discard:true});
+  announceStatus("character-library-status","The load request was submitted but its response was not confirmed: "+error.message+(refreshedProfile?" The active character editor and version history were refreshed; inspect the active profile before retrying.":" The active character could not be refreshed; do not assume the load did or did not complete."));
+ }
+ return false;
+}
+$("character-library-create").onclick=async()=>runCharacterLibraryMutation($("character-library-create"),async()=>{
+ const profile=characterProfileValue(),beforeIds=characterLibraryIds();let submitted=false;
+ try{const createPromise=api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"create",profile})});submitted=true;const result=await createPromise;const createdId=validateCharacterLibraryMutationAcknowledgement(result,null,profile);const refreshed=await refreshNamedCharacters(createdId);if(refreshed&&!characterLibraryIds().has(createdId))throw new Error("The created character was not present in the refreshed inventory.");announceStatus("character-library-status",refreshed?"Saved new character: "+profile.name+".":"Character creation was confirmed, but the saved-character list could not be refreshed.")}
+ catch(error){submitted=submitted||error.requestSubmitted===true;if(submitted)await reconcileCharacterLibraryMutation("Create",{beforeIds,error});else announceStatus("character-library-status","Character was not created; no create request was submitted: "+error.message)}
+});
+$("character-library-save").onclick=async()=>runCharacterLibraryMutation($("character-library-save"),async()=>{
+ const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to update.");return}
+ const profile=characterProfileValue(),submittedSnapshot=JSON.stringify(profile),expected_updated_at=namedCharacterRevisions.get(id);let submitted=false;
+ if(!expected_updated_at){announceStatus("character-library-status","The selected character revision is unknown. Refresh the library before updating it.");return}
+ try{const savePromise=api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:id,profile,expected_updated_at})});submitted=true;const result=await savePromise;validateCharacterLibraryMutationAcknowledgement(result,id,profile);const refreshed=await refreshNamedCharacters(id);announceStatus("character-library-status",refreshed?(JSON.stringify(characterProfileValue())===submittedSnapshot?"Saved character updated.":"Saved character updated from the submitted snapshot. Active profile edits made during the request remain unsaved."):"Saved character update was confirmed, but the library list could not be refreshed.")}
+ catch(error){submitted=submitted||error.requestSubmitted===true;if(submitted&&error.status===409){await refreshNamedCharacters(id);announceStatus("character-library-status","This saved character changed in another editor. The update was rejected before mutation; your active character editor draft is preserved. Review the refreshed library entry before trying again.")}else submitted=submitted||error.requestSubmitted===true;if(submitted)await reconcileCharacterLibraryMutation("Update",{id,error});else announceStatus("character-library-status","Character was not updated; no update request was submitted: "+error.message)}
+});
+$("character-library-load").onclick=async()=>runCharacterLibraryMutation($("character-library-load"),async()=>{
+ const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to load.");return}
+ if(!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"){announceStatus("character-library-status","The active character baseline is unavailable. Refresh the active profile before loading a saved character.");return}
+ if(characterProfileIsDirty()){let confirmed=false;try{confirmed=await window.LocalCastUI.confirmAction("Loading a saved character replaces the unsaved active profile edits. Continue?")}catch(error){announceStatus("character-library-status","Character load cancelled because discard confirmation could not be completed: "+error.message+". Your active profile draft was preserved.");return}if(!confirmed)return;}
+ let submitted=false;
+ try{const loadPromise=api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"load",character_id:id,expected_profile:JSON.parse(savedCharacterProfile)})});submitted=true;const result=await loadPromise;const loaded=normalizeCharacterProfileAcknowledgement(result&&result.profile);validateCharacterProfileVersions(result.versions);if(!result.apply_info||Object.keys(result.apply_info).join(",")!=="character_profile"||result.apply_info.character_profile?.mode!=="next_inference"||!Array.isArray(result.restart_required)||result.restart_required.length!==0||!result.restart_dependency_services||Array.isArray(result.restart_dependency_services)||Object.keys(result.restart_dependency_services).length!==0)throw new Error("The server returned an invalid saved-character load acknowledgement.");const refreshed=await refreshCharacterProfile({discard:true});if(refreshed&&JSON.stringify(normalizeCharacterProfileAcknowledgement(characterProfileValue()))!==JSON.stringify(loaded))throw new Error("The active character read-back did not match the loaded saved character.");if(refreshed)$("character-library-select").value=id;announceStatus("character-library-status",refreshed?"Loaded "+loaded.name+" as active. Previous active profile retained in version history.":"Character load was acknowledged, but the active profile could not be refreshed.")}
+ catch(error){if(submitted&&error.status===409){const refreshed=await refreshCharacterProfile({preserveDraft:true});announceStatus("character-library-status","The active character changed in another editor. Loading was rejected before mutation; your current editor draft is preserved. "+(refreshed?"The saved baseline was refreshed. Review the current profile before loading again.":"Refresh the active profile before retrying."))}else submitted=submitted||error.requestSubmitted===true;if(submitted)await reconcileCharacterLibraryMutation("Load",{id,error});else announceStatus("character-library-status","Character was not loaded; no load request was submitted: "+error.message)}
+});
+$("character-library-delete").onclick=async()=>runCharacterLibraryMutation($("character-library-delete"),async()=>{
+ const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to delete.");return}
+ const name=$("character-library-select").selectedOptions[0]?.textContent||"this character";
+ let confirmed=false;try{confirmed=await window.LocalCastUI.confirmAction("Delete "+name+" from the saved character library? The active profile and version history are not changed.")}catch(error){announceStatus("character-library-status","Character deletion cancelled because confirmation could not be completed: "+error.message+". The saved character was not deleted.");return}if(!confirmed)return;
+ const expected_updated_at=namedCharacterRevisions.get(id);if(!expected_updated_at){announceStatus("character-library-status","The selected character revision is unknown. Refresh the library before deleting it.");return}
+ let submitted=false;
+ try{const deletePromise=api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"delete",character_id:id,expected_updated_at})});submitted=true;const result=await deletePromise;validateCharacterLibraryDeletionAcknowledgement(result,id);const refreshed=await refreshNamedCharacters();if(refreshed&&characterLibraryIds().has(id))throw new Error("The deleted character is still present in the refreshed inventory.");announceStatus("character-library-status",refreshed?"Saved character deleted. The active profile was not changed.":"Character deletion was acknowledged, but the saved-character list could not be refreshed.")}
+ catch(error){if(submitted&&error.status===409){await refreshNamedCharacters(id);announceStatus("character-library-status","This saved character changed in another editor. Deletion was rejected before mutation; review the refreshed entry before trying again.")}else submitted=submitted||error.requestSubmitted===true;if(submitted)await reconcileCharacterLibraryMutation("Delete",{id,error});else announceStatus("character-library-status","Character was not deleted; no delete request was submitted: "+error.message)}
+});
+$("character-library-export").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to export.");return}try{const exportDocument=validateCharacterExportDocument(await api("/api/v1/character/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"export",character_id:id})}));const blob=new Blob([JSON.stringify(exportDocument,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=exportDocument.profile.name.trim().replace(/[^a-z0-9._-]+/gi,"-").replace(/^-+|-+$/g,"").toLowerCase()+"-character.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),0);announceStatus("character-library-status","Character exported as a portable JSON file.")}catch(error){announceStatus("character-library-status","Could not export character: "+error.message)}};
+$("character-library-import").onclick=()=> $("character-library-import-file").click();
+$("character-library-import-file").onchange=event=>{const input=event.target,file=input.files&&input.files[0];if(!file)return;void runCharacterLibraryMutation(null,async()=>{const beforeIds=characterLibraryIds();let submitted=false;try{if(file.size>262144)throw new Error("Character import files must be 256 KB or smaller.");const importedDocument=JSON.parse(await file.text());const importPromise=api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"import",document:importedDocument})});submitted=true;const result=await importPromise;const importedId=validateCharacterLibraryMutationAcknowledgement(result,null,importedDocument.profile);const refreshed=await refreshNamedCharacters(importedId);if(refreshed&&!characterLibraryIds().has(importedId))throw new Error("The imported character was not present in the refreshed inventory.");announceStatus("character-library-status",refreshed?"Imported "+(importedDocument.profile&&importedDocument.profile.name||"character")+" as a new saved character. The active character was not changed.":"Character import was confirmed, but the saved-character list could not be refreshed.")}catch(error){submitted=submitted||error.requestSubmitted===true;if(submitted)await reconcileCharacterLibraryMutation("Import",{beforeIds,error});else announceStatus("character-library-status","Could not import character; no import request was submitted: "+error.message)}finally{input.value=""}})};
+$("character-profile-reset").onclick=async()=>{if(!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"){announceStatus("character-profile-status","The saved active-profile baseline is unavailable. Reload the active profile before restoring defaults.");return}if(characterProfileConfirming||characterProfileRefreshInFlight||$("character-profile-save").dataset.saving==="true"||$("character-profile-restore").dataset.saving==="true"||$("character-profile-reset").dataset.saving==="true"){announceStatus("character-profile-status","Another character-profile operation is already in progress. Wait for it to finish before restoring defaults.");return}const requestedEditorSnapshot=JSON.stringify(characterProfileValue());characterProfileConfirming=true;updateCharacterProfileEditState();let confirmed=false,confirmationError=null;try{confirmed=await window.LocalCastUI.confirmAction("Restore the default companion character profile? The current profile will be saved as a previous version. Any unsaved editor changes will also be discarded.")}catch(error){confirmationError=error}finally{characterProfileConfirming=false;updateCharacterProfileEditState()}if(confirmationError){announceStatus("character-profile-status","Default-profile confirmation failed: "+confirmationError.message+" No restore request was submitted and your current edits were preserved; retry when ready.");return}if(!confirmed)return;if(JSON.stringify(characterProfileValue())!==requestedEditorSnapshot){announceStatus("character-profile-status","The character editor changed while confirmation was open. Default restoration was cancelled; your newer edits were preserved.");return}const button=$("character-profile-reset");button.dataset.saving="true";button.disabled=true;const profile={name:"Companion",short_description:"",description:"",backstory:"",voice_style:"",vocabulary:"",catchphrases:[],avoid_phrases:[],likes:[],dislikes:[],interests:[],boundaries:[],examples:[]};let submitted=false;try{const savePromise=api("/api/v1/character/profile",{method:"POST",body:JSON.stringify({profile,expected_profile:JSON.parse(savedCharacterProfile)} )});submitted=true;await savePromise;const refreshed=await refreshCharacterProfile({discard:true});announceStatus("character-profile-status",refreshed?"Default character profile restored; previous version retained.":"Default profile save was confirmed, but the active profile could not be refreshed. Refresh it before further edits.")}catch(error){submitted=submitted||error.requestSubmitted===true;if(!submitted){announceStatus("character-profile-status","Could not restore defaults; no restore request was submitted: "+error.message)}else{const refreshed=await refreshCharacterProfile({discard:true});announceStatus("character-profile-status","Default-profile restore outcome is uncertain: "+error.message+(refreshed?" The active profile and version history were refreshed; inspect the active profile before retrying.":" The active profile could not be refreshed; do not assume the restore did or did not complete."))}}finally{button.dataset.saving="false";button.disabled=false;updateCharacterProfileEditState()}};
+$("character-profile-restore").onclick=async()=>{const id=$("character-profile-versions").value;if(!id){announceStatus("character-profile-status","Select a previous version first.");return}if(characterProfileConfirming||characterProfileRefreshInFlight||$("character-profile-save").dataset.saving==="true"||$("character-profile-reset").dataset.saving==="true"||$("character-profile-restore").dataset.saving==="true"){announceStatus("character-profile-status","Another character-profile operation is already in progress. Wait for it to finish before restoring a version.");return}if(!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"){announceStatus("character-profile-status","The saved active-profile baseline is unavailable. Reload the active profile before restoring a previous version.");return}const requestedEditorSnapshot=JSON.stringify(characterProfileValue());if(characterProfileIsDirty()){characterProfileConfirming=true;updateCharacterProfileEditState();let confirmed=false,confirmationError=null;try{confirmed=await window.LocalCastUI.confirmAction("Restoring a previous version replaces the active character profile and discards your unsaved editor changes. Continue?")}catch(error){confirmationError=error}finally{characterProfileConfirming=false;updateCharacterProfileEditState()}if(confirmationError){announceStatus("character-profile-status","Version-restore confirmation failed: "+confirmationError.message+" No restore request was submitted and your current edits were preserved; retry when ready.");return}if(!confirmed)return;if(JSON.stringify(characterProfileValue())!==requestedEditorSnapshot){announceStatus("character-profile-status","The character editor changed while confirmation was open. Version restoration was cancelled; your newer edits were preserved.");return}}const confirmation=window.prompt("Type RESTORE CHARACTER VERSION "+id+" to restore this version.");if(confirmation!=="RESTORE CHARACTER VERSION "+id)return;if(JSON.stringify(characterProfileValue())!==requestedEditorSnapshot){announceStatus("character-profile-status","The character editor changed before version restoration. The restore was cancelled; your edits were preserved.");return}const button=$("character-profile-restore");button.dataset.saving="true";updateCharacterProfileEditState();let submitted=false;try{const restorePromise=api("/api/v1/character/profile/restore",{method:"POST",body:JSON.stringify({version_id:id,confirmation,expected_profile:JSON.parse(savedCharacterProfile)})});submitted=true;await restorePromise;const refreshed=await refreshCharacterProfile({discard:true});announceStatus("character-profile-status",refreshed?"Previous character profile restored. The replaced active profile was retained in version history.":"Version restore was confirmed, but the active profile could not be refreshed. Refresh it before further edits.")}catch(error){submitted=submitted||error.requestSubmitted===true;if(!submitted){announceStatus("character-profile-status","Previous version was not restored; no restore request was submitted: "+error.message)}else{const refreshed=await refreshCharacterProfile({discard:true});announceStatus("character-profile-status","Restore outcome could not be confirmed: "+error.message+(refreshed?" The active profile and version list have been refreshed from the server; inspect them before retrying.":" The active profile could not be refreshed; do not assume the restore did or did not complete."))}}finally{button.dataset.saving="false";updateCharacterProfileEditState()}};
+const promptLabFieldIds=["prompt-draft-name","prompt-lab-message","prompt-a","prompt-b"];
+let savedPromptLabState=null;
+function currentPromptLabState(){return JSON.stringify(promptLabFieldIds.map(id=>$(id)?.value??""))}
+let promptDraftMutationInFlight=false;
+const promptDraftRevisions=new Map();
+function updatePromptLabEditState(){
+ const dirty=savedPromptLabState!==null&&currentPromptLabState()!==savedPromptLabState;
+ const status=$("prompt-edit-state"),draftId=$("prompt-draft-select").value,hasDraft=Boolean(draftId&&promptDraftRevisions.has(draftId)),hasVersion=Boolean($("prompt-version-select").value);
+ if(status)status.textContent=dirty?"Unsaved laboratory edits — loading a draft will ask before replacing them.":"Laboratory edits saved or loaded.";
+ $("prompt-update").disabled=!dirty||!hasDraft||promptDraftMutationInFlight;
+ $("prompt-save").disabled=(!dirty&&!$("prompt-draft-name").value.trim())||promptDraftMutationInFlight;
+ $("prompt-load").disabled=!hasDraft||promptDraftMutationInFlight;
+ $("prompt-delete").disabled=!hasDraft||promptDraftMutationInFlight;
+ $("prompt-restore-version").disabled=!hasDraft||!hasVersion||promptDraftMutationInFlight;
+ return dirty;
+}
+function acceptPromptLabState(snapshot=currentPromptLabState()){savedPromptLabState=snapshot;updatePromptLabEditState()}
+promptLabFieldIds.forEach(id=>$(id)?.addEventListener("input",updatePromptLabEditState));
+let promptDraftLoadGeneration=0;
+$("prompt-draft-select").addEventListener("change",()=>{promptDraftLoadGeneration++;updatePromptLabEditState()});
+$("prompt-version-select").addEventListener("change",updatePromptLabEditState);
+acceptPromptLabState();
+const promptDraftMutationControlIds=["prompt-save","prompt-load","prompt-update","prompt-restore-version","prompt-delete","prompt-draft-select","prompt-version-select"];
+async function runPromptDraftMutation(operation){
+ if(promptDraftMutationInFlight){announceStatus("prompt-status","A prompt-draft operation is already in progress. Wait for it to finish.");return false}
+ promptDraftMutationInFlight=true;
+ promptDraftMutationControlIds.forEach(id=>{const control=$(id);if(!control)return;if(!control.hasAttribute("data-prompt-mutation-disabled"))control.setAttribute("data-prompt-mutation-disabled",control.disabled?"true":"false");control.disabled=true});
+ $("prompt-laboratory")?.setAttribute("aria-busy","true");
+ try{await operation();return true}
+ finally{
+  promptDraftMutationInFlight=false;
+  promptDraftMutationControlIds.forEach(id=>{const control=$(id);if(!control||!control.hasAttribute("data-prompt-mutation-disabled"))return;control.disabled=control.getAttribute("data-prompt-mutation-disabled")==="true";control.removeAttribute("data-prompt-mutation-disabled")});
+  $("prompt-laboratory")?.removeAttribute("aria-busy");
+  updatePromptLabEditState();
+ }
+}
+async function refreshPromptDrafts({afterMutation=false}={}){
+ if(promptDraftRefreshInFlight||promptDraftMutationInFlight&&!afterMutation)return false;
+ promptDraftRefreshInFlight=true;
+ try{
+  const result=await api("/api/v1/prompt-drafts");if(!result||!Array.isArray(result.drafts)||result.drafts.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"||!Number.isInteger(item.version)||item.version<1))throw new Error("The prompt-draft response has an invalid shape.");
+  promptDraftRevisions.clear();result.drafts.forEach(item=>promptDraftRevisions.set(item.id,item.version));
+  const select=$("prompt-draft-select"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.drafts.length?"Choose a draft":"No saved prompt drafts yet — save Candidate A or create a draft";fragment.appendChild(empty);
   result.drafts.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+" · v"+(item.version||1);fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.drafts.some(item=>item.id===previous))select.value=previous;
-  announceStatus("prompt-status",result.drafts.length+" saved prompt draft(s).");
- }catch(error){announceStatus("prompt-status","Could not refresh prompt drafts: "+error.message+" The previous draft list and selection remain displayed.")}
+  const emptyState=$("prompt-drafts-empty-state");
+  if(emptyState){emptyState.hidden=result.drafts.length>0;emptyState.replaceChildren();if(!result.drafts.length){const message=document.createElement("p");message.className="muted";message.textContent="No saved prompt drafts yet. Enter a draft name, edit Candidate A, optionally preview it locally, then choose Save A as draft. Saving creates a reusable draft only; it does not change the active personality or send anything to chat.";const focus=document.createElement("button");focus.type="button";focus.className="secondary";focus.textContent="Name your first draft";focus.setAttribute("aria-describedby","prompt-drafts-empty-state");focus.addEventListener("click",()=> $("prompt-draft-name")?.focus());emptyState.append(message,focus)}}
+  updatePromptLabEditState();
+  announceStatus("prompt-status",result.drafts.length?result.drafts.length+" saved prompt draft(s).":"No saved prompt drafts yet. Name a draft and save Candidate A to create the first reusable draft.");
+  return true;
+ }catch(error){announceStatus("prompt-status","Could not refresh prompt drafts: "+error.message+" The previous draft list and selection remain displayed.");return false}
+ finally{promptDraftRefreshInFlight=false}
 }
 function promptLabOverrides(instructions){
  return {
   custom_instructions:instructions,
+  consent_prompts_enabled:$("consent-prompts-enabled").checked,
   personality_state:$("state").value,
   personality_preset:$("preset").value,
   personality_intensity:Number($("intensity").value),
@@ -926,191 +3792,771 @@ function promptLabOverrides(instructions){
   top_k:Number($("top-k").value),
   repeat_penalty:Number($("repeat-penalty").value),
   num_predict:Number($("num-predict").value),
-  context_messages:Number($("context-messages").value),
-  inference_timeout:Number($("inference-timeout").value),
-  model:$("model-id").value.trim()
+  context_messages:Number($("context-messages").value)
  };
 }
-async function runPromptPreview(candidate){
- const instructions=$("prompt-"+candidate.toLowerCase()).value;
- const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("prompt-lab-message").value,overrides:promptLabOverrides(instructions)})});
- $("prompt-output-"+candidate.toLowerCase()).textContent=result.preview+"\n\nModel: "+result.model+"\nEffective settings: "+JSON.stringify(result.effective_settings);
- $("prompt-effective-"+candidate.toLowerCase()).textContent=result.effective_prompt;
- return result;
+const promptPreviewGenerations={a:0,b:0};
+function currentPromptPreviewWorkspaceState(){
+ return JSON.stringify({message:$("prompt-lab-message").value,promptA:$("prompt-a").value,promptB:$("prompt-b").value,overrides:promptLabOverrides("")});
 }
-$("prompt-preview-a").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate A locally…");await runPromptPreview("A");announceStatus("prompt-status","Candidate A preview ready; nothing was sent to chat.")}catch(error){announceStatus("prompt-status","Candidate A failed: "+error.message)}};
-$("prompt-preview-b").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate B locally…");await runPromptPreview("B");announceStatus("prompt-status","Candidate B preview ready; nothing was sent to chat.")}catch(error){announceStatus("prompt-status","Candidate B failed: "+error.message)}};
+async function runPromptPreview(candidate){
+ const key=candidate.toLowerCase(),generation=++promptPreviewGenerations[key],workspaceSnapshot=currentPromptPreviewWorkspaceState();
+ const instructions=$("prompt-"+key).value,message=$("prompt-lab-message").value,overrides=promptLabOverrides(instructions);
+ let result;
+ try{
+  result=await api("/api/v1/personality/preview",{feedback:false,method:"POST",body:JSON.stringify({message,overrides})});
+ }catch(error){
+  if(generation!==promptPreviewGenerations[key]||currentPromptPreviewWorkspaceState()!==workspaceSnapshot)return {stale:true};
+  throw error;
+ }
+ if(generation!==promptPreviewGenerations[key]||currentPromptPreviewWorkspaceState()!==workspaceSnapshot)return {stale:true};
+ $("prompt-output-"+key).textContent=result.preview+"\n\nModel: "+result.model+"\nEffective settings: "+JSON.stringify(result.effective_settings);
+ $("prompt-effective-"+key).textContent=result.effective_prompt;
+ return {...result,stale:false,workspaceSnapshot};
+}
+$("prompt-preview-a").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate A locally…");const result=await runPromptPreview("A");announceStatus("prompt-status",result.stale?"Candidate A preview was not applied because the laboratory changed or a newer preview replaced it. Run it again for the current inputs.":"Candidate A preview ready; nothing was sent to chat.")}catch(error){announceStatus("prompt-status","Candidate A failed: "+error.message)}};
+$("prompt-preview-b").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate B locally…");const result=await runPromptPreview("B");announceStatus("prompt-status",result.stale?"Candidate B preview was not applied because the laboratory changed or a newer preview replaced it. Run it again for the current inputs.":"Candidate B preview ready; nothing was sent to chat.")}catch(error){announceStatus("prompt-status","Candidate B failed: "+error.message)}};
 $("prompt-compare").onclick=async()=>{
- try{announceStatus("prompt-status","Comparing both candidates locally…");const first=await runPromptPreview("A");const second=await runPromptPreview("B");announceStatus("prompt-status","Both previews generated sequentially with model "+first.model+"; neither was sent to chat.")}
- catch(error){announceStatus("prompt-status","Prompt comparison failed: "+error.message)}
+ try{
+  announceStatus("prompt-status","Comparing both candidates locally…");
+  const first=await runPromptPreview("A");
+  if(first.stale){announceStatus("prompt-status","Comparison stopped because the laboratory changed or a newer candidate A preview replaced it. Run Compare again.");return}
+  const second=await runPromptPreview("B");
+  if(second.stale||second.workspaceSnapshot!==first.workspaceSnapshot){announceStatus("prompt-status","Comparison stopped because the laboratory changed or a newer preview replaced one candidate. Run Compare again so both results use the same inputs.");return}
+  announceStatus("prompt-status","Both previews generated sequentially with model "+first.model+"; neither was sent to chat.");
+ }catch(error){announceStatus("prompt-status","Prompt comparison failed: "+error.message)}
 };
 $("prompt-save").onclick=async()=>{
- try{const overrides=promptLabOverrides($("prompt-a").value);const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:$("prompt-draft-name").value,overrides})});$("prompt-draft-select").value=result.draft.id;announceStatus("prompt-status","Prompt draft saved.");await refreshPromptDrafts()}
- catch(error){announceStatus("prompt-status","Could not save prompt draft: "+error.message)}
+ await runPromptDraftMutation(async()=>{
+ const submittedLabState=currentPromptLabState(),submittedName=$("prompt-draft-name").value,overrides=promptLabOverrides($("prompt-a").value);
+ let requestSubmitted=false;
+ try{
+  const createPromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:submittedName,overrides})});
+  requestSubmitted=true;
+  const result=await createPromise;
+  if(!result?.draft||typeof result.draft.id!=="string"||!/^[a-f0-9]{12}$/.test(result.draft.id)||result.draft.version!==1)throw new Error("The server did not confirm the canonical new draft ID and initial version.");
+  $("prompt-draft-select").value=result.draft.id;acceptPromptLabState(submittedLabState);
+  const refreshed=await refreshPromptDrafts({afterMutation:true});
+  announceStatus("prompt-status",(currentPromptLabState()===submittedLabState?"Prompt draft saved.":"Prompt draft saved from the submitted snapshot. Edits made while saving remain unsaved.")+(refreshed?"":" The saved-draft list could not be refreshed; refresh it before continuing."));
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(requestSubmitted){const refreshed=await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","Prompt draft creation outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect it before retrying.":"The saved-draft list could not be refreshed; do not assume creation failed or retry until the list can be inspected."));}
+  else announceStatus("prompt-status","Prompt draft creation was not submitted: "+error.message+" No creation request was sent.");
+ }
+ });
 };
-$("prompt-load").onclick=async()=>{
+$("prompt-load").onclick=async({discard=false}={})=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
- try{const result=await api("/api/v1/prompt-drafts/"+encodeURIComponent(id));const d=result.draft;$("prompt-draft-name").value=d.name;$("prompt-a").value=d.overrides.custom_instructions||"";const versions=$("prompt-version-select");versions.replaceChildren();(d.history||[]).slice().reverse().forEach(item=>{const option=document.createElement("option");option.value=String(item.version);option.textContent="Version "+item.version+" · "+new Date(item.updated_at).toLocaleString();versions.appendChild(option)});if(!(d.history||[]).length){const option=document.createElement("option");option.value="";option.textContent="No previous versions";versions.appendChild(option)}for(const [key,value] of Object.entries(d.overrides)){const target={personality_state:"state",personality_preset:"preset",personality_intensity:"intensity",humour_level:"humour",trait_curiosity:"trait_curiosity",trait_humour:"trait_humour",trait_enthusiasm:"trait_enthusiasm",trait_sarcasm:"trait_sarcasm",trait_friendliness:"trait_friendliness",trait_eccentricity:"trait_eccentricity",response_length:"response-length",temperature:"temperature",top_p:"top-p",top_k:"top-k",repeat_penalty:"repeat-penalty",num_predict:"num-predict",context_messages:"context-messages",inference_timeout:"inference-timeout",model:"model-id"}[key];if(target&&$(target))$(target).value=value}
+ const editorStateBeforeConfirmation=currentPromptLabState(),selectionBeforeConfirmation=$("prompt-draft-select").value,loadGenerationBeforeConfirmation=promptDraftLoadGeneration;
+ if(updatePromptLabEditState()&&!discard){
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Load this saved draft and replace the current unsaved laboratory edits?");}
+  catch(error){announceStatus("prompt-status","Prompt draft load cancelled because discard confirmation could not be completed: "+error.message+" No load request was submitted and your current laboratory edits were preserved. Retry when confirmation is available.");return}
+  if(!confirmed)return;
+  if(currentPromptLabState()!==editorStateBeforeConfirmation||$("prompt-draft-select").value!==selectionBeforeConfirmation||promptDraftLoadGeneration!==loadGenerationBeforeConfirmation){announceStatus("prompt-status","The laboratory editor or selected draft changed while confirmation was open. Your current edits were preserved; review them and load again if you still want to replace them.");return}
+ }
+ const loadGeneration=++promptDraftLoadGeneration,requestedEditorState=currentPromptLabState();
+ try{const result=await api("/api/v1/prompt-drafts/"+encodeURIComponent(id));const d=result.draft;promptDraftRevisions.set(id,d.version);if(loadGeneration!==promptDraftLoadGeneration||$("prompt-draft-select").value!==id||currentPromptLabState()!==requestedEditorState){announceStatus("prompt-status","The saved draft was fetched, but the selected draft or laboratory contents changed while it was loading. Your current editor and selection were preserved; load again if you still want to replace them.");return}$("prompt-draft-name").value=d.name;$("prompt-a").value=d.overrides.custom_instructions||"";const versions=$("prompt-version-select");versions.replaceChildren();(d.history||[]).slice().reverse().forEach(item=>{const option=document.createElement("option");option.value=String(item.version);option.textContent="Version "+item.version+" · "+new Date(item.updated_at).toLocaleString();versions.appendChild(option)});if(!(d.history||[]).length){const option=document.createElement("option");option.value="";option.textContent="No previous versions";versions.appendChild(option)}for(const [key,value] of Object.entries(d.overrides)){const target={personality_state:"state",personality_preset:"preset",personality_intensity:"intensity",humour_level:"humour",trait_curiosity:"trait_curiosity",trait_humour:"trait_humour",trait_enthusiasm:"trait_enthusiasm",trait_sarcasm:"trait_sarcasm",trait_friendliness:"trait_friendliness",trait_eccentricity:"trait_eccentricity",response_length:"response-length",temperature:"temperature",top_p:"top-p",top_k:"top-k",repeat_penalty:"repeat-penalty",num_predict:"num-predict",context_messages:"context-messages"}[key];if(target&&$(target))$(target).value=value}
+ acceptPromptLabState();
  announceStatus("prompt-status","Draft loaded into the laboratory controls; it has not been applied to live settings.")}
  catch(error){announceStatus("prompt-status","Could not load prompt draft: "+error.message)}
 };
-$("prompt-use-a").onclick=()=>{$("custom-instructions").value=$("prompt-a").value;announceStatus("prompt-status","Candidate A copied into Personality settings. Save personality to persist it.")};
 $("prompt-update").onclick=async()=>{
+ await runPromptDraftMutation(async()=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
+ let requestSubmitted=false;
  try{
-  const overrides=promptLabOverrides($("prompt-a").value);
-  const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"update",draft_id:id,name:$("prompt-draft-name").value,overrides})});
-  announceStatus("prompt-status","Draft updated to version "+result.draft.version+"; previous version retained.");
-  await refreshPromptDrafts();await $("prompt-load").onclick();
- }catch(error){announceStatus("prompt-status","Could not update prompt draft: "+error.message)}
+  const submittedLabState=currentPromptLabState(),submittedName=$("prompt-draft-name").value,overrides=promptLabOverrides($("prompt-a").value),expectedVersion=promptDraftRevisions.get(id);
+  const updatePromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"update",draft_id:id,name:submittedName,overrides,expected_version:expectedVersion})});
+  requestSubmitted=true;
+  const result=await updatePromise;
+  if(!result?.draft||result.draft.id!==id||!Number.isSafeInteger(expectedVersion)||!Number.isSafeInteger(result.draft.version)||result.draft.version!==expectedVersion+1)throw new Error("The server did not confirm the exact updated draft ID and next version.");
+  acceptPromptLabState(submittedLabState);
+  const refreshed=await refreshPromptDrafts({afterMutation:true});
+  announceStatus("prompt-status",(currentPromptLabState()===submittedLabState?"Draft updated to version "+result.draft.version+"; previous version retained.":"Draft updated to version "+result.draft.version+" from the submitted snapshot. Edits made while saving remain unsaved.")+(refreshed?"":" The saved-draft list could not be refreshed; refresh it before another update."));
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","This prompt draft changed in another editor. Your current laboratory edits were preserved; reload the saved draft and review before updating again.")}
+  else if(requestSubmitted){const refreshed=await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","Prompt draft update outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect its current version before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
+  else announceStatus("prompt-status","Prompt draft update was not submitted: "+error.message+" No update request was sent.");
+ }
+ });
 };
 $("prompt-restore-version").onclick=async()=>{
+ await runPromptDraftMutation(async()=>{
  const id=$("prompt-draft-select").value;const version=Number($("prompt-version-select").value);
  if(!id||!version){announceStatus("prompt-status","Select a draft and one of its previous versions first.");return}
+ if(updatePromptLabEditState()){
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Restore this saved version? The current unsaved laboratory edits will be replaced when the restored draft is loaded.");}
+  catch(error){announceStatus("prompt-status","Prompt-version restore cancelled because discard confirmation could not be completed: "+error.message+" No restore request was submitted and your current laboratory edits were preserved. Retry when confirmation is available.");return}
+  if(!confirmed)return;
+ }
  const confirmation=window.prompt("Type RESTORE PROMPT "+id+" VERSION "+version+" to restore this version as a new current version.");
  if(confirmation!=="RESTORE PROMPT "+id+" VERSION "+version)return;
+ let requestSubmitted=false;
  try{
-  const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"restore",draft_id:id,version,confirmation})});
-  announceStatus("prompt-status","Restored draft content as version "+result.draft.version+".");
-  await refreshPromptDrafts();await $("prompt-load").onclick();
- }catch(error){announceStatus("prompt-status","Could not restore prompt version: "+error.message)}
+  const restorePromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"restore",draft_id:id,version,confirmation,expected_version:promptDraftRevisions.get(id)})});
+  requestSubmitted=true;
+  const result=await restorePromise;
+  if(!result?.draft||result.draft.id!==id||!Number.isSafeInteger(promptDraftRevisions.get(id))||!Number.isSafeInteger(result.draft.version)||result.draft.version!==promptDraftRevisions.get(id)+1||result.restored!==true)throw new Error("The server did not confirm restoration of the exact draft as its next version.");
+  const refreshed=await refreshPromptDrafts({afterMutation:true});
+  if(!refreshed){announceStatus("prompt-status","The server confirmed restoration as version "+result.draft.version+", but the draft list could not be refreshed. Refresh the list and load the draft manually.");return}
+  await $("prompt-load").onclick({discard:true});
+  announceStatus("prompt-status","Restored draft content as version "+result.draft.version+" and loaded it into the laboratory. It has not been applied to live settings.");
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","This prompt draft changed in another editor. The restore was rejected; reload the current draft and review before restoring again.")}
+  else if(requestSubmitted){const refreshed=await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","Prompt version restore outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect its current version before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
+  else announceStatus("prompt-status","Prompt version restore was not submitted: "+error.message+" No restore request was sent.");
+ }
+ });
 };
 $("prompt-delete").onclick=async()=>{
+ await runPromptDraftMutation(async()=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
  const confirmation=window.prompt("Type DELETE PROMPT "+id+" to delete this draft.");
  if(confirmation!=="DELETE PROMPT "+id)return;
- try{await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"delete",draft_id:id,confirmation})});$("prompt-draft-select").value="";await refreshPromptDrafts();announceStatus("prompt-status","Prompt draft deleted.")}
- catch(error){announceStatus("prompt-status","Could not delete prompt draft: "+error.message)}
+ let requestSubmitted=false;
+ try{
+  const deletePromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"delete",draft_id:id,confirmation,expected_version:promptDraftRevisions.get(id)})});
+  requestSubmitted=true;
+  const result=await deletePromise;
+  if(result?.deleted!==true)throw new Error("The server did not confirm prompt-draft deletion.");
+  $("prompt-draft-select").value="";
+  const refreshed=await refreshPromptDrafts({afterMutation:true});
+  announceStatus("prompt-status","Prompt draft deletion confirmed. "+(refreshed?"The refreshed list no longer includes the deleted draft.":"The draft list could not be refreshed; refresh it before continuing."));
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","This prompt draft changed in another editor. Deletion was rejected; reload and review the current draft before trying again.")}
+  else if(requestSubmitted){const refreshed=await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","Prompt draft deletion outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect whether the draft remains before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
+  else announceStatus("prompt-status","Prompt draft deletion was not submitted: "+error.message+" No deletion request was sent.");
+ }
+ });
 };
-async function refreshSetup(){
- const panel=$("setup-wizard"),refreshButton=$("setup-refresh"),root=$("setup-steps"),hadPrevious=Boolean(root&&root.childElementCount);
- panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
+let setupRefreshBusy=false,setupMutationBusy=false,setupPreviewBusy=false;
+function renderSetupPreviewState(){const busy=setupPreviewBusy||setupRefreshBusy||setupMutationBusy;["setup-inference-test","setup-event-preview"].forEach(id=>{const button=$(id);if(button)button.disabled=busy})}
+function renderSetupOperationState(){
+ const busy=setupRefreshBusy||setupMutationBusy||setupPreviewBusy;
+ const panel=$("setup-wizard");
+ panel?.setAttribute("aria-busy",String(busy));
+ $("setup-refresh").disabled=busy;
+ renderSetupPreviewState();
+ $("setup-complete").disabled=busy||!setupOverview||!setupOverview.required_ready||setupOverview.completed;
+ $("setup-reopen").disabled=busy||!setupOverview||!setupOverview.completed;
+ const emptyRetry=$("setup-empty-retry");if(emptyRetry)emptyRetry.disabled=busy;
+}
+async function refreshSetup({afterMutation=false}={}){
+ if(setupPreviewBusy||setupMutationBusy&&!afterMutation)return false;
+ if(setupRefreshBusy)return false;
+ setupRefreshBusy=true;renderSetupOperationState();
+ const panel=$("setup-wizard"),root=$("setup-steps"),hadPrevious=Boolean(root&&root.childElementCount);
  announceStatus("setup-status","Checking setup…");
  try{
   const result=await api("/api/v1/setup"),nextSetup=result&&result.setup;
-  if(!nextSetup||!Array.isArray(nextSetup.steps)||nextSetup.steps.some(step=>!step||typeof step.title!=="string"||typeof step.state!=="string"||typeof step.detail!=="string"||typeof step.tab!=="string")||!Array.isArray(nextSetup.warnings)||nextSetup.warnings.some(item=>typeof item!=="string")||typeof nextSetup.note!=="string"||typeof nextSetup.required_ready!=="boolean"||typeof nextSetup.completed!=="boolean")throw new Error("The setup preflight response has an invalid shape.");
+  if(!nextSetup||typeof nextSetup.existing_installation!=="boolean"||typeof nextSetup.completed!=="boolean"||typeof nextSetup.completed_at!=="string"||(nextSetup.completed?(!/(?:Z|\+00:00)$/.test(nextSetup.completed_at)||parseStrictDashboardTimestamp(nextSetup.completed_at)===null):nextSetup.completed_at!=="")||typeof nextSetup.non_destructive!=="boolean"||nextSetup.non_destructive!==true||!Array.isArray(nextSetup.steps)||nextSetup.steps.length!==10||nextSetup.steps.some(step=>!step||!["hardware","inference","character","twitch","streamerbot","obs","events","memory","event_preview","offline"].includes(step.id)||typeof step.title!=="string"||!step.title.trim()||!["ready","attention","optional"].includes(step.state)||typeof step.detail!=="string"||typeof step.tab!=="string"||typeof step.required!=="boolean"||step.required!==["inference","character","twitch","streamerbot"].includes(step.id))||new Set(nextSetup.steps.map(step=>step.id)).size!==10||!Array.isArray(nextSetup.warnings)||nextSetup.warnings.some(item=>typeof item!=="string")||typeof nextSetup.note!=="string"||!nextSetup.note.trim()||typeof nextSetup.required_ready!=="boolean"||nextSetup.required_ready!==nextSetup.steps.filter(step=>step.required).every(step=>step.state==="ready")||typeof nextSetup.go_live_ready!=="boolean"||nextSetup.go_live_ready!==(nextSetup.required_ready&&Array.isArray(nextSetup.live_blockers)&&nextSetup.live_blockers.length===0)||!Array.isArray(nextSetup.live_blockers)||nextSetup.live_blockers.some(item=>typeof item!=="string")||nextSetup.warnings.length!==nextSetup.steps.filter(step=>step.required&&step.state!=="ready").length||nextSetup.warnings.some((item,index)=>item!==nextSetup.steps.filter(step=>step.required&&step.state!=="ready")[index].detail)||nextSetup.live_blockers.some((item,index)=>index<nextSetup.warnings.length&&item!==nextSetup.warnings[index]))throw new Error("The setup preflight response has an invalid shape.");
   const fragment=document.createDocumentFragment();
+  const setupOwners={hardware:"system-hardware-and-inference-settings",inference:"model-library-workspace",character:"character-identity",twitch:"system-connection-settings",streamerbot:"system-connection-settings",events:"streamerbot-event-settings",memory:"system-central-permissions-and-outbound-controls",obs:"system-connection-settings",event_preview:"setup-wizard",offline:"system-offline-test-mode"};
+  const setupSecondaryOwners={character:[["Open personality defaults","personality-controls"]],events:[["Review event permissions","system-central-permissions-and-outbound-controls"]],memory:[["Open viewer profiles","viewer-profile-editor"]]};
+  if(!nextSetup.steps.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";message.textContent="The setup preflight returned no checklist steps. This is not confirmation that setup is complete; refresh the preflight to retrieve the required and optional checks.";const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.id="setup-empty-retry";retry.textContent="Refresh setup checklist";retry.setAttribute("aria-describedby","setup-status");retry.disabled=setupRefreshBusy||setupMutationBusy;retry.addEventListener("click",()=> $("setup-refresh")?.click());empty.append(message,retry);fragment.appendChild(empty)}
   nextSetup.steps.forEach(step=>{
-   const card=document.createElement("article");card.className="card";
-   const title=document.createElement("strong");title.textContent=step.title+" · "+step.state.toUpperCase();card.appendChild(title);
+   const card=document.createElement("article");card.className="card setup-step-card";
+   const state=String(step.state).toLowerCase(),stateLabels={ready:"Ready",attention:"Needs attention",optional:"Optional"};
+   const title=document.createElement("strong");title.textContent=step.title+" · "+(stateLabels[state]||"Status: "+state);card.appendChild(title);
    const detail=document.createElement("p");detail.className="muted";detail.textContent=step.detail;card.appendChild(detail);
-   const open=document.createElement("button");open.className="secondary";open.textContent="Open section";open.onclick=()=>activateTab(step.tab);card.appendChild(open);
+   const targetId=setupOwners[step.id],target=targetId?document.getElementById(targetId):null;
+   detail.id="setup-step-"+step.id+"-detail";const open=document.createElement("button");open.className="secondary";open.textContent=target?"Open relevant settings":"Open workspace";open.setAttribute("aria-label",(target?"Open relevant settings for setup step ":"Open workspace for setup step ")+step.title);open.setAttribute("aria-describedby",detail.id);open.title="Open the settings related to "+step.title;
+   open.onclick=()=>target&&target.hasAttribute("data-workspace-panel")?activateWorkspacePanel(targetId):activateTab(step.tab);card.appendChild(open);
+   (setupSecondaryOwners[step.id]||[]).forEach(([label,secondaryId])=>{const secondary=document.getElementById(secondaryId);if(!secondary)return;const link=document.createElement("button");link.className="secondary";link.textContent=label;link.title=label+" for setup step "+step.title;link.setAttribute("aria-label",label+" for setup step "+step.title);link.onclick=()=>activateWorkspacePanel(secondaryId);card.appendChild(link)});
    fragment.appendChild(card);
   });
   setupOverview=nextSetup;
-  $("setup-warnings").textContent=(setupOverview.existing_installation?"Existing installation detected. Current settings and data will not be overwritten.\n":"New installation detected.\n")+
-   (setupOverview.completed?"Setup was marked complete "+(setupOverview.completed_at||"")+".\n":"Setup is not marked complete.\n")+
-   (setupOverview.warnings.length?setupOverview.warnings.map(item=>"- "+item).join("\n"):"All required setup steps are ready.")+
-   "\n\n"+setupOverview.note;
-  $("setup-complete").disabled=!setupOverview.required_ready||setupOverview.completed;
-  $("setup-reopen").disabled=!setupOverview.completed;
-  $("setup-complete-help").textContent=setupOverview.completed?"Setup is already marked complete. Reopen the wizard if you need to change its status.":setupOverview.required_ready?"All required steps are ready; optional steps may be skipped.":"Unavailable until every required setup step is ready. Review the checklist and warnings below.";
-  $("setup-reopen-help").textContent=setupOverview.completed?"Available because setup is marked complete.":"Unavailable until setup has been marked complete.";
+  $("setup-warnings").textContent=(setupOverview.existing_installation?"Existing installation detected. Current settings and data will not be overwritten.\n":"New installation detected.\n")+(setupOverview.completed?"Setup was marked complete "+(setupOverview.completed_at||"")+".\n":"Setup is not marked complete.\n")+(setupOverview.warnings.length?setupOverview.warnings.map(item=>"- "+item).join("\n"):"All required setup steps are ready.")+"\n\n"+(setupOverview.go_live_ready?"LIVE READINESS: Ready — required services are available and live safety gates are clear.":"LIVE READINESS: Not ready.\n"+setupOverview.live_blockers.map(item=>"- "+item).join("\n"))+"\n\n"+setupOverview.note;
   root.replaceChildren(fragment);
-  announceStatus("setup-status",setupOverview.completed?"Setup complete":setupOverview.required_ready?"Required steps ready · optional steps may be skipped":"Some required steps need attention");
- }catch(error){announceStatus("setup-status","Setup preflight failed: "+error.message+(hadPrevious?" The previous setup checklist remains displayed.":""))}finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
+  announceStatus("setup-status",setupOverview.completed?"Setup complete"+(setupOverview.go_live_ready?" · live readiness clear":" · live readiness needs attention"):setupOverview.required_ready?(setupOverview.go_live_ready?"Required steps ready · live readiness clear":"Required steps ready · live safety gates still need attention"):"Some required steps need attention");
+  return true;
+ }catch(error){announceStatus("setup-status","Setup preflight failed: "+error.message+(hadPrevious?" The previous setup checklist remains displayed.":""));return false}
+ finally{setupRefreshBusy=false;renderSetupOperationState()}
 }
-$("setup-refresh").onclick=refreshSetup;
+$("setup-refresh").onclick=()=>refreshSetup();
 $("setup-inference-test").onclick=async()=>{
+ if(setupPreviewBusy||setupRefreshBusy||setupMutationBusy)return;setupPreviewBusy=true;renderSetupPreviewState();renderSetupOperationState();
  $("setup-inference-result").textContent="Generating a local-only preview; nothing will be sent to chat…";announceStatus("setup-inference-status","Generating a local-only inference preview…");
- try{const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:"For the setup check, introduce yourself in one short, friendly sentence."})});$("setup-inference-result").textContent=result.preview+"\n\nModel: "+result.model;announceStatus("setup-inference-status","Local inference preview completed. Nothing was sent to chat.")}
+ try{const result=await api("/api/v1/personality/preview",{feedback:false,method:"POST",body:JSON.stringify({message:"For the setup check, introduce yourself in one short, friendly sentence."})});$("setup-inference-result").textContent=result.preview+"\n\nModel: "+result.model;announceStatus("setup-inference-status","Local inference preview completed. Nothing was sent to chat.")}
  catch(error){$("setup-inference-result").textContent="Local inference preview failed: "+error.message;announceStatus("setup-inference-status","Local inference preview failed: "+error.message)}
+ finally{setupPreviewBusy=false;renderSetupPreviewState();renderSetupOperationState()}
 };
-$("setup-offline-test").onclick=()=>activateTab("system");
+$("setup-offline-test").onclick=()=>activateTab("safety");
 $("setup-event-preview").onclick=async()=>{
+ if(setupPreviewBusy||setupRefreshBusy||setupMutationBusy)return;setupPreviewBusy=true;renderSetupPreviewState();renderSetupOperationState();
  $("setup-event-preview-result").textContent="Generating a synthetic OBS scene-change reaction locally; no event will be sent to Streamer.bot…";announceStatus("setup-event-preview-status","Generating an offline event-reaction preview…");
  try{
-  const result=await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"offline_event_preview"})});
-  $("setup-event-preview-result").textContent=result.preview+"\\n\\nEvent: "+result.event_type+" · Scene: "+result.scene_name+"\\nNo public output, Streamer.bot action, viewer-history write or live stream-state change occurred.";announceStatus("setup-event-preview-status","Offline event-reaction preview completed. No public output or Streamer.bot action occurred.");
+  const result=await api("/api/v1/setup",{feedback:false,method:"POST",body:JSON.stringify({action:"offline_event_preview"})});
+  $("setup-event-preview-result").textContent=result.preview+"\n\nEvent: "+result.event_type+" · Scene: "+result.scene_name+"\nNo public output, Streamer.bot action, viewer-history write or live stream-state change occurred.";announceStatus("setup-event-preview-status","Offline event-reaction preview completed. No public output or Streamer.bot action occurred.");
  }catch(error){$("setup-event-preview-result").textContent="Offline event-reaction preview failed: "+error.message;announceStatus("setup-event-preview-status","Offline event-reaction preview failed: "+error.message)}
+ finally{setupPreviewBusy=false;renderSetupPreviewState();renderSetupOperationState()}
 };
 
-$("setup-complete").onclick=async()=>{
- if(!setupOverview||!setupOverview.required_ready)return;
- const confirmation=window.prompt("Type COMPLETE SETUP to mark this installation configured.");
- if(confirmation!=="COMPLETE SETUP")return;
- try{await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"complete",confirmation})});await refreshSetup()}
- catch(error){announceStatus("setup-status","Could not complete setup: "+error.message)}
-};
-$("setup-reopen").onclick=async()=>{
- const confirmation=window.prompt("Type REOPEN SETUP to resume the wizard.");
- if(confirmation!=="REOPEN SETUP")return;
- try{await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"reopen",confirmation})});await refreshSetup()}
- catch(error){announceStatus("setup-status","Could not reopen setup: "+error.message)}
-};
-async function refreshProfiles(){
+async function runSetupMutation(action){
+ if(setupMutationBusy||setupRefreshBusy||setupPreviewBusy)return;
+ if(action==="complete"&&(!setupOverview||!setupOverview.required_ready||setupOverview.completed))return;
+ if(action==="reopen"&&(!setupOverview||!setupOverview.completed))return;
+ const phrase=action==="complete"?"COMPLETE SETUP":"REOPEN SETUP";
+ const promptText=action==="complete"?"Type COMPLETE SETUP to mark this installation configured.":"Type REOPEN SETUP to resume the wizard.";
+ const confirmation=window.prompt(promptText);
+ if(confirmation!==phrase)return;
+ setupMutationBusy=true;renderSetupOperationState();
+ let requestSubmitted=false,confirmed=false;
  try{
-  const result=await api("/api/v1/profiles");if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The profile response has an invalid shape.");
-  const select=$("profile-select"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a profile";fragment.appendChild(empty);
-  result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");fragment.appendChild(option)});
+  const request=api("/api/v1/setup",{method:"POST",body:JSON.stringify({action,confirmation})});
+  requestSubmitted=true;
+  const result=await request;
+  if(!result||typeof result.completed!=="boolean"||result.completed!==(action==="complete"))throw new Error("The server did not confirm the requested setup state.");
+  if(action==="complete"&&(!result.state||result.state.schema_version!==1||result.state.completed!==true||typeof result.state.completed_at!=="string"||!Number.isFinite(Date.parse(result.state.completed_at))||!/(?:Z|\+00:00)$/.test(result.state.completed_at)))throw new Error("The server did not return a valid persisted setup-completion record.");
+  confirmed=true;
+  const refreshed=await refreshSetup({afterMutation:true});
+  if(!refreshed)announceStatus("setup-status",action==="complete"?"Setup was marked complete, but the follow-up checklist refresh failed. Refresh to inspect the current state.":"Setup was reopened, but the follow-up checklist refresh failed. Refresh to inspect the current state.");
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(!requestSubmitted){
+   announceStatus("setup-status","Setup change was not submitted: "+error.message);
+  }else{
+   const refreshed=await refreshSetup({afterMutation:true});
+   if(!refreshed){
+    announceStatus("setup-status",(confirmed?"Setup change was confirmed, but checklist refresh failed. ":"Setup change outcome is unknown. ")+"The current setup state could not be verified; refresh before retrying.");
+   }else if(setupOverview.completed===(action==="complete")){
+    announceStatus("setup-status",confirmed?(action==="complete"?"Setup completion is confirmed.":"Setup reopening is confirmed."):(action==="complete"?"The response was uncertain, but refreshed setup status confirms completion.":"The response was uncertain, but refreshed setup status confirms setup is reopened."));
+   }else{
+    announceStatus("setup-status","Refreshed setup status does not match the requested change. Current state: "+(setupOverview.completed?"complete":"not complete")+". Review the checklist before retrying.");
+   }
+  }
+ }
+ finally{setupMutationBusy=false;renderSetupOperationState()}
+}
+$("setup-complete").onclick=()=>runSetupMutation("complete");
+$("setup-reopen").onclick=()=>runSetupMutation("reopen");
+let profileEditorBaseline=null;
+let profileEditorHasLoaded=false;
+let profileLoadRequest=0;
+let profileRefreshRequest=0;
+let profileRefreshBusy=false;
+let profileOperationBusy=false;
+function profileEditorValue(){return JSON.stringify({name:$("profile-name").value,json:$("profile-json").value})}
+profileEditorBaseline=profileEditorValue();
+function profileEditorDirty(){return profileEditorBaseline!==null&&profileEditorValue()!==profileEditorBaseline}
+function profileJsonDraftDirty(){if(!$("profile-json").value)return false;try{return JSON.parse(profileEditorBaseline||"{}").json!==$("profile-json").value}catch{return true}}
+function renderProfileEditorState(){
+ const dirty=profileEditorDirty();
+ $("profile-select").disabled=profileOperationBusy||profileRefreshBusy;
+ $("profile-name").disabled=profileOperationBusy||profileRefreshBusy;
+ $("profile-json").disabled=profileOperationBusy||profileRefreshBusy;
+ $("profiles-refresh").disabled=profileOperationBusy||profileRefreshBusy;
+ $("profile-load").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-create").disabled=profileOperationBusy||profileRefreshBusy;
+ $("profile-update").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-duplicate").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-apply").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-delete").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-export").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-import").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-json").value.trim();
+ const hasProfileTemplates=$("profile-template").options.length>1;
+ $("profile-template").disabled=profileOperationBusy||profileRefreshBusy||profileTemplatesRefreshInFlight;
+ $("profile-create-template").disabled=profileOperationBusy||profileRefreshBusy||profileTemplatesRefreshInFlight||!hasProfileTemplates;
+ $("profile-create-template").title=hasProfileTemplates?"Create a saved profile from the selected built-in template. This does not apply the profile.":"No built-in templates are currently available; save current settings as a new profile or import profile JSON instead.";
+ $("profiles-edit-state").textContent=!profileEditorHasLoaded&&!$("profile-select").value
+  ?"New profile draft. Save current settings as a new profile or import the JSON draft to create a saved profile."
+  :dirty
+   ?"Unsaved profile draft. Save current settings as a new profile, update from current settings, or import the JSON draft; refresh/reload will ask before discarding."
+   :"Profile editor matches its last loaded or imported state.";
+ $("profile-load-help").textContent=$("profile-select").value
+  ?"Reloads the selected saved profile and replaces the local name/JSON draft."
+  :"Choose a saved profile to enable reload.";
+ return dirty;
+}
+function acceptProfileEditorState(){profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=true;renderProfileEditorState()}
+async function confirmProfileEditorDiscard(action){
+ if(!profileEditorDirty())return true;
+ if(profileOperationBusy){announceStatus("profiles-status","A saved-profile operation is already in progress. Wait for it to finish before confirming this action.");return false}
+ const requestedEditorSnapshot=profileEditorValue();
+ const requestedSelectedId=profileEditorSelectedId;
+ const requestedSelection=$("profile-select").value;
+ setProfileOperationBusy(true);
+ let confirmed=false;
+ try{
+  confirmed=await window.LocalCastUI.confirmAction(action+"? This will discard the unsaved profile name/JSON draft.");
+  if(!confirmed)return false;
+  if(profileEditorValue()!==requestedEditorSnapshot||profileEditorSelectedId!==requestedSelectedId||$("profile-select").value!==requestedSelection){
+   announceStatus("profiles-status","The profile editor or selection changed while discard confirmation was open. The action was cancelled and your current draft was preserved.");
+   return false;
+  }
+  return true;
+ }catch(error){
+  announceStatus("profiles-status","The action was cancelled because discard confirmation could not be completed: "+error.message+". Your current draft was preserved.");
+  return false;
+ }finally{setProfileOperationBusy(false)}
+}
+function setProfileOperationBusy(value){profileOperationBusy=Boolean(value);renderProfileEditorState()}
+function validateUpdatedProfileIdentity(profile,expectedId,expectedName,previousRevision){
+ const normalizedName=typeof expectedName==="string"?expectedName.trim().replace(/\s+/g," "):"";
+ const validUtc=value=>typeof value==="string"
+  &&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(value)
+  &&Number.isFinite(Date.parse(value));
+ return Boolean(profile&&typeof profile==="object"&&!Array.isArray(profile)
+  &&profile.id===expectedId&&/^[a-f0-9]{12}$/.test(expectedId)
+  &&typeof profile.name==="string"&&profile.name===normalizedName
+  &&profile.name.length>=1&&profile.name.length<=48
+  &&validUtc(profile.created_at)&&validUtc(profile.updated_at)
+  &&profile.updated_at!==previousRevision
+  &&profile.settings&&typeof profile.settings==="object"&&!Array.isArray(profile.settings)
+  &&profile.hardware&&typeof profile.hardware==="object"&&!Array.isArray(profile.hardware)
+  &&profile.character_profile&&typeof profile.character_profile==="object"&&!Array.isArray(profile.character_profile)
+  &&profile.model_parameters&&typeof profile.model_parameters==="object"&&!Array.isArray(profile.model_parameters));
+}
+function validateLoadedProfileIdentity(profile,expectedId){
+ const expectedRevision=profileRevisions.get(expectedId);
+ return Boolean(profile&&typeof profile==="object"&&!Array.isArray(profile)
+  &&profile.id===expectedId&&/^[a-f0-9]{12}$/.test(expectedId)
+  &&typeof profile.name==="string"&&profile.name.trim()===profile.name
+  &&profile.name.length>=1&&profile.name.length<=48
+  &&typeof profile.updated_at==="string"
+  &&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(profile.updated_at)
+  &&Number.isFinite(Date.parse(profile.updated_at))
+  &&(!expectedRevision||profile.updated_at===expectedRevision)
+  &&profile.settings&&typeof profile.settings==="object"&&!Array.isArray(profile.settings)
+  &&profile.hardware&&typeof profile.hardware==="object"&&!Array.isArray(profile.hardware)
+  &&profile.character_profile&&typeof profile.character_profile==="object"&&!Array.isArray(profile.character_profile)
+  &&profile.model_parameters&&typeof profile.model_parameters==="object"&&!Array.isArray(profile.model_parameters));
+}
+function renderProfilePayload(profile){
+ if(!profile||typeof profile.name!=="string"||!profile.settings||typeof profile.settings!=="object"||Array.isArray(profile.settings))throw new Error("The profile response is missing its name or settings.");
+ $("profile-name").value=profile.name;
+ $("profile-json").value=JSON.stringify({name:profile.name,settings:profile.settings,hardware:profile.hardware||{},character_profile:profile.character_profile||{},model_parameters:profile.model_parameters||{}},null,2);
+ acceptProfileEditorState();
+}
+function renderProfilesEmptyState(profileCount){
+ const emptyState=$("profiles-empty-state");
+ if(!emptyState)return;
+ const hasTemplates=$("profile-template").options.length>1;
+ emptyState.hidden=profileCount>0;
+ emptyState.replaceChildren();
+ if(profileCount>0)return;
+ const createAction=document.createElement("button");
+ createAction.type="button";createAction.className="secondary";createAction.textContent="Save current configuration as a profile";
+ createAction.setAttribute("aria-describedby","profiles-empty-state");
+ createAction.addEventListener("click",()=>{
+  const name=$("profile-name");
+  if(name){name.focus();name.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});}
+ });
+ emptyState.appendChild(createAction);
+ const explanation=document.createElement("span");
+ explanation.textContent="No saved profiles yet. Save the current configuration as a named profile"+(hasTemplates?", create one from a built-in template":"")+", or import a profile JSON file. Saving a profile creates a reusable snapshot; it does not apply or restart services.";
+ emptyState.appendChild(explanation);
+ if(hasTemplates){
+  const templateAction=document.createElement("button");
+  templateAction.type="button";templateAction.className="secondary";templateAction.textContent="Choose a built-in template";
+  templateAction.setAttribute("aria-describedby","profiles-empty-state");
+  templateAction.addEventListener("click",()=>$("profile-template")?.focus());
+  emptyState.appendChild(document.createTextNode(" "));
+  emptyState.appendChild(templateAction);
+ }
+ const importAction=document.createElement("button");
+ importAction.type="button";importAction.className="secondary";importAction.textContent="Import profile JSON";
+ importAction.setAttribute("aria-describedby","profiles-empty-state");
+ importAction.addEventListener("click",()=>$("profile-import")?.click());
+ emptyState.appendChild(document.createTextNode(" "));
+ emptyState.appendChild(importAction);
+}
+async function refreshProfiles({discard=false,preserveDraft=false}={}){
+ if(profileRefreshBusy){announceStatus("profiles-status","A saved-profile refresh is already in progress. Wait for it to finish before refreshing again.");return false}
+ if(profileOperationBusy){announceStatus("profiles-status","Profile refresh is paused while a profile operation is in progress.");return false}
+ const requestId=++profileRefreshRequest;
+ profileLoadRequest++;
+ profileRefreshBusy=true;renderProfileEditorState();
+ const select=$("profile-select"),previous=select.value,shouldReloadDraft=profileEditorDirty()&&!discard&&!preserveDraft;
+ if(shouldReloadDraft){
+  const requestedEditorSnapshot=profileEditorValue();
+  const requestedSelectedId=profileEditorSelectedId;
+  const requestedSelection=select.value;
+  const confirmed=await confirmProfileEditorDiscard("Refresh the saved profile list");
+  if(!confirmed){profileRefreshBusy=false;renderProfileEditorState();return false;}
+  if(profileEditorValue()!==requestedEditorSnapshot||profileEditorSelectedId!==requestedSelectedId||select.value!==requestedSelection){
+   announceStatus("profiles-status","Profile refresh cancelled because the editor or selected profile changed while discard confirmation was open. Your current draft was preserved.");
+   profileRefreshBusy=false;renderProfileEditorState();return false;
+  }
+ }
+ try{
+  const result=await api("/api/v1/profiles");
+  if(requestId!==profileRefreshRequest)return false;
+  if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>{if(!item||typeof item.id!=="string"||!/^[a-f0-9]{12}$/.test(item.id)||typeof item.name!=="string"||!item.name.trim()||item.name.length>48||typeof item.created_at!=="string"||typeof item.updated_at!=="string"||![item.created_at,item.updated_at].every(value=>/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(value)&&Number.isFinite(Date.parse(value)))||!["setting_count","hardware_setting_count","character_field_count","model_override_count"].every(key=>Number.isSafeInteger(item[key])&&item[key]>=0)||typeof item.last_applied!=="boolean"||typeof item.active!=="boolean"||item.active!==item.last_applied)return true;return false;})||new Set(result.profiles.map(item=>item.id)).size!==result.profiles.length)throw new Error("The profile response has an invalid shape.");
+  profileRevisions=new Map(result.profiles.map(item=>[item.id,item.updated_at]));
+  const fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.profiles.length?"Choose a profile":"No saved profiles yet — save current settings as a new profile";fragment.appendChild(empty);
+  result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.last_applied?" · last applied":"");fragment.appendChild(option)});
   select.replaceChildren(fragment);
-  const selectionStillExists=result.profiles.some(item=>item.id===previous);
-  if(selectionStillExists)select.value=previous;
-  else if(previous){$("profile-name").value="";$("profile-json").value="";$("profile-load").disabled=true;$("profile-load-help").textContent="Choose a saved profile to enable this reload action." ;announceStatus("profiles-status","The previously selected profile no longer exists. Choose another profile; the stale editor contents were cleared.");return}
-  $("profile-load").disabled=!select.value;$("profile-load-help").textContent=select.value?"Reloads saved data and discards unsaved edits in the profile name/JSON editor.":"Choose a saved profile to enable this reload action.";
-  announceStatus("profiles-status",result.profiles.length+" profile(s) available."+(selectionStillExists?" The current editor contents were preserved; use Reload selected profile to discard them and load saved data.":""));
- }catch(error){announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and selection remain available.")}
+  renderProfilesEmptyState(result.profiles.length);
+  if(result.profiles.some(item=>item.id===previous))select.value=previous;
+  else if(previous){
+   select.value="";profileEditorSelectedId="";
+   if(discard||!profileEditorDirty()){$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false}
+   announceStatus("profiles-status","The selected profile no longer exists. Choose another profile; the local draft was "+(profileEditorDirty()?"preserved.":"cleared."));
+  }
+  if(shouldReloadDraft&&select.value){profileEditorSelectedId=select.value;profileRefreshBusy=false;renderProfileEditorState();await loadSelectedProfile({discard:true})}
+  else if(shouldReloadDraft&&!select.value){$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false}
+  renderProfileEditorState();
+  if(!previous||select.value)announceStatus("profiles-status",result.profiles.length+" saved profile(s) available."+(profileEditorDirty()?" Unsaved local draft preserved.":""));
+  return true;
+ }catch(error){if(requestId===profileRefreshRequest)announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and editor remain available.");return false}
+ finally{if(requestId===profileRefreshRequest){profileRefreshBusy=false;renderProfileEditorState()}}
 }
-async function loadSelectedProfile(){
- const id=$("profile-select").value;if(!id)return;
- try{const result=await api("/api/v1/profiles/"+encodeURIComponent(id));const p=result.profile;$("profile-name").value=p.name;$("profile-json").value=JSON.stringify({name:p.name,settings:p.settings,hardware:p.hardware||{},character_profile:p.character_profile||{},model_parameters:p.model_parameters||{}},null,2)}
- catch(error){announceStatus("profiles-status","Could not load profile: "+error.message)}
+async function loadSelectedProfile({discard=false}={}){
+ if(profileOperationBusy||profileRefreshBusy)return false;
+ const id=$("profile-select").value;if(!id)return false;
+ if(profileEditorDirty()&&!discard){
+  const requestedEditorSnapshot=profileEditorValue(),requestedSelectedId=profileEditorSelectedId,requestedSelection=$("profile-select").value,requestedSelectionGeneration=profileSelectionRequest;
+  const confirmed=await confirmProfileEditorDiscard("Reload the selected saved profile");
+  if(!confirmed)return false;
+  if(profileEditorValue()!==requestedEditorSnapshot||profileEditorSelectedId!==requestedSelectedId||$("profile-select").value!==requestedSelection||profileSelectionRequest!==requestedSelectionGeneration){
+   announceStatus("profiles-status","Profile load cancelled because the editor or selection changed while discard confirmation was open. Your current draft was preserved.");
+   renderProfileEditorState();return false;
+  }
+ }
+ const requestId=++profileLoadRequest;
+ $("profile-load").disabled=true;
+ try{
+  const result=await api("/api/v1/profiles/"+encodeURIComponent(id));
+  if(requestId!==profileLoadRequest||$("profile-select").value!==id)return false;
+  if(!result||!validateLoadedProfileIdentity(result.profile,id))throw new Error("The server returned a profile with an invalid identity, revision or data shape.");
+  renderProfilePayload(result.profile);
+  announceStatus("profiles-status","Loaded saved profile “"+result.profile.name+"”. This is an editor load only; it has not been applied to current settings.");
+  return true;
+ }catch(error){if(requestId===profileLoadRequest)announceStatus("profiles-status","Could not load profile: "+error.message+" The previous editor contents remain.");return false}
+ finally{if(requestId===profileLoadRequest)renderProfileEditorState()}
 }
-$("profiles-refresh").onclick=refreshProfiles;
-$("profile-select").onchange=()=>{const selected=Boolean($("profile-select").value);$("profile-load").disabled=!selected;$("profile-load-help").textContent=selected?"Reloads saved data and discards unsaved edits in the profile name/JSON editor.":"Choose a saved profile to enable this reload action.";loadSelectedProfile()};
-$("profile-load").onclick=loadSelectedProfile;
+$("profile-name").addEventListener("input",renderProfileEditorState);
+$("profile-json").addEventListener("input",renderProfileEditorState);
+$("profiles-refresh").onclick=()=>refreshProfiles();
+let profileSelectionRequest=0;
+$("profile-select").onchange=async()=>{
+ const selectionRequest=++profileSelectionRequest;
+ const nextId=$("profile-select").value;
+ const requestedEditorSnapshot=profileEditorValue();
+ const requestedSelectedId=profileEditorSelectedId;
+ if(profileEditorDirty()){
+  const confirmed=await confirmProfileEditorDiscard("Switch to another saved profile");
+  if(selectionRequest!==profileSelectionRequest)return;
+  if(!confirmed){
+   if($("profile-select").value===nextId&&profileEditorSelectedId===requestedSelectedId&&profileEditorValue()===requestedEditorSnapshot)$("profile-select").value=requestedSelectedId||"";
+   renderProfileEditorState();return;
+  }
+  if(profileEditorValue()!==requestedEditorSnapshot||profileEditorSelectedId!==requestedSelectedId||$("profile-select").value!==nextId){
+   announceStatus("profiles-status","Profile switch cancelled because the editor or selection changed while discard confirmation was open. Your current draft was preserved.");
+   if(selectionRequest===profileSelectionRequest&&$("profile-select").value===nextId)$("profile-select").value=requestedSelectedId||"";
+   renderProfileEditorState();return;
+  }
+ }
+ if(selectionRequest!==profileSelectionRequest)return;
+ profileEditorSelectedId=nextId;
+ if(nextId)await loadSelectedProfile({discard:true});
+ else{profileLoadRequest++;$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;renderProfileEditorState()}
+};
+let profileRevisions=new Map();
+let profileEditorSelectedId="";
+$("profile-load").onclick=()=>loadSelectedProfile();
+function validateCreatedProfileIdentity(profile,expectedName){
+ const normalizedName=typeof expectedName==="string"?expectedName.trim().replace(/\s+/g," "):"";
+ return Boolean(profile&&typeof profile==="object"&&!Array.isArray(profile)
+  &&typeof profile.id==="string"&&/^[a-f0-9]{12}$/.test(profile.id)
+  &&typeof profile.name==="string"&&profile.name===normalizedName
+  &&profile.name.length>0&&profile.name.length<=48);
+}
 $("profile-create").onclick=async()=>{
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});announceStatus("profiles-status","Profile saved.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;await loadSelectedProfile()}
- catch(error){announceStatus("profiles-status","Could not save profile: "+error.message)}
+ if(profileOperationBusy||profileRefreshBusy){announceStatus("profiles-status","Another saved-profile operation is already in progress. Wait for it to finish before creating a profile.");return}
+ const draftSnapshot=profileEditorValue(),selectedIdSnapshot=$("profile-select").value;
+ if(profileJsonDraftDirty()){
+  setProfileOperationBusy(true);
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Save current settings as a new profile? The unsaved JSON draft will be replaced; the profile name will be used.")}
+  catch(error){setProfileOperationBusy(false);announceStatus("profiles-status","Profile creation cancelled because confirmation could not be completed: "+error.message+". Your draft was preserved.");return}
+  if(!confirmed){setProfileOperationBusy(false);return}
+  if(profileEditorValue()!==draftSnapshot||$("profile-select").value!==selectedIdSnapshot){
+   setProfileOperationBusy(false);
+   announceStatus("profiles-status","Profile creation cancelled because the editor or selected profile changed while confirmation was open. Your current draft was preserved; review it and try again.");
+   return;
+  }
+ }
+ const previousIds=new Set(Array.from($("profile-select").options,option=>option.value).filter(Boolean));
+ setProfileOperationBusy(true);
+ let requestSubmitted=false,createdId="",operationError="";
+ try{
+  const createPromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});
+  requestSubmitted=true;
+  const result=await createPromise;
+  if(!result||!validateCreatedProfileIdentity(result.profile,$("profile-name").value))throw new Error("The server did not confirm the new profile with the requested name and a valid profile ID.");
+  createdId=result.profile.id;
+ }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;operationError=error.message}
+ finally{setProfileOperationBusy(false)}
+ if(!requestSubmitted){announceStatus("profiles-status","Profile creation was not submitted: "+operationError+" No create request was sent.");return}
+ if(!createdId){
+  const refreshed=await refreshProfiles({preserveDraft:true});
+  if(!refreshed){announceStatus("profiles-status","Profile creation outcome is unknown: "+operationError+" The inventory refresh also failed. The editor draft was preserved; refresh profiles before retrying.");return}
+  const candidates=Array.from($("profile-select").options).filter(option=>option.value&&!previousIds.has(option.value));
+  announceStatus("profiles-status","Profile creation response was unconfirmed: "+operationError+(candidates.length?" Newly visible profile candidate(s): "+candidates.map(option=>option.textContent+" ("+option.value+")").join(", ")+". This inventory difference is not proof that this request created them; inspect before retrying.":" No new profile is visible in the refreshed list. Inspect the inventory before retrying.")+" The editor draft was preserved.");
+  return;
+ }
+ profileEditorSelectedId=createdId;
+ const refreshed=await refreshProfiles({discard:true});
+ if(!refreshed){announceStatus("profiles-status","The server confirmed profile creation (ID "+createdId+"), but the profile list could not be refreshed. Refresh profiles before continuing; current settings were the source and were not separately applied.");return}
+ $("profile-select").value=createdId;
+ const loaded=await loadSelectedProfile({discard:true});
+ if(!loaded){announceStatus("profiles-status","The server confirmed profile creation (ID "+createdId+"), but its saved contents could not be reloaded. Refresh the list and load the profile manually.");return}
+ announceStatus("profiles-status","New profile saved from current settings. It is not applied separately; current settings were already the source.");
 };
 $("profile-update").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
- try{await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value})});announceStatus("profiles-status","Selected profile updated from current settings.");await refreshProfiles()}
- catch(error){announceStatus("profiles-status","Could not update profile: "+error.message)}
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Update the selected saved profile from current settings"))return;
+ setProfileOperationBusy(true);
+ let requestSubmitted=false,updateConfirmed=false,updateError="";
+ try{
+  const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected profile revision is unavailable. Refresh the profile list before updating.");
+  const requestedName=$("profile-name").value;
+  const updatePromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:requestedName,expected_updated_at:expectedUpdatedAt})});
+  requestSubmitted=true;
+  const result=await updatePromise;
+  if(!result||!validateUpdatedProfileIdentity(result.profile,id,requestedName,expectedUpdatedAt))throw new Error("The server did not confirm the selected profile update with its expected identity, new revision and complete saved data.");
+  updateConfirmed=true;
+ }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;updateError=error.message}
+ finally{setProfileOperationBusy(false)}
+ if(!requestSubmitted){announceStatus("profiles-status","Profile update was not submitted: "+updateError+" No update request was sent.");return}
+ if(!updateConfirmed){
+  const refreshed=await refreshProfiles({preserveDraft:true});
+  if(requestSubmitted&&updateError&&/409|conflict/i.test(updateError)){
+   announceStatus("profiles-status",refreshed?"This saved profile changed in another editor. The stale update was rejected before mutation; the latest profile list and revision were refreshed, and your editor draft was preserved. Review the current saved profile before trying again.":"This saved profile changed in another editor, but the latest profile list could not be refreshed. Your editor draft was preserved; refresh profiles before retrying.");
+  }else announceStatus("profiles-status",refreshed?"Profile update outcome is unconfirmed: "+updateError+" The saved-profile list was refreshed and the selected profile remains listed, but the list cannot confirm whether its contents or name were updated. The editor draft was preserved; inspect/reload the saved profile before retrying.":"Profile update outcome is unknown: "+updateError+" The follow-up profile-list refresh also failed. The editor draft was preserved; refresh the list and inspect the saved profile before retrying.");
+  return;
+ }
+ const refreshed=await refreshProfiles({discard:true});
+ if(!refreshed){announceStatus("profiles-status","The server confirmed the selected profile update, but the saved-profile list could not be refreshed. Refresh profiles before continuing.");return}
+ $("profile-select").value=id;profileEditorSelectedId=id;
+ const loaded=await loadSelectedProfile({discard:true});
+ if(!loaded){announceStatus("profiles-status","The server confirmed the profile update, but its saved contents could not be reloaded. Refresh the list and load the profile manually.");return}
+ announceStatus("profiles-status","Selected profile updated from current settings. The JSON editor is an import/export view; editing it alone does not change the stored profile.");
 };
 $("profile-duplicate").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});announceStatus("profiles-status","Profile duplicated.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;await loadSelectedProfile()}
- catch(error){announceStatus("profiles-status","Could not duplicate profile: "+error.message)}
-};
-$("profile-apply").onclick=async()=>{
- const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Duplicate the selected saved profile"))return;
+ const previousIds=new Set(Array.from($("profile-select").options,option=>option.value).filter(Boolean));
+ setProfileOperationBusy(true);
+ let requestSubmitted=false,duplicateId="",operationError="";
  try{
-  const preview=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
-  const summary=preview.summary;
-  $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nEffect: "+summary.takes_effect;
-  if(!await window.LocalCastUI.confirmAction("Apply profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+". No services will be restarted automatically."))return;
+  const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected source profile revision is unavailable. Refresh the profile list before duplicating.");
+  const duplicatePromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
+  requestSubmitted=true;
+  const result=await duplicatePromise;
+  if(!result||!validateCreatedProfileIdentity(result.profile,$("profile-name").value))throw new Error("The server did not confirm the duplicate with the requested name and a valid profile ID.");
+  duplicateId=result.profile.id;
+ }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;operationError=error.message}
+ finally{setProfileOperationBusy(false)}
+ if(!requestSubmitted){announceStatus("profiles-status","Profile duplication was not submitted: "+operationError+" No duplicate request was sent.");return}
+ if(!duplicateId){
+  const refreshed=await refreshProfiles({preserveDraft:true});
+  if(requestSubmitted&&operationError&&/409|conflict/i.test(operationError)){
+   announceStatus("profiles-status",refreshed?"The source profile changed in another editor. Duplication was rejected before mutation; the latest profile revision was refreshed and the editor draft was preserved. Review the source profile before trying again.":"The source profile changed in another editor, but its latest revision could not be refreshed. Your editor draft was preserved; refresh profiles before retrying.");
+   return;
+  }
+  if(!refreshed){announceStatus("profiles-status","Profile duplication outcome is unknown: "+operationError+" The inventory refresh also failed. Refresh profiles before retrying.");return}
+  const candidates=Array.from($("profile-select").options).filter(option=>option.value&&!previousIds.has(option.value));
+  announceStatus("profiles-status","Profile duplication response was unconfirmed: "+operationError+(candidates.length?" Newly visible profile candidate(s): "+candidates.map(option=>option.textContent+" ("+option.value+")").join(", ")+". This inventory difference is not proof that this request created them; inspect before retrying.":" No new profile is visible in the refreshed list. Inspect the inventory before retrying."));
+  return;
+ }
+ profileEditorSelectedId=duplicateId;
+ const refreshed=await refreshProfiles({discard:true});
+ if(!refreshed){announceStatus("profiles-status","The server confirmed duplication (ID "+duplicateId+"), but the profile list could not be refreshed. Refresh profiles before continuing; the duplicate has not been applied.");return}
+ $("profile-select").value=duplicateId;
+ if(!await loadSelectedProfile({discard:true})){announceStatus("profiles-status","The server confirmed duplication (ID "+duplicateId+"), but its contents could not be reloaded. Refresh the list and load it manually; the duplicate has not been applied.");return}
+ announceStatus("profiles-status","Profile duplicated. The duplicate is saved but not applied.");
+};
+function validateProfileApplyAcknowledgement(result,expectedName){if(!result||typeof result!=="object"||Array.isArray(result)||result.applied!==true||result.profile!==expectedName||!validateProfileApplySummary(result.summary))return false;const summary=result.summary,requiresManualApply=summary.restart_required_keys.length>0||summary.hardware_changed_keys.length>0,expectedMode=requiresManualApply?"manual_apply":"next_consumption";const expectedDescription="Saved profile “"+expectedName+"” is now the desired configuration. Changed settings: "+(summary.changed_keys.join(", ")||"none")+"; hardware changes: "+(summary.hardware_changed_keys.join(", ")||"none")+"; character profile: "+(summary.character_profile_changed?"changed":"unchanged")+"; per-model inference parameters: "+(summary.model_parameters_changed?"changed":"unchanged")+(requiresManualApply?". Running services were not restarted. Review the affected services and explicitly apply/restart where required.":". Changes take effect at their normal consumption boundaries; no service restart was required and none was performed.");const info=result.apply_info,entry=info&&typeof info==="object"&&!Array.isArray(info)&&Object.keys(info).length===1?info.configuration_profile:null;if(!entry||typeof entry!=="object"||Array.isArray(entry)||Object.keys(entry).sort().join(",")!=="description,mode"||entry.mode!==expectedMode||entry.description!==expectedDescription)return false;if(!Array.isArray(result.restart_required_settings)||JSON.stringify(result.restart_required_settings)!==JSON.stringify(summary.restart_required_keys))return false;const dependencies=result.restart_dependency_services;if(!dependencies||typeof dependencies!=="object"||Array.isArray(dependencies)||Object.keys(dependencies).length!==Object.keys(summary.restart_dependency_services).length)return false;return Object.entries(summary.restart_dependency_services).every(([key,value])=>Object.hasOwn(dependencies,key)&&dependencies[key]===value)}
+function validateProfileApplySummary(summary){
+ const stringList=value=>Array.isArray(value)&&value.every(item=>typeof item==="string"&&item.length>0&&item.trim()===item)&&new Set(value).size===value.length;
+ if(!summary||typeof summary!=="object"||Array.isArray(summary)
+  ||!stringList(summary.changed_keys)||!stringList(summary.hardware_changed_keys)
+  ||!stringList(summary.restart_required_keys)
+  ||!summary.hardware_changed_keys.every(key=>summary.restart_required_keys.includes(key))
+  ||typeof summary.character_profile_changed!=="boolean"
+  ||typeof summary.model_parameters_changed!=="boolean"
+  ||typeof summary.model_reload_required!=="boolean"
+  ||summary.model_reload_required!==summary.changed_keys.includes("model")
+  ||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"
+  ||Array.isArray(summary.restart_dependency_services)
+  ||Object.keys(summary.restart_dependency_services).length!==summary.restart_required_keys.length
+  ||summary.restart_required_keys.some(key=>typeof summary.restart_dependency_services[key]!=="string"||summary.restart_dependency_services[key]!== (key==="model"||summary.hardware_changed_keys.includes(key)?"llama.cpp inference service":"chatbot runtime"))
+  ||typeof summary.takes_effect!=="string")return false;
+ const expectedEffect=summary.restart_required_keys.length?"after llama.cpp/chatbot runtime restart":summary.model_reload_required?"after the selected model is reloaded":summary.model_parameters_changed?"on subsequent inference requests for affected models":"on subsequent runtime operations";
+ if(summary.takes_effect!==expectedEffect)return false;
+ return summary.restart_required_keys.every(key=>Object.hasOwn(summary.restart_dependency_services,key));
+}
+$("profile-apply").onclick=async()=>{
+ const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a saved profile first.");return}
+ let applyRequestSubmitted=false;
+ setProfileOperationBusy(true);
+ try{
+  const preview=await api("/api/v1/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
+  const summary=preview?.summary;
+  if(!preview?.profile||preview.profile.id!==id||typeof preview.profile.name!=="string"||!preview.profile.name.trim()||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint)||typeof preview.profile_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.profile_fingerprint)||!validateProfileApplySummary(summary))throw new Error("The profile preview response is incomplete or has no valid configuration fingerprint.");
+  $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nAffected services: "+(Object.entries(summary.restart_dependency_services).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\nEffect: "+(summary.takes_effect||"Not reported");
+  if(!await window.LocalCastUI.confirmAction("Apply saved profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+"\nAffected services: "+(Object.entries(summary.restart_dependency_services).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\nEffect: "+summary.takes_effect+". No services will be restarted automatically."))return;
   const confirmation=window.prompt("Type APPLY PROFILE "+id+" to confirm.");
-  if(confirmation!=="APPLY PROFILE "+id){announceStatus("profiles-status","Profile apply cancelled.");return}
-  const applied=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation})});
-  announceStatus("profiles-status","Profile applied. Review the summary; restart only the affected runtime when ready.");
-  $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);await refreshProfiles();await refreshConfigurationOverview();
- }catch(error){announceStatus("profiles-status","Could not apply profile: "+error.message)}
+  if(confirmation!=="APPLY PROFILE "+id){announceStatus("profiles-status","Profile apply cancelled. Current settings were not changed.");return}
+  const applyPromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation,base_fingerprint:preview.base_fingerprint,profile_fingerprint:preview.profile_fingerprint})});
+  applyRequestSubmitted=true;
+  const applied=await applyPromise;
+  if(!validateProfileApplyAcknowledgement(applied,preview.profile.name))throw new Error("The server did not confirm the selected profile with a complete, internally consistent apply acknowledgement.");
+  $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);
+  const appliedSummary=applied.summary;
+   const restartKeys=Array.isArray(appliedSummary.restart_required_keys)?appliedSummary.restart_required_keys:(summary.restart_required_keys||[]);
+   const dependencyMap=appliedSummary.restart_dependency_services&&typeof appliedSummary.restart_dependency_services==="object"?appliedSummary.restart_dependency_services:summary.restart_dependency_services;
+   const affectedServices=Object.entries(dependencyMap||{}).map(([key,service])=>key+" → "+service);
+   const restartGuidance=restartKeys.length?" Restart-required settings: "+restartKeys.join(", ")+".":" No restart-required settings were reported.";
+   const serviceGuidance=affectedServices.length?" Affected services (not restarted): "+affectedServices.join(", ")+".":" No dependent service restart was reported.";
+   const postApplyRefreshes=[
+    ["Saved profile inventory",()=>refreshProfiles({preserveDraft:true})],
+    ["Configuration overview",()=>refreshConfigurationOverview()],
+    ["Runtime status",()=>refreshRuntime()]
+   ];
+   const postApplyResults=await Promise.allSettled(postApplyRefreshes.map(([,refresh])=>Promise.resolve().then(refresh)));
+   const postApplyFailures=postApplyRefreshes.filter(([,],index)=>postApplyResults[index].status!=="fulfilled"||postApplyResults[index].value!==true).map(([label])=>label);
+   announceStatus("profiles-status","Profile values are now saved as the desired configuration. Running services were not restarted."+restartGuidance+serviceGuidance+(postApplyFailures.length?" Follow-up read-back is incomplete for: "+postApplyFailures.join(", ")+". Refresh those views before relying on their displayed state.":" Saved profile inventory, configuration overview and runtime status were refreshed.")+(profileEditorDirty()?" Your separate unsaved name/JSON draft remains in the editor.":""));
+ }catch(error){
+  applyRequestSubmitted=applyRequestSubmitted||error.requestSubmitted===true;
+  if(!applyRequestSubmitted){
+   announceStatus("profiles-status","Profile apply was not submitted: "+error.message+" The saved profile was not sent for application. Review the profile and preview again before retrying.");
+  }else{
+   try{
+    const reconciled=await api("/api/v1/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
+    const state=reconciled?.summary;
+    if(!reconciled?.profile||reconciled.profile.id!==id||typeof reconciled.profile.name!=="string"||!validateProfileApplySummary(state))throw new Error("The profile preview read-back response is incomplete.");
+    const matches=state.changed_keys.length===0&&state.hardware_changed_keys.length===0
+     &&state.character_profile_changed===false&&state.model_parameters_changed===false;
+    if(!matches){
+     announceStatus("profiles-status","The profile apply request was submitted but its outcome remains uncertain. Canonical configuration still differs from the saved profile: settings "+(state.changed_keys.join(", ")||"none")+", hardware "+(state.hardware_changed_keys.join(", ")||"none")+", character profile "+(state.character_profile_changed?"differs":"matches")+", per-model parameters "+(state.model_parameters_changed?"differ":"match")+". Do not retry blindly; inspect configuration and preview the profile again. Running services are not restarted automatically.");
+    }else{
+     let refreshFailed=[],lastAppliedMarkerStatus="unknown";
+     try{
+      const inventory=await api("/api/v1/profiles");
+      if(!inventory||!Array.isArray(inventory.profiles)||inventory.profiles.some(item=>!item||typeof item.id!=="string"||typeof item.last_applied!=="boolean"))throw new Error("The profile inventory response is incomplete.");
+      const activeProfiles=inventory.profiles.filter(item=>item.last_applied);
+      lastAppliedMarkerStatus=activeProfiles.length===1&&activeProfiles[0].id===id?"confirmed":activeProfiles.length===0?"no last-applied profile":activeProfiles.length===1?"points to another last-applied profile":"inconsistent: multiple last-applied profiles";
+     }catch(markerError){lastAppliedMarkerStatus="unavailable: "+markerError.message}
+     const reconciliation=[
+      ["Global settings",()=>loadSettings()],
+      ["Hardware & inference",()=>refreshHardware({allowPending:true})],
+      ["OBS connection",()=>refreshObsConfig({discard:true})],
+      ["Aggregate analytics preference",()=>refreshAnalytics()],
+      ["Central permissions",()=>refreshPermissions({discard:true})],
+      ["Character profile",()=>refreshCharacterProfile({discard:true})],
+      ["Per-model inference overrides",()=>refreshModelParameters({discard:true})],
+      ["Saved configuration profiles",()=>refreshProfiles()],
+      ["Advanced settings inventory",()=>refreshAdvancedSettings({allowPending:true})],
+      ["Configuration overview",()=>refreshConfigurationOverview()],
+      ["Runtime status",()=>refreshRuntime()]
+     ];
+     const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
+     refreshFailed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
+     const markerGuidance=lastAppliedMarkerStatus==="confirmed"?" The last-applied marker also identifies this profile; later manual edits may have changed the current configuration.":lastAppliedMarkerStatus==="no last-applied profile"?" No saved profile is marked as last applied.":lastAppliedMarkerStatus==="points to another last-applied profile"?" The last-applied marker identifies a different saved profile.":" The last-applied marker could not be confirmed ("+lastAppliedMarkerStatus+").";
+     announceStatus("profiles-status","The submitted profile response was not confirmed, but canonical read-back now matches the saved profile across settings, hardware, character profile and per-model parameters. This reconciles the desired configuration; it does not prove which request changed it."+markerGuidance+" "+(refreshFailed.length?"Some editor refreshes remain unconfirmed: "+refreshFailed.join(", ")+".":"Affected editor refreshes were confirmed.")+" Running services were not restarted. Review diagnostics and separately required manual apply/restarts.");
+     $("profile-summary").textContent="Canonical configuration matches the selected saved profile. Apply transaction acknowledgement was not confirmed. Active-profile marker: "+lastAppliedMarkerStatus+". Refresh status: "+(refreshFailed.join(", ")||"all affected editors refreshed")+".";
+    }
+   }catch(reconcileError){
+    announceStatus("profiles-status","The profile apply request was submitted but its outcome remains unknown; canonical read-back failed: "+reconcileError.message+". Do not retry until configuration and the profile list have been inspected.");
+   }
+  }
+ }
+ finally{setProfileOperationBusy(false)}
 };
 $("profile-delete").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Delete the selected profile"))return;
+ const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt){announceStatus("profiles-status","The selected profile revision is unavailable. Refresh the profile list before deleting.");return}
  const confirmation=window.prompt("Type DELETE PROFILE "+id+" to permanently delete this profile.");
  if(confirmation!=="DELETE PROFILE "+id){announceStatus("profiles-status","Profile deletion cancelled.");return}
- try{await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation})});announceStatus("profiles-status","Profile deleted.");$("profile-select").value="";$("profile-json").value="";await refreshProfiles()}
- catch(error){announceStatus("profiles-status","Could not delete profile: "+error.message)}
+ setProfileOperationBusy(true);
+ let requestSubmitted=false,deleted=false,deleteError="";
+ try{
+  const deletePromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation,expected_updated_at:profileRevisions.get(id)})});
+  requestSubmitted=true;
+  const result=await deletePromise;
+  if(result?.deleted!==true||result.profile_id!==id)throw new Error("The server did not confirm deletion of the selected profile.");
+  deleted=true;
+  profileEditorSelectedId="";$("profile-select").value="";$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;
+ }catch(error){deleteError=error.message;requestSubmitted=requestSubmitted||error.requestSubmitted===true}
+ finally{setProfileOperationBusy(false)}
+ if(deleted){
+  const refreshed=await refreshProfiles({discard:true});
+  announceStatus("profiles-status",refreshed?"Selected saved profile deleted. The refreshed list confirms the profile is absent; no current settings were changed.":"The server confirmed profile deletion, but the profile list could not be refreshed. Refresh the list before continuing.");
+ }else if(requestSubmitted){
+  const refreshed=await refreshProfiles({discard:true});
+  if(!refreshed)announceStatus("profiles-status","Profile deletion outcome is unknown: "+deleteError+" The follow-up profile-list refresh also failed. Refresh profiles before retrying.");
+  else if(Array.from($("profile-select").options).some(option=>option.value===id))announceStatus("profiles-status","Profile deletion was not confirmed: "+deleteError+" The refreshed list still contains the selected profile. No current settings were changed; review its state before retrying.");
+  else announceStatus("profiles-status","Profile deletion response was unconfirmed ("+deleteError+"), but the refreshed list no longer contains the profile. No current settings were changed.");
+ }else announceStatus("profiles-status","Profile deletion was not submitted: "+deleteError+" No deletion request was sent.");
 };
 $("profile-export").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"export",profile_id:id})});$("profile-json").value=JSON.stringify(result.profile,null,2);announceStatus("profiles-status","Secret-free profile export ready to copy.")}
- catch(error){announceStatus("profiles-status","Could not export profile: "+error.message)}
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Export the selected saved profile into the JSON editor"))return;
+ setProfileOperationBusy(true);
+ try{
+  const result=await api("/api/v1/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"export",profile_id:id})});
+  if(!result||!result.profile||typeof result.profile!=="object"||Array.isArray(result.profile)||Object.keys(result.profile).sort().join(",")!=="character_profile,hardware,model_parameters,name,settings"||typeof result.profile.name!=="string"||!result.profile.name.trim()||result.profile.name.length>48||!result.profile.settings||typeof result.profile.settings!=="object"||Array.isArray(result.profile.settings)||!result.profile.hardware||typeof result.profile.hardware!=="object"||Array.isArray(result.profile.hardware)||!result.profile.character_profile||typeof result.profile.character_profile!=="object"||Array.isArray(result.profile.character_profile)||!result.profile.model_parameters||typeof result.profile.model_parameters!=="object"||Array.isArray(result.profile.model_parameters))throw new Error("The server returned an incomplete or invalid secret-free profile export.");
+  $("profile-json").value=JSON.stringify(result.profile,null,2);acceptProfileEditorState();
+  announceStatus("profiles-status","Secret-free export loaded into the JSON editor. Copy it or edit/import it; export does not modify the saved profile.");
+ }catch(error){announceStatus("profiles-status","Could not export profile: "+error.message)}
+ finally{setProfileOperationBusy(false)}
 };
 $("profile-import").onclick=async()=>{
- try{const profile=JSON.parse($("profile-json").value);const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"import",profile})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile imported.");await refreshProfiles();await loadSelectedProfile()}
- catch(error){announceStatus("profiles-status","Import failed: "+error.message)}
+ const sourceText=$("profile-json").value;
+ let profile;try{profile=JSON.parse(sourceText)}catch(error){announceStatus("profiles-status","Import JSON is invalid: "+error.message);return}
+ setProfileOperationBusy(true);
+ let requestSubmitted=false,importedId="",importError="",draftChanged=false;
+ try{
+  const importPromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"import",profile})});
+  requestSubmitted=true;
+  const result=await importPromise;
+  draftChanged=$("profile-json").value!==sourceText;
+  if(!result||!validateCreatedProfileIdentity(result.profile,profile.name))throw new Error("The server did not confirm an imported profile with the requested normalized name and a valid profile ID.");
+  importedId=result.profile.id;
+ }catch(error){importError=error.message;requestSubmitted=requestSubmitted||error.requestSubmitted===true;draftChanged=$("profile-json").value!==sourceText}
+ finally{setProfileOperationBusy(false)}
+ if(!requestSubmitted){announceStatus("profiles-status","Profile import was not submitted: "+importError+" No import request was sent.");return}
+ if(!importedId){
+  const refreshed=await refreshProfiles({preserveDraft:true});
+  announceStatus("profiles-status",refreshed?"Profile import outcome is unconfirmed: "+importError+" The saved-profile list has been refreshed, but it does not identify whether this import created a profile. Inspect the list before retrying; the JSON editor was preserved.":"Profile import outcome is unknown: "+importError+" The follow-up profile-list refresh also failed. Keep the JSON draft and refresh profiles before retrying.");
+  return;
+ }
+ if(draftChanged){
+  const refreshed=await refreshProfiles({preserveDraft:true});
+  announceStatus("profiles-status","Profile JSON was imported and saved (ID "+importedId+"), but the editor changed while the request was in progress. Your newer JSON draft was preserved."+(refreshed?" The saved-profile list was refreshed; load the imported profile when ready.":" The profile list could not be refreshed; refresh it before continuing.")+" The imported profile has not been applied to current settings.");
+  return;
+ }
+ profileEditorSelectedId=importedId;
+ const refreshed=await refreshProfiles({discard:true});
+ if(!refreshed){announceStatus("profiles-status","The server confirmed profile import (ID "+importedId+"), but the saved-profile list could not be refreshed. Refresh profiles before continuing; the import has not been applied to current settings.");return}
+ $("profile-select").value=importedId;
+ const loaded=await loadSelectedProfile({discard:true});
+ if(!loaded){announceStatus("profiles-status","The server confirmed profile import (ID "+importedId+"), but its saved contents could not be reloaded. Refresh the list and load the profile manually; it has not been applied to current settings.");return}
+ announceStatus("profiles-status","Profile JSON imported and saved. It has not been applied to current settings.");
 };
-async function refreshCapabilities(){
+let capabilityInventoryBusy=false;
+function renderCapabilityInventoryState(){const busy=capabilityInventoryBusy;$('capabilities-refresh').disabled=busy;$('capabilities-check').disabled=busy;$('system-capability-manager')?.setAttribute('aria-busy',String(busy))}
+async function refreshCapabilities({afterCheck=false}={}){
+ if(capabilityInventoryBusy&&!afterCheck)return false;
+ if(!afterCheck)capabilityInventoryBusy=true;
+ renderCapabilityInventoryState();
  const panel=$("system-capability-manager"),refreshButton=$("capabilities-refresh"),checkButton=$("capabilities-check"),root=$("capabilities-list"),discovered=$("capabilities-discovered");
  const hadPrevious=Boolean(root&&root.childElementCount);
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;if(checkButton)checkButton.disabled=true;
  announceStatus("capabilities-status","Inspecting capabilities…");
  try{
   const result=await api("/api/v1/capabilities");if(!result||!Array.isArray(result.capabilities)||result.capabilities.some(item=>!item||typeof item!=="object"||typeof (item.title||item.name)!=="string"||typeof item.state!=="string"||typeof item.description!=="string")||typeof result.discovery_status!=="string"||!Array.isArray(result.discovered_capability_names)||result.discovered_capability_names.some(name=>typeof name!=="string"))throw new Error("The capability response has an invalid shape.");const fragment=document.createDocumentFragment();
-  if(!result.capabilities.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No capability entries are currently available. Refresh after the backend and integrations reconnect.";fragment.appendChild(empty)}
+  if(!result.capabilities.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";const discoveredNames=result.discovered_capability_names;message.textContent=discoveredNames.length?"Streamer.bot discovery reported "+discoveredNames.length+" capability name(s), but no registered capability entries are available to manage. Discovered names: "+discoveredNames.join(", ")+". Check the installed capability manifests and integration compatibility.":"No registered capability entries are currently available. Streamer.bot discovery status: "+result.discovery_status+". Run the safe connection checks after the backend and integrations reconnect; these checks inspect reachability and do not send chat messages or execute actions.";const check=document.createElement("button");check.type="button";check.className="secondary";check.textContent="Run safe connection checks";check.setAttribute("aria-describedby","capabilities-status");check.disabled=capabilityInventoryBusy;check.addEventListener("click",()=> $("capabilities-check")?.click());empty.append(message,check);fragment.appendChild(empty)}
   result.capabilities.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=(item.title||item.name||"Unnamed capability")+" · "+String(item.state||"unknown").toUpperCase()+" · v"+(item.capability_version||"unknown");card.appendChild(title);
@@ -1123,22 +4569,49 @@ async function refreshCapabilities(){
    const compatibility=document.createElement("p");compatibility.className="muted";compatibility.textContent="Compatible app versions: "+((item.compatibility&&item.compatibility.minimum_app_version)||"unknown")+" – "+((item.compatibility&&item.compatibility.maximum_app_version)||"unknown");card.appendChild(compatibility);
    const health=document.createElement("p");health.className="muted";health.textContent="Health: "+(item.health||"unknown")+" · "+(item.configured?"configured":"not configured");card.appendChild(health);
    if(item.last_successful_operation){const last=document.createElement("p");last.className="muted";last.textContent="Last successful operation: "+item.last_successful_operation;card.appendChild(last)}
-   const control=item.control||"System";const action=document.createElement("button");action.className="secondary";action.textContent="Open "+control;action.onclick=()=>activateTab(control==="Models"?"models":control==="Streamer.bot"?"streamerbot":"system");card.appendChild(action);
+   const control=item.control||"System";const action=document.createElement("button");action.className="secondary";action.textContent="Open "+control;action.title="Open the "+control+" workspace for capability "+(item.title||item.name||"Unnamed capability");action.setAttribute("aria-label","Open "+control+" workspace for capability "+(item.title||item.name||"Unnamed capability"));action.onclick=()=>activateTab(control==="Models"?"models":control==="Streamer.bot"?"stream":"system");card.appendChild(action);
    fragment.appendChild(card);
   });
   $("capabilities-discovered").textContent="Streamer.bot discovery: "+result.discovery_status+"\nDiscovered capability names: "+(result.discovered_capability_names||[]).join(", ");
   root.replaceChildren(fragment);
   announceStatus("capabilities-status",result.capabilities.length+" capabilities inspected.");
  }catch(error){announceStatus("capabilities-status","Capability inspection failed: "+error.message+(hadPrevious?" The previous capability inventory remains displayed.":""))}
- finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false;if(checkButton)checkButton.disabled=false}
+ finally{if(!afterCheck)capabilityInventoryBusy=false;renderCapabilityInventoryState()}
 }
 $("capabilities-refresh").onclick=refreshCapabilities;
 $("capabilities-check").onclick=async()=>{
+ if(capabilityInventoryBusy)return;
+ capabilityInventoryBusy=true;renderCapabilityInventoryState();
  announceStatus("capabilities-status","Checking local inference and Streamer.bot reachability…");
- try{const result=await api("/api/v1/diagnostics");await refreshCapabilities();announceStatus("capabilities-status","Safe checks completed: "+result.overall+". No messages or actions were sent.")}
- catch(error){announceStatus("capabilities-status","Safe connection checks failed: "+error.message)}
+ try{const result=await api("/api/v1/diagnostics");await refreshCapabilities({afterCheck:true});announceStatus("capabilities-status","Safe checks completed: "+result.overall+". No messages or actions were sent.")}
+ catch(error){announceStatus("capabilities-status","Safe connection checks failed: "+error.message)}finally{capabilityInventoryBusy=false;renderCapabilityInventoryState()}
 };
-async function refreshPermissions(){
+const permissionControlIds=["permission-chat-output","permission-event-reactions","permission-actions","permission-proactive","permission-viewer-memory","permission-stream-memory"];
+let savedPermissionValues=null,permissionSaveBusy=false,permissionRefreshBusy=false;
+function currentPermissionValues(){return Object.fromEntries(permissionControlIds.map(id=>[id,$(id).checked]));}
+function updatePermissionEditState(message){
+ const current=currentPermissionValues();
+ const changed=savedPermissionValues!==null&&permissionControlIds.some(id=>current[id]!==savedPermissionValues[id]);
+ $("permissions-save").disabled=permissionSaveBusy||permissionRefreshBusy||!changed;
+ permissionControlIds.forEach(id=>{$(id).disabled=permissionSaveBusy||permissionRefreshBusy});
+ $("permissions-refresh").disabled=permissionSaveBusy||permissionRefreshBusy;
+ $("permissions-refresh").textContent=changed?"Discard changes & refresh":"Refresh permissions";
+ announceStatus("permissions-status",message||(permissionSaveBusy?"Saving permissions…":permissionRefreshBusy?"Loading saved permissions…":savedPermissionValues===null?"Saved permission baseline is unknown — refresh permissions before saving.":changed?"Unsaved permission changes — save or discard them before leaving this panel.":"Permissions loaded."));
+ return changed;
+}
+permissionControlIds.forEach(id=>$(id).addEventListener("change",()=>updatePermissionEditState()));
+async function refreshPermissions({discard=false,afterSave=false}={}){
+ if(permissionSaveBusy&&!afterSave)return false;
+ if(permissionRefreshBusy)return false;
+ const requestedEditorSnapshot=JSON.stringify(currentPermissionValues());
+ const hasPendingChanges=updatePermissionEditState();
+ if(hasPendingChanges&&!discard&&!window.confirm("Discard your unsaved permission changes and reload the saved values?"))return false;
+ if(JSON.stringify(currentPermissionValues())!==requestedEditorSnapshot){
+  updatePermissionEditState("Permissions refresh cancelled because the editor changed while discard confirmation was open. Your current edits were preserved.");
+  return false;
+ }
+ const panel=$("system-central-permissions-and-outbound-controls");
+ permissionRefreshBusy=true;panel?.setAttribute("aria-busy","true");updatePermissionEditState();
  try{
   const result=await api("/api/v1/permissions");const p=result&&result.permissions,sections=["chat_output","event_reactions","streamerbot_actions","proactive_messages","viewer_memory_writes","stream_memory","offline_test_mode","emergency_stop"];
   if(!p||sections.some(key=>!p[key]||typeof p[key]!=="object"||typeof p[key].enabled!=="boolean"))throw new Error("The permissions response has an invalid shape.");
@@ -1148,6 +4621,7 @@ async function refreshPermissions(){
   $("permission-proactive").checked=p.proactive_messages.enabled===true;
   $("permission-viewer-memory").checked=p.viewer_memory_writes.enabled===true;
   $("permission-stream-memory").checked=p.stream_memory.enabled===true;
+  savedPermissionValues=currentPermissionValues();
   $("permissions-summary").textContent=[
    "Chat output: "+(p.chat_output.enabled?"enabled":"disabled")+" ("+p.chat_output.platform+")",
    "Event reactions: "+(p.event_reactions.enabled?"enabled":"disabled")+" · "+p.event_reactions.selected_event_count+" selected response event(s)",
@@ -1158,59 +4632,215 @@ async function refreshPermissions(){
    "Offline test mode: "+(p.offline_test_mode.enabled?"enabled":"disabled"),
    "Emergency stop: "+(p.emergency_stop.enabled?"ACTIVE":"inactive")
   ].join("\n");
-  announceStatus("permissions-status","Permissions loaded.");
- }catch(error){announceStatus("permissions-status","Could not refresh permissions: "+error.message+" The previous permission selections and summary remain displayed.")}
+  updatePermissionEditState("Saved permissions reloaded from the server.");
+  return true;
+ }catch(error){updatePermissionEditState("Could not refresh permissions: "+error.message+" Previous values and unsaved edits were retained.");return false}
+ finally{permissionRefreshBusy=false;panel?.setAttribute("aria-busy","false");const status=$("permissions-status").textContent;updatePermissionEditState(status)}
 }
-$("permissions-refresh").onclick=refreshPermissions;
-$("permissions-save").onclick=async()=>{
- const payload={
-  chat_output_enabled:$("permission-chat-output").checked,
-  event_reactions_enabled:$("permission-event-reactions").checked,
-  action_execution_enabled:$("permission-actions").checked,
-  proactive_enabled:$("permission-proactive").checked,
-  viewer_memory_enabled:$("permission-viewer-memory").checked,
-  stream_memory_enabled:$("permission-stream-memory").checked
+$("permissions-refresh").onclick=()=>refreshPermissions();
+async function readBackPermissionValues(){
+ const result=await api("/api/v1/permissions");
+ const p=result&&result.permissions,sections=["chat_output","event_reactions","streamerbot_actions","proactive_messages","viewer_memory_writes","stream_memory","offline_test_mode","emergency_stop"];
+ if(!p||sections.some(key=>!p[key]||typeof p[key]!=="object"||typeof p[key].enabled!=="boolean"))throw new Error("The canonical permissions response has an invalid shape.");
+ return {
+  "permission-chat-output":p.chat_output.enabled,
+  "permission-event-reactions":p.event_reactions.enabled,
+  "permission-actions":p.streamerbot_actions.enabled,
+  "permission-proactive":p.proactive_messages.enabled,
+  "permission-viewer-memory":p.viewer_memory_writes.enabled,
+  "permission-stream-memory":p.stream_memory.enabled
  };
- try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});announceStatus("permissions-status","Permission settings saved.");await refreshPermissions()}
- catch(error){announceStatus("permissions-status","Save failed: "+error.message)}
+}
+$("permissions-save").onclick=async()=>{
+ if(permissionSaveBusy||permissionRefreshBusy)return;
+ const submitted={...currentPermissionValues()};
+ const payload={
+  chat_output_enabled:submitted["permission-chat-output"],
+  event_reactions_enabled:submitted["permission-event-reactions"],
+  action_execution_enabled:submitted["permission-actions"],
+  proactive_enabled:submitted["permission-proactive"],
+  viewer_memory_enabled:submitted["permission-viewer-memory"],
+  stream_memory_enabled:submitted["permission-stream-memory"]
+ };
+ let requestSubmitted=false;
+ permissionSaveBusy=true;const panel=$("system-central-permissions-and-outbound-controls");panel?.setAttribute("aria-busy","true");updatePermissionEditState();
+ try{
+  const expectedPermissions={
+   chat_output_enabled:savedPermissionValues["permission-chat-output"],
+   event_reactions_enabled:savedPermissionValues["permission-event-reactions"],
+   action_execution_enabled:savedPermissionValues["permission-actions"],
+   proactive_enabled:savedPermissionValues["permission-proactive"],
+   viewer_memory_enabled:savedPermissionValues["permission-viewer-memory"],
+   stream_memory_enabled:savedPermissionValues["permission-stream-memory"]
+  };
+  if(Object.values(expectedPermissions).some(value=>typeof value!=="boolean"))throw new Error("Refresh permissions before saving because the saved baseline is unavailable.");
+  const request=api("/api/v1/permissions/save",{method:"POST",body:JSON.stringify({permissions:payload,expected_permissions:expectedPermissions})});
+  requestSubmitted=true;
+  const result=await request;
+  const expectedApplyModes={chat_output_enabled:"next_message",event_reactions_enabled:"next_event",action_execution_enabled:"next_action",proactive_enabled:"next_proactive_check",viewer_memory_enabled:"next_memory_operation",stream_memory_enabled:"next_event"};
+  const applyInfo=result?.apply_info;
+  const applyInfoValid=!!applyInfo&&typeof applyInfo==="object"&&!Array.isArray(applyInfo)&&Object.keys(applyInfo).length===Object.keys(expectedApplyModes).length&&Object.entries(expectedApplyModes).every(([key,mode])=>{
+   const entry=applyInfo[key];
+   return !!entry&&typeof entry==="object"&&!Array.isArray(entry)&&Object.keys(entry).sort().join(",")==="description,mode"&&entry.mode===mode&&typeof entry.description==="string"&&entry.description.length>0&&entry.description===entry.description.trim();
+  });
+  const restartServices=result?.restart_dependency_services;
+  const restartMetadataValid=Array.isArray(result?.restart_required)&&result.restart_required.length===0&&!!restartServices&&typeof restartServices==="object"&&!Array.isArray(restartServices)&&Object.keys(restartServices).length===0;
+  if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value)||!applyInfoValid||!restartMetadataValid)throw new Error("The server did not confirm every submitted permission setting and its exact apply/restart metadata.");
+  savedPermissionValues=submitted;
+  updatePermissionEditState("Permission changes saved and confirmed for all six switches. The permissions summary remains at its last refresh; use Refresh permissions when you want to reload the broader effective-permission view.");
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(!requestSubmitted){
+   updatePermissionEditState("Permission save was not submitted: "+error.message+" No settings request was sent.");
+  }else{
+   try{
+    const canonical=await readBackPermissionValues();
+    savedPermissionValues=canonical;
+    const matches=permissionControlIds.every(id=>canonical[id]===submitted[id]);
+    updatePermissionEditState(error.status===409
+     ?"Permission settings changed in another editor. The latest saved switch baseline was reloaded; your current draft and the broader permissions summary were preserved. Review the switches before saving again; use Refresh permissions to reload the broader summary."
+     :matches
+      ?"Permission save response was uncertain, but canonical read-back matches all six submitted switches. Your current editor values and the broader permissions summary were preserved; use Refresh permissions to reload the summary."
+      :"Permission save response was uncertain. Canonical read-back differs from the submitted switches; your current editor values and the broader permissions summary were preserved. Use Refresh permissions to review the saved state before retrying.");
+   }catch(readError){
+    savedPermissionValues=null;
+    updatePermissionEditState("Permission save outcome is unknown: "+error.message+" Canonical read-back also failed: "+readError.message+" Your edits were retained, but saving is locked until Refresh permissions succeeds.");
+   }
+  }
+ }finally{permissionSaveBusy=false;panel?.setAttribute("aria-busy","false");const status=$("permissions-status").textContent;updatePermissionEditState(status)}
 };
-let emergencyStopEnabled=false;
-async function refreshEmergencyStop(){
+let emergencyStopEnabled=false,emergencyStopBaseline=null,emergencyStopRefreshBusy=false,emergencyStopMutationBusy=false;
+function renderEmergencyStopState(){
+ const toggle=$("emergency-stop-toggle"),refreshButton=$("emergency-stop-refresh"),panel=$("system-central-permissions-and-outbound-controls");
+ $("emergency-stop-banner").hidden=!emergencyStopEnabled;
+ $("emergency-stop-status").className=emergencyStopEnabled?"bad":"ok";
+ toggle.textContent=emergencyStopEnabled?"Clear emergency stop…":"Activate emergency stop…";
+ toggle.disabled=emergencyStopMutationBusy||emergencyStopRefreshBusy||typeof emergencyStopBaseline!=="boolean";
+ refreshButton.disabled=emergencyStopMutationBusy||emergencyStopRefreshBusy;
+ panel?.setAttribute("aria-busy",String(emergencyStopMutationBusy||emergencyStopRefreshBusy));
+}
+async function refreshEmergencyStop({afterMutation=false}={}){
+ if(emergencyStopMutationBusy&&!afterMutation)return false;
+ if(emergencyStopRefreshBusy)return false;
+ emergencyStopRefreshBusy=true;renderEmergencyStopState();
  try{
   const state=await api("/api/v1/emergency-stop");
   if(!state||typeof state.enabled!=="boolean")throw new Error("The emergency-stop status response has an invalid shape.");
   emergencyStopEnabled=state.enabled;
+  emergencyStopBaseline=state.enabled;
   announceStatus("emergency-stop-status",emergencyStopEnabled?"ACTIVE — outbound effects blocked":"Inactive — normal permissions apply");
-  $("emergency-stop-banner").hidden=!emergencyStopEnabled;
-  $("emergency-stop-status").className=emergencyStopEnabled?"bad":"ok";
-  $("emergency-stop-toggle").textContent=emergencyStopEnabled?"Clear emergency stop…":"Activate emergency stop…";
   $("emergency-stop-help").textContent=emergencyStopEnabled?"The stop is persisted in the application data volume and survives reconnects, runtime restarts and configuration changes.":"Emergency stop is not active.";
- }catch(error){announceStatus("emergency-stop-status","Status unavailable: "+error.message+" The previous emergency-stop state remains displayed.")}
+  return true;
+ }catch(error){
+  emergencyStopBaseline=null;
+  announceStatus("emergency-stop-status","Status unavailable: "+error.message+" The previous emergency-stop state remains displayed but cannot be changed until Refresh status succeeds.");
+  return false
+ }
+ finally{emergencyStopRefreshBusy=false;renderEmergencyStopState()}
 }
-$("emergency-stop-refresh").onclick=refreshEmergencyStop;
-$("emergency-stop-open").onclick=()=>activateTab("system");
+$("emergency-stop-refresh").onclick=()=>refreshEmergencyStop();
+$("emergency-stop-open").onclick=()=>activateTab("safety");
 $("emergency-stop-toggle").onclick=async()=>{
- const enabled=!emergencyStopEnabled;
- const phrase=enabled?"ENABLE EMERGENCY STOP":"CLEAR EMERGENCY STOP";
- if(!await window.LocalCastUI.confirmAction(enabled?"Immediately block all outbound messages and external actions?":"Clearing the stop re-enables normal outbound permissions for future events. Continue?"))return;
- const typed=window.prompt("Type "+phrase+" to confirm.");
- if(typed!==phrase){$("emergency-stop-help").textContent="No change made; confirmation did not match.";return}
- const button=$("emergency-stop-toggle");button.disabled=true;
+ if(emergencyStopMutationBusy||emergencyStopRefreshBusy||typeof emergencyStopBaseline!=="boolean")return;
+ emergencyStopMutationBusy=true;renderEmergencyStopState();
+ let mutationRequestSubmitted=false;
  try{
-  await api("/api/v1/emergency-stop",{method:"POST",body:JSON.stringify({enabled,confirmation:phrase})});
-  await refreshEmergencyStop();
+  const expectedEnabled=emergencyStopBaseline;
+  const enabled=!expectedEnabled;
+  const phrase=enabled?"ENABLE EMERGENCY STOP":"CLEAR EMERGENCY STOP";
+  if(!await window.LocalCastUI.confirmAction(enabled?"Immediately block all outbound messages and external actions?":"Clearing the stop re-enables normal outbound permissions for future events. Continue?"))return;
+  const typed=window.prompt("Type "+phrase+" to confirm.");
+  if(typed!==phrase){$("emergency-stop-help").textContent="No change made; confirmation did not match.";return}
+  
+  const emergencyStopPromise=api("/api/v1/emergency-stop",{method:"POST",body:JSON.stringify({enabled,expected_enabled:expectedEnabled,confirmation:phrase})});
+   mutationRequestSubmitted=true;
+   const result=await emergencyStopPromise;
+  if(!result||!result.emergency_stop||typeof result.emergency_stop.enabled!=="boolean"||result.emergency_stop.enabled!==enabled)throw new Error("The server did not confirm the requested emergency-stop state.");
+  emergencyStopEnabled=result.emergency_stop.enabled;
+  emergencyStopBaseline=result.emergency_stop.enabled;
+  announceStatus("emergency-stop-status",enabled?"ACTIVE — outbound effects blocked":"Inactive — normal permissions apply");
   $("emergency-stop-help").textContent=enabled?"Emergency stop is active. Queued work was discarded; pending external effects are blocked.":"Emergency stop cleared. No queued messages were replayed.";
- }catch(error){$("emergency-stop-help").textContent="Could not change emergency stop: "+error.message}
- finally{button.disabled=false}
+  await refreshEmergencyStop({afterMutation:true});
+ }catch(error){
+  mutationRequestSubmitted=mutationRequestSubmitted||error.requestSubmitted===true;
+  if(!mutationRequestSubmitted){
+   $("emergency-stop-help").textContent="Emergency-stop change was not submitted: "+error.message+" No state change was requested.";
+  }else{
+   $("emergency-stop-help").textContent=error.status===409
+    ?"Emergency-stop state changed in another dashboard. No change was applied by this request; the latest persisted state is being refreshed. Review it before trying again."
+    :"Emergency-stop change is unconfirmed: "+error.message+" The server may have applied it. Checking the persisted state now; do not retry until that state is known.";
+   const reconciled=await refreshEmergencyStop({afterMutation:true});
+   if(reconciled)$("emergency-stop-help").textContent=error.status===409
+    ?"The latest emergency-stop state was loaded after a stale-dashboard conflict. Review the current state before making another change."
+    :"Persisted emergency-stop state refreshed after an unconfirmed change. "+(emergencyStopEnabled?"Emergency stop is ACTIVE; outbound effects are blocked.":"Emergency stop is INACTIVE; normal permissions apply. No queued messages are replayed automatically.");
+   else $("emergency-stop-help").textContent="Emergency-stop state remains unknown because the change response and follow-up status read could not be confirmed. Keep the current displayed state as unverified and use Refresh status before attempting another change.";
+  }
+ }
+ finally{emergencyStopMutationBusy=false;renderEmergencyStopState()}
 };
+function diagnosticsOwner(component){
+ const name=String(component||"").toLowerCase();
+ if(/streamer.?bot|obs|connection|websocket/.test(name))return {label:"Open connection settings",target:"system-connection-settings",reason:"Check the endpoint, credentials and connection status in the owning connection editor."};
+ if(/llama|model|inference|engine/.test(name))return {label:"Open model and inference settings",target:"model-library-workspace",reason:"Check model availability and server readiness. Hardware allocation is managed separately under Hardware & inference."};
+ if(/gpu|hardware|cpu|memory|resource/.test(name))return {label:"Open hardware and inference",target:"system-hardware-and-inference-settings",reason:"Review detected hardware, resource availability and inference allocation."};
+ if(/runtime|chatbot|companion/.test(name))return {label:"Open runtime controls",target:"system-connection-settings",reason:"Review companion runtime state and its service dependencies."};
+ if(/storage|database|backup|disk/.test(name))return {label:"Open backup centre",target:"system-backup-centre",reason:"Review application-data storage and verified backups before attempting recovery."};
+ if(/permission|security|auth/.test(name))return {label:"Open safety and permissions",target:"system-central-permissions-and-outbound-controls",reason:"Review access policy and the relevant permission switches."};
+ return {label:"Open diagnostics",target:"system-diagnostics-and-troubleshooting",reason:"Review the technical report and recent sanitized errors."};
+}
+function renderDiagnosticsGuidance(report){
+ const root=$("diagnostics-guidance");if(!root)return;
+ const fragment=document.createDocumentFragment(),items=[];
+ const healthy=new Set(["ok","healthy","ready","connected","running","available","success","passed","enabled"]);
+ Object.entries(report.components||{}).forEach(([name,component])=>{
+  const state=String(component.state||"unknown"),normalized=state.toLowerCase();
+  if(healthy.has(normalized))return;
+  const owner=diagnosticsOwner(name);
+  items.push({title:name+" · "+state,detail:component.last_error_type?"Last error type: "+String(component.last_error_type):owner.reason,...owner});
+ });
+ const issues=Array.isArray(report.issues)?report.issues:[];
+ issues.slice(0,20).forEach(issue=>{
+  const owner=diagnosticsOwner(issue.component);
+  const title=typeof issue.title==="string"&&issue.title.trim()?issue.title:[issue.component,issue.severity].filter(Boolean).join(" · ")||"Diagnostic issue";
+  const detail=[issue.detail,typeof issue.possible_cause==="string"&&issue.possible_cause.trim()?"Possible cause (not confirmed): "+issue.possible_cause:"",typeof issue.remediation==="string"&&issue.remediation.trim()?"Next step: "+issue.remediation:""].filter(Boolean).join(" ");
+  items.push({title,detail:detail||owner.reason,severity:issue.severity,...owner});
+ });
+ if(!issues.length)(report.recent_errors||[]).slice(0,8).forEach(error=>{
+  const owner=diagnosticsOwner(error.component);
+  const title=[error.component,error.error_type].filter(Boolean).join(" · ")||"Recent error";
+  const detail=typeof error.remediation==="string"&&error.remediation.trim()?error.remediation:owner.reason;
+  items.push({title,detail,...owner});
+ });
+ (report.bottlenecks||[]).forEach(value=>items.push({title:"Potential bottleneck",detail:String(value),label:"Review diagnostics",target:"system-diagnostics-and-troubleshooting"}));
+ (report.warnings||[]).forEach(value=>items.push({title:"Warning",detail:String(value),label:"Review diagnostics",target:"system-diagnostics-and-troubleshooting"}));
+ const seen=new Set();
+ items.forEach(item=>{
+  const key=item.title+"|"+item.detail+"|"+item.target;if(seen.has(key))return;seen.add(key);
+  const card=document.createElement("article");card.className="diagnostics-guidance-item";
+  const heading=document.createElement("h3");heading.textContent=item.title;
+  const detail=document.createElement("p");detail.className="muted";detail.textContent=item.detail;
+  const severity=document.createElement("p");severity.className="muted";severity.textContent=item.severity?"Severity: "+String(item.severity):"Review the reported condition; this guidance does not change settings or restart services.";
+  const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=item.label;button.title=item.label+": "+item.title;button.setAttribute("aria-label",item.label+": "+item.title);
+  button.addEventListener("click",()=>activateWorkspacePanel(item.target));
+  card.append(heading,detail,severity,button);fragment.appendChild(card);
+ });
+ if(!items.length){const empty=document.createElement("div");empty.className="empty-state";const heading=document.createElement("h3");heading.textContent="No actionable issues found";const message=document.createElement("p");message.className="muted";message.textContent="This self-check returned no component warnings, actionable issues, recent errors, bottlenecks or warnings that need follow-up. It is a point-in-time local diagnostic result, not proof that every external integration or live-stream workflow is functioning.";empty.append(heading,message);fragment.appendChild(empty)}
+ root.replaceChildren(fragment);
+}
+let diagnosticsRefreshBusy=false;
 async function refreshDiagnostics(){
+ if(diagnosticsRefreshBusy)return false;
+ diagnosticsRefreshBusy=true;
  const panel=$("system-diagnostics-and-troubleshooting"),refreshButton=$("diagnostics-refresh"),output=$("diagnostics-output");
  const hadPrevious=Boolean(output&&output.textContent&&output.textContent!=="No diagnostic report loaded.");
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
  announceStatus("diagnostics-status","Checking…");
  try{
   const report=await api("/api/v1/diagnostics");
-  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||Object.values(report.components).some(item=>!item||typeof item.state!=="string")||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!item||typeof item!=="object")||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!item||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string"))throw new Error("The diagnostics response has an invalid shape.");
+  const isRecord=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
+  const invalidDiagnosticsReport=!isRecord(report)||typeof report.generated_at!=="string"||!Number.isFinite(Date.parse(report.generated_at))||typeof report.overall!=="string"||!isRecord(report.components)||Object.values(report.components).some(item=>!isRecord(item)||typeof item.state!=="string"||(item.last_error_type!==undefined&&typeof item.last_error_type!=="string"))||!isRecord(report.resources)||!isRecord(report.hardware)||!isRecord(report.inference_metrics)||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!isRecord(item)||typeof item.observed_at!=="string"||typeof item.component!=="string"||typeof item.severity!=="string"||typeof item.error_type!=="string"||typeof item.detail!=="string"||typeof item.remediation!=="string")||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!isRecord(item)||typeof item.timestamp!=="string"||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string")||typeof report.privacy!=="string"||report.read_only!==true;
+  const invalidDiagnosticIssues=report&&report.issues!==undefined&&(!Array.isArray(report.issues)||report.issues.some(item=>!isRecord(item)||typeof item.observed_at!=="string"||typeof item.component!=="string"||typeof item.severity!=="string"||typeof item.title!=="string"||typeof item.detail!=="string"||typeof item.remediation!=="string"||(item.possible_cause!==undefined&&typeof item.possible_cause!=="string")));
+  if(invalidDiagnosticsReport||invalidDiagnosticIssues)throw new Error("The diagnostics response has an invalid shape.");
   const lines=[
    "Overall: "+report.overall,
    "",
@@ -1226,34 +4856,96 @@ async function refreshDiagnostics(){
    JSON.stringify(report.inference_metrics||{},null,2),
    ...(report.bottlenecks||[]).map(item=>"Bottleneck: "+item),
    "",
+   "Actionable issues (sanitized):",
+   ...(report.issues||[]).length?(report.issues||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.title+" · "+item.detail+(item.possible_cause?" Possible cause (not confirmed): "+item.possible_cause:"")+" Next step: "+item.remediation):["No actionable issues were included in this diagnostic report."],
+   "",
    "Recent errors (sanitized):",
-   ...(report.recent_errors||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.error_type+" · "+item.remediation),
+   ...(report.recent_errors||[]).length?(report.recent_errors||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.error_type+" · "+item.remediation):["No recent errors were included in this diagnostic report."],
    "",
    "Recent safe events:",
-   ...(report.recent_events||[]).map(event=>(event.timestamp?event.timestamp+" ":"")+event.event),
+   ...(report.recent_events||[]).length?(report.recent_events||[]).map(event=>(event.timestamp?event.timestamp+" ":"")+event.event):["No recent safe events were included in this diagnostic report."],
    "",
    "Warnings:",
-   ...(report.warnings||[]).map(item=>"- "+item),
+   ...(report.warnings||[]).length?(report.warnings||[]).map(item=>"- "+item):["No warnings were included in this diagnostic report."],
   ];
-  $("diagnostics-output").textContent=lines.join("\n");
-  announceStatus("diagnostics-status","Updated "+new Date(report.generated_at).toLocaleTimeString()+" · "+report.overall);
+  renderDiagnosticsGuidance(report);
+  output.textContent=lines.join("\n");
+  announceStatus("diagnostics-status","Updated "+(report.generated_at&&Number.isFinite(Date.parse(report.generated_at))?new Date(report.generated_at).toLocaleTimeString():"time unavailable")+" · "+report.overall);
  }catch(error){announceStatus("diagnostics-status","Diagnostic check failed: "+error.message+(hadPrevious?" The previous report remains displayed.":""))}
- finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
+ finally{diagnosticsRefreshBusy=false;panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
 }
 $("diagnostics-refresh").onclick=refreshDiagnostics;
 $("diagnostics-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText($("diagnostics-output").textContent);announceStatus("diagnostics-status","Diagnostic report copied.")}
  catch(error){announceStatus("diagnostics-status","Clipboard unavailable; select and copy the report manually.")}
 };
-async function refreshBackups(){
+let backupRestoreInFlight=false,backupCreateInFlight=false,backupInspectInFlight=false;let backupInventoryRefreshInFlight=false;
+function renderBackupMutationState(){
+ const busy=backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight;
+ const create=$("backup-create"),refresh=$("backup-refresh"),panel=$("system-backup-centre");
+ if(create)create.disabled=busy;
+ if(refresh)refresh.disabled=busy;
+ document.querySelectorAll("[data-backup-restore],[data-backup-inspect]").forEach(button=>{button.disabled=busy});
+ panel?.setAttribute("aria-busy",busy?"true":"false");
+}
+function setBackupRestoreInFlight(value){backupRestoreInFlight=Boolean(value);renderBackupMutationState()}
+function setBackupInspectInFlight(value){backupInspectInFlight=Boolean(value);renderBackupMutationState()}
+async function refreshRestoredApplicationState(){
+ const tasks=[
+  ["Saved settings",()=>loadSettings()],
+  ["Runtime status",()=>refreshRuntime()],
+  ["Analytics",()=>refreshAnalytics()],
+  ["Network allowlist",()=>refreshNetworkAllowlist({discard:true})],
+  ["Per-model inference parameters",()=>refreshModelParameters()],
+  ["Emergency stop",()=>refreshEmergencyStop()],
+  ["Diagnostics",()=>refreshDiagnostics()],
+  ["OBS connection",()=>refreshObsConfig({discard:true})],
+  ["Central permissions",()=>refreshPermissions()],
+  ["Saved configuration profiles",()=>refreshProfiles({discard:true})],
+  ["Profile templates",()=>refreshProfileTemplates()],
+  ["Character profile",()=>refreshCharacterProfile({discard:true})],
+  ["Saved character library",()=>refreshNamedCharacters()],
+  ["Character continuity",()=>refreshCharacterContinuity({discard:true})],
+  ["Viewer records",()=>refreshViewers({discard:true})],
+  ["Viewer digests",()=>refreshViewerDigests({afterMutation:true})],
+  ["Prompt drafts",()=>refreshPromptDrafts()],
+  ["Inference hardware",()=>refreshHardware({allowPending:true})],
+  ["Advanced settings",()=>refreshAdvancedSettings({allowPending:true})],
+  ["Automatic backup schedule",()=>refreshBackupSchedule({discard:true})],
+  ["Setup state",()=>refreshSetup()],
+  ["Configuration overview",()=>refreshConfigurationOverview()]
+ ];
+ const results=await Promise.allSettled(tasks.map(([,refresh])=>Promise.resolve().then(refresh)));
+ const failed=tasks.filter((task,index)=>results[index].status==="rejected"||results[index].value===false).map(([label])=>label);
+ return {refreshed:tasks.length-failed.length,failed};
+}
+function isValidBackupCreationResponse(backup){
+ return Boolean(backup&&typeof backup==="object"&&!Array.isArray(backup)
+  &&Object.keys(backup).sort().join(",")==="created_at,file_count,filename,includes_models,scope,size_bytes"
+  &&typeof backup.filename==="string"&&/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(backup.filename)
+  &&isValidBackupTimestamp(backup.created_at)
+  &&Number.isSafeInteger(backup.size_bytes)&&backup.size_bytes>0
+  &&Number.isSafeInteger(backup.file_count)&&backup.file_count>=0
+  &&backup.scope==="application-data-only"&&backup.includes_models===false);
+}
+function isValidBackupTimestamp(value){
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(value))return false;
+ const timestamp=Date.parse(value);
+ if(!Number.isFinite(timestamp))return false;
+ const parsed=new Date(timestamp);
+ return parsed.toISOString().slice(0,19)===value.slice(0,19);
+}
+async function refreshBackups(options={}){
+ if(backupInventoryRefreshInFlight||((backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)&&!options.afterMutation))return false;
+ backupInventoryRefreshInFlight=true;
  const root=$("backup-list"),panel=$("system-backup-centre"),refreshButton=$("backup-refresh");
  const hadPrevious=Boolean(root&&root.childElementCount),fragment=document.createDocumentFragment();
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
  announceStatus("backup-status","Loading verified backups…");
  try{
   const data=await api("/api/v1/backups");
-  if(!data||!Array.isArray(data.backups)||data.backups.some(item=>!item||typeof item.filename!=="string"||!item.filename||!Number.isFinite(item.file_count)||!Number.isFinite(item.size_bytes)))throw new Error("The verified-backup response has an invalid shape.");
-  if(!data.backups.length){root.replaceChildren();announceStatus("backup-status","No verified backups yet.");return}
+  if(!data||!Array.isArray(data.backups)||data.backups.some(item=>{if(!item||typeof item.filename!=="string"||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(item.filename)||!Number.isSafeInteger(item.file_count)||item.file_count<0||!Number.isSafeInteger(item.size_bytes)||item.size_bytes<0||!isValidBackupTimestamp(item.created_at)||item.scope!=="application-data-only"||item.includes_models!==false)return true;return false;})||new Set(data.backups.map(item=>item.filename)).size!==data.backups.length)throw new Error("The verified-backup response has an invalid shape or duplicate archive identities.");
+  if(!data.backups.length){const empty=document.createElement("div");empty.className="empty-state";const heading=document.createElement("h3");heading.textContent="No verified recovery points";const message=document.createElement("p");message.className="muted";message.textContent="Create an application-data backup before changing settings, applying migrations or restoring older state. Backups protect application settings, viewer memory and conversation continuity; model files are stored separately and are not included.";message.id="backup-empty-help";const create=document.createElement("button");create.type="button";create.textContent="Create application-data backup";create.setAttribute("aria-describedby","backup-empty-help");create.disabled=backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight;create.addEventListener("click",()=> $("backup-create")?.click());empty.append(heading,message,create);root.replaceChildren(empty);announceStatus("backup-status","No verified backups yet. Create an application-data backup to establish your first recovery point.");return true}
   data.backups.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=item.filename;card.appendChild(title);
@@ -1261,67 +4953,214 @@ async function refreshBackups(){
    detail.textContent=(item.created_at?new Date(item.created_at).toLocaleString():"Date unavailable")+" · "+item.file_count+" files · "+(item.size_bytes/1024/1024).toFixed(2)+" MB · application data only · models excluded";
    card.appendChild(detail);
    const actions=document.createElement("div");actions.className="row";
-   const inspect=document.createElement("button");inspect.className="secondary";inspect.textContent="Inspect";
-   inspect.onclick=async()=>{try{const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));const b=info.backup;const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".\n"+lines)}catch(error){announceStatus("backup-status","Inspection failed: "+error.message)}};
-   const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";
-   restore.onclick=async()=>{
+   const inspect=document.createElement("button");inspect.className="secondary";inspect.textContent="Inspect";inspect.title="Inspect the verified contents of backup "+item.filename;inspect.setAttribute("aria-label","Inspect backup "+item.filename);inspect.dataset.backupInspect="true";
+   inspect.onclick=async()=>{
+    if(backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
+    setBackupInspectInFlight(true);announceStatus("backup-status","Inspecting and verifying "+item.filename+"…");
     try{
      const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
-     const b=info.backup;
+     const b=info?.backup;
+     if(!b||b.filename!==item.filename||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(b.filename)||!isValidBackupTimestamp(b.created_at)||!Number.isSafeInteger(b.size_bytes)||b.size_bytes<0||b.scope!=="application-data-only"||b.includes_models!==false||b.integrity!=="verified"||typeof b.restore_effect!=="string"||!b.restore_effect||!Array.isArray(b.files)||!Number.isSafeInteger(b.file_count)||b.file_count<0||b.file_count!==b.files.length||b.files.some(file=>!file||typeof file.path!=="string"||!file.path||!Number.isSafeInteger(file.size_bytes)||file.size_bytes<0||typeof file.sha256!=="string"||!/^[0-9a-f]{64}$/.test(file.sha256))||new Set(b.files.map(file=>file.path)).size!==b.files.length)throw new Error("The backup inspection response has an invalid shape.");
+     const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");
+     announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".\n"+(lines||"The verified backup contains no file entries."));
+    }catch(error){announceStatus("backup-status","Inspection failed: "+error.message)}
+    finally{setBackupInspectInFlight(false)}
+   };
+   const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.title="Restore application data from backup "+item.filename+"; requires confirmation";restore.setAttribute("aria-label","Restore application data from backup "+item.filename);restore.dataset.backupRestore="true";restore.dataset.configAdvanced="true";restore.hidden=document.documentElement.dataset.configurationMode!=="advanced";restore.disabled=backupRestoreInFlight;
+   restore.onclick=async()=>{
+    if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
+    const pendingDrafts=pendingConfigurationEditorEdits({includeTransferDraft:false});
+    if(pendingDrafts.includes("An editor save, refresh, preview, import or system operation is still in progress")){
+     announceStatus("backup-status","Restore blocked because an editor or system operation is still in progress. Wait for it to finish, then inspect the selected backup again.");
+     return;
+    }
+    const draftSnapshot=pendingDrafts.filter(label=>label!=="An editor save, refresh, preview, import or system operation is still in progress").slice().sort();
+    let restoreRequestStarted=false;
+    setBackupRestoreInFlight(true);
+    try{
+     if(draftSnapshot.length){
+      const confirmed=await window.LocalCastUI.confirmAction("A full application restore replaces saved application data. The following unsaved dashboard drafts are not part of the backup and will be discarded when restored state is reloaded:\n\n"+draftSnapshot.join("\n")+"\n\nContinue with the restore?");
+      if(!confirmed)return;
+      const currentDrafts=pendingConfigurationEditorEdits({includeTransferDraft:false}).filter(label=>label!=="An editor save, refresh, preview, import or system operation is still in progress").slice().sort();
+      if(JSON.stringify(currentDrafts)!==JSON.stringify(draftSnapshot)){
+       announceStatus("backup-status","Restore cancelled because the set of unsaved dashboard drafts changed while confirmation was open. Your current edits were preserved; review them and start the restore again.");
+       return;
+      }
+     }
+     const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
+     const b=info?.backup;
+     if(!b||b.filename!==item.filename||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(b.filename)||!isValidBackupTimestamp(b.created_at)||!Number.isSafeInteger(b.size_bytes)||b.size_bytes<0||b.scope!=="application-data-only"||b.includes_models!==false||b.integrity!=="verified"||typeof b.restore_effect!=="string"||!b.restore_effect||!Array.isArray(b.files)||!Number.isSafeInteger(b.file_count)||b.file_count<0||b.file_count!==b.files.length||b.files.some(file=>!file||typeof file.path!=="string"||!file.path||!Number.isSafeInteger(file.size_bytes)||file.size_bytes<0||typeof file.sha256!=="string"||!/^[0-9a-f]{64}$/.test(file.sha256))||new Set(b.files.map(file=>file.path)).size!==b.files.length)throw new Error("The backup inspection response is incomplete or invalid; restore confirmation was not opened.");
      if(!await window.LocalCastUI.confirmAction("Restore "+b.filename+"? This replaces application settings, memory and continuity data with this "+b.file_count+"-file snapshot. A safety checkpoint will be created first. Models and existing backups are preserved."))return;
+     const latestDrafts=pendingConfigurationEditorEdits({includeTransferDraft:false});
+     if(latestDrafts.includes("An editor save, refresh, preview, import or system operation is still in progress")){
+      announceStatus("backup-status","Restore cancelled because an editor or system operation started while confirmation was open. No application data was replaced; wait for it to finish and inspect the backup again.");return;
+     }
+     const latestDraftSnapshot=latestDrafts.slice().sort();
+     if(JSON.stringify(latestDraftSnapshot)!==JSON.stringify(draftSnapshot)){
+      announceStatus("backup-status","Restore cancelled because the set of unsaved dashboard drafts changed while the final confirmation was open. Your current edits were preserved; review them and start the restore again.");return;
+     }
      const runtime=await api("/api/v1/runtime");
      if(runtime.runtime&&runtime.runtime.running){announceStatus("backup-status","Stop the companion runtime before restoring. The dashboard/backend will remain available.");return}
      const typed=window.prompt("Type RESTORE BACKUP "+item.filename+" to confirm. No service will be restarted automatically.");
      if(typed!=="RESTORE BACKUP "+item.filename){announceStatus("backup-status","Restore cancelled.");return}
      restore.disabled=true;announceStatus("backup-status","Creating safety checkpoint and restoring…");
+     restoreRequestStarted=true;
      const result=await api("/api/v1/backups/restore",{method:"POST",body:JSON.stringify({filename:item.filename,confirmation:typed})});
-     announceStatus("backup-status","Restored "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". Review settings, then start the chatbot runtime when ready.");
-     await refreshBackups();
-    }catch(error){announceStatus("backup-status","Restore failed: "+error.message)}
-    finally{restore.disabled=false}
+     if(!result?.restore||result.restore.restored!==true||result.restore.filename!==item.filename||!Number.isSafeInteger(result.restore.file_count)||result.restore.file_count!==b.file_count||typeof result.restore.safety_checkpoint!=="string"||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(result.restore.safety_checkpoint)||result.restore.safety_checkpoint===item.filename||result.restore.models_preserved!==true||result.restore.backups_preserved!==true||result.restore.runtime_restarted!==false)throw new Error("The server response did not confirm the selected backup, restored file count, distinct safety checkpoint, model/backup preservation and stopped-runtime state.");
+     const [inventoryRefreshed,stateRefresh]=await Promise.all([refreshBackups({afterMutation:true}),refreshRestoredApplicationState()]);
+     announceStatus("backup-status","Restore confirmed: "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". "+(inventoryRefreshed?"Backup inventory refreshed. ":"Backup inventory refresh failed. ")+stateRefresh.refreshed+"/"+(stateRefresh.refreshed+stateRefresh.failed.length)+" restored application views refreshed."+(stateRefresh.failed.length?" Could not refresh: "+stateRefresh.failed.join(", ")+". Do not rely on stale dashboard values; refresh these views before editing or starting the runtime.":" All refreshed views now reflect the restored saved state.")+" Review the restored configuration before starting the chatbot runtime.");
+    }catch(error){
+     if(restoreRequestStarted&&error.status===409&&/stop the companion runtime before restoring/i.test(error.message)){
+      announceStatus("backup-status","Restore was rejected before any application data was replaced: the companion runtime is running. Stop the runtime and review the selected backup before trying again.");
+     }else if(restoreRequestStarted&&error.requestSubmitted!==false){
+      const [inventoryRefreshed,stateRefresh]=await Promise.all([refreshBackups({afterMutation:true}),refreshRestoredApplicationState()]);
+      announceStatus("backup-status","Restore outcome is unconfirmed: "+error.message+" The server may have completed the restore before its response was lost. "+(inventoryRefreshed?"The backup inventory was refreshed. ":"The backup inventory could not be refreshed. ")+stateRefresh.refreshed+"/"+(stateRefresh.refreshed+stateRefresh.failed.length)+" application views were refreshed."+(stateRefresh.failed.length?" Could not refresh: "+stateRefresh.failed.join(", ")+".":"")+" These read-backs cannot prove whether the restore completed. Inspect the active settings and runtime state before retrying; do not assume the restore failed.");
+     }else announceStatus("backup-status","Restore could not be started: "+error.message);
+    }
+    finally{setBackupRestoreInFlight(false)}
    };
    actions.append(inspect,restore);card.appendChild(actions);fragment.appendChild(card);
   });
   root.replaceChildren(fragment);
-  announceStatus("backup-status",data.backups.length+" verified backup(s).");
- }catch(error){announceStatus("backup-status",error.message+(hadPrevious?" The previous verified backup list remains displayed.":""))}
- finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
+  announceStatus("backup-status",data.backups.length+" verified backup(s).");return true;
+ }catch(error){announceStatus("backup-status",error.message+(hadPrevious?" The previous verified backup list remains displayed.":""));return false}
+ finally{backupInventoryRefreshInFlight=false;panel?.setAttribute("aria-busy",(backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight}
 }
-async function refreshBackupSchedule(){
+const BACKUP_SCHEDULE_FIELDS={enabled:"backup-schedule-enabled",interval_hours:"backup-schedule-interval",retention_count:"backup-schedule-retention"};
+let backupScheduleBaseline=null,backupScheduleLoading=false,backupScheduleSaving=false,backupScheduleConfirmingRefresh=false,backupScheduleRefreshRequest=0;
+function readBackupScheduleEditor(){return {enabled:$("backup-schedule-enabled").checked,interval_hours:Number($("backup-schedule-interval").value),retention_count:Number($("backup-schedule-retention").value)}}
+function backupScheduleDirty(){return Boolean(backupScheduleBaseline)&&JSON.stringify(readBackupScheduleEditor())!==JSON.stringify(backupScheduleBaseline)}
+function renderBackupScheduleState(message){
+ const dirty=backupScheduleDirty();
+ $("backup-schedule-save").disabled=backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||!backupScheduleBaseline||!dirty;
+ $("backup-schedule-refresh").disabled=backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh;
+ Object.values(BACKUP_SCHEDULE_FIELDS).forEach(id=>{$(id).disabled=backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh});
+ const state=message||(backupScheduleLoading?"Loading saved backup schedule…":backupScheduleSaving?"Saving backup schedule…":backupScheduleConfirmingRefresh?"Confirming schedule refresh…":!backupScheduleBaseline?"Load the saved schedule before editing.":dirty?"Unsaved backup schedule changes.":"Backup schedule is saved.");
+ const status=$("backup-schedule-status");status.setAttribute("aria-busy",backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh?"true":"false");
+ announceStatus("backup-schedule-status",state);
+}
+function isValidBackupScheduleTimestamp(value){
+ if(typeof value!=="string")return false;
+ const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|\+00:00)$/.exec(value);
+ if(!match)return false;
+ const [,yearText,monthText,dayText,hourText,minuteText,secondText]=match;
+ const year=Number(yearText),month=Number(monthText),day=Number(dayText),hour=Number(hourText),minute=Number(minuteText),second=Number(secondText);
+ const leapYear=year%4===0&&(year%100!==0||year%400===0),monthDays=[31,leapYear?29:28,31,30,31,30,31,31,30,31,30,31];
+ if(month<1||month>12||day<1||day>monthDays[month-1]||hour>23||minute>59||second>59)return false;
+ return Number.isFinite(Date.parse(value));
+}
+function isValidBackupScheduleResponse(schedule){
+ return Boolean(schedule&&typeof schedule==="object"&&!Array.isArray(schedule)
+  &&Object.keys(schedule).sort().join(",")==="enabled,interval_hours,last_filename,last_run_at,retention_count"
+  &&typeof schedule.enabled==="boolean"
+  &&Number.isInteger(schedule.interval_hours)&&[6,12,24,48,168].includes(schedule.interval_hours)
+  &&Number.isInteger(schedule.retention_count)&&[3,7,14,30,60].includes(schedule.retention_count)
+  &&(schedule.last_run_at===null||isValidBackupScheduleTimestamp(schedule.last_run_at))
+  &&(schedule.last_filename===null||(typeof schedule.last_filename==="string"&&/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(schedule.last_filename))));
+}
+function backupScheduleSummary(schedule){
+ return schedule.enabled
+  ?"Enabled · every "+schedule.interval_hours+" hours · last run: "+(schedule.last_run_at?new Date(schedule.last_run_at).toLocaleString():"not yet")
+  :"Disabled · no automatic backups will run"+(schedule.last_run_at?" · last run: "+new Date(schedule.last_run_at).toLocaleString():"");
+}
+async function refreshBackupSchedule({discard=false}={}){
+ if(backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh)return false;
+ const requestId=++backupScheduleRefreshRequest;
+ const before=JSON.stringify(readBackupScheduleEditor());
+ const baselineBefore=JSON.stringify(backupScheduleBaseline);
+ if(backupScheduleDirty()&&!discard){
+  backupScheduleConfirmingRefresh=true;renderBackupScheduleState();
+  let confirmed=false,confirmationError=null;
+  try{confirmed=await window.LocalCastUI.confirmAction("Discard unsaved automatic-backup schedule changes and reload the saved schedule?")}
+  catch(error){confirmationError=error}
+  finally{backupScheduleConfirmingRefresh=false;renderBackupScheduleState()}
+  if(confirmationError){renderBackupScheduleState("Schedule refresh confirmation failed: "+confirmationError.message+" Your current draft was preserved; retry refresh when ready.");return false}
+  if(!confirmed)return false;
+ }
+ if(requestId!==backupScheduleRefreshRequest)return;
+ if(before!==JSON.stringify(readBackupScheduleEditor())||baselineBefore!==JSON.stringify(backupScheduleBaseline)){
+  renderBackupScheduleState("Schedule refresh cancelled because the editor or saved baseline changed while confirmation was open. Your current draft was preserved.");
+  return;
+ }
+ if(backupScheduleLoading||backupScheduleSaving)return;
+ backupScheduleLoading=true;renderBackupScheduleState();
  try{
-  const result=await api("/api/v1/backups/schedule");const s=result&&result.schedule;if(!s||typeof s.enabled!=="boolean"||!Number.isFinite(s.interval_hours)||!Number.isFinite(s.retention_count))throw new Error("The backup-schedule response has an invalid shape.");
-  $("backup-schedule-enabled").checked=s.enabled===true;
-  $("backup-schedule-interval").value=String(s.interval_hours);
-  $("backup-schedule-retention").value=String(s.retention_count);
-  announceStatus("backup-schedule-status",s.enabled
-   ?"Enabled · every "+s.interval_hours+" hours · last run: "+(s.last_run_at?new Date(s.last_run_at).toLocaleString():"not yet")
-   :"Disabled · no automatic backups will run");
- }catch(error){announceStatus("backup-schedule-status","Schedule unavailable: "+error.message)}
+  const result=await api("/api/v1/backups/schedule"),schedule=result&&result.schedule;
+  if(!isValidBackupScheduleResponse(schedule))throw new Error("The backup-schedule response has an invalid shape.");
+  const baseline={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
+  backupScheduleBaseline=baseline;
+  if(before!==JSON.stringify(readBackupScheduleEditor())){renderBackupScheduleState("Saved schedule loaded. Edits made while loading were preserved and remain unsaved.");return}
+  $("backup-schedule-enabled").checked=baseline.enabled;
+  $("backup-schedule-interval").value=String(baseline.interval_hours);
+  $("backup-schedule-retention").value=String(baseline.retention_count);
+  renderBackupScheduleState(backupScheduleSummary(schedule));
+ }catch(error){renderBackupScheduleState("Schedule unavailable: "+error.message+" The current editor contents were retained.")}
+ finally{backupScheduleLoading=false;const current=$("backup-schedule-status").textContent;renderBackupScheduleState(current)}
 }
+$("backup-schedule-save").disabled=true;
 $("backup-schedule-refresh").onclick=refreshBackupSchedule;
+Object.values(BACKUP_SCHEDULE_FIELDS).forEach(id=>$(id).addEventListener("change",()=>renderBackupScheduleState()));
 $("backup-schedule-save").onclick=async()=>{
- const payload={
-  enabled:$("backup-schedule-enabled").checked,
-  interval_hours:Number($("backup-schedule-interval").value),
-  retention_count:Number($("backup-schedule-retention").value)
- };
+ const payload=readBackupScheduleEditor(),submitted=JSON.stringify(payload);
+ if(!backupScheduleBaseline){renderBackupScheduleState("Load the saved backup schedule before saving.");return}
+ if(backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh)return;
+ let saveRequestSubmitted=false;
+ backupScheduleSaving=true;renderBackupScheduleState();
  try{
-  const result=await api("/api/v1/backups/schedule",{method:"POST",body:JSON.stringify(payload)});
-  announceStatus("backup-schedule-status",result.schedule.enabled
-   ?"Saved · first automatic backup in "+result.schedule.interval_hours+" hours"
-   :"Saved · automatic backups disabled");
-  await refreshBackups();
- }catch(error){announceStatus("backup-schedule-status","Could not save schedule: "+error.message)}
+  const scheduleSavePromise=api("/api/v1/backups/schedule",{method:"POST",body:JSON.stringify({...payload,expected_schedule:backupScheduleBaseline})});
+   saveRequestSubmitted=true;
+   const result=await scheduleSavePromise;
+  const schedule=result&&result.schedule;
+  if(result?.saved!==true||!isValidBackupScheduleResponse(schedule)||schedule.enabled!==payload.enabled||schedule.interval_hours!==payload.interval_hours||schedule.retention_count!==payload.retention_count)throw new Error("The server did not confirm a complete, valid backup schedule with the requested values. Reload to reconcile before retrying.");
+  backupScheduleBaseline={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
+  if(submitted!==JSON.stringify(readBackupScheduleEditor())){renderBackupScheduleState("Schedule saved. Newer edits made during the save remain unsaved.");return}
+  renderBackupScheduleState(schedule.enabled?"Saved · first automatic backup in "+schedule.interval_hours+" hours":"Saved · automatic backups disabled");
+  refreshBackups().catch(()=>{});
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(saveRequestSubmitted){
+   backupScheduleBaseline=null;
+   renderBackupScheduleState(error.status===409?"The saved schedule changed elsewhere. Your draft is preserved while the latest saved baseline is reloaded.":"Backup schedule save is unconfirmed: "+error.message+" The server may have stored the submitted schedule. The editor is locked until the saved schedule is reloaded; do not assume the previous schedule remains active.");
+   try{
+    const current=await api("/api/v1/backups/schedule"),schedule=current&&current.schedule;
+    if(!isValidBackupScheduleResponse(schedule))throw new Error("The schedule response did not contain valid saved values.");
+    const canonical={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
+    backupScheduleBaseline=canonical;
+    const matchesSubmitted=JSON.stringify(canonical)===submitted;
+    renderBackupScheduleState(error.status===409
+     ?"A newer schedule was saved elsewhere. The latest saved baseline is loaded; your editor draft was preserved. Review it before saving again."
+     :matchesSubmitted
+      ?"Save response was uncertain, but canonical read-back matches the submitted schedule. Current editor contents were preserved."
+      :"Save response was uncertain. Canonical read-back differs from the submitted schedule; current editor contents were preserved. Review the saved schedule before retrying.");
+   }catch(refreshError){
+    renderBackupScheduleState("Backup schedule outcome remains unknown. Refresh the saved schedule before editing or retrying ("+refreshError.message+").");
+   }
+  }else renderBackupScheduleState("Backup schedule save was not submitted: "+error.message+" Your editor contents were retained; correct the issue before retrying.");
+ }
+ finally{backupScheduleSaving=false;const current=$("backup-schedule-status").textContent;renderBackupScheduleState(current)}
 };
 $("backup-refresh").onclick=refreshBackups;
 $("backup-create").onclick=async()=>{
- const button=$("backup-create");button.disabled=true;announceStatus("backup-status","Creating and verifying backup…");
+ if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
+ backupCreateInFlight=true;renderBackupMutationState();
+ let requestSubmitted=false;
+ announceStatus("backup-status","Creating and verifying backup…");
  try{
-  const result=await api("/api/v1/backups",{method:"POST",body:"{}"});
-  announceStatus("backup-status","Backup created: "+result.backup.filename);
-  await refreshBackups();
- }catch(error){announceStatus("backup-status","Backup failed: "+error.message)}
- finally{button.disabled=false}
+  
+  const createPromise=api("/api/v1/backups",{method:"POST",body:"{}"});
+  requestSubmitted=true;
+  const result=await createPromise;
+  if(!isValidBackupCreationResponse(result?.backup))throw new Error("The server did not confirm a complete, verified application-data backup record.");
+  const inventoryRefreshed=await refreshBackups({afterMutation:true});
+  announceStatus("backup-status","Backup creation confirmed: "+result.backup.filename+". "+(inventoryRefreshed?"The verified-backup inventory is current.":"The backup was confirmed, but the inventory could not be refreshed; refresh before inspecting or relying on it."));
+ }catch(error){
+   requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(requestSubmitted){
+   const inventoryRefreshed=await refreshBackups({afterMutation:true});
+   announceStatus("backup-status","Backup creation outcome is unconfirmed: "+error.message+" The server may have created and verified a backup before the response failed. "+(inventoryRefreshed?"The verified-backup inventory was refreshed; ":"The verified-backup inventory could not be refreshed; ")+"inspect any candidate backup before relying on it or retrying.");
+  }else announceStatus("backup-status","Backup creation was not submitted: "+error.message+" No backup request was sent.");
+ }
+ finally{backupCreateInFlight=false;renderBackupMutationState()}
 };
 async function initialiseDashboardAccess(){
  const login=$("login");
@@ -1363,4 +5202,13 @@ async function initialiseDashboardAccess(){
   $("login-error").textContent=error.message||"Could not initialise dashboard access.";
  }
 }
+
+window.addEventListener("beforeunload",event=>{
+ if(typeof pendingConfigurationEditorEdits!=="function")return;
+ const pending=pendingConfigurationEditorEdits();
+ if(!pending.length)return;
+ event.preventDefault();
+ event.returnValue="";
+});
+initialiseConfigurationMode();
 void initialiseDashboardAccess();

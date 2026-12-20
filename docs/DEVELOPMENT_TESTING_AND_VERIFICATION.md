@@ -1,6 +1,6 @@
 # Development, Update, Testing and Verification Guide
 
-This guide is the operating procedure for making changes to **Ollama-streamerbot-interface** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, Streamer.bot checks, Windows-VM command bridge checks, data safety and recovery.
+This guide is the operating procedure for making changes to **LocalCast AI** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, Streamer.bot checks, Windows-VM command bridge checks, data safety and recovery.
 
 The project is developed on the `develop` branch. The only supported application interface and deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The former Tkinter desktop interface and installer have been removed. `streamerbot_ai.py` is a retired-entrypoint notice only. The supported runtime is `webapp.py` plus `headless_runtime.py`; production modules must not import the retired module.
 
@@ -32,7 +32,7 @@ The project is developed on the `develop` branch. The only supported application
 | Model manager | GGUF discovery, download, validation and selection | `model_manager.py` |
 | Settings | Defaults, validation and persisted configuration | `runtime_settings.py`, `settings_storage.py` |
 | Docker deployment | Build, startup, GPU selection, model recovery and persistent volumes | `Dockerfile`, `docker-compose.yml`, `docker-up.sh`, `docker-deploy.sh` |
-| Streamer.bot command bridge | Receives the existing Streamer.bot command arguments and calls the dashboard API | `ollama-example.py` |
+| Streamer.bot command bridge | Receives the existing Streamer.bot command arguments and calls the dashboard API | `streamerbot-command.py` |
 
 Read the relevant code and tests before editing. `streamerbot_ai.py` is not a compatibility runtime: it is a notice-only retired entrypoint, and production code must not import it. Runtime changes belong in the supported browser/headless modules and their dedicated policy/domain helpers. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
 
@@ -60,7 +60,7 @@ Use this cycle for every feature or bug fix. Do not combine a large collection o
 From the repository checkout:
 
 ```bash
-cd ~/Ollama-streamerbot-interface
+cd ~/localcast-ai
 git branch --show-current
 git status --short
 git log -5 --oneline
@@ -181,26 +181,26 @@ Use the deployment procedure in section 5. Do not use GitHub Actions.
 
 ## 3. Automated tests and static checks
 
-Run tests on a developer checkout with the project's Python dependencies installed. Use a virtual environment where practical. The repository's tests use Python's standard `unittest` discovery.
+Run tests with Python 3.12, matching the backend Docker image. The suite uses standard-library `unittest` discovery, and a small number of tests also import `pytest` helpers. Install the dedicated development requirements so both runtime imports (including `websocket-client`) and test-only imports are present.
 
 ### 3.1 Prepare the Python environment
 
 ```bash
-python3 --version
-python3 -m venv .venv
+python3.12 --version
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
-If a test reports a missing optional dependency, inspect the import and project packaging before installing random packages. Do not change production dependencies just to make a local test command work without understanding why.
+Use `requirements.txt` for production/runtime dependencies only; keep test tooling in `requirements-dev.txt`. Do not add test-only packages to the production Docker image. If the host only provides a different Python minor version, use a Python 3.12 environment rather than treating version-specific failures as application regressions.
 
 ### 3.2 Run a focused test
 
 Use the test file related to the changed component. Examples:
 
 ```bash
-python -m unittest discover -s tests -p 'test_viewer_memory.py' -v
+python -m unittest discover -s tests -p 'test_viewer_conversation_memory.py' -v
 python -m unittest discover -s tests -p 'test_webapp.py' -v
 python -m unittest discover -s tests -p 'test_headless_runtime.py' -v
 python -m unittest discover -s tests -p 'test_character_continuity.py' -v
@@ -241,7 +241,49 @@ python -m compileall -q *.py tests
 
 This checks syntax/bytecode compilation; it does not prove imports, runtime behaviour, network connectivity or model inference.
 
-### 3.5 Check shell scripts
+### 3.5 Run the consolidated local test runner
+
+From the repository root, run:
+
+```bash
+bash run-tests.sh --all
+```
+
+The `--all` runner is the one-command verification pass. It runs the complete Python unittest suite under branch coverage (including the API, backup/restore, Streamer.bot WebSocket and model-download regression tests), produces a coverage report, checks Bash syntax, parses every `.js` file under `web/` when Node.js is installed, compiles Python modules, and validates the rendered Docker Compose configuration when the Docker Compose plugin is available. It records each check and any skip in the timestamped report.
+
+Install development dependencies first so coverage is available:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+The report contains `coverage.txt` as well as the Python, static-check and failure logs. Missing coverage is a failure for `--all`; missing Node.js or Docker Compose is reported as SKIP because those external tools are not installed. Install them to make those checks run. Compose validation uses `docker compose config --quiet`; it does not build images, start containers, access GPUs or deploy. Python bytecode and coverage data are written under the runner's disposable temporary directory, not into the checkout. Tests use disposable application data.
+
+`--ui` remains a faster UI-contract-only mode and does not collect coverage. The runner does not use GitHub Actions.
+
+### 3.6 Check shell scripts
+
+```bash
+bash -n docker-deploy.sh
+bash -n docker-up.sh
+bash -n backup.sh
+bash -n restore.sh
+bash -n migrate-desktop.sh  # one-time legacy data importer; not an application installer
+```
+
+A successful `bash -n` means the shell parser accepted the script. It does not execute Docker commands or prove the script is safe on the target host.
+
+### 3.7 Validate Docker Compose syntax
+
+On a host with Docker Compose and a configured `.env`:
+
+```bash
+docker compose config --quiet
+```
+
+This validates the rendered Compose configuration. It does not build images, start containers, verify GPU access or load the model.
+
+### 3.8 Test-specific expectations
 
 ```bash
 bash -n docker-deploy.sh
@@ -342,8 +384,8 @@ docker inspect localcast-ai-web --format '{{json .Mounts}}'
 
 The expected persistent data and model volumes are normally named with the Compose project prefix, for example:
 
-- `ollama-streamerbot-interface_nr5-data`
-- `ollama-streamerbot-interface_nr5-models`
+- `ollama-streamerbot-interface_nr5-data` (legacy Compose project/volume name retained for existing installations)
+- `ollama-streamerbot-interface_nr5-models` (legacy Compose project/volume name retained for existing installations)
 
 Verify the actual names before running any maintenance command. The deployment helper also recognises `saint-nr5-web` as a legacy container fallback for installations created under the former project identity. Never use `docker compose down -v` to test persistence.
 
@@ -565,19 +607,19 @@ Test offline addressed chat without enabling proactive output.
 
 ### 7.3 Verify the existing Python command bridge
 
-The existing Streamer.bot command must remain unchanged unless the task explicitly calls for changing it. The known command shape is:
+The supported Streamer.bot command client is `streamerbot-command.py`. Keep the established argument contract unless the task explicitly calls for changing it. The known command shape is:
 
 ```text
-ollama-example.py %username%  their pp measures out at %randomNumber% cm long make a joke about it!
+streamerbot-command.py %rawInput%  their pp measures out at %randomNumber% cm long make a joke about it!
 ```
 
-The exact spacing and Streamer.bot argument expansion should be checked in the actual action. Do not silently replace it with a new command syntax.
+Streamer.bot expands `%rawInput%` to the invoking viewer name before the script runs; the client joins the supplied arguments and separates that first name token from the unchanged message text. Preserve the spacing and argument-expansion behaviour in the actual action.
 
 The Windows VM should point the script at the Linux host dashboard. In the existing network arrangement the host gateway has been `192.168.122.1`, but verify the address first. Example PowerShell environment setup for the current terminal:
 
 ```powershell
-$env:SAINT_API_URL = "http://192.168.122.1:8000"
-py .\ollama-example.py testusername "their pp measures out at 12 cm long make a joke about it!"
+$env:LOCALCAST_API_URL = "http://192.168.122.1:8000"
+py .\streamerbot-command.py testusername "their pp measures out at 12 cm long make a joke about it!"
 ```
 
 Use a safe test username and a known measurement for the manual test. Do not share a real API token. If token mode is enabled, configure the token privately in the VM's environment using the approved secret-handling method; never hardcode it in the script or commit it.
@@ -871,3 +913,64 @@ docker compose --profile inference logs --tail=100 llama
 ```
 
 Confirm the startup log reports `n_slots = 1`. Then send one short addressed chat message or a short personality preview and inspect the llama.cpp logs for a completed task without `failed to find a memory slot` or `Context size has been exceeded`. Do not increase context size or GPU layers as the first response to KV-cache errors. Preserve `nr5-data` and `nr5-models`; never use `docker compose down -v`.
+
+
+## 15. Unified local automated verification
+
+Use the repository-level runner for a repeatable offline baseline:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+bash scripts/run_all_checks.sh
+```
+
+The runner creates a disposable `APP_DATA_DIR`, directs Python bytecode into a temporary directory, compiles Python sources, runs the complete `unittest` discovery suite, syntax-checks every tracked-tree shell script it finds, and syntax-checks browser JavaScript when Node.js is available. Set `REQUIRE_NODE=1` to make Node.js mandatory. It does not mount, stop, restart, or modify Docker services or persistent volumes. It does not require network access.
+
+The existing `scripts/run_tests.sh` remains the isolated containerized Python-suite option. It runs with networking disabled and a read-only source mount. The unified runner is intended for a developer checkout; install the declared Python requirements first.
+
+### 15.1 Event replay and Streamer.bot protocol simulation
+
+`tests/support/streamerbot_simulator.py` provides an in-memory peer for the production `StreamerBotConnection` packet dispatcher. `tests/test_streamerbot_event_simulator.py` verifies ordered event delivery, event bursts, malformed-envelope rejection, request/response correlation, and disconnect/reconnect handling. These tests are part of ordinary unittest discovery and never open a socket or execute external actions.
+
+The simulator is deliberately below the live integration boundary: it proves how the production transport dispatches packets, not that a real Streamer.bot installation emitted a particular event or that the complete chatbot generated and delivered the correct response. Extend it with sanitized recorded fixtures and expected downstream outcomes as each event workflow is brought under test. Never replay secrets, private viewer content or unsanitized raw session logs.
+
+### 15.2 Whole-application automation layers
+
+Build and maintain automation in these layers, keeping offline and live acceptance separate:
+
+1. **Python domain and API regression:** all existing unittest modules; validation, persistence, authorization, privacy, concurrency, error paths and API contracts.
+2. **Event-driven workflow tests:** replay sanitized Streamer.bot envelopes through transport and runtime entry points; assert expected state changes, inference decisions, response routing, cooldowns, deduplication and prohibited side effects.
+3. **External-service simulators:** deterministic test doubles for Streamer.bot request/event traffic, llama.cpp OpenAI-compatible responses, OBS connection/status, filesystem failures and host telemetry. No public Twitch posting or destructive action in ordinary tests.
+4. **Frontend browser automation:** use Playwright against an isolated disposable application instance to cover every workspace, primary editor save/refresh/reset, dirty-state navigation, dialogs, keyboard flows, responsive breakpoints, loading/empty/error states and API failure recovery. Add axe-core scans and computed contrast/touch-target checks where the rendered page permits reliable measurement.
+5. **API-to-browser integration:** exercise the actual local backend with disposable data and mocked external dependencies; verify browser request, backend validation, persistence/read-back and rendered state as one workflow.
+6. **Live integration acceptance:** a separately enabled, explicitly configured test Streamer.bot instance verifies authentication, catalog discovery, subscription acknowledgement, actual event reception, reconnect and safe event reactions. Live Twitch, OBS scene changes, hardware/GPU inference and deployment remain opt-in acceptance, never implicit side effects of the default suite.
+7. **Reports and evidence:** retain command, commit, environment, test count, pass/fail, skipped checks and failure logs. A skipped or unavailable layer must be reported as such, never silently counted as passed.
+
+### 15.3 Event acceptance contract
+
+For every supported event scenario, define both positive and negative expectations:
+
+- Envelope is received, normalized and routed to the intended handler.
+- Subscription, event-category, safety and permission policy is respected.
+- Expected context/state is updated once; duplicates and stale-session events do not produce duplicate work.
+- Inference is invoked only when policy requires it; test responses are deterministic and do not require a downloaded model.
+- Expected outgoing action/reply is represented by a fake sink and matches the exact expected target/payload.
+- Disabled, malformed, unauthorized, internal/test and irrelevant events cause no prohibited context update, inference or outbound action.
+- Disconnect, timeout, reconnect and subscription recovery have bounded, observable outcomes.
+
+Do not equate transport receipt with successful end-to-end response. Record separate assertions for receipt, dispatch, policy decision, inference request, generated response and outbound acknowledgement.
+
+### 15.4 Safety and execution boundaries
+
+The default automated suite must be offline and side-effect-contained. It must not contact Twitch, send public chat messages, trigger real Streamer.bot actions, change OBS scenes, download models, alter GPU assignments, access production data volumes or deploy containers. Live tests require a dedicated test profile, explicit endpoint configuration, harmless allowlisted actions and an operator-initiated command. Secrets must be injected through the local environment and redacted from all reports.
+
+No GitHub Actions or other hosted CI workflow is used. Developers run the checks locally and record the results against the exact commit. The runner is source-added but must not be described as passing until it is executed in a suitable developer environment.
+
+
+### Complete failure reports
+
+After each run, `run-tests.sh` writes every extracted unittest `FAIL:` and `ERROR:` diagnostic, including its traceback, into one complete `failures.txt` file. The file is intentionally not split into numbered chunks. It can be large; attach the file (or the report ZIP) when sharing a failed run. The complete raw output remains available separately as `python-tests.txt`.
+
+Successful runs with no failures produce an empty `failures.txt`.

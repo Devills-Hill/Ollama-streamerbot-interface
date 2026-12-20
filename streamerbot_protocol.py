@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -58,6 +59,39 @@ _EVENT_CATEGORY_CANONICAL = {
 }
 
 
+def _validate_bounded_json(value: Any) -> None:
+    """Reject discovery payloads whose otherwise-unvalidated fields are unbounded."""
+    pending = [(value, 0)]
+    visited = 0
+    while pending:
+        current, depth = pending.pop()
+        visited += 1
+        if visited > 100000 or depth > 8:
+            raise ValueError("Streamer.bot discovery response exceeds the supported structure limits.")
+        if isinstance(current, dict):
+            if len(current) > 256:
+                raise ValueError("Streamer.bot discovery response contains an oversized object.")
+            for key, child in current.items():
+                if not isinstance(key, str) or len(key) > 256:
+                    raise ValueError("Streamer.bot discovery response contains an invalid object key.")
+                pending.append((child, depth + 1))
+        elif isinstance(current, list):
+            if len(current) > 20000:
+                raise ValueError("Streamer.bot discovery response contains an oversized list.")
+            pending.extend((child, depth + 1) for child in current)
+        elif isinstance(current, str):
+            if len(current) > 4096:
+                raise ValueError("Streamer.bot discovery response contains an oversized text value.")
+        elif isinstance(current, int) and not isinstance(current, bool):
+            if current.bit_length() > 1024:
+                raise ValueError("Streamer.bot discovery response contains an oversized integer.")
+        elif isinstance(current, float):
+            if not math.isfinite(current):
+                raise ValueError("Streamer.bot discovery response contains a non-finite number.")
+        elif current is not None and not isinstance(current, bool):
+            raise ValueError("Streamer.bot discovery response contains an unsupported value.")
+
+
 @dataclass(frozen=True)
 class NormalizedEvent:
     """Consistent representation of a Streamer.bot event envelope."""
@@ -79,18 +113,25 @@ class StreamerBotProtocol:
 
     @staticmethod
     def parse_subscriptions(raw: str) -> dict[str, list[str]]:
+        if not isinstance(raw, str) or len(raw.encode("utf-8", errors="replace")) > 256 * 1024:
+            raise ValueError("Event subscriptions must be text no larger than 256 KiB.")
         try:
             value = json.loads(raw)
         except (json.JSONDecodeError, TypeError) as exc:
             raise ValueError(f"Event subscriptions must be valid JSON: {exc}") from exc
-        if not isinstance(value, dict):
-            raise ValueError("Event subscriptions must be a JSON object of categories and event-name lists.")
+        if not isinstance(value, dict) or not 1 <= len(value) <= 100:
+            raise ValueError("Event subscriptions must be a JSON object with at most 100 categories.")
         cleaned: dict[str, list[str]] = {}
+        total_names = 0
         for category, names in value.items():
-            if not isinstance(category, str) or not category.strip():
+            if not isinstance(category, str) or not category.strip() or len(category) > 100:
                 raise ValueError("Every event category must have a non-empty name.")
-            if not isinstance(names, list) or any(not isinstance(name, str) or not name.strip() for name in names):
-                raise ValueError(f"Events for category {category!r} must be a list of non-empty names.")
+            if (not isinstance(names, list) or len(names) > 1000
+                    or any(not isinstance(name, str) or not name.strip() or len(name) > 160 for name in names)):
+                raise ValueError(f"Events for category {category!r} must be a bounded list of non-empty event names.")
+            total_names += len(names)
+            if total_names > 5000:
+                raise ValueError("Event subscriptions may contain at most 5000 event names.")
             category_name = StreamerBotProtocol.canonical_event_category(category)
             canonical = next(
                 (existing for existing in cleaned if existing.casefold() == category_name.casefold()),
@@ -131,9 +172,13 @@ class StreamerBotProtocol:
             # Leave final validation to Subscribe in that case.
             return
         normalized: dict[str, set[str]] = {}
+        total_catalog_entries = 0
         for category, entries in catalog.items():
             if not isinstance(category, str) or not isinstance(entries, list):
                 continue
+            total_catalog_entries += len(entries)
+            if total_catalog_entries > 20000:
+                raise ValueError("Streamer.bot event catalog exceeds the supported entry limit.")
             names: set[str] = set()
             for entry in entries:
                 if isinstance(entry, str) and entry.strip():
@@ -219,7 +264,7 @@ class StreamerBotProtocol:
             if not isinstance(category, str) or not isinstance(entries, list):
                 continue
             category_key = re.sub(r"[^a-z0-9]+", "", category.casefold())
-            include_all = preset == "OBS Awareness" and "obs" in category_key
+            include_all = preset == "OBS Awareness" and category_key in {"obs", "obsstudio"}
             requested = set(wanted.get(category_key, set()))
             normalized_platform_categories = {re.sub(r"[^a-z0-9]+", "", item) for item in platform_categories}
             if category_key in normalized_platform_categories:
@@ -241,10 +286,14 @@ class StreamerBotProtocol:
         rows: list[tuple[str, str]] = []
         if not isinstance(catalog, dict):
             return rows
+        total_entries = 0
         for category, entries in catalog.items():
             if not isinstance(category, str) or not category.strip() or not isinstance(entries, list):
                 continue
             for entry in entries:
+                total_entries += 1
+                if total_entries > 20000:
+                    return rows
                 name = entry if isinstance(entry, str) else entry.get("name") if isinstance(entry, dict) else None
                 if isinstance(name, str) and name.strip():
                     rows.append((category.strip(), name.strip()))
@@ -267,13 +316,13 @@ class StreamerBotProtocol:
                 raise TypeError("event source and type fields must be strings")
             source = source_value.strip()
             event_type = type_value.strip()
-            if not source or not event_type:
-                raise ValueError("event metadata must contain non-empty source and type fields")
+            if not source or not event_type or len(source) > 160 or len(event_type) > 160:
+                raise ValueError("event metadata must contain non-empty source and type fields no longer than 160 characters")
         elif isinstance(metadata, str):
             # Retain compatibility with older/non-standard event packets.
             event_type = metadata.strip()
             source = ""
-            if not event_type:
+            if not event_type or len(event_type) > 160:
                 raise ValueError("legacy event metadata must contain a non-empty event name")
         else:
             raise TypeError("event metadata must be an object or string")
@@ -289,7 +338,7 @@ class StreamerBotProtocol:
         try:
             if isinstance(raw_timestamp, (int, float)) and not isinstance(raw_timestamp, bool):
                 parsed_timestamp = datetime.fromtimestamp(raw_timestamp, tz=timezone.utc)
-            elif isinstance(raw_timestamp, str) and raw_timestamp.strip():
+            elif isinstance(raw_timestamp, str) and raw_timestamp.strip() and len(raw_timestamp) <= 128:
                 parsed_timestamp = datetime.fromisoformat(
                     raw_timestamp.strip().replace("Z", "+00:00")
                 )
@@ -347,6 +396,7 @@ class StreamerBotProtocol:
         """Validate known discovery response shapes before caching or exposing them to the UI."""
         if not isinstance(response, dict) or response.get("status") != "ok":
             raise ValueError(f"Streamer.bot {request_name} returned an unsuccessful response.")
+        _validate_bounded_json(response)
         array_fields = {
             "GetActions": "actions",
             "GetCommands": "commands",
@@ -364,11 +414,15 @@ class StreamerBotProtocol:
             events = response.get("events")
             if not isinstance(events, dict) or len(events) > 100:
                 raise ValueError("Streamer.bot GetEvents response contains an invalid event catalog.")
+            total_events = 0
             for category, entries in events.items():
                 if not isinstance(category, str) or not category.strip() or len(category) > 100:
                     raise ValueError("Streamer.bot GetEvents response contains an invalid category.")
                 if not isinstance(entries, list) or len(entries) > 5000:
                     raise ValueError("Streamer.bot GetEvents response contains an invalid event list.")
+                total_events += len(entries)
+                if total_events > 20000:
+                    raise ValueError("Streamer.bot GetEvents response exceeds the total event limit.")
                 for entry in entries:
                     if isinstance(entry, str):
                         if not entry.strip() or len(entry) > 160:
@@ -416,6 +470,8 @@ class StreamerBotProtocol:
                         raise ValueError("Streamer.bot GetBroadcaster response contains an invalid account field.")
                     if value is not None and not isinstance(value, (str, int, float, bool)):
                         raise ValueError("Streamer.bot GetBroadcaster response contains an invalid account value.")
+                    if isinstance(value, float) and not math.isfinite(value):
+                        raise ValueError("Streamer.bot GetBroadcaster response contains a non-finite account value.")
                     if isinstance(value, str) and len(value) > 500:
                         raise ValueError("Streamer.bot GetBroadcaster response contains an oversized account value.")
         else:

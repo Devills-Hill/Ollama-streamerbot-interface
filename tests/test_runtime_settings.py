@@ -5,12 +5,29 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from runtime_settings import Settings, validate_local_llama_url, valid_gpu_selection
+from runtime_settings import APP_DIR, CONFIG_FILE, Settings, validate_local_llama_url
 
 
 class RuntimeSettingsTests(unittest.TestCase):
     def test_new_install_does_not_assume_a_legacy_twitch_bot_account(self):
         self.assertEqual(Settings().bot_login, "")
+
+    def test_default_settings_directory_uses_the_current_product_identity(self):
+        self.assertEqual(APP_DIR.name, "localcast-ai")
+        self.assertEqual(CONFIG_FILE, APP_DIR / "settings.json")
+
+    def test_retired_inference_fields_are_ignored_when_loading_old_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            path.write_text(json.dumps({
+                "ollama_url": "http://127.0.0.1:11434",
+                "ollama_gpu_selection": "GPU-old-device",
+                "model": "kept-model",
+            }), encoding="utf-8")
+            settings = Settings.load(config_file=path)
+            self.assertEqual(settings.model, "kept-model")
+            self.assertFalse(hasattr(settings, "ollama_url"))
+            self.assertFalse(hasattr(settings, "ollama_gpu_selection"))
 
     def test_module_has_no_desktop_ui_dependency(self):
         import runtime_settings
@@ -58,8 +75,25 @@ class RuntimeSettingsTests(unittest.TestCase):
             settings.save(config_file=path, app_dir=path.parent)
             self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["model"], "nr5-test")
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            payload = path.read_bytes()
+            self.assertTrue(payload.endswith(b"\n"))
+            self.assertFalse(payload.endswith(b"\\n"))
             self.assertEqual(list(path.parent.glob(".settings-*.tmp")), [])
 
+    def test_settings_save_places_temporary_file_on_destination_filesystem(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            destination = root / "destination" / "settings.json"
+            unrelated_app_dir = root / "separate-app-directory"
+            Settings(model="portable-save").save(
+                config_file=destination, app_dir=unrelated_app_dir,
+            )
+            self.assertEqual(
+                json.loads(destination.read_text(encoding="utf-8"))["model"],
+                "portable-save",
+            )
+            self.assertFalse(unrelated_app_dir.exists())
+            self.assertEqual(list(destination.parent.glob(".settings-*.tmp")), [])
     def test_inference_url_stays_loopback_only(self):
         self.assertEqual(validate_local_llama_url("http://127.0.0.1:8081/v1"), "http://127.0.0.1:8081/v1")
         for value in (
@@ -86,13 +120,6 @@ class RuntimeSettingsTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             validate_local_llama_url("http://other-service:8080/v1", allowed_hosts={"llama"})
-
-    def test_gpu_selection_validation_is_ui_independent(self):
-        self.assertTrue(valid_gpu_selection("auto"))
-        self.assertTrue(valid_gpu_selection("GPU-abc123"))
-        self.assertTrue(valid_gpu_selection("GPU-abc123,GPU-def456"))
-        self.assertFalse(valid_gpu_selection("GPU-abc123;GPU-def456"))
-        self.assertFalse(valid_gpu_selection(True))
 
 
 if __name__ == "__main__":

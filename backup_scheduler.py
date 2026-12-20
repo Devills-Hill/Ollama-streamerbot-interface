@@ -9,12 +9,14 @@ import json
 import logging
 import os
 import re
+import stat
 import tempfile
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from backup_manager import create_backup, list_backups
+from backup_manager import _BACKUP_LOCK, create_backup, list_backups
 
 _LOG = logging.getLogger("saint-backup-scheduler")
 _SCHEMA_VERSION = 1
@@ -66,8 +68,8 @@ def _clean(value: object) -> dict:
             parsed = datetime.fromisoformat(timestamp)
         except ValueError as exc:
             raise ValueError("Last backup timestamp is invalid.") from exc
-        if parsed.tzinfo is None or parsed.utcoffset() is None:
-            raise ValueError("Last backup timestamp must include a timezone.")
+        if parsed.tzinfo is None or parsed.utcoffset() != timedelta(0):
+            raise ValueError("Last backup timestamp must include a timezone with UTC offset.")
     return dict(value)
 
 
@@ -79,7 +81,9 @@ def _write(path: Path, schedule: dict) -> None:
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
+            # Set permissions on the already-open temporary file rather than
+            # resolving its pathname after closing the descriptor.
+            os.fchmod(handle.fileno(), 0o600)
         os.replace(temporary, path)
     except Exception:
         try:
@@ -89,15 +93,40 @@ def _write(path: Path, schedule: dict) -> None:
         raise
 
 
-def read_backup_schedule(data_dir: Path) -> dict:
-    path = _path(data_dir)
+def _read_schedule(path: Path) -> dict:
     try:
-        stored = json.loads(path.read_text(encoding="utf-8"))
+        flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        descriptor = os.open(path, flags)
     except FileNotFoundError:
         return dict(_DEFAULTS)
-    if not isinstance(stored, dict) or stored.get("schema_version") != _SCHEMA_VERSION:
+    except OSError as error:
+        raise ValueError("Backup schedule is unavailable or must not be a symbolic link.") from error
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError("Backup schedule must be a regular file.")
+        if metadata.st_size > 64 * 1024:
+            raise ValueError("Backup schedule exceeds the maximum supported size.")
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = -1
+            payload = handle.read(64 * 1024 + 1)
+        if len(payload) > 64 * 1024:
+            raise ValueError("Backup schedule exceeds the maximum supported size.")
+        stored = json.loads(payload.decode("utf-8"))
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    if (not isinstance(stored, dict)
+            or type(stored.get("schema_version")) is not int
+            or stored.get("schema_version") != _SCHEMA_VERSION):
         raise ValueError("Backup schedule schema is invalid or unsupported.")
     return _clean({key: stored.get(key) for key in _DEFAULTS})
+
+
+def read_backup_schedule(data_dir: Path) -> dict:
+    path = _path(data_dir)
+    return _read_schedule(path)
 
 
 def save_backup_schedule(data_dir: Path, payload: object) -> dict:
@@ -127,39 +156,81 @@ def save_backup_schedule(data_dir: Path, payload: object) -> dict:
 
 
 def _prune(data_dir: Path, retention_count: int) -> int:
-    backups = list_backups(data_dir)
-    removed = 0
-    for item in backups[retention_count:]:
-        filename = item.get("filename", "")
-        if not isinstance(filename, str) or not _ARCHIVE_RE.fullmatch(filename):
-            continue
-        path = Path(data_dir) / "backups" / filename
-        if path.is_symlink() or not path.is_file():
-            continue
-        path.unlink()
-        removed += 1
-    return removed
+    # Hold the archive lock across inventory and deletion so readers and manual
+    # operations cannot observe or open an archive halfway through pruning.
+    with _BACKUP_LOCK:
+        backups = list_backups(data_dir)
+        removed = 0
+        root = Path(data_dir) / "backups"
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+        try:
+            directory_fd = os.open(root, flags)
+        except OSError as error:
+            raise ValueError("Backup destination must be a real directory, not a symbolic link.") from error
+        try:
+            if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+                raise ValueError("Backup destination must be a directory.")
+            for item in backups[retention_count:]:
+                filename = item.get("filename", "")
+                if not isinstance(filename, str) or not _ARCHIVE_RE.fullmatch(filename):
+                    continue
+                try:
+                    entry = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                if not stat.S_ISREG(entry.st_mode):
+                    continue
+                # Unlink relative to the pinned backup directory. A pathname
+                # swap cannot redirect retention cleanup into another folder.
+                os.unlink(filename, dir_fd=directory_fd)
+                removed += 1
+        finally:
+            os.close(directory_fd)
+        return removed
+
+
+
+
+@contextmanager
+def application_data_snapshot_lock():
+    """Freeze every application-data writer while a consistent backup is captured.
+
+    Import the web control-plane locks lazily: webapp imports this scheduler, but
+    backup work only starts after module initialization has completed.
+    """
+    from webapp import (
+        SETTINGS_LOCK, VIEWER_MEMORY_LOCK, VIEWER_CONVERSATION_MEMORY_LOCK,
+        CHANNEL_CONVERSATION_MEMORY_LOCK, CHARACTER_CONTINUITY_LOCK,
+        PROMPT_DRAFT_STORE_LOCK, USAGE_ANALYTICS_LOCK, BACKUP_SCHEDULE_LOCK,
+    )
+    with (SETTINGS_LOCK, VIEWER_MEMORY_LOCK, VIEWER_CONVERSATION_MEMORY_LOCK,
+          CHANNEL_CONVERSATION_MEMORY_LOCK, CHARACTER_CONTINUITY_LOCK,
+          PROMPT_DRAFT_STORE_LOCK, USAGE_ANALYTICS_LOCK, BACKUP_SCHEDULE_LOCK):
+        yield
 
 
 def run_scheduled_backup_if_due(data_dir: Path, *, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
-    if now.tzinfo is None:
+    if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("Scheduler time must be timezone-aware.")
-    with _LOCK:
-        schedule = read_backup_schedule(data_dir)
-        if not schedule["enabled"]:
-            return {"ran": False, "reason": "disabled"}
-        last = schedule["last_run_at"]
-        if last:
-            last_time = datetime.fromisoformat(last)
-            if now < last_time + timedelta(hours=schedule["interval_hours"]):
-                return {"ran": False, "reason": "not_due"}
-        result = create_backup(data_dir)
-        schedule["last_run_at"] = now.astimezone(timezone.utc).isoformat(timespec="seconds")
-        schedule["last_filename"] = result["filename"]
-        _write(_path(data_dir), schedule)
-        removed = _prune(data_dir, schedule["retention_count"])
-        return {"ran": True, "backup": result, "pruned": removed}
+    # Use the same lock order as restore: application stores first, scheduler
+    # metadata last. This avoids mixed snapshots and lock-order deadlocks.
+    with application_data_snapshot_lock():
+        with _LOCK:
+            schedule = read_backup_schedule(data_dir)
+            if not schedule["enabled"]:
+                return {"ran": False, "reason": "disabled"}
+            last = schedule["last_run_at"]
+            if last:
+                last_time = datetime.fromisoformat(last)
+                if now < last_time + timedelta(hours=schedule["interval_hours"]):
+                    return {"ran": False, "reason": "not_due"}
+            result = create_backup(data_dir)
+            schedule["last_run_at"] = now.astimezone(timezone.utc).isoformat(timespec="seconds")
+            schedule["last_filename"] = result["filename"]
+            _write(_path(data_dir), schedule)
+            removed = _prune(data_dir, schedule["retention_count"])
+            return {"ran": True, "backup": result, "pruned": removed}
 
 
 def _worker(data_dir: Path) -> None:

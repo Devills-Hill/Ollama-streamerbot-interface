@@ -4,6 +4,7 @@ import os
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
@@ -44,6 +45,61 @@ class BackupManagerTests(unittest.TestCase):
                 archive.addfile(info, __import__("io").BytesIO(oversized))
             with self.assertRaisesRegex(ValueError, "manifest exceeds"):
                 inspect_backup(root, filename)
+
+    def test_archive_open_is_nonblocking_and_rejects_fifo_replacement(self):
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("FIFOs are unavailable on this platform.")
+        import backup_manager
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "archive.tar.gz"
+            path.write_bytes(b"placeholder")
+            real_open = os.open
+            observed = {}
+
+            def replace_with_fifo(target, flags, *args, **kwargs):
+                if Path(target) == path:
+                    path.unlink()
+                    os.mkfifo(path)
+                    observed["flags"] = flags
+                return real_open(target, flags, *args, **kwargs)
+
+            with patch("backup_manager.os.open", side_effect=replace_with_fifo):
+                with self.assertRaisesRegex(ValueError, "regular file"):
+                    backup_manager._inspect_archive_file(path)
+            self.assertTrue(observed["flags"] & getattr(os, "O_NONBLOCK", 0))
+            self.assertTrue(observed["flags"] & getattr(os, "O_NOFOLLOW", 0))
+
+    def test_inspect_archive_open_is_nonblocking_and_close_on_exec(self):
+        import backup_manager
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "archive.tar.gz"
+            path.write_bytes(b"placeholder")
+            real_open = os.open
+            observed = {}
+
+            def checked_open(target, flags, *args, **kwargs):
+                if Path(target) == path:
+                    observed["flags"] = flags
+                return real_open(target, flags, *args, **kwargs)
+
+            with patch.object(backup_manager.os, "open", side_effect=checked_open):
+                with self.assertRaises(ValueError):
+                    backup_manager._inspect_archive_file(path)
+
+            self.assertTrue(observed["flags"] & getattr(os, "O_NONBLOCK", 0))
+            self.assertTrue(observed["flags"] & getattr(os, "O_CLOEXEC", 0))
+
+    def test_inspect_archive_rejects_fifo_without_blocking(self):
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("FIFOs are unavailable on this platform.")
+        import backup_manager
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "archive.tar.gz"
+            os.mkfifo(path)
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                backup_manager._inspect_archive_file(path)
+
 
     def test_inventory_lists_only_valid_archives(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -153,6 +209,41 @@ class BackupManagerTests(unittest.TestCase):
             self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), {"value": "current"})
             self.assertEqual(json.loads((root / "current-only.json").read_text(encoding="utf-8")), {"keep": True})
             self.assertTrue((root / "backups" / snapshot["filename"]).exists())
+
+    def test_restore_rejects_tampered_snapshot_without_mutating_current_data(self):
+        import io
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            settings = root / "settings.json"
+            settings.write_text('{"value":"snapshot"}', encoding="utf-8")
+            snapshot = create_backup(root)
+            archive_path = root / "backups" / snapshot["filename"]
+            tampered_path = root / "backups" / "tampered.tar.gz"
+
+            with tarfile.open(archive_path, "r:gz") as original:
+                with tarfile.open(tampered_path, "w:gz") as tampered:
+                    for member in original.getmembers():
+                        source = original.extractfile(member)
+                        self.assertIsNotNone(source)
+                        payload = source.read()
+                        if member.name == "settings.json":
+                            payload = b'{"value":"tampered"}'
+                        updated = tarfile.TarInfo(member.name)
+                        updated.size = len(payload)
+                        updated.mode = member.mode
+                        tampered.addfile(updated, io.BytesIO(payload))
+
+            tampered_path.replace(archive_path)
+            settings.write_text('{"value":"current"}', encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                restore_backup(root, snapshot["filename"])
+
+            self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), {"value": "current"})
+            self.assertFalse(any(root.glob(".restore-stage-*")))
+            self.assertFalse(any(root.glob(".restore-rollback-*")))
+            self.assertTrue(archive_path.is_file())
 
     def test_restore_rejects_unknown_backup_without_mutating_data(self):
         with tempfile.TemporaryDirectory() as directory:

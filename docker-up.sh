@@ -93,6 +93,27 @@ fi
 # Dashboard-managed inference settings are stored in the persistent data
 # volume. They override .env defaults for the next controlled llama-only
 # recreation; the backend and data/model volumes are not restarted/deleted here.
+# Refuse to silently reinterpret an explicitly assigned but undetected GPU as CPU-only.
+# Host GPU inventory was refreshed above; preserve the saved assignment intent.
+docker compose exec -T backend python -c '
+import json
+from pathlib import Path
+from hardware_detection import detect_hardware
+path = Path("/data/inference-hardware.json")
+try:
+    stored = json.loads(path.read_text(encoding="utf-8"))
+except FileNotFoundError:
+    stored = {}
+settings = stored.get("settings", {}) if isinstance(stored, dict) else {}
+selected = settings.get("inference_gpu_uuids", []) if isinstance(settings, dict) else []
+if not isinstance(selected, list):
+    raise SystemExit("Saved inference GPU assignment is malformed; refusing CPU fallback.")
+if selected:
+    detected = {item.get("uuid") for item in detect_hardware().get("gpus", [])}
+    missing = [uuid for uuid in selected if uuid not in detected]
+    if missing:
+        raise SystemExit("Saved inference GPU assignment is not present in the refreshed host inventory: " + ", ".join(str(uuid) for uuid in missing) + ". Startup stopped rather than silently switching inference to CPU.")
+' || fail "Saved GPU assignment could not be verified against the refreshed host inventory."
 HARDWARE_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_hardware_settings

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from backup_manager import create_backup
 
 SCHEMA_VERSION = 1
 _SCHEMA_FILE = "application-schema.json"
+_MAX_SCHEMA_FILE_BYTES = 16 * 1024
 
 
 def _schema_path(data_dir: Path) -> Path:
@@ -18,13 +20,34 @@ def _schema_path(data_dir: Path) -> Path:
 
 def _read_version(data_dir: Path) -> int:
     path = _schema_path(data_dir)
-    if path.is_symlink():
-        raise ValueError("Application schema marker must not be a symbolic link.")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        descriptor = os.open(
+            path,
+            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0),
+        )
     except FileNotFoundError:
         return 0
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+    except OSError as exc:
+        raise ValueError("Application schema marker is unavailable or must not be a symbolic link.") from exc
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError("Application schema marker must be a regular file.")
+        if metadata.st_size > _MAX_SCHEMA_FILE_BYTES:
+            raise ValueError("Application schema marker exceeds the maximum supported file size.")
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = -1
+            raw = handle.read(_MAX_SCHEMA_FILE_BYTES + 1)
+        if len(raw) > _MAX_SCHEMA_FILE_BYTES:
+            raise ValueError("Application schema marker exceeds the maximum supported file size.")
+        payload = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Application schema marker is unreadable or invalid.") from exc
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload.get("schema_version") != 1:
         raise ValueError("Application schema marker is invalid or unsupported.")
     version = payload.get("current_version")
     if isinstance(version, bool) or not isinstance(version, int) or version < 0 or version > SCHEMA_VERSION:
@@ -50,12 +73,20 @@ def migration_status(data_dir: Path) -> dict:
 
 
 def _apply_initial_layout(data_dir: Path) -> None:
+    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     for name in ("backups", "profiles", "prompt-drafts", "character-profile-history"):
         path = Path(data_dir) / name
-        if path.is_symlink():
-            raise ValueError(f"Migration refused symbolic-link directory: {name}")
         path.mkdir(mode=0o700, parents=True, exist_ok=True)
-        os.chmod(path, 0o700)
+        try:
+            descriptor = os.open(path, directory_flags)
+        except OSError as exc:
+            raise ValueError(f"Migration requires a real application-data directory: {name}") from exc
+        try:
+            if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+                raise ValueError(f"Migration requires a real application-data directory: {name}")
+            os.fchmod(descriptor, 0o700)
+        finally:
+            os.close(descriptor)
 
 
 def _write_version(data_dir: Path, version: int) -> None:
@@ -67,13 +98,12 @@ def _write_version(data_dir: Path, version: int) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".application-schema-", dir=root)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), 0o600)
             json.dump({"schema_version": 1, "current_version": version}, handle)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
         os.replace(temporary, path)
-        os.chmod(path, 0o600)
     except Exception:
         try:
             os.unlink(temporary)

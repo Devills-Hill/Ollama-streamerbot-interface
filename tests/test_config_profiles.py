@@ -1,4 +1,5 @@
 """Tests for secret-free named configuration profiles."""
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -87,6 +88,51 @@ class ConfigurationProfileTests(unittest.TestCase):
             saved = read_profile(Path(directory), profile["id"])
             self.assertEqual(saved["settings"]["temperature"], 0.5)
             self.assertEqual(saved["hardware"], {"backend_mode": "cpu"})
+
+    def test_duplicate_profile_revalidates_each_structured_domain(self):
+        with tempfile.TemporaryDirectory() as directory:
+            profile = create_profile(
+                Path(directory), "Structured", {"temperature": 0.7}, validate,
+                hardware_settings={"backend_mode": "cuda"},
+                hardware_validator=lambda value: dict(value),
+                character_profile={"display_name": "Companion"},
+                character_validator=lambda value: dict(value),
+                model_parameters={"model.gguf": {"temperature": 0.8}},
+                model_parameters_validator=lambda value: dict(value),
+            )
+            with self.assertRaisesRegex(ValueError, "hardware rejected"):
+                duplicate_profile(
+                    Path(directory), profile["id"], "Duplicate", validate,
+                    hardware_validator=lambda value: (_ for _ in ()).throw(ValueError("hardware rejected")),
+                    character_validator=lambda value: dict(value),
+                    model_parameters_validator=lambda value: dict(value),
+                )
+
+    def test_profile_and_active_marker_reads_reject_fifos_and_oversized_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            profile = create_profile(root, "Bounded", {"temperature": 0.7}, validate)
+            profile_path = root / "profiles" / f"{profile['id']}.json"
+            marker_path = root / "active-profile.json"
+
+            os.mkfifo(marker_path)
+            listed = list_profiles(root)
+            self.assertEqual(len(listed), 1)
+            self.assertFalse(listed[0]["active"])
+            marker_path.unlink()
+            marker_path.write_bytes(b'{"schema_version":1,' + b" " * (64 * 1024))
+            listed = list_profiles(root)
+            self.assertEqual(len(listed), 1)
+            self.assertFalse(listed[0]["active"])
+
+            profile_path.unlink()
+            os.mkfifo(profile_path)
+            with self.assertRaisesRegex(ValueError, "unavailable"):
+                read_profile(root, profile["id"])
+            profile_path.unlink()
+            profile_path.write_bytes(b'{"schema_version":1,' + b" " * (1024 * 1024))
+            with self.assertRaisesRegex(ValueError, "unavailable"):
+                read_profile(root, profile["id"])
 
     def test_profiles_reject_secret_or_unsupported_fields(self):
         with tempfile.TemporaryDirectory() as directory:

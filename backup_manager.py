@@ -11,6 +11,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import tarfile
 import tempfile
 import threading
@@ -26,11 +27,26 @@ _MANIFEST_NAME = "backup-manifest.json"
 
 
 def _backup_root(data_dir: Path) -> Path:
+    data_dir = Path(data_dir)
+    if data_dir.is_symlink():
+        raise ValueError("Application data directory must not be a symbolic link.")
     root = data_dir / "backups"
     if root.is_symlink():
         raise ValueError("Backup destination must not be a symbolic link.")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(root, 0o700)
+    # Pin the directory itself before changing permissions. A pathname check
+    # followed by chmod() could otherwise follow a replacement symlink.
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    try:
+        descriptor = os.open(root, flags)
+    except OSError as error:
+        raise ValueError("Backup destination must be a real directory, not a symbolic link.") from error
+    try:
+        if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+            raise ValueError("Backup destination must be a directory.")
+        os.fchmod(descriptor, 0o700)
+    finally:
+        os.close(descriptor)
     return root
 
 
@@ -66,76 +82,103 @@ def _source_files(data_dir: Path, backup_root: Path):
     return files
 
 
-def _validate_archive(path: Path) -> dict:
-    with tarfile.open(path, "r:gz") as archive:
-        members = archive.getmembers()
-        if len(members) > _MAX_FILES + 1:
-            raise ValueError("Backup contains too many files.")
-        names = [member.name for member in members]
-        if len(names) != len(set(names)) or names.count(_MANIFEST_NAME) != 1:
-            raise ValueError("Backup archive has duplicate entries or no unique manifest.")
-        by_name = {}
-        for member in members:
-            relative = PurePosixPath(member.name)
-            if (not member.isfile() or relative.is_absolute()
-                    or "\\" in member.name or ".." in relative.parts):
-                raise ValueError("Backup archive contains an unsafe entry.")
-            by_name[member.name] = member
-        manifest_member = by_name[_MANIFEST_NAME]
-        if manifest_member.size > _MAX_MANIFEST_BYTES:
-            raise ValueError("Backup manifest exceeds the safe inspection limit.")
-        manifest_stream = archive.extractfile(manifest_member)
-        if manifest_stream is None:
-            raise ValueError("Backup manifest is unreadable.")
-        manifest_bytes = manifest_stream.read(_MAX_MANIFEST_BYTES + 1)
-        if len(manifest_bytes) > _MAX_MANIFEST_BYTES:
-            raise ValueError("Backup manifest exceeds the safe inspection limit.")
-        manifest = json.loads(manifest_bytes)
-        if (not isinstance(manifest, dict)
-                or manifest.get("schema_version") != _SCHEMA_VERSION
-                or manifest.get("scope") != "application-data-only"
-                or manifest.get("includes_models") is not False
-                or not isinstance(manifest.get("files"), list)
-                or len(manifest["files"]) > _MAX_FILES):
-            raise ValueError("Backup manifest is invalid or unsupported.")
-        records = manifest["files"]
-        paths = []
-        total = 0
-        for record in records:
-            if not isinstance(record, dict) or set(record) != {"path", "size", "sha256"}:
-                raise ValueError("Backup manifest file record is invalid.")
-            name, size, expected_hash = record["path"], record["size"], record["sha256"]
-            if (not isinstance(name, str) or not name or name == _MANIFEST_NAME
-                    or PurePosixPath(name).is_absolute() or "\\" in name
-                    or ".." in PurePosixPath(name).parts
-                    or not isinstance(size, int) or isinstance(size, bool) or size < 0
-                    or not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash)):
-                raise ValueError("Backup manifest contains an unsafe file record.")
-            paths.append(name)
-            total += size
-            if total > _MAX_TOTAL_BYTES:
-                raise ValueError("Backup exceeds the safe uncompressed size limit.")
-        if len(paths) != len(set(paths)) or set(names) != set(paths) | {_MANIFEST_NAME}:
-            raise ValueError("Backup archive contents do not match its manifest.")
-        for record in records:
-            member = by_name[record["path"]]
-            if member.size != record["size"]:
-                raise ValueError("Backup file size does not match its manifest.")
-            stream = archive.extractfile(member)
-            if stream is None:
-                raise ValueError("Backup file cannot be read.")
-            digest = hashlib.sha256()
-            actual_size = 0
-            while True:
-                chunk = stream.read(1024 * 1024)
-                if not chunk:
-                    break
-                actual_size += len(chunk)
-                digest.update(chunk)
-            if actual_size != record["size"] or digest.hexdigest() != record["sha256"]:
-                raise ValueError("Backup file integrity check failed.")
+def _validate_archive(path: Path | object) -> dict:
+    if hasattr(path, "read") and hasattr(path, "seek"):
+        source = path
+        source.seek(0)
+        with tarfile.open(fileobj=source, mode="r:gz") as archive:
+            with archive:
+                members = archive.getmembers()
+                if len(members) > _MAX_FILES + 1:
+                    raise ValueError("Backup contains too many files.")
+                names = [member.name for member in members]
+                if len(names) != len(set(names)) or names.count(_MANIFEST_NAME) != 1:
+                    raise ValueError("Backup archive has duplicate entries or no unique manifest.")
+                by_name = {}
+                for member in members:
+                    relative = PurePosixPath(member.name)
+                    if (not member.isfile() or relative.is_absolute()
+                            or "\\" in member.name or ".." in relative.parts):
+                        raise ValueError("Backup archive contains an unsafe entry.")
+                    by_name[member.name] = member
+                manifest_member = by_name[_MANIFEST_NAME]
+                if manifest_member.size > _MAX_MANIFEST_BYTES:
+                    raise ValueError("Backup manifest exceeds the safe inspection limit.")
+                manifest_stream = archive.extractfile(manifest_member)
+                if manifest_stream is None:
+                    raise ValueError("Backup manifest is unreadable.")
+                manifest_bytes = manifest_stream.read(_MAX_MANIFEST_BYTES + 1)
+                if len(manifest_bytes) > _MAX_MANIFEST_BYTES:
+                    raise ValueError("Backup manifest exceeds the safe inspection limit.")
+                manifest = json.loads(manifest_bytes)
+                if (not isinstance(manifest, dict)
+                        or type(manifest.get("schema_version")) is not int
+                        or manifest.get("schema_version") != _SCHEMA_VERSION
+                        or manifest.get("scope") != "application-data-only"
+                        or manifest.get("includes_models") is not False
+                        or not isinstance(manifest.get("files"), list)
+                        or len(manifest["files"]) > _MAX_FILES):
+                    raise ValueError("Backup manifest is invalid or unsupported.")
+                created_at = manifest.get("created_at")
+                if not isinstance(created_at, str):
+                    raise ValueError("Backup manifest creation timestamp is invalid.")
+                try:
+                    created_datetime = datetime.fromisoformat(created_at)
+                except ValueError as error:
+                    raise ValueError("Backup manifest creation timestamp is invalid.") from error
+                if created_datetime.tzinfo is None or created_datetime.utcoffset() != timezone.utc.utcoffset(created_datetime):
+                    raise ValueError("Backup manifest creation timestamp must be timezone-aware UTC.")
+                records = manifest["files"]
+                paths = []
+                total = 0
+                for record in records:
+                    if not isinstance(record, dict) or set(record) != {"path", "size", "sha256"}:
+                        raise ValueError("Backup manifest file record is invalid.")
+                    name, size, expected_hash = record["path"], record["size"], record["sha256"]
+                    if (not isinstance(name, str) or not name or name == _MANIFEST_NAME
+                            or PurePosixPath(name).is_absolute() or "\\" in name
+                            or ".." in PurePosixPath(name).parts
+                            or not isinstance(size, int) or isinstance(size, bool) or size < 0
+                            or not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash)):
+                        raise ValueError("Backup manifest contains an unsafe file record.")
+                    paths.append(name)
+                    total += size
+                    if total > _MAX_TOTAL_BYTES:
+                        raise ValueError("Backup exceeds the safe uncompressed size limit.")
+                if len(paths) != len(set(paths)) or set(names) != set(paths) | {_MANIFEST_NAME}:
+                    raise ValueError("Backup archive contents do not match its manifest.")
+                for record in records:
+                    member = by_name[record["path"]]
+                    if member.size != record["size"]:
+                        raise ValueError("Backup file size does not match its manifest.")
+                    stream = archive.extractfile(member)
+                    if stream is None:
+                        raise ValueError("Backup file cannot be read.")
+                    digest = hashlib.sha256()
+                    actual_size = 0
+                    while True:
+                        chunk = stream.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        actual_size += len(chunk)
+                        digest.update(chunk)
+                    if actual_size != record["size"] or digest.hexdigest() != record["sha256"]:
+                        raise ValueError("Backup file integrity check failed.")
+                return manifest
         return manifest
-
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    except OSError as error:
+        raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Backup archive must be a regular file.")
+        with os.fdopen(descriptor, "rb") as source:
+            descriptor = -1
+            return _validate_archive(source)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
 
 def create_backup(data_dir: Path) -> dict:
     data_dir = Path(data_dir)
@@ -157,22 +200,34 @@ def create_backup(data_dir: Path) -> dict:
             with tarfile.open(temp_path, "w:gz") as archive:
                 for path, relative, expected_size in files:
                     digest = hashlib.sha256()
-                    with path.open("rb") as stream:
-                        info = archive.gettarinfo(str(path), arcname=relative)
-                        if not info.isfile():
-                            continue
-                        info.mode = 0o600
+                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+                    try:
+                        descriptor = os.open(path, flags)
+                    except OSError as error:
+                        raise ValueError("An application-data file became unavailable or unsafe during backup.") from error
+                    try:
+                        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                            raise ValueError("An application-data backup source must be a regular file.")
+                        with os.fdopen(descriptor, "rb") as stream:
+                            descriptor = -1
+                            info = archive.gettarinfo(str(path), arcname=relative, fileobj=stream)
+                            if not info.isfile() or info.size != expected_size:
+                                raise ValueError("An application-data file changed while the backup was being prepared.")
+                            info.mode = 0o600
 
-                        class HashingReader:
-                            def __init__(self, source):
-                                self.source = source
+                            class HashingReader:
+                                def __init__(self, source):
+                                    self.source = source
 
-                            def read(self, size=-1):
-                                chunk = self.source.read(size)
-                                digest.update(chunk)
-                                return chunk
+                                def read(self, size=-1):
+                                    chunk = self.source.read(size)
+                                    digest.update(chunk)
+                                    return chunk
 
-                        archive.addfile(info, HashingReader(stream))
+                            archive.addfile(info, HashingReader(stream))
+                    finally:
+                        if descriptor >= 0:
+                            os.close(descriptor)
                     manifest_files.append({
                         "path": relative, "size": expected_size, "sha256": digest.hexdigest(),
                     })
@@ -188,10 +243,11 @@ def create_backup(data_dir: Path) -> dict:
                 info.size = len(encoded)
                 info.mode = 0o600
                 archive.addfile(info, io.BytesIO(encoded))
-            os.chmod(temp_path, 0o600)
+            # mkstemp() created the archive with owner-only mode (0600).
+            # tarfile truncates that same inode, and os.replace() preserves its
+            # mode, so pathname chmod calls here are unnecessary and raceable.
             _validate_archive(temp_path)
             os.replace(temp_path, final_path)
-            os.chmod(final_path, 0o600)
         except Exception:
             temp_path.unlink(missing_ok=True)
             raise
@@ -205,24 +261,49 @@ def create_backup(data_dir: Path) -> dict:
         }
 
 
+
+def _inspect_archive_file(path: Path) -> tuple[dict, int]:
+    """Validate an archive and obtain its size from the same pinned file handle."""
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    except OSError as error:
+        raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
+    try:
+        file_stat = os.fstat(descriptor)
+        if not stat.S_ISREG(file_stat.st_mode):
+            raise ValueError("Backup archive must be a regular file.")
+        with os.fdopen(descriptor, "rb") as source:
+            descriptor = -1
+            try:
+                manifest = _validate_archive(source)
+            except (tarfile.TarError, OSError) as exc:
+                raise ValueError("Backup archive is not a valid gzip tar archive.") from exc
+            return manifest, os.fstat(source.fileno()).st_size
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
 def list_backups(data_dir: Path) -> list[dict]:
     backup_root = _backup_root(Path(data_dir))
     results = []
-    for path in sorted(backup_root.glob("nr5-data-*.tar.gz"), key=lambda item: item.name, reverse=True):
-        if path.is_symlink() or not path.is_file():
-            continue
-        try:
-            manifest = _validate_archive(path)
-            results.append({
-                "filename": path.name,
-                "created_at": manifest["created_at"],
-                "size_bytes": path.stat().st_size,
-                "file_count": len(manifest["files"]),
-                "scope": "application-data-only",
-                "includes_models": False,
-            })
-        except Exception:
-            continue
+    # Keep archive validation and metadata reads atomic with retention pruning.
+    with _BACKUP_LOCK:
+        for path in sorted(backup_root.glob("nr5-data-*.tar.gz"), key=lambda item: item.name, reverse=True):
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                manifest, size_bytes = _inspect_archive_file(path)
+                results.append({
+                    "filename": path.name,
+                    "created_at": manifest["created_at"],
+                    "size_bytes": size_bytes,
+                    "file_count": len(manifest["files"]),
+                    "scope": "application-data-only",
+                    "includes_models": False,
+                })
+            except Exception:
+                continue
     return results
 
 
@@ -234,11 +315,15 @@ def inspect_backup(data_dir: Path, filename: str) -> dict:
     path = root / filename
     if path.is_symlink() or not path.is_file():
         raise FileNotFoundError("Backup does not exist.")
-    manifest = _validate_archive(path)
+    # Retention pruning and restore must not remove an archive mid-inspection.
+    with _BACKUP_LOCK:
+        if path.is_symlink() or not path.is_file():
+            raise FileNotFoundError("Backup does not exist.")
+        manifest, size_bytes = _inspect_archive_file(path)
     return {
         "filename": filename,
         "created_at": manifest["created_at"],
-        "size_bytes": path.stat().st_size,
+        "size_bytes": size_bytes,
         "file_count": len(manifest["files"]),
         "scope": manifest["scope"],
         "includes_models": False,
@@ -264,106 +349,151 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
         raise ValueError("Application data directory must not be a symbolic link.")
     if not isinstance(filename, str) or not re.fullmatch(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz", filename):
         raise ValueError("Backup filename is invalid.")
-    with _BACKUP_LOCK:
-        backup = inspect_backup(data_dir, filename)
-        backup_path = _backup_root(data_dir) / filename
-        # A separately verified checkpoint is created before any mutation.
-        checkpoint = create_backup(data_dir)
-        stage = Path(tempfile.mkdtemp(prefix=".restore-stage-", dir=data_dir))
-        rollback = Path(tempfile.mkdtemp(prefix=".restore-rollback-", dir=data_dir))
-        moved_old = []
-        installed = []
-        restored_file_count = 0
-        committed = False
-        try:
-            with tarfile.open(backup_path, "r:gz") as archive:
-                manifest = _validate_archive(backup_path)
-                for record in manifest["files"]:
-                    relative = PurePosixPath(record["path"])
-                    # Dashboard authentication and the current emergency-stop
-                    # state are local security controls, not restorable snapshot data.
-                    if record["path"] in {"web-ui-token", "emergency-stop.json", "allowed-networks.json", "runtime.log"}:
-                        continue
-                    target = stage.joinpath(*relative.parts)
-                    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                    source = archive.extractfile(record["path"])
-                    if source is None:
-                        raise ValueError("A backup file could not be read.")
-                    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-                    if hasattr(os, "O_NOFOLLOW"):
-                        flags |= os.O_NOFOLLOW
-                    fd = os.open(target, flags, 0o600)
-                    try:
-                        with os.fdopen(fd, "wb") as output:
-                            while True:
-                                chunk = source.read(1024 * 1024)
-                                if not chunk:
-                                    break
-                                output.write(chunk)
-                            output.flush()
-                            os.fsync(output.fileno())
-                    except Exception:
-                        target.unlink(missing_ok=True)
-                        raise
-                    os.chmod(target, 0o600)
-                    restored_file_count += 1
-
-            # Refuse to manipulate any pre-existing symlink in the data tree.
-            for current, dirs, names in os.walk(data_dir, followlinks=False):
-                for name in dirs + names:
-                    candidate = Path(current) / name
-                    if candidate.is_symlink():
-                        raise ValueError("Restore refused because application data contains a symbolic link.")
-
-            preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}
-            for child in list(data_dir.iterdir()):
-                if child.name in preserved:
-                    continue
-                destination = rollback / child.name
-                os.replace(child, destination)
-                moved_old.append(child.name)
-
-            for child in list(stage.iterdir()):
-                destination = data_dir / child.name
-                os.replace(child, destination)
-                installed.append(child.name)
-
-            # All restored files are installed. This is the transaction commit
-            # point; cleanup failure must never trigger a partial rollback.
-            committed = True
-            # The restored settings and memory files are now in place. Keep
-            # the pre-restore checkpoint in backups/ for immediate recovery.
-            import shutil
-            shutil.rmtree(rollback, ignore_errors=True)
-            shutil.rmtree(stage, ignore_errors=True)
-            return {
-                "restored": True,
-                "filename": filename,
-                "file_count": restored_file_count,
-                "safety_checkpoint": checkpoint["filename"],
-                "models_preserved": True,
-                "backups_preserved": True,
-                "runtime_restarted": False,
-            }
-        except Exception:
-            if committed:
+    # Match the scheduler's global order: application stores and schedule
+    # metadata first, then the archive lock. create_backup() re-enters the
+    # archive lock while producing the pre-restore safety checkpoint.
+    from backup_scheduler import application_data_snapshot_lock
+    with application_data_snapshot_lock():
+        with _BACKUP_LOCK:
+            backup_path = _backup_root(data_dir) / filename
+            # Pin one no-follow archive descriptor for validation and extraction.
+            try:
+                backup_descriptor = os.open(
+                    backup_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+                )
+            except OSError as error:
+                raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
+            if not stat.S_ISREG(os.fstat(backup_descriptor).st_mode):
+                os.close(backup_descriptor)
+                raise ValueError("Backup archive must be a regular file.")
+            # A separately verified checkpoint is created before any mutation.
+            stage = None
+            rollback = None
+            try:
+                checkpoint = create_backup(data_dir)
+                stage = Path(tempfile.mkdtemp(prefix=".restore-stage-", dir=data_dir))
+                rollback = Path(tempfile.mkdtemp(prefix=".restore-rollback-", dir=data_dir))
+            except Exception:
+                os.close(backup_descriptor)
+                import shutil
+                if stage is not None:
+                    shutil.rmtree(stage, ignore_errors=True)
+                if rollback is not None:
+                    shutil.rmtree(rollback, ignore_errors=True)
                 raise
-            # Remove any partially installed snapshot and roll the original
-            # top-level application-data entries back into place.
-            for child in list(data_dir.iterdir()):
-                if child.name in {"backups", "web-ui-token", "obs-websocket-secret", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}:
-                    continue
-                if child.is_dir() and not child.is_symlink():
-                    import shutil
-                    shutil.rmtree(child)
-                else:
-                    child.unlink(missing_ok=True)
-            for child in list(rollback.iterdir()):
-                os.replace(child, data_dir / child.name)
-            raise
-        finally:
-            import shutil
-            if stage.exists():
-                shutil.rmtree(stage, ignore_errors=True)
-            if rollback.exists():
+            moved_old = []
+            installed = []
+            restored_file_count = 0
+            committed = False
+            try:
+                with os.fdopen(backup_descriptor, "rb") as backup_stream:
+                    backup_descriptor = -1
+                    manifest = _validate_archive(backup_stream)
+                    backup_stream.seek(0)
+                    with tarfile.open(fileobj=backup_stream, mode="r:gz") as archive:
+                        for record in manifest["files"]:
+                            relative = PurePosixPath(record["path"])
+                            # Dashboard authentication and the current emergency-stop
+                            # state are local security controls, not restorable snapshot data.
+                            if record["path"] in {"web-ui-token", "emergency-stop.json", "allowed-networks.json", "runtime.log"}:
+                                continue
+                            target = stage.joinpath(*relative.parts)
+                            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                            source = archive.extractfile(record["path"])
+                            if source is None:
+                                raise ValueError("A backup file could not be read.")
+                            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                            if hasattr(os, "O_NOFOLLOW"):
+                                flags |= os.O_NOFOLLOW
+                            fd = os.open(target, flags, 0o600)
+                            try:
+                                with os.fdopen(fd, "wb") as output:
+                                    while True:
+                                        chunk = source.read(1024 * 1024)
+                                        if not chunk:
+                                            break
+                                        output.write(chunk)
+                                    output.flush()
+                                    os.fsync(output.fileno())
+                            except Exception:
+                                target.unlink(missing_ok=True)
+                                raise
+                            os.chmod(target, 0o600)
+                            restored_file_count += 1
+
+                # Refuse to manipulate any pre-existing symlink in the data tree.
+                for current, dirs, names in os.walk(data_dir, followlinks=False):
+                    for name in dirs + names:
+                        candidate = Path(current) / name
+                        if candidate.is_symlink():
+                            raise ValueError("Restore refused because application data contains a symbolic link.")
+
+                preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}
+                for child in list(data_dir.iterdir()):
+                    if child.name in preserved:
+                        continue
+                    destination = rollback / child.name
+                    os.replace(child, destination)
+                    moved_old.append(child.name)
+
+                for child in list(stage.iterdir()):
+                    destination = data_dir / child.name
+                    os.replace(child, destination)
+                    installed.append(child.name)
+
+                # All restored files are installed. This is the transaction commit
+                # point; cleanup failure must never trigger a partial rollback.
+                committed = True
+                # The restored settings and memory files are now in place. Keep
+                # the pre-restore checkpoint in backups/ for immediate recovery.
+                import shutil
                 shutil.rmtree(rollback, ignore_errors=True)
+                shutil.rmtree(stage, ignore_errors=True)
+                return {
+                    "restored": True,
+                    "filename": filename,
+                    "file_count": restored_file_count,
+                    "safety_checkpoint": checkpoint["filename"],
+                    "models_preserved": True,
+                    "backups_preserved": True,
+                    "runtime_restarted": False,
+                }
+            except Exception as restore_error:
+                if committed:
+                    raise
+                # Remove only entries installed by this transaction. Entries that
+                # were never moved into rollback remain untouched in data_dir.
+                import shutil
+                for name in reversed(installed):
+                    child = data_dir / name
+                    if child.is_dir() and not child.is_symlink():
+                        shutil.rmtree(child)
+                    else:
+                        child.unlink(missing_ok=True)
+
+                # Restore each original entry independently. If any move fails,
+                # leave every not-yet-restored entry in rollback for manual recovery.
+                rollback_error = None
+                for name in moved_old:
+                    source = rollback / name
+                    try:
+                        os.replace(source, data_dir / name)
+                    except OSError as error:
+                        rollback_error = error
+                        break
+                if rollback_error is not None:
+                    remaining = sorted(child.name for child in rollback.iterdir())
+                    raise RuntimeError(
+                        "Restore failed and automatic rollback was incomplete. "
+                        f"Original data remains in recovery directory {rollback}; "
+                        f"remaining entries: {', '.join(remaining)}"
+                    ) from rollback_error
+                raise restore_error
+            finally:
+                import shutil
+                if stage.exists():
+                    shutil.rmtree(stage, ignore_errors=True)
+                # Never recursively delete a rollback directory that may still
+                # contain the only surviving copy of original application data.
+                if rollback.exists() and not any(rollback.iterdir()):
+                    rollback.rmdir()
