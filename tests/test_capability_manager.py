@@ -91,6 +91,30 @@ class CapabilityManifestTests(unittest.TestCase):
         self.assertEqual(items["viewer-memory"]["state"], "disabled")
         self.assertEqual(items["streamerbot-actions"]["state"], "not_configured")
 
+    def test_untrusted_settings_json_is_bounded_and_ignored(self):
+        manifest = build_capability_manifest(
+            {
+                "offline_mode": False,
+                "action_allowlist_json": '["' + ('x' * 5000) + '"]',
+                "stream_events_json": '{"events": [' + ','.join('1' for _ in range(600)) + ']}',
+                "event_response_events_json": '{"events": [' + ','.join('1' for _ in range(600)) + ']}',
+            },
+            {"connected": True}, {"connected": True}, {"connected": True},
+            {"status": "ready", "capabilities": {str(i): True for i in range(10000)}}, False,
+        )
+        items = {item["id"]: item for item in manifest["capabilities"]}
+        self.assertEqual(items["streamerbot-actions"]["state"], "not_configured")
+        self.assertIn("0 response event(s)", items["event-reactions"]["description"])
+        self.assertEqual(len(manifest["discovered_capability_names"]), 100)
+
+    def test_malformed_nested_settings_json_does_not_break_manifest(self):
+        manifest = build_capability_manifest(
+            {"offline_mode": False, "stream_events_json": "{", "event_response_events_json": "[]"},
+            {"connected": False}, {"connected": False}, {"connected": False},
+            {"status": "unknown", "capabilities": []}, False,
+        )
+        self.assertEqual(manifest["discovered_capability_names"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
