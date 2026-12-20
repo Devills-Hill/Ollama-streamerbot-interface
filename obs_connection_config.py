@@ -73,7 +73,9 @@ def obs_password_revision(data_dir: Path) -> str:
     return f"dashboard:{info.st_dev}:{info.st_ino}:{info.st_mtime_ns}:{info.st_size}"
 
 def obs_connection_config(settings: dict, data_dir: Path) -> dict:
-    raw_host = settings.get("obs_websocket_host") or os.environ.get("OBS_WEBSOCKET_HOST", "")
+    raw_host = settings.get("obs_websocket_host")
+    if raw_host is None or raw_host == "":
+        raw_host = os.environ.get("OBS_WEBSOCKET_HOST", "")
     if not isinstance(raw_host, str):
         raise ValueError("OBS WebSocket host must be text.")
     host = raw_host.strip()
