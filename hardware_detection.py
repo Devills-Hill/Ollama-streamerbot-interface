@@ -63,7 +63,10 @@ def detect_host_gpus(inventory_path: Path | None = None) -> list[dict]:
         if telemetry_path.is_symlink():
             return []
         telemetry = json.loads(telemetry_path.read_text(encoding="utf-8"))
-        if not isinstance(telemetry, dict) or telemetry.get("schema_version") != SCHEMA_VERSION or telemetry.get("status") != "live":
+        if (not isinstance(telemetry, dict)
+                or type(telemetry.get("schema_version")) is not int
+                or telemetry.get("schema_version") != SCHEMA_VERSION
+                or telemetry.get("status") != "live"):
             return []
         captured = datetime.fromisoformat(str(telemetry.get("captured_at", "")).replace("Z", "+00:00"))
         if captured.tzinfo is None:
