@@ -615,13 +615,19 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         if ((isinstance(exc, ValueError) and "SHA-256" in str(exc))
                 or (isinstance(exc, OSError) and "exceeded the advertised size" in str(exc))):
             partial.unlink(missing_ok=True)
-        # Keep a valid prefix only when the server can resume; malformed files are removed.
-        elif partial.exists() and partial.stat().st_size >= 4:
-            with partial.open("rb") as check:
-                if check.read(4) != b"GGUF":
-                    partial.unlink(missing_ok=True)
+        # Keep a valid prefix only when the server can resume. Re-open through
+        # the same no-follow/nonblocking descriptor path: cleanup must not hang
+        # if the partial was replaced with a FIFO while handling another error.
         else:
-            partial.unlink(missing_ok=True)
+            try:
+                with _open_regular_file_readonly(partial) as check:
+                    info = os.fstat(check.fileno())
+                    if info.st_size < 4 or check.read(4) != b"GGUF":
+                        partial.unlink(missing_ok=True)
+            except (OSError, ValueError):
+                # Unlink removes the directory entry itself; it never follows
+                # a leaf symlink. A special-file replacement is not resumable.
+                partial.unlink(missing_ok=True)
         raise
     finally:
         response.close()
