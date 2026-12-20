@@ -38,19 +38,26 @@ def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
     catalog = snapshot.get("event_catalog", {})
     lines.append("EVENT CATALOG")
     if isinstance(catalog, dict) and catalog:
-        for category, names in sorted(catalog.items(), key=lambda item: _safe_label(item[0]).casefold()):
-            valid_names = [_safe_label(name) for name in names] if isinstance(names, list) else []
-            preview = ", ".join(valid_names[:12]) or "no event names"
-            suffix = f" (+{len(valid_names) - 12} more)" if len(valid_names) > 12 else ""
-            lines.append(f"- {_safe_label(category)}: {len(valid_names)} event(s) — {preview}{suffix}")
+        categories = sorted(catalog.items(), key=lambda item: _safe_label(item[0]).casefold())
+        for category, names in categories[:30]:
+            total = len(names) if isinstance(names, list) else 0
+            preview = ", ".join(_safe_label(name) for name in names[:12]) if isinstance(names, list) else ""
+            suffix = f" (+{total - 12} more)" if total > 12 else ""
+            lines.append(f"- {_safe_label(category)}: {total} event(s) — {preview or 'no event names'}{suffix}")
+        if len(categories) > 30:
+            lines.append(f"- … and {len(categories) - 30} more categories")
     else:
         lines.append("- Not available; connect and refresh capabilities.")
     subscriptions = snapshot.get("subscriptions", {})
     lines.extend(["", "ACTIVE SUBSCRIPTIONS"])
     if isinstance(subscriptions, dict) and subscriptions:
-        for category, names in sorted(subscriptions.items(), key=lambda item: _safe_label(item[0]).casefold()):
-            valid_names = [_safe_label(name) for name in names] if isinstance(names, list) else []
-            lines.append(f"- {_safe_label(category)}: {', '.join(valid_names) or 'none'}")
+        categories = sorted(subscriptions.items(), key=lambda item: _safe_label(item[0]).casefold())
+        for category, names in categories[:30]:
+            preview = [_safe_label(name) for name in names[:30]] if isinstance(names, list) else []
+            suffix = f" (+{len(names) - 30} more)" if isinstance(names, list) and len(names) > 30 else ""
+            lines.append(f"- {_safe_label(category)}: {', '.join(preview) or 'none'}{suffix}")
+        if len(categories) > 30:
+            lines.append(f"- … and {len(categories) - 30} more categories")
     else:
         lines.append("- None")
     for heading, key, field in (
@@ -65,7 +72,7 @@ def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
             continue
         if field:
             names = []
-            for item in values:
+            for item in values[:30]:
                 if not isinstance(item, dict):
                     continue
                 enabled_value = item.get("enabled")
@@ -81,18 +88,21 @@ def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
         else:
             names = [_safe_label(item) for item in values]
         lines.extend(f"- {name}" for name in names[:30])
-        if len(names) > 30:
-            lines.append(f"- … and {len(names) - 30} more")
+        if len(values) > 30:
+            lines.append(f"- … and {len(values) - 30} more")
     request_capabilities = snapshot.get("request_capabilities", {})
     lines.extend(["", "WEBSOCKET REQUEST CAPABILITIES"])
     if isinstance(request_capabilities, dict) and request_capabilities:
-        for request_name, capability in sorted(request_capabilities.items(), key=lambda item: str(item[0]).casefold()):
+        request_items = sorted(request_capabilities.items(), key=lambda item: str(item[0]).casefold())
+        for request_name, capability in request_items[:50]:
             if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,63}", str(request_name)):
                 continue
             state = str(capability).casefold()
             if state not in {"supported", "unsupported", "unauthorized"}:
                 state = "unknown"
             lines.append(f"- {request_name}: {state}")
+        if len(request_items) > 50:
+            lines.append(f"- … and {len(request_items) - 50} more request capabilities")
     else:
         lines.append("- No request support has been confirmed on this connection.")
     raw_error = snapshot.get("last_request_error")
