@@ -1573,3 +1573,9 @@ The automated suite is complete only when every application subsystem has a docu
 
 
 > December 20, 2026 operator runtime confirmation: after rebuilding/recreating the backend with the missing `typing.Any` import fix, the operator supplied logs showing automatic chatbot startup requested, successful connection to Streamer.bot 1.0.7, acknowledged event subscriptions and capability discovery completed (6/6 endpoints available). Compose reports the backend healthy; llama.cpp is healthy. Initial OBS stream-state reconciliation did not succeed, and the runtime reports lifecycle events remain authoritative. This confirms backend startup and Streamer.bot connection only; OBS reconciliation, actual event-reaction behaviour, inference/reply delivery and broader automated/browser acceptance remain unverified.
+
+
+### December 20, 2026 — dashboard JavaScript parse error
+
+- Operator browser console identified `Uncaught SyntaxError: missing } after property list` at `web/assets/js/app.js:833:113`. The analytics-history deletion request passed an options object to `api()` but failed to close that outer object after the nested `JSON.stringify()` payload. Added the missing closing brace; no request behaviour or API contract was changed.
+- Fix committed to `develop` in `51255a84e539a8997db39990bc704e54cea0891c`. Browser reload/console verification and frontend regression checks remain outstanding; do not treat the dashboard as accepted until the operator confirms the parse error is gone.
