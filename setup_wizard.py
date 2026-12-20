@@ -197,7 +197,8 @@ def build_setup_overview(
         f"{cpu_info.get('model', 'CPU unknown')} · {cpu_info.get('logical_cores', 'unknown')} logical cores; "
         + (f"{gpu_info.get('name')} · {gpu_info.get('memory_mb')} MiB" if gpu_available else "GPU details not exposed; review the System hardware panel.")
     )
-    bot_login_ready = bool(str(settings.get("bot_login", "")).strip())
+    bot_login = settings.get("bot_login")
+    bot_login_ready = isinstance(bot_login, str) and bool(bot_login.strip())
     event_reactions_enabled = settings.get("event_reactions_enabled") is True
     event_reactions_ready = event_reactions_enabled and selected_events > 0
     event_reactions_detail = (
