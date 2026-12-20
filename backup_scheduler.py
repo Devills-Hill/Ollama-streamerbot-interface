@@ -68,8 +68,8 @@ def _clean(value: object) -> dict:
             parsed = datetime.fromisoformat(timestamp)
         except ValueError as exc:
             raise ValueError("Last backup timestamp is invalid.") from exc
-        if parsed.tzinfo is None or parsed.utcoffset() is None:
-            raise ValueError("Last backup timestamp must include a timezone.")
+        if parsed.tzinfo is None or parsed.utcoffset() != timedelta(0):
+            raise ValueError("Last backup timestamp must be UTC.")
     return dict(value)
 
 
