@@ -1138,6 +1138,7 @@ function validateSettingsApplyAcknowledgement(result,expectedModes){
   runtime_restart:"Reconnect/restart the chatbot runtime to apply the bot identity, WebSocket URL or subscription changes.",
   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
   next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
+  next_action:"Takes effect before the next allowlisted action is considered or executed.",
   next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
   next_inference:"Takes effect on the next model inference request.",
   model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings."
@@ -1330,7 +1331,7 @@ $("action-settings-save").onclick=async()=>{
   const request=api("/api/v1/settings",{method:"POST",body:JSON.stringify({...changes,expected_values})});
   saveRequestSubmitted=true;
   const result=await request;
-  if(!result||result.saved!==true||!result.settings||!Object.entries(changes).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm the submitted action allowlist and cooldown values.");
+  if(!result||result.saved!==true||!result.settings||!Object.entries(changes).every(([key,value])=>result.settings[key]===value)||!validateSettingsApplyAcknowledgement(result,{action_allowlist_json:"next_action",action_cooldown_seconds:"next_action"}))throw new Error("The server did not confirm the submitted action allowlist, cooldown values and exact apply metadata.");
   acceptActionSettings(submittedSnapshot);
   $("action-result").textContent="Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.";announceStatus("action-status","Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.");
  }catch(error){
