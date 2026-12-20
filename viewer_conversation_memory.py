@@ -28,7 +28,7 @@ def _safe_timestamp(value: object) -> float:
         timestamp = float(value)
     except (OverflowError, ValueError):
         return 0.0
-    return timestamp if math.isfinite(timestamp) else 0.0
+    return timestamp if math.isfinite(timestamp) and 0 <= timestamp <= 8640000000000 else 0.0
 
 
 def _safe_prompt_label(value: object) -> str:
@@ -202,7 +202,7 @@ def _merge_summary(existing: list[dict[str, Any]], evicted: list[dict[str, Any]]
 
 def append_viewer_message(directory: str | Path, user_id: str, role: str, display: str, content: str, retention_days: int = 0) -> None:
     identity = _identity(user_id)
-    if role not in {"user", "assistant"}:
+    if not isinstance(role, str) or role not in {"user", "assistant"}:
         raise ValueError("Unsupported conversation role.")
     text = str(content or "").strip()
     if not text:
