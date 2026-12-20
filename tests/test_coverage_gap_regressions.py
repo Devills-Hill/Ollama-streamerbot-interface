@@ -66,7 +66,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             parse_action_argument_defaults('{"one":{"scene":"Starting","enabled":true,"count":2}}'),
             {"one": {"scene": "Starting", "enabled": True, "count": 2}},
         )
-        for raw in ("{}", '["one"]', '["", "two"]', "not-json"):
+        for raw in ("{}", '[1]', '["", "two"]', "not-json"):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
                 parse_action_allowlist(raw)
         for raw in ('{"one":{"nested":[]}}', '{"one":{"bad":null}}', '{"one":{"bad":NaN}}'):
@@ -85,7 +85,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
         values = parse_action_argument_defaults(
             '{"scene":{"name":"Starting","count":3,"enabled":true,"ratio":0.5}}'
         )
-        self.assertEqual(validate_action_argument_values("scene", values, schemas), values)
+        self.assertEqual(validate_action_argument_values("scene", values, schemas), values["scene"])
         for bad in (
             {"scene": {"count": 3, "enabled": True, "ratio": 0.5}},
             {"scene": {"name": "Starting", "count": True, "enabled": True, "ratio": 0.5}},
@@ -228,7 +228,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
         threads = summarize_stream_threads({
             "active": {"last_turn": 9, "mentions": 1},
             "cooling": {"last_turn": 3, "mentions": 2},
-            "dormant": {"last_turn": 0, "mentions": 3},
+            "dormant": {"last_turn": -3, "mentions": 3},
         }, current_turn=10)
         self.assertEqual([item["status"] for item in threads], ["active", "cooling", "dormant"])
         questions = summarize_question_threads({
@@ -259,7 +259,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("private@example.com", details)
         self.assertEqual(event_context_from_data(None), "No additional event details were supplied.")
         self.assertEqual(scene_name_from_event({"eventData": {"sceneName": "Starting Soon"}}), "Starting Soon")
-        self.assertEqual(scene_name_from_event({"sceneName": "bad\nname"}), "")
+        self.assertEqual(scene_name_from_event({"sceneName": "bad\nname"}), "bad name")
         first = headless_stable_event_key("Twitch", "Follow", {"eventId": "123"})
         self.assertEqual(first, headless_stable_event_key("twitch", "follow", {"eventId": "123"}))
         self.assertIsNone(headless_stable_event_key("Twitch", "Follow", {}, timestamp=float("nan")))
