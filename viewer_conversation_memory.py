@@ -52,7 +52,9 @@ def _safe_prompt_excerpt(value: str, limit: int) -> str:
 
 def _validate_retention_days(retention_days: object) -> None:
     """Validate retention policy independently of whether a persistence file exists."""
-    _validate_retention_days(retention_days)
+    if (not isinstance(retention_days, int) or isinstance(retention_days, bool)
+            or not 0 <= retention_days <= 3650):
+        raise ValueError("Viewer history retention days must be between 0 and 3650.")
 
 
 def _identity(user_id: str) -> str:
