@@ -418,7 +418,7 @@ async function setActiveModel(){
   const request=api("/api/v1/models/select",{method:"POST",body:JSON.stringify({path:submittedPath,expected_selection:modelSelectionBaseline})});
   requestSubmitted=true;
   const result=await request;
-  if(!result||((result.selection||"")!==submittedPath))throw new Error("The server response did not confirm the requested model selection.");
+  if(!result||typeof result!=="object"||Array.isArray(result)||!Object.prototype.hasOwnProperty.call(result,"selection")||typeof result.selection!=="string"||result.selection!==submittedPath)throw new Error("The server response did not confirm the exact requested model selection.");
   selectionConfirmed=true;modelSelectionBaseline=submittedPath;
   announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection+"\nRun bash docker-up.sh to load it. The current model is not interrupted.":"Selection cleared. The next startup will use MODEL_FILE from .env.");
   const parametersRefreshed=await refreshModelParameters();
