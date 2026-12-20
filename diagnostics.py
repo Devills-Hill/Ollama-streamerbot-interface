@@ -344,6 +344,12 @@ def build_diagnostics(
         inference_failures = 0
     average_latency = metric("inference_ms_average")
     maximum_latency = metric("inference_ms_max")
+    # The mean latency cannot exceed the maximum observed latency. Treat a
+    # contradictory pair as unavailable instead of displaying impossible
+    # performance data or producing a misleading latency bottleneck.
+    if average_latency > maximum_latency:
+        average_latency = 0
+        maximum_latency = 0
     def speed_metric(name: str):
         value = totals.get(name)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
