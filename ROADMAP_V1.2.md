@@ -1675,3 +1675,9 @@ The automated suite is complete only when every application subsystem has a docu
 - Operator supplied the backend traceback for `GET /api/v1/models/partials`: the route called `shutil.disk_usage(MODEL_DIR)`, but `webapp.py` had not imported `shutil`. The models volume itself was accessible and had approximately 240 GB free, so this was a missing module import rather than a storage failure.
 - Added the missing standard-library import and a WSGI-backed regression test that exercises the partial-download endpoint and verifies its disk-capacity response. The fix is limited to the requested repository and the `develop` branch.
 - Regression test and source validation are recorded separately from operator deployment/runtime verification. No GitHub Actions, builds, deployments or live-container operations are used by this change.
+
+
+### December 20, 2026 — uncompressed test report drop folder
+
+- Added the tracked `test-results/` directory with a `.gitkeep` placeholder so the folder exists in Git before any report files are added. It is intended for uncompressed test report artifacts such as `summary.txt`, `failures.txt`, `failure-parts-index.txt`, and the numbered failure parts; no ZIP is required.
+- No test execution or GitHub Actions were used for this documentation/folder change.
