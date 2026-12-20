@@ -1982,3 +1982,6 @@ December 20, 2026 API JSON request-boundary audit: both POST and DELETE previous
 
 
 December 20, 2026 focused webapp test report publication: the operator supplied a successful `python -m unittest discover -s tests -p 'test_webapp.py' -v` run (118 tests, 71.840 seconds, zero failures/errors; Python 3.14 indicated by the output). Published a sanitized summary as `test-results/20261220-webapp-focused-summary.txt`. The tested commit SHA was not included, so the result is recorded as operator-reported and cannot be tied conclusively to a specific source revision. The raw console output included a first-run dashboard bearer token; it was not copied into the repository and must be rotated. Clarification: `run-tests.sh` creates local reports and ZIPs under the Git-ignored `test-results/` directory; it does not push or publish them to GitHub. Publication requires an explicit upload/commit step. No GitHub Actions used.
+
+
+December 20, 2026 test-results cleanup: removed the previously published focused webapp summary from `test-results/` at the operator's request. Retained `.gitkeep` so Git continues tracking the directory. Verified the folder contains only `.gitkeep`; therefore no report artifacts remain. No GitHub Actions used.
