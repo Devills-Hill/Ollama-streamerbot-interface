@@ -1681,3 +1681,6 @@ The automated suite is complete only when every application subsystem has a docu
 
 - Added the tracked `test-results/` directory with a `.gitkeep` placeholder so the folder exists in Git before any report files are added. It is intended for uncompressed test report artifacts such as `summary.txt`, `failures.txt`, `failure-parts-index.txt`, and the numbered failure parts; no ZIP is required.
 - No test execution or GitHub Actions were used for this documentation/folder change.
+
+
+> December 20, 2026 test-report format reverted to one complete failure file: changed `run-tests.sh` to stop generating numbered 8,000-character chunks and the chunk index. Every extracted unittest failure/error traceback remains together in the single `failures.txt`; the summary and development testing guide now instruct the operator to attach/share that file (or the ZIP). This preserves the complete report while restoring the simpler one-file workflow requested. Static source/documentation edits only; shell syntax and a full test run have not been performed. No GitHub Actions used.
