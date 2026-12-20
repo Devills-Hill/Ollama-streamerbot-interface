@@ -225,7 +225,7 @@ Safety & permissions → Central permissions and outbound controls is the sole e
 
 ### V1.2 OBS connection editor state
 
-Stream → Connection settings → OBS WebSocket connection is the canonical editor for OBS host, port and dashboard-stored password. Host/port and password are saved through separate backend operations; the editor reports partial progress honestly if a later credential or reconciliation step fails. A blank password preserves the existing credential. Refresh confirms before discarding dirty host/port/password input and retains editor contents if loading fails. Test connection uses the current editor values without saving them. The OBS connection test is diagnostic only and does not change OBS or stream state.
+Stream → Connection settings → OBS WebSocket connection is the canonical editor for OBS host, port and dashboard-stored password. Host/port and password are saved through separate backend operations; the editor reports partial progress honestly if a later credential or reconciliation step fails. A blank password preserves the existing credential. After host/port or credential saves, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected; while disconnected, the saved settings are consumed on the next Streamer.bot connection or reconnection. Refresh confirms before discarding dirty host/port/password input and retains editor contents if loading fails. Test connection uses the current editor values without saving them. The OBS connection test is diagnostic only and does not change OBS or stream state.
 
 
 ### V1.2 active character editor save state
