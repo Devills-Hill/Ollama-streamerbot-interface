@@ -2668,7 +2668,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||characterProfileConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
  return pending;
 }
-let configurationImportBusy=false;
+let configurationImportBusy=false,configurationImportStarting=false;
 function setConfigurationImportBusy(busy){
  const wasBusy=configurationImportBusy;
  configurationImportBusy=busy;
@@ -2722,6 +2722,8 @@ $("config-preview").onclick=async()=>{
  catch(error){announceStatus("config-transfer-status","Import preview failed: "+error.message)}
 };
 $("config-apply").onclick=async()=>{
+ if(configurationImportStarting||configurationImportBusy){announceStatus("config-transfer-status","A configuration import is already being prepared or applied. Wait for it to finish before starting another.");return;}
+ configurationImportStarting=true;
  let importRequestSubmitted=false;
  try{
   const pending=pendingConfigurationEditorEdits({includeTransferDraft:false});
@@ -2813,7 +2815,7 @@ $("config-apply").onclick=async()=>{
    }
   }
  }
- finally{setConfigurationImportBusy(false)}
+ finally{setConfigurationImportBusy(false);configurationImportStarting=false}
 };
 async function refreshGpuTelemetry(){
  if(!hasDashboardSession()||$("dashboard").classList.contains("hidden")||gpuTelemetryRefreshInFlight)return;
