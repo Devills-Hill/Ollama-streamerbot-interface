@@ -696,7 +696,7 @@ def settings_inventory() -> list[dict]:
             "restart_required": key in SETTING_RESTART_KEYS,
             "restart_service": (
                 "llama.cpp inference service" if key == "model" else
-                "chatbot runtime" if key in {"bot_login", "stream_url", "stream_events_json"} else
+                "chatbot runtime" if key in SETTING_RESTART_KEYS else
                 ""
             ),
             "apply_mode": apply_info["mode"],
