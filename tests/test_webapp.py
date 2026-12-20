@@ -1627,14 +1627,14 @@ class WebBackupCentreTests(unittest.TestCase):
                 with self.assertRaises(urllib.error.HTTPError) as caught:
                     urllib.request.urlopen(
                         urllib.request.Request(
-                            base + "/api/v1/emergency-stop", data=b'{"enabled":true,"confirmation":"ENABLE EMERGENCY STOP"}',
+                            base + "/api/v1/emergency-stop", data=b'{"enabled":true,"confirmation":"ENABLE EMERGENCY STOP","expected_enabled":false}',
                             method="POST", headers={"Content-Type": "application/json"},
                         ), timeout=2,
                     )
                 self.assertEqual(caught.exception.code, 401)
                 request = urllib.request.Request(
                     base + "/api/v1/emergency-stop",
-                    data=b'{"enabled":true,"confirmation":"wrong"}',
+                    data=b'{"enabled":true,"confirmation":"wrong","expected_enabled":false}',
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
@@ -1643,7 +1643,7 @@ class WebBackupCentreTests(unittest.TestCase):
                 self.assertEqual(caught.exception.code, 403)
                 request = urllib.request.Request(
                     base + "/api/v1/emergency-stop",
-                    data=b'{"enabled":true,"confirmation":"ENABLE EMERGENCY STOP"}',
+                    data=b'{"enabled":true,"confirmation":"ENABLE EMERGENCY STOP","expected_enabled":false}',
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
