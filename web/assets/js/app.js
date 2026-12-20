@@ -2496,15 +2496,16 @@ $("obs-config-save").disabled=true;
 ["obs-websocket-host","obs-websocket-port","obs-websocket-password"].forEach(id=>$(id).addEventListener("input",updateObsConfigEditState));
 let obsConfigOperationBusy=false;
 let obsConfigRefreshConfirming=false;
+let obsConfigClearConfirming=false;
 function renderObsConfigOperationState(){
- const busy=obsConfigOperationBusy||obsConfigRefreshConfirming;
+ const busy=obsConfigOperationBusy||obsConfigRefreshConfirming||obsConfigClearConfirming;
  ["obs-websocket-host","obs-websocket-port","obs-websocket-password"].forEach(id=>$(id).disabled=busy);
  ["obs-config-refresh","obs-config-save","obs-config-clear","obs-config-test"].forEach(id=>$(id).disabled=busy);
  document.querySelector(".obs-connection-settings")?.setAttribute("aria-busy",String(busy));
  if(!busy)updateObsConfigEditState();
 }
 async function refreshObsConfig({discard=false,afterOperation=false}={}){
- if((obsConfigOperationBusy&&!afterOperation)||obsConfigRefreshConfirming)return false;
+ if((obsConfigOperationBusy&&!afterOperation)||obsConfigRefreshConfirming||obsConfigClearConfirming)return false;
  if(!afterOperation&&updateObsConfigEditState()&&!discard){
   const requestedEditorSnapshot=JSON.stringify(["obs-websocket-host","obs-websocket-port","obs-websocket-password"].map(id=>$(id).value));
   const requestedBaselineSnapshot=JSON.stringify(savedObsConfig);
@@ -2536,7 +2537,7 @@ async function refreshObsConfig({discard=false,afterOperation=false}={}){
 }
 $("obs-config-refresh").onclick=()=>refreshObsConfig();
 $("obs-config-save").onclick=async()=>{
- if(obsConfigOperationBusy)return;
+ if(obsConfigOperationBusy||obsConfigClearConfirming||obsConfigRefreshConfirming)return;
  const host=$("obs-websocket-host").value.trim(),port=Number($("obs-websocket-port").value),password=$("obs-websocket-password").value;
  if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");updateObsConfigEditState();return}
  obsConfigOperationBusy=true;renderObsConfigOperationState();
@@ -2596,9 +2597,16 @@ $("obs-config-save").onclick=async()=>{
  }finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 $("obs-config-clear").onclick=async()=>{
- if(obsConfigOperationBusy)return;
+ if(obsConfigOperationBusy||obsConfigClearConfirming||obsConfigRefreshConfirming)return;
  if(!savedObsConfig||!savedObsConfig.credential_revision){announceStatus("obs-config-status","The saved OBS credential baseline is unavailable. Refresh OBS settings before clearing the password.");return}
- if(!await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required."))return;
+ const requestedCredentialRevision=savedObsConfig.credential_revision;
+ obsConfigClearConfirming=true;renderObsConfigOperationState();
+ let confirmed=false;
+ try{confirmed=await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required.")}
+ catch(error){announceStatus("obs-config-status","OBS password clearing was cancelled because confirmation failed: "+error.message);return}
+ finally{obsConfigClearConfirming=false;renderObsConfigOperationState()}
+ if(!confirmed)return;
+ if(obsConfigOperationBusy||!savedObsConfig||savedObsConfig.credential_revision!==requestedCredentialRevision){announceStatus("obs-config-status","OBS password clearing was cancelled because the saved credential changed while confirmation was open. Refresh saved OBS settings before trying again.");return}
  obsConfigOperationBusy=true;renderObsConfigOperationState();
  let clearSubmitted=false,clearAcknowledged=false,reconciliationSubmitted=false;
  try{
@@ -2637,7 +2645,7 @@ $("obs-config-clear").onclick=async()=>{
  }finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 $("obs-config-test").onclick=async()=>{
- if(obsConfigOperationBusy)return;
+ if(obsConfigOperationBusy||obsConfigClearConfirming||obsConfigRefreshConfirming)return;
  const host=$("obs-websocket-host").value.trim(),port=Number($("obs-websocket-port").value),password=$("obs-websocket-password").value;
  if(!host){announceStatus("obs-config-status","Enter the OBS host or IP address before testing.");return}
  if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");return}
@@ -2681,7 +2689,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||characterProfileConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
+ add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||obsConfigClearConfirming||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||characterProfileConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
  return pending;
 }
 let configurationImportBusy=false,configurationImportStarting=false;
