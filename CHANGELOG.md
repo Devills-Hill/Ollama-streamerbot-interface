@@ -1,3 +1,4 @@
+- Apply strict integer schema-version validation to the GPU inventory telemetry fallback as well as the primary telemetry reader; reject boolean `true` rather than accepting it as integer `1`. Static source review only.
 - Require the GPU telemetry schema marker to be an actual integer `1`; reject JSON boolean `true`, which Python otherwise treats as equal to `1`. Invalid markers follow the existing unavailable-telemetry path. Static source review only.
 - Validate dashboard telemetry ranges, resource-pair consistency, sample freshness and capture timestamps before rendering; preserve supported missing-GPU and unavailable-snapshot states. Cache key `20261220-78`; static source review only.
 - Deduplicate settings-search results by actual DOM control/panel identity so distinct same-label controls without IDs are not collapsed. Cache key `20261220-84`; static source review only.
