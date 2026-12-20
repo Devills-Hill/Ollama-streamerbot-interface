@@ -2858,3 +2858,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Added a safe-fake successful connected event-reaction workflow regression. The production dispatcher now has source-level coverage for a permitted event reaching the real outbound delivery boundary, issuing the expected Streamer.bot `SendMessage` request, recording the successful reaction/cooldown and releasing its in-flight reservation. Repaired discovery of the contextual unknown-catalog-event guidance test by moving it inside the unittest class before `unittest.main()`. This does not constitute live provider acceptance. No tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
+- Removed a duplicate `unittest.main()` module guard discovered during post-commit source review of the headless runtime regression module. The single remaining guard is after all test methods. Static source inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
