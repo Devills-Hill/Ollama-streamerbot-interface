@@ -157,7 +157,7 @@ async function api(path,options={}){
     const serviceMapValid=data.restart_dependency_services!==null&&typeof data.restart_dependency_services==="object"&&!Array.isArray(data.restart_dependency_services);
     const rawServices=serviceMapValid?Object.entries(data.restart_dependency_services):[];
     const invalidServiceEntries=rawServices.filter(([key,service])=>typeof key!=="string"||!key.trim()||key!==key.trim()||typeof service!=="string"||!service.trim()||service!==service.trim());
-    const invalidServiceMap=serviceMapPresent&&!serviceMapValid;
+    const invalidServiceMap=!serviceMapPresent||!serviceMapValid;
     const serviceEntries=rawServices.filter(([key,service])=>typeof key==="string"&&key.trim()&&key===key.trim()&&typeof service==="string"&&service.trim()&&service===service.trim());
     const restart=serviceEntries.map(([key,service])=>key+" → "+service);
     const restartRequirementPresent=Object.prototype.hasOwnProperty.call(data,"restart_required");
