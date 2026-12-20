@@ -1,7 +1,9 @@
 """Tests for the owner-controlled persistent curiosity layer."""
 import json
+import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from character_continuity import (
     validate_curiosity_store, load_curiosity_context, read_curiosity_store_file,
@@ -49,6 +51,28 @@ class CuriosityContinuityTests(unittest.TestCase):
                 self.skipTest("File symlinks are unavailable on this platform.")
             with self.assertRaisesRegex(ValueError, "non-symlink"):
                 read_curiosity_store_file(link)
+
+    def test_file_reader_open_is_nonblocking_and_rejects_fifo_replacement(self):
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("FIFOs are unavailable on this platform.")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "character_continuity.json"
+            path.write_text('{"interests":[]}', encoding="utf-8")
+            real_open = os.open
+            observed = {}
+
+            def replace_with_fifo(target, flags, *args, **kwargs):
+                if Path(target) == path:
+                    path.unlink()
+                    os.mkfifo(path)
+                    observed["flags"] = flags
+                return real_open(target, flags, *args, **kwargs)
+
+            with patch("character_continuity.os.open", side_effect=replace_with_fifo):
+                with self.assertRaisesRegex(ValueError, "regular"):
+                    read_curiosity_store_file(path)
+            self.assertTrue(observed["flags"] & getattr(os, "O_NONBLOCK", 0))
+            self.assertTrue(observed["flags"] & getattr(os, "O_NOFOLLOW", 0))
 
     def test_bounded_schema_and_private_data_validation(self):
         with self.assertRaises(ValueError):
