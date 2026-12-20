@@ -137,7 +137,10 @@ def _resource_snapshot(data_dir: Path, model_dir: Path) -> dict:
     ):
         try:
             raw = path.read_text(encoding="ascii").strip()
-            resources[name] = None if raw == "max" else int(raw)
+            value = None if raw == "max" else int(raw)
+            if value is not None and (value < 0 or (name == "container_memory_limit_bytes" and value == 0)):
+                value = None
+            resources[name] = value
         except (OSError, ValueError):
             resources[name] = None
     return resources
