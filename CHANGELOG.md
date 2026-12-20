@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Fixed mutation-submission tracking in character-guidance, viewer-retention, Advanced settings, active character-profile, setup and central-permission saves, plus the active-profile follow-up library update. Each flow now records submission immediately after creating the API promise and before awaiting it, so lost/rejected acknowledgements cannot be misreported as definitely unsubmitted. Dashboard asset cache key advanced to `20261220-163`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Audited all seven remaining deployment/migration scripts for retired inference naming. Five had no matches; retained the backend image/Compose project identity in `docker-deploy.sh` for deployment and rollback compatibility, and the legacy settings path in `migrate-desktop.sh` for migration discovery. Deployment/migration script text audit is now covered; non-text assets and historical compatibility reconciliation remain open. Static inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
