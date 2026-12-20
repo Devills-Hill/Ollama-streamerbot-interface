@@ -1934,3 +1934,6 @@ December 20, 2026 automated report review (run 20261220T193534Z): reviewed the u
 
 
 December 20, 2026 housekeeping: cleared the latest uploaded report from test-results/ at the operator's request. Removed environment.txt, failures.txt, python-tests.txt, shell-checks.txt and summary.txt; retained .gitkeep. The report's python-tests.txt contained a first-run dashboard bearer token, already recorded as compromised in the report review; the operator should rotate it. No application source changes or tests run. No GitHub Actions used.
+
+
+December 20, 2026 stale profile/configuration test report recheck: reviewed the three supplied HTTP 400 traceback sections (837 tests, 69.923 seconds). They match the earlier incomplete run against commit `a8eed2a822c2c2b91310a9f3172a7b62a3aa665b`, not the current `develop` head. The current test source includes deterministic `validate_hardware_for_selected_model` stubs in all three affected profile/configuration transaction tests, committed in `17af0d83ed0a5c97d339433a2c9ba75a54237e49`; the separate model-aware validation contract test remains. Therefore these tracebacks do not establish a regression in the current branch. No application changes or test execution performed for this stale report; request a fresh run after pulling current `develop`. No GitHub Actions used.
