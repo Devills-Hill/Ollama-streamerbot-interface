@@ -47,12 +47,12 @@ function applyConfigurationMode(mode,{persist=true}={}){
  const advanced=selected==="advanced";
  const activeTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
  const activePanelId=sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab);
- const activePanel=(activePanelId&&$(activePanelId))||document.querySelector('[data-tab-section="'+activeTab+'"][data-workspace-panel]:not([hidden])');
+ const visibleActivePanel=(activePanelId&&$(activePanelId))||document.querySelector('[data-tab-section="'+activeTab+'"][data-workspace-panel]:not([hidden])');
  const basicButton=$("configuration-mode-basic"),advancedButton=$("configuration-mode-advanced");
  if(basicButton)basicButton.setAttribute("aria-pressed",String(!advanced));
  if(advancedButton)advancedButton.setAttribute("aria-pressed",String(advanced));
  document.querySelectorAll('[data-config-advanced="true"]').forEach(node=>{node.hidden=!advanced});
- if(!advanced&&activePanel?.dataset.configAdvanced==="true")activateWorkspacePanel("system-configuration-overview");
+ if(!advanced&&visibleActivePanel?.dataset.configAdvanced==="true")activateWorkspacePanel("system-configuration-overview");
 }
 function initialiseConfigurationMode(){
  let mode="advanced";
