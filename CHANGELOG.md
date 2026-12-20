@@ -1,3 +1,5 @@
+- December 20, 2026 V1.2 follow-up: aligned direct-reply routing, invalid PP-check handling, viewer editor baselines, event-reaction settings schema and prompt-draft concurrency history assertions with current production contracts. Tests not run. No builds/browser checks/deployments/GitHub Actions.
+
 - December 20, 2026 V1.2 failure-report follow-up: retired desktop-only test modules were replaced with explicit retirement coverage; evaluation harness mocks now target the correct HTTP client; UI contract setup includes all modular dashboard assets; command, viewer-memory, direct-reply and settings tests were migrated to current API contracts. No production safety checks were relaxed. Tests not run; the supplied report predates these changes. No builds/browser checks/deployments/GitHub Actions.
 
 - December 20, 2026 V1.2 failure-report follow-up: migrated viewer-memory tests to the required expected-record baseline and aligned Streamer.bot command-reply assertions with the current display/command-context contract. Production validation and concurrency semantics are unchanged. Static review only; tests not rerun. No builds/browser checks/deployments/GitHub Actions.
