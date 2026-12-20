@@ -1913,3 +1913,6 @@ Done when each user outcome can be followed end-to-end through existing canonica
 
 
 > December 20, 2026 V1.2 saved-profile template inventory concurrency: protected the built-in profile-template inventory refresh with a single-flight guard and prevented it from racing an active profile operation or saved-profile inventory refresh. Overlapping or conflicting refresh calls are skipped; the guard is always released in `finally`. Existing response validation, previous-list preservation and selected-template retention remain intact. Advanced app.js cache key to `20261220-183`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+> December 20, 2026 V1.2 profile-template refresh/editor coordination: the template inventory's in-flight state now disables its selector and creation action, refreshes the editor control state on acquisition and release, and the creation handler independently rejects programmatic invocation while any profile refresh/operation is active. This closes the interaction gap where a stale template selection could be used while its inventory was being replaced. Existing single-flight and response-preservation behaviour remains. Advanced app.js cache key to `20261220-184`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
