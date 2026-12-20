@@ -47,7 +47,7 @@ button.secondary{background:rgba(47,64,88,.78);border:1px solid rgba(132,158,192
 label{color:#c4d2e5;font-weight:600}
 input[type=checkbox]{accent-color:#58c9c2;width:17px!important;height:17px;flex:0 0 17px;padding:0;border:0;box-shadow:none!important;cursor:pointer}
 input[type=number],input[type=url],input[type=password]{font-variant-numeric:tabular-nums}
-textarea{line-height:1.55}
+textarea{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;line-height:1.55}
 pre{padding:12px 14px;border:1px solid rgba(126,153,186,.14);border-radius:var(--ui-radius-compact);background:rgba(5,11,20,.38)}
 hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 #notice{position:sticky;top:64px;z-index:15;padding:7px 12px;border-radius:10px;background:rgba(12,21,34,.88);backdrop-filter:blur(12px)}
