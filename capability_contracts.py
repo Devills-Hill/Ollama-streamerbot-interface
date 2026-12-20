@@ -63,7 +63,7 @@ def validate_capability_manifest(value: object) -> dict:
     }
     if not isinstance(value, dict) or set(value) != required:
         raise ValueError("Capability manifest has missing or unsupported fields.")
-    if isinstance(value["schema_version"], bool) or value["schema_version"] != MANIFEST_SCHEMA_VERSION:
+    if type(value["schema_version"]) is not int or value["schema_version"] != MANIFEST_SCHEMA_VERSION:
         raise ValueError("Capability manifest schema version is unsupported.")
     if not isinstance(value["id"], str) or not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", value["id"]):
         raise ValueError("Capability manifest ID is invalid.")
