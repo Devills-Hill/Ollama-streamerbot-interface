@@ -1137,6 +1137,7 @@ function validateSettingsApplyAcknowledgement(result,expectedModes){
  const descriptions={
   runtime_restart:"Reconnect/restart the chatbot runtime to apply the bot identity, WebSocket URL or subscription changes.",
   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
+  next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
   next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
   next_inference:"Takes effect on the next model inference request.",
   model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings."
@@ -2198,7 +2199,7 @@ $("save-connection-settings").onclick=async()=>{
   saveRequestSubmitted=true;
   const result=await saveRequest;
   const expectedKeys=Object.keys(changes).sort();
-  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys))throw new Error("The server did not confirm the exact Streamer.bot connection settings submitted.");
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys)||!validateSettingsApplyAcknowledgement(result,{bot_login:"runtime_restart",stream_url:"runtime_restart",send_platform:"next_message"}))throw new Error("The server did not confirm the exact Streamer.bot connection settings and apply metadata submitted.");
   const newerEdits=currentStreamerBotConnectionState()!==submittedState;
   acceptStreamerBotConnectionState(submittedState);
   // The next save must compare against this editor's confirmed write, not
