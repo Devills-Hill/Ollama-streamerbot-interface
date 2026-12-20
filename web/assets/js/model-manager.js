@@ -254,7 +254,10 @@ function formatModelBytes(value){
  while(size>=1024&&index<units.length-1){size/=1024;index++}
  return size.toFixed(index===0?0:1)+" "+units[index];
 }
+let partialDownloadsRefreshInFlight=false;
 async function refreshPartialDownloads(){
+ if(partialDownloadsRefreshInFlight)return false;
+ partialDownloadsRefreshInFlight=true;
  const requestId=++partialDownloadsRequestId;
  const status=$("model-partials-status"),disk=$("model-partials-disk"),root=$("model-partials-list"),button=$("model-partials-refresh");
  partialDownloadsBusy=true;if(button)button.disabled=true;
@@ -285,6 +288,7 @@ async function refreshPartialDownloads(){
   }
   return false;
  }finally{
+  partialDownloadsRefreshInFlight=false;
   if(requestId===partialDownloadsRequestId){partialDownloadsBusy=false;if(button)button.disabled=false}
  }
 }
