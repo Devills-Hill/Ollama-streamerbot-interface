@@ -2581,7 +2581,21 @@ $("advanced-settings-save").onclick=async()=>{
   requestSubmitted=true;
   const result=await request;
   const expectedChanged=Object.keys(changes).sort(),expectedReset=[...reset_keys].sort();
-  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||!Array.isArray(result.reset_keys)||!Array.isArray(result.restart_required)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedChanged)||JSON.stringify([...result.reset_keys].sort())!==JSON.stringify(expectedReset))throw new Error("The server did not confirm the exact settings and resets submitted.");
+  const expectedTouched=[...expectedChanged,...expectedReset].sort();
+  const exactStringList=(value,expected)=>Array.isArray(value)&&value.every(item=>typeof item==="string"&&item.trim()===item)&&new Set(value).size===value.length&&JSON.stringify([...value].sort())===JSON.stringify(expected);
+  const applyModes=new Set(["next_obs_reconciliation","runtime_restart","model_reload","model_suitability","next_inference","next_event","next_message","next_proactive_check","next_memory_operation","next_action","next_analytics_sample"]);
+  const applyInfo=result&&result.apply_info&&typeof result.apply_info==="object"&&!Array.isArray(result.apply_info)?result.apply_info:null;
+  const applyKeys=applyInfo?Object.keys(applyInfo).sort():[];
+  const applyInfoValid=!!applyInfo&&JSON.stringify(applyKeys)===JSON.stringify(expectedTouched)&&applyKeys.every(key=>{
+   const info=applyInfo[key];
+   return info&&typeof info==="object"&&!Array.isArray(info)&&Object.keys(info).sort().join(",")==="description,mode"&&typeof info.mode==="string"&&applyModes.has(info.mode)&&typeof info.description==="string"&&info.description.trim().length>0&&info.description===info.description.trim();
+  });
+  const expectedRestart=applyInfo?expectedTouched.filter(key=>["runtime_restart","model_reload"].includes(applyInfo[key]?.mode)).sort():[];
+  const expectedServices=Object.fromEntries(expectedRestart.map(key=>[key,key==="model"?"llama.cpp inference service":"chatbot runtime"]));
+  const serviceMap=result&&result.restart_dependency_services&&typeof result.restart_dependency_services==="object"&&!Array.isArray(result.restart_dependency_services)?result.restart_dependency_services:null;
+  const serviceKeys=serviceMap?Object.keys(serviceMap).sort():[];
+  const serviceMapValid=!!serviceMap&&JSON.stringify(serviceKeys)===JSON.stringify(expectedRestart)&&serviceKeys.every(key=>serviceMap[key]===expectedServices[key]);
+  if(!result||result.saved!==true||!exactStringList(result.changed_keys,expectedChanged)||!exactStringList(result.reset_keys,expectedReset)||!exactStringList(result.restart_required,expectedRestart)||!applyInfoValid||!serviceMapValid)throw new Error("The server did not confirm the exact settings, resets and complete apply/restart metadata submitted.");
   saveConfirmed=true;
   announceStatus("advanced-settings-status","Saved "+result.changed_keys.length+" setting(s), reset "+result.reset_keys.length+". Restart required: "+(result.restart_required.join(", ")||"none")+". Apply timing is listed beside each setting.");
   if(!await refreshAdvancedSettings({allowPending:true})){
