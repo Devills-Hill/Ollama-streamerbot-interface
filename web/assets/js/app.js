@@ -1630,11 +1630,24 @@ async function updateDigestItem(userId,index,action,content,expectedItem){
  let mutationRequestSubmitted=false;
  try{
   if(!expectedItem){announceStatus("digest-status","The selected excerpt has no saved baseline. Refresh the viewer digest before changing it.");return}
+  const card=Array.from(root.querySelectorAll("details[data-viewer-id]")).find(item=>item.dataset.viewerId===userId);
+  const expectedCount=card?card.children.length-1:-1;
+  if(expectedCount<1||index>=expectedCount){announceStatus("digest-status","The selected excerpt is no longer represented in the loaded digest list. Refresh before changing it.");return}
   const payload={user_id:userId,index,action,expected_item:{role:expectedItem.role,display:expectedItem.display,content:expectedItem.content,timestamp:expectedItem.timestamp,pinned:expectedItem.pinned}};if(content!==undefined)payload.content=content;
   
   const mutationRequest=api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});
   mutationRequestSubmitted=true;
-  await mutationRequest;
+  const result=await mutationRequest;
+  const validItems=items=>Array.isArray(items)&&items.length<=12&&items.every(item=>item&&typeof item==="object"&&!Array.isArray(item)&&Object.keys(item).length===5&&["role","display","content","timestamp","pinned"].every(key=>Object.prototype.hasOwnProperty.call(item,key))&&["user","assistant"].includes(item.role)&&typeof item.display==="string"&&item.display.length<=100&&typeof item.content==="string"&&!!item.content.trim()&&item.content.length<=180&&typeof item.timestamp==="number"&&Number.isFinite(item.timestamp)&&item.timestamp>=0&&item.timestamp<=8640000000000&&typeof item.pinned==="boolean");
+  if(!result||!validItems(result.items))throw new Error("The server did not return a valid canonical viewer-digest item list.");
+  const returned=result.items;
+  if(action==="delete"){
+   if(returned.length!==expectedCount-1)throw new Error("The server response did not confirm removal of exactly one digest excerpt.");
+  }else{
+   if(returned.length!==expectedCount||!returned[index])throw new Error("The server response did not preserve the expected digest excerpt count.");
+   const actual=returned[index],expectedPinned=action==="pin"?true:action==="unpin"?false:expectedItem.pinned,expectedContent=action==="edit"?content.trim():expectedItem.content;
+   if(actual.role!==expectedItem.role||actual.display!==expectedItem.display||actual.content!==expectedContent||actual.timestamp!==expectedItem.timestamp||actual.pinned!==expectedPinned)throw new Error("The server response did not confirm the requested digest excerpt change.");
+  }
   if(await refreshViewerDigests({afterMutation:true}))announceStatus("digest-status","Viewer-digest change was confirmed and the refreshed digest list is current.");
   else announceStatus("digest-status","Viewer-digest change was confirmed by the server, but the digest list could not be refreshed. Refresh the list before making another change.");
  }catch(e){
