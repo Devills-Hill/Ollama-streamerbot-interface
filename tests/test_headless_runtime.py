@@ -2078,10 +2078,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.event_reaction_in_flight)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_event_reaction_successful_connected_delivery_records_acknowledged_send(self):
         settings = {
             "bot_login": "localcastbot",
@@ -2130,6 +2126,10 @@ if __name__ == "__main__":
         self.assertIn("my special event", guidance)
         self.assertIn("event name and payload", guidance)
         self.assertIn("Stay silent if a public reaction would be inappropriate", guidance)
+
+
+if __name__ == "__main__":
+    unittest.main()
 
 
 if __name__ == "__main__":
