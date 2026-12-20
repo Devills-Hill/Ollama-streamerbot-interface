@@ -25,7 +25,7 @@ window.LocalCastUI = (() => {
    const accept=dialog.querySelector("[data-confirm-accept]");
    if(!title||!description||!cancel||!accept){resolve(window.confirm(text));return;}
    if(dialog.open){resolve(false);return;}
-   const destructive=/\b(delete|remove|clear|restore|activate|stop listening|reset|rotate|block)\b/i.test(text);
+   const destructive=/\b(delete|remove|clear|restore|activate|stop|reset|rotate|block|discard|replace|overwrite|apply|restart)\b/i.test(text);
    title.textContent=options.title||"Confirm action";
    description.textContent=text;
    cancel.textContent=options.cancelText||"Cancel";
