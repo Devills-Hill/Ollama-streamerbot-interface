@@ -1,3 +1,4 @@
+- Hardened built-in profile-template inventory rendering: validate bounded canonical names/descriptions, entry shape, inventory size and name uniqueness before replacing the selector; invalid responses preserve the prior list. Cache key `20261220-246`; static source review only.
 - Tightened saved-profile import acknowledgement validation to require the generated profile ID and the normalized name from the submitted JSON, reusing the shared creation identity contract. Cache key `20261220-245`; static source review only.
 - Validated saved-profile update acknowledgements against the selected ID, normalized requested name, valid creation/update timestamps, changed revision and complete saved data domains before confirming an update. Cache key `20261220-244`; static source review only.
 - Corrected the saved-profile detail timestamp validator's JavaScript regex escapes for UTC `Z` and `+00:00` revisions. Static source review only.
