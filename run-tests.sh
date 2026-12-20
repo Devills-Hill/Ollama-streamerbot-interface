@@ -131,6 +131,24 @@ else
   PYTHON_STATUS=$?
 fi
 
+# First-run test environments may emit the generated dashboard bearer token
+# into captured application logs. Redact it before reports, failure extraction,
+# ZIP creation, or any other report artifact can expose it.
+"$PYTHON" - "$PYTHON_LOG" <<'PY'
+import pathlib
+import re
+import sys
+
+path = pathlib.Path(sys.argv[1])
+content = path.read_text(encoding="utf-8", errors="replace")
+content = re.sub(
+    r"(?m)^First-run web UI token \(shown once\):\\s*\\S+\\s*$",
+    "[REDACTED: first-run dashboard access token]",
+    content,
+)
+path.write_text(content, encoding="utf-8")
+PY
+
 if [[ "$PYTHON_STATUS" -ne 0 ]]; then
   # unittest prints each failure/error traceback in a delimited section before
   # its final "Ran N tests" summary. Extract every such section, not just the
