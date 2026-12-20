@@ -1,3 +1,4 @@
+- Validate dashboard telemetry ranges, resource-pair consistency, sample freshness and capture timestamps before rendering; preserve supported missing-GPU and unavailable-snapshot states. Cache key `20261220-78`; static source review only.
 - Deduplicate settings-search results by actual DOM control/panel identity so distinct same-label controls without IDs are not collapsed. Cache key `20261220-84`; static source review only.
 - Report the total unique settings-search match count and explicitly disclose when the visible result list is capped at 25, rather than presenting the cap as the full result count. Cache key `20261220-83`; static source review only.
 - Fix settings-search Home/End handling so first/last result navigation works before an active option is established. Cache key `20261220-82`; static source review only.
