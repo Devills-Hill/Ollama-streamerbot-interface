@@ -1699,3 +1699,6 @@ The automated suite is complete only when every application subsystem has a docu
 
 
 > December 20, 2026 llama.cpp test migration review: corrected the migrated Compose assertion's raw-regex escaping so it matches indentation whitespace before `--jinja` rather than a literal backslash sequence. Static review only; not executed. No GitHub Actions used.
+
+
+> December 20, 2026 housekeeping: removed the uploaded `test-results/failures.txt` report at the operator's request. The `test-results/` directory remains tracked by `.gitkeep` for future uncompressed report uploads. No runtime code or tests changed; no GitHub Actions used.
