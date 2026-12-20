@@ -1,3 +1,4 @@
+- Reject overlapping conversation-timeline and viewer-fact provenance reads with clear feedback; preserve the active request's busy-state ownership instead of superseding it with repeated loads. Dashboard app cache key `20261220-262`; static source review only.
 - Reject malformed, blank, whitespace-padded or duplicate restart requirements and invalid service dependency mappings in mutation feedback; prevent malformed metadata from being silently filtered into a false no-restart claim. Dashboard app cache key `20261220-261`; static source review only.
 - Ensure shared status helpers initialize role, polite live-region and atomic announcement attributes even when status text/class already match; UI helper cache key `20261220-79`; static source review only.
 - Open collapsed `<details>` ancestors when navigating to a settings-search control so the selected destination is visible before scroll/focus. Settings-search cache key `20261220-85`; static source review only.
