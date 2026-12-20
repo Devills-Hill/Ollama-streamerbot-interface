@@ -1,3 +1,5 @@
+- Shared mutation failure feedback now uses operation-neutral wording because the global request helper handles both settings saves and other mutations. Pre-submission, conflict/rejection and uncertain-outcome states remain distinct without falsely describing every operation as a settings save; canonical-state reconciliation guidance is preserved. Dashboard app cache key advanced to `20261220-294`; operation-specific failure and browser acceptance remain deferred.
+
 ## 2026-12-20
 - Shared confirmation dialogs now apply destructive/disruptive styling to discard, replace, overwrite, apply, restart and stop prompts as well as existing destructive verbs. This closes a presentation gap where draft replacement and service-impacting confirmations could look like routine continuations. UI-core cache key advanced to `20261220-80`; browser and assistive-technology acceptance remain deferred.
 
