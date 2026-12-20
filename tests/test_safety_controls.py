@@ -1,4 +1,5 @@
 """Tests for the durable outbound emergency-stop interlock."""
+import os
 import tempfile
 import unittest
 from pathlib import Path
