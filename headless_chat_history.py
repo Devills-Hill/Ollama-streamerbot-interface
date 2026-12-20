@@ -60,12 +60,14 @@ def build_chat_history_entry(
     ):
         return None
     safe_username = str(username or "")[:100]
+    safe_login = str(login or "")[:100]
+    content = f"{safe_username}: {message}" if role == "user" else message
     return {
         "timestamp": float(timestamp),
         "role": role,
         "username": safe_username,
-        "login": str(login or "")[:100],
-        "content": (f"{username}: {message}" if role == "user" else message)[:1000],
+        "login": safe_login,
+        "content": content[:1000],
     }
 
 def chat_history_file_sizes(active_path, backup_path) -> tuple[int, int]:
