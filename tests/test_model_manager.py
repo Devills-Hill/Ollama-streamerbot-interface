@@ -724,6 +724,47 @@ class ModelManagerTests(unittest.TestCase):
                 download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
             self.assertEqual((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).read_bytes(), b"GGUF-short")
 
+    @patch("model_manager.os.open")
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.get_model_details")
+    @patch("model_manager.requests.get")
+    def test_error_cleanup_rejects_fifo_replacement_without_blocking(
+            self, get, details, disk_usage, open_file):
+        with tempfile.TemporaryDirectory() as directory:
+            partial = _partial_download_path(
+                Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40,
+            )
+            response = self._response([], 4)
+            def broken_chunks(*args, **kwargs):
+                raise IOError("simulated stream failure")
+                yield b""
+            response.iter_content.side_effect = broken_chunks
+            get.return_value = response
+            details.return_value = {"sha": "a" * 40}
+            disk_usage.return_value = Mock(free=1000)
+            original_open = os.open
+            calls = {"partial": 0}
+            observed = {}
+
+            def replace_during_cleanup(path, flags, *args, **kwargs):
+                if Path(path) == partial:
+                    calls["partial"] += 1
+                    if calls["partial"] == 2:
+                        partial.unlink()
+                        os.mkfifo(partial)
+                        observed["flags"] = flags
+                return original_open(path, flags, *args, **kwargs)
+
+            open_file.side_effect = replace_during_cleanup
+            with patch("model_manager.os.open", side_effect=replace_during_cleanup):
+                with self.assertRaisesRegex(IOError, "simulated stream failure"):
+                    download_gguf(
+                        "owner/model", "model.gguf", directory, revision="a" * 40,
+                    )
+            self.assertFalse(partial.exists())
+            self.assertTrue(observed["flags"] & getattr(os, "O_NONBLOCK", 0))
+            self.assertTrue(observed["flags"] & getattr(os, "O_NOFOLLOW", 0))
+
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
     @patch("model_manager.requests.get")
