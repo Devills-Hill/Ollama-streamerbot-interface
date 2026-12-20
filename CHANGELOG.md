@@ -1,3 +1,5 @@
+- Hardened event identity/count boundaries: event source/type identifiers must be text instead of invoking arbitrary `str()` conversions, and stable event IDs are accepted only as bounded strings or bounded integers. Invalid normalized envelopes return no stable key. Added regressions for hostile objects and malformed/oversized IDs. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
 - Repaired `tests/test_streamerbot_protocol.py`: restored the split imports and moved the `unittest.main()` guard after all test methods so the module parses and its appended protocol regression cases remain class members. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 - Hardened Streamer.bot chat event payload extraction: falsey but present invalid message/user values no longer bypass shape validation; missing and null fields retain their compatibility defaults. Added regression coverage. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
