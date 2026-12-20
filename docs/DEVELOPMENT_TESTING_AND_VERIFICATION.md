@@ -927,6 +927,8 @@ The default automated suite must be offline and side-effect-contained. It must n
 No GitHub Actions or other hosted CI workflow is used. Developers run the checks locally and record the results against the exact commit. The runner is source-added but must not be described as passing until it is executed in a suitable developer environment.
 
 
-### Copy/paste-sized failure reports
+### Complete failure reports
 
-After each run, `run-tests.sh` keeps the complete `failures.txt` and also creates ordered files named `failures-part-001-of-NNN.txt`. Each part is at most 8,000 characters including its header, so it can be pasted into a chat without sending the entire potentially large failure log at once. Start by sharing `summary.txt` and `failure-parts-index.txt`, then paste every part in numeric order, one part per message. Do not skip parts. The ZIP archive includes the original complete log, all chunks and the index. Successful runs with no failures produce an empty `failures.txt` and no chunk files.
+After each run, `run-tests.sh` writes every extracted unittest `FAIL:` and `ERROR:` diagnostic, including its traceback, into one complete `failures.txt` file. The file is intentionally not split into numbered chunks. It can be large; attach the file (or the report ZIP) when sharing a failed run. The complete raw output remains available separately as `python-tests.txt`.
+
+Successful runs with no failures produce an empty `failures.txt`.
