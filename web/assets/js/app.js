@@ -4214,10 +4214,10 @@ $("permissions-save").onclick=async()=>{
     savedPermissionValues=canonical;
     const matches=permissionControlIds.every(id=>canonical[id]===submitted[id]);
     updatePermissionEditState(error.status===409
-     ?"Permission settings changed in another editor. The latest saved baseline was reloaded; your current draft was preserved. Review it before saving again."
+     ?"Permission settings changed in another editor. The latest saved switch baseline was reloaded; your current draft and the broader permissions summary were preserved. Review the switches before saving again; use Refresh permissions to reload the broader summary."
      :matches
-      ?"Permission save response was uncertain, but canonical read-back matches all six submitted switches. Your current editor values were preserved."
-      :"Permission save response was uncertain. Canonical read-back differs from the submitted switches; your current editor values were preserved. Review the saved state before retrying.");
+      ?"Permission save response was uncertain, but canonical read-back matches all six submitted switches. Your current editor values and the broader permissions summary were preserved; use Refresh permissions to reload the summary."
+      :"Permission save response was uncertain. Canonical read-back differs from the submitted switches; your current editor values and the broader permissions summary were preserved. Use Refresh permissions to review the saved state before retrying.");
    }catch(readError){
     savedPermissionValues=null;
     updatePermissionEditState("Permission save outcome is unknown: "+error.message+" Canonical read-back also failed: "+readError.message+" Your edits were retained, but saving is locked until Refresh permissions succeeds.");
