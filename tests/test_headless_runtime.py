@@ -1864,6 +1864,52 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(any("identical reaction is already in progress" in line for line in logs))
 
 
+    def test_event_reaction_permission_revoked_during_generation_blocks_delivery(self):
+        allowed = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        revoked = allowed | {
+            "event_reactions_enabled": False,
+            "event_response_events_json": '{"Twitch":[]}',
+        }
+        snapshots = iter((allowed, allowed, revoked))
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: next(snapshots),
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        generated = threading.Event()
+
+        def generate(*args, **kwargs):
+            generated.set()
+            return "A safe synthetic reaction."
+
+        with patch.object(runtime, "_generate_event_reaction", side_effect=generate), \
+             patch.object(runtime, "_send_runtime_message") as send:
+            runtime._maybe_react_to_event(
+                "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+            )
+            self.assertTrue(generated.wait(timeout=2))
+            deadline = time.monotonic() + 2
+            while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+        send.assert_not_called()
+        self.assertFalse(runtime.event_reaction_in_flight)
+        self.assertTrue(any(
+            "cancelled before delivery" in line
+            for line in runtime.snapshot()["recent_logs"]
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
 
