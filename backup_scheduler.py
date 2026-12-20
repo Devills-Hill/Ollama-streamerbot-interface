@@ -162,7 +162,7 @@ def _prune(data_dir: Path, retention_count: int) -> int:
         backups = list_backups(data_dir)
         removed = 0
         root = Path(data_dir) / "backups"
-        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
         try:
             directory_fd = os.open(root, flags)
         except OSError as error:
