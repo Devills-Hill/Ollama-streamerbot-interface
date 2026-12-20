@@ -4,10 +4,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from diagnostics import build_diagnostics, _recent_audit_events
+from diagnostics import build_diagnostics, _recent_audit_events, _memory_pressure_exceeded
 
 
 class DiagnosticsTests(unittest.TestCase):
+    def test_memory_pressure_threshold_uses_exact_integer_arithmetic(self):
+        self.assertFalse(_memory_pressure_exceeded(9, 10))
+        self.assertTrue(_memory_pressure_exceeded(10, 10))
+        self.assertFalse(_memory_pressure_exceeded(9, 0))
+        self.assertFalse(_memory_pressure_exceeded(True, 10))
+        self.assertTrue(_memory_pressure_exceeded(10 ** 1000, 10 ** 1000))
+        self.assertFalse(_memory_pressure_exceeded(10 ** 1000, 10 ** 1000 + 1))
+
     def test_diagnostics_omit_private_runtime_fields_and_raw_errors(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
