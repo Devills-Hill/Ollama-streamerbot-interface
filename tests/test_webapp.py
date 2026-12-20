@@ -1096,6 +1096,44 @@ class WebRuntimeControlTests(unittest.TestCase):
         self.assertEqual(json.loads(caught.exception.read()), {"error": "Cross-origin mutation request rejected"})
         save.assert_not_called()
 
+    def test_post_rejects_transfer_encoding_before_bodyless_runtime_mutation(self):
+        base = self._server()
+        runtime = Mock()
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/start",
+            data=b"",
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Transfer-Encoding": "chunked",
+            },
+        )
+        with patch("webapp.get_runtime", return_value=runtime):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 400)
+        self.assertIn("Transfer-Encoding is not supported", caught.exception.read().decode("utf-8"))
+        runtime.start.assert_not_called()
+
+    def test_delete_rejects_transfer_encoding_before_reading_viewer_state(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/viewers/12345",
+            data=b"{}",
+            method="DELETE",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+                "Transfer-Encoding": "chunked",
+            },
+        )
+        with patch("webapp.read_viewer_memory") as read_memory:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 400)
+        self.assertIn("Transfer-Encoding is not supported", caught.exception.read().decode("utf-8"))
+        read_memory.assert_not_called()
+
     def test_json_mutation_rejects_nonstandard_numeric_constants_before_mutation(self):
         base = self._server()
         request = urllib.request.Request(
