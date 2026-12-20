@@ -128,12 +128,29 @@ def list_character_profile_versions(data_dir: Path) -> list[dict]:
             continue
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
+            if (
+                not isinstance(payload, dict)
+                or type(payload.get("schema_version")) is not int
+                or payload["schema_version"] != 1
+            ):
+                continue
+            created_at = payload.get("created_at")
+            if not isinstance(created_at, str):
+                continue
+            created = datetime.fromisoformat(created_at)
+            if (
+                created.tzinfo is None
+                or created.utcoffset() != timezone.utc.utcoffset(created)
+                or created.isoformat(timespec="microseconds") != created_at
+                or created.strftime("%Y%m%dT%H%M%SZ") != path.stem[:16]
+            ):
+                continue
             profile = validate_character_profile(payload.get("profile"))
             versions.append({
-                "id": path.stem, "created_at": payload.get("created_at", ""),
+                "id": path.stem, "created_at": created_at,
                 "name": profile["name"], "description": profile["short_description"],
             })
-        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        except (OSError, ValueError, TypeError, AttributeError, json.JSONDecodeError):
             continue
     return versions[-MAX_VERSIONS:]
 
@@ -144,10 +161,11 @@ def _snapshot_current(data_dir: Path) -> None:
         return
     current = read_character_profile(data_dir)
     directory = _history_dir(data_dir)
-    version_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(3).hex()
+    created_at = datetime.now(timezone.utc)
+    version_id = created_at.strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(3).hex()
     payload = {
         "schema_version": 1,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
+        "created_at": created_at.isoformat(timespec="microseconds"),
         "profile": current,
     }
     _atomic_json(directory / f"{version_id}.json", payload)
@@ -178,7 +196,7 @@ def restore_character_profile_version(data_dir: Path, version_id: str, confirmat
     if path.is_symlink():
         raise ValueError("Character profile version must not be a symbolic link.")
     payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] != 1:
         raise ValueError("Character profile version is invalid or unsupported.")
     profile = validate_character_profile(payload.get("profile"))
     _snapshot_current(data_dir)
