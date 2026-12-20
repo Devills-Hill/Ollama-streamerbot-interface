@@ -1265,12 +1265,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 still_listening = isinstance(on_events, list) and any(
                     isinstance(name, str) and name.casefold() == event_type.casefold() for name in on_events
                 )
+                latest_offline_mode = latest.get("offline_mode") is True
                 still_allowed = (
                     latest.get("event_reactions_enabled") is True
                     and isinstance(react_events, list)
                     and any(isinstance(name, str) and name.casefold() == event_type.casefold() for name in react_events)
                     and still_listening
-                    and not emergency_stop_active(self.data_dir)
+                    and (latest_offline_mode or not emergency_stop_active(self.data_dir))
                 )
                 if not still_allowed:
                     self._log(
@@ -1280,7 +1281,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return
                 if self._send_runtime_message(
                     answer, generation, allow_offline=is_stream_offline,
-                    offline_test=offline_mode, output_kind="event",
+                    offline_test=latest_offline_mode, output_kind="event",
                     event_source=source, event_type=event_type,
                 ):
                     # Retain the latest successful-reaction time even when
