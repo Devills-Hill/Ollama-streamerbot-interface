@@ -792,6 +792,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     raise PermissionError("The action allowlist became invalid before execution.") from exc
                 if not isinstance(current_allowlist, list) or action_id not in current_allowlist:
                     raise PermissionError("The action was removed from the owner-managed allowlist before execution.")
+                current_cooldown = current_settings.get("action_cooldown_seconds", 60)
+                if (isinstance(current_cooldown, bool) or not isinstance(current_cooldown, int)
+                        or not 1 <= current_cooldown <= 3600):
+                    raise PermissionError("The action cooldown became invalid before execution.")
+                if previous_last_run is not None:
+                    remaining = current_cooldown - (time.monotonic() - previous_last_run)
+                    if remaining > 0:
+                        raise PermissionError(
+                            f"Action cooldown changed before execution; retry in {remaining:.1f} seconds."
+                        )
                 if emergency_stop_active(self.data_dir):
                     raise PermissionError("The global emergency stop is active; external actions are blocked.")
                 if connection is not self.connection or not connection.connected.is_set():
