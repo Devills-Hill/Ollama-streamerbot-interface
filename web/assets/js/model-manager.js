@@ -345,6 +345,8 @@ function renderModelSelectionBusy(){
   controls.forEach(id=>{$(id).disabled=modelSelectionPriorDisabled[id]});
   modelSelectionPriorDisabled=null;
  }
+ const selectionUnavailable=modelSelectionBaseline===null;
+ ["model-library","model-set-active","model-remove"].forEach(id=>{$(id).disabled=busy||selectionUnavailable});
 }
 async function refreshModelFiles({duringMutation=false}={}){
  if(modelSelectionSaving&&!duringMutation){modelFilesRefreshPending=true;return false;}
