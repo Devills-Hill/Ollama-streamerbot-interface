@@ -112,6 +112,7 @@ def _validate_archive(path: Path | object) -> dict:
                     raise ValueError("Backup manifest exceeds the safe inspection limit.")
                 manifest = json.loads(manifest_bytes)
                 if (not isinstance(manifest, dict)
+                        or type(manifest.get("schema_version")) is not int
                         or manifest.get("schema_version") != _SCHEMA_VERSION
                         or manifest.get("scope") != "application-data-only"
                         or manifest.get("includes_models") is not False
