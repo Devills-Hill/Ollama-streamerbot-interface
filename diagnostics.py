@@ -311,7 +311,7 @@ def build_diagnostics(
     bottlenecks = []
     if inference_requests and average_latency >= 10000:
         bottlenecks.append("Average inference latency is at least 10 seconds; review model size, context, CPU/GPU offload and available memory.")
-    if inference_requests >= 5 and inference_failures / inference_requests >= 0.1:
+    if inference_requests >= 5 and inference_failures * 10 >= inference_requests:
         bottlenecks.append("At least 10% of recorded inference requests failed; review model readiness, memory pressure and recent runtime errors.")
     generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     issues = []
