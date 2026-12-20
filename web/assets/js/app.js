@@ -2491,19 +2491,24 @@ function updateObsConfigEditState(){
 $("obs-config-save").disabled=true;
 ["obs-websocket-host","obs-websocket-port","obs-websocket-password"].forEach(id=>$(id).addEventListener("input",updateObsConfigEditState));
 let obsConfigOperationBusy=false;
+let obsConfigRefreshConfirming=false;
 function renderObsConfigOperationState(){
- const busy=obsConfigOperationBusy;
+ const busy=obsConfigOperationBusy||obsConfigRefreshConfirming;
  ["obs-websocket-host","obs-websocket-port","obs-websocket-password"].forEach(id=>$(id).disabled=busy);
  ["obs-config-refresh","obs-config-save","obs-config-clear","obs-config-test"].forEach(id=>$(id).disabled=busy);
  document.querySelector(".obs-connection-settings")?.setAttribute("aria-busy",String(busy));
  if(!busy)updateObsConfigEditState();
 }
 async function refreshObsConfig({discard=false,afterOperation=false}={}){
- if(obsConfigOperationBusy&&!afterOperation)return false;
+ if((obsConfigOperationBusy&&!afterOperation)||obsConfigRefreshConfirming)return false;
  if(!afterOperation&&updateObsConfigEditState()&&!discard){
   const requestedEditorSnapshot=JSON.stringify(["obs-websocket-host","obs-websocket-port","obs-websocket-password"].map(id=>$(id).value));
   const requestedBaselineSnapshot=JSON.stringify(savedObsConfig);
-  if(!await window.LocalCastUI.confirmAction("Discard the unsaved OBS host, port or password entry and reload the saved settings?"))return false;
+  obsConfigRefreshConfirming=true;renderObsConfigOperationState();
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Discard the unsaved OBS host, port or password entry and reload the saved settings?")}
+  finally{obsConfigRefreshConfirming=false;renderObsConfigOperationState()}
+  if(!confirmed)return false;
   const currentEditorSnapshot=JSON.stringify(["obs-websocket-host","obs-websocket-port","obs-websocket-password"].map(id=>$(id).value));
   if(currentEditorSnapshot!==requestedEditorSnapshot||JSON.stringify(savedObsConfig)!==requestedBaselineSnapshot){
    announceStatus("obs-config-status","OBS refresh cancelled because the editor or saved baseline changed while discard confirmation was open. Your current entries were preserved.");
