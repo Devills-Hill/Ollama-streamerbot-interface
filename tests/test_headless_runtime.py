@@ -966,6 +966,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_reply_queue_enforces_configured_limit_across_concurrent_producers(self):
         runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"max_pending_replies": 1}
         barrier = threading.Barrier(3)
         results = []
 
