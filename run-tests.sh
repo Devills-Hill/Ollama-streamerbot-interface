@@ -126,7 +126,7 @@ STATIC_STATUS=0
     JS_COUNT=0
     while IFS= read -r -d '' js_file; do
       JS_COUNT=$((JS_COUNT + 1))
-      if node --check "$js_file" >> "$SHELL_LOG" 2>&1; then
+      if node --check "$js_file"; then
         printf 'PASS  %s\\n' "$js_file"
       else
         status=$?
@@ -143,7 +143,7 @@ STATIC_STATUS=0
   echo
   echo "Python compile checks"
   echo "====================="
-  if PYTHONPYCACHEPREFIX="$TEST_DATA_DIR/pycache" "$PYTHON" -m compileall -q -f ./*.py tests tools >> "$SHELL_LOG" 2>&1; then
+  if PYTHONPYCACHEPREFIX="$TEST_DATA_DIR/pycache" "$PYTHON" -m compileall -q -f ./*.py tests tools; then
     echo "PASS  Python production, test and tools modules compile"
   else
     status=$?
