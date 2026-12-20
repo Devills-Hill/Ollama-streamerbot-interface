@@ -21,18 +21,31 @@ def chat_history_policy(environ: Mapping[str, str] | None = None) -> tuple[int, 
 
 
 def decode_chat_history_tail(tail: bytes, limit: int = 200) -> list[dict[str, str]]:
-    """Decode bounded prompt context from a transcript byte tail."""
+    """Decode bounded, schema-valid prompt context from a transcript byte tail."""
+    if not isinstance(tail, bytes) or isinstance(limit, bool) or not isinstance(limit, int):
+        return []
+    bounded_limit = min(max(limit, 0), 200)
+    if bounded_limit == 0:
+        return []
     history: list[dict[str, str]] = []
     for line in tail.decode("utf-8", errors="replace").splitlines():
         try:
             item = json.loads(line)
         except (TypeError, ValueError):
             continue
-        role = item.get("role") if isinstance(item, dict) else None
-        content = item.get("content") if isinstance(item, dict) else None
-        if isinstance(role, str) and role in {"user", "assistant"} and isinstance(content, str) and content:
-            history.append({"role": role, "content": content[:1000]})
-    return history[-max(0, int(limit)):]
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = item.get("content")
+        timestamp = item.get("timestamp")
+        if (
+            isinstance(role, str) and role in {"user", "assistant"}
+            and isinstance(content, str) and 0 < len(content) <= 1000
+            and isinstance(timestamp, (int, float)) and not isinstance(timestamp, bool)
+            and math.isfinite(timestamp) and 0 <= timestamp <= 8640000000000
+        ):
+            history.append({"role": role, "content": content})
+    return history[-bounded_limit:]
 
 
 def build_chat_history_entry(
