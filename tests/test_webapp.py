@@ -1803,6 +1803,7 @@ class WebBackupCentreTests(unittest.TestCase):
                 with urllib.request.urlopen(export_request, timeout=3) as response:
                     package = json.loads(response.read())
                 self.assertNotIn("stream_url", package["settings"])
+                self.assertIs(package["settings"]["consent_prompts_enabled"], False)
                 package["settings"]["temperature"] = 0.4
                 package["settings"]["proactive_enabled"] = True
                 preview_request = urllib.request.Request(
