@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Improved accessibility and action clarity for dynamically generated inference-GPU assignment checkboxes. Each device-specific checkbox now references persistent help explaining that selection changes the desired assignment only and that saving and applying are separate operations. Existing device-specific accessible names and tooltips remain. Advanced the app.js cache key to `20261220-169`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Prevented overlapping live dashboard snapshot requests. The five-second timer and manual refresh now share a single-flight guard, and `finally` releases it after success or failure; slow requests are skipped rather than multiplied or queued. Source audit also confirmed that the dedicated GPU telemetry endpoint reads host-published telemetry/inventory files, while the separate GPU poll already has an overlap guard. The CPU/RAM timeout investigation remains open pending runtime measurements. Advanced the app.js cache key to `20261220-168`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
