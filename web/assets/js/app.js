@@ -2412,6 +2412,14 @@ let advancedSettingsBaselineKnown=false;
 let advancedSettingsRefreshRequest=0;
 let advancedSettingsRefreshInFlight=false;
 const pendingSettingResets=new Set();
+function isValidAdvancedSettingsInventory(settings){
+ if(!Array.isArray(settings))return false;
+ const seen=new Set();
+ return settings.every(item=>{
+  if(!item||typeof item.key!=="string"||!item.key||seen.has(item.key)||typeof item.label!=="string"||typeof item.category!=="string"||typeof item.description!=="string"||typeof item.type!=="string"||typeof item.impact!=="string"||typeof item.example!=="string"||typeof item.recommendation!=="string"||typeof item.apply_description!=="string"||typeof item.restart_required!=="boolean"||typeof item.restart_service!=="string"||typeof item.is_set!=="boolean"||typeof item.read_only!=="boolean"||!Object.prototype.hasOwnProperty.call(item,"value")||(item.options!==undefined&&(!Array.isArray(item.options)||item.options.some(value=>typeof value!=="string"))))return false;
+  seen.add(item.key);return true;
+ });
+}
 function renderAdvancedSettings(){
  const query=$("advanced-settings-search").value.trim().toLowerCase();
  const root=$("advanced-settings-list");root.replaceChildren();
@@ -2628,7 +2636,7 @@ async function refreshAdvancedSettings({allowPending=false}={}){
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
   if(requestId!==advancedSettingsRefreshRequest)return false;
-  if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string"||typeof item.category!=="string"||typeof item.description!=="string"||typeof item.type!=="string"||typeof item.impact!=="string"||typeof item.example!=="string"||typeof item.apply_description!=="string"||typeof item.restart_required!=="boolean"||typeof item.restart_service!=="string"||(item.options!==undefined&&!Array.isArray(item.options))||(item.options&&item.options.some(value=>typeof value!=="string")))||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
+  if(!result||!isValidAdvancedSettingsInventory(result.settings)||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
   const warnings=compatibility.warnings;if(warnings.some(item=>!item||typeof item.message!=="string"))throw new Error("The compatibility warning list is malformed.");
   if(JSON.stringify(pendingAdvancedSettingChanges())!==draftAtDispatch){
    announceStatus("advanced-settings-status","Refresh completed, but the settings editor changed while the request was in flight. Your newer draft was preserved; save or discard it before refreshing again.");
@@ -2728,9 +2736,8 @@ $("advanced-settings-save").onclick=async()=>{
    announceStatus("advanced-settings-status",error.status===409?"The saved settings changed in another editor. No part of this bulk save was applied; refreshing the canonical inventory while preserving your pending edits.":"Settings save outcome is uncertain: "+error.message+" Reading back the canonical inventory before allowing another save.");
    try{
     const readback=await api("/api/v1/settings/inventory");
-    if(!readback||!Array.isArray(readback.settings)||readback.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.is_set!=="boolean"))throw new Error("The canonical settings inventory is malformed.");
+    if(!readback||!isValidAdvancedSettingsInventory(readback.settings))throw new Error("The canonical settings inventory is malformed or contains duplicate/incomplete setting records.");
     const byKey=new Map(readback.settings.map(item=>[item.key,item]));
-    if(byKey.size!==readback.settings.length)throw new Error("The canonical settings inventory contains duplicate keys.");
     const changedMatch=Object.entries(submittedChanges).every(([key,value])=>byKey.has(key)&&byKey.get(key).is_set===true&&JSON.stringify(byKey.get(key).value)===JSON.stringify(value));
     const resetMatch=submittedResets.every(key=>byKey.has(key)&&byKey.get(key).is_set===false);
     advancedSettings=readback.settings;
