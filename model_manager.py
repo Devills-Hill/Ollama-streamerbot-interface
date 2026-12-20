@@ -660,163 +660,163 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         if expected_size is not None and offset > expected_size:
             _unlink_at(transaction_parent_fd, partial.name)
             offset = 0
-    # Reject known-size downloads before opening a network connection when the
-    # destination volume cannot hold the remaining bytes. This is especially
-    # important for multi-gigabyte GGUF files and resumable partial downloads.
-    if expected_size is not None:
-        available = shutil.disk_usage(destination).free
-        required = max(0, expected_size - offset)
-        if required > available:
-            raise ValueError(
-                f"Insufficient free disk space for the remaining {required:,} bytes."
-            )
-    # GGUF downloads and byte-range resumes must operate on the exact stored
-    # bytes. Requests otherwise advertises compression encodings and may
-    # transparently decode a response, making Content-Length/Content-Range
-    # disagree with the bytes written and the catalogue's LFS size.
-    headers = {"Accept-Encoding": "identity"}
-    if offset:
-        headers["Range"] = f"bytes={offset}-"
-    response = _get_trusted_download_response(
-        url, headers=headers, timeout=timeout,
-    )
-    if offset and response.status_code == 416:
-        content_range = response.headers.get("Content-Range", "")
-        match = re.fullmatch(r"bytes \*/(\d+)", content_range)
-        response.close()
-        if match and offset == int(match.group(1)) and (expected_size is None or offset == expected_size):
-            digest = _sha256_file_fd(transaction_parent_fd, partial.name)
-            with _open_regular_file_readonly_fd(transaction_parent_fd, partial.name) as check:
-                if check.read(4) != b"GGUF":
-                    _unlink_at(transaction_parent_fd, partial.name)
-                    raise ValueError("Retained partial file does not have the GGUF signature.")
-            if expected_sha256 and digest.lower() != expected_sha256.lower():
-                partial.unlink(missing_ok=True)
-                raise ValueError("Retained partial file SHA-256 does not match Hugging Face's published checksum.")
-            if progress:
-                progress(offset, expected_size if expected_size is not None else offset)
-            if _entry_exists_at(transaction_parent_fd, target.name):
-                raise FileExistsError(f"Model appeared during download: {target}")
-            _promote_partial_without_overwrite_at(transaction_parent_fd, partial.name, target.name)
-            return target
-        partial.unlink(missing_ok=True)
-        return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
-                             expected_size, expected_sha256, revision, resume=False)
-    try:
-        response.raise_for_status()
-    except Exception:
-        response.close()
-        raise
-    if offset and response.status_code != 206:
-        response.close()
-        partial.unlink(missing_ok=True)
-        return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
-                             expected_size, expected_sha256, revision, resume=False)
-    if not offset and response.status_code == 206:
-        response.close()
-        raise IOError("Server returned a partial response without a resume request.")
-    raw_length = response.headers.get("Content-Length")
-    if raw_length is not None and not re.fullmatch(r"[0-9]+", str(raw_length)):
-        response.close()
+        # Reject known-size downloads before opening a network connection when the
+        # destination volume cannot hold the remaining bytes. This is especially
+        # important for multi-gigabyte GGUF files and resumable partial downloads.
+        if expected_size is not None:
+            available = shutil.disk_usage(destination).free
+            required = max(0, expected_size - offset)
+            if required > available:
+                raise ValueError(
+                    f"Insufficient free disk space for the remaining {required:,} bytes."
+                )
+        # GGUF downloads and byte-range resumes must operate on the exact stored
+        # bytes. Requests otherwise advertises compression encodings and may
+        # transparently decode a response, making Content-Length/Content-Range
+        # disagree with the bytes written and the catalogue's LFS size.
+        headers = {"Accept-Encoding": "identity"}
         if offset:
-            partial.unlink(missing_ok=True)
-        raise IOError("Server returned an invalid Content-Length header.")
-    remaining = int(raw_length) if raw_length is not None else None
-    if not offset and expected_size is not None and remaining is not None and remaining != expected_size:
-        response.close()
-        raise IOError(
-            f"Server Content-Length ({remaining:,}) does not match the expected model size ({expected_size:,} bytes)."
+            headers["Range"] = f"bytes={offset}-"
+        response = _get_trusted_download_response(
+            url, headers=headers, timeout=timeout,
         )
-    if offset:
-        content_range = response.headers.get("Content-Range", "")
-        match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", content_range)
-        if not match:
+        if offset and response.status_code == 416:
+            content_range = response.headers.get("Content-Range", "")
+            match = re.fullmatch(r"bytes \*/(\d+)", content_range)
             response.close()
-            partial.unlink(missing_ok=True)
-            raise IOError("Server returned an invalid range response; partial download was reset.")
-        range_start, range_end, range_total = map(int, match.groups())
-        range_length = range_end - range_start + 1
-        if (range_start != offset or range_end < range_start or range_total <= range_end
-                or (remaining is not None and remaining != range_length)
-                or (expected_size is not None and range_total != expected_size)):
-            response.close()
-            partial.unlink(missing_ok=True)
-            raise IOError("Server returned inconsistent range metadata; partial download was reset.")
-        total = range_total
-    else:
-        total = remaining if remaining is not None else expected_size
-    free = shutil.disk_usage(destination).free
-    if total is not None and max(0, total - offset) > free:
-        response.close()
-        raise OSError(f"Not enough free disk space for the remaining {total - offset:,} bytes.")
-    received = offset
-    digest = hashlib.sha256()
-    if offset:
-        with _open_regular_file_readonly_fd(transaction_parent_fd, partial.name) as existing:
-            for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
-                digest.update(chunk)
-    try:
-        with _open_regular_file_writable_fd(transaction_parent_fd, partial.name, append=bool(offset)) as handle:
-            for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
-                if not chunk:
-                    continue
-                if cancel_event is not None and cancel_event.is_set():
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                    raise DownloadCancelled(f"Download cancelled safely; {received:,} bytes retained for resume.")
-                next_received = received + len(chunk)
-                if total is not None and next_received > total:
-                    # Do not let a server that lies about Content-Length or range
-                    # metadata fill the model volume beyond the advertised size.
-                    raise IOError(
-                        f"Download exceeded the advertised size of {total:,} bytes."
-                    )
-                if next_received - offset > free:
-                    raise OSError("Download stopped because available disk space was exhausted.")
-                received = next_received
-                handle.write(chunk)
-                digest.update(chunk)
+            if match and offset == int(match.group(1)) and (expected_size is None or offset == expected_size):
+                digest = _sha256_file_fd(transaction_parent_fd, partial.name)
+                with _open_regular_file_readonly_fd(transaction_parent_fd, partial.name) as check:
+                    if check.read(4) != b"GGUF":
+                        _unlink_at(transaction_parent_fd, partial.name)
+                        raise ValueError("Retained partial file does not have the GGUF signature.")
+                if expected_sha256 and digest.lower() != expected_sha256.lower():
+                    partial.unlink(missing_ok=True)
+                    raise ValueError("Retained partial file SHA-256 does not match Hugging Face's published checksum.")
                 if progress:
-                    progress(received, total)
-            handle.flush()
-            os.fsync(handle.fileno())
-        if cancel_event is not None and cancel_event.is_set():
-            raise DownloadCancelled(f"Download cancelled safely; {received:,} bytes retained for resume.")
-        if total is not None and received != total:
-            raise IOError(f"Incomplete download: received {received:,} of {total:,} bytes; partial retained for resume.")
-        if expected_size is not None and received != expected_size:
-            raise IOError(f"File size mismatch: received {received:,} of {expected_size:,} bytes.")
-        with _open_regular_file_readonly_at(target_parent, partial.name) as verification:
-            if verification.read(4) != b"GGUF":
-                raise ValueError("Downloaded file does not have the GGUF file signature.")
-        if expected_sha256 and digest.hexdigest().lower() != expected_sha256.lower():
-            raise ValueError("Downloaded file SHA-256 does not match Hugging Face's published checksum.")
-        if target.exists():
-            raise FileExistsError(f"Model appeared during download: {target}")
-        _promote_partial_without_overwrite(partial, target)
-        return target
-    except DownloadCancelled:
-        raise
-    except Exception as exc:
-        if ((isinstance(exc, ValueError) and "SHA-256" in str(exc))
-                or (isinstance(exc, OSError) and "exceeded the advertised size" in str(exc))):
+                    progress(offset, expected_size if expected_size is not None else offset)
+                if _entry_exists_at(transaction_parent_fd, target.name):
+                    raise FileExistsError(f"Model appeared during download: {target}")
+                _promote_partial_without_overwrite_at(transaction_parent_fd, partial.name, target.name)
+                return target
             partial.unlink(missing_ok=True)
-        # Keep a valid prefix only when the server can resume. Re-open through
-        # the same no-follow/nonblocking descriptor path: cleanup must not hang
-        # if the partial was replaced with a FIFO while handling another error.
-        else:
-            try:
-                with _open_regular_file_readonly_at(target_parent, partial.name) as check:
-                    info = os.fstat(check.fileno())
-                    if info.st_size < 4 or check.read(4) != b"GGUF":
-                        partial.unlink(missing_ok=True)
-            except (OSError, ValueError):
-                # Unlink removes the directory entry itself; it never follows
-                # a leaf symlink. A special-file replacement is not resumable.
+            return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
+                                 expected_size, expected_sha256, revision, resume=False)
+        try:
+            response.raise_for_status()
+        except Exception:
+            response.close()
+            raise
+        if offset and response.status_code != 206:
+            response.close()
+            partial.unlink(missing_ok=True)
+            return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
+                                 expected_size, expected_sha256, revision, resume=False)
+        if not offset and response.status_code == 206:
+            response.close()
+            raise IOError("Server returned a partial response without a resume request.")
+        raw_length = response.headers.get("Content-Length")
+        if raw_length is not None and not re.fullmatch(r"[0-9]+", str(raw_length)):
+            response.close()
+            if offset:
                 partial.unlink(missing_ok=True)
-        raise
-    finally:
-        response.close()
+            raise IOError("Server returned an invalid Content-Length header.")
+        remaining = int(raw_length) if raw_length is not None else None
+        if not offset and expected_size is not None and remaining is not None and remaining != expected_size:
+            response.close()
+            raise IOError(
+                f"Server Content-Length ({remaining:,}) does not match the expected model size ({expected_size:,} bytes)."
+            )
+        if offset:
+            content_range = response.headers.get("Content-Range", "")
+            match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", content_range)
+            if not match:
+                response.close()
+                partial.unlink(missing_ok=True)
+                raise IOError("Server returned an invalid range response; partial download was reset.")
+            range_start, range_end, range_total = map(int, match.groups())
+            range_length = range_end - range_start + 1
+            if (range_start != offset or range_end < range_start or range_total <= range_end
+                    or (remaining is not None and remaining != range_length)
+                    or (expected_size is not None and range_total != expected_size)):
+                response.close()
+                partial.unlink(missing_ok=True)
+                raise IOError("Server returned inconsistent range metadata; partial download was reset.")
+            total = range_total
+        else:
+            total = remaining if remaining is not None else expected_size
+        free = shutil.disk_usage(destination).free
+        if total is not None and max(0, total - offset) > free:
+            response.close()
+            raise OSError(f"Not enough free disk space for the remaining {total - offset:,} bytes.")
+        received = offset
+        digest = hashlib.sha256()
+        if offset:
+            with _open_regular_file_readonly_fd(transaction_parent_fd, partial.name) as existing:
+                for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
+                    digest.update(chunk)
+        try:
+            with _open_regular_file_writable_fd(transaction_parent_fd, partial.name, append=bool(offset)) as handle:
+                for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
+                    if not chunk:
+                        continue
+                    if cancel_event is not None and cancel_event.is_set():
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                        raise DownloadCancelled(f"Download cancelled safely; {received:,} bytes retained for resume.")
+                    next_received = received + len(chunk)
+                    if total is not None and next_received > total:
+                        # Do not let a server that lies about Content-Length or range
+                        # metadata fill the model volume beyond the advertised size.
+                        raise IOError(
+                            f"Download exceeded the advertised size of {total:,} bytes."
+                        )
+                    if next_received - offset > free:
+                        raise OSError("Download stopped because available disk space was exhausted.")
+                    received = next_received
+                    handle.write(chunk)
+                    digest.update(chunk)
+                    if progress:
+                        progress(received, total)
+                handle.flush()
+                os.fsync(handle.fileno())
+            if cancel_event is not None and cancel_event.is_set():
+                raise DownloadCancelled(f"Download cancelled safely; {received:,} bytes retained for resume.")
+            if total is not None and received != total:
+                raise IOError(f"Incomplete download: received {received:,} of {total:,} bytes; partial retained for resume.")
+            if expected_size is not None and received != expected_size:
+                raise IOError(f"File size mismatch: received {received:,} of {expected_size:,} bytes.")
+            with _open_regular_file_readonly_at(target_parent, partial.name) as verification:
+                if verification.read(4) != b"GGUF":
+                    raise ValueError("Downloaded file does not have the GGUF file signature.")
+            if expected_sha256 and digest.hexdigest().lower() != expected_sha256.lower():
+                raise ValueError("Downloaded file SHA-256 does not match Hugging Face's published checksum.")
+            if target.exists():
+                raise FileExistsError(f"Model appeared during download: {target}")
+            _promote_partial_without_overwrite(partial, target)
+            return target
+        except DownloadCancelled:
+            raise
+        except Exception as exc:
+            if ((isinstance(exc, ValueError) and "SHA-256" in str(exc))
+                    or (isinstance(exc, OSError) and "exceeded the advertised size" in str(exc))):
+                partial.unlink(missing_ok=True)
+            # Keep a valid prefix only when the server can resume. Re-open through
+            # the same no-follow/nonblocking descriptor path: cleanup must not hang
+            # if the partial was replaced with a FIFO while handling another error.
+            else:
+                try:
+                    with _open_regular_file_readonly_at(target_parent, partial.name) as check:
+                        info = os.fstat(check.fileno())
+                        if info.st_size < 4 or check.read(4) != b"GGUF":
+                            partial.unlink(missing_ok=True)
+                except (OSError, ValueError):
+                    # Unlink removes the directory entry itself; it never follows
+                    # a leaf symlink. A special-file replacement is not resumable.
+                    partial.unlink(missing_ok=True)
+            raise
+        finally:
+            response.close()
 
 
     finally:
