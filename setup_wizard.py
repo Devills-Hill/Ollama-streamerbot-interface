@@ -91,7 +91,7 @@ def mark_setup_complete(data_dir: Path) -> dict:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             descriptor = -1
             json.dump(payload, handle)
-            handle.write("\\n")
+            handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(
