@@ -83,7 +83,7 @@ def _write(path: Path, payload: dict) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             os.fchmod(handle.fileno(), 0o600)
-            handle.write(json.dumps(payload, sort_keys=True, separators=(",", ":"))
+            handle.write(json.dumps(payload, sort_keys=True, separators=(",", ":")))
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
