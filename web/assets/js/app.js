@@ -2711,7 +2711,7 @@ $("obs-config-test").onclick=async()=>{
  finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 let savedConfigTransferDraft="";
-function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
+function pendingConfigurationEditorEdits({includeTransferDraft=true,includeImportPreparation=true}={}){
  const pending=[];
  const add=(label,dirty)=>{if(dirty)pending.push(label)};
  if(includeTransferDraft)add("Configuration import/export JSON draft",$("config-transfer-json").value.trim()!==""&&$("config-transfer-json").value!==savedConfigTransferDraft);
@@ -2741,7 +2741,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save, refresh, preview, import or system operation is still in progress",dashboardRefreshInFlight||gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationOverviewRefreshInFlight||advancedSettingsRefreshInFlight||profileTemplatesRefreshInFlight||namedCharacterRefreshInFlight||promptDraftRefreshInFlight||setupPreviewBusy||configurationImportStarting||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||obsConfigRefreshConfirming||obsConfigClearConfirming||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||viewerDigestRefreshInFlight||viewerTimelineLoadInFlight||viewerFactsLoadInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||characterProfileConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||hardwareRefreshInFlight||window.LocalCastModelManager.hasPendingOperation());
+ add("An editor save, refresh, preview, import or system operation is still in progress",dashboardRefreshInFlight||gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationOverviewRefreshInFlight||advancedSettingsRefreshInFlight||profileTemplatesRefreshInFlight||namedCharacterRefreshInFlight||promptDraftRefreshInFlight||setupPreviewBusy||(includeImportPreparation&&configurationImportStarting)||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||obsConfigRefreshConfirming||obsConfigClearConfirming||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||viewerDigestRefreshInFlight||viewerTimelineLoadInFlight||viewerFactsLoadInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||characterProfileConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||hardwareRefreshInFlight||window.LocalCastModelManager.hasPendingOperation());
  return pending;
 }
 let configurationImportBusy=false,configurationImportStarting=false;
@@ -2804,7 +2804,7 @@ $("config-apply").onclick=async()=>{
  configurationImportStarting=true;
  let importRequestSubmitted=false;
  try{
-  const pending=pendingConfigurationEditorEdits({includeTransferDraft:false});
+  const pending=pendingConfigurationEditorEdits({includeTransferDraft:false,includeImportPreparation:false});
   if(pending.length){
    announceStatus("config-transfer-status","Import blocked: save or discard these unsaved editors first: "+pending.join(", ")+". No configuration was changed.");
    return;
@@ -2819,7 +2819,7 @@ $("config-apply").onclick=async()=>{
    announceStatus("config-transfer-status","Import cancelled because the JSON draft changed during confirmation. Review the current draft and preview it again. No configuration was changed.");
    return;
   }
-  const finalPending=pendingConfigurationEditorEdits({includeTransferDraft:false});
+  const finalPending=pendingConfigurationEditorEdits({includeTransferDraft:false,includeImportPreparation:false});
   if(finalPending.length){
    announceStatus("config-transfer-status","Import cancelled because editor state changed during confirmation: "+finalPending.join(", ")+". Save or discard those changes, then preview again. No configuration was changed.");
    return;
