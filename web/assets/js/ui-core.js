@@ -1,5 +1,6 @@
 /* Shared dashboard interaction helpers. */
 window.LocalCastUI = (() => {
+ let confirmationQueue=Promise.resolve();
  function setStatus(id,message,tone="neutral"){
   const node=document.getElementById(id);if(!node)return;
   const nextMessage=String(message??"");const nextClass="status"+(tone&&tone!=="neutral"?" "+tone:"");
@@ -13,21 +14,22 @@ window.LocalCastUI = (() => {
   node.textContent=next;node.setAttribute("role","status");node.setAttribute("aria-live","polite");node.setAttribute("aria-atomic","true");
  }
  function confirmAction(message,options={}){
-  const dialog=document.getElementById("action-confirmation-dialog");
-  if(!dialog||typeof dialog.showModal!=="function")return Promise.resolve(window.confirm(message));
-  const title=dialog.querySelector("#action-confirmation-title");
-  const description=dialog.querySelector("#action-confirmation-message");
-  const cancel=dialog.querySelector("[data-confirm-cancel]");
-  const accept=dialog.querySelector("[data-confirm-accept]");
   const text=String(message||"Are you sure you want to continue?");
-  const destructive=/\b(delete|remove|clear|restore|activate|stop listening|reset|rotate|block)\b/i.test(text);
-  title.textContent=options.title||"Confirm action";
-  description.textContent=text;
-  cancel.textContent=options.cancelText||"Cancel";
-  accept.textContent=options.confirmText||"Continue";
-  accept.classList.toggle("danger",options.danger===true||(!("danger" in options)&&destructive));
-  dialog.returnValue="";
-  return new Promise(resolve=>{
+  const request=confirmationQueue.then(()=>new Promise(resolve=>{
+   const dialog=document.getElementById("action-confirmation-dialog");
+   if(!dialog||typeof dialog.showModal!=="function"){resolve(window.confirm(text));return;}
+   const title=dialog.querySelector("#action-confirmation-title");
+   const description=dialog.querySelector("#action-confirmation-message");
+   const cancel=dialog.querySelector("[data-confirm-cancel]");
+   const accept=dialog.querySelector("[data-confirm-accept]");
+   if(!title||!description||!cancel||!accept||dialog.open){resolve(window.confirm(text));return;}
+   const destructive=/\\b(delete|remove|clear|restore|activate|stop listening|reset|rotate|block)\\b/i.test(text);
+   title.textContent=options.title||"Confirm action";
+   description.textContent=text;
+   cancel.textContent=options.cancelText||"Cancel";
+   accept.textContent=options.confirmText||"Continue";
+   accept.classList.toggle("danger",options.danger===true||(!("danger" in options)&&destructive));
+   dialog.returnValue="";
    const cleanup=()=>{
     cancel.removeEventListener("click",cancelAction);
     accept.removeEventListener("click",acceptAction);
@@ -40,7 +42,9 @@ window.LocalCastUI = (() => {
    accept.addEventListener("click",acceptAction);
    dialog.addEventListener("close",finish,{once:true});
    try{dialog.showModal()}catch(error){cleanup();resolve(window.confirm(text))}
-  });
+  }));
+  confirmationQueue=request.catch(()=>false);
+  return request;
  }
  return Object.freeze({setStatus,announce,confirmAction});
 })();
