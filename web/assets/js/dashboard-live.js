@@ -53,13 +53,15 @@ window.LocalCastDashboardLive = (() => {
    const title=document.createElement("strong");title.textContent=gpu.name||gpu.uuid||"GPU";card.appendChild(title);
    const line=document.createElement("p");line.textContent="Utilisation: "+(gpu.utilization_gpu_pct===null?"N/A":gpu.utilization_gpu_pct.toFixed(0)+"%")+" · VRAM: "+(gpu.memory_used_mb===null?"N/A":gpu.memory_used_mb.toFixed(0))+" / "+(gpu.memory_total_mb===null?"N/A":gpu.memory_total_mb.toFixed(0))+" MiB";card.appendChild(line);
    const thermal=document.createElement("p");thermal.textContent="Temperature: "+(gpu.temperature_c===null?"N/A":gpu.temperature_c.toFixed(0)+" °C")+" · Power: "+(gpu.power_draw_w===null?"N/A":gpu.power_draw_w.toFixed(1)+" W");card.appendChild(thermal);
-   const history=dashboardGpuUtilHistory.get(gpu.uuid)||[];
-   if(Number.isFinite(gpu.utilization_gpu_pct)&&!history.some(point=>point.time===sampleTime)){
+   const gpuSampleIsLive=telemetry.status==="live"&&gpu.telemetry_status==="live";
+   const history=gpuSampleIsLive?(dashboardGpuUtilHistory.get(gpu.uuid)||[]):[];
+   if(gpuSampleIsLive&&Number.isFinite(gpu.utilization_gpu_pct)&&!history.some(point=>point.time===sampleTime)){
     history.push({time:sampleTime,value:Math.max(0,Math.min(100,gpu.utilization_gpu_pct))});
    }
    const cutoff=sampleTime-30000;
    const recent=history.filter(point=>point.time>=cutoff).slice(-31);
-   dashboardGpuUtilHistory.set(gpu.uuid,recent);
+   if(gpuSampleIsLive)dashboardGpuUtilHistory.set(gpu.uuid,recent);
+   else dashboardGpuUtilHistory.delete(gpu.uuid);
    const graph=document.createElement("div");graph.className="live-dashboard-gpu-chart";
    const graphTitle=document.createElement("div");graphTitle.className="live-dashboard-gpu-chart-title";
    const graphLabel=document.createElement("span");graphLabel.textContent="GPU utilisation · last 30 seconds";
