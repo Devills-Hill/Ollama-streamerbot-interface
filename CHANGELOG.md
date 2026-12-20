@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Improved Streamer.bot action execution outcome handling. The dashboard now records submission before awaiting acknowledgement and distinguishes a definite pre-submission failure from an uncertain submitted outcome. When acknowledgement is lost or invalid, operators are warned that the action may already have executed and to inspect Streamer.bot action history/state before retrying, reducing duplicate side-effect risk. Dashboard script cache key advanced to `20261220-165`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Fixed mutation-submission tracking for analytics preference, model-identifier and guarded-action settings saves. Each now records submission immediately after creating the API request promise and before awaiting it, ensuring malformed acknowledgements enter canonical read-back/reconciliation instead of being misreported as unsubmitted. Dashboard script cache key advanced to `20261220-164`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
