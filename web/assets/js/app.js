@@ -3244,17 +3244,20 @@ $("hardware-save").onclick=async()=>{
  }
  finally{button.dataset.saving="false";hardwareOperationBusy=false;updateHardwareOperationState()}
 };
+function validateHardwareApplyAcknowledgement(result,expected){const keys=["tuning_mode","backend_mode","inference_gpu_uuids","cpu_threads","gpu_layers","context_size","parallel"];const matches=value=>!!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).sort().join("|")===[...keys].sort().join("|")&&keys.every(key=>key==="inference_gpu_uuids"?Array.isArray(value[key])&&JSON.stringify(value[key])===JSON.stringify(expected[key]):value[key]===expected[key]);return !!result&&typeof result==="object"&&!Array.isArray(result)&&matches(expected)&&matches(result.desired)&&matches(result.applied)&&keys.every(key=>key==="inference_gpu_uuids"?JSON.stringify(result.desired[key])===JSON.stringify(expected[key]):result.desired[key]===expected[key])&&keys.every(key=>key==="inference_gpu_uuids"?JSON.stringify(result.applied[key])===JSON.stringify(expected[key]):result.applied[key]===expected[key])&&result.restart_required===false&&(result.output===undefined||typeof result.output==="string")}
 $("hardware-apply-now").onclick=async()=>{
  if(hardwareOperationBusy||!window.hardwareApplyPending)return;
  if(!window.confirm("Apply the saved inference settings now? Only the llama.cpp container will be recreated. The chatbot may be unable to generate replies while it restarts."))return;
  const button=$("hardware-apply-now");hardwareOperationBusy=true;button.dataset.saving="true";button.textContent="Applying…";updateHardwareOperationState();
  announceStatus("hardware-status","Applying inference settings on the host. This may take several minutes.");
  let applyRequestSubmitted=false,applyAcknowledged=false,applyResponse=null;
+ const expectedApplied=detectedHardware?.desired?{...detectedHardware.desired,inference_gpu_uuids:[...detectedHardware.desired.inference_gpu_uuids]}:null;
  try{
+  if(!expectedApplied)throw new Error("The saved desired hardware profile is unavailable. Refresh hardware before applying.");
   const applyRequest=api("/api/v1/hardware/apply",{timeoutMs:930000,method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
   applyRequestSubmitted=true;
   const result=await applyRequest;
-  if(!result||!result.desired||typeof result.desired!=="object"||!result.applied||typeof result.applied!=="object"||typeof result.restart_required!=="boolean")throw new Error("The apply response was incomplete; checking the canonical applied state.");
+  if(!validateHardwareApplyAcknowledgement(result,expectedApplied))throw new Error("The apply response did not confirm that the exact saved desired hardware profile is now applied; checking the canonical applied state.");
   applyAcknowledged=true;applyResponse=result;
   announceStatus("hardware-apply-status","Applied configuration: "+JSON.stringify(result.applied)+"\nDesired configuration: "+JSON.stringify(result.desired)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.output?"\n\n"+result.output:""));
  }catch(error){
