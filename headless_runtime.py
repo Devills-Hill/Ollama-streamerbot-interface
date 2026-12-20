@@ -918,18 +918,22 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         settings = self.settings_provider()
         if not settings.get("stream_memory_enabled"):
             return
-        if message:
-            topics = self._extract_stream_topics(message)
-            with self._lock:
-                if expected_generation is not None and expected_generation != self.session_generation:
-                    return
-                for topic in topics:
-                    self.stream_topic_counts[topic] = self.stream_topic_counts.get(topic, 0) + 1
-                limit = settings.get("stream_memory_max_topics", 12)
-                if isinstance(limit, int) and not isinstance(limit, bool):
-                    self.stream_topic_counts = dict(sorted(
-                        self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0])
-                    )[:max(1, min(50, limit))])
+        topics = self._extract_stream_topics(message) if message else []
+        # Re-read at the event-consumption boundary so a save made while topic
+        # extraction was running governs both the update and the retained limit.
+        settings = self.settings_provider()
+        if not settings.get("stream_memory_enabled"):
+            return
+        with self._lock:
+            if expected_generation is not None and expected_generation != self.session_generation:
+                return
+            for topic in topics:
+                self.stream_topic_counts[topic] = self.stream_topic_counts.get(topic, 0) + 1
+            limit = settings.get("stream_memory_max_topics", 12)
+            if isinstance(limit, int) and not isinstance(limit, bool):
+                self.stream_topic_counts = dict(sorted(
+                    self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0])
+                )[:max(1, min(50, limit))])
         if source and event_type:
             safe_source, safe_type = sanitize_stream_event_label(source, event_type)
             if safe_source and safe_type:
