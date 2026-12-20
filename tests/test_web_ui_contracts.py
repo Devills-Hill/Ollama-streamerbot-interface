@@ -9,8 +9,8 @@ class WebUIContractTests(unittest.TestCase):
     def setUpClass(cls):
         root = Path(__file__).resolve().parents[1] / "web"
         cls.index_html = re.sub(
-            r'(["\\'])\\?v=[^"\\']+',
-            r'\\1',
+            r'\\?v=[^"\\']+',
+            "",
             (root / "index.html").read_text(encoding="utf-8"),
         )
         cls.css = (root / "assets" / "css" / "app.css").read_text(encoding="utf-8")
@@ -118,7 +118,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('event.key==="ArrowDown"', self.settings_search_js)
         self.assertIn('input.setAttribute("aria-expanded"', self.settings_search_js)
         self.assertIn('grid-template-columns:minmax(0,1fr)', self.css)
-        self.assertIn('z-index:120', self.css)
+        self.assertIn('z-index:200', self.search_css)
     def test_global_search_indexes_workspace_context_and_supports_result_keyboard_navigation(self):
         self.assertIn('querySelectorAll("[data-workspace-panel]")', self.settings_search_js)
         self.assertIn('querySelectorAll("input,select,textarea,button,[role=button]")', self.settings_search_js)
