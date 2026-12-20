@@ -206,7 +206,7 @@ The Models & hardware → Hardware and inference settings page is the canonical 
 - **Tuning policy:** Automatic populates hardware/model-aware values; Manual is for operator-managed tuning.
 - **Inference mode:** chooses automatic backend selection or CPU-only; GPU assignment remains a separate control.
 - **CPU threads:** CPU worker concurrency; higher values are not universally faster.
-- **GPU layers:** model layers offloaded to selected GPUs. Automatic GGUF estimates use only the assigned devices’ reported VRAM, reserving at least 1536 MiB or 20% per selected device before combining remaining budgets; unassigned GPUs do not contribute. This remains an estimate, not a fit guarantee; zero means no layer offload.
+- **GPU layers:** model layers offloaded to selected GPUs. Automatic GGUF estimates and VRAM warnings use only the assigned devices’ reported VRAM, reserving at least 1536 MiB or 20% per selected device before combining remaining budgets; unassigned GPUs do not contribute. VRAM warnings are withheld when assigned-device inventory is incomplete or inference is CPU-only. This remains an estimate, not a fit guarantee; zero means no layer offload.
 - **Context size:** token window, with increased memory cost and possible model-specific limits.
 - **Parallel slots:** simultaneous inference capacity, trading concurrency against shared resources; default 1.
 
