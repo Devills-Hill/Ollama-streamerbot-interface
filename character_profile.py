@@ -226,7 +226,7 @@ def _read_named_character_store(data_dir: Path) -> dict:
         stored = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {"schema_version": 1, "characters": []}
-    if not isinstance(stored, dict) or stored.get("schema_version") != 1 or not isinstance(stored.get("characters"), list) or len(stored["characters"]) > MAX_SAVED_CHARACTERS:
+    if not isinstance(stored, dict) or type(stored.get("schema_version")) is not int or stored.get("schema_version") != 1 or not isinstance(stored.get("characters"), list) or len(stored["characters"]) > MAX_SAVED_CHARACTERS:
         raise ValueError("Saved character library is invalid or unsupported.")
     return stored
 
