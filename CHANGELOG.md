@@ -2874,3 +2874,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Tightened dashboard timestamp timezone validation to the ISO 8601 maximum offset of 14:00; offsets beyond 14 hours and non-zero minutes at exactly 14 hours are rejected. This applies to both snapshot capture times and activity timestamps through the shared parser. Updated app asset cache key to `20261220-358`. Static source change only; automated malformed-offset fixtures and browser acceptance remain deferred. No tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
+- Setup preflight lifecycle audit: reused the shared strict ISO-8601 timestamp parser for the UTC-only `completed_at` field, rejecting impossible calendar dates that permissive `Date.parse()` could normalize. Added the setup preflight owner to the canonical-editor lifecycle ledger, documenting response validation, checklist preservation, operation exclusion, preview boundaries and deferred acceptance. Updated app asset cache key to `20261220-359`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
