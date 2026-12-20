@@ -109,12 +109,10 @@ def validate_obs_endpoint(host: object, port: object) -> tuple[str, int]:
     clean_host = host.strip()
     if not clean_host or any(char.isspace() for char in clean_host) or any(char in clean_host for char in "/\\\\@"):
         raise ValueError("Enter a valid OBS host name or IP address.")
-    if isinstance(port, bool):
-        raise ValueError("OBS WebSocket port must be between 1 and 65535.")
-    try:
-        clean_port = int(port)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("OBS WebSocket port must be between 1 and 65535.") from exc
+    if isinstance(port, bool) or not (type(port) is int or (
+            isinstance(port, str) and port.isascii() and port.isdecimal())):
+        raise ValueError("OBS WebSocket port must be a decimal integer between 1 and 65535.")
+    clean_port = int(port)
     if not 1 <= clean_port <= 65535:
         raise ValueError("OBS WebSocket port must be between 1 and 65535.")
     return clean_host, clean_port
