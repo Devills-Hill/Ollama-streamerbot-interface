@@ -124,12 +124,17 @@ def _open_profiles_directory(data_dir: Path, *, root_fd: int | None = None) -> i
             os.mkdir("profiles", mode=0o700, dir_fd=root_fd)
         except FileExistsError:
             pass
-        profiles_fd = os.open("profiles", flags, dir_fd=root_fd)
-        if not stat.S_ISDIR(os.fstat(profiles_fd).st_mode):
-            os.close(profiles_fd)
-            raise ValueError("Profiles path must be a real directory.")
-        os.fchmod(profiles_fd, 0o700)
-        return profiles_fd
+        profiles_fd = -1
+        try:
+            profiles_fd = os.open("profiles", flags, dir_fd=root_fd)
+            if not stat.S_ISDIR(os.fstat(profiles_fd).st_mode):
+                raise ValueError("Profiles path must be a real directory.")
+            os.fchmod(profiles_fd, 0o700)
+            return profiles_fd
+        except Exception:
+            if profiles_fd >= 0:
+                os.close(profiles_fd)
+            raise
     finally:
         if owns_root_fd:
             os.close(root_fd)
