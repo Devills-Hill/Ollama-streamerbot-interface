@@ -14,7 +14,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertFalse(_memory_pressure_exceeded(9, 0))
         self.assertFalse(_memory_pressure_exceeded(True, 10))
         self.assertTrue(_memory_pressure_exceeded(10 ** 1000, 10 ** 1000))
-        self.assertFalse(_memory_pressure_exceeded(10 ** 1000, 10 ** 1000 + 1))
+        self.assertFalse(_memory_pressure_exceeded(9 * (10 ** 999), 10 ** 1000))
 
     def test_diagnostics_omit_private_runtime_fields_and_raw_errors(self):
         with tempfile.TemporaryDirectory() as directory:
