@@ -192,8 +192,9 @@ async function loadCanonicalSettingGuidance(){
     const card=document.createElement("article");
     card.className="canonical-setting-guidance-item";
     const heading=document.createElement("h4");
-    heading.textContent=item.label||item.key;
+    heading.textContent=item.dedicated_label||item.label||item.key;
     card.appendChild(heading);
+    if(item.label&&item.label!==item.dedicated_label)addLine("Setting",item.label);
     const addLine=(label,value)=>{
      if(typeof value!=="string"||!value.trim())return;
      const line=document.createElement("p");
