@@ -1,3 +1,5 @@
+- Event subscription bulk-selection now handles confirmation-dialog failures explicitly: it announces the failure, confirms no checkbox selections changed, and preserves the draft for retry. Event-subscriptions asset cache key advanced to `20261220-14`; browser and assistive-technology acceptance remain deferred.
+
 - Event subscription bulk-action confirmation now accurately describes unsaved listening-selection changes, points to Save event settings and the Streamer.bot reconnect apply boundary, and clarifies that React preferences are unchanged. Event-subscriptions asset cache key advanced to `20261220-13`; browser and reconnect acceptance remain deferred.
 
 - Event subscription bulk-action no-op feedback now describes the current editor selections instead of implying the selected listening state is already live or persisted. It points to Save event settings when selections are unsaved and retains the runtime reconnect apply boundary. Event-subscriptions asset cache key advanced to `20261220-12`; browser and reconnect acceptance remain deferred.
