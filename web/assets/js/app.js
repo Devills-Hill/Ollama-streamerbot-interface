@@ -2638,6 +2638,7 @@ $("obs-config-save").onclick=async()=>{
   const settingsResult=await hostPortSavePromise;
   if(!settingsResult||settingsResult.saved!==true||!Array.isArray(settingsResult.changed_keys)||!["obs_websocket_host","obs_websocket_port"].every(key=>settingsResult.changed_keys.includes(key)))throw new Error("The server did not confirm both OBS host and port settings.");
   hostPortSaved=true;
+  if(savedObsConfig)savedObsConfig={...savedObsConfig,host,port};
   // Host/port are a separate committed mutation from the optional password.
   // Advance their canonical inventory baseline immediately so a later
   // credential/reconciliation failure cannot leave the next endpoint save
@@ -2648,7 +2649,8 @@ $("obs-config-save").onclick=async()=>{
    const credentialSavePromise=api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({password,expected_revision:savedObsConfig?.credential_revision})});
    credentialSubmitted=true;
    const result=await credentialSavePromise;
-   if(!result||result.saved!==true||result.password_configured!==true)throw new Error("The credential endpoint did not confirm that a password is configured.");
+   if(!result||result.saved!==true||result.password_configured!==true||typeof result.credential_revision!=="string"||!result.credential_revision)throw new Error("The credential endpoint did not confirm a configured password and its new revision.");
+   savedObsConfig={...savedObsConfig,host,port,password_configured:true,password_source:"dashboard",credential_revision:result.credential_revision};
    credentialSaved=true;
   }else credentialSaved=true;
   const reconciliationPromise=api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
@@ -2703,7 +2705,8 @@ $("obs-config-clear").onclick=async()=>{
   const clearPromise=api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true,expected_revision:savedObsConfig?.credential_revision})});
   clearSubmitted=true;
   const result=await clearPromise;
-  if(!result||result.saved!==true||typeof result.password_configured!=="boolean")throw new Error("The server did not confirm the credential update.");
+  if(!result||result.saved!==true||typeof result.password_configured!=="boolean"||typeof result.credential_revision!=="string"||!result.credential_revision)throw new Error("The server did not confirm the credential update and its new revision.");
+  savedObsConfig={...savedObsConfig,password_configured:result.password_configured,password_source:result.password_configured?"environment":"none",credential_revision:result.credential_revision};
   clearAcknowledged=true;
   const reconciliationPromise=api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
   reconciliationSubmitted=true;
