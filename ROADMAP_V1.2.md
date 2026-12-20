@@ -1889,3 +1889,16 @@ December 20, 2026 host inference-apply concurrency audit: the systemd socket use
 
 
 > December 20, 2026 housekeeping: cleared the uploaded test artifacts from `test-results/` at the operator's request. Kept `test-results/.gitkeep` so the directory remains available for the next uncompressed report. No runtime code or tests changed; no GitHub Actions used.
+
+
+### December 20, 2026 — repair of the uploaded 522-test report
+
+- Reviewed the uncompressed report uploaded under `test-results/`: Python 3.12.16, 522 tests, 8 failures and 25 errors; shell syntax checks passed. The run tested commit `a26ac98f7642f8a1bf014a0ccc67d8dbbfee0877` with local worktree changes, so it is a diagnostic snapshot rather than a clean current-head baseline.
+- Fixed a blocking Python syntax defect in `character_continuity.py`: a descriptor-based `os.open()` call had been committed with literal escaped newline sequences. This prevented imports across the web app, backup scheduler, runtime and continuity modules.
+- Repaired `tests/test_model_manager.py`: a regression test for parent-directory pinning had been placed after the module runner and outside the test class, producing an IndentationError. Restored it as a class method and retained one module runner at the end.
+- Normalized race-time symlink/open failures to the documented `ValueError` contract in channel conversation memory, viewer history and summaries, OBS secret reads, and pinned GGUF removal. Viewer summary opens now also use nonblocking and close-on-exec flags.
+- Normalized malformed gzip/tar backup inspection errors to `ValueError`, rather than leaking `tarfile.ReadError`.
+- Corrected the chat-rhythm last-minute boundary to exclude events exactly 60 seconds old, matching the existing regression expectation.
+- Corrected event-count key sanitization so literal escaped control notation (for example `\\n`) is removed as a unit rather than leaving its trailing letter in the key.
+- Updated stale dashboard contract checks to follow the current modular event-subscription renderer, current event-guidance save snapshot, and current GPU inventory array shape.
+- Commits for this repair set are on `develop`; no GitHub Actions were used. Tests were not executed by the assistant, so the complete suite must be rerun on a clean, pulled worktree before treating this report as resolved. Any remaining failures should be triaged from that fresh report.
