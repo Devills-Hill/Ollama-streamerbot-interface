@@ -1096,6 +1096,44 @@ class WebRuntimeControlTests(unittest.TestCase):
         self.assertEqual(json.loads(caught.exception.read()), {"error": "Cross-origin mutation request rejected"})
         save.assert_not_called()
 
+    def test_json_mutation_rejects_nonstandard_numeric_constants_before_mutation(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/character/continuity/reset",
+            data=b'{"expected_interests":NaN}',
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch("webapp.save_character_continuity") as save:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 400)
+        self.assertIn("Non-standard JSON numeric constant", caught.exception.read().decode())
+        caught.exception.close()
+        save.assert_not_called()
+
+    def test_json_mutation_rejects_duplicate_object_keys_before_mutation(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/character/continuity/reset",
+            data=b'{"expected_interests":[],"expected_interests":["spoofed"]}',
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch("webapp.save_character_continuity") as save:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 400)
+        self.assertIn("Duplicate JSON object keys", caught.exception.read().decode())
+        caught.exception.close()
+        save.assert_not_called()
+
     def test_json_mutation_rejects_simple_text_plain_content_type(self):
         base = self._server()
         request = urllib.request.Request(
