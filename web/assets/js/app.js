@@ -4409,10 +4409,19 @@ async function refreshBackups(options={}){
      announceStatus("backup-status","Restore blocked because an editor or system operation is still in progress. Wait for it to finish, then inspect the selected backup again.");
      return;
     }
-    if(pendingDrafts.length&&!await window.LocalCastUI.confirmAction("A full application restore replaces saved application data. The following unsaved dashboard drafts are not part of the backup and will be discarded when restored state is reloaded:\n\n"+pendingDrafts.join("\n")+"\n\nContinue with the restore?"))return;
+    const draftSnapshot=pendingDrafts.filter(label=>label!=="An editor save, refresh, preview, import or system operation is still in progress").slice().sort();
     let restoreRequestStarted=false;
     setBackupRestoreInFlight(true);
     try{
+     if(draftSnapshot.length){
+      const confirmed=await window.LocalCastUI.confirmAction("A full application restore replaces saved application data. The following unsaved dashboard drafts are not part of the backup and will be discarded when restored state is reloaded:\n\n"+draftSnapshot.join("\n")+"\n\nContinue with the restore?");
+      if(!confirmed)return;
+      const currentDrafts=pendingConfigurationEditorEdits({includeTransferDraft:false}).filter(label=>label!=="An editor save, refresh, preview, import or system operation is still in progress").slice().sort();
+      if(JSON.stringify(currentDrafts)!==JSON.stringify(draftSnapshot)){
+       announceStatus("backup-status","Restore cancelled because the set of unsaved dashboard drafts changed while confirmation was open. Your current edits were preserved; review them and start the restore again.");
+       return;
+      }
+     }
      const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
      const b=info.backup;
      if(!await window.LocalCastUI.confirmAction("Restore "+b.filename+"? This replaces application settings, memory and continuity data with this "+b.file_count+"-file snapshot. A safety checkpoint will be created first. Models and existing backups are preserved."))return;
