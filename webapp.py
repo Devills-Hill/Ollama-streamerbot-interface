@@ -330,7 +330,7 @@ if _SETTING_APPLY_CLASSIFIED_KEYS != set(SAFE_SETTINGS):
 def setting_apply_info(key: str) -> dict:
     """Describe when a persisted setting is consumed; never trigger a restart."""
     if key in {"obs_websocket_host", "obs_websocket_port"}:
-        return {"mode": "next_obs_reconciliation", "description": "OBS connection settings are read during stream-state reconciliation after a Streamer.bot connection or reconnection. Saving them does not trigger an immediate query; if the runtime is already connected, the new endpoint is used at its next connection/reconnection."}
+        return {"mode": "next_obs_reconciliation", "description": "After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection."}
     if key == "bot_login":
         return {"mode": "next_event", "description": "Takes effect when the next matching Streamer.bot event or queue operation is processed."}
     if key in {"stream_url", "stream_events_json"}:
