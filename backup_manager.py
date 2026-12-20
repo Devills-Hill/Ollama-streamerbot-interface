@@ -11,6 +11,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import tarfile
 import tempfile
 import threading
