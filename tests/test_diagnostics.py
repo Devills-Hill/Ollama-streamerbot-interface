@@ -184,6 +184,23 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(_recent_audit_events(audit, limit=True)[-1]["event"], "latest")
             self.assertEqual(_recent_audit_events(audit, max_bytes=False)[-1]["event"], "latest")
 
+    def test_diagnostics_failure_rate_handles_arbitrarily_large_counters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                analytics={"totals": {
+                    "inference_requests": 5,
+                    "inference_failures": 10 ** 1000,
+                }},
+            )
+            self.assertTrue(any("10%" in item for item in result["bottlenecks"]))
+
+
     def test_diagnostics_reject_untrusted_runtime_error_timestamps(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
