@@ -336,6 +336,12 @@ def build_diagnostics(
     inference_requests = metric("inference_requests")
     inference_successes = metric("inference_successes")
     inference_failures = metric("inference_failures")
+    # Outcome counters describe disjoint terminal results within the request
+    # total. Reject an internally inconsistent pair rather than publishing
+    # impossible success/failure rates or triggering a false bottleneck.
+    if inference_successes + inference_failures > inference_requests:
+        inference_successes = 0
+        inference_failures = 0
     average_latency = metric("inference_ms_average")
     maximum_latency = metric("inference_ms_max")
     def speed_metric(name: str):
