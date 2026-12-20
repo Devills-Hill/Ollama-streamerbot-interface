@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Completed case-insensitive content inspection of all 80 tracked files under `tests/`. No active Ollama runtime/client dependency was identified. Retained compatibility coverage in `test_runtime_settings.py` (legacy keys ignored), `test_streamerbot_validation.py` (legacy `ollama_url` input falls back safely), and `test_update_manager.py` (established backend image identity required for deployment/rollback). These are intentionally preserved pending coordinated migration/rollback. Broader tracked-repository source/docs/scripts/assets and historical compatibility audit remains open. Static inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Continued the V1.2 retired-inference naming audit across test environment setup, action audit/privacy, backup manager/scheduler, capability contracts/dashboard requests/manager and channel conversation memory (8 files). No retired Ollama naming or active Ollama runtime/client references were found; no fixture changes were warranted. Remaining tracked tests and repository compatibility reconciliation remain open. Static inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
