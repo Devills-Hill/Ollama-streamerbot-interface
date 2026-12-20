@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+
+from character_profile import default_character_profile
 import hashlib
 import json
 
@@ -68,7 +70,10 @@ def export_configuration(settings: dict, hardware: dict, character_profile: dict
         "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "settings": safe,
         "hardware": _redact_sensitive({key: value for key, value in hardware.items() if key in HARDWARE_KEYS}),
-        "character_profile": _redact_sensitive(character_profile),
+        "character_profile": _redact_sensitive({
+            key: value for key, value in character_profile.items()
+            if isinstance(character_profile, dict) and key in default_character_profile()
+        }) if isinstance(character_profile, dict) else {},
         "model_parameters": _redact_sensitive(model_parameters or {}),
         "excluded": ["Streamer.bot WebSocket URL and credentials", "dashboard authentication token", "network allowlist", "runtime logs"],
     }
