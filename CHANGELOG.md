@@ -1,3 +1,4 @@
+- Validated saved-profile update acknowledgements against the selected ID, normalized requested name, valid creation/update timestamps, changed revision and complete saved data domains before confirming an update. Cache key `20261220-244`; static source review only.
 - Corrected the saved-profile detail timestamp validator's JavaScript regex escapes for UTC `Z` and `+00:00` revisions. Static source review only.
 - Validated saved-profile detail responses against the selected profile ID, canonical name, complete object domains and current inventory revision before loading editor contents. Cache key `20261220-243`; static source review only.
 - Validated saved-profile creation, template and duplication acknowledgements against the requested normalized name and canonical 12-hex ID before loading the returned entry. Cache key `20261220-242`; static source review only.
