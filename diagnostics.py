@@ -65,6 +65,24 @@ def _safe_connection_target(value: Any) -> str:
     return f"{safe_host}:{port}" if port is not None else safe_host
 
 
+
+def _safe_hardware_label(value: Any, fallback: str) -> str:
+    """Keep useful hardware labels without exposing arbitrary metadata or secrets."""
+    if not isinstance(value, str):
+        return fallback
+    candidate = value.strip()
+    if (
+        not candidate or len(candidate) > 120
+        or any(ord(char) < 32 or ord(char) == 127 for char in candidate)
+        or any(marker in candidate.casefold() for marker in (
+            "://", "token", "password", "secret", "credential", "authorization", "api_key", "private_key", "bearer"
+        ))
+        or any(char in candidate for char in "=@")
+    ):
+        return fallback
+    return candidate
+
+
 def _safe_inference_summary(value: Any) -> dict | None:
     """Expose tuning values without leaking selected hardware UUIDs or unknown fields."""
     if not isinstance(value, dict):
@@ -273,12 +291,12 @@ def build_diagnostics(
     }:
         gpu_source = "unknown"
     hardware_summary = {
-        "cpu_model": str(cpu.get("model", "unknown"))[:120] if isinstance(cpu.get("model", "unknown"), str) else "unknown",
+        "cpu_model": _safe_hardware_label(cpu.get("model", "unknown"), "unknown"),
         "logical_cores": hardware_counter(cpu, "logical_cores"),
         "memory_total_bytes": hardware_counter(memory, "total_bytes"),
         "container_memory_limit_bytes": hardware_counter(memory, "container_limit_bytes"),
         "gpu_available": gpu.get("available") is True,
-        "gpu_name": str(gpu.get("name", "not exposed"))[:120] if isinstance(gpu.get("name", "not exposed"), str) else "not exposed",
+        "gpu_name": _safe_hardware_label(gpu.get("name", "not exposed"), "not exposed"),
         "gpu_memory_mb": hardware_counter(gpu, "memory_mb"),
         "gpu_source": gpu_source,
         "desired_inference": _safe_inference_summary(hardware.get("desired")) if isinstance(hardware, dict) else None,
