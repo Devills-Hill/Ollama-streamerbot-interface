@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 import threading
 from pathlib import Path, PurePosixPath
@@ -56,15 +57,33 @@ def validate_model_parameters(payload: object, context_limit: int | None = None)
     return clean
 
 
+def _read_json_file(path: Path, label: str):
+    """Read one JSON metadata file from a pinned, no-follow regular-file descriptor."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except FileNotFoundError:
+        raise
+    except OSError as exc:
+        raise ValueError(f"{label} must be a regular file and must not be a symbolic link.") from exc
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError(f"{label} must be a regular file.")
+        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            descriptor = -1
+            return json.load(handle)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
 def _read_all(data_dir: Path) -> dict:
     path = Path(data_dir) / _FILE
-    if path.is_symlink():
-        raise ValueError("Model parameter store must not be a symbolic link.")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = _read_json_file(path, "Model parameter store")
     except FileNotFoundError:
         return {}
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1 or not isinstance(payload.get("models"), dict):
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload.get("schema_version") != 1 or not isinstance(payload.get("models"), dict):
         raise ValueError("Model parameter store is invalid or unsupported.")
     result = {}
     for model, parameters in payload["models"].items():
@@ -102,13 +121,12 @@ def save_model_parameters(data_dir: Path, model_path: str, parameters: object,
         fd, temporary = tempfile.mkstemp(prefix=".model-parameters-", dir=root)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                os.fchmod(handle.fileno(), 0o600)
                 json.dump({"schema_version": 1, "models": models}, handle, indent=2, sort_keys=True)
                 handle.write("\n")
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.chmod(temporary, 0o600)
             os.replace(temporary, path)
-            os.chmod(path, 0o600)
         except Exception:
             try:
                 os.unlink(temporary)
@@ -120,10 +138,8 @@ def save_model_parameters(data_dir: Path, model_path: str, parameters: object,
 
 def selected_model_path(data_dir: Path, fallback: str = "") -> str:
     path = Path(data_dir) / "model-selection.json"
-    if path.is_symlink():
-        raise ValueError("Model selection file must not be a symbolic link.")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = _read_json_file(path, "Model selection file")
     except FileNotFoundError:
         return _model_key(fallback) if fallback else ""
     if not isinstance(payload, dict) or not isinstance(payload.get("path"), str):
@@ -163,13 +179,12 @@ def replace_all_model_parameters(data_dir: Path, payload: object) -> dict:
         fd, temporary = tempfile.mkstemp(prefix=".model-parameters-", dir=root)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                os.fchmod(handle.fileno(), 0o600)
                 json.dump({"schema_version": 1, "models": clean}, handle, indent=2, sort_keys=True)
                 handle.write("\n")
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.chmod(temporary, 0o600)
             os.replace(temporary, path)
-            os.chmod(path, 0o600)
         except Exception:
             try:
                 os.unlink(temporary)
