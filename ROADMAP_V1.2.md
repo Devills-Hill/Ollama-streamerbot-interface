@@ -1595,6 +1595,8 @@ Scope: the remaining nested-control review under Basic/Advanced curation.
 
 Done when every nested control has an explicit classification and rationale, no essential recovery/emergency path is hidden, dynamic controls obey the selected mode, and draft/in-flight guards cover any newly hidden editor state.
 
+> December 20, 2026 V1.2 first-visit configuration mode regression: a follow-up source audit found the runtime initializer and static document had both drifted back to Basic, contradicting the documented first-visit Advanced default. Restored Advanced as the no-preference default while preserving an explicitly saved Basic or Advanced choice. Updated the root `data-configuration-mode` and initial `aria-pressed` values to Advanced so pre-initialisation visibility and accessibility state agree with the runtime; app cache key advanced to `20261220-300`. Existing saved preferences are unchanged. Static source review only; first-visit and persisted-preference browser acceptance remains deferred.
+
 ### Work package B — settings help, terminology and recommendations
 
 Scope: setting descriptions, contextual tooltips, recommended defaults and consistent terminology.
