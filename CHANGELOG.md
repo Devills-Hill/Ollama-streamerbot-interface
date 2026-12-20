@@ -1,4 +1,7 @@
 ## 2026-12-20
+- Audited the automatic-backup schedule editor through the backend scheduler worker, including compare-and-save locking, interval reset semantics, verified backup creation, retention pruning, and restore/snapshot lock ordering. No additional source defect was found; functional concurrency, timing and retention acceptance remain outstanding.
+
+## 2026-12-20
 - Network allowlist saves now reconcile the textarea with the backend's canonical CIDR list after a confirmed save, preventing normalized prefixes, duplicates or ordering from appearing as unsaved edits. Any genuinely newer edits made during the request remain preserved. Dashboard app cache key advanced to `20261220-293`; CIDR normalization and in-flight-edit acceptance remain deferred.
 
 ## 2026-12-20
