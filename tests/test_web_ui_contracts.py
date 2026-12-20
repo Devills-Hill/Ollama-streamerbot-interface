@@ -63,6 +63,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("Search and filters affect only this view", self.event_subscriptions_js)
         self.assertIn('changes.forEach(function(input){input.checked=enabled;input.dispatchEvent(new Event("change",{bubbles:true}))})', self.event_subscriptions_js)
         self.assertIn("React preferences were left unchanged.", self.event_subscriptions_js)
+        self.assertIn('$("stream-events-json").value=JSON.stringify(next);notifyEventSettingsChanged();applyFilters();', self.event_subscriptions_js)
         self.assertIn("applyFilters();", self.event_subscriptions_js)
 
     def test_personality_preset_choices_match_the_current_settings_schema(self):
