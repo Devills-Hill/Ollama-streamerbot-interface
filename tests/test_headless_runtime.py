@@ -2031,6 +2031,53 @@ class HeadlessRuntimeTests(unittest.TestCase):
         ))
 
 
+    def test_concurrent_duplicate_event_worker_is_suppressed_before_inference(self):
+        settings = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        inference_started = threading.Event()
+        runtime._inference_lock.acquire()
+        try:
+            with patch.object(
+                runtime, "_generate_event_reaction",
+                side_effect=lambda *args, **kwargs: inference_started.set() or "Synthetic reaction.",
+            ) as generate:
+                runtime._maybe_react_to_event(
+                    "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+                )
+                event_key = "twitch/follow"
+                self.assertIn(event_key, runtime.event_reaction_in_flight)
+                runtime._maybe_react_to_event(
+                    "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+                )
+                generate.assert_not_called()
+                self.assertTrue(any(
+                    "identical reaction is already in progress" in line
+                    for line in runtime.snapshot()["recent_logs"]
+                ))
+        finally:
+            runtime._inference_lock.release()
+
+        self.assertTrue(inference_started.wait(timeout=2))
+        deadline = time.monotonic() + 2
+        while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertFalse(runtime.event_reaction_in_flight)
+
+
 if __name__ == "__main__":
     unittest.main()
 
