@@ -62,11 +62,20 @@ async function startDirectUrlDownload(url){
  if(!reference){announceStatus("model-search-status","Paste a direct Hugging Face .gguf URL first.");return}
  downloadStartInFlight=true;showSelectedModel();
  announceStatus("model-search-status","Starting direct GGUF download…");
+ let requestSubmitted=false;
  try{
-  const result=await api("/api/v1/models/download-url",{method:"POST",body:JSON.stringify({url:reference})});
+  const request=api("/api/v1/models/download-url",{method:"POST",body:JSON.stringify({url:reference})});
+  requestSubmitted=true;
+  const result=await request;
   renderModelDownload(result.download);
- }catch(e){announceStatus("model-search-status","Direct GGUF download failed: "+e.message)}
- finally{downloadStartInFlight=false;showSelectedModel()}
+ }catch(e){
+  if(!requestSubmitted&&e.requestSubmitted!==true){announceStatus("model-search-status","Direct GGUF download was not submitted: "+e.message);return}
+  try{
+   const current=await api("/api/v1/models/download");
+   renderModelDownload(current.download);
+   announceStatus("model-search-status","The direct-download acknowledgement was not confirmed. Current server state: "+(current.download&&current.download.status||"unknown")+". Review the download status before retrying. Original error: "+e.message);
+  }catch(readError){announceStatus("model-search-status","The direct-download request was submitted, but its outcome and current status could not be confirmed. Refresh download status before retrying. Start error: "+e.message+" Status error: "+readError.message)}
+ }finally{downloadStartInFlight=false;showSelectedModel()}
 }
 async function inspectModel(){
  const requestId=++inspectRequestId;
