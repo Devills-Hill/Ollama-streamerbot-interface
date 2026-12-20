@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Added a GGUF preflight regression proving symlinked partial entries are rejected without following or modifying the referenced file. Complements FIFO and missing-entry coverage. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run. Full transaction descriptor pinning remains open.
+
+## December 20, 2026
 - Hardened GGUF download preflight using a pinned parent-directory descriptor for target-existence checks, partial-file size inventory, resume offset selection, and oversized-partial removal. Partial inventory rejects symlinks/special files without blocking. Added descriptor-relative preflight regression tests. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run. Network-phase read/write/hash/cleanup still require full-transaction descriptor-relative handling.
 
 ## December 20, 2026
