@@ -439,14 +439,19 @@ def clear_active_profile(data_dir: Path) -> None:
 @_serialize_profile_mutation
 def set_active_profile(data_dir: Path, profile_id: str) -> None:
     identifier = _profile_id(profile_id)
-    read_profile(data_dir, identifier)
     data_fd = _open_data_directory(data_dir)
+    profiles_fd = -1
     try:
+        # Validate and publish beneath the same pinned data-directory generation.
+        profiles_fd = _open_profiles_directory(data_dir, root_fd=data_fd)
+        _read_profile_at(profiles_fd, identifier)
         _atomic_json_at(data_fd, "active-profile.json", {
             "schema_version": SCHEMA_VERSION, "profile_id": identifier,
             "updated_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
         })
     finally:
+        if profiles_fd >= 0:
+            os.close(profiles_fd)
         os.close(data_fd)
 
 
