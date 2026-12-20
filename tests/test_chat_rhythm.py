@@ -37,7 +37,7 @@ class ChatRhythmTests(unittest.TestCase):
         result = build_chat_rhythm_snapshot([40, 50, 70, 99, 101], [80, 90, 101], 100)
         self.assertEqual(result["messages_last_5_minutes"], 4)
         self.assertEqual(result["messages_last_minute"], 3)
-        self.assertEqual(result["messages_last_20_seconds"], 2)
+        self.assertEqual(result["messages_last_20_seconds"], 1)
         self.assertEqual(result["viewer_replies_last_30_seconds"], 2)
         self.assertTrue(result["conversation_active"])
         self.assertTrue(result["viewer_conversation_active"])
