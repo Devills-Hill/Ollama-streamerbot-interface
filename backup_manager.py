@@ -67,17 +67,12 @@ def _source_files(data_dir: Path, backup_root: Path):
     return files
 
 
-def _validate_archive(path: Path) -> dict:
-    try:
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-    except OSError as error:
-        raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
-    try:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise ValueError("Backup archive must be a regular file.")
-        with os.fdopen(descriptor, "rb") as source:
-            descriptor = -1
-            with tarfile.open(fileobj=source, mode="r:gz") as archive:
+def _validate_archive(path: Path | object) -> dict:
+    if hasattr(path, "read") and hasattr(path, "seek"):
+        source = path
+        source.seek(0)
+        with tarfile.open(fileobj=source, mode="r:gz") as archive:
+            with archive:
                 members = archive.getmembers()
                 if len(members) > _MAX_FILES + 1:
                     raise ValueError("Backup contains too many files.")
@@ -145,7 +140,17 @@ def _validate_archive(path: Path) -> dict:
                     if actual_size != record["size"] or digest.hexdigest() != record["sha256"]:
                         raise ValueError("Backup file integrity check failed.")
                 return manifest
-
+        return manifest
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as error:
+        raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Backup archive must be a regular file.")
+        with os.fdopen(descriptor, "rb") as source:
+            descriptor = -1
+            return _validate_archive(source)
     finally:
         if descriptor >= 0:
             os.close(descriptor)
@@ -302,8 +307,17 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
     from backup_scheduler import application_data_snapshot_lock
     with application_data_snapshot_lock():
         with _BACKUP_LOCK:
-            backup = inspect_backup(data_dir, filename)
             backup_path = _backup_root(data_dir) / filename
+            # Pin one no-follow archive descriptor for validation and extraction.
+            try:
+                backup_descriptor = os.open(
+                    backup_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                )
+            except OSError as error:
+                raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
+            if not stat.S_ISREG(os.fstat(backup_descriptor).st_mode):
+                os.close(backup_descriptor)
+                raise ValueError("Backup archive must be a regular file.")
             # A separately verified checkpoint is created before any mutation.
             checkpoint = create_backup(data_dir)
             stage = Path(tempfile.mkdtemp(prefix=".restore-stage-", dir=data_dir))
@@ -313,9 +327,12 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
             restored_file_count = 0
             committed = False
             try:
-                with tarfile.open(backup_path, "r:gz") as archive:
-                    manifest = _validate_archive(backup_path)
-                    for record in manifest["files"]:
+                with os.fdopen(backup_descriptor, "rb") as backup_stream:
+                    backup_descriptor = -1
+                    manifest = _validate_archive(backup_stream)
+                    backup_stream.seek(0)
+                    with tarfile.open(fileobj=backup_stream, mode="r:gz") as archive:
+                        for record in manifest["files"]:
                         relative = PurePosixPath(record["path"])
                         # Dashboard authentication and the current emergency-stop
                         # state are local security controls, not restorable snapshot data.
