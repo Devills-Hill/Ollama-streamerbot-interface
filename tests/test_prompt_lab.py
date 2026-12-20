@@ -18,7 +18,7 @@ class PromptDraftTests(unittest.TestCase):
             })
             self.assertEqual(read_prompt_draft(Path(directory), created["id"])["name"], "Robot voice")
             self.assertEqual(list_prompt_drafts(Path(directory))[0]["field_count"], 2)
-            delete_prompt_draft(Path(directory), created["id"], "DELETE PROMPT " + created["id"])
+            delete_prompt_draft(Path(directory), created["id"], "DELETE PROMPT " + created["id"], expected_version=1)
             self.assertEqual(list_prompt_drafts(Path(directory)), [])
 
     def test_update_retains_versions_and_restore_creates_a_new_version(self):
@@ -31,12 +31,13 @@ class PromptDraftTests(unittest.TestCase):
             updated = update_prompt_draft(root, created["id"], "Robot voice v2", {
                 "custom_instructions": "Be more concise.",
                 "personality_intensity": 60,
-            })
+            }, expected_version=1)
             self.assertEqual(updated["version"], 2)
             self.assertEqual(updated["history"][0]["version"], 1)
             restored = restore_prompt_draft_version(
                 root, created["id"], 1,
                 f"RESTORE PROMPT {created['id']} VERSION 1",
+                expected_version=2,
             )
             self.assertEqual(restored["version"], 3)
             self.assertEqual(restored["overrides"]["custom_instructions"], "Be curious.")
@@ -59,7 +60,7 @@ class PromptDraftTests(unittest.TestCase):
             for version in range(2, 15):
                 draft = update_prompt_draft(root, draft["id"], "Bounded", {
                     "custom_instructions": f"v{version}",
-                })
+                }, expected_version=draft["version"])
             self.assertEqual(len(draft["history"]), 10)
             self.assertEqual(draft["history"][0]["version"], 4)
 
@@ -72,7 +73,7 @@ class PromptDraftTests(unittest.TestCase):
 
 
 
-    def test_concurrent_updates_preserve_each_prompt_version(self):
+    def test_concurrent_stale_update_is_rejected_without_losing_first_version(self):
         import threading
         from unittest.mock import patch
 
@@ -100,7 +101,10 @@ class PromptDraftTests(unittest.TestCase):
 
             def update(name, value):
                 try:
-                    update_prompt_draft(root, draft["id"], name, {"custom_instructions": value})
+                    update_prompt_draft(
+                        root, draft["id"], name, {"custom_instructions": value},
+                        expected_version=1,
+                    )
                 except Exception as exc:
                     errors.append(exc)
 
@@ -118,10 +122,11 @@ class PromptDraftTests(unittest.TestCase):
 
             self.assertFalse(first.is_alive())
             self.assertFalse(second.is_alive())
-            self.assertEqual(errors, [])
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], prompt_lab.PromptDraftConflict)
             saved = read_prompt_draft(root, draft["id"])
-            self.assertEqual(saved["version"], 3)
-            self.assertEqual(saved["overrides"]["custom_instructions"], "v3")
+            self.assertEqual(saved["version"], 2)
+            self.assertEqual(saved["overrides"]["custom_instructions"], "v2")
             self.assertEqual([item["version"] for item in saved["history"]], [1, 2])
 
     def test_preview_transcripts_are_not_part_of_persisted_prompt_draft_schema(self):
