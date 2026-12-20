@@ -210,7 +210,7 @@ def build_diagnostics(
                 "running_disconnected" if runtime_running else "stopped"
             ),
             "offline_mode": runtime.get("offline_mode") is True,
-            "capability_status": str(runtime.get("capability_status", "unknown"))[:40],
+            "capability_status": runtime.get("capability_status") if isinstance(runtime.get("capability_status"), str) and runtime.get("capability_status") in {"ok", "ready", "supported", "unsupported", "unauthorized", "degraded", "failed", "unknown"} else "unknown",
             "handled_events": _safe_nonnegative_int(runtime.get("handled_events")),
             "replies_sent": _safe_nonnegative_int(runtime.get("replies_sent")),
             "dropped_events": _safe_nonnegative_int(runtime.get("dropped_events")),
