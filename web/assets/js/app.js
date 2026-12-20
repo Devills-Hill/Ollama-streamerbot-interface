@@ -4525,7 +4525,15 @@ $("permissions-save").onclick=async()=>{
   const request=api("/api/v1/permissions/save",{method:"POST",body:JSON.stringify({permissions:payload,expected_permissions:expectedPermissions})});
   requestSubmitted=true;
   const result=await request;
-  if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted permission setting.");
+  const expectedApplyModes={chat_output_enabled:"next_message",event_reactions_enabled:"next_event",action_execution_enabled:"next_action",proactive_enabled:"next_proactive_check",viewer_memory_enabled:"next_memory_operation",stream_memory_enabled:"next_event"};
+  const applyInfo=result?.apply_info;
+  const applyInfoValid=!!applyInfo&&typeof applyInfo==="object"&&!Array.isArray(applyInfo)&&Object.keys(applyInfo).length===Object.keys(expectedApplyModes).length&&Object.entries(expectedApplyModes).every(([key,mode])=>{
+   const entry=applyInfo[key];
+   return !!entry&&typeof entry==="object"&&!Array.isArray(entry)&&Object.keys(entry).sort().join(",")==="description,mode"&&entry.mode===mode&&typeof entry.description==="string"&&entry.description.length>0&&entry.description===entry.description.trim();
+  });
+  const restartServices=result?.restart_dependency_services;
+  const restartMetadataValid=Array.isArray(result?.restart_required)&&result.restart_required.length===0&&!!restartServices&&typeof restartServices==="object"&&!Array.isArray(restartServices)&&Object.keys(restartServices).length===0;
+  if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value)||!applyInfoValid||!restartMetadataValid)throw new Error("The server did not confirm every submitted permission setting and its exact apply/restart metadata.");
   savedPermissionValues=submitted;
   updatePermissionEditState("Permission changes saved and confirmed for all six switches. The permissions summary remains at its last refresh; use Refresh permissions when you want to reload the broader effective-permission view.");
  }catch(error){
