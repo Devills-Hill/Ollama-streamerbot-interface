@@ -740,3 +740,16 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
  body:has(#dashboard:not(.hidden)) .topbar-tools>.configuration-mode>span{flex:0 0 100%;min-width:0}
  body:has(#dashboard:not(.hidden)) .topbar-tools>.configuration-mode>button{flex:1 1 0;min-width:0;min-height:44px;padding:10px 12px;white-space:normal}
 }
+
+
+/* V1.2 backup inventory cards: keep archive metadata and recovery actions usable on narrow screens. */
+#backup-list>.card{min-width:0}
+#backup-list>.card>strong{display:block;min-width:0;overflow-wrap:anywhere;word-break:normal}
+#backup-list>.card>p{min-width:0;overflow-wrap:anywhere}
+#backup-list>.card>.row{min-width:0;flex-wrap:wrap;gap:8px}
+#backup-list>.card>.row>button{flex:1 1 120px;min-width:0}
+@media(max-width:640px){
+ #backup-list>.card{padding:13px}
+ #backup-list>.card>.row{align-items:stretch}
+ #backup-list>.card>.row>button{flex:1 1 100%;width:100%;min-height:44px}
+}
