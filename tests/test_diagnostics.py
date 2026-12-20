@@ -40,6 +40,25 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["recent_events"][0]["event"], "runtime_started")
             self.assertTrue(result["read_only"])
 
+    def test_diagnostics_inference_summary_rejects_unrecognized_enum_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                hardware={"desired": {
+                    "backend_mode": "token=private-value",
+                    "tuning_mode": "private-value",
+                    "gpu_layers": 12,
+                }},
+            )
+            self.assertEqual(result["hardware"]["desired_inference"], {"gpu_layers": 12})
+            self.assertNotIn("private-value", json.dumps(result))
+
+
     def test_diagnostics_include_hardware_and_context_without_model_identifiers(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
