@@ -9,9 +9,15 @@ import stat
 import tempfile
 from pathlib import Path
 from datetime import datetime, timezone
+import threading
 
 
 SCHEMA_VERSION = 1
+HOST_SYSTEM_TELEMETRY_GRACE_SECONDS = 5.0
+_HOST_SYSTEM_TELEMETRY_CACHE = {}
+_HOST_SYSTEM_TELEMETRY_CACHE_LOCK = threading.Lock()
+
+
 
 
 def _read_int(path: Path) -> int | None:
@@ -207,6 +213,8 @@ def read_host_gpu_telemetry(
     raw_metrics = raw_system.get("metrics")
     raw_metrics = raw_metrics if isinstance(raw_metrics, dict) else {}
     system = {"source": "host /proc", "metrics": {}}
+    telemetry_cache_key = os.path.abspath(os.fspath(path))
+    cached_memory_pair = None
     for key, value_key in (("cpu", "cpu_utilization_pct"), ("memory", "memory_utilization_pct")):
         raw_metric = raw_metrics.get(key)
         raw_metric = raw_metric if isinstance(raw_metric, dict) else {}
@@ -249,14 +257,73 @@ def read_host_gpu_telemetry(
             else:
                 metric["age_seconds"] = None
 
+        # Keep only genuinely fresh, validated samples. If the host collector
+        # briefly omits a metric, reuse its last sample for at most five seconds
+        # and explicitly label it stale with its real sample age.
+        now = datetime.now(timezone.utc)
+        sample_age = None
+        if parsed_metric_time is not None:
+            sample_age = (now - parsed_metric_time.astimezone(timezone.utc)).total_seconds()
+            if sample_age < -5:
+                metric_status = "unavailable"
+                sample_age = None
+            else:
+                sample_age = max(0.0, sample_age)
+
+        memory_pair_valid = (
+            not isinstance(raw_system.get("memory_used_mb"), bool)
+            and isinstance(raw_system.get("memory_used_mb"), (int, float))
+            and math.isfinite(raw_system.get("memory_used_mb"))
+            and 0 <= raw_system.get("memory_used_mb") <= 2147483647
+            and not isinstance(raw_system.get("memory_total_mb"), bool)
+            and isinstance(raw_system.get("memory_total_mb"), (int, float))
+            and math.isfinite(raw_system.get("memory_total_mb"))
+            and 0 < raw_system.get("memory_total_mb") <= 2147483647
+            and raw_system.get("memory_used_mb") <= raw_system.get("memory_total_mb")
+        ) if key == "memory" else True
+
+        if (metric_status == "live" and valid_value and sample_age is not None
+                and sample_age <= stale_after_seconds and memory_pair_valid):
+            cached_sample = {
+                "value": float(value),
+                "captured_at": parsed_metric_time.isoformat(),
+            }
+            if key == "memory":
+                cached_sample["used_mb"] = float(raw_system["memory_used_mb"])
+                cached_sample["total_mb"] = float(raw_system["memory_total_mb"])
+            with _HOST_SYSTEM_TELEMETRY_CACHE_LOCK:
+                _HOST_SYSTEM_TELEMETRY_CACHE[(telemetry_cache_key, key)] = cached_sample
+
+        if metric_status == "unavailable":
+            with _HOST_SYSTEM_TELEMETRY_CACHE_LOCK:
+                cached_sample = _HOST_SYSTEM_TELEMETRY_CACHE.get((telemetry_cache_key, key))
+            if cached_sample:
+                try:
+                    cached_time = datetime.fromisoformat(cached_sample["captured_at"])
+                    cached_age = (now - cached_time.astimezone(timezone.utc)).total_seconds()
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    cached_age = HOST_SYSTEM_TELEMETRY_GRACE_SECONDS + 1
+                if 0 <= cached_age <= HOST_SYSTEM_TELEMETRY_GRACE_SECONDS:
+                    value = cached_sample["value"]
+                    valid_value = True
+                    metric_status = "stale"
+                    parsed_metric_time = cached_time
+                    sample_age = cached_age
+                    if key == "memory":
+                        cached_memory_pair = (cached_sample.get("used_mb"), cached_sample.get("total_mb"))
+
         if parsed_metric_time is not None:
             metric["captured_at"] = parsed_metric_time.isoformat()
+        metric["age_seconds"] = round(sample_age, 1) if sample_age is not None and metric_status in {"live", "stale"} else None
         metric["status"] = metric_status
         system[value_key] = float(value) if valid_value and metric_status in {"live", "stale"} else None
         system["metrics"][key] = metric
 
     memory_status = system["metrics"]["memory"]["status"]
-    raw_used, raw_total = raw_system.get("memory_used_mb"), raw_system.get("memory_total_mb")
+    raw_used, raw_total = (
+        cached_memory_pair if cached_memory_pair is not None
+        else (raw_system.get("memory_used_mb"), raw_system.get("memory_total_mb"))
+    )
     valid_memory_pair = (
         memory_status in {"live", "stale"}
         and not isinstance(raw_used, bool) and isinstance(raw_used, (int, float))
