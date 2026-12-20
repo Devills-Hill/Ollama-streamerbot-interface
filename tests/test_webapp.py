@@ -1096,6 +1096,29 @@ class WebRuntimeControlTests(unittest.TestCase):
         self.assertEqual(json.loads(caught.exception.read()), {"error": "Cross-origin mutation request rejected"})
         save.assert_not_called()
 
+    def test_json_body_rejects_duplicate_content_length_headers(self):
+        from email.message import Message
+        from io import BytesIO
+
+        handler = object.__new__(webapp.Handler)
+        handler.headers = Message()
+        handler.headers.add_header("Content-Length", "2")
+        handler.headers.add_header("Content-Length", "2")
+        handler.rfile = BytesIO(b"{}")
+        with self.assertRaisesRegex(ValueError, "exactly one valid Content-Length"):
+            webapp.Handler.read_json_body(handler)
+
+    def test_json_body_rejects_comma_joined_content_length_values(self):
+        from email.message import Message
+        from io import BytesIO
+
+        handler = object.__new__(webapp.Handler)
+        handler.headers = Message()
+        handler.headers["Content-Length"] = "2, 2"
+        handler.rfile = BytesIO(b"{}")
+        with self.assertRaisesRegex(ValueError, "exactly one valid Content-Length"):
+            webapp.Handler.read_json_body(handler)
+
     def test_post_rejects_transfer_encoding_before_bodyless_runtime_mutation(self):
         base = self._server()
         runtime = Mock()
