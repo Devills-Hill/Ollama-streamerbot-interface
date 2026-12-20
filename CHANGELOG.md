@@ -1,3 +1,4 @@
+- Correct saved-character export list whitespace normalization to reject noncanonical entries reliably. Cache key `20261220-253`; static source review only.
 - Match saved-character export validation to backend Unicode field limits, list/item bounds, canonical unique list entries and example conversation constraints. Cache key `20261220-252`; static source review only.
 - Validate saved-character export envelope, strict schema version, complete profile fields, list types and example-pair shape before generating the JSON download. Cache key `20261220-251`; static source review only.
 - Validate saved-character deletion acknowledgements against the exact deleted ID, response inventory and canonical refreshed inventory absence. Backend now returns `deleted_id`; malformed or inconsistent responses enter uncertain-outcome reconciliation. Cache key `20261220-250`; static source review only.
