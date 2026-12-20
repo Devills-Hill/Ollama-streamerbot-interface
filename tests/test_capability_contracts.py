@@ -31,6 +31,13 @@ class CapabilityContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_capability_manifest({**manifest, "permissions": ["host.shell"]})
 
+    def test_manifest_rejects_non_integer_schema_versions(self):
+        manifest = builtin_capability_manifests()[0]
+        for schema_version in (True, 1.0, "1"):
+            with self.subTest(schema_version=schema_version):
+                with self.assertRaises(ValueError):
+                    validate_capability_manifest({**manifest, "schema_version": schema_version})
+
     def test_manifest_rejects_invalid_types_and_duplicate_dependencies(self):
         manifest = builtin_capability_manifests()[0]
         with self.assertRaises(ValueError):
