@@ -61,8 +61,10 @@ allowed = {
     "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm",
     "trait_friendliness", "trait_eccentricity", "response_length", "humour_level",
     "temperature", "top_p", "top_k", "repeat_penalty", "num_ctx", "num_predict",
-    "context_messages", "max_pending_replies", "stream_memory_enabled", "viewer_memory_enabled",
-    "proactive_enabled", "inference_timeout", "model", "custom_instructions",
+    "context_messages", "max_pending_replies", "deduplicate_events", "event_dedup_window_seconds",
+    "stream_memory_enabled", "stream_memory_max_topics", "viewer_memory_enabled",
+    "proactive_enabled", "proactive_quiet_period_seconds", "proactive_cooldown_seconds",
+    "proactive_max_per_hour", "inference_timeout", "model", "custom_instructions",
 }
 settings = {key: value for key, value in raw.items() if key in allowed}
 if not isinstance(settings.get("bot_login"), str) or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", settings["bot_login"]):
@@ -101,6 +103,9 @@ for key, low, high in (
     ("top_k", 0, 1000), ("repeat_penalty", 0.5, 2),
     ("num_ctx", 256, 131072), ("num_predict", 1, 8192),
     ("context_messages", 0, 200), ("max_pending_replies", 1, 1000),
+    ("event_dedup_window_seconds", 1, 3600), ("stream_memory_max_topics", 1, 50),
+    ("proactive_quiet_period_seconds", 60, 86400),
+    ("proactive_cooldown_seconds", 60, 86400), ("proactive_max_per_hour", 0, 12),
     ("inference_timeout", 5, 120),
 ):
     value = settings.get(key)
@@ -109,7 +114,7 @@ for key, low, high in (
         or not math.isfinite(value) or not low <= value <= high
     ):
         settings.pop(key, None)
-for key in ("stream_memory_enabled", "viewer_memory_enabled", "proactive_enabled"):
+for key in ("deduplicate_events", "stream_memory_enabled", "viewer_memory_enabled", "proactive_enabled"):
     if key in settings and not isinstance(settings[key], bool):
         settings.pop(key, None)
 for key, limit in (("model", 200), ("custom_instructions", 4000)):
