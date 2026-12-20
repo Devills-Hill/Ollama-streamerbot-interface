@@ -194,7 +194,6 @@ async function loadCanonicalSettingGuidance(){
     const heading=document.createElement("h4");
     heading.textContent=item.dedicated_label||item.label||item.key;
     card.appendChild(heading);
-    if(item.label&&item.label!==item.dedicated_label)addLine("Setting",item.label);
     const addLine=(label,value)=>{
      if(typeof value!=="string"||!value.trim())return;
      const line=document.createElement("p");
@@ -203,6 +202,7 @@ async function loadCanonicalSettingGuidance(){
      line.append(strong,document.createTextNode(value));
      card.appendChild(line);
     };
+    if(item.label&&item.label!==item.dedicated_label)addLine("Setting",item.label);
     addLine("Purpose",item.description);
     addLine("Impact",item.impact);
     addLine("When to change",item.example);
