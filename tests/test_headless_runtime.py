@@ -79,15 +79,15 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_event_reaction_guidance_identifies_correct_person_to_thank(self):
         cases = [
-            ("Twitch", "Follow", "thank the follower"),
-            ("Twitch", "Sub", "thank the subscriber"),
-            ("Twitch", "ReSub", "continuing their support"),
-            ("Twitch", "GiftSub", "GIFT-GIVER"),
-            ("Twitch", "Raid", "thank the RAIDER"),
-            ("Twitch", "Cheer", "person who cheered"),
-            ("Twitch", "RewardRedemption", "redeemer"),
-            ("YouTube", "SuperChat", "donor/sender"),
-            ("OBS", "SceneChanged", "scene/source name"),
+            ("Twitch", "Follow", "welcome the follower"),
+            ("Twitch", "Sub", "thank or welcome the subscriber"),
+            ("Twitch", "ReSub", "thank the returning subscriber"),
+            ("Twitch", "GiftSub", "thank the gift-giver"),
+            ("Twitch", "Raid", "raid direction is unknown"),
+            ("Twitch", "Cheer", "thank the chatter"),
+            ("Twitch", "RewardRedemption", "acknowledge the redeemer"),
+            ("YouTube", "SuperChat", "thank the identified sender"),
+            ("OBS", "SceneChanged", "use supplied names/status only"),
         ]
         for source, event_type, expected in cases:
             with self.subTest(event_type=event_type):
@@ -1310,22 +1310,20 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIn("Current personality state: excited", second_prompt)
         self.assertEqual(runtime.character_state_remaining, 2)
 
-    def test_movie_reference_is_relevant_and_has_a_recent_reference_cooldown(self):
+    def test_unconfigured_movie_reference_memory_is_never_injected(self):
         runtime = self.make_runtime()
         runtime.connected.set()
         settings = {"context_messages": 0}
         with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Interesting"}}]}) as infer, \
              patch("headless_runtime.llama_response_text", return_value="Interesting"), \
              patch.object(runtime, "_model_id", return_value="localcast-model"):
-            runtime._generate_and_send_inner("Viewer", "I love reading books", settings, runtime.session_generation, send_to_chat=False)
-            first_prompt = infer.call_args.args[2][0]["content"]
-            runtime._generate_and_send_inner("Viewer", "I found another book", settings, runtime.session_generation, send_to_chat=False)
-            second_prompt = infer.call_args.args[2][0]["content"]
-            runtime._generate_and_send_inner("Viewer", "Good evening", settings, runtime.session_generation, send_to_chat=False)
-            third_prompt = infer.call_args.args[2][0]["content"]
-        self.assertIn("early fascination with absorbing information", first_prompt)
-        self.assertNotIn("early fascination with absorbing information", second_prompt)
-        self.assertNotIn("fictional film memory", third_prompt)
+            for message in ("I love reading books", "I found another book", "Good evening"):
+                runtime._generate_and_send_inner(
+                    "Viewer", message, settings, runtime.session_generation, send_to_chat=False
+                )
+                prompt = infer.call_args.args[2][0]["content"]
+                self.assertNotIn("fictional film memory", prompt)
+                self.assertNotIn("early fascination with absorbing information", prompt)
 
     def test_runtime_injects_persistent_curiosity_card_only_when_relevant(self):
         runtime = self.make_runtime()
