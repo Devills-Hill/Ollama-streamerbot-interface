@@ -1822,8 +1822,8 @@ $("viewer-save").onclick=async()=>{
   const savedRecord=result.viewers[id];
   const canonicalSnapshot=viewerRecordEditorSnapshot(id,savedRecord);
   savedViewerRecords[id]=savedRecord;
-  savedViewerEditorState=canonicalSnapshot;
   const newerEdits=currentViewerEditorState()!==submittedState;
+  savedViewerEditorState=newerEdits?canonicalSnapshot:submittedState;
   announceStatus("viewer-editor-status",newerEdits
    ?"Saved the submitted notes for Twitch user "+id+". Newer editor changes were preserved and remain unsaved."
    :"Saved owner notes for Twitch user "+id+".");
