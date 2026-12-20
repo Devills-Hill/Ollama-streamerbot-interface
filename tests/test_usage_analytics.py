@@ -122,11 +122,11 @@ class UsageAnalyticsTests(unittest.TestCase):
     def test_resource_sampler_rejects_malformed_cgroup_counters(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            malformed_limits = (" 8192", "8192 ", "+8192", "8192\\n\\n", "9" * 21, "18446744073709551616")
+            malformed_limits = (" 8192", "8192 ", "+8192", "8192\n\n", "9" * 21, "18446744073709551616")
             for malformed in malformed_limits:
                 with self.subTest(limit=repr(malformed)):
                     def read_counter(path, encoding=None):
-                        return "4096\\n" if path.name == "memory.current" else malformed
+                        return "4096\n" if path.name == "memory.current" else malformed
                     with patch("pathlib.Path.read_text", side_effect=read_counter):
                         from usage_analytics import _resource_sample_changes
                         changes = _resource_sample_changes(root)
@@ -139,6 +139,17 @@ class UsageAnalyticsTests(unittest.TestCase):
                 changes = _resource_sample_changes(root)
             self.assertNotIn("container_memory_current_bytes_max", changes)
             self.assertNotIn("container_memory_percent_reports", changes)
+
+    def test_resource_sampler_accepts_single_kernel_trailing_newline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def read_counter(path, encoding=None):
+                return "4096\n" if path.name == "memory.current" else "8192\n"
+            with patch("pathlib.Path.read_text", side_effect=read_counter):
+                from usage_analytics import _resource_sample_changes
+                changes = _resource_sample_changes(root)
+            self.assertEqual(changes["container_memory_current_bytes_max"], 4096)
+            self.assertEqual(changes["container_memory_percent_reports"], 1)
 
     def test_resource_utilisation_is_unavailable_when_container_limit_is_not_exposed(self):
         with tempfile.TemporaryDirectory() as directory:
