@@ -56,7 +56,7 @@ if source.is_file():
         raise SystemExit("Legacy settings file is unreadable or invalid JSON.")
 
 allowed = {
-    "bot_login", "stream_url", "stream_events_json", "send_platform",
+    "bot_login", "stream_url", "stream_events_json", "event_response_events_json", "send_platform",
     "personality_state", "personality_preset", "personality_intensity",
     "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm",
     "trait_friendliness", "trait_eccentricity", "response_length", "humour_level",
@@ -120,6 +120,20 @@ for key in ("deduplicate_events", "stream_memory_enabled", "viewer_memory_enable
 for key, limit in (("model", 200), ("custom_instructions", 4000)):
     if key in settings and (not isinstance(settings[key], str) or len(settings[key]) > limit):
         settings.pop(key, None)
+response_events = settings.get("event_response_events_json")
+if response_events is not None:
+    try:
+        parsed_response_events = json.loads(response_events) if isinstance(response_events, str) and len(response_events) <= 4000 else None
+        if (not isinstance(parsed_response_events, dict) or len(parsed_response_events) > 64
+                or any(not isinstance(source, str) or not source or len(source) > 64
+                       or not isinstance(events, list) or len(events) > 256
+                       or any(not isinstance(event, str) or not event or len(event) > 128 for event in events)
+                       or len(set(events)) != len(events)
+                       for source, events in parsed_response_events.items())):
+            raise ValueError()
+        settings["event_response_events_json"] = json.dumps(parsed_response_events, ensure_ascii=False, separators=(",", ":"))
+    except (ValueError, TypeError):
+        settings.pop("event_response_events_json", None)
 subscriptions = settings.get("stream_events_json")
 try:
     parsed_subscriptions = json.loads(subscriptions) if isinstance(subscriptions, str) else None
