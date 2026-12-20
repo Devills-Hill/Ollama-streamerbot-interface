@@ -1705,3 +1705,6 @@ The automated suite is complete only when every application subsystem has a docu
 
 
 > December 20, 2026 follow-up to the next uploaded failure report: the suite collected 645 tests and reported 43 failures plus 29 errors (72 diagnostics). The report exposed two malformed continuation lines in `tests/test_headless_runtime.py` from the recent model-ID mock changes; both are corrected to single Python line-continuation backslashes. Remaining diagnostic clusters are legacy tests importing removed `streamerbot_ai.Chatbot`, llama evaluation tests patching the retired module, seven cgroup usage-analytics cases, broad dashboard UI contract drift, webapp/API contract and fixture failures, and one prompt-lab concurrency assertion. The report did not include a tested commit/worktree summary, so its baseline cannot be tied conclusively to a specific commit. Fix committed; no test execution performed here. No GitHub Actions used.
+
+
+> December 20, 2026 housekeeping: removed the latest uploaded `test-results/failures.txt` report at the operator's request. The tracked `test-results/` placeholder remains available for the next report. No runtime code or tests changed; no GitHub Actions used.
