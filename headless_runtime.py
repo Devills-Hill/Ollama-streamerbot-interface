@@ -1223,6 +1223,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "current permissions or stream-state gate no longer allows it."
                             )
                             return
+                        # The worker may have waited behind another inference.
+                        # Apply any cooldown edit made during that wait before
+                        # spending model time; delivery rechecks it again later.
+                        current_cooldown = event_reaction_cooldown_seconds(
+                            current_settings, source, event_type
+                        )
+                        last_reaction = self.event_reaction_last_by_key.get(event_key, 0.0)
+                        elapsed = time.monotonic() - last_reaction if last_reaction else current_cooldown
+                        if current_cooldown > 0 and last_reaction and elapsed < current_cooldown:
+                            remaining = max(1, int(current_cooldown - elapsed))
+                            self._log(
+                                f"Event reaction skipped before inference for {source}.{event_type}: "
+                                f"current event cooldown has {remaining}s remaining."
+                            )
+                            return
                         self._generation_active = True
                     try:
                         answer = self._generate_event_reaction(
