@@ -203,7 +203,7 @@ def application_data_snapshot_lock():
 
 def run_scheduled_backup_if_due(data_dir: Path, *, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
-    if now.tzinfo is None:
+    if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("Scheduler time must be timezone-aware.")
     # Use the same lock order as restore: application stores first, scheduler
     # metadata last. This avoids mixed snapshots and lock-order deadlocks.
