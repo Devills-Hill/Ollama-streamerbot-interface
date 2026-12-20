@@ -331,6 +331,8 @@ class WebSettingsTests(unittest.TestCase):
         lifecycle_lock = restore.index("with RUNTIME_LOCK:")
         settings_lock = restore.index("with (SETTINGS_LOCK")
         restore_call = restore.index("restore_backup(DATA_DIR, payload[\"filename\"])")
+        self.assertIn("Stop the companion runtime before restoring application data.", restore)
+        self.assertNotIn("Stop the the companion runtime", restore)
         self.assertLess(lifecycle_lock, settings_lock)
         self.assertLess(settings_lock, restore_call)
         for lock in (
