@@ -118,7 +118,7 @@ function renderSubscriptions(){
   if(!await window.LocalCastUI.confirmAction("This will "+(enabled?"enable listening for ":"stop listening for ")+changes.length+" event(s) from "+source+". Existing React choices and reaction guidance will not be changed. Continue?"))return;
   if(request!==bulkSubscriptionRequest||snapshot.some(function(item){return !item.input.isConnected||item.input.checked!==item.checked})){announceStatusNode(status,"The event list changed while confirmation was open. No bulk subscription changes were applied; review the current selections and try again.");return}
   changes.forEach(function(input){input.checked=enabled;input.dispatchEvent(new Event("change",{bubbles:true}))});
-  announceStatusNode(status,(enabled?"Enabled listening for ":"Stopped listening for ")+changes.length+" event(s) from "+source+". React preferences were left unchanged.");applyFilters();
+  announceStatusNode(status,"Updated the unsaved listening selections for "+changes.length+" event(s) from "+source+". Save event settings to persist them; subscription changes take effect after the Streamer.bot runtime reconnects. React preferences were left unchanged.");applyFilters();
  };
  let total=0;
  categories.forEach(function(entry){
