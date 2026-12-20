@@ -1136,7 +1136,8 @@ function validateSettingsApplyAcknowledgement(result,expectedModes){
  if(!applyInfo||typeof applyInfo!=="object"||Array.isArray(applyInfo)||JSON.stringify(Object.keys(applyInfo).sort())!==JSON.stringify(keys))return false;
  const descriptions={
   runtime_restart:"Reconnect/restart the chatbot runtime to apply the bot identity, WebSocket URL or subscription changes.",
-  next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed."
+  next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
+  next_proactive_check:"Takes effect on the next proactive-message eligibility check."
  };
  if(!keys.every(key=>{const entry=applyInfo[key];return !!entry&&typeof entry==="object"&&!Array.isArray(entry)&&Object.keys(entry).sort().join(",")==="description,mode"&&entry.mode===expectedModes[key]&&entry.description===descriptions[entry.mode]}))return false;
  const restartKeys=keys.filter(key=>expectedModes[key]==="runtime_restart").sort();
@@ -2152,7 +2153,7 @@ $("save-stream-behaviour").onclick=async()=>{
   const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[],expected_values:savedStreamBehaviourExpectedValues})});
   saveRequestSubmitted=true;
   const result=await saveRequest;
-  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(snapshot).sort()))throw new Error("The server did not confirm the exact stream safeguard and proactive settings submitted.");
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(snapshot).sort())||!validateSettingsApplyAcknowledgement(result,{deduplicate_events:"next_event",event_dedup_window_seconds:"next_event",stream_memory_max_topics:"next_event",proactive_quiet_period_seconds:"next_proactive_check",proactive_cooldown_seconds:"next_proactive_check",proactive_max_per_hour:"next_proactive_check"}))throw new Error("The server did not confirm the exact stream safeguard and proactive settings, including their apply metadata.");
   const previousSnapshot=JSON.parse(savedStreamBehaviourSettings);
   const changedBehaviourKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
   const applyNotes=[];
