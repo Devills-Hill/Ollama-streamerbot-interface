@@ -167,7 +167,6 @@ fi
 
 # Split the full failures report into ordered, copy/paste-sized text files.
 # The 8,000-character ceiling includes each part's header.
-FAILURE_PART_COUNT=0
 FAILURE_INDEX="$REPORT_DIR/failure-parts-index.txt"
 "$PYTHON" - "$FAILURES" "$REPORT_DIR" "$FAILURE_INDEX" <<'PY'
 import pathlib
@@ -235,9 +234,7 @@ with index_path.open("w", encoding="utf-8") as index:
         index.write("Paste each part into ChatGPT in numeric order. Do not skip parts.\n\n")
         for name, size in entries:
             index.write(f"{name} — {size} characters\n")
-print(total)
 PY
-FAILURE_PART_COUNT=$?
 
 if [[ "$SHELL_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 ]]; then
   RESULT="PASS"
