@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Made inference Compose override publication atomic and durable: write to a same-directory temporary file, fsync contents, set mode 0600, atomically replace the active override, fsync the directory, and clean up leftovers. This prevents interrupted or disk-full writes from truncating the last usable configuration. Added static regression coverage. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
+## December 20, 2026
 - Hardened backup archive inspection against a FIFO replacement race: archive descriptors now open nonblocking and close-on-exec, and pinned backup-root descriptors are close-on-exec. Added regression coverage for FIFO rejection and open flags. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 ## December 20, 2026
