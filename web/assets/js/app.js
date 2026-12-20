@@ -3582,7 +3582,8 @@ $("character-profile-save").onclick=async()=>{
    try{
     const libraryUpdateRequest=api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selectedCharacterId,profile,expected_updated_at:expectedCharacterRevision})});
     libraryUpdateSubmitted=true;
-    await libraryUpdateRequest;
+    const libraryResult=await libraryUpdateRequest;
+    validateCharacterLibraryMutationAcknowledgement(libraryResult,selectedCharacterId,profile);
     const refreshed=await refreshNamedCharacters(selectedCharacterId);
     if(!refreshed){announceStatus("character-profile-status","Active character profile was saved, but saved library entry "+selectedCharacterId+" could not be refreshed. Inspect the library before retrying its update.");return}
    }catch(error){
