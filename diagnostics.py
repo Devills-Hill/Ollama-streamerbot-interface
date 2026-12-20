@@ -106,8 +106,16 @@ def _safe_inference_summary(value: Any) -> dict | None:
 def _resource_snapshot(data_dir: Path, model_dir: Path) -> dict:
     resources: dict[str, Any] = {}
     try:
-        resources["load_average_1m"] = round(os.getloadavg()[0], 2)
-    except (AttributeError, OSError):
+        load_average = os.getloadavg()[0]
+        resources["load_average_1m"] = (
+            round(load_average, 2)
+            if isinstance(load_average, (int, float))
+            and not isinstance(load_average, bool)
+            and math.isfinite(load_average)
+            and load_average >= 0
+            else None
+        )
+    except (AttributeError, OSError, TypeError, ValueError, OverflowError):
         resources["load_average_1m"] = None
     try:
         usage = shutil.disk_usage(data_dir)
