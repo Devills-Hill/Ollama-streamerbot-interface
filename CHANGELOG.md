@@ -1,4 +1,7 @@
 ## 2026-12-20
+- Audited Emergency Stop end-to-end across dashboard state loading, confirmation, compare-and-set mutation and backend outbound-effect serialization. Confirmed unknown-state lockout, exact typed confirmation, stale-dashboard conflict handling, uncertain-outcome read-back, persisted state and runtime shutdown on activation. No source defect found; functional and accessibility acceptance remains deferred.
+
+## 2026-12-20
 - Audited the Central permissions editor and its backend read/save contract. Confirmed six-switch optimistic concurrency, complete boolean validation, save/refresh mutual exclusion, draft-preserving conflict and uncertain-outcome read-back, and deliberate separation of editable master permissions from the broader read-only permissions summary. No source defect found; functional and accessibility acceptance remains deferred.
 
 - Tightened incoming-raid guidance to require a complete normalized `raid` token, avoiding incidental substring matches while retaining CamelCase names such as `IncomingRaid`; advanced the dashboard asset cache version. Functional catalog acceptance remains deferred.
