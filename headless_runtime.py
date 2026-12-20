@@ -2236,6 +2236,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with OUTBOUND_EFFECT_LOCK:
                 current_settings = self.settings_provider()
                 if current_settings.get("offline_mode") is True:
+                    with self._lock:
+                        session_current = (
+                            generation == self.session_generation and self.connected.is_set()
+                        )
+                    if not session_current:
+                        self._record_usage(record_suppressed_output, len(chunks))
+                        self._log("Offline test reply discarded because the stream session changed during inference.")
+                        return ""
                     for chunk in chunks:
                         self._record_offline_output("chat reply", chunk)
                     offline_mode = True
@@ -2248,6 +2256,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     with OUTBOUND_EFFECT_LOCK:
                         current_settings = self.settings_provider()
                         if current_settings.get("offline_mode") is True:
+                            with self._lock:
+                                session_current = (
+                                    generation == self.session_generation and self.connected.is_set()
+                                )
+                            if not session_current:
+                                self._record_usage(record_suppressed_output, len(chunks) - index)
+                                self._log("Remaining offline test reply discarded because the stream session changed during delivery.")
+                                return ""
                             for remaining in chunks[index:]:
                                 self._record_offline_output("chat reply", remaining)
                             offline_mode = True
