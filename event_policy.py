@@ -46,6 +46,10 @@ def increment_event_type_count(
         raise ValueError("Event type must be text.")
     source_text = (source if source else "unknown")[:256]
     event_text = (event_type or "")[:256]
+    # Treat escaped control notation as the control itself, not as a
+    # meaningful trailing letter after punctuation has been stripped.
+    source_text = re.sub(r"\\\\[nrt]", "", source_text)
+    event_text = re.sub(r"\\\\[nrt]", "", event_text)
     safe_source = re.sub(r"[^a-zA-Z0-9_-]", "", source_text)[:24].casefold()
     safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", event_text)[:48]
     if not safe_type:
