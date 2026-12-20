@@ -1193,7 +1193,7 @@ $("save-viewer-retention").onclick=async()=>{
   const request=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[],expected_values:{viewer_memory_retention_days:{is_set:savedViewerRetentionIsSet,value:savedViewerRetentionIsSet?savedViewerRetention:null}}})});
   requestSubmitted=true;
   const result=await request;
-  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["viewer_memory_retention_days"]))throw new Error("The server did not confirm that only the submitted viewer-retention setting was saved.");
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["viewer_memory_retention_days"])||!validateSingleSettingApplyAcknowledgement(result,"viewer_memory_retention_days","next_memory_operation","Takes effect on the next memory read, write or retention operation."))throw new Error("The server did not confirm that only the submitted viewer-retention setting was saved, including its exact apply metadata.");
   savedViewerRetention=submitted;savedViewerRetentionIsSet=true;
   $("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention policy saved.":"Submitted policy saved; newer edits remain unsaved.";
  }catch(error){
