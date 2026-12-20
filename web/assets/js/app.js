@@ -4107,7 +4107,7 @@ $("profile-duplicate").onclick=async()=>{
  announceStatus("profiles-status","Profile duplicated. The duplicate is saved but not applied.");
 };
 function validateProfileApplySummary(summary){
- const stringList=value=>Array.isArray(value)&&value.every(item=>typeof item==="string"&&item.length>0)&&new Set(value).size===value.length;
+ const stringList=value=>Array.isArray(value)&&value.every(item=>typeof item==="string"&&item.length>0&&item.trim()===item)&&new Set(value).size===value.length;
  if(!summary||typeof summary!=="object"||Array.isArray(summary)
   ||!stringList(summary.changed_keys)||!stringList(summary.hardware_changed_keys)
   ||!stringList(summary.restart_required_keys)
