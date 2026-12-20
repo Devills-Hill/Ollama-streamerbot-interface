@@ -2158,9 +2158,10 @@ $("save").onclick=async()=>{
     }
     savedPersonalityEditor=canonical;
     const matches=Object.entries(payload).every(([key,value])=>settings[key]===value);
+    const newerEdits=JSON.stringify(readPersonalityEditor())!==JSON.stringify(snapshot);
     personalitySaveError=error.status===409
      ?"Personality or response settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your editor draft was preserved. Review before retrying."
-     :matches?"Save response was uncertain, but canonical read-back confirms the submitted personality and response settings are saved."
+     :matches?"Save response was uncertain, but canonical read-back confirms the submitted personality and response settings are saved."+(newerEdits?" Newer edits made while the save was in progress remain unsaved; review the editor before saving again.":"")
      :"Save response was uncertain. Canonical read-back found different saved settings; your editor draft was preserved. Review before retrying.";
    }catch(readError){
     savedPersonalityEditor=null;
