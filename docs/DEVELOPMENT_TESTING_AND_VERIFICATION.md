@@ -181,26 +181,26 @@ Use the deployment procedure in section 5. Do not use GitHub Actions.
 
 ## 3. Automated tests and static checks
 
-Run tests on a developer checkout with the project's Python dependencies installed. Use a virtual environment where practical. The repository's tests use Python's standard `unittest` discovery.
+Run tests with Python 3.12, matching the backend Docker image. The suite uses standard-library `unittest` discovery, and a small number of tests also import `pytest` helpers. Install the dedicated development requirements so both runtime imports (including `websocket-client`) and test-only imports are present.
 
 ### 3.1 Prepare the Python environment
 
 ```bash
-python3 --version
-python3 -m venv .venv
+python3.12 --version
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
-If a test reports a missing optional dependency, inspect the import and project packaging before installing random packages. Do not change production dependencies just to make a local test command work without understanding why.
+Use `requirements.txt` for production/runtime dependencies only; keep test tooling in `requirements-dev.txt`. Do not add test-only packages to the production Docker image. If the host only provides a different Python minor version, use a Python 3.12 environment rather than treating version-specific failures as application regressions.
 
 ### 3.2 Run a focused test
 
 Use the test file related to the changed component. Examples:
 
 ```bash
-python -m unittest discover -s tests -p 'test_viewer_memory.py' -v
+python -m unittest discover -s tests -p 'test_viewer_conversation_memory.py' -v
 python -m unittest discover -s tests -p 'test_webapp.py' -v
 python -m unittest discover -s tests -p 'test_headless_runtime.py' -v
 python -m unittest discover -s tests -p 'test_character_continuity.py' -v
