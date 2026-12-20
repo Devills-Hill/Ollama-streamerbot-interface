@@ -2,6 +2,29 @@
 let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let configurationOverviewRefreshRequest=0;let configurationOverviewRefreshInFlight=false;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let gpuTelemetryRefreshInFlight=false;let dashboardRefreshInFlight=false;let lastCapabilityStatus="";
 const $=id=>document.getElementById(id);
 const CONFIGURATION_MODE_KEY="localcast-config-mode";
+let configurationModeObserver=null;
+function syncConfigurationModeControls(root=document){
+ const advanced=document.documentElement.dataset.configurationMode==="advanced";
+ if(root?.nodeType===1&&root.matches?.('[data-config-advanced="true"]'))root.hidden=!advanced;
+ root?.querySelectorAll?.('[data-config-advanced="true"]').forEach(node=>{node.hidden=!advanced});
+}
+function observeConfigurationModeControls(){
+ if(configurationModeObserver||!document.documentElement)return;
+ configurationModeObserver=new MutationObserver(records=>{
+  for(const record of records){
+   if(record.type==="attributes"){
+    syncConfigurationModeControls(record.target);
+    continue;
+   }
+   for(const node of record.addedNodes){
+    if(node.nodeType===1||node.nodeType===11)syncConfigurationModeControls(node);
+   }
+  }
+ });
+ configurationModeObserver.observe(document.documentElement,{
+  childList:true,subtree:true,attributes:true,attributeFilter:["data-config-advanced"]
+ });
+}
 function currentWorkspacePanel(){
  const aliases={personality:"companion",memory:"companion",streamerbot:"stream"};
  const storedTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
@@ -49,10 +72,11 @@ function applyConfigurationMode(mode,{persist=true}={}){
  const basicButton=$("configuration-mode-basic"),advancedButton=$("configuration-mode-advanced");
  if(basicButton)basicButton.setAttribute("aria-pressed",String(!advanced));
  if(advancedButton)advancedButton.setAttribute("aria-pressed",String(advanced));
- document.querySelectorAll('[data-config-advanced="true"]').forEach(node=>{node.hidden=!advanced});
+ syncConfigurationModeControls();
  if(!advanced&&visibleActivePanel?.dataset.configAdvanced==="true")activateWorkspacePanel("system-configuration-overview");
 }
 function initialiseConfigurationMode(){
+ observeConfigurationModeControls();
  let mode="advanced";
  try{
   const savedMode=localStorage.getItem(CONFIGURATION_MODE_KEY);
