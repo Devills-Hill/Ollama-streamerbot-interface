@@ -301,8 +301,14 @@ def detect_hardware() -> dict:
                          "reason":"CPU-only is the safe default until an operator explicitly selects one or more host GPUs."}}
 
 
-def recommend_for_selected_model(hardware: dict, model: dict) -> dict:
+def recommend_for_selected_model(
+    hardware: dict, model: dict, selected_gpu_uuids: list[str] | None = None
+) -> dict:
     """Return a conservative, explainable recommendation for one inspected GGUF.
+
+    When assignments are supplied, estimate against only those GPUs. Multiple
+    selected devices contribute their individual post-reserve VRAM budgets.
+    """
 
     Layer offload is an estimate based on GGUF file size and a reserved VRAM
     budget; it is not a guarantee of successful loading.
@@ -320,22 +326,29 @@ def recommend_for_selected_model(hardware: dict, model: dict) -> dict:
     gpu = hardware.get("gpu", {}) if isinstance(hardware, dict) else {}
     file_size = model.get("size_bytes")
     block_count = model.get("block_count")
-    vram_mb = gpu.get("memory_mb") if isinstance(gpu, dict) else None
+    selected_ids = selected_gpu_uuids if isinstance(selected_gpu_uuids, list) else None
+    if selected_ids is None:
+        selected_devices = [gpu] if isinstance(gpu, dict) and gpu.get("available") is True else []
+    else:
+        selected_set = set(selected_ids)
+        selected_devices = [item for item in hardware.get("gpus", []) if item.get("uuid") in selected_set]
+    selected_vram = [item.get("memory_mb") for item in selected_devices]
+    has_vram_inventory = bool(selected_devices) and all(isinstance(value, int) and not isinstance(value, bool) and value > 0 for value in selected_vram)
     if (
-        gpu.get("available") is True
-        and isinstance(vram_mb, int) and vram_mb > 0
+        has_vram_inventory
+        and isinstance(file_size, int) and file_size > 0
         and isinstance(file_size, int) and file_size > 0
         and isinstance(block_count, int) and block_count > 0
     ):
-        reserved_mb = max(1536, int(vram_mb * 0.20))
-        weight_budget_mb = max(0, vram_mb - reserved_mb)
+        reserved_mb = sum(max(1536, int(value * 0.20)) for value in selected_vram)
+        weight_budget_mb = sum(max(0, value - max(1536, int(value * 0.20))) for value in selected_vram)
         estimated_layers = int(block_count * weight_budget_mb / (file_size / (1024 * 1024)))
         recommendations["gpu_layers"] = min(99, block_count, max(0, estimated_layers))
         recommendations["backend_mode"] = "cuda" if recommendations["gpu_layers"] > 0 else "auto"
         fit_reason = (
             f"Selected GGUF: {model.get('name', model.get('filename', 'model'))}; "
             f"estimated GPU offload {recommendations['gpu_layers']}/{block_count} layers "
-            f"with {reserved_mb} MiB VRAM reserved. This is an estimate; first-load validation is still required."
+            f"across {len(selected_devices)} selected GPU(s), with {reserved_mb} MiB reserved in total. This is an estimate; first-load validation is still required."
         )
     else:
         recommendations["gpu_layers"] = 0
