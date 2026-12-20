@@ -1542,8 +1542,11 @@ async function refreshViewers({discard=false,preserveDraft=false,afterDelete=fal
 }
 
 let viewerDigestLoadRequest=0;
+let viewerDigestRefreshInFlight=false;
 async function refreshViewerDigests({afterMutation=false}={}){
+ if(viewerDigestRefreshInFlight){announceStatus("digest-status","The viewer-digest list is already refreshing. Wait for it to finish before requesting another refresh.");return false}
  if(viewerDigestMutationInFlight&&!afterMutation){announceStatus("digest-status","A viewer-digest change is being saved; refresh will be available when it finishes.");return false}
+ viewerDigestRefreshInFlight=true;
  const requestId=++viewerDigestLoadRequest;
  const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount),openViewers=new Set(Array.from(root.querySelectorAll("details[data-viewer-id][open]"),item=>item.dataset.viewerId));root.setAttribute("aria-busy","true");announceStatus("digest-status","Loading…");
  try{
@@ -1566,7 +1569,7 @@ async function refreshViewerDigests({afterMutation=false}={}){
   });
   root.replaceChildren(fragment);
   announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).");return true;
- }catch(e){if(requestId===viewerDigestLoadRequest)announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""));return false}finally{if(requestId===viewerDigestLoadRequest)root.setAttribute("aria-busy","false")}
+ }catch(e){if(requestId===viewerDigestLoadRequest)announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""));return false}finally{viewerDigestRefreshInFlight=false;root.setAttribute("aria-busy","false")}
 }
 let viewerDigestMutationInFlight=false;
 async function updateDigestItem(userId,index,action,content,expectedItem){
