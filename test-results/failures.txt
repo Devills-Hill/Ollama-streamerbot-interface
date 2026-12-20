@@ -1,7 +1,0 @@
-Historical failure report triaged on December 20, 2026.
-
-The 53 diagnostic sections below were generated before the corresponding test-harness and API/UI contract corrections were committed. Each reported case was matched against the current source and regression tests; stale entries for corrected mocks, request baselines, transaction-lock ownership, event-stream framing, event-worker synchronization, dashboard module ownership, navigation, accessibility and current UI contracts have been removed.
-
-This file is not a fresh test result. Tests were not run during this triage, so removal means the historical diagnostic is addressed in the current source/test contract, not that a passing test run has been observed. Generate a new test report to establish the current failure set.
-
-No current failures are confirmed by this historical snapshot.
