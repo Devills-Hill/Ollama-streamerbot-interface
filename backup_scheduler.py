@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import re
+import stat
 import tempfile
 import threading
 from contextlib import contextmanager
@@ -77,7 +78,7 @@ def _write(path: Path, schedule: dict) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump({"schema_version": _SCHEMA_VERSION, **schedule}, handle, indent=2, sort_keys=True)
-            handle.write("\\n")
+            handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
             # Set permissions on the already-open temporary file rather than
@@ -100,7 +101,7 @@ def _read_schedule(path: Path) -> dict:
     except OSError as error:
         raise ValueError("Backup schedule is unavailable or must not be a symbolic link.") from error
     try:
-        if not __import__("stat").S_ISREG(os.fstat(descriptor).st_mode):
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise ValueError("Backup schedule must be a regular file.")
         with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
             descriptor = -1
