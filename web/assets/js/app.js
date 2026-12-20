@@ -24,7 +24,7 @@ function applyConfigurationMode(mode,{persist=true}={}){
   const hasAdvancedControls=hidesEntireWorkspace||Boolean(advancedOnlyDrafts[activePanel.id]);
   const inProgress=hasAdvancedControls&&pending.some(item=>item.startsWith("An editor save, refresh, preview, import or system operation"));
   if(inProgress){window.alert("Wait for the current save, refresh, preview, import or system operation in this Advanced workspace to finish before switching to Basic mode.");return false}
-  const signature=activePanel.id+":"+relevantDrafts.join("|");
+  const signature=relevantDrafts.join("|");
   if(relevantDrafts.length&&signature!==acknowledgedNavigationDraftSignature){
    const scope=hidesEntireWorkspace?"hide this Advanced workspace":"hide Advanced-only controls in this workspace";
    if(!window.confirm("You have unsaved changes in: "+relevantDrafts.join(", ")+". Switching to Basic mode will "+scope+"; drafts remain in memory but will not be saved. Continue?"))return false;
