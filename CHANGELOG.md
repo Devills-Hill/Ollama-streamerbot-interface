@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Protected Prompt Laboratory saved-draft inventory refresh from overlapping refreshes and concurrent draft mutations. The refresh is skipped while the shared mutation lock is active and its single-flight guard is always released in `finally`. Advanced app.js cache key to `20261220-181`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Added single-flight protection to Advanced Settings inventory refresh. Concurrent programmatic calls are skipped while the canonical settings/compatibility read is active; the guard is released in `finally`. Existing draft-snapshot and response-validation protections remain intact. Advanced app.js cache key to `20261220-180`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
