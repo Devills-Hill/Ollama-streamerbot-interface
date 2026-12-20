@@ -69,6 +69,38 @@ class BackupManagerTests(unittest.TestCase):
             self.assertTrue(observed["flags"] & getattr(os, "O_NONBLOCK", 0))
             self.assertTrue(observed["flags"] & getattr(os, "O_NOFOLLOW", 0))
 
+    def test_inspect_archive_open_is_nonblocking_and_close_on_exec(self):
+        import backup_manager
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "archive.tar.gz"
+            path.write_bytes(b"placeholder")
+            real_open = os.open
+            observed = {}
+
+            def checked_open(target, flags, *args, **kwargs):
+                if Path(target) == path:
+                    observed["flags"] = flags
+                return real_open(target, flags, *args, **kwargs)
+
+            with patch.object(backup_manager.os, "open", side_effect=checked_open):
+                with self.assertRaises(ValueError):
+                    backup_manager._inspect_archive_file(path)
+
+            self.assertTrue(observed["flags"] & getattr(os, "O_NONBLOCK", 0))
+            self.assertTrue(observed["flags"] & getattr(os, "O_CLOEXEC", 0))
+
+    def test_inspect_archive_rejects_fifo_without_blocking(self):
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("FIFOs are unavailable on this platform.")
+        import backup_manager
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "archive.tar.gz"
+            os.mkfifo(path)
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                backup_manager._inspect_archive_file(path)
+
+
     def test_inventory_lists_only_valid_archives(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
