@@ -50,6 +50,18 @@ class SetupWizardTests(unittest.TestCase):
             self.assertEqual(character["state"], "attention")
             self.assertFalse(overview["required_ready"])
 
+    def test_character_readiness_rejects_unsupported_personality_preset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            overview = build_setup_overview(
+                Path(directory),
+                {"bot_login": "localcastbot", "personality_preset": "Unrecognised preset"},
+                {"connected": True}, {"connected": True},
+                {"connected": True}, {"status": "ready", "capabilities": {}},
+            )
+            character = next(item for item in overview["steps"] if item["id"] == "character")
+            self.assertEqual(character["state"], "attention")
+            self.assertFalse(overview["required_ready"])
+
     def test_setup_overview_includes_safe_offline_event_preview(self):
         with tempfile.TemporaryDirectory() as directory:
             overview = build_setup_overview(
