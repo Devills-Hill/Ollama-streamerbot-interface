@@ -1882,11 +1882,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         viewer_id: str | None = None,
     ) -> None:
         with self._inference_lock:
+            # A queued reply may wait behind another inference after its event
+            # was accepted. Settings classified as next_inference must therefore
+            # be refreshed here, not inherited from the earlier queue snapshot.
+            current_settings = self.settings_provider()
             with self._lock:
                 self._generation_active = True
                 self._current_viewer = str(display)[:40]
             try:
-                self._generate_and_send_inner(display, viewer_text, settings, generation, viewer_id)
+                self._generate_and_send_inner(display, viewer_text, current_settings, generation, viewer_id)
             finally:
                 with self._lock:
                     self._generation_active = False
