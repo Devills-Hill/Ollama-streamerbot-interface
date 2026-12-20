@@ -193,7 +193,7 @@ The sidebar uses six goal-oriented workspaces: Dashboard, Companion, Stream, Mod
 
 ## Settings search metadata
 
-Global settings search indexes each control's visible label, technical key/ID, current value, associated `aria-describedby` / `aria-description` text, and optional `data-description`, `data-help`, and `data-search-terms` metadata. Use the latter attributes to add plain-language synonyms and concise help terms without creating another settings editor. Search results identify the owning workspace and destination panel. Hidden workspaces/controls and controls inside disabled fieldsets are excluded. This describes the search engine's supported inputs; per-control metadata coverage is still being populated.
+Global settings search indexes each control's visible label, technical key/ID, associated `aria-describedby` / `aria-description` text, and optional `data-description`, `data-help`, and `data-search-terms` metadata. It also searches static explanatory text in workspace panels. It never reads live input values, including populated credentials, tokens, private URLs or other operator-entered configuration. Use the metadata attributes to add plain-language synonyms and concise help terms without creating another settings editor. Search results identify the owning workspace and destination panel. Inactive workspace panels remain searchable, while controls hidden within a panel and controls inside disabled fieldsets are excluded. This describes the search engine's supported inputs; per-control metadata coverage is still being populated.
 
 ## Response sampling recommended starting point
 
