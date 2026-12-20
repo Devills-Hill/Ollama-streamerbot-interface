@@ -25,7 +25,8 @@ window.LocalCastDashboardLive = (() => {
    (gpu.name===undefined||gpu.name===null||typeof gpu.name==="string")&&
    (gpu.telemetry_status===undefined||["live","stale","unavailable","missing"].includes(gpu.telemetry_status));
   const capturedAt=telemetry&&telemetry.captured_at;
-  const validCaptureTimestamp=typeof capturedAt==="string"&&/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(capturedAt);\n  const parsedSampleTime=validCaptureTimestamp?Date.parse(capturedAt):NaN;
+  const validCaptureTimestamp=typeof capturedAt==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(capturedAt);
+  const parsedSampleTime=validCaptureTimestamp?Date.parse(capturedAt):NaN;
   if(!telemetry||typeof telemetry!=="object"||Array.isArray(telemetry)||!Array.isArray(telemetry.gpus)||
     !validSystem||!telemetry.gpus.every(validGpu)||new Set(telemetry.gpus.map(gpu=>gpu.uuid)).size!==telemetry.gpus.length||
     (telemetry.status!==undefined&&!["live","stale","unavailable","warming_up"].includes(telemetry.status))||
