@@ -1,3 +1,4 @@
+- Pinned saved-profile activation to one application-data directory descriptor for both profile validation and last-applied marker publication, preventing cross-generation pathname substitution. Static source review only.
 - Corrected the UTC offset escape in the saved-profile inventory timestamp regex so `+00:00` timestamps are accepted alongside `Z`. Static source review only.
 - Corrected the saved-profile inventory UTC timestamp regex escape sequences so valid timestamps match the intended ISO format. Static source review only.
 - Hardened saved-profile inventory response validation: require unique generated IDs, valid names and UTC timestamps, nonnegative safe-integer inventory counts, and consistent last-applied compatibility flags. Cache key `20261220-239`; static source review only.
