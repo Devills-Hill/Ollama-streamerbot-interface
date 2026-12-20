@@ -4,6 +4,9 @@ import time
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+import viewer_conversation_memory
 
 from viewer_conversation_memory import (
     append_viewer_message,
@@ -227,6 +230,32 @@ class ViewerConversationMemoryTests(unittest.TestCase):
             "items": [{"role": "user", "display": "Viewer", "content": "digest survives", "timestamp": "invalid"}],
         }), encoding="utf-8")
         self.assertIn("digest survives", format_viewer_conversation_context(self.directory, "12345"))
+
+    def test_history_and_summary_open_nonblocking_and_revalidate_file_type(self):
+        for filename, reader in (
+            ("12345.json", lambda path: viewer_conversation_memory._read(path)),
+            ("12345.summary.json", lambda path: viewer_conversation_memory._read_summary(path, "12345")),
+        ):
+            with self.subTest(filename=filename):
+                target = self.directory / filename
+                target.write_text("{}")
+                real_open = os.open
+                replaced = False
+
+                def replace_with_fifo(path, flags, *args, **kwargs):
+                    nonlocal replaced
+                    if Path(path) == target and not replaced:
+                        replaced = True
+                        self.assertTrue(flags & getattr(os, "O_NONBLOCK", 0))
+                        self.assertTrue(flags & getattr(os, "O_NOFOLLOW", 0))
+                        target.unlink()
+                        os.mkfifo(target)
+                    return real_open(path, flags, *args, **kwargs)
+
+                with patch.object(viewer_conversation_memory.os, "open", side_effect=replace_with_fifo):
+                    with self.assertRaisesRegex(ValueError, "regular"):
+                        reader(target)
+                target.unlink()
 
     def test_rejects_non_numeric_identity(self):
         with self.assertRaises(ValueError):
