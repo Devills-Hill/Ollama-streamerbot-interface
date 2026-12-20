@@ -1160,6 +1160,8 @@ Done when every workspace follows the same documented hierarchy, controls are un
 
 ### Work package F — responsive layout implementation
 
+| Shared confirmation dialogs | Responsive implementation — December 20, 2026 | Source audit found the shared native confirmation dialog constrained only by viewport width. Long confirmation copy could make the dialog exceed a short viewport, leaving its actions outside the visible area. Added a viewport-relative maximum height, vertical internal scrolling and scroll containment so the confirmation surface and its actions remain reachable on short screens. Device/browser acceptance remains deferred. |
+
 Scope: desktop, tablet and phone layout corrections across all workspaces.
 
 1. Create a workspace/component coverage matrix for navigation, forms, tables, charts, dialogs, search, cards, diagnostics, status banners and dynamically generated content.
