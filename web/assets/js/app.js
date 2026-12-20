@@ -1158,7 +1158,7 @@ $("save-character-guidance").onclick=async()=>{
   const request=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[],expected_values:{custom_instructions:{is_set:savedCharacterGuidanceIsSet,value:savedCharacterGuidanceIsSet?savedCharacterGuidance:null}}})});
   requestSubmitted=true;
   const result=await request;
-  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["custom_instructions"]))throw new Error("The server did not confirm that only the submitted character-guidance setting was saved.");
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["custom_instructions"])||!validateSingleSettingApplyAcknowledgement(result,"custom_instructions","next_inference","Takes effect on the next model inference request."))throw new Error("The server did not confirm that only the submitted character-guidance setting was saved, including its exact apply metadata.");
   savedCharacterGuidance=submitted;savedCharacterGuidanceIsSet=true;
   $("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance saved.":"Submitted guidance saved; newer edits remain unsaved.";
  }catch(error){
