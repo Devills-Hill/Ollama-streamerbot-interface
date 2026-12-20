@@ -2636,7 +2636,7 @@ class Handler(BaseHTTPRequestHandler):
                             return
                         characters = delete_named_character(DATA_DIR, payload["character_id"])
                         append_audit_event("character_deleted", {"character_id": payload["character_id"]})
-                        self.send_json(200, {"characters": characters}); return
+                        self.send_json(200, {"deleted_id": payload["character_id"], "characters": characters}); return
                     if action == "export" and set(payload) == {"action", "character_id"}:
                         document = export_named_character(DATA_DIR, payload["character_id"])
                         append_audit_event("character_exported", {"character_id": payload["character_id"]})
