@@ -235,6 +235,26 @@ def create_backup(data_dir: Path) -> dict:
         }
 
 
+
+def _inspect_archive_file(path: Path) -> tuple[dict, int]:
+    """Validate an archive and obtain its size from the same pinned file handle."""
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as error:
+        raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
+    try:
+        file_stat = os.fstat(descriptor)
+        if not stat.S_ISREG(file_stat.st_mode):
+            raise ValueError("Backup archive must be a regular file.")
+        with os.fdopen(descriptor, "rb") as source:
+            descriptor = -1
+            manifest = _validate_archive(source)
+            return manifest, os.fstat(source.fileno()).st_size
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
 def list_backups(data_dir: Path) -> list[dict]:
     backup_root = _backup_root(Path(data_dir))
     results = []
@@ -244,11 +264,11 @@ def list_backups(data_dir: Path) -> list[dict]:
             if path.is_symlink() or not path.is_file():
                 continue
             try:
-                manifest = _validate_archive(path)
+                manifest, size_bytes = _inspect_archive_file(path)
                 results.append({
                     "filename": path.name,
                     "created_at": manifest["created_at"],
-                    "size_bytes": path.stat().st_size,
+                    "size_bytes": size_bytes,
                     "file_count": len(manifest["files"]),
                     "scope": "application-data-only",
                     "includes_models": False,
@@ -270,8 +290,7 @@ def inspect_backup(data_dir: Path, filename: str) -> dict:
     with _BACKUP_LOCK:
         if path.is_symlink() or not path.is_file():
             raise FileNotFoundError("Backup does not exist.")
-        manifest = _validate_archive(path)
-        size_bytes = path.stat().st_size
+        manifest, size_bytes = _inspect_archive_file(path)
     return {
         "filename": filename,
         "created_at": manifest["created_at"],
