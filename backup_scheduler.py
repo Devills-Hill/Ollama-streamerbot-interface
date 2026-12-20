@@ -117,9 +117,6 @@ def _read_schedule(path: Path) -> dict:
 def read_backup_schedule(data_dir: Path) -> dict:
     path = _path(data_dir)
     return _read_schedule(path)
-    if not isinstance(stored, dict) or stored.get("schema_version") != _SCHEMA_VERSION:
-        raise ValueError("Backup schedule schema is invalid or unsupported.")
-    return _clean({key: stored.get(key) for key in _DEFAULTS})
 
 
 def save_backup_schedule(data_dir: Path, payload: object) -> dict:
