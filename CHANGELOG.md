@@ -2854,3 +2854,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Hardened host GPU telemetry ingestion against path substitution and unbounded input: open the telemetry file without following symlinks, validate the pinned descriptor is a regular file, use nonblocking open semantics and cap the read at 1 MiB before JSON parsing. Existing telemetry schema/freshness handling is preserved. Added the source audit and deferred acceptance criteria to the V1.2 canonical-editor/security ledger. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
+- Added a safe-fake successful connected event-reaction workflow regression. The production dispatcher now has source-level coverage for a permitted event reaching the real outbound delivery boundary, issuing the expected Streamer.bot `SendMessage` request, recording the successful reaction/cooldown and releasing its in-flight reservation. Repaired discovery of the contextual unknown-catalog-event guidance test by moving it inside the unittest class before `unittest.main()`. This does not constitute live provider acceptance. No tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
