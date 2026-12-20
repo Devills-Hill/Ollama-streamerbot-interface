@@ -14,6 +14,23 @@ class StreamerBotConnectionTests(unittest.TestCase):
             **kwargs,
         )
 
+    def test_inbound_packet_decoder_bounds_utf8_messages(self):
+        valid = '{"status":"ok"}'
+        self.assertEqual(StreamerBotConnection._decode_packet(valid), {"status": "ok"})
+        self.assertEqual(StreamerBotConnection._decode_packet(valid.encode("utf-8")), {"status": "ok"})
+        oversized = " " * (StreamerBotConnection.MAX_INBOUND_MESSAGE_BYTES + 1)
+        with self.assertRaisesRegex(ValueError, "1 MiB"):
+            StreamerBotConnection._decode_packet(oversized)
+        with self.assertRaisesRegex(ValueError, "1 MiB"):
+            StreamerBotConnection._decode_packet(oversized.encode("utf-8"))
+
+    def test_inbound_packet_decoder_rejects_invalid_utf8_and_nonstandard_numbers(self):
+        with self.assertRaises(UnicodeDecodeError):
+            StreamerBotConnection._decode_packet(b"\xff")
+        for raw in ('{"value":NaN}', '{"value":Infinity}', '{"value":-Infinity}'):
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "invalid JSON number"):
+                StreamerBotConnection._decode_packet(raw)
+
     def test_requires_websocket_url_and_valid_configuration(self):
         with self.assertRaises(ValueError):
             StreamerBotConnection("http://127.0.0.1:8080/", {})
