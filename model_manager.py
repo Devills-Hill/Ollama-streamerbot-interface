@@ -347,6 +347,29 @@ def _open_regular_file_readonly(path: Path):
             os.close(descriptor)
 
 
+def _open_regular_file_writable(path: Path, *, append: bool):
+    """Open/create a regular partial file without following links or blocking on special files."""
+    flags = (os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    if append:
+        flags |= os.O_APPEND
+    try:
+        descriptor = os.open(path, flags, 0o600)
+    except OSError as exc:
+        raise ValueError("Expected a writable regular, non-symlink partial file.") from exc
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Expected a writable regular, non-symlink partial file.")
+        if not append:
+            os.ftruncate(descriptor, 0)
+        handle = os.fdopen(descriptor, "ab" if append else "wb")
+        descriptor = -1
+        return handle
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
 def _sha256_file(path: Path) -> str:
     """Hash a potentially multi-gigabyte GGUF incrementally without loading it into RAM."""
     digest = hashlib.sha256()
@@ -547,7 +570,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
                 digest.update(chunk)
     try:
-        with partial.open("ab" if offset else "wb") as handle:
+        with _open_regular_file_writable(partial, append=bool(offset)) as handle:
             for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
                 if not chunk:
                     continue
