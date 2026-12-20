@@ -102,15 +102,18 @@ def _api_get(url: str, *, params=None, timeout=15):
 
 def _json_get(url: str, *, params=None, timeout=15):
     response = _api_get(url, params=params, timeout=timeout)
-    if 300 <= response.status_code < 400:
-        raise ValueError("Hugging Face API returned an unexpected redirect.")
-    if response.status_code == 404:
-        raise LookupError("Repository or model revision is unavailable (not found or access revoked).")
-    response.raise_for_status()
-    payload = response.json()
-    if not isinstance(payload, (dict, list)):
-        raise ValueError("Hugging Face returned invalid metadata.")
-    return payload
+    try:
+        if 300 <= response.status_code < 400:
+            raise ValueError("Hugging Face API returned an unexpected redirect.")
+        if response.status_code == 404:
+            raise LookupError("Repository or model revision is unavailable (not found or access revoked).")
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, (dict, list)):
+            raise ValueError("Hugging Face returned invalid metadata.")
+        return payload
+    finally:
+        response.close()
 
 
 def get_model_details(repo_id: str, timeout: float = 15, revision: str | None = None) -> dict:
