@@ -61,7 +61,10 @@ def _read(path: Path, retention_days: int) -> list[dict[str, Any]]:
     if retention_days and time.time() - meta.st_mtime >= retention_days * 86400:
         path.unlink()
         return []
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    except OSError as exc:
+        raise ValueError("Channel digest must be a regular, non-symlink file.") from exc
     with os.fdopen(fd, "rb") as stream:
         meta = os.fstat(stream.fileno())
         if not stat.S_ISREG(meta.st_mode) or meta.st_size > _MAX_FILE_BYTES:
