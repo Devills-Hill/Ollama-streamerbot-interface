@@ -736,6 +736,23 @@ class WebDownloadedModelSelectionTests(unittest.TestCase):
 
 
 class WebModelServiceFailureTests(unittest.TestCase):
+    def test_partial_download_listing_returns_disk_capacity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = self._server()
+            request = urllib.request.Request(
+                base + "/api/v1/models/partials",
+                headers={"Authorization": "Bearer " + webapp.TOKEN},
+            )
+            with patch.object(webapp, "MODEL_DIR", Path(directory)), \
+                 patch("webapp.list_stale_partial_downloads", return_value=[]) as listing:
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    payload = json.loads(response.read())
+            self.assertEqual(payload["partials"], [])
+            self.assertEqual(payload["retention_days"], 7)
+            self.assertGreater(payload["disk"]["total_bytes"], 0)
+            self.assertGreaterEqual(payload["disk"]["free_bytes"], 0)
+            listing.assert_called_once_with(Path(directory))
+
     def _server(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
         worker = threading.Thread(target=server.serve_forever, daemon=True)
