@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Fixed viewer-digest excerpt mutation submission tracking. Pin, edit and delete operations now mark the request submitted before awaiting acknowledgement and preserve that fact through catch handling, so malformed/lost acknowledgements trigger canonical digest refresh and an uncertainty warning instead of falsely claiming no request was sent. Existing stale-item conflict handling remains separate. Dashboard script cache key advanced to `20261220-166`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Improved Streamer.bot action execution outcome handling. The dashboard now records submission before awaiting acknowledgement and distinguishes a definite pre-submission failure from an uncertain submitted outcome. When acknowledgement is lost or invalid, operators are warned that the action may already have executed and to inspect Streamer.bot action history/state before retrying, reducing duplicate side-effect risk. Dashboard script cache key advanced to `20261220-165`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
