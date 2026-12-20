@@ -58,7 +58,7 @@ from character_profile import (build_character_guidance, delete_named_character,
 from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings, read_host_gpu_telemetry,
                                 recommend_for_selected_model, save_hardware_settings, validate_hardware_settings)
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_active_profile, create_profile, delete_profile, duplicate_profile,
-                             list_profiles, profile_apply_summary, read_profile,
+                             list_profiles, profile_apply_summary, read_profile, validate_profile_settings,
                              save_profile, set_active_profile)
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, list_stale_partial_downloads, normalize_hf_repo_reference, remove_downloaded_model, remove_stale_partial_download, search_gguf_models, inspect_gguf_file, validate_repo_path)
 from network_access import client_allowed, read_allowed_networks, save_allowed_networks
@@ -3190,7 +3190,7 @@ class Handler(BaseHTTPRequestHandler):
                         with SETTINGS_LOCK:
                             profile = read_profile(DATA_DIR, profile_id)
                             current = read_settings(strict=True)
-                            candidate = validate_settings(profile["settings"], current_settings=current)
+                            candidate = validate_profile_settings(profile["settings"], current, validate_settings)
                             current_hardware = read_hardware_settings(DATA_DIR)
                             candidate_hardware = (
                                 validate_hardware_for_selected_model(profile["hardware"])
@@ -3237,7 +3237,7 @@ class Handler(BaseHTTPRequestHandler):
                                 })
                                 return
                             current = read_settings(strict=True)
-                            candidate = validate_settings(profile["settings"], current_settings=current)
+                            candidate = validate_profile_settings(profile["settings"], current, validate_settings)
                             current_hardware = read_hardware_settings(DATA_DIR)
                             candidate_hardware = (
                                 validate_hardware_for_selected_model(profile["hardware"])
