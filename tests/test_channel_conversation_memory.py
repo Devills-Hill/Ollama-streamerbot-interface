@@ -2,6 +2,9 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+import channel_conversation_memory
 
 from channel_conversation_memory import append_channel_message, clear_channel_digest, format_channel_context
 
@@ -76,6 +79,27 @@ class ChannelConversationMemoryTests(unittest.TestCase):
         context = format_channel_context(self.directory, current_message="astronomy")
         self.assertIn("astronomy is fascinating", context)
         self.assertIn("stars are marvellous", context)
+
+    def test_digest_open_is_nonblocking_and_revalidates_file_type(self):
+        path = self.directory / "channel_conversation_digest.json"
+        path.write_text('{"version":1,"items":[]}', encoding="utf-8")
+        real_open = os.open
+        replaced = False
+
+        def replace_with_fifo(candidate, flags, *args, **kwargs):
+            nonlocal replaced
+            if Path(candidate) == path and not replaced:
+                replaced = True
+                self.assertTrue(flags & getattr(os, "O_NONBLOCK", 0))
+                self.assertTrue(flags & getattr(os, "O_NOFOLLOW", 0))
+                path.unlink()
+                os.mkfifo(path)
+            return real_open(candidate, flags, *args, **kwargs)
+
+        with patch.object(channel_conversation_memory.os, "open", side_effect=replace_with_fifo):
+            with self.assertRaisesRegex(ValueError, "regular"):
+                format_channel_context(self.directory)
+        path.unlink()
 
     def test_invalid_retention_is_rejected(self):
         with self.assertRaises(ValueError):
