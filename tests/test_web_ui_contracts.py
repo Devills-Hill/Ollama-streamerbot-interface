@@ -268,7 +268,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn("guidance.placeholder=suggestedGuidance", self.html)
         self.assertIn("filled into this text box, not shown as placeholder text", self.html)
         self.assertIn("the local model still generates a fresh, unique message each time", self.html)
-        self.assertIn('event_reaction_guidance_json:$(\"event-reaction-guidance-json\").value', self.html)
+        self.assertIn('event_reaction_guidance_json:snapshot[\"event-reaction-guidance-json\"]', self.app_js)
 
     def test_dashboard_what_happened_panel_is_the_bot_activity_timeline(self):
         self.assertIn("Bot activity · events and chat", self.html)
@@ -379,7 +379,8 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('const h=result&&result.hardware,desired=result&&result.desired;', script)
         self.assertIn('h.cpu.model', script)
         self.assertIn('h.memory.total_bytes', script)
-        self.assertIn('h.gpu.name', script)
+        self.assertIn('Array.isArray(h?.gpus)', script)
+        self.assertIn('typeof gpu.name!==\"string\"', script)
         self.assertIn('h.recommendations.backend_mode', script)
         self.assertIn('result.desired.tuning_mode', script)
         self.assertIn('typeof h.cpu.model!=="string"', script)
