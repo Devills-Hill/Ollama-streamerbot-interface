@@ -34,7 +34,7 @@ class ModelManagerTests(unittest.TestCase):
     def test_partial_preflight_rejects_fifo_without_blocking(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            partial = root / ".model.gguf." + Path("a" * 24 + ".part")
+            partial = root / (".model.gguf." + "a" * 24 + ".part")
             os.mkfifo(partial)
             parent_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
             try:
