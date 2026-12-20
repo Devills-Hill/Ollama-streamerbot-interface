@@ -2988,3 +2988,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Closed Hugging Face repository-tree page responses on every exit path. Pagination metadata is captured before closing the current response; successful pages and HTTP, JSON, malformed-payload and untrusted-next-URL failures no longer leak pooled connections. Added regression coverage for successful, invalid-payload and untrusted-pagination cases. Static source review only; tests not run.
+
+
+## December 20, 2026
+- Guaranteed cleanup of transient Hugging Face API responses while inspecting retry metadata. A malformed/unexpected `Retry-After` header access can no longer bypass response closure. Added a focused cleanup regression. Static source review only; tests not run.
