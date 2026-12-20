@@ -1,4 +1,5 @@
 """Tests for strict OBS connection configuration parsing."""
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,6 +38,36 @@ class ObsConnectionConfigTests(unittest.TestCase):
             with self.subTest(port=port):
                 with self.assertRaises(ValueError):
                     validate_obs_endpoint("localhost", port)
+    def test_secret_reader_rejects_fifo_symlink_and_oversized_entries(self):
+        from obs_connection_config import read_obs_password
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            root = Path(directory)
+            secret = root / "obs-websocket-secret"
+            os.mkfifo(secret)
+            with self.assertRaises(ValueError):
+                read_obs_password(root)
+            secret.unlink()
+
+            target = Path(outside) / "secret"
+            target.write_text("external-secret", encoding="utf-8")
+            secret.symlink_to(target)
+            with self.assertRaises(ValueError):
+                read_obs_password(root)
+            secret.unlink()
+
+            secret.write_bytes(b"x" * 4097)
+            with self.assertRaises(ValueError):
+                read_obs_password(root)
+
+    def test_password_revision_rejects_special_file_without_blocking(self):
+        import os
+        from obs_connection_config import obs_password_revision
+        with tempfile.TemporaryDirectory() as directory:
+            secret = Path(directory) / "obs-websocket-secret"
+            os.mkfifo(secret)
+            with self.assertRaises(ValueError):
+                obs_password_revision(Path(directory))
+
     def test_accepts_valid_endpoint(self):
         with tempfile.TemporaryDirectory() as directory:
             config = obs_connection_config({"obs_websocket_host": " localhost ", "obs_websocket_port": "4455"}, Path(directory))
