@@ -355,5 +355,42 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
 
 
+    def test_diagnostics_rejects_cgroup_counter_whitespace_and_extra_lines(self):
+        from unittest.mock import patch
+        malformed_values = (" 4096", "4096 ", "\\t4096", "4096\\n\\n")
+        for malformed in malformed_values:
+            with self.subTest(value=repr(malformed)), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                def malformed_counter(path, encoding=None):
+                    return malformed
+                with patch.object(Path, "read_text", malformed_counter):
+                    result = build_diagnostics(
+                        runtime={"running": True, "connected": True},
+                        llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                        streamerbot={"connected": True, "target": "host:8080"},
+                        capabilities={"status": "ready", "capabilities": {}},
+                        data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                    )
+                self.assertIsNone(result["resources"]["container_memory_current_bytes"])
+                self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
+
+    def test_diagnostics_accepts_single_kernel_counter_newline(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def valid_counter(path, encoding=None):
+                return "4096\\n" if path.name == "memory.current" else "8192\\n"
+            with patch.object(Path, "read_text", valid_counter):
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+            self.assertEqual(result["resources"]["container_memory_current_bytes"], 4096)
+            self.assertEqual(result["resources"]["container_memory_limit_bytes"], 8192)
+
+
 if __name__ == "__main__":
     unittest.main()
