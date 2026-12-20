@@ -1177,10 +1177,14 @@ function validateSettingsApplyAcknowledgement(result,expectedModes){
  if(!applyInfo||typeof applyInfo!=="object"||Array.isArray(applyInfo)||JSON.stringify(Object.keys(applyInfo).sort())!==JSON.stringify(keys))return false;
  const descriptions={
   runtime_restart:"Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes.",
+  model_reload:"Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model.",
+  next_obs_reconciliation:"After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection.",
   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
   next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
   next_action:"Takes effect before the next allowlisted action is considered or executed.",
   next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
+  next_memory_operation:"Takes effect on the next memory read, write or retention operation.",
+  next_analytics_sample:"Controls collection at the next analytics/inference sample; it does not change existing records.",
   next_inference:"Takes effect on the next model inference request.",
   model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings."
  };
