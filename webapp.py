@@ -2849,7 +2849,11 @@ class Handler(BaseHTTPRequestHandler):
                     + "; per-model inference parameters: " + ("replaced" if summary["model_parameters_changed"] else "unchanged")
                     + ". No service was restarted automatically. Review the affected services and explicitly apply/restart where required."
                     if summary["requires_runtime_restart"] or summary["changed_hardware"]
-                    else "Configuration package imported and saved. Changes are available at their normal setting-consumption boundaries; no service restart was required and none was performed."
+                    else (
+                        "Configuration package imported and saved. The selected model changed; reload the imported model in Model Management before expecting inference to use it. No service restart was required or performed."
+                        if summary["model_reload_required"]
+                        else "Configuration package imported and saved. Changes are available at their normal setting-consumption boundaries; no service restart was required and none was performed."
+                    )
                 )
                 self.send_json(200, {
                     "imported": True, "summary": summary,
@@ -2857,7 +2861,7 @@ class Handler(BaseHTTPRequestHandler):
                     "restart_required": summary["requires_runtime_restart"],
                     "apply_info": {
                         "configuration_import": {
-                            "mode": "manual_apply" if summary["requires_runtime_restart"] or summary["changed_hardware"] else "next_consumption",
+                            "mode": "manual_apply" if summary["requires_runtime_restart"] or summary["changed_hardware"] or summary["model_reload_required"] else "next_consumption",
                             "description": import_description,
                         }
                     },
