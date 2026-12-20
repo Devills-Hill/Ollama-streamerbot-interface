@@ -73,15 +73,14 @@ def validate_character_profile(payload: object) -> dict:
     return result
 
 
-def _atomic_json(path: Path, payload: dict) -> None:
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    directory_fd = os.open(path.parent, flags)
+def _atomic_json_at(directory_fd: int, filename: str, payload: dict) -> None:
+    if filename in {"", ".", ".."} or "/" in filename or "\\\\" in filename:
+        raise ValueError("Character profile filename is invalid.")
+    if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+        raise ValueError("Character profile parent must be a directory.")
     temporary = f".character-profile-{os.urandom(12).hex()}.tmp"
     file_fd = None
     try:
-        if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
-            raise ValueError("Character profile parent must be a directory.")
         file_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
         file_fd = os.open(temporary, file_flags, 0o600, dir_fd=directory_fd)
         os.fchmod(file_fd, 0o600)
@@ -91,7 +90,7 @@ def _atomic_json(path: Path, payload: dict) -> None:
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path.name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+        os.replace(temporary, filename, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
         os.fsync(directory_fd)
     except Exception:
         if file_fd is not None:
@@ -101,6 +100,13 @@ def _atomic_json(path: Path, payload: dict) -> None:
         except OSError:
             pass
         raise
+
+
+def _atomic_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    directory_fd = _open_directory(path.parent)
+    try:
+        _atomic_json_at(directory_fd, path.name, payload)
     finally:
         os.close(directory_fd)
 
@@ -227,7 +233,7 @@ def _snapshot_current(data_dir: Path) -> None:
             "created_at": created_at.isoformat(timespec="microseconds"),
             "profile": current,
         }
-        _atomic_json(_history_dir(data_dir) / f"{version_id}.json", payload)
+        _atomic_json_at(directory_fd, f"{version_id}.json", payload)
         versions = sorted(
             name for name in os.listdir(directory_fd)
             if re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\.json", name)
