@@ -2866,3 +2866,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Audited the live dashboard telemetry renderer against the host telemetry contract and freshness rules. Confirmed malformed/future snapshots and inconsistent metric payloads are rejected before replacing cards; only chronological live samples enter bounded 30-second CPU, DRAM and GPU histories, while stale/unavailable states clear history and remain visibly labelled. Accessible chart summaries are present. No additional defect found; browser, fault-injection and live host acceptance remain deferred. No tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
+- Hardened live dashboard timestamp validation. A shared strict ISO-8601 parser now rejects impossible Gregorian dates, invalid clock fields and malformed/out-of-range timezone offsets before dashboard snapshot freshness ordering or activity rendering. Previously `Date.parse()` could normalize impossible calendar dates and accept the malformed snapshot. Updated the app cache key to `20261220-357`. Static source change only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
