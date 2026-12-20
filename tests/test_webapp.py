@@ -1732,7 +1732,8 @@ class WebBackupCentreTests(unittest.TestCase):
             root = Path(directory)
             from model_parameters import read_model_parameters, save_model_parameters
             save_model_parameters(root, "previous.gguf", {"temperature": 0.2})
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"), patch.dict("os.environ", {"MODEL_FILE": ""}):
+            (root / "settings.json").write_text("{}", encoding="utf-8")
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.dict("os.environ", {"MODEL_FILE": ""}):
                 imported = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "import", "profile": {
@@ -1745,10 +1746,20 @@ class WebBackupCentreTests(unittest.TestCase):
                 )
                 with urllib.request.urlopen(imported, timeout=3) as response:
                     profile = json.loads(response.read())["profile"]
+                preview_request = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "preview", "profile_id": profile["id"]}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(preview_request, timeout=3) as response:
+                    preview = json.loads(response.read())
                 apply_request = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "apply", "profile_id": profile["id"],
-                                     "confirmation": "APPLY PROFILE " + profile["id"]}).encode(),
+                                     "confirmation": "APPLY PROFILE " + profile["id"],
+                                     "base_fingerprint": preview["base_fingerprint"],
+                                     "profile_fingerprint": preview["profile_fingerprint"]}).encode(),
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
@@ -1867,7 +1878,7 @@ class WebBackupCentreTests(unittest.TestCase):
             settings_path = root / "settings.json"
             settings_path.write_text("{}", encoding="utf-8")
             payload = {
-                "stream_events_json": '{"Twitch":["UpcomingAd"]}',
+                "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","UpcomingAd"]}',
                 "event_response_events_json": '{"Twitch":["UpcomingAd"]}',
                 "event_reaction_cooldowns_json": '{"Twitch":{"UpcomingAd":900}}',
                 "event_reactions_enabled": True,
