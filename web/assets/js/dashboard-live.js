@@ -52,9 +52,12 @@ window.LocalCastDashboardLive = (() => {
   const systemTitle=document.createElement("strong");systemTitle.textContent="Host system";systemCard.appendChild(systemTitle);
   function addSystemGraph(key,label,value,suffix){
    const history=dashboardSystemHistory[key];
-   if(metricStates[key]?.status==="live"&&Number.isFinite(value)&&!history.some(point=>point.time===sampleTime))history.push({time:sampleTime,value:Math.max(0,Math.min(100,value))});
+   const latestSampleTime=history.length?history[history.length-1].time:-Infinity;
+   const chronologicalSample=sampleTime>=latestSampleTime;
+   if(metricStates[key]?.status==="live"&&chronologicalSample&&Number.isFinite(value)&&!history.some(point=>point.time===sampleTime))history.push({time:sampleTime,value:Math.max(0,Math.min(100,value))});
    if(metricStates[key]?.status!=="live")history.length=0;
-   const recent=history.filter(point=>point.time>=sampleTime-30000).slice(-31);dashboardSystemHistory[key]=recent;
+   const recent=history.filter(point=>point.time>=sampleTime-30000&&point.time<=sampleTime).slice(-31);
+   if(chronologicalSample)dashboardSystemHistory[key]=recent;
    const wrap=document.createElement("div");wrap.className="live-dashboard-gpu-chart";
    const head=document.createElement("div");head.className="live-dashboard-gpu-chart-title";
    const name=document.createElement("span");name.textContent=label+" · last 30 seconds";
@@ -81,13 +84,15 @@ window.LocalCastDashboardLive = (() => {
    const gpuSampleIsLive=telemetry.status==="live"&&gpu.telemetry_status==="live";
    const gpuUtilizationIsLive=gpuSampleIsLive&&Number.isFinite(gpu.utilization_gpu_pct);
    const history=gpuUtilizationIsLive?(dashboardGpuUtilHistory.get(gpu.uuid)||[]):[];
-   if(gpuUtilizationIsLive&&!history.some(point=>point.time===sampleTime)){
+   const latestSampleTime=history.length?history[history.length-1].time:-Infinity;
+   const chronologicalSample=sampleTime>=latestSampleTime;
+   if(gpuUtilizationIsLive&&chronologicalSample&&!history.some(point=>point.time===sampleTime)){
     history.push({time:sampleTime,value:Math.max(0,Math.min(100,gpu.utilization_gpu_pct))});
    }
    const cutoff=sampleTime-30000;
-   const recent=history.filter(point=>point.time>=cutoff).slice(-31);
-   if(gpuUtilizationIsLive)dashboardGpuUtilHistory.set(gpu.uuid,recent);
-   else dashboardGpuUtilHistory.delete(gpu.uuid);
+   const recent=history.filter(point=>point.time>=cutoff&&point.time<=sampleTime).slice(-31);
+   if(gpuUtilizationIsLive&&chronologicalSample)dashboardGpuUtilHistory.set(gpu.uuid,recent);
+   else if(!gpuUtilizationIsLive)dashboardGpuUtilHistory.delete(gpu.uuid);
    const graph=document.createElement("div");graph.className="live-dashboard-gpu-chart";
    const graphTitle=document.createElement("div");graphTitle.className="live-dashboard-gpu-chart-title";
    const graphLabel=document.createElement("span");graphLabel.textContent="GPU utilisation · last 30 seconds";
