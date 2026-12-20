@@ -888,6 +888,27 @@ class ModelManagerTests(unittest.TestCase):
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
     @patch("model_manager.requests.get")
+    def test_pre_stream_preparation_failure_closes_response(self, get, details, disk_usage):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "model.gguf"
+            partial = _partial_download_path(target, "owner/model", "model.gguf", "a" * 40)
+            partial.write_bytes(b"GGUF-retained-prefix")
+            response = self._response([], 100)
+            get.return_value = response
+            details.return_value = {"sha": "a" * 40}
+            disk_usage.side_effect = OSError("simulated disk-usage failure")
+
+            with self.assertRaisesRegex(OSError, "disk-usage failure"):
+                download_gguf(
+                    "owner/model", "model.gguf", directory,
+                    revision="a" * 40, expected_size=100,
+                )
+
+            response.close.assert_called_once()
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.get_model_details")
+    @patch("model_manager.requests.get")
     def test_cancel_retains_partial_and_retry_resumes(self, get, details, disk_usage):
         payload = b"GGUF-rest-of-model"
         event = threading.Event()
