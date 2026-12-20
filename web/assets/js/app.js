@@ -1616,12 +1616,12 @@ async function updateDigestItem(userId,index,action,content,expectedItem){
  }
 }
 $("digest-refresh").onclick=refreshViewerDigests;
-let viewerTimelineLoadRequest=0;
+let viewerTimelineLoadRequest=0,viewerTimelineLoadInFlight=false;
 async function loadViewerTimeline(){
- const requestId=++viewerTimelineLoadRequest;
+ const requestId=++viewerTimelineLoadRequest;viewerTimelineLoadInFlight=true;
  const userId=$("timeline-user-id").value.trim();const query=$("timeline-query").value.trim();
  const root=$("timeline-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("timeline-status","Loading retained conversation turns and context preview…");
- if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("timeline-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
+ if(!/^[0-9]{1,32}$/.test(userId)){viewerTimelineLoadInFlight=false;announceStatus("timeline-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-history?"+params.toString());if(requestId!==viewerTimelineLoadRequest)return;
@@ -1637,15 +1637,15 @@ async function loadViewerTimeline(){
   else if(!visibleMessages.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No timeline turns match that search text.";fragment.appendChild(empty)}
   root.replaceChildren(fragment);$("timeline-preview").textContent=data.context_preview||"No matching older context was selected for this query.";
   announceStatus("timeline-status","Loaded "+visibleMessages.length+" matching turn(s) from "+data.messages.length+" retained turn(s).");
- }catch(e){if(requestId===viewerTimelineLoadRequest)announceStatus("timeline-status","Timeline unavailable: "+e.message+(hadPrevious?" The previous timeline remains displayed.":""))}finally{if(requestId===viewerTimelineLoadRequest)root.setAttribute("aria-busy","false")}
+ }catch(e){if(requestId===viewerTimelineLoadRequest)announceStatus("timeline-status","Timeline unavailable: "+e.message+(hadPrevious?" The previous timeline remains displayed.":""))}finally{if(requestId===viewerTimelineLoadRequest){viewerTimelineLoadInFlight=false;root.setAttribute("aria-busy","false")}}
 }
 $("timeline-load").onclick=loadViewerTimeline;
-let viewerFactsLoadRequest=0;
+let viewerFactsLoadRequest=0,viewerFactsLoadInFlight=false;
 async function loadViewerFacts(){
- const requestId=++viewerFactsLoadRequest;
+ const requestId=++viewerFactsLoadRequest;viewerFactsLoadInFlight=true;
  const userId=$("facts-user-id").value.trim();const query=$("facts-query").value.trim();
  const root=$("facts-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("facts-status","Loading…");
- if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("facts-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
+ if(!/^[0-9]{1,32}$/.test(userId)){viewerFactsLoadInFlight=false;announceStatus("facts-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-facts?"+params.toString());if(requestId!==viewerFactsLoadRequest)return;
@@ -1665,7 +1665,7 @@ async function loadViewerFacts(){
   });
   if(!data.facts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No provenance records match. Legacy facts may predate provenance tracking.";facts.appendChild(empty)}
   fragment.appendChild(facts);root.replaceChildren(fragment);announceStatus("facts-status","Inspected viewer "+userId+".");
- }catch(e){if(requestId===viewerFactsLoadRequest)announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}finally{if(requestId===viewerFactsLoadRequest)root.setAttribute("aria-busy","false")}
+ }catch(e){if(requestId===viewerFactsLoadRequest)announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}finally{if(requestId===viewerFactsLoadRequest){viewerFactsLoadInFlight=false;root.setAttribute("aria-busy","false")}}
 }
 $("facts-load").onclick=loadViewerFacts;
 
@@ -2730,7 +2730,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||obsConfigClearConfirming||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||characterProfileConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||hardwareRefreshInFlight||window.LocalCastModelManager.hasPendingOperation());
+ add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||obsConfigClearConfirming||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||viewerDigestRefreshInFlight||viewerTimelineLoadInFlight||viewerFactsLoadInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||characterProfileConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||hardwareRefreshInFlight||window.LocalCastModelManager.hasPendingOperation());
  return pending;
 }
 let configurationImportBusy=false,configurationImportStarting=false;
