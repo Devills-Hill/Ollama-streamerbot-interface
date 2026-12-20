@@ -40,8 +40,12 @@ def increment_event_type_count(
             or existing_count > 2_147_483_647
         ):
             raise ValueError("Existing event type counts contain an invalid entry.")
-    source_text = re.sub(r"\\[nrt]", "", str(source or "unknown")[:256])
-    event_text = re.sub(r"\\[nrt]", "", str(event_type or "")[:256])
+    if source is not None and not isinstance(source, str):
+        raise ValueError("Event source must be text.")
+    if event_type is not None and not isinstance(event_type, str):
+        raise ValueError("Event type must be text.")
+    source_text = (source if source else "unknown")[:256]
+    event_text = (event_type or "")[:256]
     safe_source = re.sub(r"[^a-zA-Z0-9_-]", "", source_text)[:24].casefold()
     safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", event_text)[:48]
     if not safe_type:
@@ -57,7 +61,11 @@ def increment_event_type_count(
 
 def stable_event_key(normalized: Any) -> str | None:
     """Return a key only when Streamer.bot supplies an explicit stable event/message ID."""
-    data = normalized.data
+    data = getattr(normalized, "data", None)
+    source_value = getattr(normalized, "source", None)
+    event_value = getattr(normalized, "event_type", None)
+    if not isinstance(data, dict) or not isinstance(source_value, str) or not isinstance(event_value, str):
+        return None
     message = data.get("message")
     candidates = [
         data.get("eventId"), data.get("event_id"), data.get("messageId"),
@@ -65,13 +73,19 @@ def stable_event_key(normalized: Any) -> str | None:
     ]
     if isinstance(message, dict):
         candidates.extend((message.get("id"), message.get("messageId"), message.get("message_id")))
-    stable_id = next(
-        (text for value in candidates
-         if value is not None
-         for text in (str(value).strip(),)
-         if text and len(text) <= 256),
-        "",
-    )
+    stable_id = ""
+    for value in candidates:
+        if isinstance(value, str):
+            if len(value) > 256:
+                continue
+            candidate = value.strip()
+        elif type(value) is int and value.bit_length() <= 1024:
+            candidate = str(value)
+        else:
+            continue
+        if candidate:
+            stable_id = candidate
+            break
     if not stable_id:
         return None
     source = str(normalized.source).lower()[:128]
