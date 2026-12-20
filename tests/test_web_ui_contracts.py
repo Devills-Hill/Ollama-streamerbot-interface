@@ -328,7 +328,7 @@ class WebUIContractTests(unittest.TestCase):
     def test_notice_feedback_never_renders_as_a_floating_bar(self):
         self.assertIn("Status feedback is inline; never reserve a floating/sticky notice bar.", self.html)
         notice_rules = re.search(
-            r"/\\* Status feedback is inline;[^*]+\\*/\\s*(#notice\\{[^}]+\\})\\s*(#notice:not\\(:empty\\)\\{[^}]+\\})",
+            r"/\* Status feedback is inline;[^*]+\*/\s*(#notice\{[^}]+\})\s*(#notice:not\(:empty\)\{[^}]+\})",
             self.html,
         )
         self.assertIsNotNone(notice_rules)
