@@ -5,40 +5,52 @@ from datetime import datetime
 from typing import Any
 
 
+def _safe_label(value: Any, fallback: str = "Unknown", limit: int = 80) -> str:
+    """Keep dashboard labels bounded and free of control/URL/key-value syntax."""
+    if not isinstance(value, str):
+        return fallback
+    value = value.strip()
+    if not value or len(value) > limit or not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9 _().\\[\\]-]*", value
+    ):
+        return fallback
+    return value
+
+
 def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
     """Render a concise, secret-free overview of discovered Streamer.bot capabilities."""
     if not isinstance(snapshot, dict):
         return "No capability information is available."
     lines = [
         "STREAMER.BOT CAPABILITY DASHBOARD",
-        f"Connection: {snapshot.get('connection', 'unknown')}",
+        f"Connection: {_safe_label(snapshot.get('connection'), 'unknown', 40)}",
     ]
     info = snapshot.get("instance") if isinstance(snapshot.get("instance"), dict) else {}
-    instance_name = str(info.get("name") or "Unknown instance")
-    version = str(info.get("version") or "version not reported")
+    instance_name = _safe_label(info.get("name"), "Unknown instance")
+    version = _safe_label(info.get("version"), "version not reported", 40)
     lines.extend([f"Instance: {instance_name} ({version})", ""])
     platforms = snapshot.get("connected_platforms", [])
     if isinstance(platforms, list):
-        lines.append("Connected platforms: " + (", ".join(map(str, platforms[:12])) or "none reported"))
+        lines.append("Connected platforms: " + (", ".join(_safe_label(value) for value in platforms[:12]) or "none reported"))
     else:
         lines.append("Connected platforms: not discovered")
     lines.append("")
     catalog = snapshot.get("event_catalog", {})
     lines.append("EVENT CATALOG")
     if isinstance(catalog, dict) and catalog:
-        for category, names in sorted(catalog.items(), key=lambda item: str(item[0]).casefold()):
-            valid_names = [str(name) for name in names] if isinstance(names, list) else []
+        for category, names in sorted(catalog.items(), key=lambda item: _safe_label(item[0]).casefold()):
+            valid_names = [_safe_label(name) for name in names] if isinstance(names, list) else []
             preview = ", ".join(valid_names[:12]) or "no event names"
             suffix = f" (+{len(valid_names) - 12} more)" if len(valid_names) > 12 else ""
-            lines.append(f"- {category}: {len(valid_names)} event(s) — {preview}{suffix}")
+            lines.append(f"- {_safe_label(category)}: {len(valid_names)} event(s) — {preview}{suffix}")
     else:
         lines.append("- Not available; connect and refresh capabilities.")
     subscriptions = snapshot.get("subscriptions", {})
     lines.extend(["", "ACTIVE SUBSCRIPTIONS"])
     if isinstance(subscriptions, dict) and subscriptions:
-        for category, names in sorted(subscriptions.items(), key=lambda item: str(item[0]).casefold()):
-            valid_names = [str(name) for name in names] if isinstance(names, list) else []
-            lines.append(f"- {category}: {', '.join(valid_names) or 'none'}")
+        for category, names in sorted(subscriptions.items(), key=lambda item: _safe_label(item[0]).casefold()):
+            valid_names = [_safe_label(name) for name in names] if isinstance(names, list) else []
+            lines.append(f"- {_safe_label(category)}: {', '.join(valid_names) or 'none'}")
     else:
         lines.append("- None")
     for heading, key, field in (
@@ -53,11 +65,11 @@ def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
             continue
         if field:
             names = [
-                f"{item.get(field, 'Unnamed')} [ID: {item.get('id', 'unknown')}; enabled: {item.get('enabled', 'unknown')}]"
+                f"{_safe_label(item.get(field), 'Unnamed')} [ID: {_safe_label(item.get('id'), 'unknown', 40)}; enabled: {_safe_label(item.get('enabled'), 'unknown', 20)}]"
                 for item in values if isinstance(item, dict)
             ]
         else:
-            names = [str(item) for item in values]
+            names = [_safe_label(item) for item in values]
         lines.extend(f"- {name}" for name in names[:30])
         if len(names) > 30:
             lines.append(f"- … and {len(names) - 30} more")
