@@ -27,7 +27,7 @@ window.LocalCastDashboardLive = (() => {
   const capturedAt=telemetry&&telemetry.captured_at;
   const parsedSampleTime=typeof capturedAt==="string"?Date.parse(capturedAt):NaN;
   if(!telemetry||typeof telemetry!=="object"||Array.isArray(telemetry)||!Array.isArray(telemetry.gpus)||
-    !validSystem||!telemetry.gpus.every(validGpu)||
+    !validSystem||!telemetry.gpus.every(validGpu)||new Set(telemetry.gpus.map(gpu=>gpu.uuid)).size!==telemetry.gpus.length||
     (telemetry.status!==undefined&&!["live","stale","unavailable","warming_up"].includes(telemetry.status))||
     (telemetry.age_seconds!==undefined&&telemetry.age_seconds!==null&&!bounded(telemetry.age_seconds,0,null))||
     (capturedAt!==undefined&&capturedAt!==null&&(typeof capturedAt!=="string"||!Number.isFinite(parsedSampleTime)))||
