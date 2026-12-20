@@ -1694,10 +1694,23 @@ class WebBackupCentreTests(unittest.TestCase):
                 )
                 with urllib.request.urlopen(preview, timeout=3) as response:
                     summary = json.loads(response.read())["summary"]
+                preview_request = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "preview", "profile_id": profile["id"]}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(preview_request, timeout=3) as response:
+                    preview = json.loads(response.read())
                 apply_request = urllib.request.Request(
                     base + "/api/v1/profiles",
-                    data=json.dumps({"action": "apply", "profile_id": profile["id"],
-                                     "confirmation": "APPLY PROFILE " + profile["id"]}).encode(),
+                    data=json.dumps({
+                        "action": "apply",
+                        "profile_id": profile["id"],
+                        "confirmation": "APPLY PROFILE " + profile["id"],
+                        "base_fingerprint": preview["base_fingerprint"],
+                        "profile_fingerprint": preview["profile_fingerprint"],
+                    }).encode(),
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
