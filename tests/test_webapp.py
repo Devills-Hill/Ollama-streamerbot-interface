@@ -1066,6 +1066,7 @@ class WebRuntimeControlTests(unittest.TestCase):
     def test_authenticated_stream_context_clear_endpoint_clears_and_audits_ephemeral_runtime_state(self):
         base = self._server()
         runtime = Mock()
+        runtime.clear_stream_context.return_value = {}
         request = urllib.request.Request(
             base + "/api/v1/runtime/stream-context/clear",
             data=b"{}",
