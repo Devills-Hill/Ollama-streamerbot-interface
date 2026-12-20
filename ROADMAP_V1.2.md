@@ -1023,6 +1023,168 @@
 - Preserve advanced functionality while making common workflows understandable to non-technical streamers.
 - Testing and runtime/browser acceptance remain deferred until explicitly resumed. Until then, perform development and static source review only.
 
+## V1.2 remaining implementation backlog — execution breakdown (December 20, 2026)
+
+This section turns the still-open implementation/UX goals below into work that can be picked up incrementally without reinterpreting the intent each time. It is an execution plan, not completion evidence. Keep each change on `develop`, preserve the single-canonical-editor rule, retain llama.cpp/GGUF as the inference path, and do not use GitHub Actions. Update this section and the dated implementation log as work lands.
+
+### Execution rules and definition of done
+
+- Work one bounded package at a time; inspect the current implementation and its canonical owner before editing. Do not duplicate settings, introduce parallel editors, or change backend/runtime semantics merely to improve presentation.
+- For every affected setting/editor, trace: source/default → canonical editor → save payload/revision guard → persisted value → apply/restart consumer → displayed saved/applied/running state. If any link is unknown, document it and do not invent behaviour.
+- Prefer shared components/helpers for repeated labels, help, status, busy state, confirmation and responsive patterns. Do not add a one-off abstraction unless at least two real owners need it.
+- Preserve unsaved drafts, submitted-snapshot semantics, stale-write/conflict handling, uncertain-outcome read-back, secrets filtering, permission boundaries and emergency controls.
+- Source-level completion requires the implementation, relevant owner/help/inventory documentation updates, static inspection of affected call sites and a dated log entry naming the scope and limitations. A broad parent item remains open until all its child scope is covered.
+- No tests, builds, browser/device checks, runtime acceptance, deployments or GitHub Actions during this development-only phase. Record those as deferred acceptance, never as completed implementation.
+
+### Work package A — nested-control safety and first-use defaults
+
+Scope: the remaining nested-control review under Basic/Advanced curation.
+
+1. Enumerate controls rendered conditionally inside shared Basic/Advanced workspace panels, including dynamically generated cards/actions and controls whose visibility changes after refresh.
+2. Classify each control as routine setup, operational recovery/emergency, specialist tuning, credential/security mutation, privacy-sensitive inspection, or destructive action.
+3. For each specialist/destructive action, document its exact effect, persistence, reversibility, runtime impact and whether it can hide an unsaved draft or in-flight operation.
+4. Keep routine setup, status visibility, ordinary save/test actions and emergency-stop/recovery access in Basic unless there is a specific safety reason not to; move only the specialist action, not its whole editor.
+5. Check dynamically rendered controls after initial load and after refresh/mode changes so the chosen mode is consistently enforced.
+6. Add a concise Basic-mode explanation and Advanced-mode action description where an action is curated; associate warnings with the actual control using the existing description/ARIA pattern.
+7. Update the curation inventory in this roadmap with each reviewed control and rationale. Do not change operation handlers or deletion scope as part of a presentation-only curation change.
+
+Done when every nested control has an explicit classification and rationale, no essential recovery/emergency path is hidden, dynamic controls obey the selected mode, and draft/in-flight guards cover any newly hidden editor state.
+
+### Work package B — settings help, terminology and recommendations
+
+Scope: setting descriptions, contextual tooltips, recommended defaults and consistent terminology.
+
+1. Use `SETTINGS_INVENTORY.md` and the canonical settings-owner map as the setting catalogue; reconcile the supported keys and owner panels before writing copy.
+2. For every setting, provide a plain-language purpose, what changing it affects, valid range/choices where relevant, and when the change takes effect (immediate, next inference, reconnect, service apply/restart, or another verified boundary).
+3. For settings with a recommended starting point, state the recommendation, the goal it optimises for, its assumptions and when an operator should choose differently. Never label a context-dependent value as universally best.
+4. Derive technical recommendations from actual implementation/default calculations and runtime consumers. In particular, keep llama.cpp/GGUF hardware and context guidance aligned with the real detection, VRAM and apply logic.
+5. Add contextual help to canonical editors and technical terms outside the Advanced inventory. Cover labels, units, selectors, action buttons, refresh/test/save/reset controls and dynamically rendered controls. Avoid repeating long descriptions where a short tooltip plus a nearby explanation is clearer.
+6. Standardise terminology across navigation, settings search, help text and docs. Maintain a small glossary for recurring state terms (saved, draft/pending, applied, running, inherited/override, refresh/reconcile, restart/apply).
+7. Ensure settings search indexes labels and explanatory metadata only, never populated values, secrets, tokens, credentials or private URLs.
+8. Update the setting inventory/help source alongside UI copy so future edits have one documented source of truth.
+
+Done when every supported setting has purpose/impact/timing help, every complex setting has a qualified recommendation or an explicit reason no recommendation is safe, canonical action controls have contextual guidance, and the same term means the same state throughout the UI/docs.
+
+### Work package C — saved, pending, applied and running-state model
+
+Scope: extend saved-versus-applied comparisons and make apply/restart behaviour predictable.
+
+1. Build a setting-to-consumer matrix from the canonical settings inventory: setting key, owner editor, persisted representation, runtime consumer, consumption boundary, apply mechanism and whether restart/reconnect is required.
+2. Audit the matrix against actual backend/runtime reads. Do not infer that a setting is active merely because its save succeeded.
+3. For each setting with a distinct saved and consumed value, expose the comparison in its canonical editor or Configuration Overview. Show only values that can be authoritatively read; label unavailable snapshots as unavailable rather than guessing.
+4. Distinguish at minimum: unsaved draft, save in progress, confirmed saved value, apply pending, apply in progress, applied value, running snapshot and unknown/unverified outcome.
+5. Name the affected service or subsystem in restart/apply guidance. Keep explicit manual apply where applying could interrupt inference or a live stream; automate only verified safe, non-disruptive actions.
+6. Make save acknowledgement and apply acknowledgement separate. A successful save must not imply a successful apply/restart; a failed follow-up read must not erase a confirmed save.
+7. Standardise partial-success and uncertain-outcome wording across settings, imports and profiles. Preserve request-submission boundaries and perform canonical read-back only when the mutation was actually submitted or its outcome is uncertain.
+8. Ensure refresh updates authoritative baselines without overwriting newer drafts; retain optimistic-concurrency revisions and submitted-snapshot protection.
+9. Update Configuration Overview and owner-editor links so operators can navigate from a mismatch to the one canonical editor.
+
+Done when every setting with a separate running consumer has a verified consumption rule and an honest saved/applied/running comparison, and every apply/restart action communicates its actual target and outcome without implying success prematurely.
+
+### Work package D — editor save feedback and concurrency coverage
+
+Scope: consistent feedback, submitted-snapshot protection and unsaved-change tracking across canonical editors.
+
+1. Create a complete checklist of canonical editor owners from the settings-owner map plus non-setting editors (profiles, imports, backup schedules, permissions, viewer data and other persisted workflows).
+2. For each editor, inspect initial load, dirty detection, save eligibility, request dispatch, response validation, conflict response, uncertain response, canonical read-back, refresh and draft preservation.
+3. Confirm that the submitted payload is snapshotted at dispatch. If the user edits while a request is pending, a successful response may advance only the submitted baseline; newer edits must remain visibly unsaved.
+4. Confirm that duplicate save/refresh operations are blocked or deliberately latest-request-wins, and that busy controls are restored on success, failure, cancellation and thrown errors.
+5. Confirm that pre-submission failures are distinguished from submitted requests with missing/invalid acknowledgements. Never tell an operator a mutation definitely did not happen when the request was dispatched.
+6. Confirm that 409/stale-revision conflicts retain the draft and explain the required refresh/reconciliation path.
+7. Confirm that every editor participates in navigation, unload, import and mode-change guards where its draft can be hidden or overwritten. Remove stale registrations and add missing owners.
+8. Standardise success, failure, partial-success, conflict and uncertain-outcome feedback. Keep technical detail available for troubleshooting while giving a concise next action.
+9. Update the canonical-editor audit table as each editor is reviewed; identify unreviewed owners explicitly rather than claiming global coverage from a few examples.
+
+Done when every canonical editor has a recorded lifecycle review, a correct pending-editor registration where applicable, draft-preserving submitted-snapshot behaviour, and consistent user-facing save/recovery feedback. This is source-level implementation review only; functional failure-injection acceptance remains deferred.
+
+### Work package E — visual hierarchy and control clarity
+
+Scope: consistent visual system, redundant content removal, labelled controls and readable technical density.
+
+1. Inventory workspace-level patterns: page title/description, section heading, card, form row, help text, status, empty state, table/list, disclosure, confirmation and destructive action.
+2. Identify existing design tokens/components in the web CSS before adding styles. Consolidate repeated values into shared tokens; avoid a parallel design system.
+3. Standardise spacing, typography hierarchy, card borders/backgrounds, form alignment, status presentation, disabled/busy states and action grouping across workspaces.
+4. Remove headings/descriptions that merely repeat the navigation label or the immediately adjacent explanatory copy. Retain context that explains purpose, risk or timing.
+5. Replace unexplained icons and raw technical keys with labelled controls and human-readable names; keep exact keys available in a secondary technical detail where operators need them.
+6. Ensure each control has a visible or programmatic label, concise description where needed, clear disabled/busy state and outcome feedback. Do not rely on placeholder text as the only label.
+7. Keep dense diagnostics, raw payloads, histories and advanced details available but collapsed or secondary by default when they are not needed for the routine task.
+8. Use consistent empty/loading/error/success states and provide a next action when recovery is possible.
+9. Keep destructive/disruptive actions visually distinct from routine actions; reuse the shared confirmation/undo/recovery patterns and state the exact scope.
+
+Done when every workspace follows the same documented hierarchy, controls are understandable without unexplained symbols or duplicated copy, and technical detail remains discoverable without dominating the default view.
+
+### Work package F — responsive layout implementation
+
+Scope: desktop, tablet and phone layout corrections across all workspaces.
+
+1. Create a workspace/component coverage matrix for navigation, forms, tables, charts, dialogs, search, cards, diagnostics, status banners and dynamically generated content.
+2. Inspect existing responsive breakpoints and CSS cascade order before editing; ensure late overrides do not undo shared rules such as coarse-pointer target sizes.
+3. For each component, define expected behaviour at narrow, medium and wide widths: stack, wrap, scroll within a labelled region, collapse secondary detail or switch to a compact layout.
+4. Prevent page-level horizontal overflow from long URLs, JSON, model names, timestamps, technical errors and table cells. Use wrapping or bounded local scrolling without clipping essential actions.
+5. Keep forms usable with labels and actions in a predictable order; prevent dialogs from exceeding the viewport and keep confirmation actions reachable.
+6. Ensure navigation remains discoverable and its active workspace/submenu relationship remains clear when stacked or collapsed.
+7. Preserve meaningful chart/table labels and provide an accessible alternative when a visualisation cannot fit.
+8. Record each source-level correction by workspace/component and keep the full device/browser review explicitly deferred.
+
+Done when every workspace and shared component has a documented narrow/medium/wide layout strategy and no known source-level overflow, clipped action or inaccessible responsive control remains. Device/browser acceptance is a later validation task.
+
+### Work package G — keyboard and assistive-technology implementation
+
+Scope: keyboard-only navigation, focus, accessible names/roles, announcements, contrast and touch targets.
+
+1. Inventory all interactive patterns, including custom selectors, tabs, disclosures, dialogs, search results, dynamic lists, charts, copy controls and async action buttons.
+2. Ensure native controls are used where practical. For custom controls, implement the correct role, accessible name, state, keyboard interaction and focus behaviour together; do not add ARIA that conflicts with native semantics.
+3. Verify logical tab order and visible focus across workspace navigation, search, forms, tables, dialogs and dynamically rendered controls.
+4. Ensure opening/closing dialogs and changing workspace context moves/restores focus predictably; cancellation must not lose the user's place or draft.
+5. Associate labels, descriptions, validation errors and destructive-scope warnings with their controls. Ensure IDs are unique and dynamic controls retain valid associations.
+6. Keep live announcements concise: announce meaningful operation state/outcome, not entire refreshed data collections. Avoid duplicate or overly chatty live regions.
+7. Ensure status/severity is communicated by text or icon plus text, not colour alone; align contrast with existing design tokens.
+8. Preserve a practical minimum 44px coarse-pointer target for ordinary interactive controls, with deliberate exceptions only for compact native checkbox/radio affordances that remain usable.
+9. Respect reduced-motion preferences and avoid focus traps or keyboard shortcuts that conflict with text entry/IME.
+
+Done when all identified interactive patterns have source-level names, roles, states, focus and keyboard behaviour; status is not colour-only; and touch-target/contrast rules are consistently applied. Screen-reader and device acceptance remains deferred.
+
+### Work package H — setup, dashboard, recovery and data-transfer product outcomes
+
+Scope: the still-open V1.2 user-outcome criteria, implemented through their existing canonical workflows.
+
+1. Setup: map each prerequisite to its owner and blocker/warning severity; ensure the wizard can be skipped and resumed without silently applying configuration or starting a live stream. Make preflight distinguish hard blockers from optional recommendations and link to the canonical fix.
+2. Dashboard health: define the authoritative source and freshness/last-updated state for runtime, selected model, llama.cpp inference service, Streamer.bot, OBS and hardware telemetry. Distinguish unavailable/stale data from healthy state.
+3. Error recovery: for each major error category, preserve technical details and provide a safe next action with a link to the owning workspace. Never recommend retrying a possibly-submitted external/destructive action without first reconciling its outcome.
+4. Export/import: document and enforce secret filtering, package version/schema validation, conflict detection, preview-to-apply snapshot identity, verified pre-mutation backup, draft/pending-operation guards and explicit partial/reconciliation outcomes. Import must not silently restart services.
+5. Saved profiles: clearly distinguish saved profile inventory, preview, active configuration and live runtime state. Applying a profile must disclose its exact effect and preserve conflict checks and recovery.
+6. Mobile/keyboard outcome: link each core workflow to the responsive and accessibility work packages above; do not mark the product outcome complete merely because one component has been corrected.
+7. Canonical settings ownership: reconcile every visible setting and search result to one owner; secondary surfaces link to that owner rather than creating duplicate editors.
+8. Configuration state comprehension: ensure the operator can identify saved, pending, applied and running values and the affected service/restart boundary without consulting source code.
+9. Update the product-outcome checklist only after all relevant owner work packages are complete; keep operator acceptance deferred until testing resumes.
+
+Done when each user outcome can be followed end-to-end through existing canonical owners, the UI explains the actual operational state and recovery path, and no competing editor or misleading health/apply claim remains.
+
+### Work package order and dependencies
+
+1. A (nested safety/defaults) and B (settings/help/terminology) establish safe visibility and accurate language.
+2. C (consumption/state model) must be based on the verified setting-to-consumer matrix; it informs D (editor feedback) and H (dashboard/setup/import/profile outcomes).
+3. D (editor lifecycle) should proceed by canonical owner, using the existing shared pending-editor and API mutation contracts; do not attempt a risky mass rewrite.
+4. E (visual hierarchy) and F (responsive implementation) should reuse the same shared components/tokens and can proceed workspace by workspace after the affected interaction semantics are clear.
+5. G (keyboard/accessibility implementation) is cross-cutting and must be applied as each component is changed, then completed as a systematic source audit.
+6. H closes the user-facing outcomes only after the underlying A–G work is in place.
+7. Keep the separately listed functional/browser/accessibility/operator validation items open until the user explicitly resumes validation.
+
+### Progress ledger for this breakdown
+
+- [ ] A — nested-control safety/default review and curation inventory complete.
+- [ ] B — settings help, terminology and qualified recommendations complete.
+- [ ] C — setting-to-consumer matrix and saved/applied/running comparisons complete.
+- [ ] D — canonical-editor save/concurrency/dirty-state audit complete.
+- [ ] E — shared visual hierarchy and control clarity complete.
+- [ ] F — responsive layout source implementation complete across all workspaces.
+- [ ] G — keyboard/ARIA/status/contrast/touch-target source implementation complete.
+- [ ] H — setup/dashboard/recovery/import/profile user outcomes complete.
+- [ ] Each work package has dated source-level evidence and updated owner documentation.
+- [ ] Functional, browser, device, screen-reader and operator acceptance remains deferred; do not mark this ledger complete from static inspection alone.
+
+---
+
 ## 1. Navigation and information architecture
 
 - [x] Reorganise primary navigation around user goals rather than internal implementation details (initial pass: removed the redundant Overview category and moved Setup & recovery into Monitoring & maintenance).
