@@ -4621,7 +4621,7 @@ async function refreshBackupSchedule({discard=false}={}){
  backupScheduleLoading=true;renderBackupScheduleState();
  try{
   const result=await api("/api/v1/backups/schedule"),schedule=result&&result.schedule;
-  if(!schedule||typeof schedule.enabled!=="boolean"||!Number.isInteger(schedule.interval_hours)||![6,12,24,48,168].includes(schedule.interval_hours)||!Number.isInteger(schedule.retention_count)||![3,7,14,30,60].includes(schedule.retention_count)||(schedule.last_run_at!==null&&schedule.last_run_at!==undefined&&typeof schedule.last_run_at!=="string"))throw new Error("The backup-schedule response has an invalid shape.");
+  if(!schedule||typeof schedule.enabled!=="boolean"||!Number.isInteger(schedule.interval_hours)||![6,12,24,48,168].includes(schedule.interval_hours)||!Number.isInteger(schedule.retention_count)||![3,7,14,30,60].includes(schedule.retention_count)||(schedule.last_run_at!==null&&(typeof schedule.last_run_at!=="string"||!Number.isFinite(Date.parse(schedule.last_run_at))||!/(?:Z|\+00:00)$/.test(schedule.last_run_at)))||(schedule.last_filename!==null&&schedule.last_filename!==undefined&&(typeof schedule.last_filename!=="string"||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(schedule.last_filename))))throw new Error("The backup-schedule response has an invalid shape.");
   const baseline={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
   backupScheduleBaseline=baseline;
   if(before!==JSON.stringify(readBackupScheduleEditor())){renderBackupScheduleState("Saved schedule loaded. Edits made while loading were preserved and remain unsaved.");return}
