@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import stat
 import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -14,6 +15,32 @@ from urllib.parse import urlsplit
 APP_DIR = Path.home() / ".config" / "localcast-ai"
 CONFIG_FILE = APP_DIR / "settings.json"
 BOT_LOGIN_DEFAULT = ""
+
+MAX_SETTINGS_FILE_BYTES = 4 * 1024 * 1024
+
+
+def _read_settings_text(settings_path: Path) -> str:
+    """Read a bounded regular settings file through a pinned no-follow descriptor."""
+    flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    descriptor = -1
+    try:
+        descriptor = os.open(settings_path, flags)
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError("Settings file must be a regular file.")
+        if metadata.st_size > MAX_SETTINGS_FILE_BYTES:
+            raise ValueError("Settings file exceeds the maximum supported size.")
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = -1
+            payload = handle.read(MAX_SETTINGS_FILE_BYTES + 1)
+        if len(payload) > MAX_SETTINGS_FILE_BYTES:
+            raise ValueError("Settings file exceeds the maximum supported size.")
+        return payload.decode("utf-8")
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
 
 
 def _parse_json_integer(value: str) -> int | None:
@@ -114,7 +141,7 @@ class Settings:
     def load(cls, config_file: Path | None = None) -> "Settings":
         settings_path = config_file or CONFIG_FILE
         try:
-            raw = json.loads(settings_path.read_text(encoding="utf-8"), parse_int=_parse_json_integer)
+            raw = json.loads(_read_settings_text(settings_path), parse_int=_parse_json_integer)
             if not isinstance(raw, dict):
                 return cls()
             defaults = cls()
@@ -203,10 +230,7 @@ class Settings:
                 temporary_path = Path(temporary.name)
                 temporary.write(json.dumps(asdict(self), indent=2))
                 temporary.write("\n")
-            try:
-                temporary_path.chmod(0o600)
-            except OSError:
-                pass
+            os.fchmod(temporary.fileno(), 0o600)
             os.replace(temporary_path, settings_path)
             temporary_path = None
         finally:
