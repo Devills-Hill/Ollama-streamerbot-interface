@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from streamerbot_ai import Chatbot
+from viewer_memory import ViewerMemory
 
 
 class ViewerMemoryContextTests(unittest.TestCase):
@@ -22,8 +22,8 @@ class ViewerMemoryContextTests(unittest.TestCase):
         })
 
     def test_each_viewer_receives_only_their_own_notes(self):
-        alice = Chatbot.format_viewer_memory_context(self.raw, "111")
-        bob = Chatbot.format_viewer_memory_context(self.raw, "222")
+        alice = ViewerMemory.format_viewer_memory_context(self.raw, "111")
+        bob = ViewerMemory.format_viewer_memory_context(self.raw, "222")
         self.assertIn("Alice", alice)
         self.assertIn("robotics", alice)
         self.assertIn("the tiny screwdriver", alice)
@@ -38,15 +38,15 @@ class ViewerMemoryContextTests(unittest.TestCase):
     def test_missing_or_unstable_viewer_id_receives_no_private_notes(self):
         for user_id in (None, "", "alice", "111x", 111):
             with self.subTest(user_id=user_id):
-                self.assertEqual(Chatbot.format_viewer_memory_context(self.raw, user_id), "")
+                self.assertEqual(ViewerMemory.format_viewer_memory_context(self.raw, user_id), "")
 
     def test_empty_and_invalid_memory_fail_closed(self):
-        self.assertEqual(Chatbot.format_viewer_memory_context("{}", "111"), "")
+        self.assertEqual(ViewerMemory.format_viewer_memory_context("{}", "111"), "")
         with self.assertRaises(ValueError):
-            Chatbot.format_viewer_memory_context("{invalid", "111")
+            ViewerMemory.format_viewer_memory_context("{invalid", "111")
 
     def test_memory_guidance_does_not_invent_visits_or_unretained_history(self):
-        context = Chatbot.format_viewer_memory_context(self.raw, "111")
+        context = ViewerMemory.format_viewer_memory_context(self.raw, "111")
         self.assertIn("never claim to remember a specific past visit", context)
         self.assertIn("Do not say welcome back solely because a record exists", context)
         self.assertNotIn("previous stream", context.casefold())
