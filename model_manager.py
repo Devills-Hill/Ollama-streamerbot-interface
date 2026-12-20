@@ -527,6 +527,79 @@ def _open_absolute_directory_nofollow(path: Path) -> int:
         raise
 
 
+def _entry_exists_at(directory_fd: int, name: str) -> bool:
+    """Check a directory entry without following a leaf symlink."""
+    try:
+        os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def _unlink_at(directory_fd: int, name: str) -> None:
+    """Remove a leaf relative to the transaction's pinned parent descriptor."""
+    try:
+        os.unlink(name, dir_fd=directory_fd)
+    except FileNotFoundError:
+        pass
+
+
+def _open_regular_file_readonly_fd(directory_fd: int, name: str):
+    flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    try:
+        descriptor = os.open(name, flags, dir_fd=directory_fd)
+    except OSError as exc:
+        raise ValueError("Expected a readable regular, non-symlink file.") from exc
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Expected a readable regular, non-symlink file.")
+        handle = os.fdopen(descriptor, "rb")
+        descriptor = -1
+        return handle
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
+def _open_regular_file_writable_fd(directory_fd: int, name: str, *, append: bool):
+    flags = (os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    if append:
+        flags |= os.O_APPEND
+    try:
+        descriptor = os.open(name, flags, 0o600, dir_fd=directory_fd)
+    except OSError as exc:
+        raise ValueError("Expected a writable regular, non-symlink partial file.") from exc
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Expected a writable regular, non-symlink partial file.")
+        if not append:
+            os.ftruncate(descriptor, 0)
+        handle = os.fdopen(descriptor, "ab" if append else "wb")
+        descriptor = -1
+        return handle
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
+def _sha256_file_fd(directory_fd: int, name: str) -> str:
+    digest = hashlib.sha256()
+    with _open_regular_file_readonly_fd(directory_fd, name) as handle:
+        for chunk in iter(lambda: handle.read(CHUNK_SIZE), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _promote_partial_without_overwrite_at(directory_fd: int, partial_name: str,
+                                           target_name: str) -> None:
+    """Atomically publish a partial within the pinned transaction directory."""
+    os.link(partial_name, target_name, src_dir_fd=directory_fd,
+            dst_dir_fd=directory_fd, follow_symlinks=False)
+    os.unlink(partial_name, dir_fd=directory_fd)
+
+
 def _promote_partial_without_overwrite(partial: Path, target: Path) -> None:
     """Publish a verified partial using one pinned parent directory descriptor."""
     # Both leaves share a parent. Pin that directory before publication so a
@@ -574,24 +647,19 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     # Pin the resolved parent for preflight inventory. Leaf checks and removal
     # are relative to this descriptor, so a concurrent parent-path swap cannot
     # redirect the resume offset or oversized-partial reset.
-    preflight_parent_fd = _open_absolute_directory_nofollow(target_parent)
+    transaction_parent_fd = _open_absolute_directory_nofollow(target_parent)
     try:
         try:
-            os.stat(target.name, dir_fd=preflight_parent_fd, follow_symlinks=False)
+            os.stat(target.name, dir_fd=transaction_parent_fd, follow_symlinks=False)
         except FileNotFoundError:
             pass
         else:
             raise FileExistsError(f"Model already exists: {target}")
-        partial_size = _regular_file_size_at(preflight_parent_fd, partial.name)
+        partial_size = _regular_file_size_at(transaction_parent_fd, partial.name)
         offset = partial_size if resume and partial_size is not None else 0
         if expected_size is not None and offset > expected_size:
-            try:
-                os.unlink(partial.name, dir_fd=preflight_parent_fd)
-            except FileNotFoundError:
-                pass
+            _unlink_at(transaction_parent_fd, partial.name)
             offset = 0
-    finally:
-        os.close(preflight_parent_fd)
     # Reject known-size downloads before opening a network connection when the
     # destination volume cannot hold the remaining bytes. This is especially
     # important for multi-gigabyte GGUF files and resumable partial downloads.
@@ -617,19 +685,19 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         match = re.fullmatch(r"bytes \*/(\d+)", content_range)
         response.close()
         if match and offset == int(match.group(1)) and (expected_size is None or offset == expected_size):
-            digest = _sha256_file_at(target_parent, partial.name)
-            with _open_regular_file_readonly_at(target_parent, partial.name) as check:
+            digest = _sha256_file_fd(transaction_parent_fd, partial.name)
+            with _open_regular_file_readonly_fd(transaction_parent_fd, partial.name) as check:
                 if check.read(4) != b"GGUF":
-                    partial.unlink(missing_ok=True)
+                    _unlink_at(transaction_parent_fd, partial.name)
                     raise ValueError("Retained partial file does not have the GGUF signature.")
             if expected_sha256 and digest.lower() != expected_sha256.lower():
                 partial.unlink(missing_ok=True)
                 raise ValueError("Retained partial file SHA-256 does not match Hugging Face's published checksum.")
             if progress:
                 progress(offset, expected_size if expected_size is not None else offset)
-            if target.exists():
+            if _entry_exists_at(transaction_parent_fd, target.name):
                 raise FileExistsError(f"Model appeared during download: {target}")
-            _promote_partial_without_overwrite(partial, target)
+            _promote_partial_without_overwrite_at(transaction_parent_fd, partial.name, target.name)
             return target
         partial.unlink(missing_ok=True)
         return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
@@ -684,11 +752,11 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     received = offset
     digest = hashlib.sha256()
     if offset:
-        with _open_regular_file_readonly_at(target_parent, partial.name) as existing:
+        with _open_regular_file_readonly_fd(transaction_parent_fd, partial.name) as existing:
             for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
                 digest.update(chunk)
     try:
-        with _open_regular_file_writable_at(target_parent, partial.name, append=bool(offset)) as handle:
+        with _open_regular_file_writable_fd(transaction_parent_fd, partial.name, append=bool(offset)) as handle:
             for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
                 if not chunk:
                     continue
@@ -750,6 +818,9 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     finally:
         response.close()
 
+
+    finally:
+        os.close(transaction_parent_fd)
 
 
 _PARTIAL_DOWNLOAD_NAME = re.compile(r"^\..+\.gguf\.[0-9a-f]{24}\.part$", re.IGNORECASE)
