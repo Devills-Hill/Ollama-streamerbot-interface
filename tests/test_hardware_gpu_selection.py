@@ -1,57 +1,101 @@
-"""Regression tests for NVIDIA GPU discovery and selection."""
+"""Regression tests for the current host GPU inventory and selection contract."""
+import json
+import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from pathlib import Path
+from unittest.mock import patch
 
-import streamerbot_ai
+from hardware_detection import detect_host_gpus, validate_hardware_settings
 
 
 class HardwareGPUSelectionTests(unittest.TestCase):
-    def test_parse_nvidia_smi_output_uses_stable_gpu_uuids(self):
-        output = (
-            "0, NVIDIA GeForce RTX 2070 SUPER, 8192, GPU-aaaa-1111\n"
-            "1, NVIDIA GeForce GTX 1660, 6144, GPU-bbbb-2222\n"
-        )
-        self.assertEqual(
-            streamerbot_ai.App.parse_nvidia_smi_output(output),
-            [
-                {"index": "0", "name": "NVIDIA GeForce RTX 2070 SUPER",
-                 "memory_mib": "8192", "uuid": "GPU-aaaa-1111"},
-                {"index": "1", "name": "NVIDIA GeForce GTX 1660",
-                 "memory_mib": "6144", "uuid": "GPU-bbbb-2222"},
+    def _hardware(self):
+        return {
+            "cpu": {"logical_cores": 16},
+            "gpu": {"available": True},
+            "gpus": [
+                {"uuid": "GPU-aaaa-1111", "name": "NVIDIA GeForce RTX 2070 SUPER", "memory_mb": 8192},
+                {"uuid": "GPU-bbbb-2222", "name": "NVIDIA GeForce GTX 1660", "memory_mb": 6144},
             ],
-        )
+            "recommendations": {
+                "backend_mode": "cpu", "cpu_threads": 8, "gpu_layers": 0,
+                "context_size": 4096, "parallel": 1,
+            },
+        }
 
-    def test_parse_nvidia_smi_output_skips_malformed_rows(self):
-        self.assertEqual(
-            streamerbot_ai.App.parse_nvidia_smi_output(
-                "not a device\n0, NVIDIA GPU, 8192, not-a-uuid\n"
-            ),
-            [],
-        )
+    def test_inventory_uses_stable_gpu_uuids_and_validated_memory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-inventory.json"
+            path.write_text(json.dumps({"gpus": [
+                {"uuid": "GPU-aaaa-1111", "name": "RTX 2070 SUPER",
+                 "memory_total_mb": 8192, "memory_free_mb": 7000},
+                {"uuid": "GPU-bbbb-2222", "name": "GTX 1660",
+                 "memory_total_mb": 6144, "memory_free_mb": 5000},
+            ]}), encoding="utf-8")
+            self.assertEqual(
+                detect_host_gpus(path),
+                [
+                    {"uuid": "GPU-aaaa-1111", "name": "RTX 2070 SUPER",
+                     "memory_mb": 8192, "memory_free_mb": 7000},
+                    {"uuid": "GPU-bbbb-2222", "name": "GTX 1660",
+                     "memory_mb": 6144, "memory_free_mb": 5000},
+                ],
+            )
 
-    def test_gpu_selection_accepts_auto_cpu_one_or_multiple_devices(self):
-        for selection in (
-            "auto", "-1", "GPU-aaaa-1111",
-            "GPU-aaaa-1111,GPU-bbbb-2222",
-        ):
-            with self.subTest(selection=selection):
-                self.assertTrue(streamerbot_ai.App.valid_gpu_selection(selection))
+    def test_inventory_skips_malformed_rows_and_duplicate_uuids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-inventory.json"
+            path.write_text(json.dumps({"gpus": [
+                {"uuid": "GPU-aaaa-1111", "name": "Valid", "memory_total_mb": 8192, "memory_free_mb": 7000},
+                {"uuid": "GPU-aaaa-1111", "name": "Duplicate", "memory_total_mb": 8192, "memory_free_mb": 7000},
+                {"uuid": "not-a-uuid", "name": "Invalid", "memory_total_mb": 8192, "memory_free_mb": 7000},
+                {"uuid": "GPU-bbbb-2222", "name": "Boolean memory", "memory_total_mb": True, "memory_free_mb": 1},
+            ]}), encoding="utf-8")
+            with patch.dict("os.environ", {"HOST_GPU_TELEMETRY_FILE": str(Path(directory) / "missing-telemetry.json")}):
+                self.assertEqual(
+                    detect_host_gpus(path),
+                    [{"uuid": "GPU-aaaa-1111", "name": "Valid",
+                      "memory_mb": 8192, "memory_free_mb": 7000}],
+                )
+
+    def test_gpu_selection_accepts_one_or_multiple_detected_devices(self):
+        hardware = self._hardware()
+        for selected in (["GPU-aaaa-1111"], ["GPU-aaaa-1111", "GPU-bbbb-2222"]):
+            with self.subTest(selected=selected):
+                result = validate_hardware_settings({
+                    "tuning_mode": "automatic", "backend_mode": "cpu",
+                    "cpu_threads": 8, "gpu_layers": 0, "context_size": 4096,
+                    "parallel": 1, "inference_gpu_uuids": selected,
+                }, hardware)
+                self.assertEqual(result["inference_gpu_uuids"], selected)
+                self.assertEqual(result["backend_mode"], "cuda")
+                self.assertGreater(result["gpu_layers"], 0)
 
     def test_gpu_selection_rejects_untrusted_or_malformed_values(self):
-        for selection in (None, [], "", "0", "GPU-abc;rm -rf /", "GPU-abc,"):
+        hardware = self._hardware()
+        base = {
+            "tuning_mode": "automatic", "backend_mode": "cpu",
+            "cpu_threads": 8, "gpu_layers": 0, "context_size": 4096,
+            "parallel": 1,
+        }
+        for selection in (None, [], "", "0", ["GPU-abc;rm -rf /"], ["GPU-abc,"],
+                          ["GPU-aaaa-1111", "GPU-aaaa-1111"], ["GPU-cccc-3333"]):
             with self.subTest(selection=selection):
-                self.assertFalse(streamerbot_ai.App.valid_gpu_selection(selection))
+                with self.assertRaises(ValueError):
+                    validate_hardware_settings({**base, "inference_gpu_uuids": selection}, hardware)
 
-    @patch("streamerbot_ai.subprocess.run")
-    def test_gpu_detection_queries_uuid_and_memory(self, run):
-        run.return_value = Mock(
-            stdout="0, NVIDIA GeForce RTX 2070 SUPER, 8192, GPU-aaaa-1111\n"
-        )
-        self.assertEqual(
-            streamerbot_ai.App.detect_nvidia_gpus()[0]["uuid"], "GPU-aaaa-1111"
-        )
-        run.assert_called_once()
-        self.assertIn("--query-gpu=index,name,memory.total,uuid", run.call_args.args[0])
+    def test_manual_cuda_requires_explicit_gpu_and_positive_offload(self):
+        hardware = self._hardware()
+        base = {
+            "tuning_mode": "manual", "backend_mode": "cuda",
+            "cpu_threads": 8, "gpu_layers": 1, "context_size": 4096,
+            "parallel": 1,
+        }
+        with self.assertRaisesRegex(ValueError, "explicitly selected GPU"):
+            validate_hardware_settings({**base, "inference_gpu_uuids": []}, hardware)
+        with self.assertRaisesRegex(ValueError, "at least one GPU offload layer"):
+            validate_hardware_settings({**base, "gpu_layers": 0,
+                                         "inference_gpu_uuids": ["GPU-aaaa-1111"]}, hardware)
 
 
 if __name__ == "__main__":
