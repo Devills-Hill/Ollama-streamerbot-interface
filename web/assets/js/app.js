@@ -3743,6 +3743,21 @@ async function confirmProfileEditorDiscard(action){
  }finally{setProfileOperationBusy(false)}
 }
 function setProfileOperationBusy(value){profileOperationBusy=Boolean(value);renderProfileEditorState()}
+function validateLoadedProfileIdentity(profile,expectedId){
+ const expectedRevision=profileRevisions.get(expectedId);
+ return Boolean(profile&&typeof profile==="object"&&!Array.isArray(profile)
+  &&profile.id===expectedId&&/^[a-f0-9]{12}$/.test(expectedId)
+  &&typeof profile.name==="string"&&profile.name.trim()===profile.name
+  &&profile.name.length>=1&&profile.name.length<=48
+  &&typeof profile.updated_at==="string"
+  &&/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$/.test(profile.updated_at)
+  &&Number.isFinite(Date.parse(profile.updated_at))
+  &&(!expectedRevision||profile.updated_at===expectedRevision)
+  &&profile.settings&&typeof profile.settings==="object"&&!Array.isArray(profile.settings)
+  &&profile.hardware&&typeof profile.hardware==="object"&&!Array.isArray(profile.hardware)
+  &&profile.character_profile&&typeof profile.character_profile==="object"&&!Array.isArray(profile.character_profile)
+  &&profile.model_parameters&&typeof profile.model_parameters==="object"&&!Array.isArray(profile.model_parameters));
+}
 function renderProfilePayload(profile){
  if(!profile||typeof profile.name!=="string"||!profile.settings||typeof profile.settings!=="object"||Array.isArray(profile.settings))throw new Error("The profile response is missing its name or settings.");
  $("profile-name").value=profile.name;
@@ -3840,6 +3855,7 @@ async function loadSelectedProfile({discard=false}={}){
  try{
   const result=await api("/api/v1/profiles/"+encodeURIComponent(id));
   if(requestId!==profileLoadRequest||$("profile-select").value!==id)return false;
+  if(!result||!validateLoadedProfileIdentity(result.profile,id))throw new Error("The server returned a profile with an invalid identity, revision or data shape.");
   renderProfilePayload(result.profile);
   announceStatus("profiles-status","Loaded saved profile “"+result.profile.name+"”. This is an editor load only; it has not been applied to current settings.");
   return true;
