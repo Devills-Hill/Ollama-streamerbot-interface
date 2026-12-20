@@ -71,7 +71,10 @@ try:
     if not fields or fields[0] != "cpu" or len(fields) < 5:
         raise ValueError("Host CPU counters unavailable")
     counters = [int(value) for value in fields[1:]]
-    total, idle = sum(counters), counters[3] + (counters[4] if len(counters) > 4 else 0)
+    # guest and guest_nice are already included in user and nice; counting
+    # them again inflates the denominator and understates CPU utilisation.
+    total = sum(counters[:8])
+    idle = counters[3] + (counters[4] if len(counters) > 4 else 0)
     previous_total, previous_idle = state.get("cpu_total"), state.get("cpu_idle")
     state["cpu_total"], state["cpu_idle"] = total, idle
     if isinstance(previous_total, int) and isinstance(previous_idle, int):
