@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 import shutil
+import stat
 import struct
 import threading
 import time
@@ -721,11 +722,23 @@ _GGUF_VALUE_FORMATS = {
 def inspect_gguf_file(path: str | Path) -> dict:
     """Read bounded GGUF header metadata without loading tensor data into memory."""
     candidate = Path(path)
-    if candidate.is_symlink() or not candidate.is_file():
-        raise ValueError("Model must be a regular, non-symlink GGUF file.")
-    size = candidate.stat().st_size
-    if size < 24:
-        raise ValueError("GGUF file is too small to contain a valid header.")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    try:
+        descriptor = os.open(candidate, flags)
+    except OSError as exc:
+        raise ValueError("Model must be a readable regular, non-symlink GGUF file.") from exc
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Model must be a regular, non-symlink GGUF file.")
+        size = info.st_size
+        if size < 24:
+            raise ValueError("GGUF file is too small to contain a valid header.")
+        handle_context = os.fdopen(descriptor, "rb")
+        descriptor = -1
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
 
     def read_exact(handle, length: int) -> bytes:
         if length < 0 or length > 1024 * 1024:
@@ -795,7 +808,7 @@ def inspect_gguf_file(path: str | Path) -> dict:
 
     relevant = {"general.architecture", "general.name", "general.file_type", "general.quantization_version"}
     values = {}
-    with candidate.open("rb") as handle:
+    with handle_context as handle:
         if read_exact(handle, 4) != b"GGUF":
             raise ValueError("File does not have a GGUF signature.")
         version = read_u32(handle)
@@ -808,7 +821,7 @@ def inspect_gguf_file(path: str | Path) -> dict:
         for _ in range(metadata_count):
             key = read_string(handle)
             value_type = read_u32(handle)
-            keep = key in relevant or key.endswith(".context_length") or key.endswith(".block_count") or key.endswith(".block_count")
+            keep = key in relevant or key.endswith(".context_length") or key.endswith(".block_count")
             value = read_value(handle, value_type, keep)
             if handle.tell() > 16 * 1024 * 1024:
                 raise ValueError("GGUF metadata header exceeds the 16 MiB inspection limit.")
