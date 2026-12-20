@@ -107,7 +107,9 @@ async function api(path,options={}){
   let data={};try{data=await response.json()}catch{if(!response.ok){const error=new Error("Server returned HTTP "+response.status+" without a readable error response.");error.status=response.status;throw error}throw new Error("Server returned an invalid response. Check the backend container logs.")}
   if(!response.ok){const error=new Error(data.error||("HTTP "+response.status+" "+response.statusText));error.status=response.status;error.responseData=data;throw error}
   if(trackMutationFeedback&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
-   if(data&&data.apply_info&&typeof data.apply_info==="object"&&!Array.isArray(data.apply_info)){
+   const applyInfoPresent=Object.prototype.hasOwnProperty.call(data,"apply_info");
+   const applyInfoValid=data.apply_info!==null&&typeof data.apply_info==="object"&&!Array.isArray(data.apply_info);
+   if(applyInfoPresent&&applyInfoValid){
     const feedback=feedbackNode;
     const rawApplyEntries=Object.entries(data.apply_info);
     const invalidApplyKeys=rawApplyEntries.filter(([key,info])=>typeof key!=="string"||!info||typeof info!=="object"||Array.isArray(info)||typeof info.description!=="string").map(([key])=>String(key));
@@ -141,6 +143,9 @@ async function api(path,options={}){
     const incompleteApplyMessage=invalidApplyKeys.length?" Apply/consumption guidance is incomplete for response entries: "+invalidApplyKeys.join(", ")+". The save response was successful, but refresh the owning editor and review its apply guidance before assuming all changes are active.":"";
     feedback.textContent=applySummary+incompleteApplyMessage+restartMessage;
     feedback.hidden=false;
+   }else if(applyInfoPresent&&!applyInfoValid){
+    feedbackNode.textContent="Request completed, but the server returned malformed apply/consumption guidance. Refresh the owning workspace and verify saved values and any required service action before assuming the change is active.";
+    feedbackNode.hidden=false;
    }else{
     feedbackNode.textContent="Request completed. Check the owning workspace for the operation result and any follow-up action.";
     feedbackNode.hidden=false;
