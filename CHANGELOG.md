@@ -1,3 +1,4 @@
+- Reject impossible calendar dates and out-of-range clock components in timezone-qualified GPU telemetry timestamps before parsing. Cache key `20261220-81`; static source review only.
 - Require timezone-qualified ISO 8601 capture timestamps in live GPU telemetry before parsing or recording sample history; preserve explicit null timestamps for unavailable snapshots. Cache key `20261220-80`; static source review only.
 - Reject duplicate GPU UUIDs in live telemetry snapshots before rendering, preventing repeated device cards and ambiguous UUID-keyed history. Cache key `20261220-79`; static source review only.
 - Apply strict integer schema-version validation to the GPU inventory telemetry fallback as well as the primary telemetry reader; reject boolean `true` rather than accepting it as integer `1`. Static source review only.
