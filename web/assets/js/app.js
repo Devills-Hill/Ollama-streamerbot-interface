@@ -1551,7 +1551,7 @@ async function refreshViewerDigests({afterMutation=false}={}){
  const requestId=++viewerDigestLoadRequest;
  const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount),openViewers=new Set(Array.from(root.querySelectorAll("details[data-viewer-id][open]"),item=>item.dataset.viewerId));root.setAttribute("aria-busy","true");announceStatus("digest-status","Loading…");
  try{
-  const result=await api("/api/v1/viewer-digests");if(requestId!==viewerDigestLoadRequest)return;const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items))||Object.values(digests).some(items=>items.some(item=>!item||typeof item.content!=="string"||typeof item.role!=="string"||typeof item.display!=="string"||typeof item.timestamp!=="number"||typeof item.pinned!=="boolean")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
+  const result=await api("/api/v1/viewer-digests");if(requestId!==viewerDigestLoadRequest)return;const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items))||Object.values(digests).some(items=>items.some(item=>!item||typeof item.content!=="string"||typeof item.role!=="string"||typeof item.display!=="string"||typeof item.timestamp!=="number"||!Number.isFinite(item.timestamp)||typeof item.pinned!=="boolean")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
   const viewerIds=Object.keys(digests).sort();
   if(!viewerIds.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No long-term conversation digests yet. Digests are created automatically when a viewer’s saved conversation history grows beyond 100 turns; older turns are then condensed into a small set of excerpts. Until that threshold is reached, recent turns remain in the viewer timeline rather than this list. The configured viewer-history retention period can also expire both recent history and digests.";fragment.appendChild(empty)}
   viewerIds.forEach(userId=>{
@@ -1559,7 +1559,7 @@ async function refreshViewerDigests({afterMutation=false}={}){
    const heading=document.createElement("summary");heading.textContent="Twitch user "+userId+" · "+digests[userId].length+" excerpt(s)";card.appendChild(heading);
    digests[userId].forEach((item,index)=>{
     count++;const entry=document.createElement("div");entry.style.cssText="border-top:1px solid #30394a;padding:10px 0";
-    const meta=document.createElement("small");meta.textContent=(item.role==="assistant"?"Companion":"Viewer")+" · "+(item.timestamp?new Date(item.timestamp*1000).toLocaleString():"timestamp unavailable")+(item.pinned?" · PINNED":"");entry.appendChild(meta);
+    const meta=document.createElement("small");meta.textContent=(item.role==="assistant"?"Companion":"Viewer")+" · "+(item.timestamp!==null&&item.timestamp!==undefined?new Date(item.timestamp*1000).toLocaleString():"timestamp unavailable")+(item.pinned?" · PINNED":"");entry.appendChild(meta);
     const body=document.createElement("p");body.textContent=item.content;entry.appendChild(body);
     const actions=document.createElement("div");actions.className="row";
     const pin=document.createElement("button");pin.className="secondary";pin.textContent=item.pinned?"Unpin":"Pin";pin.title=(item.pinned?"Remove pin from":"Pin")+" this excerpt for Twitch user "+userId;pin.setAttribute("aria-label",(item.pinned?"Unpin":"Pin")+" conversation excerpt "+(index+1)+" for Twitch user "+userId);pin.onclick=()=>updateDigestItem(userId,index,item.pinned?"unpin":"pin",undefined,item);
@@ -1653,7 +1653,7 @@ async function loadViewerFacts(){
   const factsHeading=document.createElement("h3");factsHeading.textContent="Fact provenance ("+data.facts.length+")";facts.appendChild(factsHeading);
   data.facts.forEach(fact=>{
    const entry=document.createElement("article");entry.style.cssText="border-top:1px solid #30394a;padding:10px 0";
-   const meta=document.createElement("small");meta.textContent=fact.field+" · "+fact.origin+" · confidence "+Number(fact.confidence).toFixed(2)+" · "+fact.status+" · "+(fact.observed_at?new Date(fact.observed_at*1000).toLocaleString():"date unavailable");entry.appendChild(meta);
+   const meta=document.createElement("small");meta.textContent=fact.field+" · "+fact.origin+" · confidence "+Number(fact.confidence).toFixed(2)+" · "+fact.status+" · "+(fact.observed_at!==null&&fact.observed_at!==undefined?new Date(fact.observed_at*1000).toLocaleString():"date unavailable");entry.appendChild(meta);
    const value=document.createElement("p");value.textContent=fact.value;entry.appendChild(value);
    if(fact.source_message){const source=document.createElement("details");const summary=document.createElement("summary");summary.textContent="View safe source message";source.appendChild(summary);const sourceText=document.createElement("p");sourceText.textContent=fact.source_message;source.appendChild(sourceText);entry.appendChild(source)}
    facts.appendChild(entry);
