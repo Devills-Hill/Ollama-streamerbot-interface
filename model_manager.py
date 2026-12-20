@@ -456,8 +456,6 @@ def _promote_partial_without_overwrite(partial: Path, target: Path) -> None:
     # the hard-link or cleanup operation into a different directory.
     if partial.parent != target.parent:
         raise ValueError("Partial download and model target must share a parent directory.")
-    flags = (os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0))
     directory_fd = _open_absolute_directory_nofollow(partial.parent)
     try:
         # A same-directory hard link is atomic and fails if the target exists;
