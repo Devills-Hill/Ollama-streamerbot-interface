@@ -34,6 +34,7 @@ class StreamerbotDiagnosticsTests(unittest.TestCase):
         self.assertIn("Twitch", report)
         self.assertIn("Message", report)
         self.assertIn("Launch", report)
+        self.assertIn("enabled: true", report)
         self.assertIn("1.2.3", report)
 
     def test_unknown_request_error_uses_safe_generic_type(self):
