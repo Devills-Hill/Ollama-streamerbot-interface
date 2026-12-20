@@ -298,7 +298,7 @@ async function refreshPartialDownloads({duringCleanup=false}={}){
   return false;
  }finally{
   partialDownloadsRefreshInFlight=false;
-  if(requestId===partialDownloadsRequestId){partialDownloadsBusy=false;if(button)button.disabled=false}
+  if(requestId===partialDownloadsRequestId){partialDownloadsBusy=partialDownloadsCleanupInFlight;if(button)button.disabled=partialDownloadsBusy}
  }
 }
 async function cleanupPartialDownload(path){
