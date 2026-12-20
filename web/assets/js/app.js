@@ -1039,7 +1039,7 @@ $("model-id-save").onclick=async()=>{
   const request=api("/api/v1/settings",{method:"POST",body:JSON.stringify({model:submitted,expected_values:{model:savedModelIdentifier}})});
    saveRequestSubmitted=true;
    const result=await request;
-  if(!result||result.saved!==true||!result.settings||result.settings.model!==submitted)throw new Error("The server did not confirm the requested model identifier.");
+  if(!result||result.saved!==true||!result.settings||result.settings.model!==submitted||!validateSingleSettingApplyAcknowledgement(result,"model","model_reload","Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model."))throw new Error("The server did not confirm the requested model identifier and its exact apply/restart metadata.");
   savedModelIdentifier=submitted;
   updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
  }catch(error){
@@ -1073,7 +1073,7 @@ $("inference-timeout-save").onclick=async()=>{
   const savePromise=api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted,expected_values:{inference_timeout:savedInferenceTimeout}})});
   saveRequestSubmitted=true;
   const result=await savePromise;
-  if(!result||result.saved!==true||!result.settings||result.settings.inference_timeout!==submitted)throw new Error("The server did not confirm the requested inference timeout.");
+  if(!result||result.saved!==true||!result.settings||result.settings.inference_timeout!==submitted||!validateSingleSettingApplyAcknowledgement(result,"inference_timeout","next_inference","Takes effect on the next model inference request."))throw new Error("The server did not confirm the requested inference timeout and its exact apply/restart metadata.");
   savedInferenceTimeout=submitted;
   updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
  }catch(error){
@@ -1123,6 +1123,13 @@ async function readBackSavedSetting(key,validateValue){
  const response=await api("/api/v1/settings");
  if(!response||!response.settings||!Object.prototype.hasOwnProperty.call(response.settings,key)||!validateValue(response.settings[key]))throw new Error("The settings read-back did not return a valid saved value for "+key+".");
  return response.settings[key];
+}
+function validateSingleSettingApplyAcknowledgement(result,key,mode,description){
+ const applyInfo=result?.apply_info;
+ const entry=applyInfo&&typeof applyInfo==="object"&&!Array.isArray(applyInfo)&&Object.keys(applyInfo).length===1?applyInfo[key]:null;
+ const entryValid=!!entry&&typeof entry==="object"&&!Array.isArray(entry)&&Object.keys(entry).sort().join(",")==="description,mode"&&entry.mode===mode&&entry.description===description;
+ const services=result?.restart_dependency_services;
+ return entryValid&&Array.isArray(result?.restart_required)&&result.restart_required.length===0&&!!services&&typeof services==="object"&&!Array.isArray(services)&&Object.keys(services).length===0;
 }
 $("save-character-guidance").onclick=async()=>{
  const button=$("save-character-guidance");if(button.dataset.saving==="true")return;const submitted=$("custom-instructions").value;
