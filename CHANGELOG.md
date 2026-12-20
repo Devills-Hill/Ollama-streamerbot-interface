@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Clarified the Hardware & Inference “Use recommended settings” action outcome. After loading hardware-aware values into the editor, the existing live status now announces that the values are unsaved and instructs the operator to save desired settings and separately apply them when required. Recommendation values, defaults and apply behaviour are unchanged. Advanced the app.js cache key to `20261220-170`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Improved accessibility and action clarity for dynamically generated inference-GPU assignment checkboxes. Each device-specific checkbox now references persistent help explaining that selection changes the desired assignment only and that saving and applying are separate operations. Existing device-specific accessible names and tooltips remain. Advanced the app.js cache key to `20261220-169`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
