@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import tempfile
 import threading
 import uuid
@@ -132,6 +133,32 @@ def _profile_id(value: object) -> str:
     return value
 
 
+def _read_profile_marker(marker: Path) -> str | None:
+    """Read the last-applied marker without following filesystem symlinks."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(marker, flags)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            return None
+        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            descriptor = -1
+            payload = json.load(handle)
+        if not isinstance(payload, dict):
+            return None
+        profile_id = payload.get("profile_id")
+        return profile_id if isinstance(profile_id, str) else None
+    except (OSError, ValueError, UnicodeError):
+        return None
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
 def _atomic_json(path: Path, payload: dict) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".profile-", suffix=".tmp", dir=path.parent)
     try:
@@ -221,12 +248,7 @@ def read_profile(data_dir: Path, profile_id: str) -> dict:
 
 def list_profiles(data_dir: Path) -> list[dict]:
     directory, marker = _paths(data_dir)
-    try:
-        # Never follow a marker symlink outside the application data directory.
-        active = (None if marker.is_symlink()
-                  else json.loads(marker.read_text(encoding="utf-8")).get("profile_id"))
-    except (OSError, ValueError, AttributeError):
-        active = None
+    active = _read_profile_marker(marker)
     results = []
     for path in sorted(directory.glob("*.json")):
         if path.is_symlink() or not re.fullmatch(r"[a-f0-9]{12}\.json", path.name):
@@ -308,12 +330,7 @@ def delete_profile(data_dir: Path, profile_id: str, confirmation: str) -> None:
         raise PermissionError("Type the exact DELETE PROFILE <id> confirmation.")
     read_profile(data_dir, identifier)
     (directory / f"{identifier}.json").unlink()
-    try:
-        # A symlinked marker is invalid state; deletion must not inspect its target.
-        active = (None if marker.is_symlink()
-                  else json.loads(marker.read_text(encoding="utf-8")).get("profile_id"))
-    except (OSError, ValueError, AttributeError):
-        active = None
+    active = _read_profile_marker(marker)
     if active == identifier:
         marker.unlink(missing_ok=True)
 
