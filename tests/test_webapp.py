@@ -347,8 +347,8 @@ class WebSettingsTests(unittest.TestCase):
         setup_start = source.index('if self.path == "/api/v1/setup":', post_start)
         setup_end = source.index('if self.path == "/api/v1/profiles":', setup_start)
         setup = source[setup_start:setup_end]
-        self.assertLess(setup.index("with SETTINGS_LOCK:"), setup.index("mark_setup_complete(DATA_DIR)"))
-        self.assertLess(setup.index("with SETTINGS_LOCK:", setup.index('if payload["action"] == "reopen":')), setup.index("reopen_setup(DATA_DIR)"))
+        self.assertLess(setup.index("with application_data_snapshot_lock():"), setup.index("mark_setup_complete(DATA_DIR)"))
+        self.assertLess(setup.index("with application_data_snapshot_lock():"), setup.index("reopen_setup(DATA_DIR)"))
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
             '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',
@@ -1411,7 +1411,11 @@ class WebViewerMemoryTests(unittest.TestCase):
                 delete_request = urllib.request.Request(
                     base + "/api/v1/viewers/123456",
                     method="DELETE",
-                    headers={"Authorization": "Bearer " + webapp.TOKEN},
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                    data=json.dumps({"expected_record": {
+                        "preferred_name": "Ada", "interests": ["robotics"], "community_jokes": [],
+                        "preferences": [], "relationship_context": [], "shared_moments": [],
+                    }}).encode(),
                 )
                 with urllib.request.urlopen(delete_request, timeout=2) as response:
                     self.assertTrue(json.loads(response.read())["deleted"])
