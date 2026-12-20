@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Local regression runner with shareable, split test reports.
-# No Docker, network, deployment, or application-data access.
+# No Docker, network, deployment, or persistent application-data access.
+# Tests receive a disposable APP_DATA_DIR that is removed on exit.
 set -uo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,8 +24,9 @@ Usage: bash run-tests.sh [--all|--ui]
 Every run creates a timestamped report directory under test-results/,
 plus a ZIP bundle and a latest-report.txt pointer. Reports are split into
 summary, environment, shell-check, Python-test, and failure files.
-The runner does not use Docker, access the network, deploy, or modify
-application data. The test-results directory is ignored by Git.
+The runner does not use Docker, access the network, or deploy. Tests receive
+a disposable APP_DATA_DIR under the system temporary directory; it is removed
+when the runner exits. The test-results directory is ignored by Git.
 HELP
     exit 0
     ;;
@@ -46,6 +48,12 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 REPORT_ROOT="$ROOT_DIR/test-results"
 REPORT_DIR="$REPORT_ROOT/$STAMP"
 mkdir -p "$REPORT_DIR"
+TEST_DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/localcast-ai-tests.XXXXXX")"
+cleanup_test_data() {
+  rm -rf -- "$TEST_DATA_DIR"
+}
+trap cleanup_test_data EXIT
+export APP_DATA_DIR="$TEST_DATA_DIR"
 SUMMARY="$REPORT_DIR/summary.txt"
 ENVIRONMENT="$REPORT_DIR/environment.txt"
 SHELL_LOG="$REPORT_DIR/shell-checks.txt"
