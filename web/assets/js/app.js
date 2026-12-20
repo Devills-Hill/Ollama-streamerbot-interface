@@ -1621,7 +1621,7 @@ async function loadViewerTimeline(){
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-history?"+params.toString());if(requestId!==viewerTimelineLoadRequest)return;
   if($("timeline-user-id").value.trim()!==userId||$("timeline-query").value.trim()!==query){announceStatus("timeline-status","The viewer or search text changed while this timeline was loading. The previous results remain displayed; load again to inspect the current fields.");return}
-  if(!data||!Array.isArray(data.messages)||data.messages.some(item=>!item||typeof item.content!=="string"))throw new Error("The conversation timeline response has an invalid shape.");
+  if(!data||!Array.isArray(data.messages)||data.messages.some(item=>!item||typeof item.content!=="string"||typeof item.role!=="string"||!Number.isFinite(item.timestamp)||(item.display!==undefined&&typeof item.display!=="string"))||(data.context_preview!==undefined&&typeof data.context_preview!=="string"))throw new Error("The conversation timeline response has an invalid shape.");
   const visibleMessages=data.messages.filter(item=>!query||item.content.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   visibleMessages.forEach(item=>{
    const row=document.createElement("article");row.style.cssText="border-top:1px solid #30394a;padding:10px 0";
