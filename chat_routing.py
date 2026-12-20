@@ -41,7 +41,12 @@ def reply_target_login(reply: Any) -> str:
     """Return the direct reply target, falling back to the thread root."""
     if not isinstance(reply, dict):
         return ""
+    # A thread-root author is not necessarily the direct recipient of this
+    # message. When Streamer.bot supplies thread metadata, fail closed rather
+    # than treating the root participant as a direct reply target.
+    if reply.get("threadUserLogin") or reply.get("thread_user_login"):
+        return ""
     return str(
         reply.get("userLogin") or reply.get("parentUserLogin")
-        or reply.get("parent_user_login") or reply.get("threadUserLogin") or ""
+        or reply.get("parent_user_login") or ""
     ).strip().casefold()
