@@ -144,7 +144,7 @@ function renderModelParameterEditState(message){
  if(save)save.disabled=modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh||!modelParametersBaseline||!modelParametersModel||!dirty;
  $("model-parameters-refresh").disabled=modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh;
  $("model-parameters-reset").disabled=modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh||!modelParametersBaseline||!modelParametersModel;
- Object.values(MODEL_PARAMETER_FIELDS).forEach(id=>{$(id).disabled=modelParametersSaving||modelParametersLoading});
+ Object.values(MODEL_PARAMETER_FIELDS).forEach(id=>{$(id).disabled=modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh});
  const state=message||(modelParametersSaving?"Saving model overrides…":!modelParametersBaseline?"Saved override state is unknown. Refresh before saving or resetting.":dirty?"Unsaved model override changes.":"Model overrides are saved.");
  announceStatus("model-parameters-status",state);
 }
