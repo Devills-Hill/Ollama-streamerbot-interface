@@ -3042,3 +3042,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Bounded capability configuration schemas as declarative JSON data. Validation now rejects excessive nesting/node counts, oversized containers and strings, non-string keys, oversized integers, non-finite floats and unsupported Python objects, with a 16 KiB serialized-size ceiling. Added regression coverage for rejected inputs and a valid nested schema. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
+
+## December 20, 2026
+- Hardened anonymous chat-rhythm aggregation against malformed clocks and out-of-order events. Appends now reject boolean/non-finite timestamps and invalid windows, prune against the greatest observed timestamp, and snapshots validate each timestamp once before counting. Added regression coverage for delayed events, invalid inputs and rolling-window counts. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
