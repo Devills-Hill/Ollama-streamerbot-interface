@@ -42,6 +42,11 @@ def _safe_prompt_excerpt(value: str, limit: int) -> str:
     return " ".join(value.split())[:limit]
 
 
+def _validate_retention_days(retention_days: object) -> None:
+    """Validate retention policy independently of whether a persistence file exists."""
+    _validate_retention_days(retention_days)
+
+
 def _identity(user_id: str) -> str:
     value = str(user_id or "").strip()
     if not re.fullmatch(r"[0-9]{1,32}", value):
@@ -201,6 +206,7 @@ def _merge_summary(existing: list[dict[str, Any]], evicted: list[dict[str, Any]]
 
 
 def append_viewer_message(directory: str | Path, user_id: str, role: str, display: str, content: str, retention_days: int = 0) -> None:
+    _validate_retention_days(retention_days)
     identity = _identity(user_id)
     if not isinstance(role, str) or role not in {"user", "assistant"}:
         raise ValueError("Unsupported conversation role.")
