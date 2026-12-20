@@ -159,6 +159,34 @@ class StreamerBotProtocolTests(unittest.TestCase):
              "platforms": {"Twitch": {"viewerCount": 12, "ratio": 1.5, "enabled": True}}},
         )
         self.assertEqual(response["platforms"]["Twitch"]["viewerCount"], 12)
+
+    def test_discovery_response_bounds_unvalidated_nested_fields(self):
+        oversized_account = {f"field{i}": i for i in range(257)}
+        with self.assertRaisesRegex(ValueError, "oversized object"):
+            StreamerBotProtocol.validate_discovery_response(
+                "GetBroadcaster",
+                {"status": "ok", "platforms": {"Twitch": oversized_account}},
+            )
+
+        deeply_nested = {"value": "ok"}
+        for _ in range(9):
+            deeply_nested = {"nested": deeply_nested}
+        with self.assertRaisesRegex(ValueError, "structure limits"):
+            StreamerBotProtocol.validate_discovery_response(
+                "GetInfo", {"status": "ok", "info": {}, "extension": deeply_nested},
+            )
+
+        with self.assertRaisesRegex(ValueError, "oversized text"):
+            StreamerBotProtocol.validate_discovery_response(
+                "GetActions", {"status": "ok", "actions": [], "extension": "x" * 4097},
+            )
+
+    def test_discovery_response_rejects_non_json_and_non_finite_extra_values(self):
+        for invalid in (object(), float("nan"), float("inf")):
+            with self.subTest(value=type(invalid).__name__), self.assertRaises(ValueError):
+                StreamerBotProtocol.validate_discovery_response(
+                    "GetInfo", {"status": "ok", "info": {}, "extension": invalid},
+                )
     def test_hello_packet_validation_and_authentication_modes(self):
         info, auth = StreamerBotProtocol.validate_hello_packet({
             "request": "Hello",
