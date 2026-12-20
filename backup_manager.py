@@ -36,7 +36,7 @@ def _backup_root(data_dir: Path) -> Path:
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     # Pin the directory itself before changing permissions. A pathname check
     # followed by chmod() could otherwise follow a replacement symlink.
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
     try:
         descriptor = os.open(root, flags)
     except OSError as error:
@@ -265,7 +265,7 @@ def create_backup(data_dir: Path) -> dict:
 def _inspect_archive_file(path: Path) -> tuple[dict, int]:
     """Validate an archive and obtain its size from the same pinned file handle."""
     try:
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
     except OSError as error:
         raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
     try:
