@@ -241,14 +241,17 @@ def read_host_gpu_telemetry(
         system["metrics"][key] = metric
 
     memory_status = system["metrics"]["memory"]["status"]
-    for value_key in ("memory_used_mb", "memory_total_mb"):
-        value = raw_system.get(value_key)
-        if (memory_status in {"live", "stale"}
-                and not isinstance(value, bool) and isinstance(value, (int, float))
-                and math.isfinite(value) and 0 <= value <= 2147483647):
-            system[value_key] = float(value)
-        else:
-            system[value_key] = None
+    raw_used, raw_total = raw_system.get("memory_used_mb"), raw_system.get("memory_total_mb")
+    valid_memory_pair = (
+        memory_status in {"live", "stale"}
+        and not isinstance(raw_used, bool) and isinstance(raw_used, (int, float))
+        and math.isfinite(raw_used) and 0 <= raw_used <= 2147483647
+        and not isinstance(raw_total, bool) and isinstance(raw_total, (int, float))
+        and math.isfinite(raw_total) and 0 < raw_total <= 2147483647
+        and raw_used <= raw_total
+    )
+    system["memory_used_mb"] = float(raw_used) if valid_memory_pair else None
+    system["memory_total_mb"] = float(raw_total) if valid_memory_pair else None
 
     return {
         "status": status,
