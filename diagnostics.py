@@ -139,8 +139,10 @@ def _resource_snapshot(data_dir: Path, model_dir: Path) -> dict:
             raw = path.read_text(encoding="ascii").strip()
             if raw == "max" and name == "container_memory_limit_bytes":
                 value = None
-            elif re.fullmatch(r"[0-9]+", raw):
+            elif len(raw) <= 20 and re.fullmatch(r"[0-9]+", raw):
                 value = int(raw)
+                if value > 18446744073709551615:
+                    value = None
                 if name == "container_memory_limit_bytes" and value == 0:
                     value = None
             else:
