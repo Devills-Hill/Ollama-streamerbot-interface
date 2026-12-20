@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import ipaddress
 import json
 from typing import Any
 
@@ -21,8 +22,23 @@ def query_obs_stream_status(host: str, port: int = 4455, password: str = "", tim
         raise ValueError("A valid OBS WebSocket host and port are required.")
     import websocket
 
+    # IPv6 literals must be bracketed in a WebSocket URL. The settings
+    # validator intentionally accepts both bracketed and unbracketed forms,
+    # so normalize them here rather than making valid IPv6 endpoints fail.
+    url_host = host
+    if ":" in host:
+        literal = host[1:-1] if host.startswith("[") and host.endswith("]") else host
+        try:
+            address = ipaddress.ip_address(literal)
+        except ValueError as exc:
+            raise ValueError("OBS host containing colons must be a valid IPv6 address.") from exc
+        if not isinstance(address, ipaddress.IPv6Address):
+            raise ValueError("OBS host containing colons must be a valid IPv6 address.")
+        url_host = f"[{address.compressed}]"
+    elif host.startswith("[") or host.endswith("]"):
+        raise ValueError("OBS host brackets are only valid around an IPv6 address.")
     connection = websocket.create_connection(
-        f"ws://{host}:{int(port)}", timeout=max(1.0, min(float(timeout), 10.0)),
+        f"ws://{url_host}:{int(port)}", timeout=max(1.0, min(float(timeout), 10.0)),
         enable_multithread=False, suppress_origin=True,
     )
     try:
