@@ -3056,3 +3056,6 @@ This release is under development on `develop`. It is not a production release u
 
 ### Fixed
 - Bound the complete Streamer.bot discovery response structure, including previously unchecked extension fields and nested account metadata, to prevent oversized or malformed payloads from entering cached state.
+
+### Fixed
+- Enforced a 1 MiB UTF-8 limit and strict JSON-number decoding on every inbound Streamer.bot WebSocket message.
