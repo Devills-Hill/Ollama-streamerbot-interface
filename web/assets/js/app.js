@@ -1936,7 +1936,7 @@ $("viewer-delete").onclick=async()=>{
   const deletePromise=api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE",body:JSON.stringify({expected_record})});
   deleteRequestSubmitted=true;
   const result=await deletePromise;
-  if(!result||result.success===false)throw new Error("The server did not confirm the deletion.");
+  if(!result||result.deleted!==true||!result.viewers||typeof result.viewers!=="object"||Array.isArray(result.viewers)||Object.prototype.hasOwnProperty.call(result.viewers,id))throw new Error("The server did not confirm deletion of the exact viewer record.");
   deleteConfirmed=true;
   delete savedViewerRecords[id];
   const selector=$("viewer-record-select");
