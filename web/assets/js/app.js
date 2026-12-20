@@ -4111,6 +4111,7 @@ function validateProfileApplySummary(summary){
  if(!summary||typeof summary!=="object"||Array.isArray(summary)
   ||!stringList(summary.changed_keys)||!stringList(summary.hardware_changed_keys)
   ||!stringList(summary.restart_required_keys)
+  ||!summary.hardware_changed_keys.every(key=>summary.restart_required_keys.includes(key))
   ||typeof summary.character_profile_changed!=="boolean"
   ||typeof summary.model_parameters_changed!=="boolean"
   ||typeof summary.model_reload_required!=="boolean"
