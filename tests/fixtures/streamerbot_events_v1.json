@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "description": "Synthetic, privacy-safe Streamer.bot transport fixtures. Names and messages are fictional placeholders; no viewer content, credentials or identifiers from real sessions.",
+  "packets": [
+    {
+      "case": "chat",
+      "timeStamp": "2026-01-01T12:00:00Z",
+      "event": {
+        "source": "Twitch",
+        "type": "ChatMessage"
+      },
+      "data": {
+        "userName": "fixture_viewer",
+        "message": "hello from fixture",
+        "messageId": "fixture-message-001"
+      }
+    },
+    {
+      "case": "follow",
+      "timeStamp": "2026-01-01T12:00:01Z",
+      "event": {
+        "source": "Twitch",
+        "type": "Follow"
+      },
+      "data": {
+        "userName": "fixture_follower"
+      }
+    },
+    {
+      "case": "subscription",
+      "timeStamp": "2026-01-01T12:00:02Z",
+      "event": {
+        "source": "Twitch",
+        "type": "Sub"
+      },
+      "data": {
+        "userName": "fixture_subscriber",
+        "subTier": "1000"
+      }
+    },
+    {
+      "case": "cheer",
+      "timeStamp": "2026-01-01T12:00:03Z",
+      "event": {
+        "source": "Twitch",
+        "type": "Cheer"
+      },
+      "data": {
+        "userName": "fixture_cheerer",
+        "bits": 100
+      }
+    },
+    {
+      "case": "raid",
+      "timeStamp": "2026-01-01T12:00:04Z",
+      "event": {
+        "source": "Twitch",
+        "type": "Raid"
+      },
+      "data": {
+        "userName": "fixture_raider",
+        "viewers": 25
+      }
+    },
+    {
+      "case": "stream_online",
+      "timeStamp": "2026-01-01T12:00:05Z",
+      "event": {
+        "source": "Twitch",
+        "type": "StreamOnline"
+      },
+      "data": {
+        "title": "Synthetic live event"
+      }
+    },
+    {
+      "case": "stream_offline",
+      "timeStamp": "2026-01-01T12:00:06Z",
+      "event": {
+        "source": "Twitch",
+        "type": "StreamOffline"
+      },
+      "data": {}
+    },
+    {
+      "case": "obs_scene",
+      "timeStamp": "2026-01-01T12:00:07Z",
+      "event": {
+        "source": "OBS",
+        "type": "SceneChanged"
+      },
+      "data": {
+        "sceneName": "Fixture Scene"
+      }
+    },
+    {
+      "case": "duplicate_delivery",
+      "timeStamp": "2026-01-01T12:00:08Z",
+      "event": {
+        "source": "Twitch",
+        "type": "Follow"
+      },
+      "data": {
+        "userName": "fixture_duplicate",
+        "messageId": "fixture-duplicate-001"
+      }
+    },
+    {
+      "case": "duplicate_delivery",
+      "timeStamp": "2026-01-01T12:00:08Z",
+      "event": {
+        "source": "Twitch",
+        "type": "Follow"
+      },
+      "data": {
+        "userName": "fixture_duplicate",
+        "messageId": "fixture-duplicate-001"
+      }
+    },
+    {
+      "case": "burst_1",
+      "timeStamp": "2026-01-01T12:00:09Z",
+      "event": {
+        "source": "Twitch",
+        "type": "Follow"
+      },
+      "data": {
+        "sequence": 1
+      }
+    },
+    {
+      "case": "burst_2",
+      "timeStamp": "2026-01-01T12:00:09Z",
+      "event": {
+        "source": "Twitch",
+        "type": "Follow"
+      },
+      "data": {
+        "sequence": 2
+      }
+    },
+    {
+      "case": "malformed_missing_type",
+      "timeStamp": "2026-01-01T12:00:10Z",
+      "event": {
+        "source": "Twitch"
+      },
+      "data": {}
+    },
+    {
+      "case": "malformed_non_object_data",
+      "timeStamp": "2026-01-01T12:00:11Z",
+      "event": {
+        "source": "Twitch",
+        "type": "Follow"
+      },
+      "data": "invalid"
+    }
+  ]
+}
