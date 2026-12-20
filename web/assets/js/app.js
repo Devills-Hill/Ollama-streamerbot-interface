@@ -2376,9 +2376,9 @@ async function refreshConfigurationOverview(){
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings({allowPending=false}={}){
  if(advancedSettingsRefreshInFlight)return false;
- advancedSettingsRefreshInFlight=true;
  const panel=$("system-complete-supported-settings-inventory"),button=$("advanced-settings-refresh");
  if(!allowPending&&pendingAdvancedSettingChanges().length){announceStatus("advanced-settings-status","Refresh paused: save or discard the current unsaved setting edits first. Your edits have been preserved.");return false}
+ advancedSettingsRefreshInFlight=true;
  const requestId=++advancedSettingsRefreshRequest;
  const draftAtDispatch=JSON.stringify(pendingAdvancedSettingChanges());
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
