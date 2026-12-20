@@ -81,7 +81,17 @@ def build_setup_overview(
         events = {}
     selected_events = sum(len(items) for items in events.values() if isinstance(items, list)) if isinstance(events, dict) else 0
     model_ready = llama.get("connected") is True
+    streamerbot = streamerbot if isinstance(streamerbot, dict) else {}
+    streamerbot_tcp_ready = streamerbot.get("connected") is True
     streamerbot_ready = runtime.get("connected") is True
+    if streamerbot_ready:
+        streamerbot_detail = "Authenticated WebSocket connected and subscriptions acknowledged."
+    elif streamerbot_tcp_ready:
+        streamerbot_detail = "The Streamer.bot TCP endpoint is reachable, but the authenticated WebSocket session or subscriptions are not ready. Open Streamer.bot settings and complete the connection setup."
+    elif streamerbot.get("connected") is False:
+        streamerbot_detail = "The configured Streamer.bot TCP endpoint is unreachable. Verify the host, port and Streamer.bot WebSocket server before reconnecting."
+    else:
+        streamerbot_detail = "The Streamer.bot connection could not be confirmed. Review the host, port and authenticated WebSocket status in Streamer.bot settings."
     obs = obs if isinstance(obs, dict) else {}
     obs_configured = obs.get("configured") is True
     obs_connected = obs.get("connected") is True
@@ -107,8 +117,8 @@ def build_setup_overview(
         {"id": "twitch", "title": "Twitch bot identity", "state": "ready" if bot_login_ready else "attention",
          "detail": "Bot login is configured." if bot_login_ready else "Set the Twitch bot login on the Streamer.bot tab.",
          "tab": "streamerbot", "required": True},
-        {"id": "streamerbot", "title": "Streamer.bot connection", "state": "ready" if streamerbot_ready else ("attention" if streamerbot.get("connected") is False else "optional"),
-         "detail": "Authenticated WebSocket connected and subscriptions acknowledged." if streamerbot_ready else "Connect Streamer.bot and complete authentication/subscription setup.",
+        {"id": "streamerbot", "title": "Streamer.bot connection", "state": "ready" if streamerbot_ready else "attention",
+         "detail": streamerbot_detail,
          "tab": "streamerbot", "required": True},
         {"id": "obs", "title": "OBS WebSocket connection", "state": "ready" if obs_connected else ("attention" if obs_configured else "optional"),
          "detail": "OBS WebSocket is reachable; stream status was read without changing OBS state." if obs_connected else ("OBS host and port are configured, but the WebSocket check failed. Open Connections and use Test connection to review the endpoint and password." if obs_configured else "Optional; configure the OBS WebSocket host and port if you want OBS stream-state integration."),
