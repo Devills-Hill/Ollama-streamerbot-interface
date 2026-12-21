@@ -3147,3 +3147,68 @@ def test_twitch_shared_chat_raid_null_user_and_strict_facts_and_source_isolation
     other_source = event_context_from_data(payload, "SharedChatRaid", "YouTube")
     assert "RAID-ASSOCIATED USER" not in other_source
     assert "must_not_be_raid_user_either" not in other_source
+
+def test_twitch_shared_chat_resub_keeps_subscriber_gifter_and_channels_separate():
+    payload = {
+        "user": {
+            "id": "subscriber-id", "login": "renewing_user", "name": "Renewing User",
+            "type": "user", "role": 1, "subscribed": True,
+            "subscriptionTier": "1000", "monthsSubscribed": 24, "color": "#abcdef",
+            "badges": [{"imageUrl": "https://private.invalid/user.webp"}],
+        },
+        "gifter": {"id": "gifter-id", "login": "original_gifter", "name": "Original Gifter", "type": "user"},
+        "gifterIsAnonymous": False,
+        "broadcaster": {"id": "channel-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "user"},
+        "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "user"},
+        "cumulativeMonths": 24, "durationMonths": 1, "streakMonths": 6,
+        "subTier": "1000", "createdAt": "2026-12-21T23:10:00Z",
+        "isPrime": False, "isGift": True, "isInSharedChat": True,
+        "isSharedChatHost": False, "isFromSharedChatGuest": True, "isTest": False,
+        "text": "withheld text", "parts": [{"type": "text", "text": "withheld parts"}],
+        "messageId": "withheld-message-id", "sourceMessageId": "withheld-source-message-id",
+        "systemMessage": "withheld system message",
+        "sourceBadges": [{"imageUrl": "https://private.invalid/source.webp"}],
+    }
+    result = event_context_from_data(payload, "SharedChatResub", "Twitch")
+    assert "RESUBSCRIBER (user){provider_id=subscriber-id, login=renewing_user, display_name=Renewing User}" in result
+    assert "ORIGINAL GIFTER (gifter){provider_id=gifter-id, login=original_gifter, display_name=Original Gifter}" in result
+    assert "BROADCASTER (channel context only; not subscriber){provider_id=channel-id, login=receiving_channel, display_name=Receiving Channel}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id, login=origin_channel, display_name=Origin Channel}" in result
+    assert "cumulativeMonths=24" in result and "durationMonths=1" in result and "streakMonths=6" in result
+    assert "subscriber_monthsSubscribed=24" in result and "subscriber_subscriptionTier=1000" in result
+    assert "isGift=true" in result and "isInSharedChat=true" in result
+    for withheld in ("withheld text", "withheld parts", "withheld-message-id", "withheld-source-message-id", "withheld system message", "private.invalid"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatResub", payload)
+    assert "data.user is the nullable subscriber" in guidance
+    assert "gifterIsAnonymous=true suppresses gifter identity" in guidance
+
+
+def test_twitch_shared_chat_resub_anonymity_null_roles_and_source_isolation():
+    payload = {
+        "user": None,
+        "gifter": {"login": "must_not_leak_anonymous_gifter"},
+        "gifterIsAnonymous": True,
+        "broadcaster": {"login": "must_not_be_subscriber"},
+        "source": {"login": "must_not_be_subscriber_either"},
+        "cumulativeMonths": True, "durationMonths": -1, "streakMonths": 3,
+        "isPrime": True, "isGift": False, "isInSharedChat": "true",
+        "isSharedChatHost": False, "isFromSharedChatGuest": None, "isTest": True,
+        "messageId": "must_not_leak_message_id",
+    }
+    result = event_context_from_data(payload, "SharedChatResub", "Twitch")
+    assert "RESUBSCRIBER (user)=unknown" in result
+    assert "ORIGINAL GIFTER=anonymous" in result
+    for forbidden in ("must_not_leak_anonymous_gifter", "must_not_be_subscriber", "must_not_be_subscriber_either", "must_not_leak_message_id"):
+        assert forbidden not in result
+    assert "cumulativeMonths=" not in result and "durationMonths=" not in result
+    assert "streakMonths=3" in result and "isPrime=true" in result and "isTest=true" in result
+    assert "isInSharedChat=" not in result
+    payload["gifterIsAnonymous"] = None
+    unknown = event_context_from_data(payload, "SharedChatResub", "Twitch")
+    assert "ORIGINAL GIFTER=unknown (anonymity flag missing or invalid)" in unknown
+    for invalid in (None, [], "untrusted"):
+        assert "RESUBSCRIBER (user)=unknown" in event_context_from_data(invalid, "SharedChatResub", "Twitch")
+    other_source = event_context_from_data(payload, "SharedChatResub", "YouTube")
+    assert "RESUBSCRIBER (user)" not in other_source
+    assert "must_not_be_subscriber_either" not in other_source
