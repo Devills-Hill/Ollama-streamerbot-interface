@@ -658,7 +658,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_moderator_removed_context`, exact `Twitch.ModeratorRemoved` dispatch in `event_context_from_data`, and event-specific identity guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting actor/target/broadcaster identities, null-role non-fallback, malformed identity fields, ignored injected identity fields, and source isolation.
 - Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Twitch.Modiversary`
+- [x] `Twitch.Modiversary` — schema-backed anniversary subject (`user`) and broadcaster context are separately mapped; nullable/malformed subject stays unknown; untrusted message fields withheld; regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.Modiversary` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/modiversary
+- Documentation result: schema `TwitchChatNotification_Modiversary`. The payload defines nullable `user` (TwitchUser) and `broadcaster` (TwitchBaseUser), required `createdAt`, required integer `months`, and required shared-chat/test booleans. The `user` schema includes nullable string identity fields `id`, `login`, and `name`; other user metadata is not promoted into identity roles.
+- Role map: `user` is the person whose Modiversary is being marked; `broadcaster` is channel context only. A missing, null, malformed or incomplete subject remains unknown; broadcaster is never substituted for the anniversary subject.
+- Facts: bounded subject and broadcaster provider ID/login/display name; bounded `createdAt`; schema-typed integer `months` (booleans excluded); and the four documented shared-chat/test booleans. No tenure beyond the documented `months` field is inferred.
+- Untrusted/withheld fields: `text`, `systemMessage`, `parts`, `messageId`, badges, and unrelated or undocumented fields are not exposed as authoritative event facts.
+- Implementation: `headless_event_policy._twitch_modiversary_context`, exact `Twitch.Modiversary` dispatch in `event_context_from_data`, and event-specific identity guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting subject/broadcaster identities, null-role non-fallback, malformed identity fields, integer validation, withheld message content/identifiers, and source isolation.
+- Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.PayItForward`
 - [ ] `Twitch.PermittedTermsAdded`
 - [ ] `Twitch.PermittedTermsDeleted`
