@@ -7664,3 +7664,52 @@ def test_elgato_camera_hub_prompter_auto_scroll_chapter_disabled_is_opaque_for_n
             "OPAQUE EVENT: Elgato.CameraHubPrompterAutoScrollChapterDisabled" in result
         )
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_prompter_auto_scroll_chapter_enabled_is_opaque_and_source_isolated():
+    payload = {
+        "device": {"name": "Injected device", "id": "private-device"},
+        "prompter": "Injected prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "user": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "autoScroll": True,
+        "enabled": True,
+        "state": "enabled",
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterAutoScrollChapterEnabled", "Elgato"
+    )
+    assert (
+        "OPAQUE EVENT: Elgato.CameraHubPrompterAutoScrollChapterEnabled" in result
+    )
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "Injected device", "private-device", "Injected prompter", "Private chapter",
+        "private-chapter", "Private script content", "Private channel",
+        "injected_owner", "injected_broadcaster", "enabled", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterAutoScrollChapterEnabled", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Elgato trigger variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "CameraHubPrompterAutoScrollChapterEnabled", "Twitch"
+    )
+
+
+def test_elgato_camera_hub_prompter_auto_scroll_chapter_enabled_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"chapter": None, "autoScroll": True}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterAutoScrollChapterEnabled", "Elgato"
+        )
+        assert (
+            "OPAQUE EVENT: Elgato.CameraHubPrompterAutoScrollChapterEnabled" in result
+        )
+        assert "no published WebSocket payload schema" in result
