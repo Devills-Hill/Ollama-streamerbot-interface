@@ -162,6 +162,57 @@ def _twitch_announcement_event_context(data: dict | None) -> str:
     return "; ".join(parts)[:1000]
 
 
+def _twitch_automatic_reward_redemption_context(data: dict | None) -> str:
+    """Render the schema-defined automatic reward redeemer, channel and reward facts."""
+    if not isinstance(data, dict):
+        return "AUTOMATIC REWARD REDEEMER=unknown; CHANNEL BROADCASTER=context only or unknown."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        identity("AUTOMATIC REWARD REDEEMER (user)", data.get("user")),
+        identity("CHANNEL BROADCASTER (context only; not the redeemer)", data.get("broadcaster")),
+    ]
+    for field in ("id", "rewardType", "createdAt", "redeemedAt"):
+        value = data.get(field)
+        if isinstance(value, str) and value.strip() and len(value.strip()) <= 160:
+            clean = " ".join(value.strip().split())
+            if not any(ord(ch) < 32 for ch in clean):
+                parts.append(f"{field}={clean}")
+    for field in ("channelPoints", "counter", "tempCounter", "userCounter", "tempUserCounter"):
+        value = data.get(field)
+        if isinstance(value, int) and not isinstance(value, bool) and -2_147_483_648 <= value <= 2_147_483_647:
+            parts.append(f"{field}={value}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    text_value = data.get("text")
+    if isinstance(text_value, str) and text_value.strip():
+        clean = " ".join(text_value.split())[:300]
+        parts.append(f"redemption_text={clean}")
+    emote = data.get("unlockedEmote")
+    if isinstance(emote, dict):
+        for field in ("type", "text"):
+            value = emote.get(field)
+            if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
+                parts.append(f"unlocked_emote_{field}={' '.join(value.strip().split())}")
+        zero_width = emote.get("zeroWidth")
+        if isinstance(zero_width, bool):
+            parts.append(f"unlocked_emote_zero_width={str(zero_width).lower()}")
+    return "; ".join(parts)[:1000]
+
+
 def event_context_from_data(
     data: dict | None, event_type: str = "", source: str = ""
 ) -> str:
@@ -174,6 +225,8 @@ def event_context_from_data(
         return _twitch_ad_run_event_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "announcement":
         return _twitch_announcement_event_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "automaticrewardredemption":
+        return _twitch_automatic_reward_redemption_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
