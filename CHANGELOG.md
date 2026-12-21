@@ -3558,3 +3558,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.NewSponsor` (`YouTubeNewSponsorEvent`). Kept nullable event-associated user separate from broadcast resource; retained documented user identity/role flags, event metadata, sponsor level and upgrade/test facts; treated level/broadcast descriptions as untrusted and withheld profile URLs. Added adversarial regression tests for identity separation, injected unrelated identities, null/malformed fields, strict booleans and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.NewSponsorOnlyEnded`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.NewSponsorOnlyEnded` (`YouTubeSponsorEvent`). Kept nullable moderator actor distinct from broadcast resource, retained documented moderator identity/role flags and event/broadcast metadata, treated broadcast title/description as untrusted and withheld moderator profile URLs. Added adversarial tests for role separation, injected identities, null/malformed fields, strict booleans and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.NewSponsorOnlyStarted`.
