@@ -486,7 +486,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_goal_begin_remains_opaque_and_source_scoped` supplies conflicting fake identities and trigger-variable-like fields and asserts none leak into context; verifies source isolation and silent guidance.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps intentionally empty; ambiguity resolved fail-closed; source-scoped opaque contract implemented; adversarial fixture added; regression test added; prompt guidance added; public-reaction safety gate says no reaction; roadmap/changelog updated. Tests not run and no live packet acceptance is claimed.
 - Static inspection and official docs only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 - [x] `Twitch.GoalEnd` — documented schema-backed channel-goal facts implemented; broadcaster remains context only; regression coverage added (tests not executed).
 
@@ -501,7 +501,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_goal_end_uses_documented_goal_fields_and_keeps_broadcaster_contextual` covers the documented payload, injected actor/target fields, null/malformed values, negative/bool amount rejection, and provider source isolation.
 - Twelve-step audit: catalogue lock and exact schema inspection complete; roles/facts mapped; ambiguity review completed; source-scoped contract implemented; adversarial fixture and regression added; prompt guidance and safety review completed; roadmap/changelog updated. Tests added but not executed; no live packet acceptance is claimed.
 - Static inspection and official docs only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 - [x] `Twitch.GoalProgress` — schema-backed channel-goal progress contract implemented from `TwitchChannelGoalEvent`; broadcaster remains channel context only, no contributor/actor/target is inferred; regression tests added (not executed).
 #### Completed event disposition — `Twitch.GoalProgress` (schema-backed)
@@ -535,7 +535,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_guest_star_session_begin_without_schema_stays_opaque` injects session/time, conflicting guest/broadcaster and other participant identities, and slot fields; asserts none are exposed, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
 - Static review and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 - [x] `Twitch.GuestStarSessionEnd` — official WebSocket page publishes no payload schema; implemented exact-source opaque/silent handling and regression coverage (tests not run).
 #### Completed event disposition — `Twitch.GuestStarSessionEnd` (safely opaque)
 
@@ -548,7 +548,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_guest_star_session_end_without_schema_stays_opaque` injects session/time, conflicting guest/broadcaster and other participant identities, slot and status fields; asserts none are exposed, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
 - Static review and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 - [x] `Twitch.GuestStarSettingsUpdate` — documented settings-only schema implemented; no human identity roles inferred; regression coverage added (tests not executed).
 
 #### Completed event disposition — `Twitch.GuestStarSettingsUpdate` (schema-backed settings event)
@@ -562,7 +562,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_guest_star_settings_update_uses_only_documented_settings_and_no_identity_roles` covers every documented field and adversarial injected identities/fields; `test_twitch_guest_star_settings_update_rejects_malformed_and_null_values` covers strict types and nullable layout. Both verify source isolation.
 - All 12 audit steps completed for the documented settings-only contract. Tests added but not executed; no live packet acceptance is claimed.
 - Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 - [x] `Twitch.GuestStarSlotUpdate` — no WebSocket schema published; exact-source opaque/silent handling and regression coverage added (tests not executed).
 
@@ -576,7 +576,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_guest_star_slot_update_without_schema_stays_opaque` injects slot/action-like fields, conflicting identities, settings and session/state values; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
 - Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 - [x] `Twitch.HypeChat` — no WebSocket schema published; exact-source opaque/silent handling and regression coverage added (tests not executed).
 #### Completed event disposition — `Twitch.HypeChat` (safely opaque)
@@ -589,7 +589,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_hype_chat_without_schema_stays_opaque` injects conflicting viewer/broadcaster/sender identities, message/text, amount/currency, level/tier and timestamp; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
 - Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 - [x] `Twitch.HypeChatLevel` — no WebSocket schema published; exact-source opaque/silent handling and regression coverage added (tests not executed).
 #### Completed event disposition — `Twitch.HypeChatLevel` (safely opaque)
@@ -602,7 +602,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_hype_chat_level_without_schema_stays_opaque` injects conflicting viewer/broadcaster/sender identities, message/text, amount/currency, level/hypeLevel/tier and timestamp; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
 - Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 - [x] `Twitch.HypeTrainEnd` — official WebSocket page publishes no schema; exact-source opaque/silent handling and adversarial regression coverage added (tests not executed).
 - [x] `Twitch.HypeTrainLevelUp` — official WebSocket page publishes no schema; exact-source opaque/silent handling and adversarial regression coverage added (tests not executed).
@@ -842,7 +842,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_shared_chat_community_sub_gift_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for conflicting gifter/recipient/channel identities, nullable gifter, invalid numeric/boolean values, withheld fields, malformed payloads and source isolation.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; ambiguous roles kept distinct; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 - [x] `Twitch.SharedChatGiftPaidUpgrade` — schema-backed subscriber/original-gifter/broadcaster/shared-chat-source roles kept separate; anonymous gifter suppression enforced; documented subscriber facts and strict flags; regression tests added (not executed).
 
@@ -860,7 +860,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_shared_chat_resub_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for conflicting subscriber/gifter/channel identities, explicit anonymity despite a populated gifter object, missing anonymity, null/malformed subscriber, strict numeric/boolean handling, withheld content and source isolation.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; anonymity semantics verified; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 #### Completed event disposition — `Twitch.SharedChatRaid` (schema-backed; precise user role undocumented)
 
@@ -874,7 +874,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_shared_chat_raid_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for conflicting event-user/channel identities, null/malformed user, strict count/timestamp/boolean handling, withheld fields and source isolation.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role ambiguity explicitly retained rather than guessed; fact map documented; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 #### Completed event disposition — `Twitch.SharedChatPrimePaidUpgrade` (schema-backed)
 
@@ -888,7 +888,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_shared_chat_prime_paid_upgrade_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for conflicting subscriber/channel identities, null/malformed subscriber, strict numeric/boolean handling, upgrade-tier facts, withheld fields and source isolation.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; absence of gifter/anonymity roles resolved; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 #### Completed event disposition — `Twitch.SharedChatPayItForward` (schema-backed)
 
@@ -902,7 +902,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_shared_chat_pay_it_forward_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for conflicting forwarder/gifter/source identities, explicit anonymity despite a populated gifter object, missing anonymity, null/malformed user, withheld fields and source isolation.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; trigger documentation used only as semantic corroboration; role/fact maps documented; snake_case anonymity property verified; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 #### Completed event disposition — `Twitch.SharedChatMessageDeleted` (schema-backed)
 
@@ -915,7 +915,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_shared_chat_message_deleted_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for conflicting moderator/author/source identities, unsupported broadcaster/message fields, null/malformed roles, strict booleans and source isolation.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema and separate Action trigger docs inspected; role/fact maps documented; role and content ambiguity resolved; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 #### Completed event disposition — `Twitch.SharedChatGiftPaidUpgrade` (schema-backed)
 
@@ -929,7 +929,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_shared_chat_gift_paid_upgrade_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for conflicting subscriber/gifter/channel/source identities, explicit anonymity despite a populated gifter object, missing anonymity flag, null/malformed subscriber, withheld fields and source isolation.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; anonymity ambiguity resolved fail-closed; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 - [x] `Twitch.SharedChatMessageDeleted` — schema-backed moderator/targetUser/source roles kept distinct; message identifier withheld; strict shared-chat/test flags; regression tests added (not executed).
 - [x] `Twitch.SharedChatPayItForward` — schema-backed forwarder/original-gifter/source roles kept distinct; snake_case anonymity suppression enforced; documented user subscription facts and strict flags; regression tests added (not executed).
@@ -946,7 +946,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SharedChatUserUnbanned` — schema-backed moderator, unbanned target, broadcaster and shared-chat source kept distinct; bounded identities/timestamp and strict flags; no undocumented reason/duration; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedChatUserUntimedout` — schema-backed moderator, untimed-out target, broadcaster and shared-chat source kept distinct; bounded identities/timestamp and strict flags; no undocumented reason/duration; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedModiversary` — schema-backed anniversary subject, receiving broadcaster and shared-chat source kept distinct; anniversary months separated from subscription months; bounded metadata and strict flags; message content/badges withheld; adversarial regression tests added (not executed).
-- [ ] `Twitch.ShieldModeBegin`
+- [x] `Twitch.ShieldModeBegin` — schema-backed nullable moderator actor, timestamps and strict shared-chat/test flags; no undocumented participant or channel roles inferred; adversarial regression tests added (not executed).
 - [ ] `Twitch.ShieldModeEnd`
 - [ ] `Twitch.ShoutoutCreated`
 - [ ] `Twitch.ShoutoutReceived`
@@ -2046,14 +2046,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
 - **Next action:** `Twitch.GuestStarGuestUpdate` is safely opaque because its exact official WebSocket page publishes no schema; next process `Twitch.GuestStarSessionBegin` through all 12 steps. Do not request user-exported data as a prerequisite.
-\n\n### Event audit — Twitch.GoalProgress — 2026-12-21\n\n- Completed all 12 sequential audit steps for the exact `Twitch.GoalProgress` event. Schema-backed channel goal progress facts are extracted; broadcaster is channel context only, and the schema provides no human contributor/actor/target role.\n- Regression coverage added for documented fields, null/invalid values, unsupported injected identities/fields and source isolation. Tests not run.\n- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.\n- **Next event:** `Twitch.ShieldModeBegin`.\n
+\n\n### Event audit — Twitch.GoalProgress — 2026-12-21\n\n- Completed all 12 sequential audit steps for the exact `Twitch.GoalProgress` event. Schema-backed channel goal progress facts are extracted; broadcaster is channel context only, and the schema provides no human contributor/actor/target role.\n- Regression coverage added for documented fields, null/invalid values, unsupported injected identities/fields and source isolation. Tests not run.\n- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.\n- **Next event:** `Twitch.ShieldModeEnd`.\n
 
 ### Event audit — Twitch.GuestStarGuestUpdate — 2026-12-21
 
 - Completed all 12 sequential audit steps for the exact `Twitch.GuestStarGuestUpdate` event. Official page explicitly publishes no schema/properties; payload remains opaque and cannot trigger a public reaction based on guessed facts.
 - Added source-scoped opaque context, dedicated safety guidance and adversarial regression coverage. During the static review, repaired a missing `_twitch_goal_end_context` helper that the prior GoalProgress edit had inadvertently displaced; GoalEnd now has its own schema-backed formatter including `endedAt`, while GoalProgress retains its own formatter. Added regression coverage for GoalEnd to prevent recurrence.
 - Tests not run; no live packet acceptance claimed. No builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 
@@ -2063,7 +2063,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Kept session ID, start time, broadcaster, guest, participant, slot, status and all other payload values opaque. The separate Action trigger variables `%sessionId%` and `%startedAt%` are not substituted for WebSocket schema evidence.
 - Added exact-source context handling, no-public-reaction guidance and adversarial regression coverage for injected conflicting identities and Guest Star-like fields.
 - Tests not run; no live packet acceptance claimed. No builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 
@@ -2073,7 +2073,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Kept session ID, start/end time, broadcaster, guest, participant, slot, status and all other payload values opaque. The separate Action trigger variables `%sessionId%`, `%startedAt%` and `%endedAt%` are not substituted for WebSocket schema evidence.
 - Added exact-source context handling, no-public-reaction guidance and adversarial regression coverage for injected conflicting identities and Guest Star-like fields.
 - Tests not run; no live packet acceptance claimed. No builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.HypeTrainEnd — 2026-12-21
@@ -2084,7 +2084,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: added `_twitch_hype_train_end_context`, exact `Twitch.HypeTrainEnd` dispatch, and dedicated no-public-reaction guidance.
 - Regression: `test_twitch_hype_train_end_without_schema_stays_opaque` injects conflicting broadcaster/viewer/contributor identities and plausible Hype Train fields; it asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - Tests added but not executed; no live packet acceptance is claimed. Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.HypeTrainLevelUp — 2026-12-21
@@ -2096,8 +2096,8 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: added `_twitch_hype_train_level_up_context`, exact `Twitch.HypeTrainLevelUp` dispatch, and dedicated no-public-reaction guidance.
 - Regression: `test_twitch_hype_train_level_up_without_schema_stays_opaque` injects conflicting broadcaster/viewer/contributor identities, all three top-contributor groups and Action-trigger-like Hype Train fields; it asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed. Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
-\n\n### Event audit — Twitch.PredictionCreated — 2026-12-21\n\n- Completed all 12 sequential audit steps for `Twitch.PredictionCreated`. The official WebSocket event page explicitly publishes **No Schema Available**, an empty schema and no properties. The separate Prediction Created Action trigger documentation is not WebSocket payload evidence and was not used to infer fields.\n- Implemented an exact-source opaque/silent contract. No prediction ID/title, outcomes, outcome IDs/colors, vote or point totals, prediction window, timestamps, broadcaster, creator, voter, moderator or other participant identity is extracted or inferred. Public reaction is prohibited.\n- Added adversarial regression coverage for injected prediction/outcome/vote/timing fields, conflicting identities, source isolation and null/non-object payloads. Tests added but not run.\n- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.\n- **Next event:** `Twitch.ShieldModeBegin`.\n
+- **Next event:** `Twitch.ShieldModeEnd`.
+\n\n### Event audit — Twitch.PredictionCreated — 2026-12-21\n\n- Completed all 12 sequential audit steps for `Twitch.PredictionCreated`. The official WebSocket event page explicitly publishes **No Schema Available**, an empty schema and no properties. The separate Prediction Created Action trigger documentation is not WebSocket payload evidence and was not used to infer fields.\n- Implemented an exact-source opaque/silent contract. No prediction ID/title, outcomes, outcome IDs/colors, vote or point totals, prediction window, timestamps, broadcaster, creator, voter, moderator or other participant identity is extracted or inferred. Public reaction is prohibited.\n- Added adversarial regression coverage for injected prediction/outcome/vote/timing fields, conflicting identities, source isolation and null/non-object payloads. Tests added but not run.\n- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.\n- **Next event:** `Twitch.ShieldModeEnd`.\n
 
 ### Event audit — Twitch.PredictionLocked — 2026-12-21
 
@@ -2105,7 +2105,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented an exact-source opaque/silent contract. No prediction ID/title, outcomes, outcome IDs/colors, vote or point totals, prediction window, creation/lock timestamps, broadcaster, creator, voter, moderator or other participant identity is extracted or inferred. Public reaction is prohibited.
 - Added adversarial regression coverage for injected prediction/outcome/vote/timing fields, conflicting identities, source isolation and null/non-object payloads. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.PredictionUpdated — 2026-12-21
@@ -2114,7 +2114,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented an exact-source opaque/silent contract. No prediction ID/title, outcomes, outcome IDs/colors, vote or point totals, prediction window, creation/update timestamps, broadcaster, creator, voter, moderator or other participant identity is extracted or inferred. Public reaction is prohibited.
 - Added adversarial regression coverage for injected prediction/outcome/vote/timing fields, conflicting identities, source isolation and null/non-object payloads. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.PresentViewers — 2026-12-21
@@ -2123,7 +2123,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented an exact-source opaque/silent contract. No viewer list/count, present or active viewer identity, user ID/login/display name, broadcaster/channel/participant identity, timestamp, presence state or other payload fact is extracted or inferred. Public reaction is prohibited.
 - Added adversarial regression coverage for injected viewer identities/counts, conflicting broadcaster/viewer identities, timestamps, source isolation and null/non-object payloads. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.PrimePaidUpgrade — 2026-12-21
@@ -2132,7 +2132,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source schema-backed extraction for the two distinct identities, subscriber `monthsSubscribed`/`role`/`subscribed`/`subscriptionTier`, top-level `upgradeTier`/`upgradeTierString`, `createdAt`, and documented shared-chat/test flags. Withheld `systemMessage`, `messageId`, badges, image URLs and undocumented fields. Missing, null and malformed identities remain unknown; broadcaster is never substituted for subscriber.
 - Added regression coverage for distinct identities, null/missing identities, malformed metadata, withheld fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.PyramidBroken — 2026-12-21
@@ -2141,7 +2141,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source extraction of breaker identity and documented role/subscribed/type fields, separate nullable owner identity, `total`, `width`, nullable `emote`, `FirstMessage`, nullable `FirstMessageTimestamp`, and `ReturningChatter`. No broadcaster/creator identity is inferred. Null, missing and malformed identity values remain unknown; booleans are not accepted as integers.
 - Added regression coverage for conflicting breaker/owner identities, missing/null roles, malformed values, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.PyramidSuccess — 2026-12-21
@@ -2150,7 +2150,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source extraction of the nullable creator identity, documented role/subscribed/type fields and typed pyramid facts. Missing, null and malformed creator identities remain unknown; broadcaster, owner-like and arbitrary creator fields are never substituted. Integer fields reject booleans and negative/out-of-range values; untrusted extra fields are ignored.
 - Added adversarial regression coverage for creator/channel identity conflicts, null creator, malformed identity/metadata, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.Raid — 2026-12-21
@@ -2159,7 +2159,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source extraction of the raider's documented nullable `id`, `login` and `name`, required `type`, integer `viewers`, `createdAt` and the four shared-chat/test flags. Null/malformed raider identities remain unknown; broadcaster/target-like extra fields cannot replace the raider. Boolean values are rejected as integers; strings and booleans are type-checked and bounded.
 - Added adversarial regression coverage for conflicting raider/channel/target identities, null raider, null identity fields, malformed values, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 
@@ -2170,7 +2170,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented an exact-source opaque/silent contract. No raider, cancelled raid target, broadcaster, actor, recipient, channel, profile image, raid direction, timestamp or other payload fact is extracted or inferred. Public reaction is prohibited.
 - Added adversarial regression coverage for conflicting identities, Action-trigger-like fields, null/non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.RaidSend — 2026-12-21
@@ -2180,7 +2180,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source extraction of nullable target-user `id`, `login`, `name` and documented `type`, integer `viewers`, `createdAt` and shared-chat/test flags. Null/malformed target identities remain unknown; no fallback to sender/broadcaster/other participants. Boolean values are rejected as integers; bounded strings and strict booleans are enforced. `profileImageUrl` is deliberately withheld.
 - Added adversarial regression coverage for conflicting target/sender/broadcaster identities, null target, malformed fields, withheld profile URL, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.RaidStart — 2026-12-21
@@ -2190,7 +2190,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source extraction of each role's documented nullable `id`, `login`, `name` and required `type`, plus integer `viewers`, `createdAt` and shared-chat/test flags. Null/malformed identities remain unknown. Boolean values are rejected as integers; bounded strings and strict booleans are enforced. `profileImageUrl` is withheld.
 - Added adversarial regression coverage for conflicting broadcaster/target/other-user identities, each role independently null, malformed identity/metadata, withheld profile URL, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.ReSub — 2026-12-21
@@ -2200,7 +2200,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source extraction of documented identity fields, subscriber months/role/subscribed/tier metadata, cumulative/duration/streak months, subscription tier, createdAt, gift/Prime and shared-chat/test flags. Integer and boolean fields are type/range checked; bounded strings are sanitized. Text, parts, systemMessage, messageId, badges and image URLs are withheld.
 - Added adversarial regression coverage for conflicting subscriber/gifter/broadcaster identities, anonymous gifter suppression, null and malformed roles/metadata, withheld untrusted content, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.RewardCreated — 2026-12-21
@@ -2226,7 +2226,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source extraction of bounded redeemer/broadcaster identity fields, documented reward identity/title/prompt/group/cost and configuration flags, redemptionId/status, counter/userCounter, createdAt/redeemedAt and shared-chat/test flags. Numeric and boolean types are strictly validated; strings are bounded and sanitized. User-controlled `userInput` is withheld and never treated as instructions.
 - Added adversarial regression coverage for conflicting roles, null/malformed identities, reward metadata and numeric/boolean validation, untrusted userInput withholding, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.RewardRedemptionUpdated — 2026-12-21
@@ -2236,7 +2236,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Extracted only documented reward metadata, `redemptionId`, `status`, `createdAt` and shared-chat/test flags. The schema does not publish `counter`, `userCounter` or `redeemedAt`; these are not consumed even if injected. `userInput` is untrusted and withheld.
 - Added adversarial regression coverage for role conflicts, null/malformed identities, strict field types, untrusted input, undocumented injected fields, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.RewardUpdated — 2026-12-21
@@ -2246,7 +2246,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source opaque/silent handling. No reward ID/title/cost/prompt/settings, updater, creator, broadcaster, actor, user, timestamp or other payload fact is extracted or inferred. Public reaction from guessed details is prohibited.
 - Added adversarial regression coverage for reward-like and identity-like injected fields, null/non-object payloads, public-reaction guidance and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SevenTVEmoteAdded — 2026-12-21
@@ -2256,7 +2256,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source resource handling. Bounded name/type and strict boolean zeroWidth are retained; imageUrl is withheld and unknown/injected fields are ignored. Null/malformed values are not guessed.
 - Added adversarial regression coverage for resource-only attribution, image URL withholding, nullable/invalid values, injected identities and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 
@@ -2267,7 +2267,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented an exact-source opaque/silent disposition. No emote name/type/image URL, actor, creator, moderator, broadcaster, timestamp or other payload fact is extracted or inferred. Public reaction is prohibited.
 - Added adversarial regression coverage for injected resource fields, conflicting identities, null/non-object payloads, public-reaction suppression and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedChatAnnouncement — 2026-12-21
@@ -2277,7 +2277,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded author/channel identities, sanitized announcement text, bounded color/timestamp and strict shared-chat/test flags. `parts`, `systemMessage`, badges, image URLs and message identifiers are withheld.
 - Added adversarial regression tests for conflicting identities, null author, channel-role separation, untrusted text, withheld fields, strict booleans, malformed payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedChatSessionBegin — 2026-12-21
@@ -2287,7 +2287,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded host/broadcaster/participant base-user identities (maximum ten participants), nullable `sessionId`, `createdAt` and strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest` booleans. Unsupported message/system fields are not exposed.
 - Added adversarial regression tests for conflicting host/channel/participant identities, null host, malformed session metadata, strict booleans, withheld unsupported fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedChatSessionEnd — 2026-12-21
@@ -2297,7 +2297,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded host/broadcaster base-user identities, nullable `sessionId`, `createdAt` and strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest` booleans. Undocumented participants, message/system fields and inferred end-time facts are excluded.
 - Added adversarial regression tests for conflicting identities, null host, malformed metadata, strict booleans, injected unsupported participant/content fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedChatSessionUpdate — 2026-12-21
@@ -2307,7 +2307,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded host/broadcaster/participant base-user identities (maximum ten participants), nullable `sessionId`, `createdAt` and strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest` booleans. Unsupported message/system fields are excluded.
 - Added adversarial regression tests for conflicting identities, null host, malformed metadata, strict booleans, withheld unsupported fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedChatSub — 2026-12-21
@@ -2317,7 +2317,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded subscriber/broadcaster/source identities, subscriber role/subscribed/tier/months/color metadata, `createdAt`, `durationMonths`, `subTier`, and strict Prime/shared-chat/test flags. Booleans are rejected as integer fields. Message identifiers, system text, badges and badge image URLs are withheld.
 - Added adversarial regression tests for conflicting identities, null subscriber, malformed metadata, strict types, withheld content and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedChatSubGift — 2026-12-21
@@ -2327,7 +2327,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded giver/recipient/channel identities, documented giver subscription metadata, community gift identifiers/counters, cumulative total, duration, tier, timestamp and strict gift/shared-chat/test flags. Non-negative counters/months and integer role enum are validated; booleans are not accepted as integers. Message identifiers, system text, badges and badge image URLs are withheld. The separate Action trigger's anonymous variable is not treated as WebSocket evidence.
 - Added adversarial regression tests for conflicting identities, null giver, malformed numeric/boolean values, withheld content and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedChatUserBanned — 2026-12-21
@@ -2337,7 +2337,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded base-user identities, `createdAt`, nullable `reason` and strict shared-chat/test flags. Reason is treated as untrusted text with link/email redaction; trigger variables are not treated as WebSocket evidence.
 - Added adversarial regression tests for conflicting identities, null/malformed roles, untrusted reason handling, strict flags and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedChatUserTimedout — 2026-12-21
@@ -2347,7 +2347,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded base-user identities, `createdAt`, non-negative 32-bit integer `duration`, nullable untrusted `reason` with link/email redaction, and strict shared-chat/test booleans. Boolean values are rejected as integer durations. Separate Action trigger variables are not treated as WebSocket schema evidence.
 - Added adversarial regression tests for conflicting identities, null/malformed roles, duration type/range, untrusted reason handling, strict flags and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedChatUserUnbanned — 2026-12-21
@@ -2357,7 +2357,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded base-user identities, `createdAt` and strict shared-chat/test booleans. The schema defines no reason or duration; injected values and fields from ban/timeout contracts are ignored. Separate Action trigger variables are not WebSocket schema evidence.
 - Added adversarial regression tests for conflicting identities, null/malformed roles, strict flags, unsupported injected reason/duration fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedChatUserUntimedout — 2026-12-21
@@ -2367,7 +2367,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded base-user identities, `createdAt` and strict shared-chat/test booleans. The schema defines no reason or duration; injected values and fields from ban/timeout contracts are ignored. Separate Action trigger variables are not WebSocket schema evidence.
 - Added adversarial regression tests for conflicting identities, null/malformed roles, strict flags, unsupported injected reason/duration fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
 
 
 ### Event audit — Twitch.SharedModiversary — 2026-12-21
@@ -2379,4 +2379,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting subject/channel identities, null/malformed subject, strict integer/boolean handling, withheld content and source isolation. Tests added but not run.
 - Official trigger index labels this trigger documentation-needed; the WebSocket event page nevertheless publishes the schema used for this contract. Trigger variables were not used as WebSocket payload evidence.
 - Static source and documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.ShieldModeBegin`.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+
+### Event audit — Twitch.ShieldModeBegin — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.ShieldModeBegin` using the published `TwitchChannelShieldModeStartedEvent` WebSocket schema.
+- Role map: nullable `data.moderator` is the moderator actor and the only person identity defined by this schema. No broadcaster, target, initiator or additional participant role is published; none is inferred.
+- Fact map: bounded nullable moderator base-user identity; `createdAt`, `startedAt`; strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans. Missing/malformed moderator remains unknown.
+- The separate Shield Mode Begin Action trigger documents `startedAt`, but this implementation uses the independently published WebSocket schema, not Action trigger variables.
+- Added adversarial regression tests for conflicting injected identities, null/malformed moderator, strict timestamp/boolean handling and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.ShieldModeEnd`.
