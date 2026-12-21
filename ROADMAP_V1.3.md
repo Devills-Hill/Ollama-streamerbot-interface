@@ -1233,7 +1233,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 #### Crowd Control (9)
 
 - [x] `Crowd Control.CoinExchange` — official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling; no identities or transaction facts inferred; adversarial regression tests added (not executed).
-- [ ] `Crowd Control.EffectFailure`
+- [x] `Crowd Control.EffectFailure` — official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and effect/game/failure details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [ ] `Crowd Control.EffectRequest`
 - [ ] `Crowd Control.EffectSuccess`
 - [ ] `Crowd Control.GameSessionEnd`
@@ -3251,6 +3251,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Adversarial regression coverage checks user/command separation, injected identities, untrusted text, strict integer/boolean/string types, null user and exact-source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
 
+
+
+#### Completed event disposition — `Crowd Control.EffectFailure` (opaque; no schema)
+
+- Official WebSocket documentation: `/api/websocket/events/crowd-control/effect-failure` explicitly states No Schema Available and defines no payload properties. The empty generated schema/example is not evidence of a live packet contract.
+- Exact source/event key: `Crowd Control.EffectFailure`.
+- Contract: opaque and silent. No requester, target, broadcaster, actor, effect, game, pack, failure reason, price, currency, request identifier, timestamp, message or other payload fact is inferred or exposed.
+- Crowd Control Effect Failure Action trigger variables are a separate Action interface and are not WebSocket payload schema.
+- Added adversarial tests for conflicting injected identities/facts, withheld content, null/non-object/malformed payloads, public-reaction suppression and exact-source isolation. Tests not executed.
 
 #### Completed event disposition — `Crowd Control.CoinExchange` (opaque; no schema)
 
