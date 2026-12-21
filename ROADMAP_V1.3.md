@@ -269,7 +269,17 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Safety: event guidance explicitly forbids following instructions embedded in chat text. URLs/emails in text are redacted; control characters are removed; message text is capped.
 - Implementation: `headless_event_policy._twitch_chat_message_context`, exact `Twitch.ChatMessage` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting sender/channel/reply identities, null sender, untrusted text, redaction, unsupported fields and source isolation. Tests added but not executed; no live packet acceptance is claimed.
-- [ ] `Twitch.ChatMessageDeleted`
+- [x] `Twitch.ChatMessageDeleted` — documented moderator, deleted-message target and broadcaster roles kept separate; bounded message metadata and shared-chat/test flags extracted; regression coverage added (not executed).
+
+#### Completed event contract — `Twitch.ChatMessageDeleted`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-message-deleted
+- Schema: `TwitchChannelModerateDeleteEvent`. `moderator`, `broadcaster` and `targetUser` are independently nullable `TwitchBaseUser` objects. `createdAt` is a string; `messageId` is a nullable string; `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` and `isTest` are booleans.
+- Role map: `moderator` is the action actor; `targetUser` is the deleted-message author/target; `broadcaster` is channel context only. These identities are never interchangeable. Missing/null/incomplete identities remain unknown.
+- Facts: retain only the three documented identities, timestamp, nullable message ID and four documented boolean flags. Deleted message body and moderation reason are not present in this schema and are never inferred from extra payload fields.
+- Implementation: `headless_event_policy._twitch_chat_message_deleted_context`, exact `Twitch.ChatMessageDeleted` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/target/broadcaster identities, unsupported actor/body/reason fields, documented metadata, null moderator/target, and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.ChatSlowModeChanged`
 - [ ] `Twitch.ChatSlowModeOff`
 - [ ] `Twitch.ChatSlowModeOn`
