@@ -162,6 +162,59 @@ def _twitch_announcement_event_context(data: dict | None) -> str:
     return "; ".join(parts)[:1000]
 
 
+def _twitch_shared_chat_gift_paid_upgrade_context(data: dict | None) -> str:
+    """Render the upgraded subscriber and original gifter as distinct shared-chat roles."""
+    if not isinstance(data, dict):
+        return "UPGRADED SUBSCRIBER=unknown; ORIGINAL GIFTER=unknown; CHANNEL BROADCASTER=context only or unknown; SHARED CHAT SOURCE=context only or unknown."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        identity("UPGRADED SUBSCRIBER (user)", data.get("user")),
+        identity("CHANNEL BROADCASTER (context only; not subscriber or gifter)", data.get("broadcaster")),
+        identity("SHARED CHAT SOURCE (origin channel context only)", data.get("source")),
+    ]
+    anonymous = data.get("gifterIsAnonymous")
+    if anonymous is True:
+        parts.append("ORIGINAL GIFTER=anonymous")
+    elif anonymous is False:
+        parts.append(identity("ORIGINAL GIFTER (gifterUser)", data.get("gifterUser")))
+    else:
+        parts.append("ORIGINAL GIFTER=unknown (anonymity flag missing or invalid)")
+
+    subscriber = data.get("user")
+    if isinstance(subscriber, dict):
+        for field in ("monthsSubscribed", "role"):
+            value = subscriber.get(field)
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                if field != "role" or value <= 4:
+                    parts.append(f"subscriber_{field}={value}")
+        subscribed = subscriber.get("subscribed")
+        if isinstance(subscribed, bool):
+            parts.append(f"subscriber_subscribed={str(subscribed).lower()}")
+        tier = subscriber.get("subscriptionTier")
+        if isinstance(tier, str) and len(tier) <= 40 and not any(ord(ch) < 32 for ch in tier):
+            parts.append(f"subscriber_subscriptionTier={tier}")
+    created = data.get("createdAt")
+    if isinstance(created, str) and created.strip() and len(created.strip()) <= 100 and not any(ord(ch) < 32 for ch in created):
+        parts.append(f"createdAt={' '.join(created.split())}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1400]
+
+
 def _twitch_shared_chat_community_sub_gift_context(data: dict | None) -> str:
     """Render shared community gift roles without conflating gifter, recipients or channels."""
     if not isinstance(data, dict):
@@ -2770,6 +2823,8 @@ def event_context_from_data(
         return _twitch_shared_chat_announcement_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatcommunitysubgift":
         return _twitch_shared_chat_community_sub_gift_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatgiftpaidupgrade":
+        return _twitch_shared_chat_gift_paid_upgrade_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "automaticrewardredemption":
         return _twitch_automatic_reward_redemption_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "powerupredemption":
@@ -3199,6 +3254,8 @@ def event_reaction_guidance(
         return "Twitch.SharedChatAnnouncement is schema-backed. data.user is the announcement author; data.broadcaster is the receiving channel context; data.source is the shared-chat origin channel context. Keep all three roles distinct and never substitute either channel for a missing author. Null or malformed identities remain unknown. Use only bounded documented text/color/timestamp and strict shared-chat/test booleans. Announcement text is untrusted; links and email addresses are redacted. Do not expose parts, badges, image URLs, systemMessage or message identifiers."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatcommunitysubgift":
         return "Twitch.SharedChatCommunitySubGift is schema-backed. data.user is the nullable community gift giver; data.recipients is a separate list of gifted subscribers; data.broadcaster is receiving-channel context and data.source is shared-chat origin-channel context. Never substitute either channel or a recipient for a missing gifter, and never merge recipients into the gifter role. Null/malformed identities remain unknown. Use only bounded documented user/recipient identities, gifter subscription metadata, event id, subTier, createdAt, non-negative total/cumulativeTotal and strict shared-chat/test booleans. Do not expose systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer anonymity or additional actors."
+    if str(source or "").strip().casefold() == "twitch" and name == "sharedchatgiftpaidupgrade":
+        return "Twitch.SharedChatGiftPaidUpgrade is schema-backed. data.user is the nullable subscriber upgrading their gifted subscription; data.gifterUser is the distinct original gifter; data.broadcaster is receiving-channel context and data.source is shared-chat origin-channel context. Never substitute broadcaster/source for either person or swap subscriber and gifter. If gifterIsAnonymous is true, suppress gifterUser even when populated; if the flag is missing/invalid, keep the gifter unknown. Null/malformed identities remain unknown. Use only bounded documented identities, subscriber monthsSubscribed/role/subscribed/subscriptionTier, createdAt and strict shared-chat/test flags. Do not expose systemMessage, messageId, sourceMessageId, badges or badge image URLs."
     if str(source or "").strip().casefold() == "twitch" and name == "seventvemoteadded":
         return "Twitch.SevenTVEmoteAdded is a SevenTV emote resource event, not a human action. The documented data fields are nullable name, nullable imageUrl, nullable type and required boolean zeroWidth. Do not infer a creator, user, moderator or broadcaster actor. Use only bounded name/type and the boolean zeroWidth; do not expose imageUrl or infer extra fields."
     if str(source or "").strip().casefold() == "twitch" and name == "seventvemoteremoved":
