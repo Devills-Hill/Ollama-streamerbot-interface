@@ -8239,3 +8239,50 @@ def test_elgato_camera_hub_prompter_crosshair_image_changed_is_opaque_for_null_a
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairImageChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_prompter_disconnected_is_opaque_and_source_isolated():
+    payload = {
+        "prompter": {"name": "Private prompter", "id": "private-prompter"},
+        "device": {"name": "Private device", "id": "private-device"},
+        "connected": False,
+        "disconnected": True,
+        "state": "offline",
+        "channel": "Private channel",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "address": "private-address",
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterDisconnected", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterDisconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "Private prompter", "private-prompter", "Private device",
+        "private-device", "offline", "Private channel", "Private chapter",
+        "private-chapter", "Private script content", "injected_owner",
+        "injected_broadcaster", "private-address", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterDisconnected", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterDisconnected"
+    )
+
+
+def test_elgato_camera_hub_prompter_disconnected_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"connected": False, "device": None}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterDisconnected", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterDisconnected" in result
+        assert "no published WebSocket payload schema" in result
