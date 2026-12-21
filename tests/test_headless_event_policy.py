@@ -691,3 +691,34 @@ def test_twitch_hype_chat_level_without_schema_stays_opaque():
 
     other_source = event_context_from_data(payload, "HypeChatLevel", "YouTube")
     assert "OPAQUE EVENT: Twitch.HypeChatLevel" not in other_source
+
+
+
+def test_twitch_hype_train_end_without_schema_stays_opaque():
+    payload = {
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "user": {"id": "viewer-id", "login": "eonert_12", "name": "EONERT"},
+        "contributor": {"login": "injected_contributor"},
+        "level": 5,
+        "currentProgress": 9999,
+        "goal": 10000,
+        "total": 12345,
+        "reward": "injected reward",
+        "endedAt": "2026-12-21T18:00:00Z",
+        "createdAt": "2026-12-21T17:00:00Z",
+        "isTest": True,
+    }
+    result = event_context_from_data(payload, "HypeTrainEnd", "Twitch")
+    assert result.startswith("OPAQUE EVENT: Twitch.HypeTrainEnd")
+    for value in ("devills_hill", "DEVILLS HILL", "eonert_12", "EONERT",
+                  "injected_contributor", "9999", "10000", "12345",
+                  "injected reward", "2026-12-21"):
+        assert value not in result
+
+    guidance = event_reaction_guidance("Twitch", "HypeTrainEnd")
+    assert "no documented WebSocket payload schema" in guidance
+    assert "participant, contributor, Hype Train level, progress, goal, reward" in guidance
+    assert "Do not generate a public reaction" in guidance
+
+    other_source = event_context_from_data(payload, "HypeTrainEnd", "YouTube")
+    assert "OPAQUE EVENT: Twitch.HypeTrainEnd" not in other_source
