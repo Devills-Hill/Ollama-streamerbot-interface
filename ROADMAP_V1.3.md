@@ -938,7 +938,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SharedChatResub` — schema-backed subscriber/gifter/broadcaster/source roles kept distinct; anonymity enforced; documented resubscription facts and strict flags; regression tests added (not executed).
 - [x] `Twitch.SharedChatSessionBegin` — schema-backed session host, broadcaster and participant identities kept separate; bounded session metadata and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedChatSessionEnd` — schema-backed ending-session host and broadcaster identities kept separate; bounded session metadata and strict flags; adversarial regression tests added (not executed).
-- [ ] `Twitch.SharedChatSessionUpdate`
+- [x] `Twitch.SharedChatSessionUpdate` — schema-backed nullable host, broadcaster and participant identities kept separate; bounded participant list, session metadata and strict flags; adversarial regression tests added (not executed).
 - [ ] `Twitch.SharedChatSub`
 - [ ] `Twitch.SharedChatSubGift`
 - [ ] `Twitch.SharedChatUserBanned`
@@ -2298,3 +2298,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting identities, null host, malformed metadata, strict booleans, injected unsupported participant/content fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.SharedChatSessionUpdate`.
+
+
+### Event audit — Twitch.SharedChatSessionUpdate — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.SharedChatSessionUpdate` WebSocket event using the published `TwitchSharedChatSessionUpdateEvent` schema.
+- Role map: nullable `data.host` is the shared-chat session host; nullable `data.broadcaster` is separate channel identity/context; nullable `data.participants` is a list of separate participants. Participant ordering does not establish an actor role. Never substitute broadcaster or a participant for a missing host.
+- Implemented exact-source handling for bounded host/broadcaster/participant base-user identities (maximum ten participants), nullable `sessionId`, `createdAt` and strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest` booleans. Unsupported message/system fields are excluded.
+- Added adversarial regression tests for conflicting identities, null host, malformed metadata, strict booleans, withheld unsupported fields and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SharedChatSub`.
