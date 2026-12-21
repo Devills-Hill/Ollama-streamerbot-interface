@@ -381,7 +381,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Audit: official schema inspected; JSONSchemaFaker payload example was not treated as packet evidence.
 
 - [x] `Twitch.Cheer` — completed schema-backed contract; see event audit above.
-- [ ] `Twitch.CoinCheer`
+- [x] `Twitch.CoinCheer` — official WebSocket event page explicitly reports **No Schema Available**; implemented exact-source opaque/silent handling; no identities, amounts, coin values, message, timestamp or transaction facts inferred; regression coverage added (not executed).
+#### Completed event contract — `Twitch.CoinCheer` (opaque; no published schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/coin-cheer
+- The page explicitly states **No Schema Available**. Its client example only demonstrates subscription and logging `event.source`, `event.type` and `data`; it defines no payload fields or roles.
+- Exact source/event key: `Twitch.CoinCheer`.
+- Disposition: exact Twitch source/event handler returns an opaque status; no public reaction.
+- No cheerer, broadcaster, recipient, amount, coin value, currency, message text, timestamp, transaction or account details are inferred from undocumented payload fields.
+- The separate `Twitch.Cheer` schema and any Action trigger variables are not evidence for the CoinCheer WebSocket payload. JSON examples from other event contracts are not substituted.
+- Regression coverage: deliberately conflicting/injected user, broadcaster, recipient, amount, currency, message, timestamp and transaction fields remain undisclosed; event-specific silence guidance and source isolation covered. Tests added, not executed.
+- Audit: exact official CoinCheer page inspected and confirmed schema absence; no live packet evidence claimed.
+
+- [x] `Twitch.CoinCheer` — opaque by official documentation; exact-source silent handler and regression coverage added.
 - [ ] `Twitch.CommunityGoalContribution`
 - [ ] `Twitch.CommunityGoalEnded`
 - [ ] `Twitch.CustomPowerUpRedemption`
