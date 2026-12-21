@@ -919,6 +919,53 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("no documented WebSocket payload schema", guidance)
         self.assertIn("do not generate a public reaction", guidance)
 
+    def test_twitch_chat_follower_mode_off_attributes_moderator_and_documented_fields(self):
+        payload = {
+            "moderator": {"id": "mod-1", "login": "eonert_12", "name": "EONERT", "type": "moderator"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL", "type": "broadcaster"},
+            "createdAt": "2026-12-21T12:34:56Z",
+            "followerMode": False,
+            "followerModeDuration": 0,
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+            "isTest": False,
+            "user": {"login": "wrong-actor"},
+            "targetUser": {"login": "wrong-target"},
+            "duration": 30,
+            "reason": "undocumented reason",
+        }
+        details = event_context_from_data(payload, "ChatFollowerModeOff", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator){provider_id=mod-1, login=eonert_12, display_name=EONERT}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        for expected in ("followerMode=false", "followerModeDuration=0",
+                         "createdAt=2026-12-21T12:34:56Z", "isInSharedChat=true",
+                         "isSharedChatHost=false", "isFromSharedChatGuest=true", "isTest=false"):
+            self.assertIn(expected, details)
+        for untrusted in ("wrong-actor", "wrong-target", "30", "undocumented reason"):
+            self.assertNotIn(untrusted, details)
+        guidance = event_reaction_guidance("Twitch", "ChatFollowerModeOff", payload)
+        self.assertIn("only to the explicitly supplied moderator identity", guidance)
+        self.assertIn("broadcaster is channel context, not the actor", guidance)
+
+    def test_twitch_chat_follower_mode_off_null_moderator_stays_unknown(self):
+        payload = {
+            "moderator": None,
+            "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+            "followerMode": False,
+            "followerModeDuration": 0,
+            "isInSharedChat": False,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": False,
+            "isTest": False,
+        }
+        details = event_context_from_data(payload, "ChatFollowerModeOff", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator)=unknown", details)
+        self.assertNotIn("DEVILLS HILL", details.split(";")[0])
+        self.assertIn("followerMode=false", details)
+        guidance = event_reaction_guidance("Twitch", "ChatFollowerModeOff", payload)
+        self.assertIn("Keep missing moderator identity unknown", guidance)
+
     def test_twitch_chat_follower_mode_changed_is_opaque_and_not_a_public_reaction(self):
         payload = {
             "moderator": {"id": "mod-1", "login": "eonert_12", "name": "EONERT"},
