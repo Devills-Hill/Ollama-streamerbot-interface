@@ -296,8 +296,8 @@ def _twitch_bits_badge_tier_context(data: dict | None) -> str:
         value = data.get(field)
         if isinstance(value, str) and value.strip() and len(value.strip()) <= 300:
             clean = " ".join(value.strip().split())
-            clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
-            clean = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[email]", clean)
+            clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
+            clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
             parts.append(f"{field}={clean}")
     for field in ("isTest", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
         value = data.get(field)
