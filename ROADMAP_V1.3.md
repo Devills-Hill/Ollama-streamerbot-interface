@@ -811,7 +811,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.PredictionLocked` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [x] `Twitch.PredictionUpdated` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [x] `Twitch.PresentViewers` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
-- [ ] `Twitch.PrimePaidUpgrade`
+- [x] `Twitch.PrimePaidUpgrade` — documented subscriber/broadcaster roles and upgrade metadata implemented with adversarial regression tests (not executed).
 - [ ] `Twitch.PyramidBroken`
 - [ ] `Twitch.PyramidSuccess`
 - [ ] `Twitch.Raid`
@@ -2022,3 +2022,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for injected viewer identities/counts, conflicting broadcaster/viewer identities, timestamps, source isolation and null/non-object payloads. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.PrimePaidUpgrade`.
+
+
+### Event audit — Twitch.PrimePaidUpgrade — 2026-12-21
+
+- Completed all 12 sequential audit steps for `Twitch.PrimePaidUpgrade` against the official WebSocket schema (`TwitchChatNotification_PrimePaidUpgradeEvent`). `data.user` is the upgrading subscriber; `data.broadcaster` is channel context only. The schema does not define a gifter/actor role, so none is inferred. Both identities may be null.
+- Implemented exact-source schema-backed extraction for the two distinct identities, subscriber `monthsSubscribed`/`role`/`subscribed`/`subscriptionTier`, top-level `upgradeTier`/`upgradeTierString`, `createdAt`, and documented shared-chat/test flags. Withheld `systemMessage`, `messageId`, badges, image URLs and undocumented fields. Missing, null and malformed identities remain unknown; broadcaster is never substituted for subscriber.
+- Added regression coverage for distinct identities, null/missing identities, malformed metadata, withheld fields and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.PyramidBroken`.
