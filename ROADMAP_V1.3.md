@@ -972,7 +972,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.WarnedUser` — schema-backed moderator actor, warned-user subject and broadcaster channel context kept distinct; createdAt, bounded untrusted reason and strict Shared Chat/test flags; adversarial regression tests added (not executed).
 - [x] `Twitch.WarningAcknowledged` — schema-backed acknowledging user and broadcaster channel context kept distinct; createdAt, bounded untrusted reason and strict Shared Chat/test flags; adversarial regression tests added (not executed).
 - [x] `Twitch.WatchStreak` — source-specific contract implemented; viewer subject and broadcaster context are separately labelled; unknown viewer remains unknown; regression fixtures/tests added (not executed).
-- [ ] `Twitch.Whisper`
+- [x] `Twitch.Whisper` — schema-backed private whisper sender identified separately; whisperText/whisperId withheld; no public reaction; adversarial regression tests added (not executed).
 
 
 
@@ -2712,3 +2712,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._twitch_warning_acknowledged_context`, exact Twitch/WarningAcknowledged dispatch, and dedicated event-reaction guidance.
 - Regression tests cover conflicting/injected identities, null/malformed identities, reason sanitization, strict timestamps/booleans, non-object payloads and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Twitch.Whisper` (schema-backed, private)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/whisper
+- Schema title: `TwitchUserWhisperMessageEvent`; `additionalProperties: false`.
+- Exact role: nullable `data.user` is the whisper sender. The schema defines no recipient or broadcaster identity; do not infer one.
+- Documented facts retained: bounded sender base-user id/login/name/type, `createdAt`, and strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans.
+- Privacy boundary: `whisperText` and `whisperId` are deliberately withheld from model/public event context. The event must never be repeated, summarized, quoted, acknowledged or revealed in public chat; no public reaction is authorized.
+- Implementation: `headless_event_policy._twitch_whisper_context`, exact Twitch/Whisper dispatch, and dedicated privacy guidance. `Twitch.BotWhisper` remains a separate event contract.
+- Regression tests cover sender identity, private content/ID injection, unsupported recipient/broadcaster fields, null/malformed sender, strict metadata types and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+**Twitch's 139-event catalogue pass is now complete.** Proceed to the documented YouTube event queue in Section 3.4, one event at a time.
