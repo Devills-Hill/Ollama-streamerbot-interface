@@ -939,7 +939,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SharedChatSessionBegin` — schema-backed session host, broadcaster and participant identities kept separate; bounded session metadata and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedChatSessionEnd` — schema-backed ending-session host and broadcaster identities kept separate; bounded session metadata and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedChatSessionUpdate` — schema-backed nullable host, broadcaster and participant identities kept separate; bounded participant list, session metadata and strict flags; adversarial regression tests added (not executed).
-- [ ] `Twitch.SharedChatSub`
+- [x] `Twitch.SharedChatSub` — schema-backed nullable subscriber, broadcaster and shared-chat source kept distinct; subscription facts and strict flags; adversarial regression tests added (not executed).
 - [ ] `Twitch.SharedChatSubGift`
 - [ ] `Twitch.SharedChatUserBanned`
 - [ ] `Twitch.SharedChatUserTimedout`
@@ -2308,3 +2308,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting identities, null host, malformed metadata, strict booleans, withheld unsupported fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.SharedChatSub`.
+
+
+### Event audit — Twitch.SharedChatSub — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.SharedChatSub` WebSocket event using the published `TwitchChatNotification_SharedSubEvent` schema.
+- Role map: nullable `data.user` is the subscriber; nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. Never substitute either channel for a missing subscriber. The schema defines no gifter or separate actor role.
+- Implemented exact-source handling for bounded subscriber/broadcaster/source identities, subscriber role/subscribed/tier/months/color metadata, `createdAt`, `durationMonths`, `subTier`, and strict Prime/shared-chat/test flags. Booleans are rejected as integer fields. Message identifiers, system text, badges and badge image URLs are withheld.
+- Added adversarial regression tests for conflicting identities, null subscriber, malformed metadata, strict types, withheld content and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SharedChatSubGift`.
