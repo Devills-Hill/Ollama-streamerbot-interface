@@ -4653,6 +4653,50 @@ def test_twitch_user_untimedout_preserves_unknown_roles_and_strict_types():
 
 
 
+
+def test_twitch_warning_acknowledged_keeps_user_and_broadcaster_distinct():
+    payload = {
+        "user": {"id": "ack-user", "login": "acknowledger", "name": "Acknowledging User", "type": "twitch"},
+        "broadcaster": {"id": "ack-channel", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
+        "createdAt": "2026-12-21T22:30:00Z",
+        "reason": "Acknowledged warning; details at https://example.invalid and ops@example.com",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "moderator": {"id": "unsupported-moderator"},
+        "targetUser": {"id": "unsupported-target"},
+    }
+    result = event_context_from_data(payload, "WarningAcknowledged", "Twitch")
+    assert "ACKNOWLEDGING USER/SUBJECT{provider_id=ack-user" in result
+    assert "BROADCASTER (channel context only){provider_id=ack-channel" in result
+    assert "createdAt=2026-12-21T22:30:00Z" in result
+    assert "reason(untrusted)=Acknowledged warning; details at [redacted] and [redacted]" in result
+    assert "example.invalid" not in result and "ops@example.com" not in result
+    assert "unsupported-moderator" not in result and "unsupported-target" not in result
+    guidance = event_reaction_guidance("Twitch", "WarningAcknowledged", payload)
+    assert "data.user is the nullable user who acknowledged the warning" in guidance
+    assert "no moderator/actor role" in guidance
+    other_source = event_context_from_data(payload, "WarningAcknowledged", "YouTube")
+    assert "TWITCH WARNING ACKNOWLEDGED" not in other_source
+
+
+def test_twitch_warning_acknowledged_preserves_unknown_roles_and_rejects_malformed_facts():
+    payload = {
+        "user": None, "broadcaster": {"id": 9, "login": None, "name": ""},
+        "createdAt": [], "reason": 123,
+        "isInSharedChat": "true", "isSharedChatHost": 1,
+        "isFromSharedChatGuest": False, "isTest": None,
+    }
+    result = event_context_from_data(payload, "WarningAcknowledged", "Twitch")
+    assert "ACKNOWLEDGING USER/SUBJECT=unknown" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=" not in result and "reason(untrusted)=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=" not in result
+    for payload_value in (None, [], "bad", 0):
+        result = event_context_from_data(payload_value, "WarningAcknowledged", "Twitch")
+        assert "TWITCH WARNING ACKNOWLEDGED" in result
+        assert "ACKNOWLEDGING USER/SUBJECT=unknown" in result
+
 def test_twitch_warned_user_keeps_moderator_subject_and_channel_distinct():
     payload = {
         "moderator": {"id": "mod-w", "login": "moderator", "name": "Moderator", "type": "moderator"},
