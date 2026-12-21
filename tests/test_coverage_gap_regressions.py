@@ -328,6 +328,41 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("EVENT SUBJECT / STREAK OWNER", other_source)
         self.assertNotIn("EVENT SUBJECT / STREAK OWNER", other_event)
 
+    def test_twitch_ad_run_uses_only_documented_requestor_broadcaster_and_facts(self):
+        details = event_context_from_data({
+            "requestor": {"id": "mod-7", "login": "helper", "name": "Helper"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "lengthSeconds": 90,
+            "isAutomatic": False,
+            "isTest": True,
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+            "createdAt": "2026-12-21T12:00:00Z",
+            "timestamp": "2026-12-21T12:00:01Z",
+            "untrusted": {"login": "must-not-appear"},
+        }, "AdRun", "Twitch")
+        self.assertIn("AD REQUESTOR (requestor field; do not infer a different role){provider_id=mod-7, login=helper, display_name=Helper}", details)
+        self.assertIn("CHANNEL BROADCASTER (channel context only){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        self.assertIn("ad_length_seconds=90", details)
+        self.assertIn("isAutomatic=false", details)
+        self.assertIn("isTest=true", details)
+        self.assertNotIn("must-not-appear", details)
+
+    def test_twitch_ad_run_keeps_nullable_identities_unknown_and_rejects_bad_facts(self):
+        details = event_context_from_data({
+            "requestor": None,
+            "broadcaster": None,
+            "lengthSeconds": -90,
+            "isAutomatic": "false",
+            "isTest": 1,
+        }, "AdRun", "Twitch")
+        self.assertIn("AD REQUESTOR (requestor field; do not infer a different role)=unknown", details)
+        self.assertIn("CHANNEL BROADCASTER (channel context only)=unknown", details)
+        self.assertNotIn("ad_length_seconds=", details)
+        self.assertNotIn("isAutomatic=", details)
+        self.assertNotIn("isTest=", details)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
