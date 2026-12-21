@@ -3329,3 +3329,8 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented the schema-backed `Twitch.RewardRedemption` WebSocket contract. Kept the redeemer (`user`), broadcaster channel context and reward resource distinct; extracts bounded documented redemption/reward metadata with strict numeric/boolean validation, while withholding untrusted `userInput`. Added adversarial regression coverage for identity conflicts, null/malformed roles, invalid field types, untrusted input and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+
+## December 21, 2026
+- V1.3: audited `Twitch.SevenTVEmoteRemoved`. The event is listed in the official WebSocket catalogue, but an event-specific WebSocket payload schema could not be verified; separate Action trigger variables are not payload evidence. Added exact-source opaque/silent handling and adversarial regression coverage for injected resource fields, conflicting identities, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
