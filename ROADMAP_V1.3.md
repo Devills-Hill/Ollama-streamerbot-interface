@@ -823,7 +823,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.RewardDeleted` — official WebSocket page has no schema; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
 - [x] `Twitch.RewardRedemption` — schema-backed redeemer/broadcaster/reward roles and documented redemption metadata implemented with adversarial regression tests (not executed).
 - [x] `Twitch.RewardRedemptionUpdated` — schema-backed updater/reward/channel separation and documented status metadata implemented; userInput withheld; regression tests added (not executed).
-- [ ] `Twitch.RewardUpdated`
+- [x] `Twitch.RewardUpdated` — official WebSocket page publishes No Schema Available; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
 - [ ] `Twitch.SevenTVEmoteAdded`
 - [ ] `Twitch.SevenTVEmoteRemoved`
 - [ ] `Twitch.SharedChatAnnouncement`
@@ -2135,3 +2135,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for role conflicts, null/malformed identities, strict field types, untrusted input, undocumented injected fields, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.RewardUpdated`.
+
+
+### Event audit — Twitch.RewardUpdated — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.RewardUpdated` event. The official WebSocket event page explicitly publishes **No Schema Available**; its client example demonstrates subscription only and provides no payload contract.
+- Separate Action trigger variables are not WebSocket schema evidence and were not used to infer reward or actor fields.
+- Implemented exact-source opaque/silent handling. No reward ID/title/cost/prompt/settings, updater, creator, broadcaster, actor, user, timestamp or other payload fact is extracted or inferred. Public reaction from guessed details is prohibited.
+- Added adversarial regression coverage for reward-like and identity-like injected fields, null/non-object payloads, public-reaction guidance and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SevenTVEmoteAdded`.
