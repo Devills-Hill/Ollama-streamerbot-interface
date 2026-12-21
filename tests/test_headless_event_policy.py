@@ -2456,3 +2456,45 @@ def test_twitch_reward_created_ignores_action_like_fields_and_non_object_payload
     other_source = event_context_from_data(adversarial, "RewardCreated", "YouTube")
     assert "OPAQUE STATUS EVENT" not in other_source
     assert "Action-like title" not in other_source
+
+
+def test_twitch_reward_deleted_without_schema_remains_opaque_and_silent():
+    payload = {
+        "id": "deleted-reward-id", "title": "Deleted reward", "cost": 9000,
+        "prompt": "Do something", "user": {"login": "eonert_12"},
+        "broadcaster": {"login": "devills_hill"},
+        "deleter": {"login": "moderator"}, "creator": {"login": "creator"},
+        "deletedAt": "2026-12-21T21:00:00Z", "isEnabled": False,
+    }
+    result = event_context_from_data(payload, "RewardDeleted", "Twitch")
+    assert "OPAQUE STATUS EVENT" in result
+    assert "no published WebSocket payload schema" in result
+    for withheld in ("deleted-reward-id", "Deleted reward", "9000",
+                     "Do something", "eonert_12", "devills_hill",
+                     "moderator", "creator", "2026-12-21T21:00:00Z"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "RewardDeleted", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "Do not create a public reaction" in guidance
+
+
+def test_twitch_reward_deleted_ignores_action_like_fields_and_non_object_payloads():
+    adversarial = {
+        "reward": {"id": "nested-reward-id", "title": "Action-like title"},
+        "rewardId": "reward-id-2", "rewardTitle": "Another title",
+        "user": {"id": "user-id", "login": "eonert_12"},
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "deleter": {"login": "mod"}, "actor": {"login": "actor"},
+        "timestamp": "2026-12-21T21:00:00Z",
+    }
+    result = event_context_from_data(adversarial, "RewardDeleted", "Twitch")
+    for withheld in ("nested-reward-id", "Action-like title", "reward-id-2",
+                     "Another title", "user-id", "eonert_12",
+                     "channel-id", "devills_hill", "mod", "actor"):
+        assert withheld not in result
+    for payload in (None, [], "untrusted"):
+        opaque = event_context_from_data(payload, "RewardDeleted", "Twitch")
+        assert "OPAQUE STATUS EVENT" in opaque
+    other_source = event_context_from_data(adversarial, "RewardDeleted", "YouTube")
+    assert "OPAQUE STATUS EVENT" not in other_source
+    assert "Action-like title" not in other_source
