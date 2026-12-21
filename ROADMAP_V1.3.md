@@ -1238,7 +1238,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - [x] `Crowd Control.EffectSuccess` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and effect/game/success/price/request details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Crowd Control.GameSessionEnd` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and game/session/end details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Crowd Control.GameSessionStart` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and game/session/start details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
-- [ ] `Crowd Control.TimedEffectEnded`
+- [x] `Crowd Control.TimedEffectEnded` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor/effect/game/price/request/status/duration details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [ ] `Crowd Control.TimedEffectStarted`
 - [ ] `Crowd Control.TimedEffectUpdated`
 
@@ -3306,3 +3306,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._crowd_control_coin_exchange_context`, exact Crowd Control/CoinExchange dispatch and dedicated reaction guidance. No public reaction is authorized.
 - Adversarial regression coverage supplies identity-shaped and transaction-like injected properties, checks that none leak, verifies null/malformed payloads remain opaque, and confirms exact-source isolation.
 - Tests added but not executed. Revisit only when the official WebSocket page publishes a schema.
+
+
+#### Completed event disposition — `Crowd Control.TimedEffectEnded` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/crowd-control/timed-effect-ended
+- Documentation result: **No Schema Available**. The separate Timed Effect Ended Action trigger page lists requester, target, effect, game, price, request, status and timing variables; these trigger variables are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Crowd Control.TimedEffectEnded`.
+- Disposition: payload is opaque; no requester, target, broadcaster, actor, effect, game, game pack, price, currency, request identifier, status, remaining duration, timestamp, message or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._crowd_control_timed_effect_ended_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected identity/effect/game/transaction/status/timing fields, malformed payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
