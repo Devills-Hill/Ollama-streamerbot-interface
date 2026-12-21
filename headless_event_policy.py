@@ -1053,6 +1053,19 @@ def _twitch_hype_train_level_up_context(data: dict | None) -> str:
     )
 
 
+def _twitch_hype_train_start_context(data: dict | None) -> str:
+    """Keep undocumented Hype Train start payloads opaque."""
+    return (
+        "OPAQUE EVENT: Twitch.HypeTrainStart has no published WebSocket payload "
+        "schema. Do not extract or infer a broadcaster, participant, contributor, "
+        "Hype Train ID, level, progress, duration, expiry, start time, train type, "
+        "top contributor, reward, shared-train status, timestamp, identity or any "
+        "other payload fact from undocumented fields or separate Twitch trigger "
+        "variables. Keep the payload opaque; do not create a public reaction from "
+        "guessed details."
+    )
+
+
 def _twitch_guest_star_settings_update_context(data: dict | None) -> str:
     """Render only documented Guest Star channel-setting facts; no person role is defined."""
     if not isinstance(data, dict):
@@ -1694,6 +1707,8 @@ def event_context_from_data(
         return _twitch_hype_train_end_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "hypetrainlevelup":
         return _twitch_hype_train_level_up_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "hypetrainstart":
+        return _twitch_hype_train_start_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "gueststarsettingsupdate":
         return _twitch_guest_star_settings_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "gueststarsessionend":
@@ -2009,6 +2024,8 @@ def event_reaction_guidance(
         return "Twitch.HypeTrainEnd has no documented WebSocket payload schema. Keep the payload opaque: do not infer a broadcaster, participant, contributor, Hype Train level, progress, goal, reward, timestamp or identity from undocumented fields or separate Twitch trigger variables. Do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "hypetrainlevelup":
         return "Twitch.HypeTrainLevelUp has no documented WebSocket payload schema. Keep the payload opaque: do not infer a broadcaster, participant, contributor, Hype Train ID, current or previous level, progress, duration, expiry, train type, top contributor, reward, timestamp or identity from undocumented fields or separate Twitch trigger variables. Do not generate a public reaction."
+    if str(source or "").strip().casefold() == "twitch" and name == "hypetrainstart":
+        return "Twitch.HypeTrainStart has no documented WebSocket payload schema. Keep the payload opaque: do not infer a broadcaster, participant, contributor, Hype Train ID, level, progress, duration, expiry, start time, train type, top contributor, reward, shared-train status, timestamp or identity from undocumented fields or separate Twitch trigger variables. Do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "gueststarsessionend":
         return "This Twitch Guest Star session-end event has no documented WebSocket payload schema. Guest Star Action trigger variables such as sessionId, startedAt and endedAt are not WebSocket payload evidence. Do not infer a session ID, start/end time, broadcaster, guest, participant or other details from undocumented fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "gueststarsessionbegin":
