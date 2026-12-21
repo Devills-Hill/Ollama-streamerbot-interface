@@ -7803,3 +7803,50 @@ def test_elgato_camera_hub_prompter_auto_scroll_enabled_is_opaque_for_null_and_m
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterAutoScrollEnabled" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_prompter_background_color_changed_is_opaque_and_source_isolated():
+    payload = {
+        "color": {"r": 1, "g": 2, "b": 3, "a": 255},
+        "colorHtml": "aabbcc",
+        "oldColor": {"r": 4, "g": 5, "b": 6, "a": 255},
+        "oldColorHtml": "ddeeff",
+        "prompter": "Injected prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Injected device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterBackgroundColorChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterBackgroundColorChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "aabbcc", "ddeeff", "Injected prompter", "Private chapter",
+        "private-chapter", "Private script content", "Private channel",
+        "Injected device", "private-device", "injected_owner",
+        "injected_broadcaster", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterBackgroundColorChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "colorHtml" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterBackgroundColorChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_background_color_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"color": None, "oldColorHtml": "ffffff"}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterBackgroundColorChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterBackgroundColorChanged" in result
+        assert "no published WebSocket payload schema" in result
