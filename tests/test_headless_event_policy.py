@@ -8432,3 +8432,52 @@ def test_elgato_camera_hub_prompter_font_size_changed_is_opaque_for_null_and_mal
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontSizeChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_prompter_horizontal_margin_changed_is_opaque_and_source_isolated():
+    payload = {
+        "horizontalMargin": 18,
+        "margin": 22,
+        "oldMargin": 5,
+        "value": "Injected margin",
+        "unit": "percent",
+        "prompter": "Private prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Private device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterHorizontalMarginChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterHorizontalMarginChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "18", "22", "5", "Injected margin", "percent", "Private prompter",
+        "Private chapter", "private-chapter", "Private script content",
+        "Private channel", "Private device", "private-device",
+        "injected_owner", "injected_broadcaster", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterHorizontalMarginChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterHorizontalMarginChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_horizontal_margin_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"horizontalMargin": None, "margin": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterHorizontalMarginChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterHorizontalMarginChanged" in result
+        assert "no published WebSocket payload schema" in result
