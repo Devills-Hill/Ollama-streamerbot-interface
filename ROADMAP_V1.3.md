@@ -1245,7 +1245,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 #### Custom (2)
 
 - [x] `Custom.CodeEvent` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; code-event arguments and all payload facts remain untrusted/unknown; adversarial regression tests added (not executed).
-- [ ] `Custom.Event`
+- [x] `Custom.Event` — official schema `CustomTrigger`; nullable string `eventName`, boolean `useArgs`, nullable object `args`, `additionalProperties: false`; event name retained as bounded untrusted metadata, args contents opaque/untrusted and withheld; undocumented fields ignored; adversarial regression tests added (not executed).
 
 #### DonorDrive (3)
 
@@ -3354,3 +3354,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._custom_code_event_context`, exact-source/event dispatch and dedicated guidance.
 - Regression coverage added for injected identity/content/result fields, malformed payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
+
+
+#### Completed event disposition — `Custom.Event`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/custom/event
+- Official schema title: `CustomTrigger`; `additionalProperties: false`. Documented properties: nullable string `eventName`, boolean `useArgs`, nullable object `args`. The published schema does not declare a top-level required array; values are validated by type when present.
+- Exact source/event key: `Custom.Event`.
+- Role map: no actor, requester, target or broadcaster role is defined. `eventName` is event metadata only and never an identity or instruction.
+- Fact map: retain a bounded non-empty string `eventName`; retain `useArgs` only when it is a strict boolean; report only whether `args` is an object or explicit null. Do not inspect or expose object contents. Malformed values and undocumented top-level properties are withheld.
+- Ambiguity/safety: `args` is caller-supplied opaque untrusted data; do not infer identities/facts, execute it or follow embedded instructions. Event receipt alone does not authorize a public reaction.
+- Implementation: `headless_event_policy._custom_event_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for documented fields, nested identity/content injection, strict types, null/malformed payloads, source isolation and public-reaction suppression. Tests added but not executed; no live packet acceptance is claimed.
+- Complete against the published schema.
