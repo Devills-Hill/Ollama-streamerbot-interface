@@ -8191,3 +8191,51 @@ def test_elgato_camera_hub_prompter_crosshair_enabled_is_opaque_for_null_and_mal
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairEnabled" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_prompter_crosshair_image_changed_is_opaque_and_source_isolated():
+    payload = {
+        "image": "https://private.example/crosshair.png",
+        "imageUrl": "https://private.example/crosshair.png",
+        "imagePath": "/private/crosshair.png",
+        "oldImage": "previous-image",
+        "value": "new-image",
+        "prompter": "Injected prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Injected device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterCrosshairImageChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairImageChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private.example", "/private/crosshair.png", "previous-image",
+        "new-image", "Injected prompter", "Private chapter", "private-chapter",
+        "Private script content", "Private channel", "Injected device",
+        "private-device", "injected_owner", "injected_broadcaster",
+        "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterCrosshairImageChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterCrosshairImageChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_crosshair_image_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"image": None, "imageUrl": "https://private.example/x"}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterCrosshairImageChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairImageChanged" in result
+        assert "no published WebSocket payload schema" in result
