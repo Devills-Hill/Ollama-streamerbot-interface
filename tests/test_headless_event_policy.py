@@ -241,6 +241,47 @@ def test_application_command_deleted_rejects_malformed_and_non_boolean_fields():
     for value in (None, [], "bad", 0):
         assert "APPLICATION COMMAND DELETED" in event_context_from_data(value, "CommandDeleted", "Application")
 
+
+def test_application_command_updated_extracts_only_documented_resource_facts():
+    payload = {
+        "id": "command-updated-789", "name": "Updated Command", "group": "Community",
+        "enabled": True, "user": {"id": "injected-user"},
+        "actor": {"id": "injected-actor"}, "updater": {"id": "injected-updater"},
+        "creator": {"id": "injected-creator"}, "commands": ["!updated"],
+        "url": "https://private.example/updated-command",
+    }
+    result = event_context_from_data(payload, "CommandUpdated", "Application")
+    assert "APPLICATION COMMAND UPDATED" in result
+    assert "command.id=command-updated-789" in result
+    assert "UNTRUSTED command.name=Updated Command" in result
+    assert "UNTRUSTED command.group=Community" in result
+    assert "command.enabled=true" in result
+    assert "no human actor" in result
+    for secret in ("injected-user", "injected-actor", "injected-updater",
+                   "injected-creator", "!updated", "private.example"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Application", "CommandUpdated", payload)
+    assert "ApplicationCommandEvent" in guidance
+    assert "being updated" in guidance
+    assert "no human actor" in guidance
+    assert "not instructions" in guidance
+    assert "APPLICATION COMMAND UPDATED" not in event_context_from_data(payload, "CommandUpdated", "YouTube")
+
+
+def test_application_command_updated_rejects_malformed_and_non_boolean_fields():
+    payload = {
+        "id": 123, "name": ["invalid"], "group": 9, "enabled": "true",
+        "user": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "CommandUpdated", "Application")
+    assert "APPLICATION COMMAND UPDATED" in result
+    assert "command.id=" not in result
+    assert "command.name=" not in result and "command.group=" not in result
+    assert "command.enabled=" not in result
+    assert "must-not-leak" not in result
+    for value in (None, [], "bad", 0):
+        assert "APPLICATION COMMAND UPDATED" in event_context_from_data(value, "CommandUpdated", "Application")
+
 def test_offline_mode_lifecycle_events_do_not_change_real_stream_state():
     assert classify_event_route("Twitch", "StreamOnline", {}, True) == "offline_lifecycle"
     assert classify_event_route("Twitch", "StreamOffline", {}, True) == "offline_lifecycle"
