@@ -3470,3 +3470,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.ViewerCountUpdate` from the official `TwitchViewerCountEvent` contract. Kept nullable broadcaster as channel context only; extracted integer viewerCount and strict isTest boolean without inventing count bounds or actor identities. Added adversarial regression tests for null broadcaster, strict types, unsupported identities and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.VipAdded` from the official `TwitchChannelModerateGenericUserEvent` contract. Kept moderator actor, newly appointed VIP target and broadcaster channel context distinct; extracted bounded identities, createdAt and strict Shared Chat/test flags. Added adversarial regression tests for role conflicts, null/malformed identities, unsupported fields, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.VipRemoved`.
