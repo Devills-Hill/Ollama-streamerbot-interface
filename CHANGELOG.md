@@ -3225,3 +3225,7 @@ This release is under development on `develop`. It is not a production release u
 
 ### Fixed
 - Enforced a 1 MiB UTF-8 limit and strict JSON-number decoding on every inbound Streamer.bot WebSocket message.
+
+
+## December 21, 2026
+- V1.3: audited `Twitch.HypeTrainStart` against its official WebSocket event page. Because the page publishes no payload schema, the event now has an exact-source opaque/silent contract; separate Hype Train Action trigger variables are explicitly excluded as payload evidence. Added adversarial regression coverage for identity substitution, injected Hype Train fields, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
