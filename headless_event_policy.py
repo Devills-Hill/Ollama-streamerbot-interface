@@ -401,6 +401,12 @@ def _twitch_seventv_emote_added_context(data: dict | None) -> str:
 
 
 
+def _twitch_seventv_emote_removed_context(data: dict | None) -> str:
+    """Keep SevenTV removal opaque until its WebSocket payload schema is verifiable."""
+    return "OPAQUE RESOURCE EVENT: Twitch SevenTV emote removed; payload details and identities are unknown; no human actor is established."
+
+
+
 def _twitch_bttv_emote_removed_context(data: dict | None) -> str:
     """Render the schema-defined removed emote resource; no human identity is defined."""
     if not isinstance(data, dict):
@@ -2669,9 +2675,11 @@ def event_context_from_data(
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "automodmessageupdate":
         return _twitch_automod_message_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "betterttvemoteadded":
+        return _twitch_bttv_emote_added_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "seventvemoteremoved":
+        return _twitch_seventv_emote_removed_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "seventvemoteadded":
         return _twitch_seventv_emote_added_context(data)
-        return _twitch_bttv_emote_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "betterttvemoteremoved":
         return _twitch_bttv_emote_removed_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "bitsbadgetier":
@@ -3082,6 +3090,9 @@ def event_reaction_guidance(
     readable = re.sub(r"[_-]+", " ", readable).strip().lower() or "event"
     category = str(source or "Streamer.bot")[:40]
     if str(source or "").strip().casefold() == "twitch" and name == "seventvemoteadded":
+        return "Twitch.SevenTVEmoteAdded is a SevenTV emote resource event, not a human action. The documented data fields are nullable name, nullable imageUrl, nullable type and required boolean zeroWidth. Do not infer a creator, user, moderator or broadcaster actor. Use only bounded name/type and the boolean zeroWidth; do not expose imageUrl or infer extra fields."
+    if str(source or "").strip().casefold() == "twitch" and name == "seventvemoteremoved":
+        return "Twitch.SevenTVEmoteRemoved has no verified WebSocket payload schema in the current documentation audit. Keep its payload opaque; do not infer emote metadata, image URLs, actor, creator, moderator, broadcaster, timestamp or other identities from trigger variables or undocumented fields. Do not create a public reaction."
         return "Twitch.SevenTVEmoteAdded is a SevenTV emote resource event, not a human action. The documented data fields are nullable name, nullable imageUrl, nullable type and required boolean zeroWidth. Do not infer a creator, user, moderator or broadcaster actor. Use only bounded name/type and the boolean zeroWidth; do not expose imageUrl or infer extra fields."
     if str(source or "").strip().casefold() == "twitch" and name == "automodmessageheld":
         return "This AutoMod-held event has no documented WebSocket payload schema. Do not name anyone, repeat held content, infer a moderation decision, or create a public reaction; remain silent."
