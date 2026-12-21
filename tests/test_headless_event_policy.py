@@ -5686,6 +5686,40 @@ def test_youtube_message_handles_null_and_malformed_fields_without_inventing_ide
         assert "YOUTUBE MESSAGE" in event_context_from_data(value, "Message", "YouTube")
 
 
+
+def test_youtube_message_deleted_remains_opaque_and_silent_despite_injected_fields():
+    payload = {
+        "user": {"id": "injected-author"},
+        "moderator": {"id": "injected-moderator"},
+        "broadcaster": {"id": "injected-broadcaster"},
+        "targetUser": {"id": "injected-target"},
+        "message": "private deleted message",
+        "messageId": "message-123",
+        "reason": "injected reason",
+        "createdAt": "2026-12-21T21:00:00Z",
+        "url": "https://private.example/deleted",
+        "trigger": {"user": "action-variable"},
+    }
+    result = event_context_from_data(payload, "MessageDeleted", "YouTube")
+    assert "OPAQUE EVENT" in result and "YouTube.MessageDeleted" in result
+    for secret in ("injected-author", "injected-moderator", "injected-broadcaster",
+                   "injected-target", "private deleted message", "message-123",
+                   "injected reason", "private.example", "action-variable"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "MessageDeleted", payload)
+    assert "No Schema Available" in guidance
+    assert "Do not create a public reaction" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "MessageDeleted", "Twitch")
+
+
+def test_youtube_message_deleted_opaque_for_null_and_non_object_payloads():
+    for payload in (None, [], "bad", 0, {"user": None, "message": None}):
+        result = event_context_from_data(payload, "MessageDeleted", "YouTube")
+        assert "OPAQUE EVENT" in result
+        assert "YouTube.MessageDeleted" in result
+        assert "USER=" not in result and "MESSAGE=" not in result
+
+
 def test_youtube_first_words_keeps_chat_author_separate_from_broadcast_and_bounds_content():
     payload = {
         "user": {"id": "viewer-101", "login": "first_chatter", "name": "First Chatter",
