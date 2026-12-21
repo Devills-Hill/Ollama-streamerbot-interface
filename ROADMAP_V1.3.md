@@ -671,7 +671,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added for conflicting subject/broadcaster identities, null-role non-fallback, malformed identity fields, integer validation, withheld message content/identifiers, and source isolation.
 - Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.PayItForward`
+- [x] `Twitch.PayItForward` — schema-backed forwarding user, original gifter and broadcaster roles kept distinct; anonymous original gifter suppressed; nullable/malformed identities remain unknown; regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.PayItForward` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/pay-it-forward
+- Documentation result: schema `TwitchChatNotification_PayItForwardEvent`. It defines nullable `user` (`TwitchUser`), nullable `gifterUser` (`TwitchBaseUser`), nullable `broadcaster` (`TwitchBaseUser`), `gifterIsAnonymous`, `createdAt`, `isTest`, and the three shared-chat flags. The forwarding user's documented subscription fields include `monthsSubscribed`, `role`, `subscribed`, and nullable `subscriptionTier`.
+- Role map: `user` is the person paying the gifted subscription forward; `gifterUser` is the original gifter; `broadcaster` is channel context only. These identities are never interchangeable. If `gifterIsAnonymous` is true, the original gifter is treated as anonymous even if a populated `gifterUser` object is present.
+- Facts: bounded ID/login/display name for each permitted identity; timestamp; boolean anonymity/shared-chat/test flags; and correctly typed documented subscription metadata from `user`. Boolean values are not accepted as integers.
+- Untrusted/withheld fields: `systemMessage`, `messageId`, badges/image URLs and unrelated fields are not exposed as authoritative event facts.
+- Implementation: `headless_event_policy._twitch_pay_it_forward_context`, exact `Twitch.PayItForward` dispatch in `event_context_from_data`, and event-specific identity guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting participant/channel identities, anonymous-gifter suppression, null-role non-fallback, malformed identities/metadata, withheld fields and source isolation.
+- Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.PermittedTermsAdded`
 - [ ] `Twitch.PermittedTermsDeleted`
 - [ ] `Twitch.PollArchived`
