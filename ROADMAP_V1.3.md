@@ -848,6 +848,20 @@ The following names are the initial Twitch audit queue, in the official catalogu
 
 
 
+#### Completed event disposition — `Twitch.SharedChatRaid` (schema-backed; precise user role undocumented)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-raid
+- Schema title: `TwitchChatNotification_SharedRaid`.
+- Exact source/event key: `Twitch.SharedChatRaid`.
+- Role map: nullable `data.user` is the event's raid-associated user, but the WebSocket schema does not define whether this person is the raider, recipient or initiator. Preserve the field as an event-associated identity without asserting a more specific role. Nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. Never substitute either channel for a missing user.
+- The Shared Chat Raid Action trigger page is marked Documentation Needed. Action trigger variables are not WebSocket schema and do not resolve the missing role semantics.
+- Fact map: bounded user/broadcaster/source IDs, logins and display names; documented user `type`, `role`, `subscribed`, `subscriptionTier`, `monthsSubscribed`, `color`; non-negative integer `viewerCount`; `createdAt`; strict shared-chat/test booleans.
+- Withheld: `messageId`, `sourceMessageId`, `systemMessage`, badges and badge image URLs.
+- Implementation: `headless_event_policy._twitch_shared_chat_raid_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting event-user/channel identities, null/malformed user, strict count/timestamp/boolean handling, withheld fields and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role ambiguity explicitly retained rather than guessed; fact map documented; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.SharedChatResub`.
+
 #### Completed event disposition — `Twitch.SharedChatPrimePaidUpgrade` (schema-backed)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-prime-paid-upgrade
@@ -860,7 +874,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_shared_chat_prime_paid_upgrade_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for conflicting subscriber/channel identities, null/malformed subscriber, strict numeric/boolean handling, upgrade-tier facts, withheld fields and source isolation.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; absence of gifter/anonymity roles resolved; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
-- **Next event:** `Twitch.SharedChatRaid`.
+- **Next event:** `Twitch.SharedChatResub`.
 
 #### Completed event disposition — `Twitch.SharedChatPayItForward` (schema-backed)
 
@@ -906,7 +920,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SharedChatMessageDeleted` — schema-backed moderator/targetUser/source roles kept distinct; message identifier withheld; strict shared-chat/test flags; regression tests added (not executed).
 - [x] `Twitch.SharedChatPayItForward` — schema-backed forwarder/original-gifter/source roles kept distinct; snake_case anonymity suppression enforced; documented user subscription facts and strict flags; regression tests added (not executed).
 - [x] `Twitch.SharedChatPrimePaidUpgrade` — schema-backed subscriber/broadcaster/source roles kept distinct; no gifter inferred; documented upgrade/subscription facts and strict flags; regression tests added (not executed).
-- [ ] `Twitch.SharedChatRaid`
+- [x] `Twitch.SharedChatRaid` — schema-backed event-associated user retained without guessing precise role; broadcaster/source contexts kept separate; documented viewer count, user metadata, timestamp and strict flags; regression tests added (not executed).
 - [ ] `Twitch.SharedChatResub`
 - [ ] `Twitch.SharedChatSessionBegin`
 - [ ] `Twitch.SharedChatSessionEnd`
