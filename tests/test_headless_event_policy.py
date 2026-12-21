@@ -510,6 +510,69 @@ def test_twitch_guest_star_session_begin_without_schema_stays_opaque():
 
 
 
+def test_twitch_guest_star_settings_update_uses_only_documented_settings_and_no_identity_roles():
+    payload = {
+        "createdAt": "2026-12-21T18:00:00Z",
+        "groupLayout": "tiled",
+        "isBrowserSourceAudioEnabled": True,
+        "isFromSharedChatGuest": False,
+        "isInSharedChat": True,
+        "isModeratorSendLiveEnabled": True,
+        "isSharedChatHost": False,
+        "isTest": False,
+        "slotCount": 4,
+        "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+        "guest": {"login": "eonert_12", "name": "EONERT"},
+        "moderator": {"login": "injected_moderator"},
+        "sessionId": "must-not-be-used",
+        "slotId": "must-not-be-used",
+        "state": "live",
+        "privateSetting": "must-not-be-used",
+    }
+    result = event_context_from_data(payload, "GuestStarSettingsUpdate", "Twitch")
+    assert "createdAt=2026-12-21T18:00:00Z" in result
+    assert "groupLayout=tiled" in result
+    assert "slotCount=4" in result
+    for field in (
+        "isBrowserSourceAudioEnabled=true", "isFromSharedChatGuest=false",
+        "isInSharedChat=true", "isModeratorSendLiveEnabled=true",
+        "isSharedChatHost=false", "isTest=false",
+    ):
+        assert field in result
+    for value in ("devills_hill", "DEVILLS HILL", "eonert_12", "EONERT",
+                  "injected_moderator", "must-not-be-used", "privateSetting", "live"):
+        assert value not in result
+    assert "no human actor" in result
+
+    guidance = event_reaction_guidance("Twitch", "GuestStarSettingsUpdate")
+    assert "no human actor, guest, moderator or broadcaster identity" in guidance
+    assert "only describe validated documented values" in guidance
+
+    other_source = event_context_from_data(payload, "GuestStarSettingsUpdate", "YouTube")
+    assert "CHANNEL SETTINGS EVENT" not in other_source
+
+
+def test_twitch_guest_star_settings_update_rejects_malformed_and_null_values():
+    result = event_context_from_data({
+        "createdAt": 42,
+        "groupLayout": None,
+        "isBrowserSourceAudioEnabled": "true",
+        "isFromSharedChatGuest": 0,
+        "isInSharedChat": True,
+        "isModeratorSendLiveEnabled": None,
+        "isSharedChatHost": False,
+        "isTest": "false",
+        "slotCount": True,
+        "sessionId": "unpublished-action-variable",
+    }, "GuestStarSettingsUpdate", "Twitch")
+    assert "groupLayout=unknown/not supplied" in result
+    assert "isInSharedChat=true" in result
+    assert "isSharedChatHost=false" in result
+    for value in ("createdAt=42", "isBrowserSourceAudioEnabled=", "isFromSharedChatGuest=",
+                  "isModeratorSendLiveEnabled=", "isTest=", "slotCount=", "unpublished-action-variable"):
+        assert value not in result
+
+
 def test_twitch_guest_star_session_end_without_schema_stays_opaque():
     payload = {
         "sessionId": "injected-session",
