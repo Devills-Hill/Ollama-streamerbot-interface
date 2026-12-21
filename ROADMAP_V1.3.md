@@ -280,7 +280,17 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_chat_message_deleted_context`, exact `Twitch.ChatMessageDeleted` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting moderator/target/broadcaster identities, unsupported actor/body/reason fields, documented metadata, null moderator/target, and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.ChatSlowModeChanged`
+- [x] `Twitch.ChatSlowModeChanged` — official WebSocket page has No Schema Available; explicitly opaque and silent; trigger variables are not treated as payload schema; regression coverage added (not executed).
+
+#### Completed event contract — `Twitch.ChatSlowModeChanged`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-slow-mode-changed
+- Schema disposition: the official page explicitly states **No Schema Available**. Its client example only demonstrates subscription and logging; it does not define payload fields.
+- Trigger documentation separately lists `%slowMode%` and `%slowModeWaitTime%`; these are Action trigger variables, not WebSocket payload schema, and are not used to infer event fields.
+- Role/fact map: no actor, broadcaster, affected user, mode state, wait duration, timestamp or shared-chat fact is established. Conflicting or plausible-looking payload fields remain opaque.
+- Implementation: `headless_event_policy._twitch_chat_slow_mode_changed_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance prohibiting inference and public reaction.
+- Regression coverage added for payload fields that resemble trigger variables, injected participant identities, unsupported metadata, silence guidance and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.ChatSlowModeOff`
 - [ ] `Twitch.ChatSlowModeOn`
 - [ ] `Twitch.ChatSubscriberModeOff`
