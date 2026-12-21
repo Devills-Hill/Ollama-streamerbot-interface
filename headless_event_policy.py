@@ -836,6 +836,69 @@ def _twitch_pyramid_broken_context(data: dict | None) -> str:
     return "; ".join(parts)[:1400]
 
 
+def _twitch_pyramid_success_context(data: dict | None) -> str:
+    """Render the documented pyramid-success creator and pyramid facts."""
+    if not isinstance(data, dict):
+        return "PYRAMID-SUCCESS EVENT; PYRAMID CREATOR (user)=unknown."
+
+    def clean_string(value: object, limit: int = 100) -> str:
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+            return ""
+        clean = " ".join(value.strip().split())
+        return clean if clean and not any(ord(ch) < 32 for ch in clean) else ""
+
+    user = data.get("user")
+    user_fields = []
+    if isinstance(user, dict):
+        for field, label in (("id", "provider_id"), ("name", "login"), ("display", "display_name")):
+            value = clean_string(user.get(field))
+            if value:
+                user_fields.append(f"{label}={value}")
+    parts = [
+        "PYRAMID-SUCCESS EVENT",
+        "PYRAMID CREATOR (user; person who successfully created the pyramid)="
+        + ("{" + ", ".join(user_fields) + "}" if user_fields else "unknown"),
+    ]
+
+    for field in ("total", "width"):
+        value = data.get(field)
+        if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 2_147_483_647:
+            parts.append(f"{field}={value}")
+
+    emote = data.get("emote")
+    if emote is None:
+        parts.append("emote=unknown")
+    else:
+        value = clean_string(emote, 100)
+        if value:
+            parts.append(f"emote={value}")
+
+    for field in ("FirstMessage", "ReturningChatter"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    first_message_timestamp = data.get("FirstMessageTimestamp")
+    if first_message_timestamp is None:
+        parts.append("FirstMessageTimestamp=unknown")
+    else:
+        value = clean_string(first_message_timestamp, 100)
+        if value:
+            parts.append(f"FirstMessageTimestamp={value}")
+
+    if isinstance(user, dict):
+        role = user.get("role")
+        if isinstance(role, int) and not isinstance(role, bool) and role in (0, 1, 2, 3, 4):
+            parts.append(f"creator.role={role}")
+        subscribed = user.get("subscribed")
+        if isinstance(subscribed, bool):
+            parts.append(f"creator.subscribed={str(subscribed).lower()}")
+        value = clean_string(user.get("type"), 60)
+        if value:
+            parts.append(f"creator.type={value}")
+
+    return "; ".join(parts)[:1200]
+
+
 def _twitch_modiversary_context(data: dict | None) -> str:
     """Render the Modiversary subject and broadcaster context as separate roles."""
     if not isinstance(data, dict):
@@ -2230,6 +2293,8 @@ def event_context_from_data(
         return _twitch_prime_paid_upgrade_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pyramidbroken":
         return _twitch_pyramid_broken_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pyramidsuccess":
+        return _twitch_pyramid_success_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcreated":
         return _twitch_poll_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcompleted":
