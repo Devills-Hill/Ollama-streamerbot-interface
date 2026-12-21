@@ -956,7 +956,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.StreamUpdateGameOnConnect` — official WebSocket page has no published payload schema; exact-source opaque/silent contract; no Action-trigger fields, generated examples or guessed identities/facts imported; adversarial regression tests added (not executed).
 - [x] `Twitch.Sub` — schema-backed subscriber/broadcaster separation; bounded documented subscription facts and strict field types; private message/system text and badge URLs withheld; adversarial regression tests added (not executed).
 - [x] `Twitch.SubCounterRollover` — official WebSocket page has no published payload schema; exact-source opaque/silent contract; Action trigger variables excluded from payload facts; adversarial regression tests added (not executed).
-- [ ] `Twitch.SuspiciousUserMessage`
+- [x] `Twitch.SuspiciousUserMessage` — official WebSocket page explicitly has no schema; trigger docs are marked Docs Needed; exact-source opaque/silent contract; sensitive message/identity fields withheld; adversarial regression tests added (not executed).
 - [ ] `Twitch.SuspiciousUserUpdate`
 - [ ] `Twitch.UnbanRequestApproved`
 - [ ] `Twitch.UnbanRequestCreated`
@@ -2515,3 +2515,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests injecting conflicting broadcaster/user/actor/moderator identities, rollover/counter values, timestamps and Shared Chat/test flags; tests verify no injected facts leak, no public reaction guidance, null/non-object handling and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.SuspiciousUserMessage`.
+
+
+### Event audit — Twitch.SuspiciousUserMessage — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.SuspiciousUserMessage`.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/suspicious-user-message — explicitly states **No Schema Available** and provides no payload properties or example data.
+- Official Twitch trigger catalogue lists the corresponding Suspicious User Message Action trigger as **Docs Needed**. No Action variables, inferred semantics or generated examples are treated as WebSocket payload evidence.
+- Role map: no suspicious user/message author, broadcaster, moderator, actor, target or other identity role is established by the published WebSocket schema. All remain unknown.
+- Fact map: none. Do not infer message content, user identity, suspicious status, reason, moderation state, timestamp or any other payload fact from undocumented properties.
+- Privacy/safety disposition: keep potentially sensitive message content and identities entirely opaque; do not expose content and do not create a public reaction from guessed details.
+- Implemented `_twitch_suspicious_user_message_context`, exact `Twitch + SuspiciousUserMessage` dispatch and dedicated opaque/silent reaction guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests injecting conflicting user/suspicious-user/broadcaster/moderator/actor/target identities, private message text, reason/status/timestamp fields; tests verify no injected fact leaks, no public reaction guidance, null/non-object handling and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SuspiciousUserUpdate`.
