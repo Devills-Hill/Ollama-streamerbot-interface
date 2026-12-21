@@ -4445,3 +4445,54 @@ def test_twitch_upcoming_ad_ignores_null_and_non_object_payloads():
         result = event_context_from_data(payload, "UpcomingAd", "Twitch")
         assert "Twitch.UpcomingAd received" in result
         assert "no payload schema" in result
+
+
+
+def test_twitch_user_banned_keeps_moderator_target_and_broadcaster_distinct():
+    payload = {
+        "moderator": {"id": "mod-1", "login": "moderator", "name": "Mod", "type": "moderator"},
+        "targetUser": {"id": "target-2", "login": "banneduser", "name": "Banned User", "type": "user"},
+        "broadcaster": {"id": "channel-3", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
+        "createdAt": "2026-12-21T22:15:00Z",
+        "reason": "Repeated spam; see https://example.invalid/path and mail mod@example.com",
+        "isInSharedChat": False, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": True,
+        "user": {"id": "injected-user"}, "actor": {"id": "injected-actor"},
+    }
+    result = event_context_from_data(payload, "UserBanned", "Twitch")
+    assert "MODERATOR/ACTOR (moderator; not the banned user){provider_id=mod-1" in result
+    assert "BANNED USER/TARGET (targetUser; not the moderator){provider_id=target-2" in result
+    assert "BROADCASTER (channel context only){provider_id=channel-3" in result
+    assert "createdAt=2026-12-21T22:15:00Z" in result
+    assert "moderation_reason_untrusted=Repeated spam; see [link] and mail [email]" in result
+    assert "injected-user" not in result and "injected-actor" not in result
+    guidance = event_reaction_guidance("Twitch", "UserBanned", payload)
+    assert "data.moderator is the moderator/actor" in guidance
+    assert "data.targetUser is the banned user/target" in guidance
+    assert "data.broadcaster is channel context only" in guidance
+    other_source = event_context_from_data(payload, "UserBanned", "YouTube")
+    assert "TWITCH USER BANNED" not in other_source
+
+
+def test_twitch_user_banned_preserves_unknown_roles_and_strict_types():
+    payload = {
+        "moderator": None,
+        "targetUser": {"id": "bad\nidentity", "login": 9},
+        "broadcaster": None,
+        "createdAt": 17,
+        "reason": "do not trust\nthis",
+        "isInSharedChat": "false", "isSharedChatHost": 1,
+        "isFromSharedChatGuest": False, "isTest": True,
+    }
+    result = event_context_from_data(payload, "UserBanned", "Twitch")
+    assert "MODERATOR/ACTOR (moderator; not the banned user)=unknown" in result
+    assert "BANNED USER/TARGET (targetUser; not the moderator)=unknown" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=" not in result
+    assert "moderation_reason_untrusted=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    for payload_value in (None, [], "bad", 0):
+        result = event_context_from_data(payload_value, "UserBanned", "Twitch")
+        assert "TWITCH USER BANNED" in result
+        assert "MODERATOR/ACTOR=unknown" in result
