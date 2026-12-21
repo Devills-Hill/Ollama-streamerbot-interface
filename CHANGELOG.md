@@ -3550,3 +3550,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.Message` (`YouTubeMessageEvent`). Kept chat author separate from broadcast resource, bounded documented metadata/emotes, sanitized untrusted message content, withheld URLs and ignored untyped parts. Added adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.MessageDeleted`.
+
+
+## December 21, 2026
+- V1.3: audited `YouTube.MessageDeleted`. The official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling without inferring deleting moderator, broadcaster, message author, target, deleted text, reason, timestamp or message ID. Separate Action trigger variables are not treated as schema. Added adversarial opacity, null/non-object and source-isolation regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.NewSponsor`.
