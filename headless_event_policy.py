@@ -448,6 +448,18 @@ def _twitch_blocked_terms_deleted_context(data: dict | None) -> str:
 
 
 
+def _twitch_poll_archived_context(data: dict | None) -> str:
+    """Keep PollArchived opaque because no WebSocket payload schema is published."""
+    return (
+        "OPAQUE EVENT: Twitch.PollArchived has no published WebSocket payload schema. "
+        "Do not extract or infer a poll ID, title, choices, votes, winning choice, "
+        "duration, start/end/archive timestamp, broadcaster, voter, participant, "
+        "identity or any other payload fact from undocumented fields, generated "
+        "examples or separate Poll Archived Action trigger variables. Keep the payload "
+        "opaque; do not create a public reaction from guessed details."
+    )
+
+
 def _twitch_permitted_terms_added_context(data: dict | None, event_label: str = "ADDED") -> str:
     """Render the moderator actor and channel separately; never disclose term text."""
     if not isinstance(data, dict):
@@ -1862,6 +1874,8 @@ def event_context_from_data(
         return _twitch_bits_badge_tier_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatorremoved":
         return _twitch_moderator_removed_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollarchived":
+        return _twitch_poll_archived_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "permittedtermsadded":
         return _twitch_permitted_terms_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "permittedtermsdeleted":
@@ -2223,6 +2237,8 @@ def event_reaction_guidance(
         return "This AutoMod update event has no documented WebSocket payload schema. Do not name anyone, repeat held content, infer approval/denial or any moderation decision, or create a public reaction; remain silent."
     if str(source or "").strip().casefold() == "twitch" and name == "moderatorremoved":
         return "A Twitch ModeratorRemoved event has three separate identity roles: data.moderator is the actor who performed the change, data.targetUser is the person removed as a moderator, and data.broadcaster is channel context only. Never substitute any role for another. If moderator or targetUser is null, missing or incomplete, keep that role unknown. Use only documented createdAt and shared-chat/test flags; do not infer permissions, reason or additional people."
+    if str(source or "").strip().casefold() == "twitch" and name == "pollarchived":
+        return "Twitch.PollArchived has no published WebSocket payload schema. Keep the payload opaque and do not infer poll IDs, titles, choices, vote totals, winners, timing, broadcaster or participant identities from undocumented fields or Poll Archived Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "permittedtermsadded":
         return "A Twitch PermittedTermsAdded event identifies data.moderator as the moderator actor and data.broadcaster as channel context only. These identities are never interchangeable. The schema spells the source fields exactly FromAutoMod and Terms. You may report the validated term count, but never reproduce permitted term contents; these are moderation configuration data, not public chat content. Missing/null/malformed identities remain unknown; do not infer moderator identity from Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "permittedtermsdeleted":
