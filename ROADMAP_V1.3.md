@@ -1169,7 +1169,7 @@ These events are in scope for source-aware interpretation because they are emitt
 
 - [x] `YouTube.BetterTTVEmoteAdded` — schema-backed actorless emote resource; bounded name/type and strict zeroWidth retained; imageUrl withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.BetterTTVEmoteRemoved` — official WebSocket page says No Schema Available; exact-source opaque/silent contract; no payload facts or identities inferred; adversarial regression tests added (not executed).
-- [ ] `YouTube.BroadcastAdded`
+- [x] `YouTube.BroadcastAdded` — schema-backed nullable broadcast resource; documented metadata and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [ ] `YouTube.BroadcastEnded`
 - [ ] `YouTube.BroadcastMonitoringEnded`
 - [ ] `YouTube.BroadcastMonitoringStarted`
@@ -2748,4 +2748,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Exact-source contract: `YouTube.BetterTTVEmoteRemoved` remains opaque and silent. Do not infer emote name/type/image URL, actor, creator, user, moderator, broadcaster, timestamp or any other payload fact. No public reaction is authorized.
 - Implementation: `headless_event_policy._youtube_bttv_emote_removed_context`, exact YouTube/BetterTTVEmoteRemoved dispatch, and dedicated opaque/non-reactive guidance.
 - Regression tests inject adversarial emote metadata, conflicting identities, URL/timestamp/trigger-like fields and verify no facts leak, null/non-object handling, no public reaction guidance and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `YouTube.BroadcastAdded` (schema-backed broadcast resource)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-added
+- Schema title: `YouTubeGenericBroadcastEvent`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.BroadcastAdded`.
+- Top-level `broadcast` is nullable and contains the documented broadcast resource fields: `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime`, `tags`, `defaultLanguage`, `defaultAudioLanguage`, and `status`. Top-level `isTest` is boolean.
+- No person/actor/creator/moderator/broadcaster identity is defined. `channelId` is a broadcast resource field, not proof of a person identity.
+- Implementation: `headless_event_policy._youtube_broadcast_added_context`, exact YouTube/BroadcastAdded dispatch and dedicated guidance. Bounded documented metadata only; title/description explicitly marked untrusted; tags bounded; malformed/null fields ignored; strict boolean `isTest`.
+- Regression tests cover resource/identity separation, conflicting injected identities, untrusted title/description, all documented metadata groups, malformed/null fields, strict booleans and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
