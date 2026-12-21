@@ -517,6 +517,24 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("zero_width=", details)
         self.assertNotIn("cdn.example", details)
 
+    def test_twitch_betterttv_emote_removed_is_resource_only_not_human_identity(self):
+        details = event_context_from_data({
+            "name": "Kappa",
+            "type": "BTTVChannel",
+            "imageUrl": "https://cdn.example/emote.png",
+            "zeroWidth": True,
+            "user": {"login": "eonert_12"},
+            "moderator": {"login": "devills_hill"},
+        }, "BetterTTVEmoteRemoved", "Twitch")
+        self.assertIn("RESOURCE EVENT: BetterTTV emote removed", details)
+        self.assertIn("no human actor or event subject is defined", details)
+        self.assertIn("emote_name=Kappa", details)
+        self.assertIn("emote_type=BTTVChannel", details)
+        self.assertIn("zero_width=true", details)
+        self.assertNotIn("eonert_12", details)
+        self.assertNotIn("devills_hill", details)
+        self.assertNotIn("cdn.example", details)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
