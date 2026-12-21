@@ -1,5 +1,9 @@
 ## December 21, 2026
 
+- Completed the sequential `Twitch.ChatSubscriberModeOn` audit. Its official WebSocket page explicitly says No Schema Available; the separate Action trigger variable `%subscriberOnly%` is not treated as WebSocket payload evidence. Added an exact source/event opaque handler, prompt guidance prohibiting identity/state inference and public reaction, regression coverage for misleading injected fields and source isolation, and the V1.3 roadmap audit entry. Tests not run; static review only, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
+
+## December 21, 2026
+
 - Completed the sequential `Twitch.ChatSubscriberModeOff` contract from its published WebSocket schema. The nullable moderator is the action actor and broadcaster is channel context only; added strict extraction of `subscriberOnly`, `createdAt` and documented shared-chat/test flags, with null moderator remaining unknown. Added exact source/event dispatch, event-specific prompt guidance and regressions for conflicting identities, unsupported fields and source isolation. Updated the V1.3 event ledger. Static documentation/source review only; tests not run, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
 
 ## December 21, 2026
