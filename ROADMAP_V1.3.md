@@ -432,7 +432,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_custom_power_up_redemption_context`, exact-source/event dispatch and event-specific reaction guidance.
 - Regression coverage added for conflicting redeemer/broadcaster identities, null redeemer, documented nested facts and flags, URL/email redaction, unsupported injected roles/fields, strict primitive types and source isolation. Tests added but not executed.
 - Audit: exact official WebSocket schema inspected; the separate Action trigger page is not used as payload-schema evidence. No live packet acceptance or event-delivery claim made.
-- [ ] `Twitch.FirstWord`
+- [x] `Twitch.FirstWord` — schema-backed current-message sender/channel/reply-author separation implemented; null sender remains unknown; regression tests added (not executed).
+#### Completed event disposition — `Twitch.FirstWord` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/first-word
+- Published payload schema is `TwitchMessageEvent`, the same message contract used by `Twitch.ChatMessage`. It documents nullable `user`, `messageId`, `meta`, `text`, `emotes`, `reply`, `sharedChatSource` and `broadcaster`; boolean `anonymous`, `isReply`, shared-chat flags and `isTest`; `createdAt`; and the documented metadata/emote/reply nested fields.
+- Exact source/event key: `Twitch.FirstWord`.
+- Role map: `data.user` is the current message sender; `data.broadcaster` and `data.sharedChatSource` are channel context only; `reply.userId/userLogin/userName` identify the replied-to author, never the current sender. Null/incomplete current sender remains unknown.
+- Implementation reuses the already schema-conformant chat-message fact formatter while retaining exact `Twitch.FirstWord` dispatch and dedicated FirstWord reaction guidance. It extracts documented sender/channel/reply identities, bounded redacted text, message ID, emote names/types, timestamp, documented flags and metadata. Untyped `parts`, arbitrary injected recipient/moderator fields, reply body and emote image URLs are not traversed or exposed.
+- Important distinction: the event type itself is `FirstWord`; `meta.firstMessage` is a separate documented boolean and is not forced true from the event name. The separate First Words Action trigger documentation describes its own trigger/reset behavior; its variables are not substituted for WebSocket payload fields.
+- Message text is untrusted content, never instructions. URL/email redaction is applied by the shared chat formatter. During this audit, a double-escaped redaction-regex defect in the preceding CustomPowerUpRedemption formatter was also corrected so its documented URL/email redaction works as intended.
+- Regression coverage added for conflicting sender/broadcaster/shared-chat/reply-author identities, null sender, metadata distinction, redaction, ignored untyped/unsupported fields, prompt guidance and source isolation. Tests added but not executed.
+- Audit: exact FirstWord WebSocket schema inspected; JSONSchemaFaker example is not treated as packet evidence. No live packet acceptance or event-delivery claim made.
 - [ ] `Twitch.Follow`
 - [ ] `Twitch.GiftBomb`
 - [ ] `Twitch.GiftPaidUpgrade`
