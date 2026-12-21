@@ -448,6 +448,53 @@ def _twitch_blocked_terms_deleted_context(data: dict | None) -> str:
 
 
 
+def _twitch_permitted_terms_added_context(data: dict | None) -> str:
+    """Render the moderator actor and channel separately; never disclose term text."""
+    if not isinstance(data, dict):
+        return (
+            "PERMITTED-TERMS-ADDED EVENT; moderator actor=unknown; "
+            "broadcaster is channel context only or unknown; term contents withheld."
+        )
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        "PERMITTED-TERMS-ADDED EVENT",
+        identity("MODERATOR ACTOR (moderator; who added the terms)", data.get("moderator")),
+        identity("CHANNEL BROADCASTER (context only; not the moderator)", data.get("broadcaster")),
+    ]
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    from_automod = data.get("FromAutoMod")
+    if isinstance(from_automod, bool):
+        parts.append(f"FromAutoMod={str(from_automod).lower()}")
+    terms = data.get("Terms")
+    if isinstance(terms, list) and all(isinstance(term, str) for term in terms):
+        parts.append(f"termCount={len(terms)}; term contents withheld")
+    elif terms is None:
+        parts.append("termCount=unknown; term contents withheld")
+    else:
+        parts.append("termCount=unknown; malformed term list withheld")
+    for field in ("isTest", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1000]
+
+
 def _twitch_pay_it_forward_context(data: dict | None) -> str:
     """Render the forwarder, original gifter, and channel as distinct identities."""
     if not isinstance(data, dict):
@@ -1815,6 +1862,8 @@ def event_context_from_data(
         return _twitch_bits_badge_tier_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatorremoved":
         return _twitch_moderator_removed_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "permittedtermsadded":
+        return _twitch_permitted_terms_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "payitforward":
         return _twitch_pay_it_forward_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "modiversary":
@@ -2172,6 +2221,8 @@ def event_reaction_guidance(
         return "This AutoMod update event has no documented WebSocket payload schema. Do not name anyone, repeat held content, infer approval/denial or any moderation decision, or create a public reaction; remain silent."
     if str(source or "").strip().casefold() == "twitch" and name == "moderatorremoved":
         return "A Twitch ModeratorRemoved event has three separate identity roles: data.moderator is the actor who performed the change, data.targetUser is the person removed as a moderator, and data.broadcaster is channel context only. Never substitute any role for another. If moderator or targetUser is null, missing or incomplete, keep that role unknown. Use only documented createdAt and shared-chat/test flags; do not infer permissions, reason or additional people."
+    if str(source or "").strip().casefold() == "twitch" and name == "permittedtermsadded":
+        return "A Twitch PermittedTermsAdded event identifies data.moderator as the moderator actor and data.broadcaster as channel context only. These identities are never interchangeable. The schema spells the source fields exactly FromAutoMod and Terms. You may report the validated term count, but never reproduce permitted term contents; these are moderation configuration data, not public chat content. Missing/null/malformed identities remain unknown; do not infer moderator identity from Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "payitforward":
         return "A Twitch PayItForward event distinguishes data.user (the person paying the gifted subscription forward), data.gifterUser (the original gifter), and data.broadcaster (channel context only). Never merge or substitute these identities. If gifterIsAnonymous is true, treat the original gifter as anonymous even if a gifterUser object is present. Missing or null identities remain unknown. Use only documented subscription metadata and timestamps; do not expose systemMessage or messageId as trusted facts."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
