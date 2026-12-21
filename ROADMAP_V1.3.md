@@ -848,6 +848,20 @@ The following names are the initial Twitch audit queue, in the official catalogu
 
 
 
+#### Completed event disposition — `Twitch.SharedChatPayItForward` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-pay-it-forward
+- Schema title: `TwitchChatNotification_SharedPayItForwardEvent`.
+- Exact source/event key: `Twitch.SharedChatPayItForward`.
+- Role map: nullable `data.user` is the person paying forward their gifted subscription; nullable `data.gifterUser` is the distinct original gifter; nullable `data.source` is shared-chat origin-channel context only. Never merge or substitute the forwarder, original gifter or source channel.
+- Anonymity rule: the exact schema property is `gifter_is_anonymous` (snake_case). If true, suppress `gifterUser` even if populated; if false, the bounded gifter identity may be used; if missing/invalid, gifter identity remains unknown.
+- Fact map: bounded user/gifter/source IDs, logins and display names; documented `user.role`, `user.subscribed`, `user.subscriptionTier`, `user.monthsSubscribed`; strict `isTest`, `isInSharedChat`, `isSharedChatHost` and `isFromSharedChatGuest` booleans.
+- Withheld: `messageId`, `sourceMessageId`, `systemMessage`, badges and badge image URLs. The Action trigger description corroborates the forwarder concept, but Action variables are not treated as WebSocket payload evidence.
+- Implementation: `headless_event_policy._twitch_shared_chat_pay_it_forward_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting forwarder/gifter/source identities, explicit anonymity despite a populated gifter object, missing anonymity, null/malformed user, withheld fields and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; trigger documentation used only as semantic corroboration; role/fact maps documented; snake_case anonymity property verified; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.SharedChatPrimePaidUpgrade`.
+
 #### Completed event disposition — `Twitch.SharedChatMessageDeleted` (schema-backed)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-message-deleted
@@ -859,7 +873,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_shared_chat_message_deleted_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for conflicting moderator/author/source identities, unsupported broadcaster/message fields, null/malformed roles, strict booleans and source isolation.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema and separate Action trigger docs inspected; role/fact maps documented; role and content ambiguity resolved; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
-- **Next event:** `Twitch.SharedChatPayItForward`.
+- **Next event:** `Twitch.SharedChatPrimePaidUpgrade`.
 
 #### Completed event disposition — `Twitch.SharedChatGiftPaidUpgrade` (schema-backed)
 
@@ -876,7 +890,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - **Next event:** `Twitch.SharedChatPayItForward`.
 
 - [x] `Twitch.SharedChatMessageDeleted` — schema-backed moderator/targetUser/source roles kept distinct; message identifier withheld; strict shared-chat/test flags; regression tests added (not executed).
-- [ ] `Twitch.SharedChatPayItForward`
+- [x] `Twitch.SharedChatPayItForward` — schema-backed forwarder/original-gifter/source roles kept distinct; snake_case anonymity suppression enforced; documented user subscription facts and strict flags; regression tests added (not executed).
 - [ ] `Twitch.SharedChatPrimePaidUpgrade`
 - [ ] `Twitch.SharedChatRaid`
 - [ ] `Twitch.SharedChatResub`
