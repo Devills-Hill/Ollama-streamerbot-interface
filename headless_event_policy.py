@@ -1801,6 +1801,46 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
 
 
 
+def _twitch_suspicious_user_update_context(data: dict | None) -> str:
+    """Keep the suspicious user, moderator actor and broadcaster channel distinct."""
+    if not isinstance(data, dict):
+        return "SUSPICIOUS USER UPDATE; USER (suspicious-user subject)=unknown; MODERATOR (actor)=unknown; BROADCASTER (channel context)=unknown."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        "SUSPICIOUS USER UPDATE",
+        identity("USER (suspicious-user subject; not moderator)", data.get("user")),
+        identity("MODERATOR (moderator; actor)", data.get("moderator")),
+        identity("BROADCASTER (channel context only)", data.get("broadcaster")),
+    ]
+    status = data.get("lowTrustStatus")
+    if isinstance(status, str) and len(status) <= 100:
+        clean = " ".join(status.strip().split())
+        if clean and not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"lowTrustStatus={clean}")
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if clean and not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1600]
+
+
 def _twitch_suspicious_user_message_context(data: dict | None) -> str:
     """Keep SuspiciousUserMessage opaque because no WebSocket payload schema is published."""
     return (
@@ -4039,6 +4079,8 @@ def event_context_from_data(
         return _twitch_sub_counter_rollover_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "suspicioususermessage":
         return _twitch_suspicious_user_message_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "suspicioususerupdate":
+        return _twitch_suspicious_user_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4509,6 +4551,9 @@ def event_reaction_guidance(
         return "Twitch.SubCounterRollover has no published WebSocket payload schema. Keep the payload opaque and silent. The separate Sub Counter Rollover Action trigger documents rollover, rolloverCount and subCounter variables, but those trigger variables are not WebSocket payload fields and must not be imported. Do not infer broadcaster/channel/subscriber/actor identity, counter value, rollover threshold/count, timestamp or any other payload fact. Do not create a public reaction from guessed details."
     if str(source or "").strip().casefold() == "twitch" and name == "suspicioususermessage":
         return "Twitch.SuspiciousUserMessage has no published WebSocket payload schema. Keep the payload opaque and silent. The Twitch trigger catalogue labels the corresponding Action trigger documentation as Docs Needed; no Action variables or semantics can be promoted to WebSocket payload facts. Do not infer suspicious user/message author, message content, broadcaster, moderator, actor, target, reason, suspicious status or timestamp. Do not expose potentially sensitive message content or create a public reaction from guessed details."
+    if str(source or "").strip().casefold() == "twitch" and name == "suspicioususerupdate":
+        return "Twitch.SuspiciousUserUpdate is schema-backed (TwitchChannelSuspiciousUserUpdateEvent). data.user is the suspicious-user subject; data.moderator is the moderator actor; data.broadcaster is channel context only. Keep all three identities distinct and preserve null/malformed identities as unknown. Only use documented lowTrustStatus, createdAt and strict shared-chat/test flags. Do not infer message content, a warning reason, target beyond data.user, or any identity fallback."
+
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
