@@ -5687,6 +5687,67 @@ def test_youtube_message_handles_null_and_malformed_fields_without_inventing_ide
 
 
 
+
+def test_youtube_new_sponsor_keeps_user_and_broadcast_distinct_and_extracts_sponsor_facts():
+    payload = {
+        "user": {"id": "member-101", "login": "new_sponsor", "name": "New Sponsor",
+                 "type": "user", "isModerator": False, "isOwner": False,
+                 "isSponsor": True, "isVerified": False,
+                 "url": "https://private.example/profile",
+                 "profileImageUrl": "https://private.example/avatar"},
+        "broadcast": {"id": "broadcast-202", "channelId": "channel-303",
+                      "liveChatId": "chat-404", "title": "Welcome stream",
+                      "description": "Untrusted broadcast description",
+                      "publishedAt": "2026-12-21T20:00:00Z",
+                      "scheduledStartTime": "2026-12-21T21:00:00Z",
+                      "scheduledEndTime": "2026-12-21T23:00:00Z",
+                      "actualStartTime": "2026-12-21T21:01:00Z",
+                      "actualEndTime": "2026-12-21T22:59:00Z",
+                      "tags": ["community", "gaming"]},
+        "eventId": "event-505", "publishedAt": "2026-12-21T21:02:00Z",
+        "isTest": False, "isUpgrade": True, "levelName": "Gold Member",
+        "moderator": {"id": "injected-moderator"},
+        "gifter": {"id": "injected-gifter"},
+        "recipient": {"id": "injected-recipient"},
+        "creator": {"id": "injected-creator"},
+    }
+    result = event_context_from_data(payload, "NewSponsor", "YouTube")
+    assert "YOUTUBE NEW SPONSOR" in result
+    assert "USER{provider_id=member-101, login=new_sponsor, display_name=New Sponsor, type=user}" in result
+    assert "user.isSponsor=true" in result
+    assert "broadcast.id=broadcast-202" in result and "broadcast.channelId=channel-303" in result
+    assert "UNTRUSTED broadcast.title=Welcome stream" in result
+    assert "eventId=event-505" in result and "isTest=false" in result and "isUpgrade=true" in result
+    assert "UNTRUSTED levelName=Gold Member" in result
+    for secret in ("private.example", "injected-moderator", "injected-gifter",
+                   "injected-recipient", "injected-creator"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "NewSponsor", payload)
+    assert "data.user is the event-associated user" in guidance
+    assert "never substitute broadcast for user" in guidance
+    assert "YOUTUBE NEW SPONSOR" not in event_context_from_data(payload, "NewSponsor", "Twitch")
+
+
+def test_youtube_new_sponsor_handles_null_and_malformed_fields_strictly():
+    payload = {
+        "user": {"id": 9, "login": None, "name": [], "type": 4,
+                 "isModerator": "false", "isOwner": 0, "isSponsor": True},
+        "broadcast": {"id": 7, "channelId": None, "title": ["bad"],
+                      "actualStartTime": True, "publishedAt": 99},
+        "eventId": 3, "publishedAt": [], "isTest": "false",
+        "isUpgrade": 1, "levelName": {"bad": "value"},
+    }
+    result = event_context_from_data(payload, "NewSponsor", "YouTube")
+    assert "YOUTUBE NEW SPONSOR" in result and "USER=unknown" in result
+    assert "broadcast.id=" not in result and "broadcast.channelId=" not in result
+    assert "broadcast.title=" not in result and "broadcast.actualStartTime=" not in result
+    assert "eventId=" not in result and "publishedAt=" not in result
+    assert "isTest=" not in result and "isUpgrade=" not in result and "levelName=" not in result
+    assert "user.isSponsor=true" in result and "user.isModerator=" not in result
+    for value in (None, [], "bad", 0, {"user": None, "broadcast": None}):
+        assert "YOUTUBE NEW SPONSOR" in event_context_from_data(value, "NewSponsor", "YouTube")
+
+
 def test_youtube_message_deleted_remains_opaque_and_silent_despite_injected_fields():
     payload = {
         "user": {"id": "injected-author"},
