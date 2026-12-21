@@ -1064,6 +1064,36 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("OPAQUE EVENT: Twitch.CommunityGoalContribution", details)
         self.assertIn("provider_user", details)
 
+    def test_twitch_community_goal_ended_is_opaque_and_silent(self):
+        payload = {
+            "user": {"id": "viewer-7", "login": "eonert_12", "name": "EONERT"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "recipient": {"login": "injected-recipient"},
+            "communityGoal": {"id": "goal-1", "title": "Community Goal"},
+            "contributed": 730, "goalAmount": 1000, "percentComplete": "73%",
+            "percentDecimal": 0.73, "currency": "USD",
+            "completedAt": "2026-12-21T16:30:00Z",
+            "message": "injected completion message", "transactionId": "tx-789",
+        }
+        details = event_context_from_data(payload, "CommunityGoalEnded", "Twitch")
+        self.assertIn("OPAQUE EVENT: Twitch.CommunityGoalEnded", details)
+        for unsupported in ("EONERT", "eonert_12", "DEVILLS HILL", "injected-recipient",
+                            "Community Goal", "goal-1", "730", "1000", "73%",
+                            "0.73", "USD", "2026-12-21", "injected completion message",
+                            "tx-789"):
+            self.assertNotIn(unsupported, details)
+        guidance = event_reaction_guidance("Twitch", "CommunityGoalEnded", payload)
+        self.assertIn("no documented WebSocket payload schema", guidance)
+        self.assertIn("legacy trigger variables", guidance)
+        self.assertIn("do not generate a public reaction", guidance)
+
+    def test_twitch_community_goal_ended_other_source_does_not_inherit_opaque_contract(self):
+        payload = {"user": {"login": "provider_user", "name": "Provider User"},
+                   "message": "provider payload"}
+        details = event_context_from_data(payload, "CommunityGoalEnded", "OtherProvider")
+        self.assertNotIn("OPAQUE EVENT: Twitch.CommunityGoalEnded", details)
+        self.assertIn("provider_user", details)
+
     def test_twitch_cheer_separates_cheerer_from_channel_and_extracts_documented_facts(self):
         payload = {
             "user": {"id": "viewer-7", "login": "eonert_12", "name": "EONERT", "type": "user",
