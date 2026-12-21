@@ -394,7 +394,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Audit: exact official CoinCheer page inspected and confirmed schema absence; no live packet evidence claimed.
 
 - [x] `Twitch.CoinCheer` — opaque by official documentation; exact-source silent handler and regression coverage added.
-- [ ] `Twitch.CommunityGoalContribution`
+- [x] `Twitch.CommunityGoalContribution` — official WebSocket page explicitly reports **No Schema Available**; exact-source opaque/silent handling and regression coverage added (not executed).
+#### Completed event disposition — `Twitch.CommunityGoalContribution` (opaque; no published schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/community-goal-contribution
+- The page explicitly states **No Schema Available**. Its client example only demonstrates subscribing and logging the event envelope; it defines no payload fields or participant roles.
+- Exact source/event key: `Twitch.CommunityGoalContribution`.
+- Disposition: exact Twitch source/event handler keeps the payload opaque. No contributor, broadcaster, recipient, community goal, contribution amount, currency, progress, timestamp, message or account details are inferred from undocumented fields.
+- Action trigger variables or other event schemas are not evidence for this WebSocket payload. No public reaction is authorized.
+- Implementation: `headless_event_policy._twitch_community_goal_contribution_context`, exact-source/event dispatch and event-specific reaction guidance.
+- Regression coverage: conflicting/injected user, broadcaster, recipient, community-goal, contribution, amount, currency, progress, timestamp, message and transaction fields remain undisclosed; silence guidance and source isolation are covered. Tests added, not executed.
+- Audit: exact official CommunityGoalContribution page inspected and confirmed schema absence; no live packet acceptance claimed.
+
 - [ ] `Twitch.CommunityGoalEnded`
 - [ ] `Twitch.CustomPowerUpRedemption`
 - [ ] `Twitch.FirstWord`
