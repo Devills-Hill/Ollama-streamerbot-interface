@@ -1401,6 +1401,51 @@ def test_twitch_poll_created_opaque_contract_handles_null_and_non_object_data():
         assert "Do not extract or infer a poll ID" in result
 
 
+def test_twitch_prediction_canceled_without_websocket_schema_stays_opaque():
+    payload = {
+        "prediction": {
+            "id": "prediction-id-injected",
+            "title": "Injected prediction",
+            "outcomes": [{"id": "outcome-id", "title": "Yes", "color": "BLUE",
+                          "users": 12, "points": 900}],
+            "winningOutcome": {"id": "winner-id", "title": "Winner"},
+            "winningIndex": 0,
+            "PredictionWindow": 300,
+            "CreatedAt": "2026-12-21T19:00:00Z",
+            "LockedAt": "2026-12-21T19:05:00Z",
+            "EndedAt": "2026-12-21T19:06:00Z",
+        },
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "user": {"id": "viewer-id", "login": "viewer"},
+        "creator": {"id": "creator-id", "login": "prediction_creator"},
+        "moderator": {"id": "mod-id", "login": "moderator"},
+    }
+    result = event_context_from_data(payload, "PredictionCanceled", "Twitch")
+    assert "Twitch.PredictionCanceled has no published WebSocket payload schema" in result
+    assert "OPAQUE EVENT" in result
+    for injected in (
+        "prediction-id-injected", "Injected prediction", "outcome-id", "Yes",
+        "BLUE", "winner-id", "Winner", "devills_hill", "viewer",
+        "prediction_creator", "moderator", "900", "300", "2026-12-21",
+    ):
+        assert injected not in result
+
+    guidance = event_reaction_guidance("Twitch", "PredictionCanceled", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "Prediction Canceled Action trigger variables" in guidance
+    assert "Do not create a public reaction" in guidance
+    other_source = event_context_from_data(payload, "PredictionCanceled", "YouTube")
+    assert "prediction-id-injected" not in other_source or "OPAQUE EVENT" not in other_source
+
+
+def test_twitch_prediction_canceled_opaque_contract_handles_null_and_non_object_data():
+    for payload in (None, {}, [], "untrusted"):
+        result = event_context_from_data(payload, "PredictionCanceled", "Twitch")
+        assert "OPAQUE EVENT" in result
+        assert "no published WebSocket payload schema" in result
+        assert "Do not extract or infer a prediction ID" in result
+
+
 def test_twitch_poll_terminated_without_websocket_schema_stays_opaque():
     payload = {
         "poll": {
