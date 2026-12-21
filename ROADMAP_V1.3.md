@@ -201,7 +201,6 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added for conflicting moderator/broadcaster identities, injected unsupported target/message/reason fields, shared-chat flags, and null moderator identity. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [ ] `Twitch.ChatEmoteModeOff`
-- [ ] `Twitch.ChatEmoteModeOff`
 - [ ] `Twitch.ChatEmoteModeOn`
 - [ ] `Twitch.ChatFollowerModeChanged`
 - [ ] `Twitch.ChatFollowerModeOff`
