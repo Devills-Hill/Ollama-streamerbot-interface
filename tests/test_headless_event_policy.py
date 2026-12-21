@@ -2979,3 +2979,60 @@ def test_twitch_shared_chat_message_deleted_null_roles_and_source_isolation():
     other_source = event_context_from_data(payload, "SharedChatMessageDeleted", "YouTube")
     assert "MESSAGE DELETION MODERATOR" not in other_source
     assert "must_not_be_either_person" not in other_source
+
+def test_twitch_shared_chat_pay_it_forward_keeps_forwarder_gifter_and_source_separate():
+    payload = {
+        "user": {
+            "id": "forwarder-id", "login": "paying_forward", "name": "Paying Forward",
+            "role": 1, "subscribed": True, "subscriptionTier": "1000", "monthsSubscribed": 18,
+            "badges": [{"imageUrl": "https://private.invalid/user.webp"}],
+        },
+        "gifterUser": {"id": "gifter-id", "login": "original_gifter", "name": "Original Gifter", "type": "user"},
+        "gifter_is_anonymous": False,
+        "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "user"},
+        "sourceMessageId": "withheld-source-message-id",
+        "sourceBadges": [{"imageUrl": "https://private.invalid/source.webp"}],
+        "messageId": "withheld-message-id", "systemMessage": "withheld system text",
+        "isTest": False, "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True,
+    }
+    result = event_context_from_data(payload, "SharedChatPayItForward", "Twitch")
+    assert "PAY-IT-FORWARD USER (user; person forwarding the gifted subscription){provider_id=forwarder-id, login=paying_forward, display_name=Paying Forward}" in result
+    assert "ORIGINAL GIFTER (gifterUser; original gifter){provider_id=gifter-id, login=original_gifter, display_name=Original Gifter}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id, login=origin_channel, display_name=Origin Channel}" in result
+    assert "user_monthsSubscribed=18" in result and "user_role=1" in result
+    assert "user_subscribed=true" in result and "user_subscriptionTier=1000" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("withheld-source-message-id", "withheld-message-id", "withheld system text", "private.invalid"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatPayItForward", payload)
+    assert "data.user is the person paying forward" in guidance
+    assert "exact anonymity field is gifter_is_anonymous" in guidance
+
+
+def test_twitch_shared_chat_pay_it_forward_anonymity_null_roles_and_source_isolation():
+    payload = {
+        "user": None,
+        "gifterUser": {"login": "must_not_leak_anonymous_gifter"},
+        "gifter_is_anonymous": True,
+        "source": {"login": "must_not_be_forwarder_or_gifter"},
+        "messageId": "must_not_leak_message_id",
+        "isTest": True, "isInSharedChat": "true", "isSharedChatHost": False,
+        "isFromSharedChatGuest": None,
+    }
+    result = event_context_from_data(payload, "SharedChatPayItForward", "Twitch")
+    assert "PAY-IT-FORWARD USER=unknown" in result
+    assert "ORIGINAL GIFTER=anonymous" in result
+    for forbidden in ("must_not_leak_anonymous_gifter", "must_not_be_forwarder_or_gifter", "must_not_leak_message_id"):
+        assert forbidden not in result
+    assert "isInSharedChat=" not in result and "isTest=true" in result
+    payload["gifter_is_anonymous"] = None
+    unknown = event_context_from_data(payload, "SharedChatPayItForward", "Twitch")
+    assert "ORIGINAL GIFTER=unknown (anonymity flag missing or invalid)" in unknown
+    for invalid in (None, [], "untrusted"):
+        assert "PAY-IT-FORWARD USER=unknown" in event_context_from_data(
+            invalid, "SharedChatPayItForward", "Twitch"
+        )
+    other_source = event_context_from_data(payload, "SharedChatPayItForward", "YouTube")
+    assert "PAY-IT-FORWARD USER" not in other_source
+    assert "must_not_be_forwarder_or_gifter" not in other_source
