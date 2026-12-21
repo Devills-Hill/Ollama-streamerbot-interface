@@ -401,6 +401,26 @@ def _twitch_bot_eventsub_disconnected_context(data: dict | None) -> str:
     )
 
 
+def _twitch_bot_whisper_context(data: dict | None) -> str:
+    """Keep private whisper content out of model/public event context."""
+    if not isinstance(data, dict):
+        return "PRIVATE WHISPER EVENT: sender unknown; whisper content and identifiers withheld."
+    user = data.get("user")
+    fields = []
+    if isinstance(user, dict):
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            value = user.get(field)
+            if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
+                clean = " ".join(value.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+    sender = f"WHISPER SENDER (user){{{', '.join(fields)}}}" if fields else "WHISPER SENDER (user)=unknown"
+    return (
+        "PRIVATE WHISPER EVENT: " + sender + "; whisperText and whisperId are deliberately withheld; "
+        "this private communication must never be repeated or acknowledged in public chat."
+    )
+
+
 def event_context_from_data(
     data: dict | None, event_type: str = "", source: str = ""
 ) -> str:
@@ -433,6 +453,8 @@ def event_context_from_data(
         return _twitch_bot_eventsub_connected_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "boteventsubdisconnected":
         return _twitch_bot_eventsub_disconnected_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "botwhisper":
+        return _twitch_bot_whisper_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
@@ -686,6 +708,8 @@ def event_reaction_guidance(
         return "This internal bot EventSub connection event has no documented WebSocket payload schema. Do not name accounts or infer session details; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "boteventsubdisconnected":
         return "This internal bot EventSub disconnection event has no documented WebSocket payload schema. Do not name accounts or infer session details; do not generate a public reaction."
+    if str(source or "").strip().casefold() == "twitch" and name == "botwhisper":
+        return "This is a private Twitch whisper. Never repeat, summarize, quote, acknowledge or reveal its contents in public chat; do not generate a public reaction."
     if "follow" in name:
         return "For this " + category + " follow event, welcome the follower by supplied display name and make it personal."
     if any(x in name for x in ("resub", "renew")):
