@@ -3334,3 +3334,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: audited `Twitch.SevenTVEmoteRemoved`. The event is listed in the official WebSocket catalogue, but an event-specific WebSocket payload schema could not be verified; separate Action trigger variables are not payload evidence. Added exact-source opaque/silent handling and adversarial regression coverage for injected resource fields, conflicting identities, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.SharedChatAnnouncement` handling. Kept announcement author (`user`), receiving broadcaster and shared-chat source as separate identities; bounded/sanitized text and strict shared-chat flags; withheld untrusted parts, system message, badges, image URLs and message identifiers. Added adversarial regression tests for role conflicts, null author, malformed values and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
