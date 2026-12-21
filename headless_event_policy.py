@@ -110,6 +110,15 @@ def event_context_from_data(data: dict | None, event_type: str = "") -> str:
         "raid": (("RAIDER", "raider"),),
         "raidstart": (("RAID DESTINATION CHANNEL", "targetUser"),),
         "raidsend": (("RAID DESTINATION CHANNEL", "targetUser"),),
+        "userbanned": (("BANNED USER", "targetUser"), ("MODERATOR/ACTOR", "moderator")),
+        "usertimedout": (("TIMED-OUT USER", "targetUser"), ("MODERATOR/ACTOR", "moderator")),
+        "userunbanned": (("UNBANNED USER", "targetUser"), ("MODERATOR/ACTOR", "moderator")),
+        "useruntimedout": (("UNTIMED-OUT USER", "targetUser"), ("MODERATOR/ACTOR", "moderator")),
+        "warneduser": (("WARNED USER", "user"), ("MODERATOR/ACTOR", "moderator")),
+        "warningacknowledged": (("USER ACKNOWLEDGING WARNING", "user"),),
+        "unbanrequestcreated": (("UNBAN REQUESTER", "user"),),
+        "unbanrequestapproved": (("UNBAN REQUESTER", "user"), ("MODERATOR/DECISION MAKER", "moderator")),
+        "unbanrequestdenied": (("UNBAN REQUESTER", "user"), ("MODERATOR/DECISION MAKER", "moderator")),
     }
     if normalized_event_name in twitch_roles:
         def role_identity(value: object) -> str:
@@ -135,6 +144,7 @@ def event_context_from_data(data: dict | None, event_type: str = "") -> str:
                 names = [name for name in names if name]
                 role_details.append("GIFT RECIPIENTS=" + (", ".join(names) if names else "unknown"))
         numeric_fields = {
+            "usertimedout": (("TIMEOUT DURATION SECONDS", "duration"),),
             "cheer": (("BITS", "bits"),),
             "sub": (("SUBSCRIPTION DURATION MONTHS", "durationMonths"),),
             "resub": (("SUBSCRIPTION CUMULATIVE MONTHS", "cumulativeMonths"), ("SUBSCRIPTION STREAK MONTHS", "streakMonths")),
@@ -160,6 +170,18 @@ def event_context_from_data(data: dict | None, event_type: str = "") -> str:
             user_input = data.get("userInput")
             if isinstance(user_input, str) and user_input.strip():
                 role_details.append(f"REWARD USER INPUT={clean_value(user_input)}")
+        if normalized_event_name in {"userbanned", "usertimedout", "warneduser", "warningacknowledged"}:
+            reason = data.get("reason")
+            if isinstance(reason, str) and reason.strip():
+                role_details.append(f"MODERATION REASON={clean_value(reason)}")
+        if normalized_event_name == "unbanrequestcreated":
+            request_text = data.get("text")
+            if isinstance(request_text, str) and request_text.strip():
+                role_details.append(f"UNBAN REQUEST MESSAGE={clean_value(request_text)}")
+        if normalized_event_name in {"unbanrequestapproved", "unbanrequestdenied"}:
+            request_message = data.get("message")
+            if isinstance(request_message, str) and request_message.strip():
+                role_details.append(f"UNBAN REQUEST MESSAGE={clean_value(request_message)}")
         if normalized_event_name == "resub" and data.get("isGift") is True:
             role_details.append("SUBSCRIPTION IS A GIFT=true; subscriber and gifter remain separate roles")
         return "; ".join(role_details)[:700]
