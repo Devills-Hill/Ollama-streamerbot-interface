@@ -814,7 +814,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.PrimePaidUpgrade` — documented subscriber/broadcaster roles and upgrade metadata implemented with adversarial regression tests (not executed).
 - [x] `Twitch.PyramidBroken` — schema-backed breaker/owner roles and documented pyramid facts implemented with adversarial regression tests (not executed).
 - [x] `Twitch.PyramidSuccess` — schema-backed creator identity and documented pyramid facts implemented with adversarial regression tests (not executed).
-- [ ] `Twitch.Raid`
+- [x] `Twitch.Raid` — schema-backed raider identity, viewer count and event metadata implemented with adversarial regression tests (not executed).
 - [ ] `Twitch.RaidCancelled`
 - [ ] `Twitch.RaidSend`
 - [ ] `Twitch.RaidStart`
@@ -2049,3 +2049,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for creator/channel identity conflicts, null creator, malformed identity/metadata, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.Raid`.
+
+
+### Event audit — Twitch.Raid — 2026-12-21
+
+- Completed all 12 sequential audit steps for `Twitch.Raid` against the official `TwitchRaidEvent` WebSocket schema. The nullable `data.raider` BaseUser identifies the channel/user sending the raid. The event schema does not define a receiving broadcaster identity. The separate Raid Action trigger's viewer filter and generic trigger variables are not WebSocket payload fields and were not used as schema evidence.
+- Implemented exact-source extraction of the raider's documented nullable `id`, `login` and `name`, required `type`, integer `viewers`, `createdAt` and the four shared-chat/test flags. Null/malformed raider identities remain unknown; broadcaster/target-like extra fields cannot replace the raider. Boolean values are rejected as integers; strings and booleans are type-checked and bounded.
+- Added adversarial regression coverage for conflicting raider/channel/target identities, null raider, null identity fields, malformed values, non-object payloads and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.RaidCancelled`.
