@@ -3291,3 +3291,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: completed the `Twitch.PyramidSuccess` WebSocket contract from the official `PyramidEvent` schema. The nullable `data.user` is kept as the pyramid creator; broadcaster and undocumented owner/creator fields cannot replace it. Added bounded extraction of documented pyramid facts and adversarial regression coverage for conflicting identities, null/malformed values, non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: completed the `Twitch.Raid` WebSocket contract from the official `TwitchRaidEvent` schema. The nullable `data.raider` remains the raid-sending channel identity; no receiving broadcaster is inferred. Added bounded extraction of documented raider identity, viewer count, timestamp and shared-chat/test flags, plus adversarial regression coverage for conflicting identities and malformed/null payloads. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
