@@ -483,6 +483,17 @@ def _twitch_charity_completed_context(data: dict | None) -> str:
     )
 
 
+def _twitch_charity_donation_context(data: dict | None) -> str:
+    """Keep the undocumented Twitch charity donation payload opaque."""
+    return (
+        "OPAQUE EVENT: Twitch.CharityDonation indicates a charity donation event, but its "
+        "WebSocket payload has no published schema. Do not infer or name a donor, campaign, "
+        "charity, broadcaster, donation amount, currency, description, URL or any other payload "
+        "fact from undocumented fields or charity trigger variables. This event does not "
+        "authorize a public reaction."
+    )
+
+
 def event_context_from_data(
     data: dict | None, event_type: str = "", source: str = ""
 ) -> str:
@@ -529,6 +540,8 @@ def event_context_from_data(
         return _twitch_broadcaster_eventsub_disconnected_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "charitycompleted":
         return _twitch_charity_completed_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "charitydonation":
+        return _twitch_charity_donation_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
@@ -796,6 +809,8 @@ def event_reaction_guidance(
         return "This internal broadcaster EventSub disconnection event has no documented WebSocket payload schema. Do not name accounts or infer subscription/session/disconnect details; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "charitycompleted":
         return "This Twitch charity-completion event has no documented WebSocket payload schema. Do not infer donor, campaign, charity or fundraising details from trigger variables or undocumented payload fields; do not generate a public reaction."
+    if str(source or "").strip().casefold() == "twitch" and name == "charitydonation":
+        return "This Twitch charity-donation event has no documented WebSocket payload schema. Do not infer donor, campaign, charity, broadcaster or donation details from trigger variables or undocumented payload fields; do not generate a public reaction."
     if "follow" in name:
         return "For this " + category + " follow event, welcome the follower by supplied display name and make it personal."
     if any(x in name for x in ("resub", "renew")):
