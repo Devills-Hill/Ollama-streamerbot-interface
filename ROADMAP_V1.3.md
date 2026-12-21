@@ -501,7 +501,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_goal_end_uses_documented_goal_fields_and_keeps_broadcaster_contextual` covers the documented payload, injected actor/target fields, null/malformed values, negative/bool amount rejection, and provider source isolation.
 - Twelve-step audit: catalogue lock and exact schema inspection complete; roles/facts mapped; ambiguity review completed; source-scoped contract implemented; adversarial fixture and regression added; prompt guidance and safety review completed; roadmap/changelog updated. Tests added but not executed; no live packet acceptance is claimed.
 - Static inspection and official docs only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.GuestStarGuestUpdate`.
+- **Next event:** `Twitch.GuestStarSessionBegin`.
 
 - [x] `Twitch.GoalProgress` — schema-backed channel-goal progress contract implemented from `TwitchChannelGoalEvent`; broadcaster remains channel context only, no contributor/actor/target is inferred; regression tests added (not executed).
 #### Completed event disposition — `Twitch.GoalProgress` (schema-backed)
@@ -513,7 +513,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Extracted facts are restricted to documented goal metadata, non-negative integer amounts, bounded timestamps and strict boolean flags. Boolean values are rejected as amounts; unsupported/injected `user`, `moderator`, `recipient`, `endedAt`, currency and reason fields are ignored.
 - Regression coverage added for documented facts, conflicting/injected identities, unsupported fields, null broadcaster, invalid amount types/values and source isolation. Tests added but not executed.
 - Audit: exact official WebSocket schema inspected; generated JSONSchemaFaker payload and separate Goal Progress Action trigger variables are not treated as additional payload evidence. No live packet acceptance or event-delivery claim made.
-- [ ] `Twitch.GuestStarGuestUpdate`
+- [x] `Twitch.GuestStarGuestUpdate` — exact-page audit found no published WebSocket schema or properties; source-scoped opaque handling and no-public-reaction guidance added; regression coverage added (not executed).
+#### Completed event disposition — `Twitch.GuestStarGuestUpdate` (opaque; no schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/guest-star-guest-update
+- The exact page explicitly states **No Schema Available** and defines no properties. Its schema and generated example are empty objects; neither is evidence of a payload contract.
+- Role/fact map: no guest, broadcaster, slot, session, actor, status, identity or settings role/field can be safely established from the published WebSocket documentation. No payload fields are extracted.
+- Implementation: `headless_event_policy._twitch_guest_star_guest_update_context`, exact-source/event dispatch, and dedicated opaque/no-public-reaction guidance.
+- Guest Star Action trigger variables and other event schemas are not substituted for this event's missing WebSocket schema. Arbitrary injected guest/broadcaster/slot/session/user/moderator values remain opaque and are not exposed to the model.
+- Regression coverage added for conflicting injected identities and Guest Star-like fields, opaque output, no-public-reaction guidance and source isolation. Tests added but not executed.
+- Audit: exact official WebSocket event page inspected; no live packet acceptance or event-delivery claim made.
 - [ ] `Twitch.GuestStarSessionBegin`
 - [ ] `Twitch.GuestStarSessionEnd`
 - [ ] `Twitch.GuestStarSettingsUpdate`
@@ -1674,5 +1683,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** `Twitch.GoalProgress` is implemented from its published `TwitchChannelGoalEvent` WebSocket schema; next process `Twitch.GuestStarGuestUpdate` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** `Twitch.GuestStarGuestUpdate` is safely opaque because its exact official WebSocket page publishes no schema; next process `Twitch.GuestStarSessionBegin` through all 12 steps. Do not request user-exported data as a prerequisite.
 \n\n### Event audit — Twitch.GoalProgress — 2026-12-21\n\n- Completed all 12 sequential audit steps for the exact `Twitch.GoalProgress` event. Schema-backed channel goal progress facts are extracted; broadcaster is channel context only, and the schema provides no human contributor/actor/target role.\n- Regression coverage added for documented fields, null/invalid values, unsupported injected identities/fields and source isolation. Tests not run.\n- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.\n- **Next event:** `Twitch.GuestStarGuestUpdate`.\n
+
+### Event audit — Twitch.GuestStarGuestUpdate — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.GuestStarGuestUpdate` event. Official page explicitly publishes no schema/properties; payload remains opaque and cannot trigger a public reaction based on guessed facts.
+- Added source-scoped opaque context, dedicated safety guidance and adversarial regression coverage. During the static review, repaired a missing `_twitch_goal_end_context` helper that the prior GoalProgress edit had inadvertently displaced; GoalEnd now has its own schema-backed formatter including `endedAt`, while GoalProgress retains its own formatter. Added regression coverage for GoalEnd to prevent recurrence.
+- Tests not run; no live packet acceptance claimed. No builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.GuestStarSessionBegin`.
