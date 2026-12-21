@@ -628,6 +628,46 @@ def _twitch_chat_slow_mode_on_context(data: dict | None) -> str:
     return _twitch_chat_slow_mode_off_context(data)
 
 
+def _twitch_chat_subscriber_mode_off_context(data: dict | None) -> str:
+    """Attribute subscriber-mode deactivation to its documented moderator and channel."""
+    if not isinstance(data, dict):
+        return "MODERATOR/ACTOR=unknown; CHANNEL BROADCASTER=context only or unknown."
+    parts = []
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
+    parts.append(identity("CHANNEL BROADCASTER (context only; not the moderator)", data.get("broadcaster")))
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    subscriber_only = data.get("subscriberOnly")
+    if isinstance(subscriber_only, bool):
+        parts.append(f"subscriberOnly={str(subscriber_only).lower()}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1000]
+
+
+def _twitch_chat_subscriber_mode_on_context(data: dict | None) -> str:
+    """Attribute subscriber-mode activation using the documented moderator/channel schema."""
+    return _twitch_chat_subscriber_mode_off_context(data)
+
+
 def _twitch_chat_slow_mode_changed_context(data: dict | None) -> str:
     """Keep the undocumented Twitch slow-mode-changed payload opaque."""
     return (
@@ -892,6 +932,10 @@ def event_context_from_data(
         return _twitch_chat_follower_mode_off_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatfollowermodeon":
         return _twitch_chat_follower_mode_on_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatsubscribermodeoff":
+        return _twitch_chat_subscriber_mode_off_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatsubscribermodeon":
+        return _twitch_chat_subscriber_mode_on_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatslowmodeoff":
         return _twitch_chat_slow_mode_off_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatslowmodeon":
@@ -1183,6 +1227,10 @@ def event_reaction_guidance(
         return "A Twitch follower-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented followerMode, followerModeDuration, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatslowmodeoff":
         return "A Twitch slow-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented slowMode, slowModeWaitTime, createdAt and shared-chat/test flags; do not infer targets or reason."
+    if str(source or "").strip().casefold() == "twitch" and name == "chatsubscribermodeoff":
+        return "A Twitch subscriber-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented subscriberOnly, createdAt and shared-chat/test flags; do not infer targets or reason."
+    if str(source or "").strip().casefold() == "twitch" and name == "chatsubscribermodeon":
+        return "A Twitch subscriber-mode-on event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented subscriberOnly, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatslowmodeon":
         return "A Twitch slow-mode-on event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented slowMode, slowModeWaitTime, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatslowmodechanged":
