@@ -1,5 +1,9 @@
 ## December 21, 2026
 
+- Completed the sequential `Twitch.CharityCompleted` V1.3 contract. Its official WebSocket page says “No Schema Available”; charity trigger variables are not WebSocket payload evidence. The event is safely opaque: donor, campaign, charity, broadcaster and fundraising facts are not inferred, and public reactions are prohibited. Added regression coverage; tests were not executed. Static source review only; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+## December 21, 2026
+
 - Completed the sequential `Twitch.BroadcasterEventSubDisconnected` V1.3 contract. The official WebSocket page publishes no payload schema, so the event is explicitly opaque: account, bot, viewer, session, subscription and disconnect-reason fields are not inferred, and the event cannot trigger a public reaction. Added regression coverage; tests were not executed. Static source review only; no builds, browser checks, runtime validation, deployments or GitHub Actions.
 
 - Completed `Twitch.BroadcasterEventSubConnected` with a safe opaque/internal-status disposition because its official WebSocket event page says “No Schema Available”. The event name alone supports the connected state; no broadcaster/bot account, viewer, session, subscription details or token are inferred. Prompt guidance prohibits a public reaction. Added regression tests with injected identity/session/subscription/token fields. Checked off `Twitch.BroadcasterEventSubConnected` as opaque; next event is `Twitch.BroadcasterEventSubDisconnected`. Tests were not executed; no live acceptance, builds, browser checks, deployments or GitHub Actions.
