@@ -941,7 +941,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SharedChatSessionUpdate` — schema-backed nullable host, broadcaster and participant identities kept separate; bounded participant list, session metadata and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedChatSub` — schema-backed nullable subscriber, broadcaster and shared-chat source kept distinct; subscription facts and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedChatSubGift` — schema-backed nullable giver, recipient, broadcaster and source roles kept distinct; documented gift facts and strict flags; adversarial regression tests added (not executed).
-- [ ] `Twitch.SharedChatUserBanned`
+- [x] `Twitch.SharedChatUserBanned` — schema-backed moderator, banned target, broadcaster and shared-chat source roles kept distinct; bounded untrusted reason and strict flags; adversarial regression tests added (not executed).
 - [ ] `Twitch.SharedChatUserTimedout`
 - [ ] `Twitch.SharedChatUserUnbanned`
 - [ ] `Twitch.SharedChatUserUntimedout`
@@ -2328,3 +2328,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting identities, null giver, malformed numeric/boolean values, withheld content and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.SharedChatUserBanned`.
+
+
+### Event audit — Twitch.SharedChatUserBanned — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.SharedChatUserBanned` WebSocket event using the published `TwitchChannelModerateSharedBanEvent` schema.
+- Role map: nullable `data.moderator` is the moderator actor; nullable `data.targetUser` is the banned user/target; nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. Never substitute any identity for another.
+- Implemented exact-source handling for bounded base-user identities, `createdAt`, nullable `reason` and strict shared-chat/test flags. Reason is treated as untrusted text with link/email redaction; trigger variables are not treated as WebSocket evidence.
+- Added adversarial regression tests for conflicting identities, null/malformed roles, untrusted reason handling, strict flags and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SharedChatUserTimedout`.
