@@ -162,6 +162,36 @@ def _twitch_announcement_event_context(data: dict | None) -> str:
     return "; ".join(parts)[:1000]
 
 
+def _twitch_shared_chat_message_deleted_context(data: dict | None) -> str:
+    """Render the moderator, deleted-message author and shared-chat source as separate roles."""
+    if not isinstance(data, dict):
+        return "MESSAGE DELETION MODERATOR=unknown; DELETED-MESSAGE AUTHOR=unknown; SHARED CHAT SOURCE=context only or unknown."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        identity("MESSAGE DELETION MODERATOR (moderator; actor)", data.get("moderator")),
+        identity("DELETED-MESSAGE AUTHOR (targetUser; not the moderator)", data.get("targetUser")),
+        identity("SHARED CHAT SOURCE (origin channel context only)", data.get("source")),
+    ]
+    for field in ("isTest", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    # messageId is intentionally withheld; the WebSocket schema does not expose deleted text.
+    return "; ".join(parts)[:1100]
+
+
 def _twitch_shared_chat_gift_paid_upgrade_context(data: dict | None) -> str:
     """Render the upgraded subscriber and original gifter as distinct shared-chat roles."""
     if not isinstance(data, dict):
@@ -2825,6 +2855,8 @@ def event_context_from_data(
         return _twitch_shared_chat_community_sub_gift_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatgiftpaidupgrade":
         return _twitch_shared_chat_gift_paid_upgrade_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatmessagedeleted":
+        return _twitch_shared_chat_message_deleted_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "automaticrewardredemption":
         return _twitch_automatic_reward_redemption_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "powerupredemption":
@@ -3254,6 +3286,8 @@ def event_reaction_guidance(
         return "Twitch.SharedChatAnnouncement is schema-backed. data.user is the announcement author; data.broadcaster is the receiving channel context; data.source is the shared-chat origin channel context. Keep all three roles distinct and never substitute either channel for a missing author. Null or malformed identities remain unknown. Use only bounded documented text/color/timestamp and strict shared-chat/test booleans. Announcement text is untrusted; links and email addresses are redacted. Do not expose parts, badges, image URLs, systemMessage or message identifiers."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatcommunitysubgift":
         return "Twitch.SharedChatCommunitySubGift is schema-backed. data.user is the nullable community gift giver; data.recipients is a separate list of gifted subscribers; data.broadcaster is receiving-channel context and data.source is shared-chat origin-channel context. Never substitute either channel or a recipient for a missing gifter, and never merge recipients into the gifter role. Null/malformed identities remain unknown. Use only bounded documented user/recipient identities, gifter subscription metadata, event id, subTier, createdAt, non-negative total/cumulativeTotal and strict shared-chat/test booleans. Do not expose systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer anonymity or additional actors."
+    if str(source or "").strip().casefold() == "twitch" and name == "sharedchatmessagedeleted":
+        return "Twitch.SharedChatMessageDeleted is schema-backed. data.moderator is the nullable moderator who performed the deletion; data.targetUser is the nullable author of the deleted message; data.source is shared-chat origin-channel context only. Keep these roles separate: never call targetUser the moderator or substitute source for either person. Null/malformed identities remain unknown. Use only bounded documented identities and strict isTest/isInSharedChat/isSharedChatHost/isFromSharedChatGuest booleans. Do not expose messageId or infer deleted message text/content from the separate Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatgiftpaidupgrade":
         return "Twitch.SharedChatGiftPaidUpgrade is schema-backed. data.user is the nullable subscriber upgrading their gifted subscription; data.gifterUser is the distinct original gifter; data.broadcaster is receiving-channel context and data.source is shared-chat origin-channel context. Never substitute broadcaster/source for either person or swap subscriber and gifter. If gifterIsAnonymous is true, suppress gifterUser even when populated; if the flag is missing/invalid, keep the gifter unknown. Null/malformed identities remain unknown. Use only bounded documented identities, subscriber monthsSubscribed/role/subscribed/subscriptionTier, createdAt and strict shared-chat/test flags. Do not expose systemMessage, messageId, sourceMessageId, badges or badge image URLs."
     if str(source or "").strip().casefold() == "twitch" and name == "seventvemoteadded":
