@@ -272,6 +272,30 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "ignored": {"amount": 5},
         }, "Follow")
         self.assertIn("userName=viewer", details)
+        streak_details = event_context_from_data({
+            "user": {"login": "eonert_12", "name": "Eonert_12"},
+            "broadcaster": {"login": "devills_hill", "name": "Devills Hill"},
+            "streakCount": 20,
+            "channelPointsAwarded": 450,
+        }, "WatchStreak")
+        self.assertIn("EVENT SUBJECT (viewer who achieved the watch streak)=Eonert_12 (login: eonert_12)", streak_details)
+        self.assertIn("CHANNEL BROADCASTER (not the streak subject)=Devills Hill (login: devills_hill)", streak_details)
+        self.assertIn("WATCH STREAK COUNT=20", streak_details)
+        self.assertIn("CHANNEL POINTS AWARDED=450", streak_details)
+        self.assertNotIn("name=Devills Hill", streak_details)
+        missing_subject = event_context_from_data({
+            "user": None,
+            "broadcaster": {"login": "devills_hill", "name": "Devills Hill"},
+            "streakCount": 20,
+        }, "WatchStreak")
+        self.assertIn("EVENT SUBJECT (viewer who achieved the watch streak)=unknown", missing_subject)
+        self.assertIn("CHANNEL BROADCASTER (not the streak subject)=Devills Hill", missing_subject)
+        self.assertNotIn("EVENT SUBJECT (viewer who achieved the watch streak)=Devills Hill", missing_subject)
+        empty_identity = event_context_from_data({
+            "user": {"login": None, "name": None},
+            "broadcaster": {"login": "devills_hill"},
+        }, "WatchStreak")
+        self.assertIn("EVENT SUBJECT (viewer who achieved the watch streak)=unknown", empty_identity)
         self.assertIn("[email]", details)
         self.assertIn("[link]", details)
         self.assertNotIn("private@example.com", details)
