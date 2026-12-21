@@ -3522,3 +3522,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.BroadcastStarted` using `YouTubeGenericBroadcastEvent` (official WebSocket schema). Kept nullable broadcast resource distinct from human identities; retained documented metadata, bounded tags, strict isTest and typed timestamp facts; marked title/description untrusted and ignored injected actor/creator/moderator/broadcaster identities. Added adversarial regression tests for role separation, timestamp/type handling, null/malformed metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.BroadcastUpdated`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.BroadcastUpdated` using official `YouTubeGenericBroadcastEvent`. Kept nullable broadcast resource distinct from human identities; retained documented metadata, bounded tags, strict isTest and typed timestamps; marked title/description untrusted and ignored injected actor/creator/moderator/broadcaster identities. Action trigger variables were not treated as WebSocket schema. Added adversarial regression tests for role separation, timestamp/type handling, null/malformed metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.FirstWords`.
