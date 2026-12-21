@@ -948,7 +948,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SharedModiversary` — schema-backed anniversary subject, receiving broadcaster and shared-chat source kept distinct; anniversary months separated from subscription months; bounded metadata and strict flags; message content/badges withheld; adversarial regression tests added (not executed).
 - [x] `Twitch.ShieldModeBegin` — schema-backed nullable moderator actor, timestamps and strict shared-chat/test flags; no undocumented participant or channel roles inferred; adversarial regression tests added (not executed).
 - [x] `Twitch.ShieldModeEnd` — schema-backed nullable moderator actor, created/ended timestamps and strict shared-chat/test flags; no undocumented participant or channel roles inferred; adversarial regression tests added (not executed).
-- [ ] `Twitch.ShoutoutCreated`
+- [x] `Twitch.ShoutoutCreated` — schema-backed event-associated user and broadcaster kept distinct without guessing creator/recipient direction; bounded documented viewer/timestamp/cooldown facts and strict flags; adversarial regression tests added (not executed).
 - [ ] `Twitch.ShoutoutReceived`
 - [ ] `Twitch.StreamOffline`
 - [ ] `Twitch.StreamOnline`
@@ -2404,3 +2404,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Official trigger documentation was not used as WebSocket payload evidence; the contract follows the exact WebSocket schema.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.ShoutoutCreated`.
+
+
+### Event audit — Twitch.ShoutoutCreated — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.ShoutoutCreated` using the published `TwitchShoutoutCreatedEvent` WebSocket schema.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shoutout-created
+- Role map: nullable `data.user` is preserved as an event-associated user because the WebSocket schema does not state whether it is the shoutout creator or recipient. Nullable `data.broadcaster` is channel context only. The schema contains no distinct target/recipient field; no direction or target is inferred. Null/malformed identities remain unknown.
+- The separate Shoutout Created Action trigger documentation labels user variables as the creator and target variables as the recipient, but those trigger variables are not WebSocket payload schema and are not imported into this contract.
+- Fact map: bounded user/broadcaster base-user identity; non-negative 32-bit integer `viewerCount` (booleans excluded); bounded `createdAt`, `startedAt`, `cooldownEndsAt`, `targetCooldownEndsAt`; strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans. Injected `targetUser` and `moderator` fields are ignored.
+- Implemented `_twitch_shoutout_created_context`, exact `Twitch + ShoutoutCreated` dispatch and dedicated reaction guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for conflicting event-user/channel/target identities, null/malformed roles, strict viewer-count/timestamp/boolean handling, unsupported injected fields and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.ShoutoutReceived`.
