@@ -3477,6 +3477,49 @@ def test_twitch_shared_chat_sub_gift_null_roles_strict_fields_and_source_isolati
 
 
 
+
+def test_twitch_shield_mode_begin_keeps_moderator_as_only_documented_person():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "mod_login", "name": "Moderator", "type": "user"},
+        "createdAt": "2026-12-21T18:00:00Z",
+        "startedAt": "2026-12-21T17:59:30Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "broadcaster": {"id": "channel-id", "login": "not_a_moderator", "name": "Channel"},
+        "targetUser": {"id": "target-id", "login": "not_a_moderator_either"},
+        "reason": "must_not_be_imported", "duration": 900,
+    }
+    result = event_context_from_data(payload, "ShieldModeBegin", "Twitch")
+    assert "MODERATOR (moderator; actor){provider_id=mod-id, login=mod_login, display_name=Moderator, type=user}" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
+    assert "startedAt=2026-12-21T17:59:30Z" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("not_a_moderator", "target-id", "must_not_be_imported", "duration"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "ShieldModeBegin", payload)
+    assert "data.moderator is the nullable moderator actor" in guidance
+    assert "only person identity defined by this schema" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "ShieldModeBegin")
+    assert "SHIELD MODE BEGIN" not in other_source
+
+
+def test_twitch_shield_mode_begin_null_moderator_and_strict_metadata():
+    payload = {
+        "moderator": None,
+        "createdAt": "2026-12-21T18:00:00Z",
+        "startedAt": 17,
+        "isInSharedChat": "true", "isSharedChatHost": False,
+        "isFromSharedChatGuest": None, "isTest": True,
+    }
+    result = event_context_from_data(payload, "ShieldModeBegin", "Twitch")
+    assert "MODERATOR (moderator; actor)=unknown" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
+    assert "startedAt=" not in result
+    assert "isSharedChatHost=false" in result and "isTest=true" in result
+    assert "isInSharedChat=" not in result and "isFromSharedChatGuest=" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "MODERATOR (moderator; actor)=unknown" in event_context_from_data(invalid, "ShieldModeBegin", "Twitch")
+
 def test_twitch_shared_modiversary_keeps_subject_and_channel_contexts_distinct():
     payload = {
         "user": {
