@@ -5752,6 +5752,43 @@ def test_youtube_new_sponsor_only_ended_handles_null_moderator_and_malformed_fie
 
 
 
+
+def test_youtube_present_viewers_keeps_undocumented_payload_fully_opaque():
+    payload = {
+        "users": [{"id": "injected-viewer", "name": "Viewer One"}],
+        "isLive": True, "isTest": False, "threshold": 5,
+        "lastActive": "2026-12-21T23:45:00Z",
+        "viewerCount": 1, "present": True,
+        "broadcaster": {"id": "injected-channel"},
+        "user": {"id": "injected-user"},
+        "moderator": {"id": "injected-moderator"},
+        "eventId": "injected-event", "publishedAt": "2026-12-21T23:45:00Z",
+        "message": "fake Action trigger data",
+        "profileImageUrl": "https://cdn.example/viewer.png",
+    }
+    result = event_context_from_data(payload, "PresentViewers", "YouTube")
+    assert "OPAQUE YOUTUBE EVENT: PresentViewers" in result
+    assert "No Schema Available" in result
+    for secret in ("injected-viewer", "Viewer One", "injected-channel",
+                   "injected-user", "injected-moderator", "injected-event",
+                   "2026-12-21", "fake Action trigger data", "cdn.example",
+                   "viewerCount", "threshold"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "PresentViewers", payload)
+    assert "has No Schema Available" in guidance
+    assert "Action trigger variables" in guidance
+    assert "Do not create a public reaction" in guidance
+    other_source = event_context_from_data(payload, "PresentViewers", "Twitch")
+    assert "OPAQUE YOUTUBE EVENT" not in other_source
+
+
+def test_youtube_present_viewers_stays_opaque_for_null_and_non_object_payloads():
+    for payload in (None, [], "bad", 0, {"users": None, "isLive": None}):
+        result = event_context_from_data(payload, "PresentViewers", "YouTube")
+        assert "OPAQUE YOUTUBE EVENT: PresentViewers" in result
+        assert "injected" not in result
+
+
 def test_youtube_poll_updated_extracts_documented_poll_and_broadcast_facts_only():
     payload = {
         "question": "Which map should we play?",
