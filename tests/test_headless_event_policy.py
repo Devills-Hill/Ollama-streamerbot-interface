@@ -7582,3 +7582,36 @@ def test_elgato_camera_hub_connected_is_opaque_for_null_and_malformed_payloads()
         result = event_context_from_data(payload, "CameraHubConnected", "Elgato")
         assert "OPAQUE EVENT: Elgato.CameraHubConnected" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_disconnected_without_schema_is_opaque_and_silent():
+    payload = {
+        "device": {"name": "Injected Device", "id": "private-device"},
+        "camera": {"name": "Injected Camera", "id": "private-camera"},
+        "user": {"name": "Injected Owner", "id": "private-owner"},
+        "broadcaster": {"id": "private-broadcaster"},
+        "disconnected": True, "connectionState": "disconnected",
+        "model": "private-model", "address": "private-address",
+        "settings": {"secret": "private-settings"},
+        "timestamp": 1766318400000,
+    }
+    result = event_context_from_data(payload, "CameraHubDisconnected", "Elgato")
+    assert "OPAQUE EVENT: Elgato.CameraHubDisconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Injected Device", "private-device", "Injected Camera",
+                   "private-camera", "Injected Owner", "private-owner",
+                   "private-broadcaster", "disconnected", "private-model",
+                   "private-address", "private-settings"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "CameraHubDisconnected", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "opaque and silent" in guidance
+    assert "Elgato trigger variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "CameraHubDisconnected", "Twitch")
+
+
+def test_elgato_camera_hub_disconnected_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"device": None, "disconnected": True}):
+        result = event_context_from_data(payload, "CameraHubDisconnected", "Elgato")
+        assert "OPAQUE EVENT: Elgato.CameraHubDisconnected" in result
+        assert "no published WebSocket payload schema" in result
