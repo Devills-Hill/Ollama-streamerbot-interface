@@ -2188,3 +2188,69 @@ def test_twitch_raid_cancelled_handles_null_and_non_object_payloads():
         result = event_context_from_data(payload, "RaidCancelled", "Twitch")
         assert "OPAQUE STATUS EVENT" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_twitch_raid_send_keeps_destination_channel_distinct():
+    payload = {
+        "targetUser": {
+            "id": "target-id", "login": "eonert_12",
+            "name": "EONERT", "type": "affiliate",
+        },
+        "viewers": 183, "createdAt": "2026-12-21T20:00:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "profileImageUrl": "https://example.invalid/eonert.png",
+        "raider": {"id": "sender-id", "login": "sender_channel"},
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "user": {"login": "other_person"},
+    }
+    result = event_context_from_data(payload, "RaidSend", "Twitch")
+    assert "RAID TARGET (targetUser; channel being raided)={provider_id=target-id, login=eonert_12, display_name=EONERT, type=affiliate}" in result
+    assert "viewers=183" in result and "createdAt=2026-12-21T20:00:00Z" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    for withheld in ("sender_channel", "sender-id", "devills_hill", "channel-id",
+                     "other_person", "eonert.png", "profileImageUrl"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "RaidSend", payload)
+    assert "data.targetUser" in guidance and "destination channel" in guidance
+    assert "RAID TARGET" not in event_context_from_data(payload, "YouTube", "RaidSend")
+
+
+def test_twitch_raid_send_keeps_null_target_unknown_without_fallback():
+    result = event_context_from_data({
+        "targetUser": None,
+        "raider": {"login": "sender_channel"},
+        "broadcaster": {"login": "devills_hill"},
+        "viewers": 12,
+    }, "RaidSend", "Twitch")
+    assert "RAID TARGET (targetUser; channel being raided)=unknown" in result
+    assert "sender_channel" not in result and "devills_hill" not in result
+    result = event_context_from_data({
+        "targetUser": {"id": None, "login": None, "name": None, "type": "affiliate"},
+    }, "RaidSend", "Twitch")
+    assert "RAID TARGET (targetUser; channel being raided)=unknown" in result
+
+
+def test_twitch_raid_send_rejects_malformed_identity_and_metadata():
+    payload = {
+        "targetUser": {
+            "id": 123, "login": " ", "name": "BAD\\nNAME", "type": ["affiliate"],
+        },
+        "viewers": True, "createdAt": 42,
+        "isInSharedChat": "true", "isSharedChatHost": 0,
+        "isFromSharedChatGuest": [], "isTest": "false",
+        "profileImageUrl": "javascript:alert(1)",
+    }
+    result = event_context_from_data(payload, "RaidSend", "Twitch")
+    assert "RAID TARGET (targetUser; channel being raided)=unknown" in result
+    for invalid in ("viewers=", "createdAt=", "isInSharedChat=", "isSharedChatHost=",
+                    "isFromSharedChatGuest=", "isTest=", "BAD", "NAME", "affiliate",
+                    "javascript:"):
+        assert invalid not in result
+
+
+def test_twitch_raid_send_handles_non_object_payloads():
+    for payload in (None, [], "untrusted"):
+        result = event_context_from_data(payload, "RaidSend", "Twitch")
+        assert "RAID TARGET" in result and "unknown" in result
