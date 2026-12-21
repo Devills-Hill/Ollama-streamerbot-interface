@@ -1,4 +1,7 @@
 ## December 22, 2026
+- V1.3: completed `Elgato.CameraHubPrompterCrosshairDisabled` audit. The official WebSocket page explicitly publishes no schema or payload properties; implemented exact-source opaque/silent handling. No crosshair enabled/disabled state/settings, prompter, chapter, script, channel, device, owner, content or timestamp is inferred. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected state/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterCrosshairEnabled`.
+
+## December 22, 2026
 - V1.3: completed `Elgato.CameraHubPrompterCrosshairColorChanged` audit. The official WebSocket page explicitly publishes no schema or payload properties; implemented exact-source opaque/silent handling. No crosshair color/previous color, prompter, chapter, script, channel, device, owner, content or timestamp is inferred. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected color/identity/fact fields, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterCrosshairDisabled`.
 
 ## December 22, 2026
