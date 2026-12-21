@@ -201,3 +201,56 @@ def test_moderation_context_prefers_explicit_target_field():
         "moderatorName": "Devills_Hill",
     }, "UserBanned")
     assert "MODERATION TARGET (person the action applies to)=samm_77_7" in result
+
+
+
+def test_twitch_gift_paid_upgrade_keeps_subscriber_gifter_and_broadcaster_distinct():
+    result = event_context_from_data({
+        "user": {
+            "id": "subscriber-id", "login": "eonert_12", "name": "EONERT",
+            "role": 1, "monthsSubscribed": 8, "subscribed": True,
+            "subscriptionTier": "1000",
+        },
+        "gifterUser": {"id": "gifter-id", "login": "giftgiver", "name": "Gift Giver"},
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "gifterIsAnonymous": False,
+        "messageId": "upgrade-message",
+        "createdAt": "2026-12-21T12:00:00Z",
+        "systemMessage": "Thanks! visit https://example.com or mail viewer@example.com",
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": False,
+        "isTest": False,
+        "recipient": {"name": "must-not-be-used"},
+        "moderator": {"name": "must-not-be-used"},
+    }, "GiftPaidUpgrade", "Twitch")
+    assert "UPGRADING SUBSCRIBER" in result and "login=eonert_12" in result
+    assert "ORIGINAL GIFTER" in result and "login=giftgiver" in result
+    assert "CHANNEL BROADCASTER" in result and "login=devills_hill" in result
+    assert "gifterIsAnonymous=false" in result
+    assert "subscriber.monthsSubscribed=8" in result
+    assert "messageId=upgrade-message" in result
+    assert "[link]" in result and "[email]" in result
+    assert "must-not-be-used" not in result
+
+
+def test_twitch_gift_paid_upgrade_keeps_missing_roles_unknown_and_is_source_scoped():
+    result = event_context_from_data({
+        "user": None,
+        "gifterUser": None,
+        "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+        "gifterIsAnonymous": True,
+    }, "GiftPaidUpgrade", "Twitch")
+    assert "UPGRADING SUBSCRIBER=unknown" in result
+    assert "ORIGINAL GIFTER=unknown" in result
+    assert "CHANNEL BROADCASTER" in result
+    assert "gifterIsAnonymous=true" in result
+    other_source = event_context_from_data({
+        "user": {"login": "subscriber"},
+        "gifterUser": {"login": "gifter"},
+    }, "GiftPaidUpgrade", "YouTube")
+    assert "UPGRADING SUBSCRIBER" not in other_source
+    guidance = event_reaction_guidance("Twitch", "GiftPaidUpgrade")
+    assert "data.user" in guidance and "data.gifterUser" in guidance
+    assert "broadcaster is channel context only" in guidance
+    assert "untrusted content" in guidance
