@@ -1036,6 +1036,52 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("OPAQUE STATUS EVENT", details)
         self.assertIn("provider_user", details)
 
+    def test_twitch_chat_unique_mode_on_separates_moderator_and_channel_and_uses_schema_fields(self):
+        payload = {
+            "moderator": {"id": "mod-unique-on-1", "login": "eonert_12", "name": "EONERT", "type": "moderator"},
+            "broadcaster": {"id": "channel-unique-on-1", "login": "devills_hill", "name": "DEVILLS HILL", "type": "broadcaster"},
+            "createdAt": "2026-12-21T17:00:00Z",
+            "uniqueChat": True,
+            "isInSharedChat": False,
+            "isSharedChatHost": True,
+            "isFromSharedChatGuest": False,
+            "isTest": True,
+            "user": {"login": "injected-viewer"},
+            "targetUser": {"login": "injected-target"},
+            "reason": "undocumented reason",
+            "duration": 99,
+        }
+        details = event_context_from_data(payload, "ChatUniqueModeOn", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator){provider_id=mod-unique-on-1, login=eonert_12, display_name=EONERT}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-unique-on-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        for expected in ("createdAt=2026-12-21T17:00:00Z", "uniqueChat=true",
+                         "isInSharedChat=false", "isSharedChatHost=true",
+                         "isFromSharedChatGuest=false", "isTest=true"):
+            self.assertIn(expected, details)
+        for unsupported in ("injected-viewer", "injected-target", "undocumented reason", "duration", "99"):
+            self.assertNotIn(unsupported, details)
+        guidance = event_reaction_guidance("Twitch", "ChatUniqueModeOn", payload)
+        self.assertIn("explicitly supplied moderator identity", guidance)
+        self.assertIn("broadcaster is channel context, not the actor", guidance)
+
+    def test_twitch_chat_unique_mode_on_keeps_null_moderator_unknown_and_is_source_scoped(self):
+        payload = {
+            "moderator": None,
+            "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+            "uniqueChat": True,
+        }
+        details = event_context_from_data(payload, "ChatUniqueModeOn", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator)=unknown", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator)", details)
+        self.assertNotIn("MODERATOR/ACTOR (moderator){", details)
+        self.assertNotIn("uniqueChat=true", event_context_from_data(
+            {**payload, "uniqueChat": "true"}, "ChatUniqueModeOn", "Twitch"
+        ))
+        other_source = event_context_from_data(payload, "ChatUniqueModeOn", "OtherProvider")
+        self.assertNotIn("MODERATOR/ACTOR", other_source)
+        guidance = event_reaction_guidance("Twitch", "ChatUniqueModeOn", payload)
+        self.assertIn("Keep missing moderator identity unknown", guidance)
+
     def test_twitch_chat_unique_mode_off_separates_moderator_and_channel_and_uses_schema_fields(self):
         payload = {
             "moderator": {"id": "mod-unique-1", "login": "eonert_12", "name": "EONERT", "type": "moderator"},
