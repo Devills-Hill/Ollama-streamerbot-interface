@@ -3590,3 +3590,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.SevenTVEmoteAdded` (`EmoteHandlerEmoteData`) as an actorless resource event. Added bounded name/type extraction, strict `zeroWidth`, image URL withholding, injected-identity suppression and adversarial regression coverage. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.SevenTVEmoteRemoved`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.SevenTVEmoteRemoved` using the official `EmoteHandlerEmoteData` schema. Treated it as an actorless emote resource event; retained bounded name/type and strict `zeroWidth`, withheld imageUrl, and ignored injected identities/undocumented fields. Added adversarial regression tests for resource facts, malformed/null metadata, URL withholding, strict booleans and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.StatisticsUpdated`.
