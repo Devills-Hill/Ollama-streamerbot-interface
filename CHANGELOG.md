@@ -3665,3 +3665,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: audited official `Crowd Control.CoinExchange` WebSocket documentation; it explicitly reports **No Schema Available**. Added exact-source opaque/silent handling and dedicated guidance. No user, broadcaster, balance, exchange, currency, reward, transaction, game or message facts are inferred from undocumented payloads or Action trigger variables. Added adversarial regression tests for identity/transaction leakage, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Crowd Control.EffectFailure`.
+
+
+## December 21, 2026
+- V1.3: completed `Crowd Control.TimedEffectEnded` audit. The official WebSocket page explicitly publishes no schema or properties; implemented exact-source opaque/silent handling. Requester, target, broadcaster, actor, effect, game, game pack, price, currency, request identifier, status, remaining duration, message and timestamp remain unknown; separate Action trigger variables are not WebSocket payload schema. Added adversarial regression tests for injected identities/facts, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Crowd Control.TimedEffectStarted`.
