@@ -132,7 +132,7 @@ The official reference currently enumerates 139 Twitch WebSocket event types, 31
 
 The following names are the initial Twitch audit queue, in the official catalogue's alphabetical order. Each item must receive its own event contract, tests and completion evidence; a family-level implementation does not complete sibling events.
 
-- [ ] `Twitch.AdRun`
+- [x] `Twitch.AdRun` — schema-backed event context implemented; nullable requestor/broadcaster identities remain unknown; regression tests added (not executed).
 - [ ] `Twitch.Announcement`
 - [ ] `Twitch.AutomaticRewardRedemption`
 - [ ] `Twitch.AutoModMessageHeld`
@@ -273,6 +273,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [ ] `Twitch.Whisper`
 
 
+
+#### Completed event contract — `Twitch.AdRun`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/ad-run
+- Exact source/event key: `Twitch.AdRun`.
+- Schema-confirmed participant paths: `data.requestor.id/login/name` and `data.broadcaster.id/login/name`; both identity objects are nullable. Requestor is labelled only as the documented requestor field; no extra actor semantics are inferred. Broadcaster is channel context only.
+- Schema-confirmed facts handled: `lengthSeconds` (bounded non-negative integer), `isAutomatic`, `isTest`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` (strict booleans), and bounded `createdAt`/`timestamp` strings.
+- Implementation: `headless_event_policy._twitch_ad_run_event_context`, dispatched only for exact `Twitch.AdRun`.
+- Regression coverage added for separate requestor/broadcaster identities, nullable identities, malformed facts and ignored untrusted nested values in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Completed event contract — `Twitch.WatchStreak`
 
@@ -1167,4 +1177,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process the first remaining Twitch queue entry, `Twitch.AdRun`, through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.Announcement` through all 12 steps. Do not request user-exported data as a prerequisite.
