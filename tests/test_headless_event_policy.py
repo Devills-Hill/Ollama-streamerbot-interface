@@ -8481,3 +8481,51 @@ def test_elgato_camera_hub_prompter_horizontal_margin_changed_is_opaque_for_null
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterHorizontalMarginChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_prompter_line_spacing_changed_is_opaque_and_source_isolated():
+    payload = {
+        "lineSpacing": 1.8,
+        "spacing": 2.4,
+        "oldSpacing": 1.1,
+        "value": "Injected spacing",
+        "unit": "em",
+        "prompter": "Private prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Private device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterLineSpacingChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterLineSpacingChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "1.8", "2.4", "1.1", "Injected spacing", "em", "Private prompter",
+        "Private chapter", "private-chapter", "Private script content",
+        "Private channel", "Private device", "private-device",
+        "injected_owner", "injected_broadcaster", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterLineSpacingChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterLineSpacingChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_line_spacing_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"lineSpacing": None, "spacing": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterLineSpacingChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterLineSpacingChanged" in result
+        assert "no published WebSocket payload schema" in result
