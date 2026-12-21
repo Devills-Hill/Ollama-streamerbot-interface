@@ -668,6 +668,16 @@ def _twitch_chat_subscriber_mode_on_context(data: dict | None) -> str:
     return _twitch_chat_subscriber_mode_off_context(data)
 
 
+def _twitch_chat_subscriber_mode_on_context(data: dict | None) -> str:
+    """Keep the undocumented Twitch subscriber-mode-on payload opaque."""
+    return (
+        "OPAQUE STATUS EVENT: Twitch.ChatSubscriberModeOn has no published WebSocket "
+        "payload schema. Do not infer or expose moderator, broadcaster, subscriber-only "
+        "state, timestamps, shared-chat flags or any other payload fact from undocumented "
+        "fields or trigger variables. This event does not authorize a public reaction."
+    )
+
+
 def _twitch_chat_slow_mode_changed_context(data: dict | None) -> str:
     """Keep the undocumented Twitch slow-mode-changed payload opaque."""
     return (
@@ -1230,7 +1240,7 @@ def event_reaction_guidance(
     if str(source or "").strip().casefold() == "twitch" and name == "chatsubscribermodeoff":
         return "A Twitch subscriber-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented subscriberOnly, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatsubscribermodeon":
-        return "A Twitch subscriber-mode-on event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented subscriberOnly, createdAt and shared-chat/test flags; do not infer targets or reason."
+        return "This Twitch subscriber-mode-on event has no documented WebSocket payload schema. Trigger variables such as subscriberOnly are not payload evidence. Do not infer moderator, broadcaster, subscriber-only state or other details from undocumented fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatslowmodeon":
         return "A Twitch slow-mode-on event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented slowMode, slowModeWaitTime, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatslowmodechanged":
