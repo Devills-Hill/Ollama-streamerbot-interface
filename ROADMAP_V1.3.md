@@ -822,7 +822,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.RewardCreated` — official WebSocket page has no schema; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
 - [x] `Twitch.RewardDeleted` — official WebSocket page has no schema; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
 - [x] `Twitch.RewardRedemption` — schema-backed redeemer/broadcaster/reward roles and documented redemption metadata implemented with adversarial regression tests (not executed).
-- [ ] `Twitch.RewardRedemptionUpdated`
+- [x] `Twitch.RewardRedemptionUpdated` — schema-backed updater/reward/channel separation and documented status metadata implemented; userInput withheld; regression tests added (not executed).
 - [ ] `Twitch.RewardUpdated`
 - [ ] `Twitch.SevenTVEmoteAdded`
 - [ ] `Twitch.SevenTVEmoteRemoved`
@@ -2125,3 +2125,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for conflicting roles, null/malformed identities, reward metadata and numeric/boolean validation, untrusted userInput withholding, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.RewardRedemptionUpdated`.
+
+
+### Event audit — Twitch.RewardRedemptionUpdated — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.RewardRedemptionUpdated` event against the official WebSocket schema.
+- Role map: `data.user` is the redemption updater; `data.broadcaster` is channel context only; `data.reward` is a reward resource, not a person. Null, missing and malformed identities remain unknown; no broadcaster substitution.
+- Extracted only documented reward metadata, `redemptionId`, `status`, `createdAt` and shared-chat/test flags. The schema does not publish `counter`, `userCounter` or `redeemedAt`; these are not consumed even if injected. `userInput` is untrusted and withheld.
+- Added adversarial regression coverage for role conflicts, null/malformed identities, strict field types, untrusted input, undocumented injected fields, non-object payloads and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.RewardUpdated`.
