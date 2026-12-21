@@ -1190,7 +1190,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.PollClosed` — official `YouTubePollClosedEvent` schema implemented; poll facts and broadcast resource kept separate from human identities; strict integer/boolean handling and untrusted poll text; adversarial regression tests added (not executed).
 - [x] `YouTube.PollStarted` — official `YouTubeGenericPollEvent` schema implemented; poll facts and broadcast resource kept separate from human identities; strict integer/boolean handling, untrusted poll text and URL withholding; adversarial regression tests added (not executed).
 - [x] `YouTube.PollUpdated` — official `YouTubeGenericPollEvent` schema implemented; poll facts and broadcast resource kept separate from human identities; strict integer/boolean handling, untrusted poll text and URL withholding; adversarial regression tests added (not executed).
-- [ ] `YouTube.PresentViewers`
+- [x] `YouTube.PresentViewers` — official WebSocket page explicitly says No Schema Available; kept exact-source payload opaque/silent; documented Action trigger viewer list and threshold are not WebSocket schema; adversarial opacity tests added (not executed).
 - [ ] `YouTube.SevenTVEmoteAdded`
 - [ ] `YouTube.SevenTVEmoteRemoved`
 - [ ] `YouTube.StatisticsUpdated`
@@ -2904,6 +2904,19 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 
+
+
+
+#### Completed event disposition — `YouTube.PresentViewers` (opaque; no WebSocket schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/present-viewers
+- The official WebSocket page explicitly states `No Schema Available`. No payload contract is inferred.
+- Exact source/event key: `YouTube.PresentViewers`.
+- The separate Present Viewers Action trigger documentation describes a chat-activity threshold and an Action variable `%users%` list. It also states YouTube does not provide a live viewer list. These Action trigger variables are not WebSocket payload schema and are not imported.
+- Do not infer viewer identities/lists, present/absent status, last-activity timestamps, threshold, live state, broadcaster, event ID, timestamp or other payload facts.
+- Implementation: `headless_event_policy._youtube_present_viewers_context`, exact YouTube/PresentViewers dispatch and dedicated opaque/silent guidance.
+- Adversarial regression coverage injects viewer/user/moderator/broadcaster identities, viewer counts, presence flags, threshold, timestamps, Action-like variables and URLs; asserts no payload facts leak, no public reaction is authorized, null/non-object payloads remain opaque and other sources cannot inherit this contract.
+- Tests added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.PollUpdated` (schema-backed)
