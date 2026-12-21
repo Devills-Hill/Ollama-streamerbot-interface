@@ -151,7 +151,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.BroadcasterEventSubConnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BroadcasterEventSubDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [x] `Twitch.CharityCompleted` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; trigger variables deliberately not treated as WebSocket schema; regression tests added (not executed).
-- [ ] `Twitch.CharityDonation`
+- [x] `Twitch.CharityDonation` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; charity trigger variables deliberately not treated as WebSocket evidence; regression tests added (not executed).
+#### Completed event disposition — `Twitch.CharityDonation` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/charity-donation
+- Documentation result: **No Schema Available**. The separate Charity Donation trigger page exposes charity trigger variables, but those are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Twitch.CharityDonation`.
+- Disposition: the event name identifies a charity-donation event only. Payload is opaque; no donor, campaign, charity, broadcaster, donation amount, currency, description, URL or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring donation details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_charity_donation_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting donor/broadcaster identities and injected charity, campaign, amount, currency, description and URL fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.CharityProgress`
 - [ ] `Twitch.CharityStarted`
 - [ ] `Twitch.ChatCleared`
