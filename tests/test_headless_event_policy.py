@@ -317,3 +317,27 @@ def test_twitch_gift_sub_keeps_null_roles_unknown_and_is_source_scoped():
     assert "data.user" in guidance and "data.recipient" in guidance
     assert "broadcaster is channel context only" in guidance
     assert "untrusted content" in guidance
+
+
+
+def test_twitch_goal_begin_remains_opaque_and_source_scoped():
+    result = event_context_from_data({
+        "user": {"login": "eonert_12", "name": "EONERT"},
+        "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+        "currentAmount": 20,
+        "targetAmount": 100,
+        "description": "Injected undocumented goal",
+        "startedAt": "2026-12-21T12:00:00Z",
+    }, "GoalBegin", "Twitch")
+    assert "OPAQUE EVENT: Twitch.GoalBegin" in result
+    assert "EONERT" not in result and "DEVILLS HILL" not in result
+    assert "currentAmount" not in result and "Injected undocumented goal" not in result
+
+    other_source = event_context_from_data({
+        "user": {"login": "eonert_12"},
+    }, "GoalBegin", "YouTube")
+    assert "OPAQUE EVENT: Twitch.GoalBegin" not in other_source
+
+    guidance = event_reaction_guidance("Twitch", "GoalBegin")
+    assert "no documented WebSocket payload schema" in guidance
+    assert "Do not generate a public reaction" in guidance
