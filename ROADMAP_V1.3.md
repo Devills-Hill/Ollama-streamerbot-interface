@@ -319,6 +319,87 @@ No source may be marked "not relevant" solely because it does not represent a vi
 
 Every individual event still receives a test proving its chosen disposition and that no unrelated identity is inferred.
 
+## 3.6 Official documentation conformance audit — mandatory
+
+V1.3 must verify the application's implementation against the official Streamer.bot documentation, not merely implement payload assumptions. The audit is split into two levels:
+
+1. **Protocol-level conformance**: verify WebSocket connection, Hello/authentication, request/response correlation, Subscribe, GetEvents, event envelope, reconnect and payload handling against the official WebSocket guide and request reference.
+2. **Per-event conformance**: for every exact `source.event_type`, verify the implementation against that event's own WebSocket event schema page. Trigger/action documentation and trigger-variable names are not substitutes for the WebSocket payload schema.
+
+Official documentation references checked on 2026-12-21:
+- Receiving Events / envelope: https://docs.streamer.bot/api/websocket/guide/events
+- WebSocket Requests / Subscribe and GetEvents: https://docs.streamer.bot/api/websocket/requests
+- WebSocket Events catalogue: https://docs.streamer.bot/api/websocket/events
+- Twitch WatchStreak WebSocket schema: https://docs.streamer.bot/api/websocket/events/twitch/watch-streak
+- Twitch Watch Streak trigger reference (a separate trigger-variable contract): https://docs.streamer.bot/api/triggers/twitch/chat/watch-streak
+
+### Protocol-level findings from static source inspection
+
+The current V1.2 implementation was inspected on `main` on 2026-12-21. This is a static source audit only; no connection or live payload capture was performed.
+
+| Protocol requirement | Current implementation observation | V1.3 disposition |
+| --- | --- | --- |
+| Event envelope includes `timeStamp`, `event.source`, `event.type` and `data` | `StreamerBotProtocol.normalize_event` extracts and retains these values, and `streamerbot_connection._emit_event` forwards source, type, timestamp, data and raw packet. | Initial static alignment; add conformance fixtures and preserve source through every downstream call. |
+| Direct WebSocket clients explicitly subscribe | `streamerbot_connection._run` sends `Subscribe` with the configured category-to-event-list object and checks the acknowledgement. | Initial static alignment; verify acknowledgement contents and reconnect resubscription behaviour against docs. |
+| `GetEvents` lists events available on the connected instance | `discover_capabilities` requests `GetEvents`; `validate_discovery_response` validates the returned event catalogue; subscription validation can compare configured events against it. | Initial static alignment; capture the real installed-instance catalogue and record version/drift. |
+| Request/response IDs correlate replies | Existing request dispatcher matches response IDs to pending requests. | Add protocol conformance tests for success, error, timeout, late response and reconnect. |
+| Documented event metadata is an object containing required string `source` and `type` | `normalize_event` also accepts a legacy string-valued `event` field and assigns an empty source. The current docs describe the object envelope as the standard contract. | Compatibility must be explicitly isolated. An empty source must never enter a source-specific identity contract; decide whether to reject this legacy shape or retain it only as non-authoritative opaque input. |
+| Event `data` is event-specific | The normalizer retains the data object, but downstream context extraction is not yet source/schema-aware. | Blocker; implement the source-aware contract and per-event schema validation/disposition. |
+
+### Confirmed interpretation-layer gaps
+
+These are direct observations from the current source, not assumptions about Streamer.bot:
+
+- `headless_runtime._generate_event_reaction` knows both `source` and `event_type`, but calls `_event_context_from_data(event_data, event_type)` without passing source.
+- `headless_runtime._event_context_from_data` and `headless_event_policy.event_context_from_data` accept only data and event type.
+- The special Twitch role registry in `headless_event_policy.py` is keyed by normalized event type only. It is not keyed by `(source, event_type)`, so an event with the same type name from another source could inherit a Twitch mapping.
+- Events without a special mapping fall through to generic recursive extraction of fields such as `user`, `username`, `name`, `login`, `viewer`, `recipient` and other aliases. That output does not establish a schema-backed semantic role.
+- A separate moderation fallback recursively searches generic aliases across the payload. It must be replaced by exact per-event schema paths; a matching field name elsewhere in a nested object is not proof that it is the moderation target or actor.
+- Existing V1.2 tests exercise selected payload shapes, but those fixtures do not establish that the fields match the official WebSocket schema for every source/version.
+
+These gaps mean the transport envelope is substantially aligned with the documentation, but the current event interpretation path is **not yet fully documentation-conformant**. Do not mark the source-aware architecture or any event contract complete until these findings are addressed.
+
+### WatchStreak documentation cross-check
+
+The official `Twitch.WatchStreak` WebSocket event schema defines distinct `user` and `broadcaster` objects. The schema allows either identity object to be null. It also defines `streakCount`, `channelPointsAwarded`, `createdAt`, shared-chat flags and other event fields.
+
+- `data.user` is the viewer/streak participant and is the only allowed source for the streak-owner identity.
+- `data.broadcaster` is the channel identity and is context only.
+- If `data.user` is null, absent or unusable, the streak owner is unknown. The broadcaster must not be substituted.
+- The existing V1.2 WatchStreak branch reads `user.login/name` and `broadcaster.login/name` separately and validates the two numeric facts. This is directionally aligned with the documented schema, but still needs a fixture based on the exact WebSocket schema, including null identities, provider ID preservation, shared-chat flags and a deliberately conflicting broadcaster.
+- The separate Twitch Watch Streak trigger page documents trigger variables such as `watchStreak` and `systemMessage`. Those trigger variables are not the WebSocket event payload contract and must not be mixed into the `Twitch.WatchStreak` parser unless the WebSocket schema also defines the field.
+
+The JSON example on an event documentation page is automatically generated from its schema. Treat it as a schema illustration, not proof of a real live packet or of the user's installed Streamer.bot version. Live acceptance requires sanitized packets captured from the connected instance.
+
+### Mandatory documentation verification record for every event
+
+Before implementing each event in the sequential queue, record:
+- exact official WebSocket event documentation URL, or explicitly `no schema page available`;
+- documented Streamer.bot version/release context, if shown;
+- schema title/version and exact top-level field names;
+- field types, required/optional status, nullability and nested object/array shapes;
+- semantic identity roles only where the schema and event semantics establish them;
+- facts, units, timestamps, enum values and privacy-sensitive fields;
+- discrepancies between the official page, installed instance version and sanitized live packet;
+- whether the official example is generated/synthetic or backed by an actual observed payload;
+- implementation paths, fixture IDs, tests and unresolved documentation gaps.
+
+If documentation is absent, incomplete or conflicts with the installed version, do not infer a schema from trigger variables, action arguments, another provider, a similarly named event or a generated example. Mark the event safely opaque until authoritative evidence is available. The absence of a schema page is itself a recorded result, not a reason to omit the event.
+
+### Documentation conformance release blockers
+
+- [ ] Source is passed from the normalized envelope through runtime, policy and prompt context.
+- [ ] Event registry lookup requires exact source + event type; no source-blind identity mapping remains.
+- [ ] Generic recursive identity extraction is removed from the authoritative event-context path.
+- [ ] Generic moderation alias search is removed from authoritative target/actor assignment.
+- [ ] Standard event envelope validation matches documented required fields; any legacy compatibility path is isolated and cannot create trusted identities.
+- [ ] Subscribe and GetEvents request/response handling has documentation-backed protocol fixtures.
+- [ ] Every event in the manifest has an event-specific documentation/schema conformance record or explicit opaque disposition.
+- [ ] Every field used for an identity or fact is traceable to an exact documented schema path or explicitly recorded live evidence for a version-specific extension.
+- [ ] Trigger variables, Action arguments, UI labels and WebSocket payload fields are tracked as separate contracts.
+- [ ] Documentation and installed-version differences are recorded rather than silently normalized.
+
+
 ## 4. Canonical event identity contract
 
 ### 4.1 Event key
@@ -365,7 +446,7 @@ If the subject is unknown, the prompt must say so and instruct the model not to 
 For each exact `source.event_type`, follow these steps in order:
 
 1. **Catalogue lock:** Confirm the event exists in the captured `GetEvents` manifest and record its exact source/type spelling.
-2. **Schema research:** Read the official event schema for the installed provider/version where available. Record required, optional, nullable and nested fields. If no schema exists, mark it opaque and do not invent one.
+2. **Schema research and conformance:** Read the exact official WebSocket event schema for the installed provider/version. Record the URL, version context, required, optional, nullable and nested fields. Do not substitute trigger variables, Action arguments or generated examples for the WebSocket contract. If no schema exists, mark it opaque and do not invent one.
 3. **Role map:** Identify every human/resource role: subject, actor, target, sender, recipient, broadcaster, moderator, gifter, raider, owner, device, scene or other schema-defined role. Explicitly record roles that do not apply.
 4. **Fact map:** Identify numeric values, units, timestamps, status fields, message/reason text, identifiers and nested collections. Define bounds and privacy classification.
 5. **Ambiguity review:** Identify similarly named fields, aliases, duplicate identity objects, broadcaster overlap, shared-chat/provider variants, nullable values and potential source collisions.
@@ -523,7 +604,7 @@ Capture `GetEvents`, Streamer.bot version, source groups and exact event names. 
 Build the exact conflicting-identity fixture: `data.user = eonert_12`, `data.broadcaster = Devills_Hill`, `streakCount = 20`. Assert the event subject is EONERT and broadcaster is context only. Add prompt-level assertions that the model is told not to transfer the streak to the broadcaster.
 
 ### Step 2 — Build source-aware identity contracts
-Change the event-context interface and call sites to include source. Introduce structured role identities and facts. Remove unlabelled generic identity extraction from the authoritative path. Add source-collision and unknown-identity regressions.
+Use Section 3.6's documented protocol audit as the baseline. Change the event-context interface and call sites to include source. Introduce structured role identities and facts. Remove unlabelled generic identity extraction from the authoritative path. Add source-collision and unknown-identity regressions.
 
 ### Step 3 — Process the Twitch queue sequentially
 Complete Section 3.3 from top to bottom. One event per coherent implementation/commit slice. Do not start the next event until its definition of done is satisfied.
@@ -555,9 +636,10 @@ Append a dated entry for every sequential event slice. Each entry must include:
 ### Planning baseline — 2026-12-21
 
 - Created this focused V1.3 roadmap after the EONERT/Devills_Hill WatchStreak attribution failure was identified.
-- Confirmed by source inspection that the current event-context extractor receives event type without source and that generic recursive extraction remains for unmapped event types.
+- Confirmed by static source inspection that the WebSocket envelope normalizer retains source/type/data and the connection sends Subscribe and GetEvents requests; however, the event-context extractor drops source, role mappings are keyed by event type only, generic recursive identity extraction remains for unmapped events, and moderation target/actor fallback searches generic aliases. See Section 3.6.
+- Cross-checked the official WebSocket envelope, Subscribe/GetEvents request contract and Twitch.WatchStreak schema. The WatchStreak branch's separate user/broadcaster handling is directionally correct, but requires exact schema fixtures and source-aware routing. Trigger-variable documentation is a separate contract.
 - Confirmed official Streamer.bot documentation describes the event envelope as source + type + data, and `GetEvents` as the connected-instance event catalogue.
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot lists 139 Twitch and 31 YouTube event types, plus the other source groups in Section 3.2. Exact installed-instance inventory remains pending `GetEvents` capture.
-- No production code was changed as part of this planning commit. No tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
+- No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
 - **Next action:** capture the connected Streamer.bot `GetEvents` catalogue, then implement Step 1's WatchStreak regression before moving to the source-aware contract.
