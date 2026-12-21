@@ -58,19 +58,21 @@ The current `event_context_from_data(data, event_type)` implementation is source
 
 ## 3. Source of truth and complete event inventory
 
-### 3.1 Runtime catalogue is authoritative
+### 3.1 Official documentation is the implementation baseline; runtime catalogue is a compatibility check
 
-At the start of V1.3, request `GetEvents` from the connected Streamer.bot WebSocket instance and persist a sanitized snapshot as the V1.3 event catalogue. The official WebSocket reference describes `GetEvents` as returning all events that can be subscribed to on the connected instance. The catalogue depends on installed Streamer.bot version and enabled integrations; therefore, a static documentation list alone cannot prove the user's instance inventory.
+The official WebSocket Events reference is publicly available and enumerates every documented source group and event type. The project can inspect that documentation directly; **a user-provided live `GetEvents` response is not a prerequisite for starting or continuing V1.3**.
 
-For every catalogue entry, preserve:
-- exact source/category string returned by Streamer.bot;
-- exact event type spelling and case;
+V1.3's supported-documentation target is every event listed in the official reference, including events whose schemas are explicitly marked unavailable. The official catalogue snapshot is the baseline manifest. For every listed entry, preserve:
+- exact source/category and event type spelling shown by the official reference;
 - canonical event key `source.event_type`;
-- Streamer.bot version and catalogue capture date;
-- whether the event is documented, fixture-backed, live-observed, schema-confirmed, implemented, tested and accepted;
-- the documentation/schema URL and sanitized evidence references.
+- official event documentation URL;
+- whether a schema page exists and whether it defines a payload schema;
+- schema-confirmed roles/facts, or an explicit safely-opaque disposition where schema evidence is absent;
+- fixture-backed, implemented, tested and accepted status.
 
-The event manifest must be machine-checkable. A new or changed `GetEvents` result creates an inventory-drift item; it must not be silently ignored.
+The connected instance's `GetEvents` remains valuable for compatibility diagnostics: it identifies which documented events are available in a particular installed version and enabled-integration configuration, and can reveal version drift or undocumented extensions. It is **not** a gate that blocks implementation of documented events. When a live catalogue is available through the existing capability endpoint, compare it with the documentation baseline and record additions/removals as compatibility findings. Never invent or silently discard undocumented runtime events; give them an opaque, source-isolated disposition until their schema is established.
+
+The machine-checkable manifest must distinguish three sets: (1) all officially documented events, (2) events available in the connected instance when known, and (3) runtime-only/undocumented events. Do not claim live acceptance for events merely because they appear in the documentation.
 
 ### 3.2 Documentation catalogue baseline
 
@@ -578,7 +580,7 @@ An event is complete only when all are true:
 ## 11. V1.3 release gates
 
 V1.3 cannot be called complete until:
-- [ ] Connected-instance `GetEvents` manifest captured, versioned and reconciled.
+- [ ] Official documentation event manifest is complete and versioned; connected-instance `GetEvents` compatibility comparison is recorded when available (not a prerequisite for documented-event implementation).
 - [ ] Every event in that manifest has exactly one individual audit row and a reviewed disposition.
 - [ ] All 139 documented Twitch event types have individual completed audit rows or explicit evidence-backed opaque dispositions.
 - [ ] All 31 documented YouTube event types have individual completed audit rows or explicit evidence-backed opaque dispositions.
@@ -597,14 +599,10 @@ V1.3 cannot be called complete until:
 
 ## 12. Development sequence and handoff
 
-### Step 0 — Establish the event catalogue
-Capture `GetEvents`, Streamer.bot version, source groups and exact event names. Commit the sanitized catalogue manifest. Do not begin event implementation until the inventory can be reconciled.
+### Step 0 — Establish the official documentation event manifest
+Use the official WebSocket Events catalogue as the source for every documented source group and exact event name. Follow every event link and record whether a payload schema is available. The official documentation catalogue is sufficient to start the sequential implementation queue; do not wait for the user to export runtime data. Commit the complete documentation-derived manifest before event implementation.
 
-**Existing dashboard retrieval path:** capability discovery already requests `GetInfo` and `GetEvents`, and the read-only endpoint `/api/v1/streamerbot/capabilities` exposes the cached discovery result. After the dashboard reports Streamer.bot connected and capability discovery has completed, open that endpoint in the same authenticated browser session as the dashboard. Extract only:
-- `capabilities.GetInfo.info.version` (and `name`, if present);
-- `capabilities.GetEvents` including its `status` and complete event catalogue payload.
-
-Do not share the full capabilities response: it contains unrelated discovery data. Do not include dashboard tokens, Streamer.bot passwords, chat data or action details. If `GetEvents.status` is not `ok`, record the failure and stop; do not infer the installed catalogue from the documentation snapshot. Record the capture date/time and preserve the exact category and event-name spelling in the committed manifest.
+**Optional runtime compatibility comparison:** the application already requests `GetInfo` and `GetEvents` during capability discovery and exposes the cached result through `/api/v1/streamerbot/capabilities`. Use this when the connected instance is available to record its Streamer.bot version, enabled source groups and exact event subset. This comparison supplements, but does not replace or block, the documentation-derived manifest. A failed/unavailable `GetEvents` response is recorded as unavailable; it is not a reason to stop documented-event work. Never label documentation-derived coverage as live-observed or live-accepted.
 
 ### Step 1 — Reproduce and lock the WatchStreak regression
 Build the exact conflicting-identity fixture: `data.user = eonert_12`, `data.broadcaster = Devills_Hill`, `streakCount = 20`. Assert the event subject is EONERT and broadcaster is context only. Add prompt-level assertions that the model is told not to transfer the streak to the broadcaster.
@@ -619,7 +617,7 @@ Complete Section 3.3 from top to bottom. One event per coherent implementation/c
 Complete Section 3.4 from top to bottom. Use YouTube-specific schemas and role names; never reuse Twitch role assumptions just because event names are similar.
 
 ### Step 5 — Process all remaining providers sequentially
-Expand the `GetEvents` snapshot into individual rows and process every event in alphabetical source/event order. Include events without user identities and all opaque/custom events.
+Process every remaining event in the official documentation manifest in alphabetical source/event order. Include events without user identities and all events whose documentation has no schema; the latter receive tested opaque handling rather than guessed field interpretation. Reconcile any available runtime `GetEvents` catalogue as a separate compatibility pass.
 
 ### Step 6 — Prove inventory completeness and drift safety
 Compare the committed manifest with a fresh `GetEvents` response. Every difference must be reviewed. Test that unknown/new events cannot inherit an unrelated contract.
@@ -644,8 +642,8 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Created this focused V1.3 roadmap after the EONERT/Devills_Hill WatchStreak attribution failure was identified.
 - Confirmed by static source inspection that the WebSocket envelope normalizer retains source/type/data and the connection sends Subscribe and GetEvents requests; however, the event-context extractor drops source, role mappings are keyed by event type only, generic recursive identity extraction remains for unmapped events, and moderation target/actor fallback searches generic aliases. See Section 3.6.
 - Cross-checked the official WebSocket envelope, Subscribe/GetEvents request contract and Twitch.WatchStreak schema. The WatchStreak branch's separate user/broadcaster handling is directionally correct, but requires exact schema fixtures and source-aware routing. Trigger-variable documentation is a separate contract.
-- Confirmed official Streamer.bot documentation describes the event envelope as source + type + data, and `GetEvents` as the connected-instance event catalogue.
+- Confirmed official Streamer.bot documentation describes the event envelope as source + type + data, the Events reference as the full documented event catalogue, and `GetEvents` as the connected-instance availability catalogue.
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
-- Official documentation snapshot lists 139 Twitch and 31 YouTube event types, plus the other source groups in Section 3.2. Exact installed-instance inventory remains pending `GetEvents` capture.
+- Official documentation snapshot lists 139 Twitch and 31 YouTube event types, plus the other source groups in Section 3.2. The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** capture the connected Streamer.bot `GetEvents` catalogue, then implement Step 1's WatchStreak regression before moving to the source-aware contract.
+- **Next action:** finish Step 0 by committing the complete documentation-derived event manifest, then implement Step 1's WatchStreak regression. Do not request user-exported data as a prerequisite.
