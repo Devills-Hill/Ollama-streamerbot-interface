@@ -304,7 +304,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_chat_slow_mode_off_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values including zero wait time, ignored injected target/reason/duration fields, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.ChatSlowModeOn`
+- [x] `Twitch.ChatSlowModeOn` — documented nullable moderator is the action actor; broadcaster is channel context only; slowMode, slowModeWaitTime, createdAt and shared-chat/test flags are extracted; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatSlowModeOn` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-slow-mode-on
+- Documentation publishes the `TwitchChannelModerateSlowModeChangedEvent` schema: nullable `moderator` and `broadcaster` base-user objects; `createdAt`; boolean `slowMode`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`; integer `slowModeWaitTime`.
+- Exact source/event key: `Twitch.ChatSlowModeOn`.
+- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No affected user, target or moderation reason is inferred; these are not part of this event schema.
+- Extracted facts are limited to documented identities, timestamp, slow-mode state/wait-time values and shared-chat/test flags. Boolean values are accepted only as booleans; wait time is accepted only as an integer (not a boolean).
+- Prompt guidance requires neutral wording, exact moderator attribution and no invented target or reason.
+- Implementation: `headless_event_policy._twitch_chat_slow_mode_on_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`. The identity/fact formatter is shared with the schema-identical SlowModeOff contract.
+- Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, ignored injected target/reason/duration fields, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.ChatSubscriberModeOff`
 - [ ] `Twitch.ChatSubscriberModeOn`
 - [ ] `Twitch.ChatUniqueModeOff`
