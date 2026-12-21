@@ -381,6 +381,26 @@ def _twitch_bttv_emote_added_context(data: dict | None) -> str:
     return "; ".join(parts)[:500]
 
 
+
+def _twitch_seventv_emote_added_context(data: dict | None) -> str:
+    """Render the documented SevenTV emote resource; no human identity is defined."""
+    if not isinstance(data, dict):
+        return "RESOURCE EVENT: SevenTV emote added; emote metadata unknown; no human actor is defined."
+    parts = ["RESOURCE EVENT: SevenTV emote added; no human actor or event subject is defined."]
+    for field in ("name", "type"):
+        value = data.get(field)
+        if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
+            clean = " ".join(value.strip().split())
+            if not any(ord(ch) < 32 for ch in clean):
+                parts.append(f"emote_{field}={clean}")
+    zero_width = data.get("zeroWidth")
+    if isinstance(zero_width, bool):
+        parts.append(f"zero_width={str(zero_width).lower()}")
+    # imageUrl is a documented resource URL but is deliberately not exposed to the model.
+    return "; ".join(parts)[:500]
+
+
+
 def _twitch_bttv_emote_removed_context(data: dict | None) -> str:
     """Render the schema-defined removed emote resource; no human identity is defined."""
     if not isinstance(data, dict):
@@ -2649,6 +2669,8 @@ def event_context_from_data(
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "automodmessageupdate":
         return _twitch_automod_message_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "betterttvemoteadded":
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "seventvemoteadded":
+        return _twitch_seventv_emote_added_context(data)
         return _twitch_bttv_emote_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "betterttvemoteremoved":
         return _twitch_bttv_emote_removed_context(data)
@@ -3059,6 +3081,8 @@ def event_reaction_guidance(
     readable = re.sub(r"([a-z0-9])([A-Z])", lambda match: match.group(1) + " " + match.group(2), str(event_type or "event"))
     readable = re.sub(r"[_-]+", " ", readable).strip().lower() or "event"
     category = str(source or "Streamer.bot")[:40]
+    if str(source or "").strip().casefold() == "twitch" and name == "seventvemoteadded":
+        return "Twitch.SevenTVEmoteAdded is a SevenTV emote resource event, not a human action. The documented data fields are nullable name, nullable imageUrl, nullable type and required boolean zeroWidth. Do not infer a creator, user, moderator or broadcaster actor. Use only bounded name/type and the boolean zeroWidth; do not expose imageUrl or infer extra fields."
     if str(source or "").strip().casefold() == "twitch" and name == "automodmessageheld":
         return "This AutoMod-held event has no documented WebSocket payload schema. Do not name anyone, repeat held content, infer a moderation decision, or create a public reaction; remain silent."
     if str(source or "").strip().casefold() == "twitch" and name == "automodmessageupdate":
