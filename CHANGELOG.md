@@ -1,5 +1,7 @@
 ## December 21, 2026
 
+- Implemented the documented `Twitch.ChatFollowerModeOn` WebSocket contract from its exact official schema (the same schema as FollowerModeOff): nullable `moderator` actor and `broadcaster` channel context remain separate; follower-mode state/duration, timestamp and shared-chat/test flags are type-checked. Added source/event-specific prompt guidance and regressions for conflicting identities, ignored unsupported fields, null moderator and source isolation. Updated the V1.3 event ledger. Static documentation/source review only; tests not run, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
+
 - Corrected the earlier `Twitch.ChatEmoteModeOff` audit disposition after fresh inspection of its official WebSocket page confirmed a published schema (nullable moderator/broadcaster, createdAt, emoteOnly and shared-chat/test flags). Replaced the opaque handler with exact moderator/channel attribution and documented-field extraction, and replaced the opaque regression with schema-backed identity/unsupported-field coverage. The earlier “No Schema Available” statement was incorrect. Tests were not executed; static source review only.
 
 ## December 21, 2026
