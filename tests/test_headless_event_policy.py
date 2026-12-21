@@ -3813,3 +3813,55 @@ def test_twitch_shield_mode_end_null_moderator_and_strict_metadata():
         assert "MODERATOR (moderator; actor)=unknown" in event_context_from_data(invalid, "ShieldModeEnd", "Twitch")
     other_source = event_context_from_data(payload, "YouTube", "ShieldModeEnd")
     assert "SHIELD MODE END" not in other_source
+
+
+def test_twitch_shoutout_created_keeps_event_user_and_broadcaster_distinct_without_guessing_direction():
+    payload = {
+        "user": {"id": "event-user-id", "login": "event_user", "name": "Event User", "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "channel_login", "name": "Channel", "type": "broadcaster"},
+        "viewerCount": 42,
+        "createdAt": "2026-12-21T19:00:00Z",
+        "startedAt": "2026-12-21T18:59:00Z",
+        "cooldownEndsAt": "2026-12-21T19:02:00Z",
+        "targetCooldownEndsAt": "2026-12-21T20:00:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "targetUser": {"id": "must-not-be-recipient", "login": "invented_target"},
+        "moderator": {"id": "must-not-be-creator"},
+    }
+    result = event_context_from_data(payload, "ShoutoutCreated", "Twitch")
+    assert "EVENT-ASSOCIATED USER (data.user; WebSocket schema does not specify creator/recipient direction){provider_id=event-user-id, login=event_user, display_name=Event User, type=user}" in result
+    assert "BROADCASTER (channel context only; not interchangeable with data.user){provider_id=channel-id, login=channel_login, display_name=Channel, type=broadcaster}" in result
+    assert "viewerCount=42" in result
+    for field in ("createdAt=2026-12-21T19:00:00Z", "startedAt=2026-12-21T18:59:00Z", "cooldownEndsAt=2026-12-21T19:02:00Z", "targetCooldownEndsAt=2026-12-21T20:00:00Z"):
+        assert field in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    assert "invented_target" not in result and "must-not-be-recipient" not in result and "must-not-be-creator" not in result
+    guidance = event_reaction_guidance("Twitch", "ShoutoutCreated", payload)
+    assert "TwitchShoutoutCreatedEvent" in guidance
+    assert "does not state whether data.user is the shoutout creator or recipient" in guidance
+    other_source = event_context_from_data(payload, "ShoutoutCreated", "YouTube")
+    assert "SHOUTOUT CREATED" not in other_source
+
+
+def test_twitch_shoutout_created_null_roles_and_strict_facts():
+    payload = {
+        "user": None, "broadcaster": {"login": "channel_only"},
+        "viewerCount": True,
+        "createdAt": 17, "startedAt": "valid-start",
+        "cooldownEndsAt": None, "targetCooldownEndsAt": ["invalid"],
+        "isInSharedChat": True, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": None, "isTest": False,
+    }
+    result = event_context_from_data(payload, "ShoutoutCreated", "Twitch")
+    assert "EVENT-ASSOCIATED USER (data.user; WebSocket schema does not specify creator/recipient direction)=unknown" in result
+    assert "channel_only" in result
+    assert "viewerCount=" not in result
+    assert "createdAt=" not in result and "startedAt=valid-start" in result
+    assert "cooldownEndsAt=" not in result and "targetCooldownEndsAt=" not in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "EVENT-ASSOCIATED USER" in event_context_from_data(invalid, "ShoutoutCreated", "Twitch")
+    other_source = event_context_from_data(payload, "ShoutoutCreated", "YouTube")
+    assert "SHOUTOUT CREATED" not in other_source
