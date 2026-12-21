@@ -1797,6 +1797,18 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
 
 
 
+
+def _twitch_stream_update_game_on_connect_context(data: dict | None) -> str:
+    """Keep StreamUpdateGameOnConnect opaque because no WebSocket schema is published."""
+    return (
+        "OPAQUE EVENT: Twitch.StreamUpdateGameOnConnect has no published WebSocket "
+        "payload schema. Do not extract or infer a broadcaster, channel, game/category, "
+        "game ID/name, stream title/status, actor, moderator, viewer, timestamp, "
+        "connection state or any other payload fact from undocumented fields, generated "
+        "examples or separate Stream Update Game On Connect Action trigger variables. "
+        "Keep the payload opaque; do not create a public reaction from guessed details."
+    )
+
 def _twitch_stream_update_context(data: dict | None) -> str:
     """Describe channel metadata changes without inventing a human actor."""
     if not isinstance(data, dict):
@@ -3934,6 +3946,8 @@ def event_context_from_data(
         return _twitch_stream_online_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "streamupdate":
         return _twitch_stream_update_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "streamupdategameonconnect":
+        return _twitch_stream_update_game_on_connect_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4396,6 +4410,8 @@ def event_reaction_guidance(
         return "Twitch.StreamOnline is schema-backed (TwitchStreamOnlineEvent). Nullable data.broadcaster is the channel now live, not a human actor; no separate person actor, moderator or target is defined. Use only bounded broadcaster base-user identity, nullable channelId/id/type/channel/status, required createdAt/startedAt, nullable game object (Id, Name, BoxArtUrl, IGDBId), nullable string tags, and strict isInSharedChat, isSharedChatHost, isFromSharedChatGuest and isTest booleans. Null/malformed optional values remain unknown; do not treat game/tags/channel metadata as user identity or infer undocumented facts."
     if str(source or "").strip().casefold() == "twitch" and name == "streamupdate":
         return "Twitch.StreamUpdate is schema-backed (TwitchChannelUpdateEvent). Nullable data.broadcaster is the channel whose stream metadata changed, not a human actor; no separate person actor, moderator or target is defined. Use only bounded broadcaster base-user identity, nullable channelId/channel/status/oldStatus, createdAt, nullable oldGame and game objects with id/name/igdbId, and strict isInSharedChat/isSharedChatHost/isFromSharedChatGuest/isTest booleans. The published schema does not define top-level stream id/type, tags, viewer count or change flags; ignore injected values. Game boxArtUrl is withheld. Null/malformed optional values remain unknown."
+    if str(source or "").strip().casefold() == "twitch" and name == "streamupdategameonconnect":
+        return "Twitch.StreamUpdateGameOnConnect has no published WebSocket payload schema. Keep the payload opaque and silent. Do not infer broadcaster/channel/game/category, game ID/name, stream title/status, actor, moderator, viewer, timestamp, connection state or any other fact from undocumented payload fields, generated examples or separate Action trigger variables. Do not create a public reaction from guessed details."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
