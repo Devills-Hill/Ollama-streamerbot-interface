@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Twitch.ShieldModeEnd` against the published `TwitchChannelShieldModeEndedEvent` WebSocket schema. Kept nullable moderator as the sole documented person identity; added bounded moderator identity, created/ended timestamps and strict shared-chat/test flags. No broadcaster, target or other participant identity is inferred; unsupported injected fields are ignored. Added adversarial regression coverage for conflicting roles, null/malformed moderator, strict metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.ShoutoutCreated`.
+
+## December 21, 2026
 - V1.3: completed `Twitch.ShieldModeBegin` against the published `TwitchChannelShieldModeStartedEvent` WebSocket schema. Kept nullable moderator as the sole documented person identity; added bounded moderator identity, created/started timestamps and strict shared-chat/test flags. No broadcaster or target identity is inferred. Added adversarial regression coverage for injected conflicting roles, null/malformed moderator, strict metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.ShieldModeEnd`.
 
 ## December 21, 2026
