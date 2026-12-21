@@ -1185,7 +1185,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.MessageDeleted` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented without inferred identities or deletion facts; adversarial regression tests added (not executed).
 - [x] `YouTube.NewSponsor` — official `YouTubeNewSponsorEvent` schema implemented; event-associated user kept separate from nullable broadcast resource; documented sponsor/upgrade facts bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.NewSponsorOnlyEnded` — official `YouTubeSponsorEvent` schema implemented; nullable moderator actor kept separate from broadcast resource; documented event metadata bounded and profile URLs withheld; adversarial regression tests added (not executed).
-- [ ] `YouTube.NewSponsorOnlyStarted`
+- [x] `YouTube.NewSponsorOnlyStarted` — official `YouTubeSponsorEvent` schema implemented; nullable moderator actor kept separate from broadcast resource; documented event metadata bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [ ] `YouTube.NewSubscriber`
 - [ ] `YouTube.PollClosed`
 - [ ] `YouTube.PollStarted`
@@ -2899,6 +2899,22 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 
+
+
+
+#### Completed event disposition — `YouTube.NewSponsorOnlyStarted` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/new-sponsor-only-started
+- Schema title: `YouTubeSponsorEvent`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.NewSponsorOnlyStarted`.
+- Nullable `data.moderator` is the documented moderator actor. A missing/null moderator remains unknown; never substitute broadcaster, user or another participant.
+- Nullable `data.broadcast` is separate channel/resource context only.
+- Retained documented moderator identity and strict role booleans; broadcast metadata/timestamps; nullable `eventId`; required `publishedAt` and `isTest`.
+- Broadcast title and description are untrusted content, not instructions. Moderator profile/image URLs are withheld. Null/malformed identities remain unknown; booleans require actual boolean values.
+- Separate Sponsor Only Started Action trigger variables are not used to extend the WebSocket schema.
+- Implementation: `headless_event_policy._youtube_new_sponsor_only_started_context`, exact YouTube/NewSponsorOnlyStarted dispatch and dedicated guidance.
+- Adversarial regression coverage checks moderator/broadcast separation, injected unrelated identities, URL withholding, untrusted text, documented metadata, null/malformed moderator, strict booleans and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.NewSponsorOnlyEnded` (schema-backed)
