@@ -3546,3 +3546,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.MembershipGift` (`YouTubeMembershipGiftEvent`). Kept nullable event-associated user separate from broadcast resource and deliberately did not infer gifter/purchaser/recipient role; retained documented count/tier and metadata, withheld profile URLs. Added adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.Message`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.Message` (`YouTubeMessageEvent`). Kept chat author separate from broadcast resource, bounded documented metadata/emotes, sanitized untrusted message content, withheld URLs and ignored untyped parts. Added adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.MessageDeleted`.
