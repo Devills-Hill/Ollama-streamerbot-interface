@@ -505,6 +505,17 @@ def _twitch_charity_progress_context(data: dict | None) -> str:
     )
 
 
+def _twitch_chat_emote_mode_off_context(data: dict | None) -> str:
+    """Keep the undocumented Twitch emote-mode event safely opaque."""
+    return (
+        "OPAQUE STATUS EVENT: Twitch.ChatEmoteModeOff indicates an emote-only chat-mode "
+        "change, but its WebSocket payload has no published schema. Do not infer or name "
+        "the actor, broadcaster, affected users, prior mode state, duration, reason or any "
+        "other payload fact from undocumented fields or trigger variables. This event does "
+        "not authorize a public reaction."
+    )
+
+
 def _twitch_chat_cleared_context(data: dict | None) -> str:
     """Attribute a chat-clear action only to the documented moderator role."""
     if not isinstance(data, dict):
@@ -602,6 +613,8 @@ def event_context_from_data(
         return _twitch_charity_started_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatcleared":
         return _twitch_chat_cleared_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatemotemodeoff":
+        return _twitch_chat_emote_mode_off_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
@@ -877,6 +890,8 @@ def event_reaction_guidance(
         return "This Twitch charity-started event has no documented WebSocket payload schema. Do not infer donor, campaign, charity, broadcaster or fundraising details from trigger variables or undocumented payload fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatcleared":
         return "A Twitch chat-clear event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. If moderator identity is null or incomplete, keep it unknown. Do not invent a target user, message content, reason or scope beyond the documented chat-clear event; use neutral wording."
+    if str(source or "").strip().casefold() == "twitch" and name == "chatemotemodeoff":
+        return "This Twitch emote-mode-off event has no documented WebSocket payload schema. Do not infer an actor, broadcaster, affected user, prior mode state, duration or reason from undocumented fields or trigger variables; do not generate a public reaction."
     if "follow" in name:
         return "For this " + category + " follow event, welcome the follower by supplied display name and make it personal."
     if any(x in name for x in ("resub", "renew")):
