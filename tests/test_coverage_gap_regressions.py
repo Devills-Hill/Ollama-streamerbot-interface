@@ -466,6 +466,26 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("no documented WebSocket payload schema", guidance)
         self.assertIn("remain silent", guidance)
 
+    def test_twitch_automod_message_update_is_opaque_without_websocket_schema(self):
+        details = event_context_from_data({
+            "user": {"id": "viewer-42", "login": "eonert_12"},
+            "moderator": {"login": "devills_hill"},
+            "rawInput": "held content",
+            "message": "message text",
+            "category": "harassment",
+            "status": "approved",
+            "messageId": "held-2",
+        }, "AutoModMessageUpdate", "Twitch")
+        self.assertIn("OPAQUE EVENT: Twitch.AutoModMessageUpdate", details)
+        self.assertIn("no published WebSocket payload schema", details)
+        for untrusted in ("eonert_12", "devills_hill", "held content", "message text", "harassment", "approved", "held-2"):
+            self.assertNotIn(untrusted, details)
+        guidance = event_reaction_guidance("Twitch", "AutoModMessageUpdate", {
+            "rawInput": "held content",
+        })
+        self.assertIn("no documented WebSocket payload schema", guidance)
+        self.assertIn("remain silent", guidance)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
