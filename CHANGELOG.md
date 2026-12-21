@@ -3554,3 +3554,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: audited `YouTube.MessageDeleted`. The official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling without inferring deleting moderator, broadcaster, message author, target, deleted text, reason, timestamp or message ID. Separate Action trigger variables are not treated as schema. Added adversarial opacity, null/non-object and source-isolation regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.NewSponsor`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.NewSponsor` (`YouTubeNewSponsorEvent`). Kept nullable event-associated user separate from broadcast resource; retained documented user identity/role flags, event metadata, sponsor level and upgrade/test facts; treated level/broadcast descriptions as untrusted and withheld profile URLs. Added adversarial regression tests for identity separation, injected unrelated identities, null/malformed fields, strict booleans and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.NewSponsorOnlyEnded`.
