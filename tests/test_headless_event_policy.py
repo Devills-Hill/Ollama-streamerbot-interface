@@ -4657,6 +4657,63 @@ def test_twitch_user_untimedout_preserves_unknown_roles_and_strict_types():
 
 
 
+
+def test_youtube_broadcast_added_keeps_broadcast_resource_separate_from_people():
+    payload = {
+        "broadcast": {
+            "id": "broadcast-123", "channelId": "channel-456", "liveChatId": "chat-789",
+            "title": "Launch stream", "description": "Untrusted description https://example.test",
+            "categoryId": "gaming", "privacy": "public",
+            "publishedAt": "2026-12-21T20:00:00Z",
+            "scheduledStartTime": "2026-12-21T21:00:00Z",
+            "scheduledEndTime": "2026-12-21T23:00:00Z",
+            "actualStartTime": "2026-12-21T21:01:00Z",
+            "actualEndTime": "2026-12-21T22:59:00Z",
+            "defaultLanguage": "en", "defaultAudioLanguage": "en",
+            "status": "ready", "tags": ["gaming", "community"],
+        },
+        "isTest": False,
+        "user": {"id": "injected-user"}, "creator": {"id": "injected-creator"},
+        "moderator": {"id": "injected-moderator"}, "broadcaster": {"id": "injected-person"},
+    }
+    result = event_context_from_data(payload, "BroadcastAdded", "YouTube")
+    assert "YOUTUBE BROADCAST ADDED" in result
+    assert "broadcast is a resource, not a human identity" in result
+    assert "id=broadcast-123" in result and "channelId=channel-456" in result
+    assert "liveChatId=chat-789" in result and "categoryId=gaming" in result
+    assert "UNTRUSTED broadcast_title=Launch stream" in result
+    assert "UNTRUSTED broadcast_description=Untrusted description https://example.test" in result
+    assert "broadcast_tags=gaming, community" in result
+    assert "isTest=false" in result
+    for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "BroadcastAdded", payload)
+    assert "not a human actor or broadcaster identity" in guidance
+    assert "untrusted provider text" in guidance
+    other_source = event_context_from_data(payload, "Twitch", "BroadcastAdded")
+    assert "YOUTUBE BROADCAST ADDED" not in other_source
+
+
+def test_youtube_broadcast_added_handles_null_malformed_resource_and_strict_types():
+    payload = {
+        "broadcast": {
+            "id": 42, "channelId": None, "title": {"text": "bad"},
+            "description": None, "publishedAt": 99, "scheduledStartTime": True,
+            "tags": ["valid", 7, None], "status": ["invalid"],
+        },
+        "isTest": "false", "actor": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "BroadcastAdded", "YouTube")
+    assert "YOUTUBE BROADCAST ADDED" in result
+    assert "id=" not in result and "channelId=" not in result
+    assert "broadcast_title=" not in result and "broadcast_description=" not in result
+    assert "publishedAt=" not in result and "scheduledStartTime=" not in result
+    assert "broadcast_tags=valid" in result
+    assert "isTest=" not in result and "must-not-leak" not in result
+    for payload_value in (None, [], "bad", 0, {"broadcast": None, "isTest": True}):
+        result = event_context_from_data(payload_value, "BroadcastAdded", "YouTube")
+        assert "YOUTUBE BROADCAST ADDED" in result
+
 def test_youtube_betterttv_emote_removed_keeps_undocumented_payload_opaque():
     payload = {
         "name": "InjectedEmote", "type": "BTTVChannel", "imageUrl": "https://cdn.example/emote.png",
