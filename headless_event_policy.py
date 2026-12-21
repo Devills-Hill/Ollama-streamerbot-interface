@@ -836,6 +836,48 @@ def _twitch_pyramid_broken_context(data: dict | None) -> str:
     return "; ".join(parts)[:1400]
 
 
+def _twitch_raid_context(data: dict | None) -> str:
+    """Render the raider identity separately from the raid's channel context."""
+    if not isinstance(data, dict):
+        return "RAID EVENT; RAIDER (raider; channel that sent the raid)=unknown."
+
+    def clean_string(value: object, limit: int = 100) -> str:
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+            return ""
+        clean = " ".join(value.strip().split())
+        return clean if clean and not any(ord(ch) < 32 for ch in clean) else ""
+
+    raider = data.get("raider")
+    identity_fields = []
+    if isinstance(raider, dict):
+        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            value = clean_string(raider.get(field))
+            if value:
+                identity_fields.append(f"{label}={value}")
+        value = clean_string(raider.get("type"), 60)
+        if value:
+            identity_fields.append(f"type={value}")
+    parts = [
+        "RAID EVENT",
+        "RAIDER (raider; channel that sent the raid)="
+        + ("{" + ", ".join(identity_fields) + "}" if identity_fields else "unknown"),
+    ]
+
+    viewers = data.get("viewers")
+    if isinstance(viewers, int) and not isinstance(viewers, bool) and -2_147_483_648 <= viewers <= 2_147_483_647:
+        parts.append(f"viewers={viewers}")
+
+    created_at = clean_string(data.get("createdAt"), 100)
+    if created_at:
+        parts.append(f"createdAt={created_at}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+
+    return "; ".join(parts)[:1000]
+
+
 def _twitch_pyramid_success_context(data: dict | None) -> str:
     """Render the documented pyramid-success creator and pyramid facts."""
     if not isinstance(data, dict):
@@ -2295,6 +2337,8 @@ def event_context_from_data(
         return _twitch_pyramid_broken_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pyramidsuccess":
         return _twitch_pyramid_success_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "raid":
+        return _twitch_raid_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcreated":
         return _twitch_poll_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcompleted":
@@ -2678,6 +2722,8 @@ def event_reaction_guidance(
         return "Twitch.PresentViewers has no published WebSocket payload schema. Keep the payload opaque and do not infer viewer lists/counts, present or active viewer identities, user IDs/logins/display names, broadcaster/channel/participant identities, timestamps or presence state from undocumented fields or Present Viewers Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "primepaidupgrade":
         return "A Twitch PrimePaidUpgrade event identifies data.user as the subscriber upgrading from a Prime subscription; data.broadcaster is channel context only and must never replace a missing subscriber. The event has no documented gifterUser or other actor role. Keep null/missing/malformed identities unknown. Use only documented subscriber metadata (monthsSubscribed, role, subscribed, subscriptionTier), upgradeTier/upgradeTierString, createdAt and shared-chat/test flags. Do not expose systemMessage, messageId, badges, image URLs or infer an original gifter."
+    if str(source or "").strip().casefold() == "twitch" and name == "raid":
+        return "A Twitch Raid event identifies data.raider as the channel/user sending the raid; it is not the receiving broadcaster and must never be replaced by channel context or another participant. The raider object may be null and its id/login/name may independently be null; missing or malformed identity remains unknown. Use only documented raider id/login/name/type, viewers, createdAt and shared-chat/test flags. Do not infer the receiving broadcaster from this payload or from Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "pyramidsuccess":
         return "A Twitch PyramidSuccess event records a successfully created pyramid. Attribute its creator only to data.user; broadcaster is channel context, never the creator. If user is null or malformed, keep the creator unknown. Use only documented total, width, emote, FirstMessage, FirstMessageTimestamp, ReturningChatter and user role/subscribed/type fields. Ignore owner-like or other undocumented identity fields."
     if str(source or "").strip().casefold() == "twitch" and name == "pyramidbroken":
