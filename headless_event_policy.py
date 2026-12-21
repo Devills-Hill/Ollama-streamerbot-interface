@@ -216,6 +216,16 @@ def _twitch_automatic_reward_redemption_context(data: dict | None) -> str:
     return "; ".join(parts)[:1000]
 
 
+def _twitch_automod_message_held_context(data: dict | None) -> str:
+    """Keep an event with no documented WebSocket schema safely opaque."""
+    return (
+        "OPAQUE EVENT: Twitch.AutoModMessageHeld has no published WebSocket payload schema. "
+        "Do not infer or name an actor, target, broadcaster, message author, moderation decision, "
+        "message text, category, or any other payload fact. No public reaction is authorized by "
+        "this event contract; remain silent unless a separately reviewed schema is added."
+    )
+
+
 def event_context_from_data(
     data: dict | None, event_type: str = "", source: str = ""
 ) -> str:
@@ -230,6 +240,8 @@ def event_context_from_data(
         return _twitch_announcement_event_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "automaticrewardredemption":
         return _twitch_automatic_reward_redemption_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "automodmessageheld":
+        return _twitch_automod_message_held_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
@@ -471,6 +483,8 @@ def event_reaction_guidance(
     readable = re.sub(r"([a-z0-9])([A-Z])", lambda match: match.group(1) + " " + match.group(2), str(event_type or "event"))
     readable = re.sub(r"[_-]+", " ", readable).strip().lower() or "event"
     category = str(source or "Streamer.bot")[:40]
+    if str(source or "").strip().casefold() == "twitch" and name == "automodmessageheld":
+        return "This AutoMod-held event has no documented WebSocket payload schema. Do not name anyone, repeat held content, infer a moderation decision, or create a public reaction; remain silent."
     if "follow" in name:
         return "For this " + category + " follow event, welcome the follower by supplied display name and make it personal."
     if any(x in name for x in ("resub", "renew")):
