@@ -330,7 +330,17 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_chat_subscriber_mode_off_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`. The activation handler reuses the schema-identical formatter.
 - Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.ChatSubscriberModeOn`
+- [x] `Twitch.ChatSubscriberModeOn` — official WebSocket page explicitly says No Schema Available; exact source/event opaque handling and silent prompt guidance added; regression coverage added (not executed).
+#### Completed event disposition — `Twitch.ChatSubscriberModeOn` (opaque; no published schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-subscriber-mode-on
+- The page explicitly states **No Schema Available**. Its client example only demonstrates subscription and logging `event.source`, `event.type` and `data`; it establishes no payload fields.
+- The separate Subscriber Mode On Action trigger documents `%subscriberOnly%`, but trigger variables are not WebSocket payload schema and are not used to infer fields.
+- Exact source/event key: `Twitch.ChatSubscriberModeOn`.
+- Disposition: opaque and silent. Do not infer moderator, broadcaster, subscriber-only state, timestamp, shared-chat flags or any other payload facts from undocumented fields.
+- Implementation: `headless_event_policy._twitch_chat_subscriber_mode_on_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance prohibiting identity/state inference and public reaction.
+- Regression coverage added for injected identity/state/metadata fields, silent guidance and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.ChatUniqueModeOff`
 - [ ] `Twitch.ChatUniqueModeOn`
 - [ ] `Twitch.Cheer`
