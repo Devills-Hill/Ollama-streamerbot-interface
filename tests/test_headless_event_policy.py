@@ -4105,3 +4105,63 @@ def test_twitch_stream_update_game_on_connect_opaque_for_null_and_non_object_pay
     guidance = event_reaction_guidance("Twitch", "StreamUpdateGameOnConnect", {})
     assert "Do not infer broadcaster/channel/game/category" in guidance
     assert "Do not create a public reaction" in guidance
+
+
+def test_twitch_sub_keeps_subscriber_and_broadcaster_distinct():
+    payload = {
+        "user": {
+            "id": "subscriber-id", "login": "eonert_12", "name": "EONERT",
+            "type": "regular", "role": 1, "subscribed": True,
+            "subscriptionTier": "1000", "monthsSubscribed": 24, "color": "#123456",
+            "badges": [{"name": "subscriber", "imageUrl": "https://example.invalid/badge.png"}],
+        },
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "createdAt": "2026-12-21T21:00:00Z", "durationMonths": 1,
+        "subTier": "1000", "isPrime": False, "isInSharedChat": True,
+        "isSharedChatHost": False, "isFromSharedChatGuest": False, "isTest": False,
+        "messageId": "private-message-id", "systemMessage": "private system text",
+        "source": {"id": "injected-source", "login": "not-a-schema-field"},
+        "gifter": {"id": "injected-gifter"},
+    }
+    result = event_context_from_data(payload, "Sub", "Twitch")
+    assert "SUBSCRIBER (user; never substitute broadcaster)" in result
+    assert "subscriber-id" in result and "eonert_12" in result and "EONERT" in result
+    assert "BROADCASTER (receiving channel context only)" in result
+    assert "channel-id" in result and "devills_hill" in result and "DEVILLS HILL" in result
+    assert "subscriber.role=1" in result and "subscriber.monthsSubscribed=24" in result
+    assert "subscriber.subscribed=true" in result and "subscriber.subscriptionTier=1000" in result
+    assert "subscriber.color=#123456" in result
+    assert "durationMonths=1" in result and "subTier=1000" in result
+    assert "createdAt=2026-12-21T21:00:00Z" in result and "isPrime=false" in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    for withheld in ("private-message-id", "private system text", "badge.png", "injected-source",
+                     "not-a-schema-field", "injected-gifter"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "Sub", payload)
+    assert "Twitch.Sub is schema-backed" in guidance
+    assert "Never substitute broadcaster for a missing subscriber" in guidance
+    assert "Withhold messageId, systemMessage, badges and badge image URLs" in guidance
+
+
+def test_twitch_sub_null_malformed_and_unsupported_fields_stay_unknown():
+    payload = {
+        "user": None,
+        "broadcaster": {"id": "channel-only", "login": "channel_only"},
+        "durationMonths": True, "createdAt": [], "subTier": {"value": "1000"},
+        "isPrime": 1, "isInSharedChat": "true", "isSharedChatHost": False,
+        "isFromSharedChatGuest": None, "isTest": True,
+        "source": {"id": "must-not-be-source"}, "gifter": {"id": "must-not-be-gifter"},
+        "actor": {"id": "must-not-be-actor"}, "targetUser": {"id": "must-not-be-target"},
+    }
+    result = event_context_from_data(payload, "Sub", "Twitch")
+    assert "SUBSCRIBER (user; never substitute broadcaster)=unknown" in result
+    assert "BROADCASTER (receiving channel context only)" in result
+    assert "channel-only" in result
+    for invalid in ("durationMonths=", "createdAt=", "subTier=", "isPrime=true", "isInSharedChat=true",
+                    "must-not-be-source", "must-not-be-gifter", "must-not-be-actor", "must-not-be-target"):
+        assert invalid not in result
+    assert "isSharedChatHost=false" in result and "isTest=true" in result
+    for payload in (None, [], "invalid", 7):
+        assert "SUBSCRIBER (user; never substitute broadcaster)=unknown" in event_context_from_data(payload, "Sub", "Twitch")
+    other_source = event_context_from_data({"user": {"id": "not-twitch"}}, "Sub", "YouTube")
+    assert "SUBSCRIBER (user; never substitute broadcaster)" not in other_source
