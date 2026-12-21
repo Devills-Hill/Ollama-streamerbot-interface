@@ -406,7 +406,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage: conflicting/injected user, broadcaster, recipient, community-goal, contribution, amount, currency, progress, timestamp, message and transaction fields remain undisclosed; silence guidance and source isolation are covered. Tests added, not executed.
 - Audit: exact official CommunityGoalContribution page inspected and confirmed schema absence; no live packet acceptance claimed.
 
-- [ ] `Twitch.CommunityGoalEnded`
+- [x] `Twitch.CommunityGoalEnded` — official WebSocket page explicitly reports **No Schema Available**; exact-source opaque/silent handling and regression coverage added (not executed).
+#### Completed event disposition — `Twitch.CommunityGoalEnded` (opaque; no published schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/community-goal-ended
+- The page explicitly states **No Schema Available**. Its client example only demonstrates subscribing and logging the event envelope; it defines no payload fields or participant roles.
+- Exact source/event key: `Twitch.CommunityGoalEnded`.
+- Disposition: exact Twitch source/event handler keeps the payload opaque. No contributor, broadcaster, recipient, community goal, final contribution amount, target, progress, currency, completion time, message or account details are inferred from undocumented fields.
+- The separate legacy Community Goal Ended Action trigger documentation lists trigger variables, but these are not WebSocket payload evidence. The Streamer.bot v0.2.7 changelog says Twitch Community Goal triggers no longer function after Twitch deprecated PubSub; this historical trigger status is not treated as proof of a WebSocket payload schema or current event delivery.
+- No public reaction is authorized.
+- Implementation: `headless_event_policy._twitch_community_goal_ended_context`, exact-source/event dispatch and event-specific reaction guidance.
+- Regression coverage: deliberately conflicting/injected user, broadcaster, recipient, community-goal, contributed amount, target, percentage, currency, completion time, message and transaction fields remain undisclosed; legacy-trigger caution, silence guidance and source isolation are covered. Tests added, not executed.
+- Audit: exact official CommunityGoalEnded WebSocket page inspected and confirmed schema absence; no live packet acceptance or event-delivery claim made.
+
 - [ ] `Twitch.CustomPowerUpRedemption`
 - [ ] `Twitch.FirstWord`
 - [ ] `Twitch.Follow`
