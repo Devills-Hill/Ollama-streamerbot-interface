@@ -966,7 +966,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.UserTimedOut` — schema-backed moderator actor, timed-out target and broadcaster context kept distinct; duration, createdAt, bounded untrusted reason and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.UserUnbanned` — schema-backed moderator actor, unbanned target and broadcaster context kept distinct; createdAt and strict Shared Chat/test flags; unsupported reason/message fields ignored; adversarial regression tests added (not executed).
 - [x] `Twitch.UserUntimedOut` — schema-backed moderator actor, untimed-out target and broadcaster context kept distinct; createdAt and strict Shared Chat/test flags; unsupported reason/duration ignored; adversarial regression tests added (not executed).
-- [ ] `Twitch.ViewerCountUpdate`
+- [x] `Twitch.ViewerCountUpdate` — schema-backed nullable broadcaster channel context, integer viewerCount and strict isTest boolean; no actor inferred; adversarial regression tests added (not executed).
 - [ ] `Twitch.VipAdded`
 - [ ] `Twitch.VipRemoved`
 - [ ] `Twitch.WarnedUser`
@@ -2653,3 +2653,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting moderator/target/broadcaster and injected identities, null/malformed roles, unsupported reason/duration, strict timestamp/boolean handling, non-object payloads and source isolation.
 - Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.ViewerCountUpdate`.
+
+
+
+### Event audit — Twitch.ViewerCountUpdate — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.ViewerCountUpdate`.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/viewer-count-update — schema title `TwitchViewerCountEvent`; `additionalProperties: false`.
+- Role map: nullable `data.broadcaster` is channel context only. The schema defines no human actor, viewer identity, moderator or target. A null broadcaster remains unknown.
+- Fact map: nullable base-user broadcaster identity (`id`, `login`, `name`, required `type`); integer `viewerCount`; boolean `isTest`. Boolean values are rejected as integer counts. The published schema has no numeric minimum/maximum, so the contract does not invent a range restriction.
+- The separate Twitch Viewer Count Update Action trigger documents a `%viewerCount%` variable and range filter; these are trigger-level details, not additional WebSocket payload fields.
+- Implemented `_twitch_viewer_count_update_context`, exact `Twitch + ViewerCountUpdate` dispatch and dedicated schema-aware guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for conflicting injected identities, nullable broadcaster, strict integer/boolean handling, unsupported timestamp/identity fields, non-object payloads and source isolation.
+- Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.VipAdded`.
