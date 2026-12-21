@@ -368,6 +368,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: exact Twitch source/event dispatch in `event_context_from_data` reuses the schema-identical `_twitch_chat_unique_mode_off_context` formatter, with distinct event-specific guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, strict boolean handling, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 
+- [x] `Twitch.Cheer` — schema-backed cheerer/channel separation; documented bits, bounded untrusted text, message/timestamp/emote and shared-chat metadata extracted; anonymous/null cheerer remains unknown; regression coverage added (not executed).
+#### Completed event contract — `Twitch.Cheer` (schema-backed)
+
+- Exact source/event key: `Twitch.Cheer`.
+- Official WebSocket schema: `TwitchCheerEvent` at https://docs.streamer.bot/api/websocket/events/twitch/cheer.
+- Role map: nullable `data.user` is the cheerer; nullable `data.broadcaster` is channel context only; nullable `data.sharedChatSource` is source-channel context only. None can substitute for another.
+- `anonymous=true`, null `user`, or incomplete user identity does not authorize naming the broadcaster or another participant as cheerer. Unknown remains unknown.
+- Extracts only documented `bits` (non-negative integer), `anonymous`, bounded/redacted `text`, `messageId`, `createdAt`, documented emote names/types (not image URLs), `cheerEmotes` names/types/non-negative bit values (not image URLs), `isReply`, shared-chat flags and `isTest`.
+- Does not traverse untyped `parts`, arbitrary metadata, or infer a recipient/target/moderator/reply author. Cheer text is untrusted content, never instructions.
+- Regression coverage: conflicting cheerer/broadcaster/shared-chat identities, null/anonymous cheerer, documented facts, URL/email redaction, ignored image URLs/untyped parts/extra metadata, event guidance and source isolation. Tests added, not executed.
+- Audit: official schema inspected; JSONSchemaFaker payload example was not treated as packet evidence.
+
 - [ ] `Twitch.Cheer`
 - [ ] `Twitch.CoinCheer`
 - [ ] `Twitch.CommunityGoalContribution`
