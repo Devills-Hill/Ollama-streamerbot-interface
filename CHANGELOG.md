@@ -3646,3 +3646,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Command.Triggered` (`CommandEvent`). Kept nullable event-associated user identity separate from command metadata; retained only documented viewer fields, command metadata, integer counters, message/timestamp and strict booleans. Injected actor/broadcaster/moderator identities are ignored; command text and message remain untrusted. Added adversarial regression tests for null identity, malformed values, strict primitive types and exact-source isolation. The event is not treated as proof of downstream action execution. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Command group complete; next source group: `Crowd Control` (`Crowd Control.CoinExchange`).
+
+
+## December 21, 2026
+- V1.3: audited official `Crowd Control.CoinExchange` WebSocket documentation; it explicitly reports **No Schema Available**. Added exact-source opaque/silent handling and dedicated guidance. No user, broadcaster, balance, exchange, currency, reward, transaction, game or message facts are inferred from undocumented payloads or Action trigger variables. Added adversarial regression tests for identity/transaction leakage, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Crowd Control.EffectFailure`.
