@@ -269,7 +269,6 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Safety: event guidance explicitly forbids following instructions embedded in chat text. URLs/emails in text are redacted; control characters are removed; message text is capped.
 - Implementation: `headless_event_policy._twitch_chat_message_context`, exact `Twitch.ChatMessage` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting sender/channel/reply identities, null sender, untrusted text, redaction, unsupported fields and source isolation. Tests added but not executed; no live packet acceptance is claimed.
-- [ ] `Twitch.ChatMessage`
 - [ ] `Twitch.ChatMessageDeleted`
 - [ ] `Twitch.ChatSlowModeChanged`
 - [ ] `Twitch.ChatSlowModeOff`
