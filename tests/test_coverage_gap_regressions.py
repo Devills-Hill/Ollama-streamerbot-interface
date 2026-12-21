@@ -486,6 +486,37 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("no documented WebSocket payload schema", guidance)
         self.assertIn("remain silent", guidance)
 
+    def test_twitch_betterttv_emote_added_is_resource_only_not_human_identity(self):
+        details = event_context_from_data({
+            "name": "Kappa",
+            "type": "BTTVChannel",
+            "imageUrl": "https://cdn.example/emote.png",
+            "zeroWidth": False,
+            "user": {"login": "eonert_12"},
+            "broadcaster": {"login": "devills_hill"},
+        }, "BetterTTVEmoteAdded", "Twitch")
+        self.assertIn("RESOURCE EVENT: BetterTTV emote added", details)
+        self.assertIn("no human actor or event subject is defined", details)
+        self.assertIn("emote_name=Kappa", details)
+        self.assertIn("emote_type=BTTVChannel", details)
+        self.assertIn("zero_width=false", details)
+        self.assertNotIn("eonert_12", details)
+        self.assertNotIn("devills_hill", details)
+        self.assertNotIn("cdn.example", details)
+
+    def test_twitch_betterttv_emote_added_rejects_malformed_resource_fields(self):
+        details = event_context_from_data({
+            "name": {"unexpected": "object"},
+            "type": 42,
+            "zeroWidth": "false",
+            "imageUrl": "https://cdn.example/private.png",
+        }, "BetterTTVEmoteAdded", "Twitch")
+        self.assertIn("RESOURCE EVENT: BetterTTV emote added", details)
+        self.assertNotIn("emote_name=", details)
+        self.assertNotIn("emote_type=", details)
+        self.assertNotIn("zero_width=", details)
+        self.assertNotIn("cdn.example", details)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
