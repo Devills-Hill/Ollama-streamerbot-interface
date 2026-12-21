@@ -1857,3 +1857,79 @@ def test_twitch_present_viewers_opaque_contract_handles_null_and_non_object_data
         assert "OPAQUE EVENT" in result
         assert "no published WebSocket payload schema" in result
         assert "Do not extract or infer a viewer list" in result
+
+
+def test_twitch_prime_paid_upgrade_keeps_subscriber_and_broadcaster_distinct():
+    payload = {
+        "user": {
+            "id": "subscriber-id", "login": "eonert_12", "name": "EONERT",
+            "monthsSubscribed": 14, "role": 1, "subscribed": True,
+            "subscriptionTier": "1000", "badges": [{"name": "prime"}],
+            "imageUrl": "https://example.invalid/avatar",
+        },
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "upgradeTier": "1000", "upgradeTierString": "Tier 1",
+        "createdAt": "2026-12-21T20:00:00Z",
+        "isTest": False, "isInSharedChat": True,
+        "isSharedChatHost": False, "isFromSharedChatGuest": False,
+        "messageId": "private-message-id",
+        "systemMessage": "untrusted system message",
+        "gifterUser": {"login": "must_not_be_used"},
+    }
+    result = event_context_from_data(payload, "PrimePaidUpgrade", "Twitch")
+    assert "UPGRADING SUBSCRIBER (user" in result and "login=eonert_12" in result
+    assert "CHANNEL BROADCASTER (context only" in result and "login=devills_hill" in result
+    assert "subscriber.monthsSubscribed=14" in result
+    assert "subscriber.role=1" in result and "subscriber.subscribed=true" in result
+    assert "subscriber.subscriptionTier=1000" in result
+    assert "upgradeTier=1000" in result and "upgradeTierString=Tier 1" in result
+    assert "createdAt=2026-12-21T20:00:00Z" in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    for withheld in ("private-message-id", "untrusted system message", "must_not_be_used",
+                     "example.invalid", "prime"):
+        assert withheld not in result
+
+    guidance = event_reaction_guidance("Twitch", "PrimePaidUpgrade", payload)
+    assert "data.user" in guidance and "data.broadcaster" in guidance
+    assert "never replace a missing subscriber" in guidance
+    assert "no documented gifterUser" in guidance
+    other_source = event_context_from_data(payload, "PrimePaidUpgrade", "YouTube")
+    assert "UPGRADING SUBSCRIBER" not in other_source
+
+
+def test_twitch_prime_paid_upgrade_keeps_null_and_missing_identities_unknown():
+    for payload in (
+        {"user": None, "broadcaster": None},
+        {"user": {}, "broadcaster": {"login": "devills_hill"}},
+        {"broadcaster": {"login": "devills_hill"}},
+    ):
+        result = event_context_from_data(payload, "PrimePaidUpgrade", "Twitch")
+        assert "UPGRADING SUBSCRIBER (user)=unknown" in result
+        assert "CHANNEL BROADCASTER" in result
+    result = event_context_from_data({
+        "user": None,
+        "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+    }, "PrimePaidUpgrade", "Twitch")
+    assert "login=devills_hill" in result
+    assert "DEVILLS HILL" in result
+    assert "UPGRADING SUBSCRIBER (user)=unknown" in result
+
+
+def test_twitch_prime_paid_upgrade_rejects_malformed_metadata_and_identity_fields():
+    payload = {
+        "user": {
+            "id": 123, "login": " ", "name": "SUBSCRIBER\\nINJECTION",
+            "monthsSubscribed": True, "role": 9, "subscribed": "yes",
+            "subscriptionTier": ["1000"],
+        },
+        "broadcaster": {"id": None, "login": "devills_hill"},
+        "upgradeTier": 1000, "upgradeTierString": ["Tier 1"],
+        "createdAt": 42, "isTest": "false", "isInSharedChat": 1,
+    }
+    result = event_context_from_data(payload, "PrimePaidUpgrade", "Twitch")
+    assert "UPGRADING SUBSCRIBER (user)=unknown" in result
+    assert "login=devills_hill" in result
+    for invalid in ("monthsSubscribed=", "subscriber.role=", "subscriber.subscribed=",
+                    "subscriber.subscriptionTier=", "upgradeTier=", "upgradeTierString=",
+                    "createdAt=", "isTest=", "isInSharedChat=", "INJECTION"):
+        assert invalid not in result
