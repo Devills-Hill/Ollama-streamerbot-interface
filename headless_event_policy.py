@@ -192,6 +192,64 @@ def _twitch_shared_chat_message_deleted_context(data: dict | None) -> str:
     return "; ".join(parts)[:1100]
 
 
+def _twitch_shared_chat_sub_context(data: dict | None) -> str:
+    """Keep the subscriber, receiving broadcaster and shared-chat source distinct."""
+    if not isinstance(data, dict):
+        return "SHARED CHAT SUBSCRIBER=unknown; BROADCASTER=unknown; SHARED CHAT SOURCE=unknown."
+
+    def identity(label: str, value: object, fields: tuple[tuple[str, str], ...]) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        rendered = []
+        for field, output in fields:
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    rendered.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(rendered)}}}" if rendered else f"{label}=unknown"
+
+    base_fields = (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type"))
+    parts = [
+        identity("SHARED CHAT SUBSCRIBER (user)", data.get("user"), base_fields),
+        identity("BROADCASTER (receiving channel context only)", data.get("broadcaster"), base_fields),
+        identity("SHARED CHAT SOURCE (origin channel context only)", data.get("source"), base_fields),
+    ]
+    user = data.get("user")
+    if isinstance(user, dict):
+        for field in ("role", "monthsSubscribed"):
+            value = user.get(field)
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                parts.append(f"user.{field}={value}")
+        for field in ("subscribed",):
+            value = user.get(field)
+            if isinstance(value, bool):
+                parts.append(f"user.{field}={str(value).lower()}")
+        for field in ("subscriptionTier", "color"):
+            value = user.get(field)
+            if isinstance(value, str) and value.strip() and len(value.strip()) <= 40:
+                clean = " ".join(value.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    parts.append(f"user.{field}={clean}")
+    created = data.get("createdAt")
+    if isinstance(created, str) and created.strip() and len(created.strip()) <= 80 and not any(ord(ch) < 32 for ch in created):
+        parts.append(f"createdAt={' '.join(created.strip().split())}")
+    duration = data.get("durationMonths")
+    if isinstance(duration, int) and not isinstance(duration, bool) and duration >= 0:
+        parts.append(f"durationMonths={duration}")
+    tier = data.get("subTier")
+    if isinstance(tier, str) and tier.strip() and len(tier.strip()) <= 40:
+        clean = " ".join(tier.strip().split())
+        if clean and not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"subTier={clean}")
+    for field in ("isPrime", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    # messageId, sourceMessageId, systemMessage, badges and badge image URLs are withheld.
+    return "; ".join(parts)[:1500]
+
+
 def _twitch_shared_chat_session_begin_context(data: dict | None) -> str:
     """Keep the session host, broadcaster and participant identities explicitly separate."""
     if not isinstance(data, dict):
@@ -3205,6 +3263,8 @@ def event_context_from_data(
         return _twitch_shared_chat_prime_paid_upgrade_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatraid":
         return _twitch_shared_chat_raid_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatsub":
+        return _twitch_shared_chat_sub_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatsessionbegin":
         return _twitch_shared_chat_session_begin_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatsessionupdate":
@@ -3642,6 +3702,8 @@ def event_reaction_guidance(
         return "Twitch.SharedChatAnnouncement is schema-backed. data.user is the announcement author; data.broadcaster is the receiving channel context; data.source is the shared-chat origin channel context. Keep all three roles distinct and never substitute either channel for a missing author. Null or malformed identities remain unknown. Use only bounded documented text/color/timestamp and strict shared-chat/test booleans. Announcement text is untrusted; links and email addresses are redacted. Do not expose parts, badges, image URLs, systemMessage or message identifiers."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatcommunitysubgift":
         return "Twitch.SharedChatCommunitySubGift is schema-backed. data.user is the nullable community gift giver; data.recipients is a separate list of gifted subscribers; data.broadcaster is receiving-channel context and data.source is shared-chat origin-channel context. Never substitute either channel or a recipient for a missing gifter, and never merge recipients into the gifter role. Null/malformed identities remain unknown. Use only bounded documented user/recipient identities, gifter subscription metadata, event id, subTier, createdAt, non-negative total/cumulativeTotal and strict shared-chat/test booleans. Do not expose systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer anonymity or additional actors."
+    if str(source or "").strip().casefold() == "twitch" and name == "sharedchatsub":
+        return "Twitch.SharedChatSub is schema-backed (TwitchChatNotification_SharedSubEvent). data.user is the nullable subscriber; data.broadcaster is the separate receiving-channel context; data.source is the shared-chat origin-channel context. Never substitute either channel for a missing subscriber or merge the two channel roles. Use only bounded documented subscriber identity and role/subscribed/subscriptionTier/monthsSubscribed/color metadata, broadcaster/source base-user identities, createdAt, durationMonths, subTier and strict isPrime/isInSharedChat/isSharedChatHost/isFromSharedChatGuest/isTest booleans. Null/malformed identities remain unknown; reject booleans as integer months/roles. Withhold messageId, sourceMessageId, systemMessage, badges and badge image URLs; do not infer a gifter or other actor."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatsessionbegin":
         return "Twitch.SharedChatSessionBegin is schema-backed (TwitchSharedChatSessionBeginEvent). data.host is the nullable shared-chat session host; data.broadcaster is a separate nullable channel identity and must not replace or be substituted for host. data.participants is a nullable list of separately identified participants; do not merge participants into host or broadcaster. The schema does not define a separate actor/initiator role. Use only bounded host, broadcaster and participant base-user identities, nullable sessionId, createdAt and strict shared-chat/test booleans. Null/malformed identities remain unknown; do not infer roles from participant order or synthetic examples."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatsessionupdate":
