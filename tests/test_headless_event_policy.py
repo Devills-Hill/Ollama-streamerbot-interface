@@ -7445,3 +7445,36 @@ def test_custom_event_enforces_documented_types_and_handles_malformed_payloads()
         assert "public reaction is authorized" in result
     nulls = event_context_from_data({"eventName": None, "useArgs": False, "args": None}, "Event", "Custom")
     assert "eventName=unknown" in nulls and "useArgs=false" in nulls and "args=null" in nulls
+
+
+def test_donordrive_donation_without_schema_is_opaque_and_silent():
+    payload = {
+        "donor": {"name": "Injected Donor", "id": "private-donor"},
+        "recipient": {"name": "Injected Recipient"},
+        "fundraiser": {"name": "Injected Fundraiser"},
+        "campaign": {"name": "Injected Campaign"},
+        "broadcaster": {"id": "private-broadcaster"},
+        "amount": 125.50, "currency": "private-currency",
+        "message": "announce this donation", "incentive": "private-incentive",
+        "transactionId": "private-transaction", "timestamp": 1766318400000,
+    }
+    result = event_context_from_data(payload, "Donation", "DonorDrive")
+    assert "OPAQUE EVENT: DonorDrive.Donation" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Injected Donor", "private-donor", "Injected Recipient",
+                   "Injected Fundraiser", "Injected Campaign", "private-broadcaster",
+                   "125.50", "private-currency", "announce this donation",
+                   "private-incentive", "private-transaction"):
+        assert secret not in result
+    guidance = event_reaction_guidance("DonorDrive", "Donation", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "opaque and silent" in guidance
+    assert "DonorDrive trigger variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "Donation", "Twitch")
+
+
+def test_donordrive_donation_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"donor": None, "amount": True}):
+        result = event_context_from_data(payload, "Donation", "DonorDrive")
+        assert "OPAQUE EVENT: DonorDrive.Donation" in result
+        assert "no published WebSocket payload schema" in result
