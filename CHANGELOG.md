@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed schema-backed `Twitch.Sub` (`TwitchChatNotification_SubEvent`). Kept nullable subscriber identity separate from broadcaster channel context; extracted only documented bounded subscription facts with strict role/numeric/boolean validation; withheld message IDs, system text, badges and badge image URLs; ignored unsupported gifter/actor/source fields. Added adversarial regression tests for conflicting identities, null/malformed data, withheld content and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.SubCounterRollover`.
+
+## December 21, 2026
 - V1.3: completed the `Twitch.StreamUpdateGameOnConnect` audit. The official WebSocket event page publishes no payload schema, so the exact-source contract remains opaque and silent: no broadcaster/channel/game/actor/viewer identity or game/title/timestamp/connection facts are inferred; Action trigger variables and generated examples are not treated as WebSocket evidence. Added adversarial regression tests for conflicting injected identities/facts, null/non-object payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.Sub`.
 
 ## December 21, 2026
