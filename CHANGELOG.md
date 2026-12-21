@@ -3454,3 +3454,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.UserBanned` from the official `TwitchChannelModerateBanEvent` contract. Kept moderator actor, banned target and broadcaster channel context distinct; extracted createdAt, strict Shared Chat/test flags and bounded untrusted reason with link/email redaction. Added adversarial regression tests for role conflicts, null/malformed identities, sanitization, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.UserTimedOut` from the official `TwitchChannelModerateTimeoutEvent` contract. Kept moderator actor, timed-out target and broadcaster channel context distinct; extracted createdAt, schema-typed integer duration, strict Shared Chat/test flags and bounded untrusted reason with link/email redaction. Added adversarial regression tests for role conflicts, null/malformed identities, duration types, sanitization and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
