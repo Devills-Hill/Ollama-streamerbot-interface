@@ -469,8 +469,9 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Extraction is bounded to documented identity fields, at most 50 listed recipients, non-negative integer totals/counters, documented identifiers/tier/timestamp, selected gifter subscription metadata, bounded redacted `systemMessage`, and shared-chat/test booleans. Badge image URLs, arbitrary injected roles and undocumented fields are not traversed. System message is untrusted content, never instructions.
 - Regression coverage added for conflicting gifter/recipient/broadcaster identities, multiple recipients, null gifter, documented totals/subscription metadata, message redaction and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - Audit: exact official GiftBomb WebSocket schema inspected. The separate Gift Bomb Action trigger variables and generated JSONSchemaFaker payload are not treated as additional WebSocket schema evidence.
+- Completed `Twitch.GiftPaidUpgrade` from the official `TwitchChatNotification_GiftPaidUpgradeEvent` schema: `data.user` is the upgrading subscriber, `data.gifterUser` is the original gifter, and `data.broadcaster` is channel context only. `gifterIsAnonymous` is retained independently; null/incomplete identities remain unknown. Extracted only documented subscriber metadata, message ID, timestamp and shared-chat/test flags; redacted links/emails in untrusted `systemMessage`; ignored undocumented recipient/moderator fields. Added conflicting-identity, null-role, anonymity, content-sanitization and exact-source regression coverage. Tests were added but not executed.
 
-- [ ] `Twitch.GiftPaidUpgrade`
+- [x] `Twitch.GiftPaidUpgrade`
 - [ ] `Twitch.GiftSub`
 - [ ] `Twitch.GoalBegin`
 - [ ] `Twitch.GoalEnd`
