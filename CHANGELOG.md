@@ -1,3 +1,5 @@
+> December 21, 2026 V1.2 Twitch community event identity roles: added schema-specific subject/actor labels for Follow, Cheer, Sub, ReSub, GiftSub, GiftBomb, RewardRedemption, AutomaticRewardRedemption, Raid, RaidStart and RaidSend. Gifter, subscriber, recipient, redeemer, raider and raid destination are kept distinct from broadcaster context; absent identities remain unknown. Added offline role-conflict regression cases. Static review only; tests not run. Full event catalog audit remains open.
+
 > December 21, 2026 V1.2 Watch Streak identity attribution hardening: `Twitch.WatchStreak` event context now treats `data.user` as the streak subject and `data.broadcaster` as channel context, labels the roles explicitly for reaction generation, and never substitutes broadcaster identity when the subject is missing or unusable. Added offline regression cases for conflicting viewer/broadcaster identities and missing subject identity. Static review only; tests not run. The broader documented event-schema/identity-role audit remains in progress.
 
 # Changelog
