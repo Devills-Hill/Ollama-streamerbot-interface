@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Crowd Control.GameSessionStart` audit. The official WebSocket page explicitly publishes no schema or properties; implemented exact-source opaque/silent handling. Requester, target, broadcaster, actor, game, session, start reason, duration, message and timestamp remain unknown; separate Action trigger variables are not WebSocket payload schema. Added adversarial regression tests for injected identities/facts, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Crowd Control.TimedEffectEnded`.
+
+## December 21, 2026
 - V1.3: completed `Crowd Control.GameSessionEnd` audit. The official WebSocket page explicitly publishes no schema or properties; implemented exact-source opaque/silent handling. Requester, target, broadcaster, actor, game, session, end reason, duration, message and timestamp remain unknown; separate Action trigger variables are not WebSocket payload schema. Added adversarial regression tests for injected identities/facts, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Crowd Control.GameSessionStart`.
 
 ## December 21, 2026
