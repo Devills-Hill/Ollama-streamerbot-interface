@@ -815,7 +815,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.PyramidBroken` — schema-backed breaker/owner roles and documented pyramid facts implemented with adversarial regression tests (not executed).
 - [x] `Twitch.PyramidSuccess` — schema-backed creator identity and documented pyramid facts implemented with adversarial regression tests (not executed).
 - [x] `Twitch.Raid` — schema-backed raider identity, viewer count and event metadata implemented with adversarial regression tests (not executed).
-- [ ] `Twitch.RaidCancelled`
+- [x] `Twitch.RaidCancelled` — official WebSocket page has no schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Twitch.RaidSend`
 - [ ] `Twitch.RaidStart`
 - [ ] `Twitch.ReSub`
@@ -2058,3 +2058,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for conflicting raider/channel/target identities, null raider, null identity fields, malformed values, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.RaidCancelled`.
+
+
+
+### Event audit — Twitch.RaidCancelled — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.RaidCancelled` event. The official WebSocket event page explicitly states **No Schema Available** and publishes no payload properties or payload example.
+- The separate Raid Cancelled Action trigger documents `raidUser`, `raidUserId`, `raidUserName` and profile-image variables. These are Action trigger variables, not WebSocket payload evidence, and are not consumed as event facts.
+- Implemented an exact-source opaque/silent contract. No raider, cancelled raid target, broadcaster, actor, recipient, channel, profile image, raid direction, timestamp or other payload fact is extracted or inferred. Public reaction is prohibited.
+- Added adversarial regression coverage for conflicting identities, Action-trigger-like fields, null/non-object payloads and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.RaidSend`.
