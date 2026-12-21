@@ -3261,3 +3261,48 @@ def test_twitch_shared_chat_session_begin_null_roles_strict_fields_and_source_is
     other_source = event_context_from_data(payload, "SharedChatSessionBegin", "YouTube")
     assert "SHARED CHAT SESSION HOST" not in other_source
     assert "participant_only" not in other_source
+
+
+def test_twitch_shared_chat_session_end_keeps_host_and_broadcaster_separate():
+    payload = {
+        "host": {"id": "host-id", "login": "session_host", "name": "Session Host", "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "channel_owner", "name": "Channel Owner", "type": "broadcaster"},
+        "sessionId": "session-end-123", "createdAt": "2026-12-21T23:40:00Z",
+        "isInSharedChat": True, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": False,
+        "participants": [{"login": "must_not_leak_participant"}],
+        "messageId": "must_not_leak_message_id",
+        "systemMessage": "must_not_leak_system_message",
+    }
+    result = event_context_from_data(payload, "SharedChatSessionEnd", "Twitch")
+    assert "SHARED CHAT SESSION HOST (host){provider_id=host-id, login=session_host, display_name=Session Host, type=user}" in result
+    assert "BROADCASTER (channel context only; not host by assumption){provider_id=channel-id, login=channel_owner, display_name=Channel Owner, type=broadcaster}" in result
+    assert "sessionId=session-end-123" in result and "createdAt=2026-12-21T23:40:00Z" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=true" in result and "isTest=false" in result
+    for forbidden in ("must_not_leak_participant", "must_not_leak_message_id", "must_not_leak_system_message"):
+        assert forbidden not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatSessionEnd", payload)
+    assert "data.host is the nullable shared-chat session host" in guidance
+    assert "schema defines no participants list" in guidance
+
+
+def test_twitch_shared_chat_session_end_null_roles_strict_fields_and_source_isolation():
+    payload = {
+        "host": None,
+        "broadcaster": {"login": "must_not_be_host"},
+        "sessionId": 123, "createdAt": 17,
+        "isInSharedChat": "true", "isSharedChatHost": False,
+        "isFromSharedChatGuest": None, "isTest": True,
+        "participants": [{"login": "participant_must_not_leak"}],
+    }
+    result = event_context_from_data(payload, "SharedChatSessionEnd", "Twitch")
+    assert "SHARED CHAT SESSION HOST (host)=unknown" in result
+    assert "must_not_be_host" not in result
+    assert "sessionId=" not in result and "createdAt=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=false" in result and "isTest=true" in result
+    assert "participant_must_not_leak" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "SHARED CHAT SESSION HOST=unknown" in event_context_from_data(invalid, "SharedChatSessionEnd", "Twitch")
+    other_source = event_context_from_data(payload, "SharedChatSessionEnd", "YouTube")
+    assert "SHARED CHAT SESSION HOST" not in other_source
+    assert "must_not_be_host" not in other_source
