@@ -3630,3 +3630,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Application.CommandAdded` (`ApplicationCommandEvent`) as a command-resource addition event with no human actor. Retained only documented id/name/group and strict enabled boolean; treated names/groups as untrusted metadata and ignored injected identities/undocumented fields. Added adversarial regression tests for resource-only classification, malformed values, strict booleans and exact-source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Application.CommandDeleted`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Application.CommandDeleted` (`ApplicationCommandEvent`) as a command-resource deletion event with no human actor, deleter or requester. Retained only bounded id, nullable name/group and strict enabled boolean; treated names/groups as untrusted metadata and ignored injected identities/undocumented fields. Added adversarial regression tests for resource-only classification, malformed/null values, strict booleans and exact-source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Application.CommandUpdated`.
