@@ -1836,6 +1836,15 @@ def _twitch_unban_request_created_context(data: dict | None) -> str:
     return "; ".join(parts)[:1400]
 
 
+def _twitch_unban_request_denied_context(data: dict | None) -> str:
+    """Keep undocumented UnbanRequestDenied payloads opaque and non-reactive."""
+    return (
+        "Twitch.UnbanRequestDenied received; official WebSocket documentation "
+        "provides no payload schema. Event data is opaque; no identities or facts "
+        "may be inferred."
+    )
+
+
 def _twitch_unban_request_approved_context(data: dict | None) -> str:
     """Keep the request subject, approving moderator and channel context distinct."""
     if not isinstance(data, dict):
@@ -4156,6 +4165,8 @@ def event_context_from_data(
         return _twitch_unban_request_approved_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "unbanrequestcreated":
         return _twitch_unban_request_created_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "unbanrequestdenied":
+        return _twitch_unban_request_denied_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4634,6 +4645,9 @@ def event_reaction_guidance(
 
     if str(source or "").strip().casefold() == "twitch" and name == "unbanrequestcreated":
         return "Twitch.UnbanRequestCreated is schema-backed (TwitchUnbanRequestCreatedEvent). data.user is the unban-request subject; data.broadcaster is channel context only. There is no moderator identity in this schema. Keep null/malformed identities unknown. Use createdAt and strict shared-chat/test flags only. data.text is nullable user-supplied free text and is withheld; do not infer a moderator, approval state or additional target."
+
+    if str(source or "").strip().casefold() == "twitch" and name == "unbanrequestdenied":
+        return "Twitch.UnbanRequestDenied is listed in the official WebSocket event catalogue, but its event page explicitly says No Schema Available. Treat the entire payload as opaque. Do not infer request subject, moderator, broadcaster, target, reason, message, denial status details or timestamps from payload fields or separate Action trigger variables. Do not produce a public reaction from guessed details."
 
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
