@@ -421,6 +421,16 @@ def _twitch_bot_whisper_context(data: dict | None) -> str:
     )
 
 
+def _twitch_broadcaster_authenticated_context(data: dict | None) -> str:
+    """Keep the undocumented broadcaster-authentication payload opaque."""
+    return (
+        "OPAQUE STATUS EVENT: Twitch.BroadcasterAuthenticated indicates the Twitch broadcaster "
+        "account authenticated, but its WebSocket payload has no published schema. Do not infer or "
+        "name an account identity, user ID, token, permissions or any other payload fact. "
+        "This internal authentication-status event does not authorize a public reaction."
+    )
+
+
 def event_context_from_data(
     data: dict | None, event_type: str = "", source: str = ""
 ) -> str:
@@ -455,6 +465,8 @@ def event_context_from_data(
         return _twitch_bot_eventsub_disconnected_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "botwhisper":
         return _twitch_bot_whisper_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "broadcasterauthenticated":
+        return _twitch_broadcaster_authenticated_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
@@ -710,6 +722,8 @@ def event_reaction_guidance(
         return "This internal bot EventSub disconnection event has no documented WebSocket payload schema. Do not name accounts or infer session details; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "botwhisper":
         return "This is a private Twitch whisper. Never repeat, summarize, quote, acknowledge or reveal its contents in public chat; do not generate a public reaction."
+    if str(source or "").strip().casefold() == "twitch" and name == "broadcasterauthenticated":
+        return "This internal broadcaster-authentication event has no documented WebSocket payload schema. Do not name accounts or infer credentials/permissions; do not generate a public reaction."
     if "follow" in name:
         return "For this " + category + " follow event, welcome the follower by supplied display name and make it personal."
     if any(x in name for x in ("resub", "renew")):
