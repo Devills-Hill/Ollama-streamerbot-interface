@@ -811,3 +811,46 @@ def test_twitch_hype_train_start_without_schema_stays_opaque():
 
     other_source = event_context_from_data(payload, "HypeTrainStart", "YouTube")
     assert "OPAQUE EVENT: Twitch.HypeTrainStart" not in other_source
+
+
+
+def test_twitch_hype_train_update_without_schema_stays_opaque():
+    payload = {
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "user": {"id": "viewer-id", "login": "eonert_12", "name": "EONERT"},
+        "contributor": {"login": "injected_contributor"},
+        "top": {
+            "bits": {"user": "BITS_LEADER", "userName": "bits_leader", "userId": 111, "total": 1500},
+            "other": {"user": "OTHER_LEADER", "userName": "other_leader", "userId": 222, "total": 10},
+            "subscription": {"user": "SUB_LEADER", "userName": "sub_leader", "userId": 333, "total": 500},
+        },
+        "id": "train-id",
+        "level": 3,
+        "percent": 80,
+        "percentDecimal": 0.8,
+        "duration": 120,
+        "expiresAt": "2026-12-21T18:30:00Z",
+        "startedAt": "2026-12-21T18:00:00Z",
+        "trainType": "regular",
+        "isGoldenKappaTrain": False,
+        "isTreasureTrain": False,
+        "isSharedTrain": False,
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isTest": True,
+    }
+    result = event_context_from_data(payload, "HypeTrainUpdate", "Twitch")
+    assert result.startswith("OPAQUE EVENT: Twitch.HypeTrainUpdate")
+    for value in ("devills_hill", "DEVILLS HILL", "eonert_12", "EONERT",
+                  "injected_contributor", "BITS_LEADER", "bits_leader", "OTHER_LEADER",
+                  "other_leader", "SUB_LEADER", "sub_leader", "train-id", "regular",
+                  "2026-12-21", "1500", "120", "80"):
+        assert value not in result
+
+    guidance = event_reaction_guidance("Twitch", "HypeTrainUpdate")
+    assert "no documented WebSocket payload schema" in guidance
+    assert "current level, progress, duration, expiry, start time" in guidance
+    assert "Do not generate a public reaction" in guidance
+
+    other_source = event_context_from_data(payload, "HypeTrainUpdate", "YouTube")
+    assert "OPAQUE EVENT: Twitch.HypeTrainUpdate" not in other_source
