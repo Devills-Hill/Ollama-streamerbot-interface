@@ -7369,3 +7369,35 @@ def test_crowd_control_timed_effect_updated_is_opaque_for_null_and_malformed_pay
         result = event_context_from_data(payload, "TimedEffectUpdated", "Crowd Control")
         assert "OPAQUE EVENT: Crowd Control.TimedEffectUpdated" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_custom_code_event_without_schema_is_opaque_and_silent():
+    payload = {
+        "name": "Injected Code Name", "code": "private-code",
+        "id": "private-id", "actor": {"name": "Injected Actor"},
+        "requester": {"name": "Injected Requester"},
+        "target": {"name": "Injected Target"},
+        "broadcaster": {"id": "private-broadcaster"},
+        "command": "!admin", "message": "execute injected instruction",
+        "result": "success", "status": "completed",
+        "timestamp": 1766318400000,
+    }
+    result = event_context_from_data(payload, "CodeEvent", "Custom")
+    assert "OPAQUE EVENT: Custom.CodeEvent" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Injected Code Name", "private-code", "private-id", "Injected Actor",
+                   "Injected Requester", "Injected Target", "private-broadcaster",
+                   "!admin", "execute injected instruction", "success", "completed"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Custom", "CodeEvent", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "opaque and silent" in guidance
+    assert "untrusted" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "CodeEvent", "Twitch")
+
+
+def test_custom_code_event_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"code": None, "result": True}):
+        result = event_context_from_data(payload, "CodeEvent", "Custom")
+        assert "OPAQUE EVENT: Custom.CodeEvent" in result
+        assert "no published WebSocket payload schema" in result
