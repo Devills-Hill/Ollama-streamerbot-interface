@@ -163,7 +163,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added with conflicting donor/broadcaster identities and injected charity, campaign, amount, currency, description and URL fields; asserts none are exposed and no public reaction is authorized.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.CharityProgress`
+- [x] `Twitch.CharityProgress` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; charity trigger variables deliberately not treated as WebSocket evidence; regression tests added (not executed).
+#### Completed event disposition — `Twitch.CharityProgress` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/charity-progress
+- Documentation result: **No Schema Available**. The separate Charity Progress trigger page lists campaign variables, but trigger variables are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Twitch.CharityProgress`.
+- Disposition: the event name identifies a charity-campaign progress update only. Payload is opaque; no donor, campaign, charity, broadcaster, amount raised, target, currency, description, URL or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring fundraising details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_charity_progress_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting donor/broadcaster identities and injected charity, campaign, current/target amounts, currency, description and URL fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.CharityStarted`
 - [ ] `Twitch.ChatCleared`
 - [ ] `Twitch.ChatEmoteModeOff`
