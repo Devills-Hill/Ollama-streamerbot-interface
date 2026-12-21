@@ -510,6 +510,37 @@ def test_twitch_guest_star_session_begin_without_schema_stays_opaque():
 
 
 
+def test_twitch_guest_star_slot_update_without_schema_stays_opaque():
+    payload = {
+        "slot": 3,
+        "slotId": "injected-slot-id",
+        "sourceSlot": 1,
+        "destinationSlot": 4,
+        "guest": {"id": "guest-id", "login": "eonert_12", "name": "EONERT"},
+        "moderator": {"login": "injected_moderator"},
+        "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+        "audioEnabled": True,
+        "videoEnabled": True,
+        "live": True,
+        "volume": 75,
+        "sessionId": "injected-session",
+        "state": "live",
+    }
+    result = event_context_from_data(payload, "GuestStarSlotUpdate", "Twitch")
+    assert result.startswith("OPAQUE EVENT: Twitch.GuestStarSlotUpdate")
+    for value in ("injected-slot-id", "eonert_12", "EONERT", "injected_moderator",
+                  "devills_hill", "DEVILLS HILL", "injected-session", "live", "75"):
+        assert value not in result
+
+    guidance = event_reaction_guidance("Twitch", "GuestStarSlotUpdate")
+    assert "no documented WebSocket payload schema" in guidance
+    assert "source slot, destination slot, audio/video/live settings and volume are not WebSocket payload evidence" in guidance
+    assert "do not generate a public reaction" in guidance
+
+    other_source = event_context_from_data(payload, "GuestStarSlotUpdate", "YouTube")
+    assert "OPAQUE EVENT: Twitch.GuestStarSlotUpdate" not in other_source
+
+
 def test_twitch_guest_star_settings_update_uses_only_documented_settings_and_no_identity_roles():
     payload = {
         "createdAt": "2026-12-21T18:00:00Z",
