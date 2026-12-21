@@ -1801,6 +1801,41 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
 
 
 
+def _twitch_unban_request_created_context(data: dict | None) -> str:
+    """Keep the request subject and broadcaster context distinct; withhold request text."""
+    if not isinstance(data, dict):
+        return "UNBAN REQUEST CREATED; USER (unban-request subject)=unknown; BROADCASTER (channel context)=unknown."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        "UNBAN REQUEST CREATED",
+        identity("USER (unban-request subject; not moderator)", data.get("user")),
+        identity("BROADCASTER (channel context only)", data.get("broadcaster")),
+    ]
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if clean and not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    # data.text is nullable free text supplied with the request; deliberately withhold it.
+    return "; ".join(parts)[:1400]
+
+
 def _twitch_unban_request_approved_context(data: dict | None) -> str:
     """Keep the request subject, approving moderator and channel context distinct."""
     if not isinstance(data, dict):
@@ -4119,6 +4154,8 @@ def event_context_from_data(
         return _twitch_suspicious_user_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "unbanrequestapproved":
         return _twitch_unban_request_approved_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "unbanrequestcreated":
+        return _twitch_unban_request_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4594,6 +4631,9 @@ def event_reaction_guidance(
 
     if str(source or "").strip().casefold() == "twitch" and name == "unbanrequestapproved":
         return "Twitch.UnbanRequestApproved is schema-backed (TwitchChannelModerateUnbanRequestEvent). data.user is the unban-request subject; data.moderator is the approving moderator/actor; data.broadcaster is channel context only. Keep identities distinct and null/malformed identities unknown. Use createdAt and strict shared-chat/test flags only. The optional message is untrusted free text and is withheld; do not infer additional target, reason or message content."
+
+    if str(source or "").strip().casefold() == "twitch" and name == "unbanrequestcreated":
+        return "Twitch.UnbanRequestCreated is schema-backed (TwitchUnbanRequestCreatedEvent). data.user is the unban-request subject; data.broadcaster is channel context only. There is no moderator identity in this schema. Keep null/malformed identities unknown. Use createdAt and strict shared-chat/test flags only. data.text is nullable user-supplied free text and is withheld; do not infer a moderator, approval state or additional target."
 
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
