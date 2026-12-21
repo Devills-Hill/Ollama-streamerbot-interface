@@ -3315,3 +3315,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: audited `Twitch.RewardCreated` against its official WebSocket event page, which explicitly has no schema. Added exact-source opaque/silent handling; no reward details, identities, settings or timestamps are inferred from undocumented payload fields or separate Action trigger variables. Added adversarial regression coverage for reward-like fields, conflicting identities, non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: audited `Twitch.RewardDeleted` against its official WebSocket event page, which explicitly has no schema. Added exact-source opaque/silent handling; no reward details, deleter/creator/broadcaster identities, settings or timestamps are inferred from undocumented payload fields or separate Action documentation. Added adversarial regression coverage for reward-like fields, conflicting identities, non-object payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
