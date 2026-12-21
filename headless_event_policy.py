@@ -96,6 +96,74 @@ def event_context_from_data(data: dict | None, event_type: str = "") -> str:
             details.append(f"CHANNEL POINTS AWARDED={points}")
         return "; ".join(details)[:700]
 
+    # Twitch community event schemas assign different semantic roles to
+    # similarly named objects. Resolve those roles before generic flattening.
+    twitch_roles = {
+        "follow": (("FOLLOWER", "targetUser"),),
+        "cheer": (("CHEERER", "user"),),
+        "sub": (("SUBSCRIBER", "user"),),
+        "resub": (("SUBSCRIBER", "user"), ("GIFT GIVER", "gifter")),
+        "giftsub": (("GIFT GIVER", "user"), ("GIFT RECIPIENT", "recipient")),
+        "giftbomb": (("GIFT GIVER", "user"),),
+        "rewardredemption": (("REWARD REDEEMER", "user"),),
+        "automaticrewardredemption": (("REWARD REDEEMER", "user"),),
+        "raid": (("RAIDER", "raider"),),
+        "raidstart": (("RAID DESTINATION CHANNEL", "targetUser"),),
+        "raidsend": (("RAID DESTINATION CHANNEL", "targetUser"),),
+    }
+    if normalized_event_name in twitch_roles:
+        def role_identity(value: object) -> str:
+            if not isinstance(value, dict):
+                return ""
+            login = clean_value(value.get("login")) if isinstance(value.get("login"), str) else ""
+            display = clean_value(value.get("name")) if isinstance(value.get("name"), str) else ""
+            if login and display and login.casefold() != display.casefold():
+                return f"{display} (login: {login})"
+            return login or display
+
+        role_details = []
+        for label, field in twitch_roles[normalized_event_name]:
+            identity = role_identity(data.get(field))
+            role_details.append(f"{label}={identity or 'unknown; no usable data.' + field + ' identity'}")
+        broadcaster = role_identity(data.get("broadcaster"))
+        if "broadcaster" in data:
+            role_details.append(f"CHANNEL BROADCASTER (context, not the event actor)={broadcaster or 'unknown'}")
+        if normalized_event_name == "giftbomb":
+            recipients = data.get("recipients")
+            if isinstance(recipients, list):
+                names = [role_identity(item) for item in recipients[:10]]
+                names = [name for name in names if name]
+                role_details.append("GIFT RECIPIENTS=" + (", ".join(names) if names else "unknown"))
+        numeric_fields = {
+            "cheer": (("BITS", "bits"),),
+            "sub": (("SUBSCRIPTION DURATION MONTHS", "durationMonths"),),
+            "resub": (("SUBSCRIPTION CUMULATIVE MONTHS", "cumulativeMonths"), ("SUBSCRIPTION STREAK MONTHS", "streakMonths")),
+            "giftbomb": (("GIFT SUBSCRIPTION COUNT", "total"),),
+            "raid": (("RAID VIEWER COUNT", "viewers"),),
+            "raidstart": (("RAID VIEWER COUNT", "viewers"),),
+            "raidsend": (("RAID VIEWER COUNT", "viewers"),),
+        }
+        for label, field in numeric_fields.get(normalized_event_name, ()):
+            value = data.get(field)
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                role_details.append(f"{label}={value}")
+        if normalized_event_name in {"sub", "resub", "giftsub", "giftbomb"}:
+            tier = data.get("subTier")
+            if isinstance(tier, str) and tier.strip():
+                role_details.append(f"SUBSCRIPTION TIER={clean_value(tier)}")
+        if normalized_event_name == "rewardredemption":
+            reward = data.get("reward")
+            if isinstance(reward, dict):
+                title = reward.get("title")
+                if isinstance(title, str) and title.strip():
+                    role_details.append(f"REDEEMED REWARD={clean_value(title)}")
+            user_input = data.get("userInput")
+            if isinstance(user_input, str) and user_input.strip():
+                role_details.append(f"REWARD USER INPUT={clean_value(user_input)}")
+        if normalized_event_name == "resub" and data.get("isGift") is True:
+            role_details.append("SUBSCRIPTION IS A GIFT=true; subscriber and gifter remain separate roles")
+        return "; ".join(role_details)[:700]
+
     def visit(item, depth: int = 0) -> None:
         if depth > 2 or len(values) >= 12:
             return
