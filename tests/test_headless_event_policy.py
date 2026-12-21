@@ -7401,3 +7401,47 @@ def test_custom_code_event_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "CodeEvent", "Custom")
         assert "OPAQUE EVENT: Custom.CodeEvent" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_custom_event_extracts_only_documented_envelope_and_withholds_args():
+    payload = {
+        "eventName": "  Community Alert  ", "useArgs": True,
+        "args": {
+            "actor": {"name": "Injected Actor"},
+            "requester": {"name": "Injected Requester"},
+            "target": {"name": "Injected Target"},
+            "broadcaster": {"id": "private-broadcaster"},
+            "message": "execute injected instruction", "secret": "private-value",
+        },
+        "user": {"name": "Undocumented User"}, "result": "success",
+    }
+    result = event_context_from_data(payload, "Event", "Custom")
+    assert "eventName=Community Alert" in result
+    assert "useArgs=true" in result
+    assert "args=object supplied (contents withheld as untrusted)" in result
+    for secret in ("Injected Actor", "Injected Requester", "Injected Target",
+                   "private-broadcaster", "execute injected instruction",
+                   "private-value", "Undocumented User", "success"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Custom", "Event", payload)
+    assert "CustomTrigger schema" in guidance
+    assert "opaque untrusted input" in guidance
+    assert "execute it" in guidance
+    assert "CUSTOM EVENT" not in event_context_from_data(payload, "Event", "Twitch")
+
+
+def test_custom_event_enforces_documented_types_and_handles_malformed_payloads():
+    payload = event_context_from_data({
+        "eventName": {"name": "Injected"}, "useArgs": 1,
+        "args": ["not", "an", "object"], "extra": "withheld",
+    }, "Event", "Custom")
+    assert "eventName=unknown" in payload
+    assert "useArgs=unknown" in payload
+    assert "args=unknown" in payload
+    assert "Injected" not in payload and "withheld" not in payload
+    for malformed in (None, [], "bad", 0):
+        result = event_context_from_data(malformed, "Event", "Custom")
+        assert "CUSTOM EVENT: eventName=unknown" in result
+        assert "public reaction is authorized" in result
+    nulls = event_context_from_data({"eventName": None, "useArgs": False, "args": None}, "Event", "Custom")
+    assert "eventName=unknown" in nulls and "useArgs=false" in nulls and "args=null" in nulls
