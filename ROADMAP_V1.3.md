@@ -807,7 +807,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_prediction_completed_context`, exact-source dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected prediction/outcome/winner fields, vote and point totals, timestamps, conflicting participant identities, source isolation, and null/non-object payloads. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.PredictionCreated`
+- [x] `Twitch.PredictionCreated` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [ ] `Twitch.PredictionLocked`
 - [ ] `Twitch.PredictionUpdated`
 - [ ] `Twitch.PresentViewers`
@@ -1995,3 +1995,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Regression: `test_twitch_hype_train_level_up_without_schema_stays_opaque` injects conflicting broadcaster/viewer/contributor identities, all three top-contributor groups and Action-trigger-like Hype Train fields; it asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed. Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.HypeTrainStart`.
+\n\n### Event audit — Twitch.PredictionCreated — 2026-12-21\n\n- Completed all 12 sequential audit steps for `Twitch.PredictionCreated`. The official WebSocket event page explicitly publishes **No Schema Available**, an empty schema and no properties. The separate Prediction Created Action trigger documentation is not WebSocket payload evidence and was not used to infer fields.\n- Implemented an exact-source opaque/silent contract. No prediction ID/title, outcomes, outcome IDs/colors, vote or point totals, prediction window, timestamps, broadcaster, creator, voter, moderator or other participant identity is extracted or inferred. Public reaction is prohibited.\n- Added adversarial regression coverage for injected prediction/outcome/vote/timing fields, conflicting identities, source isolation and null/non-object payloads. Tests added but not run.\n- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.\n- **Next event:** `Twitch.PredictionLocked`.\n
