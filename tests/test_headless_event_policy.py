@@ -282,6 +282,63 @@ def test_application_command_updated_rejects_malformed_and_non_boolean_fields():
     for value in (None, [], "bad", 0):
         assert "APPLICATION COMMAND UPDATED" in event_context_from_data(value, "CommandUpdated", "Application")
 
+
+def test_command_cooldown_keeps_documented_user_and_command_facts_separate():
+    payload = {
+        "user": {
+            "id": "viewer-123", "name": "ViewerName", "display": "Viewer Display",
+            "role": 2, "subscribed": True, "type": "twitch",
+            "moderator": True, "broadcaster": True,
+        },
+        "id": "command-123", "name": "Shoutout", "command": "!so",
+        "cooldownLeft": 30, "globalCooldownLeft": 15, "userCooldownLeft": 30,
+        "message": "untrusted chat text", "FirstMessage": False,
+        "FirstMessageTimestamp": "2026-12-21T12:00:00Z", "ReturningChatter": True,
+        "actor": {"id": "injected-actor"}, "broadcaster": {"id": "injected-broadcaster"},
+        "moderator": {"id": "injected-moderator"}, "url": "https://private.example/cmd",
+    }
+    result = event_context_from_data(payload, "Cooldown", "Command")
+    assert "COMMAND COOLDOWN" in result
+    assert "user{provider_id=viewer-123" in result
+    assert "name=ViewerName" in result and "display=Viewer Display" in result
+    assert "role=2" in result and "subscribed=true" in result
+    assert "UNTRUSTED command.id=command-123" in result
+    assert "UNTRUSTED command.name=Shoutout" in result
+    assert "UNTRUSTED command.command=!so" in result
+    assert "cooldownLeft=30" in result
+    assert "globalCooldownLeft=15" in result
+    assert "userCooldownLeft=30" in result
+    assert "UNTRUSTED message=untrusted chat text" in result
+    assert "FirstMessage=false" in result and "ReturningChatter=true" in result
+    for secret in ("injected-actor", "injected-broadcaster", "injected-moderator", "private.example"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Command", "Cooldown", payload)
+    assert "CommandCooldownEvent" in guidance
+    assert "data.user" in guidance
+    assert "do not substitute broadcaster" in guidance
+    assert "untrusted content" in guidance
+    assert "COMMAND COOLDOWN" not in event_context_from_data(payload, "Cooldown", "Twitch")
+
+
+def test_command_cooldown_rejects_malformed_values_and_preserves_unknown_user():
+    payload = {
+        "user": None, "id": 123, "name": [], "command": {},
+        "cooldownLeft": True, "globalCooldownLeft": "15", "userCooldownLeft": 0.5,
+        "message": {"text": "not a string"}, "FirstMessage": 1,
+        "FirstMessageTimestamp": [], "ReturningChatter": "false",
+        "actor": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "Cooldown", "Command")
+    assert "COMMAND COOLDOWN" in result
+    assert "user=unknown" in result
+    for omitted in ("command.id=", "command.name=", "command.command=", "cooldownLeft=",
+                    "globalCooldownLeft=", "userCooldownLeft=", "UNTRUSTED message=",
+                    "FirstMessage=", "FirstMessageTimestamp=", "ReturningChatter=",
+                    "must-not-leak"):
+        assert omitted not in result
+    for value in (None, [], "bad", 0):
+        assert "COMMAND COOLDOWN" in event_context_from_data(value, "Cooldown", "Command")
+
 def test_offline_mode_lifecycle_events_do_not_change_real_stream_state():
     assert classify_event_route("Twitch", "StreamOnline", {}, True) == "offline_lifecycle"
     assert classify_event_route("Twitch", "StreamOffline", {}, True) == "offline_lifecycle"
