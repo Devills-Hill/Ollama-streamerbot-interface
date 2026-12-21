@@ -4654,6 +4654,49 @@ def test_twitch_user_untimedout_preserves_unknown_roles_and_strict_types():
 
 
 
+
+def test_twitch_whisper_keeps_private_content_and_identifier_out_of_context():
+    payload = {
+        "user": {"id": "whisper-sender", "login": "sender", "name": "Sender", "type": "user"},
+        "createdAt": "2026-12-21T23:10:00Z",
+        "whisperId": "private-whisper-id",
+        "whisperText": "My private message https://private.example and secret@example.com",
+        "isInSharedChat": False, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": True,
+        "recipient": {"id": "injected-recipient"},
+        "broadcaster": {"id": "injected-broadcaster"},
+    }
+    result = event_context_from_data(payload, "Whisper", "Twitch")
+    assert "WHISPER SENDER (user){provider_id=whisper-sender" in result
+    assert "createdAt=2026-12-21T23:10:00Z" in result
+    assert "isTest=true" in result
+    for secret in ("private-whisper-id", "My private message", "private.example", "secret@example.com", "injected-recipient", "injected-broadcaster"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Twitch", "Whisper", payload)
+    assert "whisperText and whisperId are private and must be withheld" in guidance
+    assert "never generate a public reaction" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "Whisper")
+    assert "PRIVATE TWITCH WHISPER EVENT" not in other_source
+
+
+def test_twitch_whisper_preserves_unknown_sender_and_rejects_malformed_metadata():
+    payload = {
+        "user": {"id": 17, "login": "bad\nlogin", "name": None, "type": 4},
+        "createdAt": 17, "whisperId": "do-not-leak", "whisperText": "do-not-leak-this-either",
+        "isInSharedChat": "false", "isSharedChatHost": 1,
+        "isFromSharedChatGuest": False, "isTest": None,
+    }
+    result = event_context_from_data(payload, "Whisper", "Twitch")
+    assert "WHISPER SENDER (user)=unknown" in result
+    assert "createdAt=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=" not in result
+    assert "do-not-leak" not in result
+    for payload_value in (None, [], "bad", 0):
+        result = event_context_from_data(payload_value, "Whisper", "Twitch")
+        assert "PRIVATE TWITCH WHISPER EVENT" in result
+        assert "sender unknown" in result
+
 def test_twitch_warning_acknowledged_keeps_user_and_broadcaster_distinct():
     payload = {
         "user": {"id": "ack-user", "login": "acknowledger", "name": "Acknowledging User", "type": "twitch"},
