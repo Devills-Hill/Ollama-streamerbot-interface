@@ -1010,6 +1010,16 @@ def _twitch_automod_message_held_context(data: dict | None) -> str:
 
 
 
+
+def _youtube_bttv_emote_removed_context(data: dict | None) -> str:
+    """Keep undocumented YouTube BetterTTV removal payload opaque and silent."""
+    return (
+        "OPAQUE YOUTUBE EVENT: BetterTTV emote removed; no WebSocket payload schema is "
+        "published. No emote metadata, image URL, actor, creator, user, moderator, "
+        "broadcaster, timestamp or other payload fact may be inferred. No public reaction "
+        "is authorized by this event contract."
+    )
+
 def _youtube_bttv_emote_added_context(data: dict | None) -> str:
     """Render YouTube BetterTTV emote resource facts; no human identity is defined."""
     if not isinstance(data, dict):
@@ -4411,6 +4421,8 @@ def event_context_from_data(
 
     if str(source or "").strip().casefold() == "youtube" and str(event_type or "").strip().casefold() == "betterttvemoteadded":
         return _youtube_bttv_emote_added_context(data)
+    if str(source or "").strip().casefold() == "youtube" and str(event_type or "").strip().casefold() == "betterttvemoteremoved":
+        return _youtube_bttv_emote_removed_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "watchstreak":
         return _watch_streak_event_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "adrun":
@@ -4930,6 +4942,8 @@ def event_reaction_guidance(
     readable = re.sub(r"([a-z0-9])([A-Z])", lambda match: match.group(1) + " " + match.group(2), str(event_type or "event"))
     readable = re.sub(r"[_-]+", " ", readable).strip().lower() or "event"
     category = str(source or "Streamer.bot")[:40]
+    if str(source or "").strip().casefold() == "youtube" and name == "betterttvemoteremoved":
+        return "YouTube.BetterTTVEmoteRemoved has no published WebSocket payload schema. Keep the payload opaque: do not infer emote name/type/image URL, actor, creator, user, moderator, broadcaster, timestamp or any other fact from payload fields, generated examples or separate Action trigger variables. Do not create a public reaction; remain silent until an official schema is available."
     if str(source or "").strip().casefold() == "youtube" and name == "betterttvemoteadded":
         return "YouTube.BetterTTVEmoteAdded is a schema-backed emote resource event (EmoteHandlerEmoteData), not a human action. The payload defines nullable name, nullable type, nullable imageUrl and required boolean zeroWidth. There is no actor, creator, user, moderator or broadcaster identity. Use only bounded name/type and a strict boolean zeroWidth; do not expose imageUrl or infer additional fields. Null/malformed metadata remains unknown."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatuseruntimedout":
