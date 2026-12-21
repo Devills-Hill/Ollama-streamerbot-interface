@@ -2254,3 +2254,73 @@ def test_twitch_raid_send_handles_non_object_payloads():
     for payload in (None, [], "untrusted"):
         result = event_context_from_data(payload, "RaidSend", "Twitch")
         assert "RAID TARGET" in result and "unknown" in result
+
+
+def test_twitch_raid_start_keeps_sending_broadcaster_and_target_distinct():
+    payload = {
+        "broadcaster": {
+            "id": "sender-id", "login": "devills_hill",
+            "name": "Devills_Hill", "type": "partner",
+        },
+        "targetUser": {
+            "id": "target-id", "login": "eonert_12",
+            "name": "EONERT", "type": "affiliate",
+        },
+        "viewers": 183, "createdAt": "2026-12-21T20:00:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "profileImageUrl": "https://example.invalid/eonert.png",
+        "raider": {"login": "wrong_sender"},
+        "user": {"login": "wrong_user"},
+    }
+    result = event_context_from_data(payload, "RaidStart", "Twitch")
+    assert "SENDING BROADCASTER (broadcaster; channel initiating the raid)={provider_id=sender-id, login=devills_hill, display_name=Devills_Hill, type=partner}" in result
+    assert "RAID TARGET (targetUser; channel being raided)={provider_id=target-id, login=eonert_12, display_name=EONERT, type=affiliate}" in result
+    assert "viewers=183" in result and "createdAt=2026-12-21T20:00:00Z" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    for withheld in ("wrong_sender", "wrong_user", "eonert.png", "profileImageUrl"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "RaidStart", payload)
+    assert "data.broadcaster" in guidance and "data.targetUser" in guidance
+    assert "RAID-START EVENT" not in event_context_from_data(payload, "YouTube", "RaidStart")
+
+
+def test_twitch_raid_start_never_falls_back_between_nullable_roles():
+    result = event_context_from_data({
+        "broadcaster": None,
+        "targetUser": {"id": "target-id", "login": "eonert_12", "name": "EONERT", "type": "affiliate"},
+    }, "RaidStart", "Twitch")
+    assert "SENDING BROADCASTER (broadcaster; channel initiating the raid)=unknown" in result
+    assert "RAID TARGET (targetUser; channel being raided)={provider_id=target-id, login=eonert_12, display_name=EONERT, type=affiliate}" in result
+    result = event_context_from_data({
+        "broadcaster": {"id": "sender-id", "login": "devills_hill", "type": "partner"},
+        "targetUser": None,
+    }, "RaidStart", "Twitch")
+    assert "SENDING BROADCASTER (broadcaster; channel initiating the raid)={provider_id=sender-id, login=devills_hill, type=partner}" in result
+    assert "RAID TARGET (targetUser; channel being raided)=unknown" in result
+
+
+def test_twitch_raid_start_rejects_malformed_identity_and_metadata():
+    payload = {
+        "broadcaster": {"id": 123, "login": " ", "name": "BAD\\nNAME", "type": ["partner"]},
+        "targetUser": {"id": None, "login": None, "name": None, "type": "affiliate"},
+        "viewers": True, "createdAt": 42,
+        "isInSharedChat": "true", "isSharedChatHost": 0,
+        "isFromSharedChatGuest": [], "isTest": "false",
+        "profileImageUrl": "javascript:alert(1)",
+    }
+    result = event_context_from_data(payload, "RaidStart", "Twitch")
+    assert "SENDING BROADCASTER (broadcaster; channel initiating the raid)=unknown" in result
+    assert "RAID TARGET (targetUser; channel being raided)=unknown" in result
+    for invalid in ("viewers=", "createdAt=", "isInSharedChat=", "isSharedChatHost=",
+                    "isFromSharedChatGuest=", "isTest=", "BAD", "NAME",
+                    "javascript:", "affiliate"):
+        assert invalid not in result
+
+
+def test_twitch_raid_start_handles_non_object_payloads():
+    for payload in (None, [], "untrusted"):
+        result = event_context_from_data(payload, "RaidStart", "Twitch")
+        assert "SENDING BROADCASTER" in result and "RAID TARGET" in result
+        assert "unknown" in result
