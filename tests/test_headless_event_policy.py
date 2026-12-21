@@ -8286,3 +8286,52 @@ def test_elgato_camera_hub_prompter_disconnected_is_opaque_for_null_and_malforme
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterDisconnected" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_prompter_font_changed_is_opaque_and_source_isolated():
+    payload = {
+        "font": "Private Font",
+        "fontName": "Injected Font",
+        "fontFamily": "Injected Family",
+        "oldFont": "Previous Font",
+        "value": "New Font",
+        "prompter": "Private prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Private device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterFontChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "Private Font", "Injected Font", "Injected Family", "Previous Font",
+        "New Font", "Private prompter", "Private chapter", "private-chapter",
+        "Private script content", "Private channel", "Private device",
+        "private-device", "injected_owner", "injected_broadcaster",
+        "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterFontChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterFontChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_font_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"font": None, "fontName": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterFontChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontChanged" in result
+        assert "no published WebSocket payload schema" in result
