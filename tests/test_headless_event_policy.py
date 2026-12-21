@@ -392,3 +392,54 @@ def test_twitch_goal_end_uses_documented_goal_fields_and_keeps_broadcaster_conte
     guidance = event_reaction_guidance("Twitch", "GoalEnd")
     assert "channel context only" in guidance
     assert "There is no documented human actor or target" in guidance
+
+
+
+def test_twitch_goal_progress_uses_documented_goal_fields_and_keeps_broadcaster_contextual():
+    result = event_context_from_data({
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "id": "goal-progress-id",
+        "type": "follower",
+        "description": "Reach the next milestone",
+        "currentAmount": 25,
+        "targetAmount": 50,
+        "createdAt": "2026-12-20T10:00:00Z",
+        "startedAt": "2026-12-20T11:00:00Z",
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": False,
+        "isTest": False,
+        "endedAt": "must-not-be-used",
+        "user": {"login": "must-not-be-treated-as-contributor"},
+        "moderator": {"login": "must-not-be-treated-as-actor"},
+        "recipient": {"login": "must-not-be-treated-as-recipient"},
+        "currency": "USD",
+        "reason": "injected",
+    }, "GoalProgress", "Twitch")
+    assert "CHANNEL BROADCASTER" in result and "login=devills_hill" in result
+    assert "goal_id=goal-progress-id" in result and "goal_type=follower" in result
+    assert "goal_description=Reach the next milestone" in result
+    assert "currentAmount=25" in result and "targetAmount=50" in result
+    assert "createdAt=" in result and "startedAt=" in result
+    assert "endedAt" not in result and "must-not-be-used" not in result
+    assert "must-not-be-treated" not in result
+    assert "currency" not in result and "reason" not in result
+
+    null_result = event_context_from_data({
+        "broadcaster": None,
+        "currentAmount": -1,
+        "targetAmount": True,
+        "id": None,
+    }, "GoalProgress", "Twitch")
+    assert "CHANNEL BROADCASTER=context only or unknown" in null_result
+    assert "currentAmount" not in null_result and "targetAmount" not in null_result
+
+    other_source = event_context_from_data({
+        "broadcaster": {"login": "devills_hill"},
+        "currentAmount": 25,
+    }, "GoalProgress", "YouTube")
+    assert "goal_type=" not in other_source and "CHANNEL BROADCASTER" not in other_source
+
+    guidance = event_reaction_guidance("Twitch", "GoalProgress")
+    assert "channel context only" in guidance
+    assert "There is no documented human actor, contributor or target" in guidance
