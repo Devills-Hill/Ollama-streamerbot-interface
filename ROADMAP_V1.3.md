@@ -1168,7 +1168,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 These events are in scope for source-aware interpretation because they are emitted through Streamer.bot's event WebSocket catalogue. This does not add a YouTube chat-adapter or OAuth feature.
 
 - [x] `YouTube.BetterTTVEmoteAdded` — schema-backed actorless emote resource; bounded name/type and strict zeroWidth retained; imageUrl withheld; adversarial regression tests added (not executed).
-- [ ] `YouTube.BetterTTVEmoteRemoved`
+- [x] `YouTube.BetterTTVEmoteRemoved` — official WebSocket page says No Schema Available; exact-source opaque/silent contract; no payload facts or identities inferred; adversarial regression tests added (not executed).
 - [ ] `YouTube.BroadcastAdded`
 - [ ] `YouTube.BroadcastEnded`
 - [ ] `YouTube.BroadcastMonitoringEnded`
@@ -2737,4 +2737,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._youtube_bttv_emote_added_context`, exact YouTube/BetterTTVEmoteAdded dispatch, and dedicated event-reaction guidance.
 - Retained only bounded name/type and a strict boolean zeroWidth. Withheld imageUrl; ignored injected identity fields and malformed metadata.
 - Regression tests cover resource-only semantics, injected conflicting identities, URL withholding, null/malformed fields, strict boolean handling, non-object payloads and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `YouTube.BetterTTVEmoteRemoved` (no schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/better-ttv-emote-removed
+- The official page explicitly states **No Schema Available** and provides only a client subscription example. No payload properties, identity roles or event facts are established.
+- Separate Action trigger variables, generated examples and similarly named events are not WebSocket payload schema evidence.
+- Exact-source contract: `YouTube.BetterTTVEmoteRemoved` remains opaque and silent. Do not infer emote name/type/image URL, actor, creator, user, moderator, broadcaster, timestamp or any other payload fact. No public reaction is authorized.
+- Implementation: `headless_event_policy._youtube_bttv_emote_removed_context`, exact YouTube/BetterTTVEmoteRemoved dispatch, and dedicated opaque/non-reactive guidance.
+- Regression tests inject adversarial emote metadata, conflicting identities, URL/timestamp/trigger-like fields and verify no facts leak, null/non-object handling, no public reaction guidance and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
