@@ -562,9 +562,22 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_guest_star_settings_update_uses_only_documented_settings_and_no_identity_roles` covers every documented field and adversarial injected identities/fields; `test_twitch_guest_star_settings_update_rejects_malformed_and_null_values` covers strict types and nullable layout. Both verify source isolation.
 - All 12 audit steps completed for the documented settings-only contract. Tests added but not executed; no live packet acceptance is claimed.
 - Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.GuestStarSlotUpdate`.
+- **Next event:** `Twitch.HypeChat`.
 
 - [x] `Twitch.GuestStarSlotUpdate` — no WebSocket schema published; exact-source opaque/silent handling and regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.GuestStarSlotUpdate` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/guest-star-slot-update
+- Documentation explicitly states **No Schema Available**, defines no properties, and publishes an empty schema and empty generated example.
+- Separate Guest Star slot Action documentation describes source/destination slots, audio/video/live settings and volume. These are Action parameters, not WebSocket payload evidence; none are used to define this event contract.
+- Role/fact maps are intentionally empty. No slot ID/number, guest, moderator, broadcaster, setting, volume, session, participant, status or other payload fact is extracted or inferred.
+- Implementation: `headless_event_policy._twitch_guest_star_slot_update_context`, exact-source/event dispatch, and dedicated no-public-reaction guidance.
+- Regression: `test_twitch_guest_star_slot_update_without_schema_stays_opaque` injects slot/action-like fields, conflicting identities, settings and session/state values; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
+- Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.HypeChat`.
+
 - [ ] `Twitch.HypeChat`
 - [ ] `Twitch.HypeChatLevel`
 - [ ] `Twitch.HypeTrainEnd`
