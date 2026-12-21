@@ -3614,3 +3614,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.UserTimedout` (`YouTubeModerationTimeoutEvent`). Kept nullable moderator actor, timed-out target and broadcast resource distinct; retained documented integer duration and strict identity/boolean fields; withheld profile/image URLs; treated broadcast metadata as untrusted and ignored injected identities. Added adversarial regression tests for role separation, duration validation, malformed/null values, URL withholding, untrusted metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. YouTube event checklist complete; next: audit remaining provider groups alphabetically.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Application.ActionAdded` (`ApplicationActionEvent`) as a resource lifecycle event with no human actor. Retained only documented action id/name/group and strict boolean flags; treated names/groups as untrusted metadata and ignored injected identities/undocumented fields. Added adversarial regression tests for resource-only classification, malformed fields, strict booleans and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Application.ActionDeleted`.
