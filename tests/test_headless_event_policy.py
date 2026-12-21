@@ -854,3 +854,73 @@ def test_twitch_hype_train_update_without_schema_stays_opaque():
 
     other_source = event_context_from_data(payload, "HypeTrainUpdate", "YouTube")
     assert "OPAQUE EVENT: Twitch.HypeTrainUpdate" not in other_source
+
+
+
+def test_twitch_moderator_added_keeps_actor_target_and_broadcaster_distinct():
+    payload = {
+        "moderator": {"id": "actor-id", "login": "staff_member", "name": "STAFF MEMBER", "type": "user"},
+        "targetUser": {"id": "target-id", "login": "new_mod", "name": "NEW MOD", "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL", "type": "user"},
+        "createdAt": "2026-12-21T18:00:00Z",
+        "isTest": False,
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": False,
+        "injectedViewer": {"login": "wrong_person"},
+    }
+    result = event_context_from_data(payload, "ModeratorAdded", "Twitch")
+    assert "MODERATOR ACTOR (moderator" in result
+    assert "login=staff_member" in result
+    assert "NEW MODERATOR (targetUser" in result
+    assert "login=new_mod" in result
+    assert "CHANNEL BROADCASTER (context only" in result
+    assert "login=devills_hill" in result
+    assert "wrong_person" not in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
+
+    guidance = event_reaction_guidance("Twitch", "ModeratorAdded")
+    assert "data.moderator is the actor" in guidance
+    assert "data.targetUser is the person newly added" in guidance
+    assert "data.broadcaster is channel context only" in guidance
+    assert "keep that role unknown" in guidance
+
+    other_source = event_context_from_data(payload, "ModeratorAdded", "YouTube")
+    assert "MODERATOR ACTOR (moderator" not in other_source
+    assert "NEW MODERATOR (targetUser" not in other_source
+
+
+def test_twitch_moderator_added_never_falls_back_between_nullable_roles():
+    payload = {
+        "moderator": None,
+        "targetUser": {"id": "target-id", "login": "new_mod", "name": "NEW MOD"},
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+    }
+    result = event_context_from_data(payload, "ModeratorAdded", "Twitch")
+    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "NEW MODERATOR (targetUser" in result
+    assert "login=new_mod" in result
+    assert "login=devills_hill" in result
+    assert "login=staff_member" not in result
+
+    payload["moderator"] = {"id": "actor-id", "login": "staff_member"}
+    payload["targetUser"] = None
+    result = event_context_from_data(payload, "ModeratorAdded", "Twitch")
+    assert "MODERATOR ACTOR (moderator" in result
+    assert "login=staff_member" in result
+    assert "NEW MODERATOR (targetUser)=unknown" in result
+    assert "login=devills_hill" in result
+
+
+def test_twitch_moderator_added_rejects_malformed_identity_fields():
+    payload = {
+        "moderator": {"id": 123, "login": "  ", "name": "ACTOR\nINJECTION"},
+        "targetUser": {"id": None, "login": "new_mod", "name": None},
+        "broadcaster": None,
+    }
+    result = event_context_from_data(payload, "ModeratorAdded", "Twitch")
+    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "NEW MODERATOR (targetUser" in result
+    assert "login=new_mod" in result
+    assert "CHANNEL BROADCASTER (context only; not either moderator role)=unknown" in result
+    assert "ACTOR" not in result
