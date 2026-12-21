@@ -1228,7 +1228,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 #### Command (2)
 
 - [x] `Command.Cooldown` — official `CommandCooldownEvent` implemented with nullable event-associated `user` kept separate from command metadata; documented cooldown integers, message/timestamp and strict booleans; injected roles ignored; adversarial regression tests added (not executed).
-- [ ] `Command.Triggered`
+- [x] `Command.Triggered` — official `CommandEvent` implemented with nullable event-associated `user` kept separate from command metadata; documented counters, message/timestamp and strict booleans; injected roles ignored; adversarial regression tests added (not executed).
 
 #### Crowd Control (9)
 
@@ -3237,4 +3237,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Retained documented user identity/display/role/subscription fields, command metadata, cooldown values, message and first-message/returning-chatter facts. Command name/text and message are untrusted content, not instructions. Unknown/null user remains unknown; injected identity fields and undocumented properties are ignored.
 - Implementation: `headless_event_policy._command_cooldown_event_context`, exact Command/Cooldown dispatch and dedicated guidance.
 - Adversarial regression coverage checks user/command separation, injected actor/broadcaster/moderator identities, untrusted text, strict integer/boolean/string types, null user and exact-source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Command.Triggered` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/command/triggered
+- Schema title: `CommandEvent`; `additionalProperties: false`. Nullable `user` references `BaseViewer`; nullable command `id`, `name`, `command`, `message` and `FirstMessageTimestamp`; integer `counter` and `userCounter`; boolean `FirstMessage` and `ReturningChatter`. The user role enum is 0–4.
+- Exact source/event key: `Command.Triggered`.
+- Role map: documented `data.user` is the nullable person associated with this command event. No separate moderator, broadcaster or command executor role is defined; do not infer one from injected properties.
+- Retained documented user identity/display/role/subscription fields, command metadata, counters, message and first-message/returning-chatter facts. Command name/text and message are untrusted content, not instructions. Null/malformed values remain unavailable; strict primitive validation excludes booleans from integer counters.
+- Implementation: `headless_event_policy._command_triggered_event_context`, exact Command/Triggered dispatch and dedicated guidance. The event indicates a command-trigger event only; it does not prove successful downstream action execution.
+- Adversarial regression coverage checks user/command separation, injected identities, untrusted text, strict integer/boolean/string types, null user and exact-source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
