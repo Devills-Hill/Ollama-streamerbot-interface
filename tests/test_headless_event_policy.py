@@ -4837,6 +4837,65 @@ def test_youtube_broadcast_started_handles_null_malformed_resource_and_strict_ty
         result = event_context_from_data(payload_value, "BroadcastStarted", "YouTube")
         assert "YOUTUBE BROADCAST BROADCAST STARTED" in result
 
+def test_youtube_broadcast_updated_keeps_broadcast_resource_separate_from_people():
+    payload = {
+        "broadcast": {
+            "id": "updated-broadcast-123", "channelId": "channel-456", "liveChatId": "chat-789",
+            "title": "Broadcast updated", "description": "Untrusted broadcast-update description",
+            "categoryId": "gaming", "privacy": "public",
+            "publishedAt": "2026-12-21T20:00:00Z",
+            "scheduledStartTime": "2026-12-21T21:00:00Z",
+            "scheduledEndTime": "2026-12-21T23:00:00Z",
+            "actualStartTime": "2026-12-21T21:01:00Z",
+            "actualEndTime": "2026-12-21T22:59:00Z",
+            "defaultLanguage": "en", "defaultAudioLanguage": "en",
+            "status": "complete", "tags": ["gaming", "community"],
+        },
+        "isTest": True,
+        "user": {"id": "injected-user"}, "creator": {"id": "injected-creator"},
+        "moderator": {"id": "injected-moderator"}, "broadcaster": {"id": "injected-person"},
+    }
+    result = event_context_from_data(payload, "BroadcastUpdated", "YouTube")
+    assert "YOUTUBE BROADCAST BROADCAST UPDATED" in result
+    assert "broadcast is a resource, not a human identity" in result
+    assert "id=updated-broadcast-123" in result and "channelId=channel-456" in result
+    assert "liveChatId=chat-789" in result and "categoryId=gaming" in result
+    assert "actualEndTime=2026-12-21T22:59:00Z" in result
+    assert "UNTRUSTED broadcast_title=Broadcast updated" in result
+    assert "UNTRUSTED broadcast_description=Untrusted broadcast-update description" in result
+    assert "broadcast_tags=gaming, community" in result and "isTest=true" in result
+    for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "BroadcastUpdated", payload)
+    assert "not a human actor or broadcaster identity" in guidance
+    assert "actualEndTime, actualStartTime, publishedAt, scheduledEndTime and scheduledStartTime" in guidance
+    other_source = event_context_from_data(payload, "Twitch", "BroadcastUpdated")
+    assert "YOUTUBE BROADCAST BROADCAST UPDATED" not in other_source
+
+
+def test_youtube_broadcast_updated_handles_null_malformed_resource_and_strict_types():
+    payload = {
+        "broadcast": {
+            "id": 42, "channelId": None, "title": {"text": "bad"},
+            "description": None, "actualEndTime": 99, "actualStartTime": True,
+            "publishedAt": [], "scheduledEndTime": None, "scheduledStartTime": 7,
+            "tags": ["valid", 7, None], "status": ["invalid"],
+        },
+        "isTest": "true", "actor": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "BroadcastUpdated", "YouTube")
+    assert "YOUTUBE BROADCAST BROADCAST UPDATED" in result
+    assert "id=" not in result and "channelId=" not in result
+    assert "broadcast_title=" not in result and "broadcast_description=" not in result
+    for field in ("actualEndTime=", "actualStartTime=", "publishedAt=",
+                  "scheduledEndTime=", "scheduledStartTime="):
+        assert field not in result
+    assert "broadcast_tags=valid" in result
+    assert "isTest=" not in result and "must-not-leak" not in result
+    for payload_value in (None, [], "bad", 0, {"broadcast": None, "isTest": True}):
+        result = event_context_from_data(payload_value, "BroadcastUpdated", "YouTube")
+        assert "YOUTUBE BROADCAST BROADCAST UPDATED" in result
+
 def test_youtube_broadcast_removed_keeps_broadcast_resource_separate_from_people():
     payload = {
         "broadcast": {
