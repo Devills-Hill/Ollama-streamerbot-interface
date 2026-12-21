@@ -8002,3 +8002,52 @@ def test_elgato_camera_hub_prompter_connected_is_opaque_for_null_and_malformed_p
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterConnected" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_prompter_contrast_changed_is_opaque_and_source_isolated():
+    payload = {
+        "contrast": 91,
+        "oldContrast": 24,
+        "value": 91,
+        "previousValue": 24,
+        "prompter": "Injected prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Injected device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterContrastChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterContrastChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "Injected prompter", "Private chapter", "private-chapter",
+        "Private script content", "Private channel", "Injected device",
+        "private-device", "injected_owner", "injected_broadcaster",
+        "private-timestamp",
+    ):
+        assert secret not in result
+    assert "91" not in result
+    assert "24" not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterContrastChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "contrast" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterContrastChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_contrast_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"contrast": None, "oldContrast": 100}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterContrastChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterContrastChanged" in result
+        assert "no published WebSocket payload schema" in result
