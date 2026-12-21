@@ -253,6 +253,23 @@ def _twitch_bttv_emote_added_context(data: dict | None) -> str:
     return "; ".join(parts)[:500]
 
 
+def _twitch_bttv_emote_removed_context(data: dict | None) -> str:
+    """Render the schema-defined removed emote resource; no human identity is defined."""
+    if not isinstance(data, dict):
+        return "RESOURCE EVENT: BetterTTV emote removed; emote metadata unknown; no human actor is defined."
+    parts = ["RESOURCE EVENT: BetterTTV emote removed; no human actor or event subject is defined."]
+    for field in ("name", "type"):
+        value = data.get(field)
+        if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
+            clean = " ".join(value.strip().split())
+            if not any(ord(ch) < 32 for ch in clean):
+                parts.append(f"emote_{field}={clean}")
+    zero_width = data.get("zeroWidth")
+    if isinstance(zero_width, bool):
+        parts.append(f"zero_width={str(zero_width).lower()}")
+    return "; ".join(parts)[:500]
+
+
 def event_context_from_data(
     data: dict | None, event_type: str = "", source: str = ""
 ) -> str:
@@ -273,6 +290,8 @@ def event_context_from_data(
         return _twitch_automod_message_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "betterttvemoteadded":
         return _twitch_bttv_emote_added_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "betterttvemoteremoved":
+        return _twitch_bttv_emote_removed_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
