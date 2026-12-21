@@ -919,6 +919,52 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("no documented WebSocket payload schema", guidance)
         self.assertIn("do not generate a public reaction", guidance)
 
+    def test_twitch_chat_cleared_attributes_only_documented_moderator(self):
+        details = event_context_from_data({
+            "moderator": {"id": "mod-1", "login": "eonert_12", "name": "EONERT", "type": "moderator"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL", "type": "broadcaster"},
+            "createdAt": "2026-12-21T12:34:56Z",
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+            "isTest": False,
+            "user": {"login": "wrong-target"},
+            "targetUser": {"login": "another-wrong-target"},
+            "message": "must not be treated as cleared content",
+            "reason": "undocumented reason",
+        }, "ChatCleared", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator){provider_id=mod-1, login=eonert_12, display_name=EONERT}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        self.assertIn("createdAt=2026-12-21T12:34:56Z", details)
+        self.assertIn("isInSharedChat=true", details)
+        self.assertIn("isSharedChatHost=false", details)
+        self.assertIn("isFromSharedChatGuest=true", details)
+        self.assertIn("isTest=false", details)
+        for untrusted in ("wrong-target", "another-wrong-target", "must not be treated", "undocumented reason"):
+            self.assertNotIn(untrusted, details)
+        guidance = event_reaction_guidance("Twitch", "ChatCleared", {
+            "moderator": {"login": "eonert_12"},
+            "broadcaster": {"login": "devills_hill"},
+        })
+        self.assertIn("only to the explicitly supplied moderator identity", guidance)
+        self.assertIn("broadcaster is channel context, not the actor", guidance)
+        self.assertIn("Do not invent a target user", guidance)
+
+    def test_twitch_chat_cleared_null_moderator_stays_unknown(self):
+        details = event_context_from_data({
+            "moderator": None,
+            "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+            "createdAt": "2026-12-21T12:34:56Z",
+        }, "ChatCleared", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator)=unknown", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator){login=devills_hill, display_name=DEVILLS HILL}", details)
+        self.assertNotIn("DEVILLS HILL", details.split(";")[0])
+        guidance = event_reaction_guidance("Twitch", "ChatCleared", {
+            "moderator": None,
+            "broadcaster": {"login": "devills_hill"},
+        })
+        self.assertIn("If moderator identity is null or incomplete, keep it unknown", guidance)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
