@@ -2015,3 +2015,66 @@ def test_twitch_pyramid_broken_handles_non_object_payloads_without_identity_fall
         assert "PYRAMID BREAKER" in result
         assert "PYRAMID OWNER" in result
         assert "unknown" in result
+
+
+def test_twitch_pyramid_success_attributes_creator_and_documented_facts():
+    payload = {
+        "user": {
+            "id": "creator-id", "name": "eonert_12", "display": "EONERT",
+            "role": 2, "subscribed": True, "type": "subscriber",
+        },
+        "total": 8, "width": 4, "emote": "Kappa",
+        "FirstMessage": True, "FirstMessageTimestamp": "2026-12-21T20:00:00Z",
+        "ReturningChatter": False,
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "ownerId": "must_not_be_used", "creator": {"login": "forged_creator"},
+    }
+    result = event_context_from_data(payload, "PyramidSuccess", "Twitch")
+    assert "PYRAMID CREATOR (user; person who successfully created the pyramid)={provider_id=creator-id, login=eonert_12, display_name=EONERT}" in result
+    assert "total=8" in result and "width=4" in result and "emote=Kappa" in result
+    assert "FirstMessage=true" in result and "ReturningChatter=false" in result
+    assert "FirstMessageTimestamp=2026-12-21T20:00:00Z" in result
+    assert "creator.role=2" in result and "creator.subscribed=true" in result
+    assert "creator.type=subscriber" in result
+    for withheld in ("devills_hill", "channel-id", "must_not_be_used", "forged_creator"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "PyramidSuccess", payload)
+    assert "successfully created" in guidance
+    assert "broadcaster" in guidance
+    assert "unknown" in event_context_from_data({"user": None}, "PyramidSuccess", "Twitch")
+    assert "PYRAMID CREATOR" not in event_context_from_data(payload, "YouTube", "PyramidSuccess")
+
+
+def test_twitch_pyramid_success_keeps_missing_creator_unknown():
+    result = event_context_from_data({
+        "user": None, "broadcaster": {"login": "devills_hill"},
+        "total": 3, "width": 2,
+    }, "PyramidSuccess", "Twitch")
+    assert "PYRAMID CREATOR (user; person who successfully created the pyramid)=unknown" in result
+    assert "devills_hill" not in result
+
+
+def test_twitch_pyramid_success_rejects_malformed_identity_and_metadata():
+    payload = {
+        "user": {
+            "id": 123, "name": " ", "display": "BAD\\nDISPLAY",
+            "role": True, "subscribed": "yes", "type": ["subscriber"],
+        },
+        "total": True, "width": "4", "emote": 42,
+        "FirstMessage": "true", "FirstMessageTimestamp": 42,
+        "ReturningChatter": 0,
+    }
+    result = event_context_from_data(payload, "PyramidSuccess", "Twitch")
+    assert "PYRAMID CREATOR (user; person who successfully created the pyramid)=unknown" in result
+    for invalid in ("total=", "width=", "emote=", "FirstMessage=", "ReturningChatter=",
+                    "FirstMessageTimestamp=", "creator.role=", "creator.subscribed=",
+                    "creator.type=", "BAD", "DISPLAY"):
+        assert invalid not in result
+
+
+def test_twitch_pyramid_success_handles_non_object_payloads():
+    for payload in (None, [], "untrusted"):
+        result = event_context_from_data(payload, "PyramidSuccess", "Twitch")
+        assert "PYRAMID CREATOR" in result
+        assert "unknown" in result
+
