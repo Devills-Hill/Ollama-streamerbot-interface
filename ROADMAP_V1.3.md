@@ -139,7 +139,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.AutoModMessageUpdate` — no WebSocket schema is published; explicit opaque/silent disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BetterTTVEmoteAdded` — schema-backed resource-only context implemented; no human identity inferred; regression tests added (not executed).
 - [x] `Twitch.BetterTTVEmoteRemoved` — schema-backed resource-only context implemented; no human identity inferred; regression tests added (not executed).
-- [ ] `Twitch.BitsBadgeTier`
+- [x] `Twitch.BitsBadgeTier` — schema-backed recipient/channel separation and bounded tier facts implemented; nullable identities preserved; regression tests added (not executed).
 - [ ] `Twitch.BlockedTermsAdded`
 - [ ] `Twitch.BlockedTermsDeleted`
 - [ ] `Twitch.BotEventSubConnected`
@@ -273,6 +273,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [ ] `Twitch.Whisper`
 
 
+
+#### Completed event contract — `Twitch.BitsBadgeTier`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/bits-badge-tier
+- Exact source/event key: `Twitch.BitsBadgeTier`.
+- Schema-confirmed identity paths: `data.user.id/login/name` is the user whose Bits badge tier changed; `data.broadcaster.id/login/name` is channel context only. Both may be null.
+- Schema-confirmed facts handled: nullable `bitBadgeTier`, `messageId`, `systemMessage`, `createdAt`, and strict `isTest`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` booleans. Text redacts URLs and email addresses.
+- Implementation: `headless_event_policy._twitch_bits_badge_tier_context`, dispatched only for exact `Twitch.BitsBadgeTier`.
+- Regression coverage added for conflicting recipient/broadcaster identities, null recipient and text redaction in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Completed event contract — `Twitch.BetterTTVEmoteRemoved`
 
@@ -1237,4 +1247,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BitsBadgeTier` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BlockedTermsAdded` through all 12 steps. Do not request user-exported data as a prerequisite.
