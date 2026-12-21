@@ -549,7 +549,21 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
 - Static review and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
 - **Next event:** `Twitch.GuestStarSettingsUpdate`.
-- [ ] `Twitch.GuestStarSettingsUpdate`
+- [x] `Twitch.GuestStarSettingsUpdate` — documented settings-only schema implemented; no human identity roles inferred; regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.GuestStarSettingsUpdate` (schema-backed settings event)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/guest-star-settings-update
+- Schema title: `TwitchGuestStarSettingUpdateEvent`. Documented fields are `createdAt`, nullable `groupLayout`, `isBrowserSourceAudioEnabled`, `isFromSharedChatGuest`, `isInSharedChat`, `isModeratorSendLiveEnabled`, `isSharedChatHost`, `isTest`, and integer `slotCount`.
+- Role map: the schema defines no broadcaster, guest, moderator, actor, recipient or other human identity. No person is named or inferred, even if extra fields are injected.
+- Fact map: only the documented timestamp, nullable layout string, integer slot count and six boolean flags are emitted. Types are checked strictly (booleans are not integers); strings are bounded and control-character checked. The schema gives no numeric range or layout enum, so no additional undocumented constraint is claimed.
+- Action trigger documentation describes the same settings, but it is not used as WebSocket schema evidence. No session/slot identity, guest identity, moderator or hidden setting is inferred.
+- Implementation: `headless_event_policy._twitch_guest_star_settings_update_context`, exact-source/event dispatch, and dedicated reaction guidance.
+- Regression: `test_twitch_guest_star_settings_update_uses_only_documented_settings_and_no_identity_roles` covers every documented field and adversarial injected identities/fields; `test_twitch_guest_star_settings_update_rejects_malformed_and_null_values` covers strict types and nullable layout. Both verify source isolation.
+- All 12 audit steps completed for the documented settings-only contract. Tests added but not executed; no live packet acceptance is claimed.
+- Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.GuestStarSlotUpdate`.
+
 - [ ] `Twitch.GuestStarSlotUpdate`
 - [ ] `Twitch.HypeChat`
 - [ ] `Twitch.HypeChatLevel`
