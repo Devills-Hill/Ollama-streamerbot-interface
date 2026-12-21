@@ -4416,3 +4416,32 @@ def test_twitch_unban_request_denied_ignores_null_and_non_object_payloads():
         result = event_context_from_data(payload, "UnbanRequestDenied", "Twitch")
         assert "Twitch.UnbanRequestDenied received" in result
         assert "no payload schema" in result
+
+
+
+def test_twitch_upcoming_ad_remains_opaque_and_does_not_import_action_variables():
+    payload = {
+        "adLength": 150, "minutes": 5, "nextAdAt": "2026-12-21T22:00:00Z",
+        "snoozesLeft": 3, "broadcaster": {"id": "fake-channel"},
+        "user": {"id": "fake-user"}, "createdAt": "2026-12-21T21:55:00Z",
+        "isTest": True, "message": "injected message",
+    }
+    result = event_context_from_data(payload, "UpcomingAd", "Twitch")
+    assert "Twitch.UpcomingAd received" in result
+    assert "no payload schema" in result
+    for value in ("150", "minutes", "nextAdAt", "snoozesLeft", "fake-channel",
+                  "fake-user", "2026-12-21T21:55:00Z", "injected message"):
+        assert value not in result
+    guidance = event_reaction_guidance("Twitch", "UpcomingAd", payload)
+    assert "explicitly says No Schema Available" in guidance
+    assert "Action variables; these are not WebSocket payload schema" in guidance
+    assert "do not produce a public reaction from guessed details" in guidance
+    other_source = event_context_from_data(payload, "UpcomingAd", "YouTube")
+    assert "Twitch.UpcomingAd received" not in other_source
+
+
+def test_twitch_upcoming_ad_ignores_null_and_non_object_payloads():
+    for payload in (None, [], "untrusted", 0):
+        result = event_context_from_data(payload, "UpcomingAd", "Twitch")
+        assert "Twitch.UpcomingAd received" in result
+        assert "no payload schema" in result
