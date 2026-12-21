@@ -136,8 +136,8 @@ def _twitch_announcement_event_context(data: dict | None) -> str:
         if not isinstance(value, str) or not value.strip():
             return ""
         clean = " ".join(value.split())
-        clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
-        clean = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[email]", clean)
+        clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
         return clean[:300]
 
     parts = [
