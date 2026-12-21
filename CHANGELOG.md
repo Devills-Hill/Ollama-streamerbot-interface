@@ -3538,3 +3538,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.JewelsGifted` (`YouTubeJewelsGiftedEvent`). Kept nullable event-associated user distinct from broadcast resource without overstating purchaser/gifter role; bounded documented gift facts, treated descriptive text as untrusted and withheld URLs. Added adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.MemberMileStone`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.MemberMileStone` (`YouTubeMemberMilestoneEvent`). Kept nullable membership member separate from broadcast resource; retained bounded documented milestone facts, treated descriptive text as untrusted and withheld profile URLs. Added adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.MembershipGift`.
