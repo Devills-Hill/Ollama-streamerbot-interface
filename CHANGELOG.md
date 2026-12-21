@@ -3494,3 +3494,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.BetterTTVEmoteAdded` using the official `EmoteHandlerEmoteData` contract. Kept it actorless as an emote resource event; retained bounded name/type and strict zeroWidth; withheld imageUrl and ignored injected identities. Added adversarial regression tests for actor/identity injection, URL withholding, null/malformed fields, strict booleans, non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.BetterTTVEmoteRemoved`.
+
+
+## December 21, 2026
+- V1.3: handled `YouTube.BetterTTVEmoteRemoved` according to its official WebSocket page, which explicitly has No Schema Available. Added exact-source opaque/silent context and guidance; no emote metadata, identity, timestamp or other payload fact is inferred, and no public reaction is authorized. Added adversarial regression tests for injected metadata/identities, URL/timestamp/trigger-like fields, null/non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.BroadcastAdded`.
