@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Twitch.StreamUpdate` against the published `TwitchChannelUpdateEvent` WebSocket schema. Kept nullable broadcaster as channel context only; extracted bounded channel ID/name, createdAt, current/previous status, and separate old/new game identifiers/names/IGDB IDs with strict Shared Chat/test flags. Withheld game box-art URLs and ignored unsupported top-level stream ID/type, tags, viewer count and Action-trigger-only change flags. Added adversarial regression tests for role separation, old/new facts, null/malformed metadata, strict types, withheld URLs and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.StreamUpdateGameOnConnect`.
+
+## December 21, 2026
 - V1.3: completed `Twitch.StreamOnline` against the published `TwitchStreamOnlineEvent` WebSocket schema. Kept nullable broadcaster as channel context only; extracted bounded channel/stream identifiers, createdAt/startedAt, status, game metadata, bounded tags and strict Shared Chat/test flags. Withheld game BoxArtUrl and ignored unsupported actor/viewer/title fields (the documented title property is status). Added adversarial regression tests for null/malformed metadata, strict types, role isolation, bounds and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.StreamUpdate`.
 
 ## December 21, 2026
