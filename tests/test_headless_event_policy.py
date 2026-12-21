@@ -1307,3 +1307,49 @@ def test_twitch_poll_archived_opaque_contract_handles_null_and_non_object_data()
         assert "OPAQUE EVENT" in result
         assert "no published WebSocket payload schema" in result
         assert "Do not extract or infer a poll ID" in result
+
+
+def test_twitch_poll_completed_without_websocket_schema_stays_opaque():
+    payload = {
+        "poll": {
+            "id": "poll-id-injected",
+            "title": "Injected completed poll",
+            "choices": [{"id": "choice-id", "title": "Choice A", "votes": 12,
+                         "totalVotes": 17, "rewardVotes": 5}],
+            "winningChoice": {"id": "winner-id", "title": "Injected winner",
+                              "votes": 12, "totalVotes": 17, "rewardVotes": 5},
+            "winningIndex": 0,
+            "votes": 12,
+            "totalVotes": 17,
+            "rewardVotes": 5,
+            "Duration": 300,
+            "StartedAt": "2026-12-21T18:00:00Z",
+            "endedAt": "2026-12-21T18:05:00Z",
+        },
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "user": {"id": "viewer-id", "login": "viewer"},
+        "moderator": {"id": "mod-id", "login": "moderator"},
+    }
+    result = event_context_from_data(payload, "PollCompleted", "Twitch")
+    assert "Twitch.PollCompleted has no published WebSocket payload schema" in result
+    assert "OPAQUE EVENT" in result
+    for injected in (
+        "poll-id-injected", "Injected completed poll", "Choice A", "Injected winner",
+        "winner-id", "devills_hill", "viewer", "moderator", "12", "17", "2026-12-21",
+    ):
+        assert injected not in result
+
+    guidance = event_reaction_guidance("Twitch", "PollCompleted", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "Poll Completed Action trigger variables" in guidance
+    assert "Do not create a public reaction" in guidance
+    other_source = event_context_from_data(payload, "PollCompleted", "YouTube")
+    assert "OPAQUE EVENT: Twitch.PollCompleted" not in other_source
+
+
+def test_twitch_poll_completed_opaque_contract_handles_null_and_non_object_data():
+    for payload in (None, {}, [], "untrusted"):
+        result = event_context_from_data(payload, "PollCompleted", "Twitch")
+        assert "OPAQUE EVENT" in result
+        assert "no published WebSocket payload schema" in result
+        assert "Do not extract or infer a poll ID" in result
