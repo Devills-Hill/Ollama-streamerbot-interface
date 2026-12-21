@@ -4655,6 +4655,44 @@ def test_twitch_user_untimedout_preserves_unknown_roles_and_strict_types():
 
 
 
+
+def test_youtube_betterttv_emote_added_keeps_resource_metadata_actorless():
+    payload = {
+        "name": "WaveHello", "type": "BTTVChannel", "imageUrl": "https://cdn.example/emote.png",
+        "zeroWidth": True,
+        "user": {"id": "injected-user"}, "creator": {"id": "injected-creator"},
+        "moderator": {"id": "injected-moderator"}, "broadcaster": {"id": "injected-channel"},
+    }
+    result = event_context_from_data(payload, "BetterTTVEmoteAdded", "YouTube")
+    assert "YOUTUBE RESOURCE EVENT: BetterTTV emote added" in result
+    assert "no human actor or event subject is defined" in result
+    assert "emote_name=WaveHello" in result and "emote_type=BTTVChannel" in result
+    assert "zero_width=true" in result
+    for secret in ("cdn.example", "injected-user", "injected-creator", "injected-moderator", "injected-channel"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "BetterTTVEmoteAdded", payload)
+    assert "not a human action" in guidance
+    assert "There is no actor, creator, user, moderator or broadcaster identity" in guidance
+    other_source = event_context_from_data(payload, "BetterTTVEmoteAdded", "Twitch")
+    assert "YOUTUBE RESOURCE EVENT" not in other_source
+
+
+def test_youtube_betterttv_emote_added_preserves_nulls_and_strict_types():
+    payload = {
+        "name": None, "type": 42, "imageUrl": {"url": "https://private.example"},
+        "zeroWidth": "true", "actor": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "BetterTTVEmoteAdded", "YouTube")
+    assert "YOUTUBE RESOURCE EVENT: BetterTTV emote added" in result
+    assert "no human actor or event subject is defined" in result
+    assert "emote_name=" not in result and "emote_type=" not in result
+    assert "zero_width=" not in result
+    assert "private.example" not in result and "must-not-leak" not in result
+    for payload_value in (None, [], "bad", 0):
+        result = event_context_from_data(payload_value, "BetterTTVEmoteAdded", "YouTube")
+        assert "YOUTUBE RESOURCE EVENT: BetterTTV emote added" in result
+        assert "metadata unknown" in result
+
 def test_twitch_whisper_keeps_private_content_and_identifier_out_of_context():
     payload = {
         "user": {"id": "whisper-sender", "login": "sender", "name": "Sender", "type": "user"},
