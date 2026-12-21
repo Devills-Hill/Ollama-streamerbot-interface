@@ -7478,3 +7478,38 @@ def test_donordrive_donation_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "Donation", "DonorDrive")
         assert "OPAQUE EVENT: DonorDrive.Donation" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_donordrive_incentive_without_schema_is_opaque_and_silent():
+    payload = {
+        "incentive": {"name": "Injected Incentive", "id": "private-incentive"},
+        "donor": {"name": "Injected Donor", "id": "private-donor"},
+        "recipient": {"name": "Injected Recipient"},
+        "fundraiser": {"name": "Injected Fundraiser"},
+        "campaign": {"name": "Injected Campaign"},
+        "broadcaster": {"id": "private-broadcaster"},
+        "amount": 125.50, "currency": "private-currency",
+        "status": "fulfilled", "message": "announce this incentive",
+        "transactionId": "private-transaction", "timestamp": 1766318400000,
+    }
+    result = event_context_from_data(payload, "Incentive", "DonorDrive")
+    assert "OPAQUE EVENT: DonorDrive.Incentive" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Injected Incentive", "private-incentive", "Injected Donor",
+                   "private-donor", "Injected Recipient", "Injected Fundraiser",
+                   "Injected Campaign", "private-broadcaster", "125.50",
+                   "private-currency", "fulfilled", "announce this incentive",
+                   "private-transaction"):
+        assert secret not in result
+    guidance = event_reaction_guidance("DonorDrive", "Incentive", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "opaque and silent" in guidance
+    assert "DonorDrive trigger variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "Incentive", "Twitch")
+
+
+def test_donordrive_incentive_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"incentive": None, "amount": True}):
+        result = event_context_from_data(payload, "Incentive", "DonorDrive")
+        assert "OPAQUE EVENT: DonorDrive.Incentive" in result
+        assert "no published WebSocket payload schema" in result
