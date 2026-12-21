@@ -4650,6 +4650,52 @@ def test_twitch_user_untimedout_preserves_unknown_roles_and_strict_types():
 
 
 
+
+def test_twitch_vip_added_keeps_moderator_target_and_channel_distinct():
+    payload = {
+        "moderator": {"id": "mod-1", "login": "moderator", "name": "Moderator", "type": "moderator"},
+        "targetUser": {"id": "vip-1", "login": "newvip", "name": "New VIP", "type": ""},
+        "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
+        "createdAt": "2026-12-21T20:00:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": False,
+        "user": {"id": "injected-user"}, "actor": {"id": "injected-actor"},
+        "reason": "injected-reason", "duration": 99,
+    }
+    result = event_context_from_data(payload, "VipAdded", "Twitch")
+    assert "MODERATOR/ACTOR{provider_id=mod-1" in result
+    assert "NEW VIP/TARGET{provider_id=vip-1" in result
+    assert "BROADCASTER (channel context only){provider_id=channel-1" in result
+    assert "createdAt=2026-12-21T20:00:00Z" in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    for value in ("injected-user", "injected-actor", "injected-reason"):
+        assert value not in result
+    guidance = event_reaction_guidance("Twitch", "VipAdded", payload)
+    assert "data.moderator is the nullable moderator actor" in guidance
+    assert "data.targetUser is the nullable person newly granted VIP status" in guidance
+    other_source = event_context_from_data(payload, "VipAdded", "YouTube")
+    assert "TWITCH VIP ADDED" not in other_source
+
+
+def test_twitch_vip_added_preserves_unknown_roles_and_rejects_malformed_facts():
+    payload = {
+        "moderator": None, "targetUser": {"id": 123, "login": None, "name": " "},
+        "broadcaster": None, "createdAt": 42,
+        "isInSharedChat": "true", "isSharedChatHost": 1,
+        "isFromSharedChatGuest": False, "isTest": None,
+    }
+    result = event_context_from_data(payload, "VipAdded", "Twitch")
+    assert "MODERATOR/ACTOR=unknown" in result
+    assert "NEW VIP/TARGET=unknown" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=" not in result
+    for payload_value in (None, [], "bad", 0):
+        result = event_context_from_data(payload_value, "VipAdded", "Twitch")
+        assert "TWITCH VIP ADDED" in result
+        assert "MODERATOR/ACTOR=unknown" in result
+
 def test_twitch_viewer_count_update_keeps_channel_context_and_count_separate():
     payload = {
         "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
