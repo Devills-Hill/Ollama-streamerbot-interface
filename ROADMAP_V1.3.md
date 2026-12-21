@@ -141,7 +141,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.BetterTTVEmoteRemoved` — schema-backed resource-only context implemented; no human identity inferred; regression tests added (not executed).
 - [x] `Twitch.BitsBadgeTier` — schema-backed recipient/channel separation and bounded tier facts implemented; nullable identities preserved; regression tests added (not executed).
 - [x] `Twitch.BlockedTermsAdded` — schema-backed moderator/broadcaster separation implemented; blocked-term values withheld; regression tests added (not executed).
-- [ ] `Twitch.BlockedTermsDeleted`
+- [x] `Twitch.BlockedTermsDeleted` — schema-backed moderator/broadcaster separation implemented; deleted-term values withheld; regression tests added (not executed).
 - [ ] `Twitch.BotEventSubConnected`
 - [ ] `Twitch.BotEventSubDisconnected`
 - [ ] `Twitch.BotWhisper`
@@ -273,6 +273,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [ ] `Twitch.Whisper`
 
 
+
+#### Completed event contract — `Twitch.BlockedTermsDeleted`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/blocked-terms-deleted
+- Exact source/event key: `Twitch.BlockedTermsDeleted`.
+- Schema-confirmed identity paths: `data.moderator.id/login/name` is the moderator/actor; `data.broadcaster.id/login/name` is channel context only. Both may be null.
+- Schema-confirmed facts handled: lowercase `terms` array is represented only by a bounded count (term contents withheld); lowercase `fromAutomod` strict boolean; `createdAt`; and strict test/shared-chat booleans. This casing differs from the Added event's `Terms`/`FromAutoMod` and is preserved exactly.
+- Implementation: `headless_event_policy._twitch_blocked_terms_deleted_context`, dispatched only for exact `Twitch.BlockedTermsDeleted`; prompt guidance forbids revealing deleted terms and keeps moderator separate from broadcaster.
+- Regression coverage added for conflicting moderator/broadcaster identities, withheld terms, nullable moderator and exact casing in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Completed event contract — `Twitch.BlockedTermsAdded`
 
@@ -1257,4 +1267,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BlockedTermsDeleted` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BotEventSubConnected` through all 12 steps. Do not request user-exported data as a prerequisite.
