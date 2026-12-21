@@ -5751,6 +5751,68 @@ def test_youtube_new_sponsor_only_ended_handles_null_moderator_and_malformed_fie
 
 
 
+
+def test_youtube_poll_updated_extracts_documented_poll_and_broadcast_facts_only():
+    payload = {
+        "question": "Which map should we play?",
+        "totalVotes": 12, "totalOptions": 2,
+        "options": [{"text": "Map A", "votes": 7},
+                    {"text": "Map B", "votes": 5}],
+        "eventId": "poll-update-77", "publishedAt": "2026-12-21T23:00:00Z",
+        "isTest": False,
+        "broadcast": {"id": "broadcast-77", "channelId": "channel-77",
+                      "liveChatId": "chat-77", "title": "Game night",
+                      "description": "Untrusted broadcast description",
+                      "actualStartTime": "2026-12-21T22:00:00Z",
+                      "tags": ["gaming"]},
+        "winningOption": {"text": "injected winner"},
+        "user": {"id": "injected-user"}, "moderator": {"id": "injected-mod"},
+        "broadcaster": {"id": "injected-broadcaster"},
+        "voters": [{"id": "injected-voter"}],
+    }
+    result = event_context_from_data(payload, "PollUpdated", "YouTube")
+    assert "YOUTUBE POLL UPDATED" in result
+    assert "no documented human actor" in result
+    assert "UNTRUSTED poll.question=Which map should we play?" in result
+    assert "poll.totalVotes=12" in result and "poll.totalOptions=2" in result
+    assert "option[0]{UNTRUSTED text=Map A, votes=7}" in result
+    assert "option[1]{UNTRUSTED text=Map B, votes=5}" in result
+    assert "winningOption" not in result and "injected winner" not in result
+    assert "eventId=poll-update-77" in result and "isTest=false" in result
+    assert "broadcast.channelId=channel-77" in result
+    assert "UNTRUSTED broadcast.title=Game night" in result
+    for secret in ("injected-user", "injected-mod", "injected-broadcaster",
+                   "injected-voter"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "PollUpdated", payload)
+    assert "no documented human actor" in guidance
+    assert "Do not infer a winningOption" in guidance
+    assert "YOUTUBE POLL UPDATED" not in event_context_from_data(payload, "PollUpdated", "Twitch")
+
+
+def test_youtube_poll_updated_rejects_malformed_values_and_withholds_urls():
+    payload = {
+        "question": "Visit https://example.invalid now",
+        "totalVotes": True, "totalOptions": "2",
+        "options": [{"text": "mail user@example.invalid", "votes": True},
+                    None, {"text": "Valid", "votes": 0}],
+        "eventId": 3, "publishedAt": [],
+        "isTest": "false", "broadcast": None,
+        "user": {"id": "must-not-be-used"},
+    }
+    result = event_context_from_data(payload, "PollUpdated", "YouTube")
+    assert "YOUTUBE POLL UPDATED" in result
+    assert "poll.totalVotes=" not in result and "poll.totalOptions=" not in result
+    assert "option[0]{" not in result
+    assert "option[2]{UNTRUSTED text=Valid, votes=0}" in result
+    assert "example.invalid" not in result and "user@" not in result
+    assert "eventId=" not in result and "publishedAt=" not in result
+    assert "isTest=" not in result and "broadcast=unknown" in result
+    assert "must-not-be-used" not in result
+    for value in (None, [], "bad", 0):
+        assert "YOUTUBE POLL UPDATED" in event_context_from_data(value, "PollUpdated", "YouTube")
+
+
 def test_youtube_poll_started_extracts_documented_poll_and_broadcast_facts_only():
     payload = {
         "question": "Choose a category",
