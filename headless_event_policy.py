@@ -76,6 +76,43 @@ def _watch_streak_event_context(data: dict | None) -> str:
     return "; ".join([user, broadcaster, *facts, subject_rule])[:1000]
 
 
+def _twitch_ad_run_event_context(data: dict | None) -> str:
+    """Render only schema-defined Twitch AdRun participants and facts."""
+    if not isinstance(data, dict):
+        return "AD REQUESTOR=unknown; CHANNEL BROADCASTER=context only or unknown; no ad facts supplied."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        identity("AD REQUESTOR (requestor field; do not infer a different role)", data.get("requestor")),
+        identity("CHANNEL BROADCASTER (channel context only)", data.get("broadcaster")),
+    ]
+    length = data.get("lengthSeconds")
+    if isinstance(length, int) and not isinstance(length, bool) and 0 <= length <= 86400:
+        parts.append(f"ad_length_seconds={length}")
+    for field in ("isAutomatic", "isTest", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    for field in ("createdAt", "timestamp"):
+        value = data.get(field)
+        if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
+            clean = " ".join(value.strip().split())
+            if not any(ord(ch) < 32 for ch in clean):
+                parts.append(f"{field}={clean}")
+    return "; ".join(parts)[:1000]
+
+
 def event_context_from_data(
     data: dict | None, event_type: str = "", source: str = ""
 ) -> str:
@@ -84,6 +121,8 @@ def event_context_from_data(
 
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "watchstreak":
         return _watch_streak_event_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "adrun":
+        return _twitch_ad_run_event_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
