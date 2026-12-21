@@ -3355,3 +3355,55 @@ def test_twitch_shared_chat_session_update_null_roles_strict_fields_and_source_i
     other_source = event_context_from_data(payload, "SharedChatSessionUpdate", "YouTube")
     assert "SHARED CHAT SESSION HOST" not in other_source
     assert "participant_only" not in other_source
+
+
+def test_twitch_shared_chat_sub_keeps_subscriber_and_channel_roles_separate():
+    payload = {
+        "user": {
+            "id": "subscriber-id", "login": "subscriber_login", "name": "Subscriber",
+            "type": "user", "role": 1, "subscribed": True,
+            "subscriptionTier": "tier 2", "monthsSubscribed": 14, "color": "#123456",
+            "badges": [{"name": "subscriber", "imageUrl": "https://example.invalid/badge.png"}],
+        },
+        "broadcaster": {"id": "channel-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "broadcaster"},
+        "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "broadcaster"},
+        "createdAt": "2026-12-21T23:59:00Z", "durationMonths": 1,
+        "subTier": "tier 2", "isPrime": False, "isInSharedChat": True,
+        "isSharedChatHost": False, "isFromSharedChatGuest": True, "isTest": False,
+        "messageId": "must_not_leak_message_id",
+        "sourceMessageId": "must_not_leak_source_message_id",
+        "systemMessage": "must_not_leak_system_message",
+    }
+    result = event_context_from_data(payload, "SharedChatSub", "Twitch")
+    assert "SHARED CHAT SUBSCRIBER (user){provider_id=subscriber-id, login=subscriber_login, display_name=Subscriber, type=user}" in result
+    assert "BROADCASTER (receiving channel context only){provider_id=channel-id, login=receiving_channel, display_name=Receiving Channel, type=broadcaster}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id, login=origin_channel, display_name=Origin Channel, type=broadcaster}" in result
+    assert "user.role=1" in result and "user.monthsSubscribed=14" in result
+    assert "user.subscribed=true" in result and "user.subscriptionTier=tier 2" in result
+    assert "durationMonths=1" in result and "isPrime=false" in result and "isFromSharedChatGuest=true" in result
+    for forbidden in ("must_not_leak", "example.invalid", "subscriber badges"):
+        assert forbidden not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatSub", payload)
+    assert "data.user is the nullable subscriber" in guidance
+    assert "data.source is the shared-chat origin-channel context" in guidance
+
+
+def test_twitch_shared_chat_sub_null_roles_strict_fields_and_source_isolation():
+    payload = {
+        "user": None,
+        "broadcaster": {"login": "must_not_be_subscriber"},
+        "source": {"login": "must_not_be_subscriber_either"},
+        "createdAt": 17, "durationMonths": True, "subTier": 123,
+        "isPrime": "false", "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": None, "isTest": True,
+    }
+    result = event_context_from_data(payload, "SharedChatSub", "Twitch")
+    assert "SHARED CHAT SUBSCRIBER (user)=unknown" in result
+    assert "must_not_be_subscriber" not in result
+    assert "createdAt=" not in result and "durationMonths=" not in result and "subTier=" not in result
+    assert "isPrime=" not in result and "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    for invalid in (None, [], "untrusted"):
+        assert "SHARED CHAT SUBSCRIBER=unknown" in event_context_from_data(invalid, "SharedChatSub", "Twitch")
+    other_source = event_context_from_data(payload, "SharedChatSub", "YouTube")
+    assert "SHARED CHAT SUBSCRIBER" not in other_source
+    assert "must_not_be_subscriber" not in other_source
