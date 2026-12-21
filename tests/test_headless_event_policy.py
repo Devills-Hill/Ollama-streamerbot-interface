@@ -2138,3 +2138,53 @@ def test_twitch_raid_handles_non_object_payloads():
         result = event_context_from_data(payload, "Raid", "Twitch")
         assert "RAIDER" in result and "unknown" in result
 
+
+
+def test_twitch_raid_cancelled_without_schema_stays_opaque():
+    payload = {
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "targetUser": {"id": "raider-id", "login": "eonert_12", "name": "EONERT"},
+        "raider": {"id": "other-id", "login": "other_person"},
+        "actor": {"login": "moderator"},
+        "recipient": {"login": "recipient"},
+        "profileImageUrl": "https://example.invalid/profile.png",
+        "createdAt": "2026-12-21T20:00:00Z",
+        "isTest": True,
+    }
+    result = event_context_from_data(payload, "RaidCancelled", "Twitch")
+    assert "OPAQUE STATUS EVENT" in result
+    for withheld in (
+        "devills_hill", "eonert_12", "EONERT", "other_person", "moderator",
+        "recipient", "channel-id", "raider-id", "profile.png", "createdAt",
+    ):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "RaidCancelled", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "remain silent" in guidance
+
+
+def test_twitch_raid_cancelled_ignores_action_like_fields_and_conflicting_identities():
+    payload = {
+        "raidUser": "eonert_12",
+        "raidUserId": "123",
+        "raidUserName": "EONERT",
+        "broadcaster": {"login": "devills_hill"},
+        "targetUser": {"login": "other_person"},
+        "user": {"login": "third_person"},
+        "viewers": 999,
+        "duration": 30,
+        "status": "cancelled",
+    }
+    result = event_context_from_data(payload, "RaidCancelled", "Twitch")
+    for value in ("eonert_12", "EONERT", "devills_hill", "other_person",
+                  "third_person", "999", "duration=", "status="):
+        assert value not in result
+    assert "OPAQUE STATUS EVENT" in result
+    assert "OPAQUE STATUS EVENT" not in event_context_from_data(payload, "RaidCancelled", "YouTube")
+
+
+def test_twitch_raid_cancelled_handles_null_and_non_object_payloads():
+    for payload in (None, [], "untrusted", {}):
+        result = event_context_from_data(payload, "RaidCancelled", "Twitch")
+        assert "OPAQUE STATUS EVENT" in result
+        assert "no published WebSocket payload schema" in result
