@@ -3438,3 +3438,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.UnbanRequestApproved` using the official `TwitchChannelModerateUnbanRequestEvent` schema. Kept the unban-request subject, approving moderator actor and broadcaster channel context distinct; extracted createdAt and strict shared-chat/test flags while withholding the optional untrusted message. Added adversarial regression coverage for role conflicts, null/malformed identities, unsupported fields, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.UnbanRequestCreated` using the official `TwitchUnbanRequestCreatedEvent` schema. Kept the unban-request subject and broadcaster channel context distinct; extracted createdAt and strict shared-chat/test flags while withholding nullable user-supplied request text. Did not infer a moderator or approval state. Added adversarial regression coverage for role conflicts, null/malformed identities, unsupported fields, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
