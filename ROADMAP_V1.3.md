@@ -620,7 +620,20 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added with conflicting broadcaster/viewer/contributor identities, all three Action-trigger top-contributor groups and injected Hype Train fields; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.HypeTrainUpdate`
+- [x] `Twitch.HypeTrainUpdate` — official WebSocket page publishes no schema; exact-source opaque/silent handling and adversarial regression coverage added (tests not executed).
+
+
+#### Completed event disposition — `Twitch.HypeTrainUpdate` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/hype-train-update
+- Documentation result: **No Schema Available**. The separate Hype Train Update Action trigger page lists values such as duration, expiry, train ID, level, progress, start time, top contributors and train type. These are Action trigger variables, not a WebSocket payload schema, and are not used as event-field evidence.
+- Exact source/event key: `Twitch.HypeTrainUpdate`.
+- Disposition: payload is opaque. No broadcaster, participant, contributor, Hype Train ID, level, progress, duration, expiry, start time, train type, top contributor, reward, shared-train status, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring Hype Train details from undocumented fields or separate trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_hype_train_update_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting broadcaster/viewer/contributor identities, all three Action-trigger top-contributor groups and injected Hype Train fields; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.ModeratorAdded`
 - [ ] `Twitch.ModeratorRemoved`
 - [ ] `Twitch.Modiversary`
