@@ -2867,3 +2867,68 @@ def test_twitch_shared_chat_community_sub_gift_null_roles_validation_and_source_
     other_source = event_context_from_data(payload, "SharedChatCommunitySubGift", "YouTube")
     assert "COMMUNITY GIFT GIVER" not in other_source
     assert "must_not_be_gifter" not in other_source
+
+
+
+def test_twitch_shared_chat_gift_paid_upgrade_keeps_subscriber_gifter_and_channels_separate():
+    payload = {
+        "user": {
+            "id": "subscriber-id", "login": "upgraded_subscriber", "name": "Upgraded Subscriber",
+            "monthsSubscribed": 24, "role": 1, "subscribed": True,
+            "subscriptionTier": "2000", "badges": [{"imageUrl": "https://private.invalid/subscriber.webp"}],
+        },
+        "gifterUser": {"id": "gifter-id", "login": "original_gifter", "name": "Original Gifter", "type": "user"},
+        "gifterIsAnonymous": False,
+        "broadcaster": {"id": "channel-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "user"},
+        "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "user"},
+        "createdAt": "2026-12-21T22:30:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "messageId": "withheld-message-id", "sourceMessageId": "withheld-source-message-id",
+        "systemMessage": "withheld system text",
+        "sourceBadges": [{"imageUrl": "https://private.invalid/source.webp"}],
+    }
+    result = event_context_from_data(payload, "SharedChatGiftPaidUpgrade", "Twitch")
+    assert "UPGRADED SUBSCRIBER (user){provider_id=subscriber-id, login=upgraded_subscriber, display_name=Upgraded Subscriber}" in result
+    assert "ORIGINAL GIFTER (gifterUser){provider_id=gifter-id, login=original_gifter, display_name=Original Gifter}" in result
+    assert "CHANNEL BROADCASTER (context only; not subscriber or gifter){provider_id=channel-id, login=receiving_channel, display_name=Receiving Channel}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id, login=origin_channel, display_name=Origin Channel}" in result
+    assert "subscriber_monthsSubscribed=24" in result and "subscriber_role=1" in result
+    assert "subscriber_subscribed=true" in result and "subscriber_subscriptionTier=2000" in result
+    assert "isFromSharedChatGuest=true" in result and "createdAt=2026-12-21T22:30:00Z" in result
+    for withheld in ("withheld-message-id", "withheld-source-message-id", "withheld system text", "private.invalid"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatGiftPaidUpgrade", payload)
+    assert "data.user is the nullable subscriber upgrading their gifted subscription" in guidance
+    assert "suppress gifterUser even when populated" in guidance
+
+
+def test_twitch_shared_chat_gift_paid_upgrade_anonymity_null_roles_and_source_isolation():
+    payload = {
+        "user": None,
+        "gifterUser": {"login": "must_not_leak_anonymous_gifter"},
+        "gifterIsAnonymous": True,
+        "broadcaster": {"login": "must_not_be_subscriber_or_gifter"},
+        "source": {"login": "must_not_be_either_person"},
+        "createdAt": "2026-12-21T22:30:00Z",
+        "isInSharedChat": "true", "isSharedChatHost": False,
+        "isFromSharedChatGuest": None, "isTest": True,
+        "systemMessage": "do not leak",
+    }
+    result = event_context_from_data(payload, "SharedChatGiftPaidUpgrade", "Twitch")
+    assert "UPGRADED SUBSCRIBER=unknown" in result
+    assert "ORIGINAL GIFTER=anonymous" in result
+    for forbidden in ("must_not_leak_anonymous_gifter", "must_not_be_subscriber_or_gifter", "must_not_be_either_person"):
+        assert forbidden not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=false" in result and "isTest=true" in result
+    assert "do not leak" not in result
+    payload["gifterIsAnonymous"] = None
+    result_unknown_anonymity = event_context_from_data(payload, "SharedChatGiftPaidUpgrade", "Twitch")
+    assert "ORIGINAL GIFTER=unknown (anonymity flag missing or invalid)" in result_unknown_anonymity
+    for invalid in (None, [], "untrusted"):
+        assert "UPGRADED SUBSCRIBER=unknown" in event_context_from_data(
+            invalid, "SharedChatGiftPaidUpgrade", "Twitch"
+        )
+    other_source = event_context_from_data(payload, "SharedChatGiftPaidUpgrade", "YouTube")
+    assert "UPGRADED SUBSCRIBER" not in other_source
+    assert "must_not_be_either_person" not in other_source
