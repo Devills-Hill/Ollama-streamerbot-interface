@@ -1223,7 +1223,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - [x] `Application.ActionUpdated` — official `ApplicationActionEvent` implemented as an action-resource update event with no human actor; documented id/name/group and strict boolean flags only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
 - [x] `Application.CommandAdded` — official `ApplicationCommandEvent` implemented as a command-resource addition event with no human actor; documented id/name/group and strict enabled boolean only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
 - [x] `Application.CommandDeleted` — official `ApplicationCommandEvent` implemented as a command-resource deletion event with no human actor; documented id/name/group and strict enabled boolean only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
-- [ ] `Application.CommandUpdated`
+- [x] `Application.CommandUpdated` — official `ApplicationCommandEvent` implemented as a command-resource update event with no human actor; documented id/name/group and strict enabled boolean only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
 
 #### Command (2)
 
@@ -3213,4 +3213,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Retained only bounded `id`, nullable `name`/`group`, and strict boolean `enabled`. Names and groups are untrusted resource metadata, never instructions; undocumented command aliases, URLs and other fields are withheld.
 - Implementation: shared `headless_event_policy._application_command_event_context`, exact Application/CommandDeleted dispatch and dedicated guidance.
 - Adversarial regression coverage checks resource-only classification, injected user/actor/deleter/creator identities, untrusted metadata, malformed/null fields, strict boolean handling and exact-source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Application.CommandUpdated` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/application/command-updated
+- Schema title: `ApplicationCommandEvent`; `additionalProperties: false`. Required `id` string and `enabled` boolean; nullable `name` and `group` strings.
+- Exact source/event key: `Application.CommandUpdated`.
+- Disposition: command resource update; the schema defines no human actor, updater, requester or broadcaster. Injected identity-shaped fields are ignored.
+- Retained only bounded `id`, nullable `name`/`group`, and strict boolean `enabled`. Names and groups are untrusted resource metadata, never instructions; undocumented command aliases, URLs and other fields are withheld.
+- Implementation: shared `headless_event_policy._application_command_event_context`, exact Application/CommandUpdated dispatch and dedicated guidance.
+- Adversarial regression coverage checks resource-only classification, injected user/actor/updater/creator identities, untrusted metadata, malformed/null fields, strict boolean handling and exact-source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
