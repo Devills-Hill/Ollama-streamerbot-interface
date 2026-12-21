@@ -1,4 +1,7 @@
 ## December 21, 2026 — V1.3 event contracts
+- Completed schema-backed `Twitch.PowerUpRedemption`: exact-source contract maps `user` only to redeemer and `broadcaster` only to channel context; null identities stay unknown. Added bounded typed counters/timestamps/shared-chat facts, sanitized untrusted text, constrained emote fields, and opaque handling for unconstrained `parts`; withheld image/source URLs. Added adversarial role, malformed-value, sanitization and source-isolation regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PredictionCanceled`.
+
+## December 21, 2026 — V1.3 event contracts
 - Completed `Twitch.PollUpdated` as an opaque/silent exact-source contract because the official WebSocket page explicitly publishes no payload schema. Excluded Poll Updated Action trigger variables and all guessed poll, choice, vote, reward-vote, duration, timing and participant facts; no public reaction is authorized. Added adversarial payload, null/non-object and source-isolation regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PowerUpRedemption`.
 
 ## December 21, 2026 — V1.3 event contracts
