@@ -134,7 +134,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 
 - [x] `Twitch.AdRun` — schema-backed event context implemented; nullable requestor/broadcaster identities remain unknown; regression tests added (not executed).
 - [x] `Twitch.Announcement` — schema-backed author/channel separation and bounded announcement context implemented; nullable identities preserved; regression tests added (not executed).
-- [ ] `Twitch.AutomaticRewardRedemption`
+- [x] `Twitch.AutomaticRewardRedemption` — schema-backed redeemer/channel separation and bounded reward facts implemented; nullable identities preserved; regression tests added (not executed).
 - [ ] `Twitch.AutoModMessageHeld`
 - [ ] `Twitch.AutoModMessageUpdate`
 - [ ] `Twitch.BetterTTVEmoteAdded`
@@ -273,6 +273,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [ ] `Twitch.Whisper`
 
 
+
+#### Completed event contract — `Twitch.AutomaticRewardRedemption`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/automatic-reward-redemption
+- Exact source/event key: `Twitch.AutomaticRewardRedemption`.
+- Schema-confirmed identity paths: `data.user.id/login/name` is the redeemer; `data.broadcaster.id/login/name` is channel context only. Both are nullable; broadcaster is never substituted for a missing redeemer.
+- Schema-confirmed facts handled: `id`, `rewardType`, `channelPoints`, `counter`, `tempCounter`, `userCounter`, `tempUserCounter`, `text`, `unlockedEmote.type/text/zeroWidth`, `redeemedAt`, `createdAt`, and strict shared-chat/test booleans. Arbitrary `parts` items and emote image URLs are not promoted into trusted context. Text redacts URLs and email addresses.
+- Implementation: `headless_event_policy._twitch_automatic_reward_redemption_context`, dispatched only for exact `Twitch.AutomaticRewardRedemption`.
+- Regression coverage added for conflicting redeemer/broadcaster identities, null redeemer, malformed numeric/boolean values, ignored arbitrary parts and text redaction in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Completed event contract — `Twitch.Announcement`
 
@@ -1187,4 +1197,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.AutomaticRewardRedemption` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.AutoModMessageHeld` through all 12 steps. Do not request user-exported data as a prerequisite.
