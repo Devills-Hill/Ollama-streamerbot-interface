@@ -940,7 +940,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SharedChatSessionEnd` — schema-backed ending-session host and broadcaster identities kept separate; bounded session metadata and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedChatSessionUpdate` — schema-backed nullable host, broadcaster and participant identities kept separate; bounded participant list, session metadata and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedChatSub` — schema-backed nullable subscriber, broadcaster and shared-chat source kept distinct; subscription facts and strict flags; adversarial regression tests added (not executed).
-- [ ] `Twitch.SharedChatSubGift`
+- [x] `Twitch.SharedChatSubGift` — schema-backed nullable giver, recipient, broadcaster and source roles kept distinct; documented gift facts and strict flags; adversarial regression tests added (not executed).
 - [ ] `Twitch.SharedChatUserBanned`
 - [ ] `Twitch.SharedChatUserTimedout`
 - [ ] `Twitch.SharedChatUserUnbanned`
@@ -2318,3 +2318,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting identities, null subscriber, malformed metadata, strict types, withheld content and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.SharedChatSubGift`.
+
+
+### Event audit — Twitch.SharedChatSubGift — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.SharedChatSubGift` WebSocket event using the published `TwitchChatNotification_SharedSubGiftEvent` schema.
+- Role map: nullable `data.user` is the gift giver; nullable `data.recipient` is the gifted subscriber; nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. These four identities remain separate. The schema defines no anonymity property and no additional actor role.
+- Implemented exact-source handling for bounded giver/recipient/channel identities, documented giver subscription metadata, community gift identifiers/counters, cumulative total, duration, tier, timestamp and strict gift/shared-chat/test flags. Non-negative counters/months and integer role enum are validated; booleans are not accepted as integers. Message identifiers, system text, badges and badge image URLs are withheld. The separate Action trigger's anonymous variable is not treated as WebSocket evidence.
+- Added adversarial regression tests for conflicting identities, null giver, malformed numeric/boolean values, withheld content and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SharedChatUserBanned`.
