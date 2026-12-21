@@ -1196,7 +1196,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.StatisticsUpdated` — official `YouTubeStatisticUpdateEvent` implemented as a state/metrics event; six integer counters validated strictly, broadcast resource kept separate from people, untrusted metadata bounded; adversarial regression tests added (not executed).
 - [x] `YouTube.SuperChat` — official `YouTubeSuperChatEvent` implemented; nullable event-associated user kept separate from broadcast resource; documented payment/message facts, strict numeric/boolean types, URLs withheld and untrusted text bounded; adversarial regression tests added (not executed).
 - [x] `YouTube.SuperSticker` — official `YouTubeSuperStickerEvent` implemented; nullable user, broadcast and sticker resources kept distinct; documented payment/sticker facts, strict numeric/boolean types, URLs withheld and untrusted text bounded; adversarial regression tests added (not executed).
-- [ ] `YouTube.UserBanned`
+- [x] `YouTube.UserBanned` — official `YouTubeModerationBanEvent` implemented; nullable moderator actor, banned target and broadcast resource kept distinct; strict documented identity/boolean fields, URLs withheld and untrusted metadata bounded; adversarial regression tests added (not executed).
 - [ ] `YouTube.UserTimedout`
 
 ### 3.5 Other providers and integration sources
@@ -2921,6 +2921,22 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 
+
+
+
+#### Completed event disposition — `YouTube.UserBanned` (schema-backed moderation event)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/user-banned
+- Schema title: `YouTubeModerationBanEvent`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.UserBanned`.
+- Nullable `moderator` is the moderator actor; nullable `targetUser` is the banned person; nullable `broadcast` is channel/resource context only. The three roles are independent and must never be substituted for one another.
+- Retain documented person identity (`id`, `login`, `name`, `type`) and strict role booleans; documented broadcast metadata; nullable `eventId`, `publishedAt` and strict boolean `isTest`.
+- Broadcast title/description are untrusted content, not instructions. Moderator/target profile URLs and image URLs are withheld. Undocumented/injected identity-shaped fields are ignored.
+- Null/malformed moderator or target identity remains unknown; role flags and `isTest` require actual booleans.
+- Separate YouTube Action trigger variables are not used to extend the WebSocket schema.
+- Implementation: `headless_event_policy._youtube_user_banned_context`, exact YouTube/UserBanned dispatch and dedicated guidance.
+- Adversarial regression coverage verifies moderator/target/broadcast separation, injected identities, URL withholding, untrusted metadata, malformed/null values, strict booleans and source isolation.
+- Tests added but not executed; generated JSONSchemaFaker examples are not treated as live packet evidence.
 
 
 #### Completed event disposition — `YouTube.SuperSticker` (schema-backed event)
