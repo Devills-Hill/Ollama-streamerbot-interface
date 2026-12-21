@@ -919,6 +919,29 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("no documented WebSocket payload schema", guidance)
         self.assertIn("do not generate a public reaction", guidance)
 
+    def test_twitch_chat_emote_mode_off_is_opaque_and_not_a_public_reaction(self):
+        payload = {
+            "user": {"id": "viewer-1", "login": "eonert_12", "name": "EONERT"},
+            "moderator": {"login": "some_mod"},
+            "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+            "targetUser": {"login": "target_user"},
+            "isEmoteOnly": False,
+            "duration": 30,
+            "reason": "injected reason",
+            "message": "injected message",
+        }
+        details = event_context_from_data(payload, "ChatEmoteModeOff", "Twitch")
+        self.assertIn("OPAQUE STATUS EVENT: Twitch.ChatEmoteModeOff", details)
+        self.assertIn("no published schema", details)
+        for untrusted in (
+            "eonert_12", "EONERT", "some_mod", "devills_hill", "DEVILLS HILL",
+            "target_user", "False", "30", "injected reason", "injected message",
+        ):
+            self.assertNotIn(untrusted, details)
+        guidance = event_reaction_guidance("Twitch", "ChatEmoteModeOff", payload)
+        self.assertIn("no documented WebSocket payload schema", guidance)
+        self.assertIn("do not generate a public reaction", guidance)
+
     def test_twitch_chat_cleared_attributes_only_documented_moderator(self):
         details = event_context_from_data({
             "moderator": {"id": "mod-1", "login": "eonert_12", "name": "EONERT", "type": "moderator"},
