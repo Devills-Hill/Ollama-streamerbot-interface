@@ -947,7 +947,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SharedChatUserUntimedout` — schema-backed moderator, untimed-out target, broadcaster and shared-chat source kept distinct; bounded identities/timestamp and strict flags; no undocumented reason/duration; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedModiversary` — schema-backed anniversary subject, receiving broadcaster and shared-chat source kept distinct; anniversary months separated from subscription months; bounded metadata and strict flags; message content/badges withheld; adversarial regression tests added (not executed).
 - [x] `Twitch.ShieldModeBegin` — schema-backed nullable moderator actor, timestamps and strict shared-chat/test flags; no undocumented participant or channel roles inferred; adversarial regression tests added (not executed).
-- [ ] `Twitch.ShieldModeEnd`
+- [x] `Twitch.ShieldModeEnd` — schema-backed nullable moderator actor, created/ended timestamps and strict shared-chat/test flags; no undocumented participant or channel roles inferred; adversarial regression tests added (not executed).
 - [ ] `Twitch.ShoutoutCreated`
 - [ ] `Twitch.ShoutoutReceived`
 - [ ] `Twitch.StreamOffline`
@@ -2391,3 +2391,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting injected identities, null/malformed moderator, strict timestamp/boolean handling and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.ShieldModeEnd`.
+
+
+### Event audit — Twitch.ShieldModeEnd — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.ShieldModeEnd` using the published `TwitchChannelShieldModeEndedEvent` WebSocket schema.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shield-mode-end
+- Role map: nullable `data.moderator` is the moderator actor and the only person identity defined by this schema. No broadcaster, target, initiator or additional participant role is published; none is inferred. Null/malformed moderator identity remains unknown.
+- Fact map: bounded nullable moderator base-user identity (`id`, `login`, `name`, required `type`); `createdAt`, `endedAt`; strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans. Injected `startedAt`, reason, broadcaster and target fields are ignored because they are not in this WebSocket schema.
+- Implemented `_twitch_shield_mode_end_context`, exact `Twitch + ShieldModeEnd` dispatch and dedicated reaction guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for conflicting injected identities, null/malformed moderator, strict timestamp/boolean handling, unsupported fields and source isolation. Tests added but not run.
+- Official trigger documentation was not used as WebSocket payload evidence; the contract follows the exact WebSocket schema.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.ShoutoutCreated`.
