@@ -1873,6 +1873,41 @@ def _twitch_viewer_count_update_context(data: dict | None) -> str:
     return "; ".join(parts)[:1200]
 
 
+
+def _twitch_vip_added_context(data: dict | None) -> str:
+    """Keep the moderator actor, newly appointed VIP and broadcaster channel distinct."""
+    if not isinstance(data, dict):
+        return "TWITCH VIP ADDED; MODERATOR/ACTOR=unknown; NEW VIP/TARGET=unknown; BROADCASTER=unknown."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        "TWITCH VIP ADDED",
+        identity("MODERATOR/ACTOR", data.get("moderator")),
+        identity("NEW VIP/TARGET", data.get("targetUser")),
+        identity("BROADCASTER (channel context only)", data.get("broadcaster")),
+    ]
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 80:
+        clean = " ".join(created_at.strip().split())
+        if not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1600]
+
 def _twitch_user_untimedout_context(data: dict | None) -> str:
     """Keep moderator actor, untimed-out target and broadcaster channel distinct."""
     if not isinstance(data, dict):
@@ -4371,6 +4406,8 @@ def event_context_from_data(
         return _twitch_user_unbanned_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "useruntimedout":
         return _twitch_user_untimedout_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "vipadded":
+        return _twitch_vip_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "viewercountupdate":
         return _twitch_viewer_count_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
@@ -4869,6 +4906,9 @@ def event_reaction_guidance(
 
     if str(source or "").strip().casefold() == "twitch" and name == "useruntimedout":
         return "Twitch.UserUntimedOut is schema-backed (TwitchChannelModerateUntimeoutEvent). data.moderator is the moderator/actor, data.targetUser is the untimed-out user/target, and data.broadcaster is channel context only. Keep all three identities distinct; null/malformed identities remain unknown. Use createdAt and strict shared-chat/test flags only. The published schema defines no reason or duration; ignore injected values and do not infer further moderation details."
+
+    if str(source or "").strip().casefold() == "twitch" and name == "vipadded":
+        return "Twitch.VipAdded is schema-backed (TwitchChannelModerateGenericUserEvent). data.moderator is the nullable moderator actor; data.targetUser is the nullable person newly granted VIP status; data.broadcaster is channel context only. Keep all three identities separate; null/malformed identities remain unknown and must never be substituted. Use only createdAt and strict isInSharedChat, isSharedChatHost, isFromSharedChatGuest and isTest booleans. Do not infer additional actors, reasons or moderation details."
 
     if str(source or "").strip().casefold() == "twitch" and name == "viewercountupdate":
         return "Twitch.ViewerCountUpdate is schema-backed (TwitchViewerCountEvent). data.broadcaster is channel context only, data.viewerCount is the documented integer count, and data.isTest is a boolean. The broadcaster may be null; do not infer a person actor or substitute another identity. Do not treat Action trigger variables as additional WebSocket fields."
