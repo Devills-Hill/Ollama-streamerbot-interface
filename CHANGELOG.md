@@ -1,4 +1,7 @@
 ## December 21, 2026 — V1.3 event contracts
+- Processed `Twitch.HypeChat` sequentially against its exact official WebSocket event page. The page publishes no event payload schema or properties, so added source-scoped opaque handling and no-public-reaction guidance. No sender, broadcaster, message, amount, currency, hype level, tier, timestamp or identity is inferred from undocumented payload fields or separate trigger variables. Added adversarial regression coverage for conflicting identities and injected Hype Chat-like fields, including source isolation. Tests added but not run; no builds, browser checks, runtime validation, live integrations, deployments or GitHub Actions. Next event: `Twitch.HypeChatLevel`.
+
+## December 21, 2026 — V1.3 event contracts
 - Processed `Twitch.GuestStarSlotUpdate` sequentially against its exact official WebSocket event page. The page explicitly publishes no schema or properties, so added source-scoped opaque handling and no-public-reaction guidance. Separate Guest Star slot Action parameters (source/destination slots, audio/video/live settings and volume) are not WebSocket payload evidence and are not inferred. Added adversarial regression coverage for injected slot/action-like values, guest/moderator/broadcaster identities, session/state and source isolation. Tests added but not run; no builds, browser checks, runtime validation, live integrations, deployments or GitHub Actions. Next event: `Twitch.HypeChat`.
 
 ## December 21, 2026 — V1.3 event contracts
