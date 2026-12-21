@@ -3361,3 +3361,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.SharedChatAnnouncement` handling. Kept announcement author (`user`), receiving broadcaster and shared-chat source as separate identities; bounded/sanitized text and strict shared-chat flags; withheld untrusted parts, system message, badges, image URLs and message identifiers. Added adversarial regression tests for role conflicts, null author, malformed values and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.SharedChatSessionBegin` handling. Kept nullable session host, broadcaster and participant identities distinct; capped participant context, validated session metadata and shared-chat/test flags, and excluded unsupported message/system fields. Added adversarial regression coverage for role conflicts, null/malformed fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
