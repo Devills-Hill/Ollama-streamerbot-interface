@@ -501,9 +501,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_goal_end_uses_documented_goal_fields_and_keeps_broadcaster_contextual` covers the documented payload, injected actor/target fields, null/malformed values, negative/bool amount rejection, and provider source isolation.
 - Twelve-step audit: catalogue lock and exact schema inspection complete; roles/facts mapped; ambiguity review completed; source-scoped contract implemented; adversarial fixture and regression added; prompt guidance and safety review completed; roadmap/changelog updated. Tests added but not executed; no live packet acceptance is claimed.
 - Static inspection and official docs only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.GoalProgress`.
+- **Next event:** `Twitch.GuestStarGuestUpdate`.
 
-- [ ] `Twitch.GoalProgress`
+- [x] `Twitch.GoalProgress` — schema-backed channel-goal progress contract implemented from `TwitchChannelGoalEvent`; broadcaster remains channel context only, no contributor/actor/target is inferred; regression tests added (not executed).
+#### Completed event disposition — `Twitch.GoalProgress` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/goal-progress
+- Published schema title: `TwitchChannelGoalEvent`. It defines nullable `broadcaster` (base-user channel context), nullable `id`, `type`, and `description`; integer `currentAmount` and `targetAmount`; string `createdAt` and `startedAt`; and boolean `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Role map: `data.broadcaster` is channel context only. The schema defines no human actor, contributor, recipient or target. No participant identity is inferred from goal progress.
+- Implementation: `headless_event_policy._twitch_goal_progress_context`, exact-source/event dispatch in `event_context_from_data`, and dedicated event guidance.
+- Extracted facts are restricted to documented goal metadata, non-negative integer amounts, bounded timestamps and strict boolean flags. Boolean values are rejected as amounts; unsupported/injected `user`, `moderator`, `recipient`, `endedAt`, currency and reason fields are ignored.
+- Regression coverage added for documented facts, conflicting/injected identities, unsupported fields, null broadcaster, invalid amount types/values and source isolation. Tests added but not executed.
+- Audit: exact official WebSocket schema inspected; generated JSONSchemaFaker payload and separate Goal Progress Action trigger variables are not treated as additional payload evidence. No live packet acceptance or event-delivery claim made.
 - [ ] `Twitch.GuestStarGuestUpdate`
 - [ ] `Twitch.GuestStarSessionBegin`
 - [ ] `Twitch.GuestStarSessionEnd`
@@ -1665,4 +1674,5 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** `Twitch.GoalEnd` is implemented from its published WebSocket schema; next process `Twitch.GoalProgress` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** `Twitch.GoalProgress` is implemented from its published `TwitchChannelGoalEvent` WebSocket schema; next process `Twitch.GuestStarGuestUpdate` through all 12 steps. Do not request user-exported data as a prerequisite.
+\n\n### Event audit — Twitch.GoalProgress — 2026-12-21\n\n- Completed all 12 sequential audit steps for the exact `Twitch.GoalProgress` event. Schema-backed channel goal progress facts are extracted; broadcaster is channel context only, and the schema provides no human contributor/actor/target role.\n- Regression coverage added for documented fields, null/invalid values, unsupported injected identities/fields and source isolation. Tests not run.\n- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.\n- **Next event:** `Twitch.GuestStarGuestUpdate`.\n
