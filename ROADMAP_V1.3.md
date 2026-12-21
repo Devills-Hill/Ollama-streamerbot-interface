@@ -953,7 +953,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.StreamOffline` — schema-backed nullable broadcaster retained solely as channel context; createdAt/endedAt and strict Shared Chat/test flags; no actor or undocumented stream facts inferred; adversarial regression tests added (not executed).
 - [x] `Twitch.StreamOnline` — schema-backed nullable broadcaster kept as channel context; bounded stream/channel identifiers, timestamps, status, game metadata and tags; strict Shared Chat/test flags; no human actor inferred and box-art URL withheld; adversarial regression tests added (not executed).
 - [x] `Twitch.StreamUpdate` — schema-backed nullable broadcaster kept as channel context; old/new status and game metadata separately labelled; strict Shared Chat/test flags; game box-art URLs and unsupported fields withheld; adversarial regression tests added (not executed).
-- [ ] `Twitch.StreamUpdateGameOnConnect`
+- [x] `Twitch.StreamUpdateGameOnConnect` — official WebSocket page has no published payload schema; exact-source opaque/silent contract; no Action-trigger fields, generated examples or guessed identities/facts imported; adversarial regression tests added (not executed).
 - [ ] `Twitch.Sub`
 - [ ] `Twitch.SubCounterRollover`
 - [ ] `Twitch.SuspiciousUserMessage`
@@ -2469,3 +2469,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for broadcaster/channel role handling, distinct old/new status and game facts, null/malformed optional metadata, strict types, withheld URLs, unsupported injected fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.StreamUpdateGameOnConnect`.
+
+
+### Event audit — Twitch.StreamUpdateGameOnConnect — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.StreamUpdateGameOnConnect`.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/stream-update-game-on-connect — explicitly provides no published payload schema.
+- Separate Stream Update Game On Connect Action trigger documentation is not a WebSocket payload contract. Action trigger variables, generated examples and similarly named StreamUpdate event fields are not imported.
+- Role map: no broadcaster, channel, game/category, actor, moderator, viewer or other identity role can be established from a published WebSocket schema. All remain unknown.
+- Fact map: none. Do not infer game ID/name, stream title/status, timestamps, connection state, channel identity, Shared Chat flags or any other payload fact from undocumented properties.
+- Implemented `_twitch_stream_update_game_on_connect_context`, exact `Twitch + StreamUpdateGameOnConnect` dispatch and dedicated opaque/silent reaction guidance. Other sources cannot inherit this contract. The event must not produce a public reaction from guessed payload details.
+- Added adversarial regression tests injecting conflicting broadcaster/user/moderator identities, game/category/title, viewer count, timestamps, connection flags and Shared Chat/test flags; tests verify no injected fact leaks, no public reaction guidance, null/non-object handling and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.Sub`.
