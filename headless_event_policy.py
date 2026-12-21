@@ -448,6 +448,64 @@ def _twitch_blocked_terms_deleted_context(data: dict | None) -> str:
 
 
 
+def _twitch_pay_it_forward_context(data: dict | None) -> str:
+    """Render the forwarder, original gifter, and channel as distinct identities."""
+    if not isinstance(data, dict):
+        return (
+            "PAY-IT-FORWARD EVENT; FORWARDING USER (user)=unknown; "
+            "ORIGINAL GIFTER (gifterUser)=unknown or anonymous; broadcaster=context only or unknown."
+        )
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        "PAY-IT-FORWARD EVENT",
+        identity("FORWARDING USER (user; person who pays the gifted subscription forward)", data.get("user")),
+    ]
+    anonymous = data.get("gifterIsAnonymous")
+    if isinstance(anonymous, bool):
+        parts.append(f"gifterIsAnonymous={str(anonymous).lower()}")
+    if anonymous is True:
+        parts.append("ORIGINAL GIFTER (gifterUser)=anonymous; do not identify or infer this person")
+    else:
+        parts.append(identity("ORIGINAL GIFTER (gifterUser; distinct from forwarding user)", data.get("gifterUser")))
+    parts.append(identity("CHANNEL BROADCASTER (context only; not either participant)", data.get("broadcaster")))
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    user = data.get("user")
+    if isinstance(user, dict):
+        months = user.get("monthsSubscribed")
+        if isinstance(months, int) and not isinstance(months, bool) and 0 <= months <= 2_147_483_647:
+            parts.append(f"user.monthsSubscribed={months}")
+        role = user.get("role")
+        if isinstance(role, int) and not isinstance(role, bool) and role in (0, 1, 2, 3, 4):
+            parts.append(f"user.role={role}")
+        subscribed = user.get("subscribed")
+        if isinstance(subscribed, bool):
+            parts.append(f"user.subscribed={str(subscribed).lower()}")
+        tier = user.get("subscriptionTier")
+        if isinstance(tier, str) and tier.strip() and len(tier.strip()) <= 40:
+            parts.append(f"user.subscriptionTier={' '.join(tier.strip().split())}")
+    for field in ("isTest", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1200]
+
+
 def _twitch_modiversary_context(data: dict | None) -> str:
     """Render the Modiversary subject and broadcaster context as separate roles."""
     if not isinstance(data, dict):
@@ -1757,6 +1815,8 @@ def event_context_from_data(
         return _twitch_bits_badge_tier_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatorremoved":
         return _twitch_moderator_removed_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "payitforward":
+        return _twitch_pay_it_forward_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "modiversary":
         return _twitch_modiversary_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
@@ -2112,6 +2172,8 @@ def event_reaction_guidance(
         return "This AutoMod update event has no documented WebSocket payload schema. Do not name anyone, repeat held content, infer approval/denial or any moderation decision, or create a public reaction; remain silent."
     if str(source or "").strip().casefold() == "twitch" and name == "moderatorremoved":
         return "A Twitch ModeratorRemoved event has three separate identity roles: data.moderator is the actor who performed the change, data.targetUser is the person removed as a moderator, and data.broadcaster is channel context only. Never substitute any role for another. If moderator or targetUser is null, missing or incomplete, keep that role unknown. Use only documented createdAt and shared-chat/test flags; do not infer permissions, reason or additional people."
+    if str(source or "").strip().casefold() == "twitch" and name == "payitforward":
+        return "A Twitch PayItForward event distinguishes data.user (the person paying the gifted subscription forward), data.gifterUser (the original gifter), and data.broadcaster (channel context only). Never merge or substitute these identities. If gifterIsAnonymous is true, treat the original gifter as anonymous even if a gifterUser object is present. Missing or null identities remain unknown. Use only documented subscription metadata and timestamps; do not expose systemMessage or messageId as trusted facts."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
         return "A Twitch Modiversary event identifies the person whose anniversary is being marked only through data.user. data.broadcaster is channel context, never the anniversary subject. If user is null, missing or incomplete, keep the subject unknown; never substitute the broadcaster. The documented months field is the anniversary-month count; do not infer moderator tenure beyond that field. Do not expose message text, systemMessage, parts, badges or message identifiers."
     if str(source or "").strip().casefold() == "twitch" and name == "moderatoradded":
