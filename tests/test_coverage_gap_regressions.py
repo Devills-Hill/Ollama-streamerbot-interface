@@ -668,6 +668,38 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("no documented WebSocket payload schema", guidance)
         self.assertIn("no public reaction", guidance)
 
+    def test_twitch_bot_whisper_identifies_sender_but_never_exposes_private_content(self):
+        details = event_context_from_data({
+            "user": {"id": "viewer-42", "login": "eonert_12", "name": "EONERT"},
+            "whisperId": "private-whisper-1",
+            "whisperText": "secret message with private@example.com",
+            "createdAt": "2026-12-21T12:00:00Z",
+            "isTest": False,
+            "isInSharedChat": False,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": False,
+        }, "BotWhisper", "Twitch")
+        self.assertIn("WHISPER SENDER (user){provider_id=viewer-42, login=eonert_12, display_name=EONERT}", details)
+        self.assertIn("whisperText and whisperId are deliberately withheld", details)
+        self.assertNotIn("secret message", details)
+        self.assertNotIn("private@example.com", details)
+        self.assertNotIn("private-whisper-1", details)
+        guidance = event_reaction_guidance("Twitch", "BotWhisper", {
+            "whisperText": "secret message",
+        })
+        self.assertIn("private Twitch whisper", guidance)
+        self.assertIn("do not generate a public reaction", guidance)
+
+    def test_twitch_bot_whisper_preserves_unknown_sender(self):
+        details = event_context_from_data({
+            "user": None,
+            "whisperText": "private content",
+            "whisperId": "private-whisper-2",
+        }, "BotWhisper", "Twitch")
+        self.assertIn("WHISPER SENDER (user)=unknown", details)
+        self.assertNotIn("private content", details)
+        self.assertNotIn("private-whisper-2", details)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
