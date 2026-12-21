@@ -5431,6 +5431,63 @@ def test_twitch_viewer_count_update_preserves_null_broadcaster_and_strict_types(
         assert "viewerCount=" not in result
 
 
+def test_youtube_membership_gift_keeps_user_and_broadcast_distinct_without_guessing_gifter_role():
+    payload = {
+        "user": {"id": "member-101", "login": "community_member", "name": "Community Member",
+                 "type": "user", "isModerator": False, "isOwner": False,
+                 "isSponsor": True, "isVerified": False,
+                 "url": "https://private.example/profile",
+                 "profileImageUrl": "https://private.example/avatar"},
+        "broadcast": {"id": "broadcast-202", "channelId": "channel-303",
+                      "liveChatId": "chat-404", "title": "Welcome stream",
+                      "description": "Untrusted broadcast description",
+                      "publishedAt": "2026-12-21T20:00:00Z",
+                      "scheduledStartTime": "2026-12-21T21:00:00Z",
+                      "scheduledEndTime": "2026-12-21T23:00:00Z",
+                      "actualStartTime": "2026-12-21T21:01:00Z",
+                      "actualEndTime": "2026-12-21T22:59:00Z",
+                      "tags": ["community", "gaming"]},
+        "eventId": "event-505", "publishedAt": "2026-12-21T21:02:00Z",
+        "isTest": True, "count": 12, "tier": "Tier 1",
+        "gifter": {"id": "injected-gifter"}, "recipient": {"id": "injected-recipient"},
+        "moderator": {"id": "injected-moderator"},
+    }
+    result = event_context_from_data(payload, "MembershipGift", "YouTube")
+    assert "YOUTUBE MEMBERSHIP GIFT" in result
+    assert "USER{provider_id=member-101, login=community_member, display_name=Community Member, type=user}" in result
+    assert "user.isSponsor=true" in result
+    assert "broadcast.id=broadcast-202" in result and "broadcast.channelId=channel-303" in result
+    assert "eventId=event-505" in result and "publishedAt=2026-12-21T21:02:00Z" in result
+    assert "isTest=true" in result and "count=12" in result and "tier=Tier 1" in result
+    for secret in ("private.example", "injected-gifter", "injected-recipient", "injected-moderator"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "MembershipGift", payload)
+    assert "does not define whether that person is the gifter" in guidance
+    assert "do not assign any of those roles" in guidance
+    assert "YOUTUBE MEMBERSHIP GIFT" not in event_context_from_data(payload, "MembershipGift", "Twitch")
+
+
+def test_youtube_membership_gift_handles_null_and_malformed_schema_fields_strictly():
+    payload = {
+        "user": {"id": 9, "login": None, "name": [], "type": 4,
+                 "isModerator": "false", "isOwner": 0, "isSponsor": True},
+        "broadcast": {"id": 7, "channelId": None, "title": ["bad"],
+                      "actualStartTime": True, "publishedAt": 99},
+        "eventId": 3, "publishedAt": [], "isTest": "true", "count": True,
+        "tier": ["bad"], "gifter": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "MembershipGift", "YouTube")
+    assert "YOUTUBE MEMBERSHIP GIFT" in result and "USER=unknown" in result
+    assert "broadcast.id=" not in result and "broadcast.channelId=" not in result
+    assert "broadcast.title=" not in result and "broadcast.actualStartTime=" not in result
+    assert "eventId=" not in result and "publishedAt=" not in result
+    assert "count=" not in result and "tier=" not in result and "isTest=" not in result
+    assert "user.isSponsor=true" in result and "user.isModerator=" not in result
+    assert "must-not-leak" not in result
+    for value in (None, [], "bad", 0, {"user": None, "broadcast": None}):
+        assert "YOUTUBE MEMBERSHIP GIFT" in event_context_from_data(value, "MembershipGift", "YouTube")
+
+
 def test_youtube_member_milestone_keeps_member_separate_from_broadcast_and_bounds_text():
     payload = {
         "user": {"id": "member-101", "login": "longtime_member", "name": "Longtime Member",
