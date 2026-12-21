@@ -3498,3 +3498,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: handled `YouTube.BetterTTVEmoteRemoved` according to its official WebSocket page, which explicitly has No Schema Available. Added exact-source opaque/silent context and guidance; no emote metadata, identity, timestamp or other payload fact is inferred, and no public reaction is authorized. Added adversarial regression tests for injected metadata/identities, URL/timestamp/trigger-like fields, null/non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.BroadcastAdded`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.BroadcastAdded` using `YouTubeGenericBroadcastEvent`. Kept nullable broadcast resource distinct from human identities; retained bounded documented broadcast metadata, bounded tags and strict isTest; marked title/description untrusted and ignored injected actor/creator/moderator/broadcaster identities. Added adversarial regression tests for role separation, malformed/null metadata, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.BroadcastEnded`.
