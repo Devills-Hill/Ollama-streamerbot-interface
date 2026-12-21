@@ -3606,3 +3606,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.SuperSticker` (`YouTubeSuperStickerEvent`). Kept nullable user, broadcast and sticker resources distinct; extracted documented sticker/payment facts with strict integer, numeric and boolean handling; treated alternative text and broadcast metadata as untrusted; withheld user profile/image and sticker image URLs; ignored injected identities. Added adversarial regression tests for role separation, sticker/payment facts, malformed/null values, URL withholding, untrusted text and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.UserBanned`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.UserBanned` (`YouTubeModerationBanEvent`). Kept nullable moderator actor, banned target and broadcast resource distinct; retained only documented identity/role and event fields with strict booleans; withheld profile/image URLs; treated broadcast metadata as untrusted and ignored injected identities. Added adversarial regression tests for role separation, malformed/null values, URL withholding, untrusted metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.UserTimedout`.
