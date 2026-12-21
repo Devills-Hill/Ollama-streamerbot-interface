@@ -3473,6 +3473,57 @@ def test_twitch_shared_chat_sub_gift_null_roles_strict_fields_and_source_isolati
     assert "recipient_must_not_be_giver" not in other_source
 
 
+
+def test_twitch_shared_chat_user_timedout_keeps_moderator_target_and_channels_separate():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "mod_login", "name": "Moderator", "type": "user"},
+        "targetUser": {"id": "target-id", "login": "timed_out", "name": "Timed Out", "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "receiving", "name": "Receiving", "type": "broadcaster"},
+        "source": {"id": "source-id", "login": "origin", "name": "Origin", "type": "broadcaster"},
+        "createdAt": "2026-12-21T23:59:00Z", "duration": 300,
+        "reason": "Spam https://example.invalid; mail mod@example.com",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "createdById": "must_not_override_moderator", "userId": "must_not_override_target",
+    }
+    result = event_context_from_data(payload, "SharedChatUserTimedout", "Twitch")
+    assert "SHARED CHAT TIMEOUT MODERATOR (moderator; actor){provider_id=mod-id, login=mod_login, display_name=Moderator, type=user}" in result
+    assert "TIMED-OUT USER (targetUser; moderation target, not moderator){provider_id=target-id, login=timed_out, display_name=Timed Out, type=user}" in result
+    assert "BROADCASTER (receiving channel context only){provider_id=channel-id" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id" in result
+    assert "timeout_duration_seconds=300" in result
+    assert "moderation_reason_untrusted=Spam [link]; mail [email]" in result
+    assert "must_not_override" not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatUserTimedout", payload)
+    assert "data.moderator is the nullable moderator actor" in guidance
+    assert "data.targetUser is the nullable timed-out user/target" in guidance
+
+
+def test_twitch_shared_chat_user_timedout_null_roles_and_strict_fields():
+    payload = {
+        "moderator": None, "targetUser": {"login": "target_only"},
+        "broadcaster": {"login": "channel_not_moderator"}, "source": None,
+        "createdAt": 17, "duration": True, "reason": {"text": "not trusted"},
+        "isInSharedChat": True, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": None, "isTest": False,
+    }
+    result = event_context_from_data(payload, "SharedChatUserTimedout", "Twitch")
+    assert "SHARED CHAT TIMEOUT MODERATOR (moderator; actor)=unknown" in result
+    assert "TIMED-OUT USER (targetUser; moderation target, not moderator){login=target_only}" in result
+    assert "channel_not_moderator" not in result
+    assert "createdAt=" not in result and "timeout_duration_seconds=" not in result
+    assert "moderation_reason_untrusted=" not in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
+    for invalid_duration in (-1, 1.5, "300", True, None):
+        candidate = dict(payload, duration=invalid_duration)
+        assert "timeout_duration_seconds=" not in event_context_from_data(candidate, "SharedChatUserTimedout", "Twitch")
+    for invalid in (None, [], "untrusted"):
+        assert "SHARED CHAT TIMEOUT MODERATOR=unknown" in event_context_from_data(invalid, "SharedChatUserTimedout", "Twitch")
+    other_source = event_context_from_data(payload, "SharedChatUserTimedout", "YouTube")
+    assert "SHARED CHAT TIMEOUT MODERATOR" not in other_source
+    assert "channel_not_moderator" not in other_source
+
 def test_twitch_shared_chat_user_banned_keeps_moderator_target_and_channels_separate():
     payload = {
         "moderator": {"id": "moderator-id", "login": "mod_login", "name": "Moderator", "type": "user"},
