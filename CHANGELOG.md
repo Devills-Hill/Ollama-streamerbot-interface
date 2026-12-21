@@ -1,4 +1,7 @@
 ## December 21, 2026 — V1.3 event contracts
+- Completed `Twitch.PayItForward` against the official WebSocket schema. Kept `user` (forwarding user), `gifterUser` (original gifter), and `broadcaster` (channel context) separate; honored `gifterIsAnonymous` by suppressing original-gifter identity even when supplied. Added strict metadata validation, withheld systemMessage/messageId/badge URLs, and adversarial regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PermittedTermsAdded`.
+
+## December 21, 2026 — V1.3 event contracts
 - Completed `Twitch.Modiversary` against the official WebSocket schema. Kept `user` (anniversary subject) separate from `broadcaster` (channel context); null/malformed subjects remain unknown and are never replaced with the broadcaster. Extracted only bounded identity fields, `createdAt`, integer `months`, and documented shared-chat/test flags; withheld message text, systemMessage, parts, badges and message identifiers. Added adversarial regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PayItForward`.
 
 ## December 21, 2026 — V1.3 event contracts
