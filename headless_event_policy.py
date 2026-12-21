@@ -448,6 +448,19 @@ def _twitch_blocked_terms_deleted_context(data: dict | None) -> str:
 
 
 
+def _twitch_poll_terminated_context(data: dict | None) -> str:
+    """Keep PollTerminated opaque because no WebSocket payload schema is published."""
+    return (
+        "OPAQUE EVENT: Twitch.PollTerminated has no published WebSocket payload schema. "
+        "Do not extract or infer a poll ID, title, choices, choice IDs, vote totals, "
+        "reward votes, winning choice or index, duration, remaining duration, start/end "
+        "timestamps, broadcaster, creator, voter, participant, identity or any other "
+        "payload fact from undocumented fields, generated examples or separate Poll "
+        "Terminated Action trigger variables. Keep the payload opaque; do not create a "
+        "public reaction from guessed details."
+    )
+
+
 def _twitch_poll_created_context(data: dict | None) -> str:
     """Keep PollCreated opaque because no WebSocket payload schema is published."""
     return (
@@ -1900,6 +1913,8 @@ def event_context_from_data(
         return _twitch_bits_badge_tier_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatorremoved":
         return _twitch_moderator_removed_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollterminated":
+        return _twitch_poll_terminated_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcreated":
         return _twitch_poll_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcompleted":
@@ -2267,6 +2282,8 @@ def event_reaction_guidance(
         return "This AutoMod update event has no documented WebSocket payload schema. Do not name anyone, repeat held content, infer approval/denial or any moderation decision, or create a public reaction; remain silent."
     if str(source or "").strip().casefold() == "twitch" and name == "moderatorremoved":
         return "A Twitch ModeratorRemoved event has three separate identity roles: data.moderator is the actor who performed the change, data.targetUser is the person removed as a moderator, and data.broadcaster is channel context only. Never substitute any role for another. If moderator or targetUser is null, missing or incomplete, keep that role unknown. Use only documented createdAt and shared-chat/test flags; do not infer permissions, reason or additional people."
+    if str(source or "").strip().casefold() == "twitch" and name == "pollterminated":
+        return "Twitch.PollTerminated has no published WebSocket payload schema. Keep the payload opaque and do not infer poll IDs, titles, choices, choice IDs, vote totals, reward votes, winning choice/index, duration, remaining duration, timestamps or broadcaster/creator/voter identities from undocumented fields or Poll Terminated Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "pollcreated":
         return "Twitch.PollCreated has no published WebSocket payload schema. Keep the payload opaque and do not infer poll IDs, titles, choices, choice IDs, vote totals, reward votes, duration, remaining duration, timestamps or broadcaster/creator/voter identities from undocumented fields or Poll Created Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "pollcompleted":
