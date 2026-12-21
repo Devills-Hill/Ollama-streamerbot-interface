@@ -5748,6 +5748,56 @@ def test_youtube_new_sponsor_only_ended_handles_null_moderator_and_malformed_fie
         assert "YOUTUBE SPONSOR-ONLY MODE ENDED" in event_context_from_data(value, "NewSponsorOnlyEnded", "YouTube")
 
 
+
+def test_youtube_new_subscriber_keeps_nullable_user_as_subscriber_and_ignores_injected_roles():
+    payload = {
+        "user": {"id": "subscriber-101", "login": "new_viewer", "name": "New Viewer",
+                 "type": "user", "isModerator": False, "isOwner": False,
+                 "isSponsor": False, "isVerified": True,
+                 "url": "https://private.example/profile",
+                 "profileImageUrl": "https://private.example/avatar"},
+        "isTest": False,
+        "broadcaster": {"id": "injected-broadcaster"},
+        "moderator": {"id": "injected-moderator"},
+        "recipient": {"id": "injected-recipient"},
+        "gifter": {"id": "injected-gifter"},
+    }
+    result = event_context_from_data(payload, "NewSubscriber", "YouTube")
+    assert "YOUTUBE NEW SUBSCRIBER" in result
+    assert "USER{provider_id=subscriber-101, login=new_viewer, display_name=New Viewer, type=user}" in result
+    assert "user.isVerified=true" in result and "isTest=false" in result
+    for secret in ("private.example", "injected-broadcaster", "injected-moderator",
+                   "injected-recipient", "injected-gifter"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "NewSubscriber", payload)
+    assert "data.user is the nullable event-associated subscriber" in guidance
+    assert "do not infer a separate broadcaster" in guidance
+    assert "YOUTUBE NEW SUBSCRIBER" not in event_context_from_data(payload, "NewSubscriber", "Twitch")
+
+
+def test_youtube_new_subscriber_handles_null_and_malformed_user_strictly():
+    payload = {
+        "user": {"id": 7, "login": None, "name": [], "type": 4,
+                 "isModerator": "false", "isOwner": 0, "isSponsor": False,
+                 "isVerified": 1},
+        "isTest": "false",
+        "broadcaster": {"id": "must-not-be-used"},
+    }
+    result = event_context_from_data(payload, "NewSubscriber", "YouTube")
+    assert "YOUTUBE NEW SUBSCRIBER" in result and "USER=unknown" in result
+    assert "isTest=" not in result and "must-not-be-used" not in result
+    assert "user.isSponsor=false" in result
+    assert "user.isModerator=" not in result and "user.isOwner=" not in result
+    for value in (None, [], "bad", 0, {"user": None, "isTest": True}):
+        assert "YOUTUBE NEW SUBSCRIBER" in event_context_from_data(value, "NewSubscriber", "YouTube")
+
+
+def test_youtube_sponsor_only_started_guidance_is_reachable_independently():
+    guidance = event_reaction_guidance("YouTube", "NewSponsorOnlyStarted", {})
+    assert "YouTube.NewSponsorOnlyStarted uses YouTubeSponsorEvent" in guidance
+    assert "YouTube.NewSponsorOnlyEnded uses YouTubeSponsorEvent" not in guidance
+
+
 def test_youtube_new_sponsor_only_started_keeps_moderator_separate_from_broadcast():
     payload = {
         "moderator": {"id": "mod-101", "login": "channel_mod", "name": "Channel Mod",
