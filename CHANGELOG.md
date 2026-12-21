@@ -1,5 +1,9 @@
 ## December 21, 2026
 
+- Completed the sequential `Twitch.CharityStarted` V1.3 contract. Its official WebSocket page says “No Schema Available”; charity trigger variables are not WebSocket payload evidence. The event is safely opaque: donor, campaign, charity, broadcaster and fundraising details are not inferred, and public reactions are prohibited. Added regression coverage; tests were not executed. Static source review only; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+## December 21, 2026
+
 - Completed the sequential `Twitch.CharityProgress` V1.3 contract. Its official WebSocket page says “No Schema Available”; charity trigger variables are not WebSocket payload evidence. The event is safely opaque: donor, campaign, charity, broadcaster and fundraising details are not inferred, and public reactions are prohibited. Added regression coverage; tests were not executed. Static source review only; no builds, browser checks, runtime validation, deployments or GitHub Actions.
 
 ## December 21, 2026
