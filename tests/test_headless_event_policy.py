@@ -8100,3 +8100,49 @@ def test_elgato_camera_hub_prompter_crosshair_color_changed_is_opaque_for_null_a
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairColorChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_prompter_crosshair_disabled_is_opaque_and_source_isolated():
+    payload = {
+        "enabled": False,
+        "isEnabled": False,
+        "crosshair": {"enabled": False, "color": "#ff00ff"},
+        "prompter": "Injected prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Injected device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterCrosshairDisabled", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairDisabled" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "False", "#ff00ff", "Injected prompter", "Private chapter",
+        "private-chapter", "Private script content", "Private channel",
+        "Injected device", "private-device", "injected_owner",
+        "injected_broadcaster", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterCrosshairDisabled", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterCrosshairDisabled"
+    )
+
+
+def test_elgato_camera_hub_prompter_crosshair_disabled_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"enabled": False, "crosshair": None}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterCrosshairDisabled", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairDisabled" in result
+        assert "no published WebSocket payload schema" in result
