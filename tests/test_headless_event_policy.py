@@ -2932,3 +2932,50 @@ def test_twitch_shared_chat_gift_paid_upgrade_anonymity_null_roles_and_source_is
     other_source = event_context_from_data(payload, "SharedChatGiftPaidUpgrade", "YouTube")
     assert "UPGRADED SUBSCRIBER" not in other_source
     assert "must_not_be_either_person" not in other_source
+
+def test_twitch_shared_chat_message_deleted_keeps_moderator_author_and_source_separate():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "deleting_mod", "name": "Deleting Mod", "type": "moderator"},
+        "targetUser": {"id": "author-id", "login": "deleted_author", "name": "Deleted Author", "type": "user"},
+        "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "user"},
+        "isTest": False, "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True,
+        "messageId": "withheld-message-id",
+        "message": "withheld deleted text",
+        "broadcaster": {"login": "unsupported_broadcaster"},
+    }
+    result = event_context_from_data(payload, "SharedChatMessageDeleted", "Twitch")
+    assert "MESSAGE DELETION MODERATOR (moderator; actor){provider_id=mod-id, login=deleting_mod, display_name=Deleting Mod}" in result
+    assert "DELETED-MESSAGE AUTHOR (targetUser; not the moderator){provider_id=author-id, login=deleted_author, display_name=Deleted Author}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id, login=origin_channel, display_name=Origin Channel}" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    for withheld in ("withheld-message-id", "withheld deleted text", "unsupported_broadcaster"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatMessageDeleted", payload)
+    assert "data.moderator is the nullable moderator" in guidance
+    assert "data.targetUser is the nullable author" in guidance
+
+
+def test_twitch_shared_chat_message_deleted_null_roles_and_source_isolation():
+    payload = {
+        "moderator": None,
+        "targetUser": {"login": "must_not_be_moderator"},
+        "source": {"login": "must_not_be_either_person"},
+        "isTest": True, "isInSharedChat": "true", "isSharedChatHost": False,
+        "isFromSharedChatGuest": None,
+        "messageId": "must_not_leak_message_id",
+    }
+    result = event_context_from_data(payload, "SharedChatMessageDeleted", "Twitch")
+    assert "MESSAGE DELETION MODERATOR=unknown" in result
+    assert "DELETED-MESSAGE AUTHOR (targetUser; not the moderator)" in result
+    assert "must_not_be_moderator" not in result
+    assert "must_not_be_either_person" not in result
+    assert "must_not_leak_message_id" not in result
+    assert "isInSharedChat=" not in result and "isTest=true" in result
+    for invalid in (None, [], "untrusted"):
+        assert "MESSAGE DELETION MODERATOR=unknown" in event_context_from_data(
+            invalid, "SharedChatMessageDeleted", "Twitch"
+        )
+    other_source = event_context_from_data(payload, "SharedChatMessageDeleted", "YouTube")
+    assert "MESSAGE DELETION MODERATOR" not in other_source
+    assert "must_not_be_either_person" not in other_source
