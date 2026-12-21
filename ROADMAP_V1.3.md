@@ -1167,7 +1167,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 
 These events are in scope for source-aware interpretation because they are emitted through Streamer.bot's event WebSocket catalogue. This does not add a YouTube chat-adapter or OAuth feature.
 
-- [ ] `YouTube.BetterTTVEmoteAdded`
+- [x] `YouTube.BetterTTVEmoteAdded` — schema-backed actorless emote resource; bounded name/type and strict zeroWidth retained; imageUrl withheld; adversarial regression tests added (not executed).
 - [ ] `YouTube.BetterTTVEmoteRemoved`
 - [ ] `YouTube.BroadcastAdded`
 - [ ] `YouTube.BroadcastEnded`
@@ -2726,3 +2726,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Tests added but not executed; no live packet acceptance is claimed.
 
 **Twitch's 139-event catalogue pass is now complete.** Proceed to the documented YouTube event queue in Section 3.4, one event at a time.
+
+
+#### Completed event disposition — `YouTube.BetterTTVEmoteAdded` (schema-backed resource)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/better-ttv-emote-added
+- Schema title: `EmoteHandlerEmoteData`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.BetterTTVEmoteAdded`.
+- The schema defines nullable `name`, nullable `type`, nullable `imageUrl`, and required boolean `zeroWidth`. This is an emote resource event; no human actor, creator, user, moderator, broadcaster or subject role is defined.
+- Implementation: `headless_event_policy._youtube_bttv_emote_added_context`, exact YouTube/BetterTTVEmoteAdded dispatch, and dedicated event-reaction guidance.
+- Retained only bounded name/type and a strict boolean zeroWidth. Withheld imageUrl; ignored injected identity fields and malformed metadata.
+- Regression tests cover resource-only semantics, injected conflicting identities, URL withholding, null/malformed fields, strict boolean handling, non-object payloads and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
