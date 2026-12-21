@@ -3478,3 +3478,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.VipRemoved` from the official `TwitchChannelModerateGenericUserEvent` contract. Kept moderator actor, removed VIP target and broadcaster channel context distinct; extracted bounded identities, createdAt and strict Shared Chat/test flags. Added adversarial regression tests for role conflicts, null/malformed identities, unsupported fields, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.WarnedUser`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.WarnedUser` from the official `TwitchChannelModerateWarnedUserEvent` contract. Kept moderator actor, warned-user subject and broadcaster channel context distinct; bounded and sanitized untrusted reason; extracted createdAt and strict Shared Chat/test flags. Added adversarial regression tests for role conflicts, null/malformed identities, reason redaction, unsupported fields, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.WarningAcknowledged`.
