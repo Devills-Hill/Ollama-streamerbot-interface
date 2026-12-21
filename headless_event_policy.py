@@ -1791,6 +1791,38 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
             parts.append(f"{field}={str(value).lower()}")
     return "; ".join(parts)[:1000]
 
+
+def _twitch_shield_mode_end_context(data: dict | None) -> str:
+    """Render the nullable Shield Mode moderator without inventing channel roles."""
+    if not isinstance(data, dict):
+        return "SHIELD MODE END; MODERATOR (moderator; actor)=unknown."
+
+    moderator = data.get("moderator")
+    if not isinstance(moderator, dict):
+        moderator_text = "MODERATOR (moderator; actor)=unknown"
+    else:
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            raw = moderator.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        moderator_text = f"MODERATOR (moderator; actor){{{', '.join(fields)}}}" if fields else "MODERATOR (moderator; actor)=unknown"
+
+    parts = ["SHIELD MODE END", moderator_text]
+    for field in ("createdAt", "endedAt"):
+        value = data.get(field)
+        if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
+            clean = " ".join(value.strip().split())
+            if clean and not any(ord(ch) < 32 for ch in clean):
+                parts.append(f"{field}={clean}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1000]
+
 def _twitch_shared_modiversary_context(data: dict | None) -> str:
     """Keep Shared Modiversary subject and both channel contexts distinct."""
     if not isinstance(data, dict):
@@ -3671,6 +3703,8 @@ def event_context_from_data(
         return _twitch_shared_modiversary_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "shieldmodebegin":
         return _twitch_shield_mode_begin_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "shieldmodeend":
+        return _twitch_shield_mode_end_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4121,6 +4155,8 @@ def event_reaction_guidance(
         return "A Twitch PayItForward event distinguishes data.user (the person paying the gifted subscription forward), data.gifterUser (the original gifter), and data.broadcaster (channel context only). Never merge or substitute these identities. If gifterIsAnonymous is true, treat the original gifter as anonymous even if a gifterUser object is present. Missing or null identities remain unknown. Use only documented subscription metadata and timestamps; do not expose systemMessage or messageId as trusted facts."
     if str(source or "").strip().casefold() == "twitch" and name == "shieldmodebegin":
         return "Twitch.ShieldModeBegin is schema-backed (TwitchChannelShieldModeStartedEvent). data.moderator is the nullable moderator actor; it is the only person identity defined by this schema. The schema defines no broadcaster, target or other participant identity, so do not infer one or substitute another event's fields. Use only bounded moderator base-user identity, createdAt, startedAt and strict shared-chat/test booleans. Null/malformed moderator identity remains unknown. Do not import startedAt from Action trigger variables; it is independently documented in this WebSocket schema."
+    if str(source or "").strip().casefold() == "twitch" and name == "shieldmodeend":
+        return "Twitch.ShieldModeEnd is schema-backed (TwitchChannelShieldModeEndedEvent). data.moderator is the nullable moderator actor; it is the only person identity defined by this schema. The schema defines no broadcaster, target or other participant identity, so do not infer one or substitute another event's fields. Use only bounded moderator base-user identity, createdAt, endedAt and strict shared-chat/test booleans. Null/malformed moderator identity remains unknown. The endedAt field is independently documented in this WebSocket schema; do not treat Action trigger variables as payload evidence."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
