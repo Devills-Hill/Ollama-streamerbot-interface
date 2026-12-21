@@ -505,6 +505,17 @@ def _twitch_charity_progress_context(data: dict | None) -> str:
     )
 
 
+def _twitch_chat_follower_mode_changed_context(data: dict | None) -> str:
+    """Keep the undocumented Twitch follower-mode-changed payload opaque."""
+    return (
+        "OPAQUE STATUS EVENT: Twitch.ChatFollowerModeChanged has no published WebSocket "
+        "payload schema. Do not infer or expose moderator, broadcaster, viewer, follower "
+        "mode state, duration, timestamps, shared-chat flags or any other payload fact "
+        "from undocumented fields or trigger variables. This event does not authorize "
+        "a public reaction."
+    )
+
+
 def _twitch_chat_emote_mode_on_context(data: dict | None) -> str:
     """Attribute emote-mode activation to its documented moderator, not the channel."""
     if not isinstance(data, dict):
@@ -639,6 +650,8 @@ def event_context_from_data(
         return _twitch_charity_started_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatcleared":
         return _twitch_chat_cleared_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatfollowermodechanged":
+        return _twitch_chat_follower_mode_changed_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatemotemodeon":
         return _twitch_chat_emote_mode_on_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatemotemodeoff":
@@ -916,6 +929,8 @@ def event_reaction_guidance(
         return "This Twitch charity-progress event has no documented WebSocket payload schema. Do not infer donor, campaign, charity, broadcaster or fundraising details from trigger variables or undocumented payload fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "charitystarted":
         return "This Twitch charity-started event has no documented WebSocket payload schema. Do not infer donor, campaign, charity, broadcaster or fundraising details from trigger variables or undocumented payload fields; do not generate a public reaction."
+    if str(source or "").strip().casefold() == "twitch" and name == "chatfollowermodechanged":
+        return "This Twitch follower-mode-changed event has no documented WebSocket payload schema. Do not infer moderator, broadcaster, follower-mode state or duration from undocumented fields or trigger variables; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatcleared":
         return "A Twitch chat-clear event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. If moderator identity is null or incomplete, keep it unknown. Do not invent a target user, message content, reason or scope beyond the documented chat-clear event; use neutral wording."
     if str(source or "").strip().casefold() == "twitch" and name == "chatemotemodeon":
