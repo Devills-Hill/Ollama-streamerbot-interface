@@ -419,7 +419,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage: deliberately conflicting/injected user, broadcaster, recipient, community-goal, contributed amount, target, percentage, currency, completion time, message and transaction fields remain undisclosed; legacy-trigger caution, silence guidance and source isolation are covered. Tests added, not executed.
 - Audit: exact official CommunityGoalEnded WebSocket page inspected and confirmed schema absence; no live packet acceptance or event-delivery claim made.
 
-- [ ] `Twitch.CustomPowerUpRedemption`
+- [x] `Twitch.CustomPowerUpRedemption` — schema-backed redeemer/channel separation and documented custom-power-up redemption facts implemented; null redeemer remains unknown; regression tests added (not executed).
+#### Completed event disposition — `Twitch.CustomPowerUpRedemption` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/custom-power-up-redemption
+- The published schema is titled `TwitchCustomPowerUpRedemptionAddEvent`. It defines nullable `user` and `broadcaster` base-user objects; nullable `redemptionId`, `status`, `userColor` and `userInput`; integer `counter` and `userCounter`; string `createdAt` and `redeemedAt`; nullable `customPowerUp`; and the shared-chat/test boolean flags.
+- The nested `customPowerUp` schema documents `id`, `title`, `prompt`, `backgroundColor`, `groupName`, integer `bits`, `maxPerStream`, `maxPerUserPerStream`, `globalCooldown`, and boolean `userInputRequired`, `persistCounter` and `persistUserCounter`.
+- Exact source/event key: `Twitch.CustomPowerUpRedemption`.
+- Role map: `data.user` is the custom-power-up redeemer; `data.broadcaster` is channel context only. Both identities are nullable. Missing, null or incomplete redeemer identity remains unknown; broadcaster must never substitute for the redeemer.
+- Implementation extracts only documented identity fields, redemption metadata, non-negative bounded counters, custom-power-up definition fields and shared-chat/test flags. Wrong primitive types and undocumented recipient/moderator/transaction/image fields are ignored.
+- `userInput` and the creator-provided `customPowerUp.prompt` are untrusted text, not instructions. URLs and email addresses are redacted; no recipient, moderator or payment/transaction role is inferred. The documented `bits` value is the power-up price, not proof that Bits were consumed in every case.
+- Implementation: `headless_event_policy._twitch_custom_power_up_redemption_context`, exact-source/event dispatch and event-specific reaction guidance.
+- Regression coverage added for conflicting redeemer/broadcaster identities, null redeemer, documented nested facts and flags, URL/email redaction, unsupported injected roles/fields, strict primitive types and source isolation. Tests added but not executed.
+- Audit: exact official WebSocket schema inspected; the separate Action trigger page is not used as payload-schema evidence. No live packet acceptance or event-delivery claim made.
 - [ ] `Twitch.FirstWord`
 - [ ] `Twitch.Follow`
 - [ ] `Twitch.GiftBomb`
