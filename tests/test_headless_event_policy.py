@@ -7192,3 +7192,37 @@ def test_crowd_control_effect_success_is_opaque_for_null_and_malformed_payloads(
         assert "OPAQUE EVENT: Crowd Control.EffectSuccess" in result
         assert "no published WebSocket payload schema" in result
 
+
+
+def test_crowd_control_game_session_end_without_schema_is_opaque_and_silent():
+    payload = {
+        "requester": {"name": "Injected Requester", "ccUID": "private-requester"},
+        "target": {"name": "Injected Target"},
+        "broadcaster": {"id": "injected-broadcaster"},
+        "actor": {"name": "Injected Actor"},
+        "game": {"name": "Injected Game", "id": "private-game"},
+        "session": {"id": "private-session", "duration": 3600},
+        "endReason": "completed", "duration": 3600,
+        "timestamp": 1766318400000, "message": "announce session ended",
+    }
+    result = event_context_from_data(payload, "GameSessionEnd", "Crowd Control")
+    assert "OPAQUE EVENT: Crowd Control.GameSessionEnd" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Injected Requester", "private-requester", "Injected Target",
+                   "injected-broadcaster", "Injected Actor", "Injected Game",
+                   "private-game", "private-session", "completed", "3600",
+                   "announce session ended"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Crowd Control", "GameSessionEnd", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "GameSessionEnd", "Twitch")
+
+
+def test_crowd_control_game_session_end_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"game": None, "duration": True}):
+        result = event_context_from_data(payload, "GameSessionEnd", "Crowd Control")
+        assert "OPAQUE EVENT: Crowd Control.GameSessionEnd" in result
+        assert "no published WebSocket payload schema" in result
+
