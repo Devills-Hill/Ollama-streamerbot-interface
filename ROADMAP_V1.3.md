@@ -564,7 +564,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
 - **Next event:** `Twitch.GuestStarSlotUpdate`.
 
-- [ ] `Twitch.GuestStarSlotUpdate`
+- [x] `Twitch.GuestStarSlotUpdate` — no WebSocket schema published; exact-source opaque/silent handling and regression coverage added (tests not executed).
 - [ ] `Twitch.HypeChat`
 - [ ] `Twitch.HypeChatLevel`
 - [ ] `Twitch.HypeTrainEnd`
