@@ -551,6 +551,20 @@ def _twitch_prediction_completed_context(data: dict | None) -> str:
 
 
 
+
+def _twitch_prediction_updated_context(data: dict | None) -> str:
+    """Keep PredictionUpdated opaque because no WebSocket payload schema is published."""
+    return (
+        "OPAQUE EVENT: Twitch.PredictionUpdated has no published WebSocket payload schema. "
+        "Do not extract or infer a prediction ID, title, outcomes, outcome IDs or colors, "
+        "vote/user/point totals, prediction window, creation/update timestamps, "
+        "broadcaster, creator, voter, moderator, participant, identity or any other "
+        "payload fact from undocumented fields, generated examples or separate "
+        "Prediction Updated Action trigger variables. Keep the payload opaque; do not "
+        "create a public reaction from guessed details."
+    )
+
+
 def _twitch_prediction_locked_context(data: dict | None) -> str:
     """Keep PredictionLocked opaque because no WebSocket payload schema is published."""
     return (
@@ -2055,6 +2069,8 @@ def event_context_from_data(
         return _twitch_prediction_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "predictionlocked":
         return _twitch_prediction_locked_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "predictionupdated":
+        return _twitch_prediction_updated_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcreated":
         return _twitch_poll_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcompleted":
@@ -2432,6 +2448,8 @@ def event_reaction_guidance(
         return "Twitch.PredictionCreated has no published WebSocket payload schema. Keep the payload opaque and do not infer prediction IDs, titles, outcomes, outcome IDs/colors, vote or point totals, prediction windows, creation timestamps or broadcaster/creator/voter identities from undocumented fields or Prediction Created Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "predictionlocked":
         return "Twitch.PredictionLocked has no published WebSocket payload schema. Keep the payload opaque and do not infer prediction IDs, titles, outcomes, outcome IDs/colors, vote or point totals, winning outcomes, prediction windows, creation/lock timestamps or broadcaster/creator/voter identities from undocumented fields or Prediction Locked Action trigger variables. Do not create a public reaction."
+    if str(source or "").strip().casefold() == "twitch" and name == "predictionupdated":
+        return "Twitch.PredictionUpdated has no published WebSocket payload schema. Keep the payload opaque and do not infer prediction IDs, titles, outcomes, outcome IDs/colors, vote or point totals, prediction windows, creation/update timestamps or broadcaster/creator/voter identities from undocumented fields or Prediction Updated Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "pollupdated":
         return "Twitch.PollUpdated has no published WebSocket payload schema. Keep the payload opaque and do not infer poll IDs, titles, choices, choice IDs, vote totals, regular/reward votes, choice counts, duration, remaining duration, timestamps or broadcaster/creator/voter identities from undocumented fields or Poll Updated Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "pollterminated":
