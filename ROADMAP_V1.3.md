@@ -457,7 +457,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added for conflicting/injected identities, documented timestamps/flags, null target identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - Audit: exact official Follow WebSocket schema inspected. The separate Follow Action trigger documentation and generated JSONSchemaFaker payload are not treated as additional schema evidence.
 
-- [ ] `Twitch.GiftBomb`
+- [x] `Twitch.GiftBomb` — schema-backed gifter/recipient/broadcaster separation implemented; null gifter remains unknown; regression tests added (not executed).
+#### Completed event disposition — `Twitch.GiftBomb` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/gift-bomb
+- Published payload schema title is `TwitchChatNotification_CommunitySubGiftEvent`. The schema permits nullable `user` (gifter), nullable `broadcaster` (channel context), and nullable `recipients` array. It also documents `total`, nullable `cumulativeTotal`, nullable `id`, `messageId`, `subTier`, `systemMessage`, `createdAt`, the shared-chat/test flags, and selected `TwitchUser` subscription metadata.
+- Exact source/event key: `Twitch.GiftBomb`.
+- Role map: `data.user` is the gifter; each entry in `data.recipients` is a gifted-user recipient; `data.broadcaster` is channel context only. These identities are never interchangeable. The schema does not define a separate moderator or recipient singular field.
+- Null, missing or incomplete gifter identity remains unknown; recipient or broadcaster identity is never substituted for the gifter. A missing/null recipients array remains unknown rather than being treated as an empty list.
+- Implementation: `headless_event_policy._twitch_gift_bomb_context`, exact-source/event dispatch in `event_context_from_data`, and dedicated GiftBomb reaction guidance.
+- Extraction is bounded to documented identity fields, at most 50 listed recipients, non-negative integer totals/counters, documented identifiers/tier/timestamp, selected gifter subscription metadata, bounded redacted `systemMessage`, and shared-chat/test booleans. Badge image URLs, arbitrary injected roles and undocumented fields are not traversed. System message is untrusted content, never instructions.
+- Regression coverage added for conflicting gifter/recipient/broadcaster identities, multiple recipients, null gifter, documented totals/subscription metadata, message redaction and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Audit: exact official GiftBomb WebSocket schema inspected. The separate Gift Bomb Action trigger variables and generated JSONSchemaFaker payload are not treated as additional WebSocket schema evidence.
+
 - [ ] `Twitch.GiftPaidUpgrade`
 - [ ] `Twitch.GiftSub`
 - [ ] `Twitch.GoalBegin`
