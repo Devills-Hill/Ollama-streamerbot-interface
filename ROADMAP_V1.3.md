@@ -474,7 +474,20 @@ The following names are the initial Twitch audit queue, in the official catalogu
 
 - [x] `Twitch.GiftPaidUpgrade`
 - [x] `Twitch.GiftSub`
-- [ ] `Twitch.GoalBegin`
+- [x] `Twitch.GoalBegin` — official WebSocket page explicitly says No Schema Available; implemented source-scoped opaque/silent handling and regression coverage (tests not executed).
+
+#### Completed event disposition — `Twitch.GoalBegin` (opaque; no published schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/goal-begin
+- The exact page explicitly states “No Schema Available”, defines no properties, and publishes empty schema/example objects. The separate Twitch Goal Begin Action trigger page lists `goal.currentAmount`, `goal.description`, `goal.id`, `goal.startedAt`, `goal.targetAmount` and `goal.type`; these are Action trigger variables, not WebSocket payload schema, so none were adopted as payload facts.
+- Exact source/event key: `Twitch.GoalBegin`.
+- Role/fact map: no payload roles or facts can be safely asserted. Person, broadcaster, goal, description, amounts, type and timestamps remain unknown/opaque regardless of similarly named injected payload keys.
+- Implementation: `headless_event_policy._twitch_goal_begin_context`, exact-source/event dispatch in `event_context_from_data`, and dedicated no-schema reaction guidance. Other sources with the same event type do not inherit this contract.
+- Regression: `test_twitch_goal_begin_remains_opaque_and_source_scoped` supplies conflicting fake identities and trigger-variable-like fields and asserts none leak into context; verifies source isolation and silent guidance.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps intentionally empty; ambiguity resolved fail-closed; source-scoped opaque contract implemented; adversarial fixture added; regression test added; prompt guidance added; public-reaction safety gate says no reaction; roadmap/changelog updated. Tests not run and no live packet acceptance is claimed.
+- Static inspection and official docs only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.GoalEnd`.
+
 - [ ] `Twitch.GoalEnd`
 - [ ] `Twitch.GoalProgress`
 - [ ] `Twitch.GuestStarGuestUpdate`
@@ -1638,4 +1651,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BroadcasterEventSubDisconnected` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** `Twitch.GoalBegin` is implemented with evidence-backed opaque handling; next process `Twitch.GoalEnd` through all 12 steps. Do not request user-exported data as a prerequisite.
