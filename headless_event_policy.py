@@ -1794,6 +1794,38 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
 
 
 
+
+def _twitch_stream_offline_context(data: dict | None) -> str:
+    """Describe the ended stream and its broadcaster without inventing an actor."""
+    if not isinstance(data, dict):
+        return "TWITCH STREAM OFFLINE; BROADCASTER=unknown."
+
+    broadcaster = data.get("broadcaster")
+    identity = "BROADCASTER (channel whose stream ended)=unknown"
+    if isinstance(broadcaster, dict):
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            raw = broadcaster.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        if fields:
+            identity = f"BROADCASTER (channel whose stream ended){{{', '.join(fields)}}}"
+
+    parts = ["TWITCH STREAM OFFLINE", identity]
+    for field in ("createdAt", "endedAt"):
+        value = data.get(field)
+        if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
+            clean = " ".join(value.strip().split())
+            if clean and not any(ord(ch) < 32 for ch in clean):
+                parts.append(f"{field}={clean}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1000]
+
 def _twitch_shoutout_received_context(data: dict | None) -> str:
     """Keep shoutout creator and receiving broadcaster as distinct identities."""
     if not isinstance(data, dict):
@@ -3784,6 +3816,8 @@ def event_context_from_data(
         return _twitch_shoutout_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "shoutoutreceived":
         return _twitch_shoutout_received_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "streamoffline":
+        return _twitch_stream_offline_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4240,6 +4274,8 @@ def event_reaction_guidance(
         return "Twitch.ShoutoutCreated is schema-backed (TwitchShoutoutCreatedEvent). data.user is a nullable event-associated user and data.broadcaster is nullable channel context; keep them separate. The WebSocket schema does not state whether data.user is the shoutout creator or recipient, and it does not expose a distinct target/recipient field, so do not assert shoutout direction or invent a target. Trigger variable documentation describes user/target roles but is not WebSocket payload schema. Use only bounded documented identities, non-negative integer viewerCount, createdAt, startedAt, cooldownEndsAt, targetCooldownEndsAt and strict shared-chat/test booleans. Null/malformed identities remain unknown."
     if str(source or "").strip().casefold() == "twitch" and name == "shoutoutreceived":
         return "Twitch.ShoutoutReceived is schema-backed (TwitchShoutoutReceivedEvent). data.user is the nullable user who created/sent the shoutout; data.broadcaster is the nullable receiving-channel broadcaster. Keep creator and recipient channel distinct; never call broadcaster the creator or substitute it for missing user. The separate Shoutout Received trigger documentation confirms viewerCount belongs to the user who created the shoutout; it does not add payload fields. Use only bounded documented base-user identities, integer viewerCount, createdAt and strict shared-chat/test booleans. The WebSocket schema has no targetUser, moderator, shoutout ID or cooldown fields; ignore injected values. Null/malformed identities remain unknown."
+    if str(source or "").strip().casefold() == "twitch" and name == "streamoffline":
+        return "Twitch.StreamOffline is schema-backed (TwitchStreamOfflineEvent). The nullable data.broadcaster identifies the channel whose stream ended; it is channel context, not a human actor or a viewer. The schema defines no separate actor, moderator, target or participant. Use only bounded broadcaster base-user identity, createdAt, endedAt and strict isInSharedChat, isSharedChatHost, isFromSharedChatGuest and isTest booleans. Null/malformed broadcaster identity remains unknown; ignore injected streamId, title, game, status, user or other undocumented fields."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
