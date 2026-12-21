@@ -1,4 +1,7 @@
 ## December 21, 2026 — V1.3 event contracts
+- Completed `Twitch.PollCreated` as an opaque/silent exact-source contract because the official WebSocket page explicitly publishes no payload schema. Excluded Poll Created Action trigger variables and all guessed poll, choice, vote, reward-vote, duration, timing and participant facts; no public reaction is authorized. Added adversarial payload, null/non-object and source-isolation regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PollTerminated`.
+
+## December 21, 2026 — V1.3 event contracts
 - Completed `Twitch.PollCompleted` as an opaque/silent exact-source contract because the official WebSocket page explicitly publishes no payload schema. Excluded Poll Completed Action trigger variables and all guessed poll, vote, reward-vote, winner, timing and participant facts; no public reaction is authorized. Added adversarial payload, null/non-object and source-isolation regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PollCreated`.
 
 ## December 21, 2026 — V1.3 event contracts
