@@ -1175,7 +1175,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.BroadcastMonitoringStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastRemoved` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
-- [ ] `YouTube.BroadcastUpdated`
+- [x] `YouTube.BroadcastUpdated` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [ ] `YouTube.FirstWords`
 - [ ] `YouTube.GiftMembershipReceived`
 - [ ] `YouTube.JewelsGifted`
@@ -2819,5 +2819,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Nullable `broadcast` resource contains documented fields: `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime`, `tags`, `defaultLanguage`, `defaultAudioLanguage`, and `status`. Five timestamp fields are required strings; top-level `isTest` is a required boolean.
 - No person/actor/creator/moderator/broadcaster identity is defined. `channelId` is a broadcast resource field, not proof of a person identity.
 - Implementation: `headless_event_policy._youtube_broadcast_started_context`, exact YouTube/BroadcastStarted dispatch and dedicated guidance. Bounded documented metadata only; title/description marked untrusted; tags bounded; malformed/null fields ignored; strict boolean `isTest`.
+- Regression tests cover resource/identity separation, conflicting injected identities, untrusted title/description, timestamp/type handling, null/malformed metadata, strict booleans and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `YouTube.BroadcastUpdated` (schema-backed broadcast resource)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-updated
+- Schema title: `YouTubeGenericBroadcastEvent`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.BroadcastUpdated`.
+- Nullable `broadcast` resource contains documented fields: `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime`, `tags`, `defaultLanguage`, `defaultAudioLanguage`, and `status`. Five timestamp fields are required strings; top-level `isTest` is a required boolean.
+- No person/actor/creator/moderator/broadcaster identity is defined. `channelId` is a broadcast resource field, not proof of a person identity. The similarly named Broadcast Updated Action trigger variables are not WebSocket payload schema and do not expand this contract.
+- Implementation: `headless_event_policy._youtube_broadcast_updated_context`, exact YouTube/BroadcastUpdated dispatch and dedicated guidance. Bounded documented metadata only; title/description marked untrusted; tags bounded; malformed/null fields ignored; strict boolean `isTest`.
 - Regression tests cover resource/identity separation, conflicting injected identities, untrusted title/description, timestamp/type handling, null/malformed metadata, strict booleans and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
