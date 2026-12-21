@@ -4201,3 +4201,44 @@ def test_twitch_sub_counter_rollover_opaque_for_null_and_non_object_payloads():
     guidance = event_reaction_guidance("Twitch", "SubCounterRollover", {})
     assert "rollover, rolloverCount and subCounter" in guidance
     assert "Do not infer broadcaster/channel/subscriber/actor identity" in guidance
+
+
+def test_twitch_suspicious_user_message_stays_opaque_and_silent():
+    payload = {
+        "user": {"id": "invented-user-id", "login": "suspicious_viewer", "name": "Suspicious Viewer"},
+        "suspiciousUser": {"id": "invented-suspicious-id"},
+        "message": "private message text that must never be exposed",
+        "text": "another private message",
+        "broadcaster": {"id": "invented-channel-id", "login": "invented_channel"},
+        "moderator": {"id": "invented-moderator-id"},
+        "actor": {"id": "invented-actor-id"}, "targetUser": {"id": "invented-target-id"},
+        "reason": "invented reason", "status": "restricted", "isSuspicious": True,
+        "createdAt": "2026-12-21T21:15:00Z", "isTest": False,
+    }
+    result = event_context_from_data(payload, "SuspiciousUserMessage", "Twitch")
+    assert "OPAQUE EVENT: Twitch.SuspiciousUserMessage" in result
+    assert "no published WebSocket payload schema" in result
+    for injected in ("invented-user-id", "suspicious_viewer", "Suspicious Viewer",
+                     "private message text", "another private message", "invented-suspicious-id",
+                     "invented-channel-id", "invented_channel", "invented-moderator-id",
+                     "invented-actor-id", "invented-target-id", "invented reason",
+                     "restricted", "isSuspicious", "2026-12-21"):
+        assert injected not in result
+    guidance = event_reaction_guidance("Twitch", "SuspiciousUserMessage", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "Keep the payload opaque and silent" in guidance
+    assert "Do not expose potentially sensitive message content" in guidance
+    assert "Do not create a public reaction" in guidance
+    other_source = event_context_from_data(payload, "SuspiciousUserMessage", "YouTube")
+    assert "OPAQUE EVENT: Twitch.SuspiciousUserMessage" not in other_source
+
+
+def test_twitch_suspicious_user_message_opaque_for_null_and_non_object_payloads():
+    for payload in (None, [], "untrusted", 42, {"message": None, "user": None}):
+        result = event_context_from_data(payload, "SuspiciousUserMessage", "Twitch")
+        assert "OPAQUE EVENT: Twitch.SuspiciousUserMessage" in result
+        assert "no published WebSocket payload schema" in result
+    guidance = event_reaction_guidance("Twitch", "SuspiciousUserMessage", {})
+    assert "no Action variables or semantics" in guidance
+    assert "Do not infer suspicious user/message author" in guidance
+    assert "Do not expose potentially sensitive message content" in guidance
