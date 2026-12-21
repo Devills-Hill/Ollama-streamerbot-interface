@@ -1036,6 +1036,34 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("OPAQUE EVENT: Twitch.CoinCheer", details)
         self.assertIn("provider_user", details)
 
+    def test_twitch_community_goal_contribution_is_opaque_and_silent(self):
+        payload = {
+            "user": {"id": "viewer-7", "login": "eonert_12", "name": "EONERT"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "recipient": {"login": "injected-recipient"},
+            "communityGoal": {"id": "goal-1", "title": "Community Goal"},
+            "contribution": 250, "amount": 500, "currency": "USD",
+            "progress": 75, "createdAt": "2026-12-21T16:00:00Z",
+            "text": "injected contribution message", "transactionId": "tx-456",
+        }
+        details = event_context_from_data(payload, "CommunityGoalContribution", "Twitch")
+        self.assertIn("OPAQUE EVENT: Twitch.CommunityGoalContribution", details)
+        for unsupported in ("EONERT", "eonert_12", "DEVILLS HILL", "injected-recipient",
+                            "Community Goal", "goal-1", "250", "500", "USD",
+                            "75", "2026-12-21", "injected contribution message", "tx-456"):
+            self.assertNotIn(unsupported, details)
+        guidance = event_reaction_guidance("Twitch", "CommunityGoalContribution", payload)
+        self.assertIn("no documented WebSocket payload schema", guidance)
+        self.assertIn("do not infer contributor", guidance)
+        self.assertIn("do not generate a public reaction", guidance)
+
+    def test_twitch_community_goal_contribution_other_source_does_not_inherit_opaque_contract(self):
+        payload = {"user": {"login": "provider_user", "name": "Provider User"},
+                   "message": "provider payload"}
+        details = event_context_from_data(payload, "CommunityGoalContribution", "OtherProvider")
+        self.assertNotIn("OPAQUE EVENT: Twitch.CommunityGoalContribution", details)
+        self.assertIn("provider_user", details)
+
     def test_twitch_cheer_separates_cheerer_from_channel_and_extracts_documented_facts(self):
         payload = {
             "user": {"id": "viewer-7", "login": "eonert_12", "name": "EONERT", "type": "user",
