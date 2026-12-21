@@ -1822,3 +1822,38 @@ def test_twitch_prediction_updated_opaque_contract_handles_null_and_non_object_d
         assert "Do not extract or infer a prediction ID" in result
 
 
+
+
+def test_twitch_present_viewers_without_websocket_schema_stays_opaque():
+    payload = {
+        "viewers": [
+            {"id": "viewer-1", "login": "eonert_12", "display": "EONERT"},
+            {"id": "viewer-2", "login": "devills_hill", "display": "DEVILLS HILL"},
+        ],
+        "count": 2,
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "user": {"id": "viewer-id", "login": "eonert_12"},
+        "timestamp": "2026-12-21T20:00:00Z",
+        "isPresent": True,
+    }
+    result = event_context_from_data(payload, "PresentViewers", "Twitch")
+    assert "Twitch.PresentViewers has no published WebSocket payload schema" in result
+    assert "OPAQUE EVENT" in result
+    for injected in ("eonert_12", "EONERT", "DEVILLS HILL", "viewer-1", "viewer-2",
+                     "channel-id", "2026-12-21", "2"):
+        assert injected not in result
+
+    guidance = event_reaction_guidance("Twitch", "PresentViewers", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "Present Viewers Action trigger variables" in guidance
+    assert "Do not create a public reaction" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "PresentViewers")
+    assert "OPAQUE EVENT: Twitch.PresentViewers" not in other_source
+
+
+def test_twitch_present_viewers_opaque_contract_handles_null_and_non_object_data():
+    for payload in (None, {}, [], "untrusted"):
+        result = event_context_from_data(payload, "PresentViewers", "Twitch")
+        assert "OPAQUE EVENT" in result
+        assert "no published WebSocket payload schema" in result
+        assert "Do not extract or infer a viewer list" in result
