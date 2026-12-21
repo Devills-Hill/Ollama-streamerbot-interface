@@ -8579,3 +8579,53 @@ def test_elgato_camera_hub_prompter_mode_changed_is_opaque_for_null_and_malforme
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterModeChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_prompter_opacity_changed_is_opaque_and_source_isolated():
+    payload = {
+        "opacity": 0.37,
+        "opacityValue": "Private opacity",
+        "opacityUnits": "private-units",
+        "previousOpacity": "old-opacity",
+        "transparency": "private-transparency",
+        "displayOpacity": 0.91,
+        "prompter": "Private prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Private device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterOpacityChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterOpacityChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "0.37", "Private opacity", "private-units", "old-opacity",
+        "private-transparency", "0.91", "Private prompter", "Private chapter",
+        "private-chapter", "Private script content", "Private channel",
+        "Private device", "private-device", "injected_owner",
+        "injected_broadcaster", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterOpacityChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterOpacityChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_opacity_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"opacity": None, "opacityValue": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterOpacityChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterOpacityChanged" in result
+        assert "no published WebSocket payload schema" in result
