@@ -965,7 +965,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.UserBanned` — schema-backed moderator actor, banned target and broadcaster context kept distinct; bounded untrusted reason, createdAt and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.UserTimedOut` — schema-backed moderator actor, timed-out target and broadcaster context kept distinct; duration, createdAt, bounded untrusted reason and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.UserUnbanned` — schema-backed moderator actor, unbanned target and broadcaster context kept distinct; createdAt and strict Shared Chat/test flags; unsupported reason/message fields ignored; adversarial regression tests added (not executed).
-- [ ] `Twitch.UserUntimedOut`
+- [x] `Twitch.UserUntimedOut` — schema-backed moderator actor, untimed-out target and broadcaster context kept distinct; createdAt and strict Shared Chat/test flags; unsupported reason/duration ignored; adversarial regression tests added (not executed).
 - [ ] `Twitch.ViewerCountUpdate`
 - [ ] `Twitch.VipAdded`
 - [ ] `Twitch.VipRemoved`
@@ -2639,3 +2639,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting moderator/target/broadcaster and injected identities, null/malformed roles, unsupported reason/message fields, strict timestamp/boolean handling, non-object payloads and source isolation.
 - Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.UserUntimedOut`.
+
+
+
+### Event audit — Twitch.UserUntimedOut — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.UserUntimedOut`.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/user-untimed-out — schema title `TwitchChannelModerateUntimeoutEvent`; `additionalProperties: false`.
+- Role map: nullable `data.moderator` = moderator/actor; nullable `data.targetUser` = untimed-out user/target; nullable `data.broadcaster` = channel context only. Keep identities distinct; null/malformed values remain unknown.
+- Fact map: bounded base-user id/login/name/type for each documented identity; `createdAt`; strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest`.
+- The published WebSocket schema defines no reason or duration. Separate Action trigger variables are not WebSocket payload evidence and are not imported.
+- Implemented `_twitch_user_untimedout_context`, exact `Twitch + UserUntimedOut` dispatch and dedicated schema-aware guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for conflicting moderator/target/broadcaster and injected identities, null/malformed roles, unsupported reason/duration, strict timestamp/boolean handling, non-object payloads and source isolation.
+- Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.ViewerCountUpdate`.
