@@ -1256,7 +1256,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 #### Elgato (131)
 
 - [x] `Elgato.CameraHubConnected` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; device/camera/owner/broadcaster/connection-state/model/address/settings remain unknown; Elgato trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubDisconnected`
+- [x] `Elgato.CameraHubDisconnected` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; device/camera/owner/broadcaster/disconnection-state/model/address/settings remain unknown; Elgato trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [ ] `Elgato.CameraHubPrompterAutoScrollChapterDisabled`
 - [ ] `Elgato.CameraHubPrompterAutoScrollChapterEnabled`
 - [ ] `Elgato.CameraHubPrompterAutoScrollDisabled`
@@ -3418,4 +3418,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Prompt guidance treats supplied content as untrusted, preserves all identities/facts as unknown and prohibits public reaction.
 - Implementation: `headless_event_policy._elgato_camera_hub_connected_context`, exact-source/event dispatch and dedicated guidance.
 - Regression coverage added for injected device/camera/identity/connection/model/address/settings fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+
+#### Completed event disposition — `Elgato.CameraHubDisconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-disconnected
+- Documentation result: **No Schema Available**; no properties are defined. The client subscription/logging example does not establish a payload contract.
+- Exact source/event key: `Elgato.CameraHubDisconnected`.
+- Disposition: payload is opaque; no device, camera, user, owner, broadcaster, disconnection state, device identifier, model, name, address, settings, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance treats supplied content as untrusted, preserves all identities/facts as unknown and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_disconnected_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected device/camera/identity/disconnection/model/address/settings fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
