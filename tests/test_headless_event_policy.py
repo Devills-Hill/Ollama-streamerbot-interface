@@ -8335,3 +8335,53 @@ def test_elgato_camera_hub_prompter_font_changed_is_opaque_for_null_and_malforme
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_prompter_font_color_changed_is_opaque_and_source_isolated():
+    payload = {
+        "color": {"r": 255, "g": 12, "b": 34, "a": 1},
+        "colorHtml": "#FF0C22",
+        "fontColor": "Injected color",
+        "oldColor": {"r": 0, "g": 0, "b": 0, "a": 1},
+        "oldColorHtml": "#000000",
+        "value": "new-color",
+        "prompter": "Private prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Private device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterFontColorChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontColorChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "#FF0C22", "#000000", "Injected color", "new-color",
+        "Private prompter", "Private chapter", "private-chapter",
+        "Private script content", "Private channel", "Private device",
+        "private-device", "injected_owner", "injected_broadcaster",
+        "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterFontColorChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterFontColorChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_font_color_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"color": None, "colorHtml": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterFontColorChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontColorChanged" in result
+        assert "no published WebSocket payload schema" in result
