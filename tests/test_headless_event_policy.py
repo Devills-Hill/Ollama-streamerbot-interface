@@ -481,3 +481,29 @@ def test_twitch_goal_end_keeps_ended_at_contract_separate_from_goal_progress():
         "currentAmount": 5, "targetAmount": 10, "endedAt": "must-not-appear",
     }, "GoalProgress", "Twitch")
     assert "endedAt" not in progress and "must-not-appear" not in progress
+
+
+
+def test_twitch_guest_star_session_begin_without_schema_stays_opaque():
+    payload = {
+        "sessionId": "injected-session",
+        "startedAt": "2026-12-21T12:00:00Z",
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "guest": {"id": "guest-id", "login": "eonert_12", "name": "EONERT"},
+        "user": {"login": "injected_actor"},
+        "moderator": {"login": "injected_moderator"},
+        "slot": {"id": "slot-id"},
+    }
+    result = event_context_from_data(payload, "GuestStarSessionBegin", "Twitch")
+    assert result.startswith("OPAQUE EVENT: Twitch.GuestStarSessionBegin")
+    for value in ("injected-session", "2026-12-21T12:00:00Z", "devills_hill", "DEVILLS HILL",
+                  "eonert_12", "EONERT", "injected_actor", "injected_moderator", "slot-id"):
+        assert value not in result
+
+    guidance = event_reaction_guidance("Twitch", "GuestStarSessionBegin")
+    assert "no documented WebSocket payload schema" in guidance
+    assert "trigger variables such as sessionId and startedAt are not WebSocket payload evidence" in guidance
+    assert "Do not generate a public reaction" in guidance
+
+    other_source = event_context_from_data(payload, "GuestStarSessionBegin", "YouTube")
+    assert "OPAQUE EVENT: Twitch.GuestStarSessionBegin" not in other_source
