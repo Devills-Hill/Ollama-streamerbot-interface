@@ -4013,3 +4013,58 @@ def test_twitch_stream_online_null_roles_and_strict_optional_metadata():
         assert "TWITCH STREAM ONLINE" in event_context_from_data(invalid, "StreamOnline", "Twitch")
     other_source = event_context_from_data(payload, "YouTube", "StreamOnline")
     assert "TWITCH STREAM ONLINE" not in other_source
+
+
+def test_twitch_stream_update_keeps_broadcaster_and_old_new_game_facts_distinct():
+    payload = {
+        "broadcaster": {"id": "channel-55", "login": "channel_owner", "name": "Channel Owner", "type": "broadcaster"},
+        "channelId": "channel-55", "channel": "channel_owner",
+        "createdAt": "2026-12-21T20:30:00Z",
+        "status": "New stream title", "oldStatus": "Previous stream title",
+        "oldGame": {"id": "game-old", "name": "Old Category", "igdbId": "igdb-old", "boxArtUrl": "https://example.invalid/old.jpg"},
+        "game": {"id": "game-new", "name": "New Category", "igdbId": "igdb-new", "boxArtUrl": "https://example.invalid/new.jpg"},
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "user": {"id": "not-an-actor"}, "moderator": {"id": "not-a-moderator"},
+        "id": "unsupported-stream-id", "type": "unsupported-stream-type",
+        "viewerCount": 888, "tags": ["unsupported"], "gameUpdate": True, "statusUpdate": True,
+    }
+    result = event_context_from_data(payload, "StreamUpdate", "Twitch")
+    assert "TWITCH STREAM UPDATED" in result
+    assert "BROADCASTER (channel whose stream metadata changed){provider_id=channel-55, login=channel_owner, display_name=Channel Owner, type=broadcaster}" in result
+    assert "channelId=channel-55" in result and "channel=channel_owner" in result
+    assert "createdAt=2026-12-21T20:30:00Z" in result
+    assert "status=New stream title" in result and "oldStatus=Previous stream title" in result
+    assert "oldGame{id=game-old, name=Old Category, igdbId=igdb-old}" in result
+    assert "game{id=game-new, name=New Category, igdbId=igdb-new}" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("https://example.invalid", "not-an-actor", "not-a-moderator", "unsupported-stream-id", "unsupported-stream-type", "viewerCount=888", "gameUpdate", "statusUpdate", "tags=unsupported"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "StreamUpdate", payload)
+    assert "TwitchChannelUpdateEvent" in guidance
+    assert "channel whose stream metadata changed" in guidance
+    assert "does not define top-level stream id/type" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "StreamUpdate")
+    assert "TWITCH STREAM UPDATED" not in other_source
+
+
+def test_twitch_stream_update_null_roles_and_strict_optional_facts():
+    payload = {
+        "broadcaster": None, "channelId": 17, "channel": [],
+        "createdAt": None, "status": True, "oldStatus": {"value": "bad"},
+        "oldGame": {"id": 9, "name": " ", "igdbId": False, "boxArtUrl": "https://must-not-leak"},
+        "game": "not-an-object",
+        "isInSharedChat": True, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": None, "isTest": False,
+    }
+    result = event_context_from_data(payload, "StreamUpdate", "Twitch")
+    assert "BROADCASTER (channel whose stream metadata changed)=unknown" in result
+    for invalid_field in ("channelId=", "channel=", "createdAt=", "status=", "oldStatus="):
+        assert invalid_field not in result
+    assert "oldGame{id=" not in result and "must-not-leak" not in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "TWITCH STREAM UPDATED" in event_context_from_data(invalid, "StreamUpdate", "Twitch")
+    other_source = event_context_from_data(payload, "YouTube", "StreamUpdate")
+    assert "TWITCH STREAM UPDATED" not in other_source
