@@ -1267,3 +1267,43 @@ def test_twitch_permitted_terms_deleted_rejects_malformed_schema_values():
     assert "createdAt=" not in result and "FromAutoMod=" not in result and "isTest=" not in result
     assert "termCount=unknown" in result
     assert "not-to-leak" not in result and "INJECTION" not in result
+
+
+def test_twitch_poll_archived_without_websocket_schema_stays_opaque():
+    payload = {
+        "poll": {
+            "id": "poll-id-injected",
+            "title": "Injected poll title",
+            "choices": [{"title": "Choice A", "votes": 99}],
+            "winningChoice": {"title": "Injected winner"},
+            "totalVotes": 100,
+            "startedAt": "2026-12-21T18:00:00Z",
+            "endedAt": "2026-12-21T18:05:00Z",
+        },
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "user": {"id": "viewer-id", "login": "viewer"},
+        "moderator": {"id": "mod-id", "login": "moderator"},
+    }
+    result = event_context_from_data(payload, "PollArchived", "Twitch")
+    assert "Twitch.PollArchived has no published WebSocket payload schema" in result
+    assert "OPAQUE EVENT" in result
+    for injected in (
+        "poll-id-injected", "Injected poll title", "Choice A", "Injected winner",
+        "devills_hill", "viewer", "moderator", "99", "100", "2026-12-21",
+    ):
+        assert injected not in result
+
+    guidance = event_reaction_guidance("Twitch", "PollArchived", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "Poll Archived Action trigger variables" in guidance
+    assert "Do not create a public reaction" in guidance
+    other_source = event_context_from_data(payload, "PollArchived", "YouTube")
+    assert "OPAQUE EVENT: Twitch.PollArchived" not in other_source
+
+
+def test_twitch_poll_archived_opaque_contract_handles_null_and_non_object_data():
+    for payload in (None, {}, [], "untrusted"):
+        result = event_context_from_data(payload, "PollArchived", "Twitch")
+        assert "OPAQUE EVENT" in result
+        assert "no published WebSocket payload schema" in result
+        assert "Do not extract or infer a poll ID" in result
