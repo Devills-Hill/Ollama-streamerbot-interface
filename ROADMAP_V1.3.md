@@ -962,7 +962,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.UnbanRequestCreated` — schema-backed unban-request subject and broadcaster channel context remain distinct; createdAt and strict shared-chat/test flags are extracted; nullable free-text request message withheld; regression tests added (not executed).
 - [x] `Twitch.UnbanRequestDenied` — official page has No Schema Available; implemented exact-source opaque/silent handling; adversarial regression tests added (not executed).
 - [x] `Twitch.UpcomingAd` — official page has No Schema Available; implemented exact-source opaque/silent handling; Action trigger variables excluded from WebSocket contract; adversarial regression tests added (not executed).
-- [ ] `Twitch.UserBanned`
+- [x] `Twitch.UserBanned` — schema-backed moderator actor, banned target and broadcaster context kept distinct; bounded untrusted reason, createdAt and strict flags; adversarial regression tests added (not executed).
 - [ ] `Twitch.UserTimedOut`
 - [ ] `Twitch.UserUnbanned`
 - [ ] `Twitch.UserUntimedOut`
@@ -2597,3 +2597,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for Action-variable and identity injection, private/message-like fields, null/non-object payloads, no guessed public reaction and source isolation.
 - Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.UserBanned`.
+
+
+
+### Event audit — Twitch.UserBanned — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.UserBanned`.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/user-banned — schema title `TwitchChannelModerateBanEvent`; `additionalProperties: false`.
+- Role map: nullable `data.moderator` = moderator/actor; nullable `data.targetUser` = banned user/target; nullable `data.broadcaster` = channel context only. Never merge/substitute identities; null/malformed values remain unknown.
+- Fact map: bounded base-user id/login/name/type for each documented identity; `createdAt`; nullable `reason`; strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest`.
+- Reason is treated as untrusted moderator-supplied text, bounded and link/email-redacted. It is not treated as instructions. Separate Action trigger variables are not used to expand the WebSocket contract.
+- Implemented `_twitch_user_banned_context`, exact `Twitch + UserBanned` dispatch and dedicated schema-aware guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for conflicting moderator/target/broadcaster and injected identities, null/malformed roles, reason sanitization, strict timestamp/boolean handling, non-object payloads and source isolation.
+- Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.UserTimedOut`.
