@@ -812,7 +812,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.PredictionUpdated` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [x] `Twitch.PresentViewers` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [x] `Twitch.PrimePaidUpgrade` — documented subscriber/broadcaster roles and upgrade metadata implemented with adversarial regression tests (not executed).
-- [ ] `Twitch.PyramidBroken`
+- [x] `Twitch.PyramidBroken` — schema-backed breaker/owner roles and documented pyramid facts implemented with adversarial regression tests (not executed).
 - [ ] `Twitch.PyramidSuccess`
 - [ ] `Twitch.Raid`
 - [ ] `Twitch.RaidCancelled`
@@ -2031,3 +2031,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added regression coverage for distinct identities, null/missing identities, malformed metadata, withheld fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.PyramidBroken`.
+
+
+### Event audit — Twitch.PyramidBroken — 2026-12-21
+
+- Completed all 12 sequential audit steps for `Twitch.PyramidBroken` against the official `PyramidBrokenEvent` WebSocket schema. `data.user` is the person who broke/destroyed the pyramid. The separate top-level `ownerId`, `ownerUsername` and `ownerDisplay` fields identify the person who initiated/owns the pyramid. The trigger documentation independently confirms that the user variables refer to the person who destroyed it and labels the owner fields as the initiator. These roles must never be merged or substituted.
+- Implemented exact-source extraction of breaker identity and documented role/subscribed/type fields, separate nullable owner identity, `total`, `width`, nullable `emote`, `FirstMessage`, nullable `FirstMessageTimestamp`, and `ReturningChatter`. No broadcaster/creator identity is inferred. Null, missing and malformed identity values remain unknown; booleans are not accepted as integers.
+- Added regression coverage for conflicting breaker/owner identities, missing/null roles, malformed values, non-object payloads and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.PyramidSuccess`.
