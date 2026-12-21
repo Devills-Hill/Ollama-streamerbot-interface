@@ -600,6 +600,37 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("added_from_automod=", details)
         self.assertNotIn("isTest=", details)
 
+    def test_twitch_blocked_terms_deleted_separates_moderator_and_broadcaster(self):
+        details = event_context_from_data({
+            "moderator": {"id": "mod-7", "login": "helper", "name": "Helper"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "terms": ["removed phrase", "other removed text"],
+            "fromAutomod": True,
+            "createdAt": "2026-12-21T12:00:00Z",
+            "isTest": False,
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+        }, "BlockedTermsDeleted", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator){provider_id=mod-7, login=helper, display_name=Helper}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        self.assertIn("deleted_term_count=2; deleted-term text withheld", details)
+        self.assertIn("deleted_from_automod=true", details)
+        self.assertNotIn("removed phrase", details)
+        self.assertNotIn("other removed text", details)
+
+    def test_twitch_blocked_terms_deleted_keeps_null_moderator_unknown(self):
+        details = event_context_from_data({
+            "moderator": None,
+            "broadcaster": {"login": "devills_hill"},
+            "terms": None,
+            "fromAutomod": "true",
+        }, "BlockedTermsDeleted", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator)=unknown", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator)", details)
+        self.assertNotIn("deleted_term_count=", details)
+        self.assertNotIn("deleted_from_automod=", details)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
