@@ -1756,6 +1756,59 @@ def _twitch_modiversary_context(data: dict | None) -> str:
 
 
 
+
+
+def _twitch_shared_modiversary_context(data: dict | None) -> str:
+    """Keep Shared Modiversary subject and both channel contexts distinct."""
+    if not isinstance(data, dict):
+        return "SHARED MODIVERSARY SUBJECT (user)=unknown; BROADCASTER=unknown; SHARED CHAT SOURCE=unknown."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    user = data.get("user")
+    parts = [
+        identity("SHARED MODIVERSARY SUBJECT (user; person whose anniversary is marked)", user),
+        identity("BROADCASTER (receiving channel context only)", data.get("broadcaster")),
+        identity("SHARED CHAT SOURCE (origin channel context only)", data.get("source")),
+    ]
+    if isinstance(user, dict):
+        role = user.get("role")
+        if isinstance(role, int) and not isinstance(role, bool) and role in (0, 1, 2, 3, 4):
+            parts.append(f"user.role={role}")
+        subscribed = user.get("subscribed")
+        if isinstance(subscribed, bool):
+            parts.append(f"user.subscribed={str(subscribed).lower()}")
+        months_subscribed = user.get("monthsSubscribed")
+        if isinstance(months_subscribed, int) and not isinstance(months_subscribed, bool) and 0 <= months_subscribed <= 2_147_483_647:
+            parts.append(f"user.monthsSubscribed={months_subscribed}")
+        for field in ("subscriptionTier", "color"):
+            value = user.get(field)
+            if isinstance(value, str) and value.strip() and len(value.strip()) <= 40 and not any(ord(ch) < 32 for ch in value):
+                parts.append(f"user.{field}={' '.join(value.strip().split())}")
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if clean and not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    months = data.get("months")
+    if isinstance(months, int) and not isinstance(months, bool) and 0 <= months <= 2_147_483_647:
+        parts.append(f"months={months}")
+    for field in ("isTest", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1400]
+
 def _twitch_shared_chat_user_untimedout_context(data: dict | None) -> str:
     """Keep shared-chat untimeout moderator, target and channel identities separate."""
     if not isinstance(data, dict):
@@ -3581,6 +3634,8 @@ def event_context_from_data(
         return _twitch_pay_it_forward_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "modiversary":
         return _twitch_modiversary_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedmodiversary":
+        return _twitch_shared_modiversary_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4029,6 +4084,8 @@ def event_reaction_guidance(
         return "A Twitch PermittedTermsDeleted event identifies data.moderator as the moderator actor and data.broadcaster as channel context only. These identities are never interchangeable. The schema spells the source fields exactly FromAutoMod and Terms. You may report the validated deleted-term count, but never reproduce permitted term contents; these are moderation configuration data, not public chat content. Missing/null/malformed identities remain unknown; do not infer moderator identity from Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "payitforward":
         return "A Twitch PayItForward event distinguishes data.user (the person paying the gifted subscription forward), data.gifterUser (the original gifter), and data.broadcaster (channel context only). Never merge or substitute these identities. If gifterIsAnonymous is true, treat the original gifter as anonymous even if a gifterUser object is present. Missing or null identities remain unknown. Use only documented subscription metadata and timestamps; do not expose systemMessage or messageId as trusted facts."
+    if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
+        return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
         return "A Twitch Modiversary event identifies the person whose anniversary is being marked only through data.user. data.broadcaster is channel context, never the anniversary subject. If user is null, missing or incomplete, keep the subject unknown; never substitute the broadcaster. The documented months field is the anniversary-month count; do not infer moderator tenure beyond that field. Do not expose message text, systemMessage, parts, badges or message identifiers."
     if str(source or "").strip().casefold() == "twitch" and name == "moderatoradded":
