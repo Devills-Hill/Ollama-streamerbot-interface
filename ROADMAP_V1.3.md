@@ -816,7 +816,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.PyramidSuccess` — schema-backed creator identity and documented pyramid facts implemented with adversarial regression tests (not executed).
 - [x] `Twitch.Raid` — schema-backed raider identity, viewer count and event metadata implemented with adversarial regression tests (not executed).
 - [x] `Twitch.RaidCancelled` — official WebSocket page has no schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Twitch.RaidSend`
+- [x] `Twitch.RaidSend` — schema-backed destination-channel identity and documented raid metadata implemented with adversarial regression tests (not executed).
 - [ ] `Twitch.RaidStart`
 - [ ] `Twitch.ReSub`
 - [ ] `Twitch.RewardCreated`
@@ -2069,3 +2069,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for conflicting identities, Action-trigger-like fields, null/non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.RaidSend`.
+
+
+### Event audit — Twitch.RaidSend — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.RaidSend` event against the official `TwitchChannelModerateRaidSendEvent` WebSocket schema.
+- The nullable `data.targetUser` identifies the destination channel being raided. It is not the channel sending the raid and is not interchangeable with broadcaster, raider or other user fields. The separate Raid Send Action trigger describes its raid-user variables as the user being raided; those trigger variables were used only to corroborate role meaning, not as WebSocket field evidence.
+- Implemented exact-source extraction of nullable target-user `id`, `login`, `name` and documented `type`, integer `viewers`, `createdAt` and shared-chat/test flags. Null/malformed target identities remain unknown; no fallback to sender/broadcaster/other participants. Boolean values are rejected as integers; bounded strings and strict booleans are enforced. `profileImageUrl` is deliberately withheld.
+- Added adversarial regression coverage for conflicting target/sender/broadcaster identities, null target, malformed fields, withheld profile URL, non-object payloads and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.RaidStart`.
