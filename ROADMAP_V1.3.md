@@ -145,7 +145,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.BotEventSubConnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BotEventSubDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BotWhisper` — sender identity is schema-backed; private whisper text/ID withheld and public reactions prohibited; regression tests added (not executed).
-- [ ] `Twitch.BroadcasterAuthenticated`
+- [x] `Twitch.BroadcasterAuthenticated` — no WebSocket schema is published; explicit opaque/internal-authentication disposition implemented and regression tests added (not executed).
 - [ ] `Twitch.BroadcasterChatConnected`
 - [ ] `Twitch.BroadcasterChatDisconnected`
 - [ ] `Twitch.BroadcasterEventSubConnected`
@@ -273,6 +273,17 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [ ] `Twitch.Whisper`
 
 
+
+#### Completed event disposition — `Twitch.BroadcasterAuthenticated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/broadcaster-authenticated
+- Documentation result: **No Schema Available**. The separate trigger page confirms the authentication event but provides no WebSocket payload schema; no trigger variables are used as payload fields.
+- Exact source/event key: `Twitch.BroadcasterAuthenticated`.
+- Disposition: the event name itself establishes that broadcaster authentication occurred. Payload is opaque; no account identity, user ID, token, permissions or other fields are inferred or extracted.
+- Prompt guidance treats this as an internal authentication-status event and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_broadcaster_authenticated_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with injected account/user/broadcaster/token/scope fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque status disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Completed event contract — `Twitch.BotWhisper`
 
@@ -1299,4 +1310,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BroadcasterAuthenticated` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BroadcasterChatConnected` through all 12 steps. Do not request user-exported data as a prerequisite.
