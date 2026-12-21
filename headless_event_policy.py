@@ -226,8 +226,8 @@ def _twitch_power_up_redemption_context(data: dict | None) -> str:
         if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
             return ""
         clean = " ".join(value.strip().split())
-        clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
-        clean = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[email]", clean)
+        clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
         if any(ord(ch) < 32 for ch in clean):
             return ""
         return clean[:limit]
