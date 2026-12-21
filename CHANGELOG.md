@@ -1,3 +1,5 @@
+> December 21, 2026 V1.2 Watch Streak identity attribution hardening: `Twitch.WatchStreak` event context now treats `data.user` as the streak subject and `data.broadcaster` as channel context, labels the roles explicitly for reaction generation, and never substitutes broadcaster identity when the subject is missing or unusable. Added offline regression cases for conflicting viewer/broadcaster identities and missing subject identity. Static review only; tests not run. The broader documented event-schema/identity-role audit remains in progress.
+
 # Changelog
 
 ## [1.2.0] - 2026-12-20
