@@ -1036,6 +1036,49 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("OPAQUE STATUS EVENT", details)
         self.assertIn("provider_user", details)
 
+    def test_twitch_chat_subscriber_mode_off_separates_moderator_and_channel_and_uses_schema_fields(self):
+        payload = {
+            "moderator": {"id": "mod-sub-1", "login": "eonert_12", "name": "EONERT", "type": "moderator"},
+            "broadcaster": {"id": "channel-sub-1", "login": "devills_hill", "name": "DEVILLS HILL", "type": "broadcaster"},
+            "createdAt": "2026-12-21T15:00:00Z",
+            "subscriberOnly": False,
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+            "isTest": False,
+            "user": {"login": "injected-viewer"},
+            "targetUser": {"login": "injected-target"},
+            "reason": "undocumented reason",
+            "duration": 99,
+        }
+        details = event_context_from_data(payload, "ChatSubscriberModeOff", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator){provider_id=mod-sub-1, login=eonert_12, display_name=EONERT}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-sub-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        for expected in ("createdAt=2026-12-21T15:00:00Z", "subscriberOnly=false",
+                         "isInSharedChat=true", "isSharedChatHost=false",
+                         "isFromSharedChatGuest=true", "isTest=false"):
+            self.assertIn(expected, details)
+        for unsupported in ("injected-viewer", "injected-target", "undocumented reason", "duration=99"):
+            self.assertNotIn(unsupported, details)
+        guidance = event_reaction_guidance("Twitch", "ChatSubscriberModeOff", payload)
+        self.assertIn("explicitly supplied moderator identity", guidance)
+        self.assertIn("broadcaster is channel context, not the actor", guidance)
+        self.assertIn("do not infer targets or reason", guidance)
+
+    def test_twitch_chat_subscriber_mode_off_null_moderator_remains_unknown_and_source_isolated(self):
+        payload = {
+            "moderator": None,
+            "broadcaster": {"id": "channel-sub-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "subscriberOnly": False,
+        }
+        details = event_context_from_data(payload, "ChatSubscriberModeOff", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator)=unknown", details)
+        self.assertNotIn("DEVILLS HILL", details.split(";")[0])
+        guidance = event_reaction_guidance("Twitch", "ChatSubscriberModeOff", payload)
+        self.assertIn("Keep missing moderator identity unknown", guidance)
+        other_source = event_context_from_data(payload, "ChatSubscriberModeOff", "OtherProvider")
+        self.assertNotIn("MODERATOR/ACTOR", other_source)
+
     def test_twitch_chat_slow_mode_off_separates_moderator_and_channel_and_uses_schema_fields(self):
         payload = {
             "moderator": {"id": "mod-1", "login": "eonert_12", "name": "EONERT", "type": "moderator"},
