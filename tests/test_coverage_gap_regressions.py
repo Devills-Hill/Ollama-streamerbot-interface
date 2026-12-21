@@ -15,6 +15,7 @@ from headless_event_policy import (
     classify_event_route,
     event_category,
     event_context_from_data,
+    event_reaction_guidance,
     event_reaction_cooldown_seconds,
     scene_name_from_event,
     stable_event_key as headless_stable_event_key,
@@ -444,6 +445,26 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("channelPoints=", details)
         self.assertNotIn("counter=", details)
         self.assertNotIn("private@example.com", details)
+
+    def test_twitch_automod_message_held_is_opaque_without_websocket_schema(self):
+        details = event_context_from_data({
+            "user": {"id": "viewer-42", "login": "eonert_12", "name": "EONERT"},
+            "broadcaster": {"login": "devills_hill"},
+            "rawInput": "private held content",
+            "message": "held message text",
+            "category": "harassment",
+            "level": 2,
+            "messageId": "held-1",
+        }, "AutoModMessageHeld", "Twitch")
+        self.assertIn("OPAQUE EVENT: Twitch.AutoModMessageHeld", details)
+        self.assertIn("no published WebSocket payload schema", details)
+        for untrusted in ("eonert_12", "devills_hill", "private held content", "held message text", "harassment", "held-1"):
+            self.assertNotIn(untrusted, details)
+        guidance = event_reaction_guidance("Twitch", "AutoModMessageHeld", {
+            "rawInput": "private held content",
+        })
+        self.assertIn("no documented WebSocket payload schema", guidance)
+        self.assertIn("remain silent", guidance)
 
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
