@@ -3526,3 +3526,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.BroadcastUpdated` using official `YouTubeGenericBroadcastEvent`. Kept nullable broadcast resource distinct from human identities; retained documented metadata, bounded tags, strict isTest and typed timestamps; marked title/description untrusted and ignored injected actor/creator/moderator/broadcaster identities. Action trigger variables were not treated as WebSocket schema. Added adversarial regression tests for role separation, timestamp/type handling, null/malformed metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.FirstWords`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.FirstWords` using official `YouTubeMessageEvent`. Kept nullable `user` as message author and `broadcast` as separate resource context; retained documented user flags, broadcast metadata, message/event/timestamp facts, metadata and bounded emote facts. Message and provider text are untrusted; profile/emote URLs and untyped parts withheld. Added adversarial regression tests for role separation, text sanitization, strict types, null/malformed data and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.GiftMembershipReceived`.
