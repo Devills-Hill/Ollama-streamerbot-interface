@@ -961,7 +961,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.UnbanRequestApproved` — schema-backed unban-request subject, approving moderator and broadcaster channel context remain distinct; createdAt and strict shared-chat/test flags are extracted; optional free-text message withheld; regression tests added (not executed).
 - [x] `Twitch.UnbanRequestCreated` — schema-backed unban-request subject and broadcaster channel context remain distinct; createdAt and strict shared-chat/test flags are extracted; nullable free-text request message withheld; regression tests added (not executed).
 - [x] `Twitch.UnbanRequestDenied` — official page has No Schema Available; implemented exact-source opaque/silent handling; adversarial regression tests added (not executed).
-- [ ] `Twitch.UpcomingAd`
+- [x] `Twitch.UpcomingAd` — official page has No Schema Available; implemented exact-source opaque/silent handling; Action trigger variables excluded from WebSocket contract; adversarial regression tests added (not executed).
 - [ ] `Twitch.UserBanned`
 - [ ] `Twitch.UserTimedOut`
 - [ ] `Twitch.UserUnbanned`
@@ -2584,3 +2584,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests injecting conflicting identities, private text, reason, status and timestamp-like fields; tests verify no data leaks, no public reaction from guessed details, null/non-object handling and source isolation.
 - Tests added but not run. Static documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.UpcomingAd`.
+
+
+
+### Event audit — Twitch.UpcomingAd — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.UpcomingAd`.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/upcoming-ad — explicitly states **No Schema Available**; only the subscription client example is supplied.
+- The separate Upcoming Ad Action trigger page documents `adLength`, `minutes`, `nextAdAt` and `snoozesLeft` as Action trigger variables. These are not WebSocket payload fields and are not imported.
+- No WebSocket identity, ad duration, countdown, schedule, timestamp, snooze count or other event fact is established. Do not infer any from injected payload properties.
+- Implemented `_twitch_upcoming_ad_context`, exact `Twitch + UpcomingAd` dispatch and dedicated opaque/non-reactive guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for Action-variable and identity injection, private/message-like fields, null/non-object payloads, no guessed public reaction and source isolation.
+- Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.UserBanned`.
