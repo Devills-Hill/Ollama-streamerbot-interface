@@ -4068,3 +4068,40 @@ def test_twitch_stream_update_null_roles_and_strict_optional_facts():
         assert "TWITCH STREAM UPDATED" in event_context_from_data(invalid, "StreamUpdate", "Twitch")
     other_source = event_context_from_data(payload, "YouTube", "StreamUpdate")
     assert "TWITCH STREAM UPDATED" not in other_source
+
+
+def test_twitch_stream_update_game_on_connect_stays_opaque_and_silent():
+    payload = {
+        "broadcaster": {"id": "must-not-be-broadcaster", "login": "invented_channel"},
+        "channel": "invented_channel",
+        "game": {"id": "game-123", "name": "Invented Category"},
+        "gameId": "game-123", "gameName": "Invented Category",
+        "status": "Invented stream title", "title": "Invented stream title",
+        "user": {"id": "invented-user"}, "moderator": {"id": "invented-moderator"},
+        "viewerCount": 456, "createdAt": "2026-12-21T20:45:00Z",
+        "connected": True, "isConnected": True,
+        "isTest": False, "isInSharedChat": True,
+    }
+    result = event_context_from_data(payload, "StreamUpdateGameOnConnect", "Twitch")
+    assert "OPAQUE EVENT: Twitch.StreamUpdateGameOnConnect" in result
+    assert "no published WebSocket payload schema" in result
+    for injected in ("must-not-be-broadcaster", "invented_channel", "Invented Category", "game-123",
+                    "Invented stream title", "invented-user", "invented-moderator",
+                    "viewerCount", "2026-12-21", "connected", "isConnected"):
+        assert injected not in result
+    guidance = event_reaction_guidance("Twitch", "StreamUpdateGameOnConnect", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "Keep the payload opaque and silent" in guidance
+    assert "Do not create a public reaction" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "StreamUpdateGameOnConnect")
+    assert "OPAQUE EVENT: Twitch.StreamUpdateGameOnConnect" not in other_source
+
+
+def test_twitch_stream_update_game_on_connect_opaque_for_null_and_non_object_payloads():
+    for payload in (None, [], "untrusted", 42, {"game": None, "broadcaster": None}):
+        result = event_context_from_data(payload, "StreamUpdateGameOnConnect", "Twitch")
+        assert "OPAQUE EVENT: Twitch.StreamUpdateGameOnConnect" in result
+        assert "no published WebSocket payload schema" in result
+    guidance = event_reaction_guidance("Twitch", "StreamUpdateGameOnConnect", {})
+    assert "Do not infer broadcaster/channel/game/category" in guidance
+    assert "Do not create a public reaction" in guidance
