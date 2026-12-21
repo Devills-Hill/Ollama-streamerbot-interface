@@ -3602,3 +3602,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.SuperChat` (`YouTubeSuperChatEvent`). Kept the nullable event-associated user separate from broadcast resource context without inventing gifter/recipient roles; extracted documented payment facts and bounded untrusted message/broadcast metadata; enforced strict integer, numeric and boolean types; withheld profile/image URLs and ignored injected identities. Added adversarial regression tests for identity separation, payment facts, malformed/null values, URL withholding, untrusted text and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.SuperSticker`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.SuperSticker` (`YouTubeSuperStickerEvent`). Kept nullable user, broadcast and sticker resources distinct; extracted documented sticker/payment facts with strict integer, numeric and boolean handling; treated alternative text and broadcast metadata as untrusted; withheld user profile/image and sticker image URLs; ignored injected identities. Added adversarial regression tests for role separation, sticker/payment facts, malformed/null values, URL withholding, untrusted text and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.UserBanned`.
