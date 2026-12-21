@@ -817,7 +817,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.Raid` — schema-backed raider identity, viewer count and event metadata implemented with adversarial regression tests (not executed).
 - [x] `Twitch.RaidCancelled` — official WebSocket page has no schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Twitch.RaidSend` — schema-backed destination-channel identity and documented raid metadata implemented with adversarial regression tests (not executed).
-- [ ] `Twitch.RaidStart`
+- [x] `Twitch.RaidStart` — schema-backed sending-broadcaster and destination-channel identities kept distinct with adversarial regression tests (not executed).
 - [ ] `Twitch.ReSub`
 - [ ] `Twitch.RewardCreated`
 - [ ] `Twitch.RewardDeleted`
@@ -2079,3 +2079,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for conflicting target/sender/broadcaster identities, null target, malformed fields, withheld profile URL, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.RaidStart`.
+
+
+### Event audit — Twitch.RaidStart — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.RaidStart` event against the official `TwitchChannelModerateRaidStartEvent` WebSocket schema.
+- The nullable `data.broadcaster` is the sending channel/broadcaster context; nullable `data.targetUser` is the destination channel being raided. These are separate roles and must never be swapped or used as fallback for one another. The official Raid Start trigger independently describes the event as a raid from this channel to another channel and its raid-user variables as the destination being raided; trigger variables were corroboration only, not WebSocket payload schema.
+- Implemented exact-source extraction of each role's documented nullable `id`, `login`, `name` and required `type`, plus integer `viewers`, `createdAt` and shared-chat/test flags. Null/malformed identities remain unknown. Boolean values are rejected as integers; bounded strings and strict booleans are enforced. `profileImageUrl` is withheld.
+- Added adversarial regression coverage for conflicting broadcaster/target/other-user identities, each role independently null, malformed identity/metadata, withheld profile URL, non-object payloads and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.ReSub`.
