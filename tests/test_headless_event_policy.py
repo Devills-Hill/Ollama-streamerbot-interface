@@ -3407,3 +3407,67 @@ def test_twitch_shared_chat_sub_null_roles_strict_fields_and_source_isolation():
     other_source = event_context_from_data(payload, "SharedChatSub", "YouTube")
     assert "SHARED CHAT SUBSCRIBER" not in other_source
     assert "must_not_be_subscriber" not in other_source
+
+
+def test_twitch_shared_chat_sub_gift_keeps_giver_recipient_and_channels_separate():
+    payload = {
+        "user": {
+            "id": "giver-id", "login": "giver_login", "name": "Gift Giver", "type": "user",
+            "role": 2, "subscribed": True, "subscriptionTier": "tier 1",
+            "monthsSubscribed": 9, "color": "#abcdef",
+            "badges": [{"name": "subscriber", "imageUrl": "https://example.invalid/giver.png"}],
+        },
+        "recipient": {"id": "recipient-id", "login": "recipient_login", "name": "Gift Recipient", "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "broadcaster"},
+        "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "broadcaster"},
+        "communityGiftId": "community-gift-id", "communitySubGiftCount": 5,
+        "communitySubGiftCumulativeTotal": 20, "cumlativeTotal": 25,
+        "durationMonths": 3, "fromCommunitySubGift": True, "randomCommunitySubGift": False,
+        "subTier": "tier 1", "createdAt": "2026-12-21T23:59:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "messageId": "must_not_leak_message_id",
+        "sourceMessageId": "must_not_leak_source_message_id",
+        "systemMessage": "must_not_leak_system_message",
+        "sourceBadges": [{"imageUrl": "https://example.invalid/source.png"}],
+    }
+    result = event_context_from_data(payload, "SharedChatSubGift", "Twitch")
+    assert "SHARED CHAT SUB GIFT GIVER (user){provider_id=giver-id, login=giver_login, display_name=Gift Giver, type=user}" in result
+    assert "GIFT RECIPIENT (recipient; not the giver){provider_id=recipient-id, login=recipient_login, display_name=Gift Recipient, type=user}" in result
+    assert "BROADCASTER (receiving channel context only){provider_id=channel-id, login=receiving_channel" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id, login=origin_channel" in result
+    assert "user.role=2" in result and "user.monthsSubscribed=9" in result
+    assert "communitySubGiftCount=5" in result and "communitySubGiftCumulativeTotal=20" in result
+    assert "cumlativeTotal=25" in result and "durationMonths=3" in result
+    assert "fromCommunitySubGift=true" in result and "randomCommunitySubGift=false" in result
+    for forbidden in ("must_not_leak", "example.invalid"):
+        assert forbidden not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatSubGift", payload)
+    assert "data.user is the nullable gift giver" in guidance
+    assert "data.recipient is the separate nullable gifted subscriber" in guidance
+    assert "do not infer anonymity" in guidance
+
+
+def test_twitch_shared_chat_sub_gift_null_roles_strict_fields_and_source_isolation():
+    payload = {
+        "user": None,
+        "recipient": {"login": "recipient_must_not_be_giver"},
+        "broadcaster": {"login": "channel_must_not_be_giver"},
+        "source": {"login": "source_must_not_be_giver"},
+        "communitySubGiftCount": True, "communitySubGiftCumulativeTotal": -1,
+        "cumlativeTotal": 2.5, "durationMonths": False, "createdAt": 99,
+        "role": 3, "isTest": "false", "isInSharedChat": True,
+    }
+    result = event_context_from_data(payload, "SharedChatSubGift", "Twitch")
+    assert "SHARED CHAT SUB GIFT GIVER (user)=unknown" in result
+    assert "recipient_must_not_be_giver" not in result
+    assert "channel_must_not_be_giver" not in result
+    assert "source_must_not_be_giver" not in result
+    for invalid in ("communitySubGiftCount=", "communitySubGiftCumulativeTotal=", "cumlativeTotal=", "durationMonths=", "createdAt=", "isTest="):
+        assert invalid not in result
+    assert "isInSharedChat=true" in result
+    for invalid in (None, [], "untrusted"):
+        assert "SHARED CHAT SUB GIFT GIVER=unknown" in event_context_from_data(invalid, "SharedChatSubGift", "Twitch")
+    other_source = event_context_from_data(payload, "SharedChatSubGift", "YouTube")
+    assert "SHARED CHAT SUB GIFT GIVER" not in other_source
+    assert "recipient_must_not_be_giver" not in other_source
