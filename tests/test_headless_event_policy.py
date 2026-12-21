@@ -1205,3 +1205,65 @@ def test_twitch_permitted_terms_added_rejects_malformed_fields_and_term_arrays()
     assert "termCount=unknown" in result
     for withheld in ("valid-looking", "INJECTION"):
         assert withheld not in result
+
+
+def test_twitch_permitted_terms_deleted_keeps_moderator_and_broadcaster_distinct():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "moderator", "name": "MODERATOR", "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL", "type": "user"},
+        "createdAt": "2026-12-21T18:30:00Z",
+        "FromAutoMod": False,
+        "isTest": True,
+        "isInSharedChat": False,
+        "isSharedChatHost": True,
+        "isFromSharedChatGuest": False,
+        "Terms": ["deleted-sensitive-term"],
+    }
+    result = event_context_from_data(payload, "PermittedTermsDeleted", "Twitch")
+    assert "PERMITTED-TERMS-DELETED EVENT" in result
+    assert "MODERATOR ACTOR (moderator" in result and "login=moderator" in result
+    assert "CHANNEL BROADCASTER (context only" in result and "login=devills_hill" in result
+    assert "FromAutoMod=false" in result and "isTest=true" in result
+    assert "termCount=1" in result and "term contents withheld" in result
+    assert "deleted-sensitive-term" not in result
+
+    guidance = event_reaction_guidance("Twitch", "PermittedTermsDeleted")
+    assert "data.moderator" in guidance and "data.broadcaster" in guidance
+    assert "never reproduce permitted term contents" in guidance
+    assert "DELETED" in guidance
+    assert "PERMITTED-TERMS-DELETED EVENT" not in event_context_from_data(
+        payload, "PermittedTermsDeleted", "YouTube"
+    )
+
+
+def test_twitch_permitted_terms_deleted_keeps_null_moderator_unknown():
+    payload = {
+        "moderator": None,
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "createdAt": "2026-12-21T18:30:00Z",
+        "FromAutoMod": False,
+        "Terms": None,
+    }
+    result = event_context_from_data(payload, "PermittedTermsDeleted", "Twitch")
+    assert "PERMITTED-TERMS-DELETED EVENT" in result
+    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "CHANNEL BROADCASTER (context only" in result
+    assert "login=devills_hill" in result
+    assert "termCount=unknown" in result
+
+
+def test_twitch_permitted_terms_deleted_rejects_malformed_schema_values():
+    payload = {
+        "moderator": {"id": 123, "login": " ", "name": "MODERATOR\\nINJECTION"},
+        "broadcaster": {"id": None, "login": "devills_hill"},
+        "createdAt": 42,
+        "FromAutoMod": "false",
+        "isTest": 1,
+        "Terms": ["not-to-leak", 42],
+    }
+    result = event_context_from_data(payload, "PermittedTermsDeleted", "Twitch")
+    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "login=devills_hill" in result
+    assert "createdAt=" not in result and "FromAutoMod=" not in result and "isTest=" not in result
+    assert "termCount=unknown" in result
+    assert "not-to-leak" not in result and "INJECTION" not in result
