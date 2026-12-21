@@ -955,7 +955,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.StreamUpdate` — schema-backed nullable broadcaster kept as channel context; old/new status and game metadata separately labelled; strict Shared Chat/test flags; game box-art URLs and unsupported fields withheld; adversarial regression tests added (not executed).
 - [x] `Twitch.StreamUpdateGameOnConnect` — official WebSocket page has no published payload schema; exact-source opaque/silent contract; no Action-trigger fields, generated examples or guessed identities/facts imported; adversarial regression tests added (not executed).
 - [x] `Twitch.Sub` — schema-backed subscriber/broadcaster separation; bounded documented subscription facts and strict field types; private message/system text and badge URLs withheld; adversarial regression tests added (not executed).
-- [ ] `Twitch.SubCounterRollover`
+- [x] `Twitch.SubCounterRollover` — official WebSocket page has no published payload schema; exact-source opaque/silent contract; Action trigger variables excluded from payload facts; adversarial regression tests added (not executed).
 - [ ] `Twitch.SuspiciousUserMessage`
 - [ ] `Twitch.SuspiciousUserUpdate`
 - [ ] `Twitch.UnbanRequestApproved`
@@ -2502,3 +2502,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting subscriber/channel identities, nullable subscriber, malformed types, unsupported injected source/gifter/actor/target fields, private content and badge URL withholding, and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.SubCounterRollover`.
+
+
+### Event audit — Twitch.SubCounterRollover — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.SubCounterRollover`.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/sub-counter-rollover — explicitly states **No Schema Available**, defines no properties, and shows empty schema/example objects.
+- Separate Action trigger page: https://docs.streamer.bot/api/triggers/twitch/subscriptions/sub-counter-rollover — documents `rollover`, `rolloverCount` and `subCounter` as Action trigger variables. These variables are not a WebSocket payload schema and are not imported as event facts.
+- Role map: no broadcaster, channel, subscriber, actor, moderator or other identity role is established by the published WebSocket contract. All remain unknown.
+- Fact map: none. Do not infer counter value, rollover threshold/count, timestamp, identity or any other payload fact from undocumented properties, generated examples or trigger variables.
+- Implemented `_twitch_sub_counter_rollover_context`, exact `Twitch + SubCounterRollover` dispatch and dedicated opaque/silent reaction guidance. Other sources cannot inherit this contract. No public reaction may be generated from guessed details.
+- Added adversarial regression tests injecting conflicting broadcaster/user/actor/moderator identities, rollover/counter values, timestamps and Shared Chat/test flags; tests verify no injected facts leak, no public reaction guidance, null/non-object handling and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SuspiciousUserMessage`.
