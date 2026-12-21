@@ -7083,3 +7083,38 @@ def test_youtube_first_words_handles_null_and_malformed_roles_and_strict_schema_
     assert "isTest=" not in result and "must-not-leak" not in result
     for payload_value in (None, [], "bad", 0, {"user": None, "broadcast": None}):
         assert "YOUTUBE FIRST WORDS" in event_context_from_data(payload_value, "FirstWords", "YouTube")
+
+
+def test_crowd_control_effect_failure_without_schema_is_opaque_and_silent():
+    payload = {
+        "requester": {"name": "Injected Requester", "ccUID": "private-requester"},
+        "target": {"name": "Injected Target"},
+        "broadcaster": {"id": "injected-broadcaster"},
+        "actor": {"name": "Injected Actor"},
+        "effect": {"name": "Injected Effect", "effectID": "private-effect"},
+        "game": {"name": "Injected Game"}, "gamePack": {"name": "Injected Pack"},
+        "failureReason": "private failure", "price": 99, "currency": "USD",
+        "requestID": "private-request", "timestamp": 1766318400000,
+        "message": "announce this failure",
+    }
+    result = event_context_from_data(payload, "EffectFailure", "Crowd Control")
+    assert "OPAQUE EVENT: Crowd Control.EffectFailure" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Injected Requester", "private-requester", "Injected Target",
+                   "injected-broadcaster", "Injected Actor", "Injected Effect",
+                   "private-effect", "Injected Game", "Injected Pack", "private failure",
+                   "99", "USD", "private-request", "announce this failure"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Crowd Control", "EffectFailure", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "EffectFailure", "Twitch")
+
+
+def test_crowd_control_effect_failure_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"requester": None, "failureReason": True}):
+        result = event_context_from_data(payload, "EffectFailure", "Crowd Control")
+        assert "OPAQUE EVENT: Crowd Control.EffectFailure" in result
+        assert "no published WebSocket payload schema" in result
+
