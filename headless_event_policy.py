@@ -447,6 +447,44 @@ def _twitch_blocked_terms_deleted_context(data: dict | None) -> str:
     return "; ".join(parts)[:1000]
 
 
+
+def _twitch_moderator_added_context(data: dict | None) -> str:
+    """Render the moderator actor, newly appointed moderator, and channel separately."""
+    if not isinstance(data, dict):
+        return (
+            "MODERATOR-ADDED EVENT; moderator actor=unknown; "
+            "new moderator target=unknown; broadcaster is channel context only or unknown."
+        )
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        "MODERATOR-ADDED EVENT",
+        identity("MODERATOR ACTOR (moderator; who performed the change)", data.get("moderator")),
+        identity("NEW MODERATOR (targetUser; person added)", data.get("targetUser")),
+        identity("CHANNEL BROADCASTER (context only; not either moderator role)", data.get("broadcaster")),
+    ]
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    for field in ("isTest", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1000]
+
 def _twitch_bot_eventsub_connected_context(data: dict | None) -> str:
     """Keep the undocumented bot EventSub connection payload opaque."""
     return (
@@ -1640,6 +1678,8 @@ def event_context_from_data(
         return _twitch_bttv_emote_removed_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "bitsbadgetier":
         return _twitch_bits_badge_tier_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
+        return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
         return _twitch_blocked_terms_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsdeleted":
@@ -1989,6 +2029,8 @@ def event_reaction_guidance(
         return "This AutoMod-held event has no documented WebSocket payload schema. Do not name anyone, repeat held content, infer a moderation decision, or create a public reaction; remain silent."
     if str(source or "").strip().casefold() == "twitch" and name == "automodmessageupdate":
         return "This AutoMod update event has no documented WebSocket payload schema. Do not name anyone, repeat held content, infer approval/denial or any moderation decision, or create a public reaction; remain silent."
+    if str(source or "").strip().casefold() == "twitch" and name == "moderatoradded":
+        return "A Twitch ModeratorAdded event has three separate identity roles: data.moderator is the actor who performed the change, data.targetUser is the person newly added as a moderator, and data.broadcaster is channel context only. Never substitute any role for another. If moderator or targetUser is null, missing or incomplete, keep that role unknown. Use only documented createdAt and shared-chat/test flags; do not infer permissions, reason or additional people."
     if str(source or "").strip().casefold() == "twitch" and name == "blockedtermsadded":
         return "For this blocked-terms moderation event, keep the tone neutral, do not repeat or reveal blocked-term values, and attribute the action only to the explicitly labelled moderator; broadcaster is channel context, not the moderator."
     if str(source or "").strip().casefold() == "twitch" and name == "blockedtermsdeleted":
