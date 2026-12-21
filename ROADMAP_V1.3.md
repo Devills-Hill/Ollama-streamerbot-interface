@@ -809,7 +809,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 
 - [x] `Twitch.PredictionCreated` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [x] `Twitch.PredictionLocked` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
-- [ ] `Twitch.PredictionUpdated`
+- [x] `Twitch.PredictionUpdated` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [ ] `Twitch.PresentViewers`
 - [ ] `Twitch.PrimePaidUpgrade`
 - [ ] `Twitch.PyramidBroken`
@@ -2004,3 +2004,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for injected prediction/outcome/vote/timing fields, conflicting identities, source isolation and null/non-object payloads. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.PredictionUpdated`.
+
+
+### Event audit — Twitch.PredictionUpdated — 2026-12-21
+
+- Completed all 12 sequential audit steps for `Twitch.PredictionUpdated`. The official WebSocket event page explicitly publishes **No Schema Available**. The separate Prediction Updated Action trigger documentation exposes prediction variables, but Action trigger variables are not WebSocket payload evidence and were not used as event-field evidence.
+- Implemented an exact-source opaque/silent contract. No prediction ID/title, outcomes, outcome IDs/colors, vote or point totals, prediction window, creation/update timestamps, broadcaster, creator, voter, moderator or other participant identity is extracted or inferred. Public reaction is prohibited.
+- Added adversarial regression coverage for injected prediction/outcome/vote/timing fields, conflicting identities, source isolation and null/non-object payloads. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.PresentViewers`.
