@@ -1,5 +1,9 @@
 ## December 21, 2026
 
+- Completed the sequential `Twitch.ChatEmoteModeOn` V1.3 event contract from its published WebSocket schema. The nullable moderator is the action actor and broadcaster is channel context only; added bounded extraction of createdAt, emoteOnly and documented shared-chat/test flags, explicit unknown handling, neutral prompt guidance and regression coverage for conflicting identities, injected fields and null moderator. Tests were added but not executed. Static source review only; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+## December 21, 2026
+
 - Completed the sequential `Twitch.ChatEmoteModeOff` V1.3 contract. Its official WebSocket page says “No Schema Available”; the client example does not define payload fields. The event is safely opaque: actor, broadcaster, affected users and mode details are not inferred, and public reactions are prohibited. Added regression coverage; tests were not executed. Static source review only; no builds, browser checks, runtime validation, deployments or GitHub Actions.
 
 ## December 21, 2026
