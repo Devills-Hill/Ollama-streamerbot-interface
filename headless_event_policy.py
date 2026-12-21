@@ -505,6 +505,46 @@ def _twitch_charity_progress_context(data: dict | None) -> str:
     )
 
 
+
+def _twitch_chat_follower_mode_off_context(data: dict | None) -> str:
+    """Attribute follower-mode deactivation to its documented moderator and channel."""
+    if not isinstance(data, dict):
+        return "MODERATOR/ACTOR=unknown; CHANNEL BROADCASTER=context only or unknown."
+    parts = []
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
+    parts.append(identity("CHANNEL BROADCASTER (context only; not the moderator)", data.get("broadcaster")))
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    follower_mode = data.get("followerMode")
+    if isinstance(follower_mode, bool):
+        parts.append(f"followerMode={str(follower_mode).lower()}")
+    duration = data.get("followerModeDuration")
+    if isinstance(duration, int) and not isinstance(duration, bool):
+        parts.append(f"followerModeDuration={duration}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1000]
+
+
+
 def _twitch_chat_follower_mode_changed_context(data: dict | None) -> str:
     """Keep the undocumented Twitch follower-mode-changed payload opaque."""
     return (
@@ -652,6 +692,8 @@ def event_context_from_data(
         return _twitch_chat_cleared_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatfollowermodechanged":
         return _twitch_chat_follower_mode_changed_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatfollowermodeoff":
+        return _twitch_chat_follower_mode_off_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatemotemodeon":
         return _twitch_chat_emote_mode_on_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatemotemodeoff":
@@ -929,6 +971,8 @@ def event_reaction_guidance(
         return "This Twitch charity-progress event has no documented WebSocket payload schema. Do not infer donor, campaign, charity, broadcaster or fundraising details from trigger variables or undocumented payload fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "charitystarted":
         return "This Twitch charity-started event has no documented WebSocket payload schema. Do not infer donor, campaign, charity, broadcaster or fundraising details from trigger variables or undocumented payload fields; do not generate a public reaction."
+    if str(source or "").strip().casefold() == "twitch" and name == "chatfollowermodeoff":
+        return "A Twitch follower-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented followerMode, followerModeDuration, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatfollowermodechanged":
         return "This Twitch follower-mode-changed event has no documented WebSocket payload schema. Do not infer moderator, broadcaster, follower-mode state or duration from undocumented fields or trigger variables; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatcleared":
