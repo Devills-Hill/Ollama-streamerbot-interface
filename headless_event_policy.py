@@ -164,6 +164,7 @@ def _twitch_announcement_event_context(data: dict | None) -> str:
 
 def _twitch_automatic_reward_redemption_context(data: dict | None) -> str:
     """Render the schema-defined automatic reward redeemer, channel and reward facts."""
+    import re
     if not isinstance(data, dict):
         return "AUTOMATIC REWARD REDEEMER=unknown; CHANNEL BROADCASTER=context only or unknown."
 
@@ -199,8 +200,10 @@ def _twitch_automatic_reward_redemption_context(data: dict | None) -> str:
             parts.append(f"{field}={str(value).lower()}")
     text_value = data.get("text")
     if isinstance(text_value, str) and text_value.strip():
-        clean = " ".join(text_value.split())[:300]
-        parts.append(f"redemption_text={clean}")
+        clean = " ".join(text_value.split())
+        clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
+        parts.append(f"redemption_text={clean[:300]}")
     emote = data.get("unlockedEmote")
     if isinstance(emote, dict):
         for field in ("type", "text"):
