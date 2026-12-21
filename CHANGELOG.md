@@ -3586,3 +3586,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: audited `YouTube.PresentViewers`. Its official WebSocket page explicitly publishes No Schema Available, so the exact-source contract remains opaque and silent. Documented Present Viewers Action variables (`%users%`, `%isLive%`, `%isTest%`) and chat-activity threshold are not WebSocket payload schema; the trigger docs state YouTube does not provide a live viewer list. Added adversarial opacity/source-isolation tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.SevenTVEmoteAdded`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.SevenTVEmoteAdded` (`EmoteHandlerEmoteData`) as an actorless resource event. Added bounded name/type extraction, strict `zeroWidth`, image URL withholding, injected-identity suppression and adversarial regression coverage. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.SevenTVEmoteRemoved`.
