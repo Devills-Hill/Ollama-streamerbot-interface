@@ -825,7 +825,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.RewardRedemptionUpdated` — schema-backed updater/reward/channel separation and documented status metadata implemented; userInput withheld; regression tests added (not executed).
 - [x] `Twitch.RewardUpdated` — official WebSocket page publishes No Schema Available; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
 - [x] `Twitch.SevenTVEmoteAdded` — schema-backed emote resource contract; no human actor inferred; imageUrl withheld; regression tests added (not executed).
-- [ ] `Twitch.SevenTVEmoteRemoved`
+- [x] `Twitch.SevenTVEmoteRemoved` — exact-source opaque/silent disposition; no verifiable WebSocket payload schema; trigger variables and undocumented payload fields are not treated as schema evidence; regression tests added (not executed).
 - [ ] `Twitch.SharedChatAnnouncement`
 - [ ] `Twitch.SharedChatCommunitySubGift`
 - [ ] `Twitch.SharedChatGiftPaidUpgrade`
@@ -2155,3 +2155,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for resource-only attribution, image URL withholding, nullable/invalid values, injected identities and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.SevenTVEmoteRemoved`.
+
+
+
+### Event audit — Twitch.SevenTVEmoteRemoved — 2026-12-21
+
+- Completed the sequential audit for exact event key `Twitch.SevenTVEmoteRemoved`. The official WebSocket catalogue lists the event, but the event-specific WebSocket payload schema could not be verified from the published event documentation during this audit.
+- The separate Twitch SevenTV Emote Removed Action trigger page lists `%emote%` and `%imageUrl%`; these are Action trigger variables, not a WebSocket payload schema, and are not used to infer payload fields.
+- Implemented an exact-source opaque/silent disposition. No emote name/type/image URL, actor, creator, moderator, broadcaster, timestamp or other payload fact is extracted or inferred. Public reaction is prohibited.
+- Added adversarial regression coverage for injected resource fields, conflicting identities, null/non-object payloads, public-reaction suppression and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SharedChatAnnouncement`.
