@@ -3475,6 +3475,54 @@ def test_twitch_shared_chat_sub_gift_null_roles_strict_fields_and_source_isolati
 
 
 
+
+def test_twitch_shared_chat_user_untimedout_keeps_moderator_target_and_channels_separate():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "mod_login", "name": "Moderator", "type": "user"},
+        "targetUser": {"id": "target-id", "login": "untimed_out", "name": "Untimed Out", "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "receiving", "name": "Receiving", "type": "broadcaster"},
+        "source": {"id": "source-id", "login": "origin", "name": "Origin", "type": "broadcaster"},
+        "createdAt": "2026-12-21T23:59:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "reason": "must_not_be_imported", "duration": 900,
+        "createdById": "must_not_override_moderator", "userId": "must_not_override_target",
+    }
+    result = event_context_from_data(payload, "SharedChatUserUntimedout", "Twitch")
+    assert "SHARED CHAT UNTIMEOUT MODERATOR (moderator; actor){provider_id=mod-id, login=mod_login, display_name=Moderator, type=user}" in result
+    assert "UNTIMED-OUT USER (targetUser; moderation target, not moderator){provider_id=target-id, login=untimed_out, display_name=Untimed Out, type=user}" in result
+    assert "BROADCASTER (receiving channel context only){provider_id=channel-id" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id" in result
+    assert "createdAt=2026-12-21T23:59:00Z" in result
+    assert "must_not_override" not in result
+    assert "must_not_be_imported" not in result and "duration" not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatUserUntimedout", payload)
+    assert "data.moderator is the nullable moderator actor" in guidance
+    assert "data.targetUser is the nullable user whose timeout was removed" in guidance
+    assert "schema defines no reason or duration" in guidance
+
+
+def test_twitch_shared_chat_user_untimedout_null_roles_strict_metadata_and_source_isolation():
+    payload = {
+        "moderator": None, "targetUser": {"login": "target_only"},
+        "broadcaster": {"login": "channel_not_moderator"}, "source": None,
+        "createdAt": 17,
+        "isInSharedChat": True, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": None, "isTest": False,
+    }
+    result = event_context_from_data(payload, "SharedChatUserUntimedout", "Twitch")
+    assert "SHARED CHAT UNTIMEOUT MODERATOR (moderator; actor)=unknown" in result
+    assert "UNTIMED-OUT USER (targetUser; moderation target, not moderator){login=target_only}" in result
+    assert "channel_not_moderator" not in result
+    assert "createdAt=" not in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "SHARED CHAT UNTIMEOUT MODERATOR=unknown" in event_context_from_data(invalid, "SharedChatUserUntimedout", "Twitch")
+    other_source = event_context_from_data(payload, "SharedChatUserUntimedout", "YouTube")
+    assert "SHARED CHAT UNTIMEOUT MODERATOR" not in other_source
+    assert "channel_not_moderator" not in other_source
+
 def test_twitch_shared_chat_user_unbanned_keeps_moderator_target_and_channels_separate():
     payload = {
         "moderator": {"id": "mod-id", "login": "mod_login", "name": "Moderator", "type": "user"},
