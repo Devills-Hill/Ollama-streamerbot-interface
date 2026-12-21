@@ -4381,3 +4381,38 @@ def test_twitch_unban_request_created_preserves_unknown_roles_and_strict_flags()
         result = event_context_from_data(payload_value, "UnbanRequestCreated", "Twitch")
         assert "UNBAN REQUEST CREATED" in result
         assert "USER (unban-request subject)=unknown" in result
+
+
+
+def test_twitch_unban_request_denied_remains_opaque_and_non_reactive():
+    payload = {
+        "user": {"id": "fake-subject", "login": "requester"},
+        "moderator": {"id": "fake-moderator", "login": "mod"},
+        "broadcaster": {"id": "fake-channel", "login": "streamer"},
+        "targetUser": {"id": "fake-target"},
+        "message": "private denial message",
+        "text": "private request text",
+        "reason": "fabricated reason",
+        "createdAt": "2026-12-21T21:15:00Z",
+        "isTest": True,
+    }
+    result = event_context_from_data(payload, "UnbanRequestDenied", "Twitch")
+    assert "Twitch.UnbanRequestDenied received" in result
+    assert "no payload schema" in result
+    for value in ("fake-subject", "fake-moderator", "fake-channel", "fake-target",
+                  "private denial message", "private request text", "fabricated reason",
+                  "2026-12-21T21:15:00Z"):
+        assert value not in result
+    guidance = event_reaction_guidance("Twitch", "UnbanRequestDenied", payload)
+    assert "explicitly says No Schema Available" in guidance
+    assert "Treat the entire payload as opaque" in guidance
+    assert "Do not produce a public reaction from guessed details" in guidance
+    other_source = event_context_from_data(payload, "UnbanRequestDenied", "YouTube")
+    assert "Twitch.UnbanRequestDenied received" not in other_source
+
+
+def test_twitch_unban_request_denied_ignores_null_and_non_object_payloads():
+    for payload in (None, [], "untrusted", 0):
+        result = event_context_from_data(payload, "UnbanRequestDenied", "Twitch")
+        assert "Twitch.UnbanRequestDenied received" in result
+        assert "no payload schema" in result
