@@ -567,6 +567,39 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("private@example.com", details)
         self.assertNotIn("https://example.com", details)
 
+    def test_twitch_blocked_terms_added_separates_moderator_and_broadcaster(self):
+        details = event_context_from_data({
+            "moderator": {"id": "mod-7", "login": "helper", "name": "Helper"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "Terms": ["spam phrase", "other blocked text"],
+            "FromAutoMod": False,
+            "createdAt": "2026-12-21T12:00:00Z",
+            "isTest": False,
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+        }, "BlockedTermsAdded", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator){provider_id=mod-7, login=helper, display_name=Helper}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        self.assertIn("blocked_term_count=2; blocked-term text withheld", details)
+        self.assertIn("added_from_automod=false", details)
+        self.assertNotIn("spam phrase", details)
+        self.assertNotIn("other blocked text", details)
+
+    def test_twitch_blocked_terms_added_preserves_unknown_moderator_and_ignores_wrong_types(self):
+        details = event_context_from_data({
+            "moderator": None,
+            "broadcaster": {"login": "devills_hill"},
+            "Terms": "not-a-list",
+            "FromAutoMod": "false",
+            "isTest": 1,
+        }, "BlockedTermsAdded", "Twitch")
+        self.assertIn("MODERATOR/ACTOR (moderator)=unknown", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator)", details)
+        self.assertNotIn("blocked_term_count=", details)
+        self.assertNotIn("added_from_automod=", details)
+        self.assertNotIn("isTest=", details)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
