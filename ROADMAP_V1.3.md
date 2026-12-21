@@ -826,7 +826,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.RewardUpdated` — official WebSocket page publishes No Schema Available; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
 - [x] `Twitch.SevenTVEmoteAdded` — schema-backed emote resource contract; no human actor inferred; imageUrl withheld; regression tests added (not executed).
 - [x] `Twitch.SevenTVEmoteRemoved` — exact-source opaque/silent disposition; no verifiable WebSocket payload schema; trigger variables and undocumented payload fields are not treated as schema evidence; regression tests added (not executed).
-- [ ] `Twitch.SharedChatAnnouncement`
+- [x] `Twitch.SharedChatAnnouncement` — schema-backed author/broadcaster/shared-chat-source roles kept separate; bounded sanitized text and strict flags; regression tests added (not executed).
 - [ ] `Twitch.SharedChatCommunitySubGift`
 - [ ] `Twitch.SharedChatGiftPaidUpgrade`
 - [ ] `Twitch.SharedChatMessageDeleted`
@@ -2166,3 +2166,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for injected resource fields, conflicting identities, null/non-object payloads, public-reaction suppression and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.SharedChatAnnouncement`.
+
+
+### Event audit — Twitch.SharedChatAnnouncement — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.SharedChatAnnouncement` WebSocket event using the published `TwitchChatNotification_SharedAnnouncement` schema.
+- Role map: nullable `data.user` is the announcement author; nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. The three identities are never merged or substituted. Missing/malformed author remains unknown.
+- Implemented exact-source handling for bounded author/channel identities, sanitized announcement text, bounded color/timestamp and strict shared-chat/test flags. `parts`, `systemMessage`, badges, image URLs and message identifiers are withheld.
+- Added adversarial regression tests for conflicting identities, null author, channel-role separation, untrusted text, withheld fields, strict booleans, malformed payloads and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SharedChatCommunitySubGift`.
