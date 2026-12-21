@@ -290,6 +290,44 @@ class CoverageGapRegressionTests(unittest.TestCase):
 
 
 
+    def test_twitch_watch_streak_keeps_viewer_subject_separate_from_broadcaster(self):
+        payload = {
+            "user": {"id": "viewer-42", "login": "eonert_12", "name": "EONERT"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "streakCount": 20,
+            "channelPointsAwarded": 250,
+        }
+        details = event_context_from_data(payload, "WatchStreak", "Twitch")
+        self.assertIn("EVENT SUBJECT / STREAK OWNER{provider_id=viewer-42, login=eonert_12, display_name=EONERT}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; NOT the streak owner){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        self.assertIn("streak_count=20", details)
+        self.assertIn("channel_points_awarded=250", details)
+        self.assertNotIn("DEVILLS HILL is the streak owner", details)
+
+    def test_twitch_watch_streak_never_substitutes_broadcaster_for_missing_viewer(self):
+        for user in (None, {}, "malformed", 42):
+            with self.subTest(user=user):
+                details = event_context_from_data({
+                    "user": user,
+                    "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+                    "streakCount": 20,
+                }, "WatchStreak", "Twitch")
+                self.assertIn("EVENT SUBJECT / STREAK OWNER=unknown", details)
+                self.assertIn("CHANNEL BROADCASTER (context only; NOT the streak owner)", details)
+                self.assertIn("STREAK OWNER IS UNKNOWN", details)
+                self.assertNotIn("EVENT SUBJECT / STREAK OWNER{", details)
+
+    def test_watch_streak_contract_is_scoped_to_exact_twitch_source_and_event(self):
+        payload = {
+            "user": {"login": "eonert_12"},
+            "broadcaster": {"login": "devills_hill"},
+            "streakCount": 20,
+        }
+        other_source = event_context_from_data(payload, "WatchStreak", "OtherProvider")
+        other_event = event_context_from_data(payload, "OtherEvent", "Twitch")
+        self.assertNotIn("EVENT SUBJECT / STREAK OWNER", other_source)
+        self.assertNotIn("EVENT SUBJECT / STREAK OWNER", other_event)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
