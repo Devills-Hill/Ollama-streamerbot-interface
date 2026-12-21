@@ -1548,7 +1548,7 @@ def test_twitch_power_up_redemption_keeps_redeemer_and_broadcaster_roles_separat
 
     anonymous = dict(payload, user=None)
     unknown = event_context_from_data(anonymous, "PowerUpRedemption", "Twitch")
-    assert "POWER-UP REDEEMER=unknown" in unknown
+    assert "POWER-UP REDEEMER (user; never substitute broadcaster)=unknown" in unknown
     assert "login=devills_hill" in unknown
     assert "POWER-UP REDEEMER (user" not in unknown
 
@@ -1569,7 +1569,7 @@ def test_twitch_power_up_redemption_rejects_malformed_values_and_is_source_scope
         "isInSharedChat": False,
     }
     result = event_context_from_data(payload, "PowerUpRedemption", "Twitch")
-    assert "POWER-UP REDEEMER=unknown" in result
+    assert "POWER-UP REDEEMER (user; never substitute broadcaster)=unknown" in result
     assert "bits=" not in result
     assert "counter=" not in result
     assert "tempCounter=" not in result
