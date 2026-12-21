@@ -3093,3 +3093,57 @@ def test_twitch_shared_chat_prime_paid_upgrade_null_subscriber_and_source_isolat
     other_source = event_context_from_data(payload, "SharedChatPrimePaidUpgrade", "YouTube")
     assert "PRIME-UPGRADED SUBSCRIBER" not in other_source
     assert "must_not_be_subscriber_either" not in other_source
+
+def test_twitch_shared_chat_raid_keeps_user_and_channel_roles_separate():
+    payload = {
+        "user": {
+            "id": "raid-user-id", "login": "raid_associated_user", "name": "Raid Associated User",
+            "type": "user", "role": 2, "subscribed": True,
+            "subscriptionTier": "1000", "monthsSubscribed": 12, "color": "#123456",
+            "badges": [{"imageUrl": "https://private.invalid/user.webp"}],
+        },
+        "broadcaster": {"id": "receiving-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "user"},
+        "source": {"id": "origin-id", "login": "origin_channel", "name": "Origin Channel", "type": "user"},
+        "viewerCount": 183, "createdAt": "2026-12-21T23:10:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "messageId": "withheld-message-id", "sourceMessageId": "withheld-source-message-id",
+        "systemMessage": "withheld system text",
+        "sourceBadges": [{"imageUrl": "https://private.invalid/source.webp"}],
+    }
+    result = event_context_from_data(payload, "SharedChatRaid", "Twitch")
+    assert "RAID-ASSOCIATED USER (user; precise role undocumented){provider_id=raid-user-id, login=raid_associated_user, display_name=Raid Associated User}" in result
+    assert "RECEIVING BROADCASTER (channel context only){provider_id=receiving-id, login=receiving_channel, display_name=Receiving Channel}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=origin-id, login=origin_channel, display_name=Origin Channel}" in result
+    assert "user_role=2" in result and "user_subscribed=true" in result
+    assert "user_monthsSubscribed=12" in result and "user_subscriptionTier=1000" in result
+    assert "viewerCount=183" in result and "createdAt=2026-12-21T23:10:00Z" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("withheld-message-id", "withheld-source-message-id", "withheld system text", "private.invalid"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatRaid", payload)
+    assert "precise role" in guidance and "do not assert raider/recipient/initiator" in guidance
+    assert "data.broadcaster is receiving-channel context" in guidance
+
+
+def test_twitch_shared_chat_raid_null_user_and_strict_facts_and_source_isolation():
+    payload = {
+        "user": None,
+        "broadcaster": {"login": "must_not_be_raid_user"},
+        "source": {"login": "must_not_be_raid_user_either"},
+        "viewerCount": True, "createdAt": 17,
+        "isInSharedChat": "true", "isSharedChatHost": False,
+        "isFromSharedChatGuest": None, "isTest": True,
+        "messageId": "must_not_leak_message_id",
+    }
+    result = event_context_from_data(payload, "SharedChatRaid", "Twitch")
+    assert "RAID-ASSOCIATED USER (user; precise role undocumented)=unknown" in result
+    assert "must_not_be_raid_user" not in result and "must_not_be_raid_user_either" not in result
+    assert "viewerCount=" not in result and "createdAt=" not in result
+    assert "isTest=true" in result and "isInSharedChat=" not in result
+    assert "must_not_leak_message_id" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "RAID-ASSOCIATED USER" in event_context_from_data(invalid, "SharedChatRaid", "Twitch")
+    other_source = event_context_from_data(payload, "SharedChatRaid", "YouTube")
+    assert "RAID-ASSOCIATED USER" not in other_source
+    assert "must_not_be_raid_user_either" not in other_source
