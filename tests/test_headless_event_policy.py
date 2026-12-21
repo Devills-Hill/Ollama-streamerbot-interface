@@ -5688,6 +5688,66 @@ def test_youtube_message_handles_null_and_malformed_fields_without_inventing_ide
 
 
 
+
+def test_youtube_new_sponsor_only_ended_keeps_moderator_separate_from_broadcast():
+    payload = {
+        "moderator": {"id": "mod-101", "login": "channel_mod", "name": "Channel Mod",
+                      "type": "user", "isModerator": True, "isOwner": False,
+                      "isSponsor": False, "isVerified": True,
+                      "url": "https://private.example/mod",
+                      "profileImageUrl": "https://private.example/avatar"},
+        "broadcast": {"id": "broadcast-202", "channelId": "channel-303",
+                      "liveChatId": "chat-404", "title": "Sponsor-only stream",
+                      "description": "Untrusted broadcast description",
+                      "publishedAt": "2026-12-21T20:00:00Z",
+                      "scheduledStartTime": "2026-12-21T21:00:00Z",
+                      "scheduledEndTime": "2026-12-21T23:00:00Z",
+                      "actualStartTime": "2026-12-21T21:01:00Z",
+                      "actualEndTime": "2026-12-21T22:59:00Z",
+                      "tags": ["community", "gaming"]},
+        "eventId": "event-505", "publishedAt": "2026-12-21T22:00:00Z",
+        "isTest": False,
+        "user": {"id": "injected-user"}, "broadcaster": {"id": "injected-broadcaster"},
+        "targetUser": {"id": "injected-target"}, "creator": {"id": "injected-creator"},
+    }
+    result = event_context_from_data(payload, "NewSponsorOnlyEnded", "YouTube")
+    assert "YOUTUBE SPONSOR-ONLY MODE ENDED" in result
+    assert "MODERATOR{provider_id=mod-101, login=channel_mod, display_name=Channel Mod, type=user}" in result
+    assert "moderator.isModerator=true" in result and "moderator.isVerified=true" in result
+    assert "broadcast.id=broadcast-202" in result and "broadcast.channelId=channel-303" in result
+    assert "UNTRUSTED broadcast.title=Sponsor-only stream" in result
+    assert "eventId=event-505" in result and "isTest=false" in result
+    for secret in ("private.example", "injected-user", "injected-broadcaster",
+                   "injected-target", "injected-creator"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "NewSponsorOnlyEnded", payload)
+    assert "data.moderator is the documented moderator actor" in guidance
+    assert "do not substitute broadcaster" in guidance
+    assert "YOUTUBE SPONSOR-ONLY MODE ENDED" not in event_context_from_data(payload, "NewSponsorOnlyEnded", "Twitch")
+
+
+def test_youtube_new_sponsor_only_ended_handles_null_moderator_and_malformed_fields():
+    payload = {
+        "moderator": {"id": 7, "login": None, "name": [], "type": 4,
+                      "isModerator": "true", "isOwner": 0, "isSponsor": False,
+                      "isVerified": 1},
+        "broadcast": {"id": 8, "channelId": None, "title": ["bad"],
+                      "actualEndTime": True, "publishedAt": 99},
+        "eventId": 3, "publishedAt": [], "isTest": "false",
+        "user": {"id": "must-not-be-used"},
+    }
+    result = event_context_from_data(payload, "NewSponsorOnlyEnded", "YouTube")
+    assert "YOUTUBE SPONSOR-ONLY MODE ENDED" in result and "MODERATOR=unknown" in result
+    assert "broadcast.id=" not in result and "broadcast.channelId=" not in result
+    assert "broadcast.title=" not in result and "broadcast.actualEndTime=" not in result
+    assert "eventId=" not in result and "publishedAt=" not in result and "isTest=" not in result
+    assert "moderator.isSponsor=false" in result
+    assert "moderator.isModerator=" not in result and "moderator.isOwner=" not in result
+    assert "must-not-be-used" not in result
+    for value in (None, [], "bad", 0, {"moderator": None, "broadcast": None}):
+        assert "YOUTUBE SPONSOR-ONLY MODE ENDED" in event_context_from_data(value, "NewSponsorOnlyEnded", "YouTube")
+
+
 def test_youtube_new_sponsor_keeps_user_and_broadcast_distinct_and_extracts_sponsor_facts():
     payload = {
         "user": {"id": "member-101", "login": "new_sponsor", "name": "New Sponsor",
