@@ -605,7 +605,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - **Next event:** `Twitch.HypeTrainEnd`.
 
 - [x] `Twitch.HypeTrainEnd` — official WebSocket page publishes no schema; exact-source opaque/silent handling and adversarial regression coverage added (tests not executed).
-- [ ] `Twitch.HypeTrainLevelUp`
+- [x] `Twitch.HypeTrainLevelUp` — official WebSocket page publishes no schema; exact-source opaque/silent handling and adversarial regression coverage added (tests not executed).
 - [ ] `Twitch.HypeTrainStart`
 - [ ] `Twitch.HypeTrainUpdate`
 - [ ] `Twitch.ModeratorAdded`
@@ -1798,3 +1798,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Regression: `test_twitch_hype_train_end_without_schema_stays_opaque` injects conflicting broadcaster/viewer/contributor identities and plausible Hype Train fields; it asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - Tests added but not executed; no live packet acceptance is claimed. Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.HypeTrainLevelUp`.
+
+
+### Event audit — Twitch.HypeTrainLevelUp — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.HypeTrainLevelUp` event.
+- Official WebSocket reference: https://docs.streamer.bot/api/websocket/events/twitch/hype-train-level-up. The page explicitly states **No Schema Available** and publishes no payload properties or payload example. The client example only demonstrates subscribing to the event.
+- The separate Hype Train Level Up Action trigger page documents trigger variables such as `level`, `prevLevel`, `top.bits.user`, `top.other.user`, `top.subscription.user`, `percent`, `duration`, and `trainType`. These are Action trigger variables, not a WebSocket payload schema, and are deliberately not consumed as event facts.
+- Contract disposition: safely opaque. No broadcaster, participant, contributor, Hype Train ID, current/previous level, progress, duration, expiry, train type, top contributor, reward, timestamp or identity is extracted or inferred.
+- Implementation: added `_twitch_hype_train_level_up_context`, exact `Twitch.HypeTrainLevelUp` dispatch, and dedicated no-public-reaction guidance.
+- Regression: `test_twitch_hype_train_level_up_without_schema_stays_opaque` injects conflicting broadcaster/viewer/contributor identities, all three top-contributor groups and Action-trigger-like Hype Train fields; it asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed. Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.HypeTrainStart`.
