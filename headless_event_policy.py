@@ -1009,6 +1009,24 @@ def _twitch_automod_message_held_context(data: dict | None) -> str:
     )
 
 
+
+def _youtube_bttv_emote_added_context(data: dict | None) -> str:
+    """Render YouTube BetterTTV emote resource facts; no human identity is defined."""
+    if not isinstance(data, dict):
+        return "YOUTUBE RESOURCE EVENT: BetterTTV emote added; metadata unknown; no human actor or subject is defined."
+    parts = ["YOUTUBE RESOURCE EVENT: BetterTTV emote added; no human actor or event subject is defined."]
+    for field in ("name", "type"):
+        value = data.get(field)
+        if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
+            clean = " ".join(value.strip().split())
+            if not any(ord(ch) < 32 for ch in clean):
+                parts.append(f"emote_{field}={clean}")
+    zero_width = data.get("zeroWidth")
+    if isinstance(zero_width, bool):
+        parts.append(f"zero_width={str(zero_width).lower()}")
+    # imageUrl is a resource URL, not a useful identity/fact for the model.
+    return "; ".join(parts)[:500]
+
 def _twitch_bttv_emote_added_context(data: dict | None) -> str:
     """Render the schema-defined emote resource; this event has no human identity."""
     if not isinstance(data, dict):
@@ -4391,6 +4409,8 @@ def event_context_from_data(
     """Extract bounded facts; use exact source/event contracts before generic legacy handling."""
     import re
 
+    if str(source or "").strip().casefold() == "youtube" and str(event_type or "").strip().casefold() == "betterttvemoteadded":
+        return _youtube_bttv_emote_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "watchstreak":
         return _watch_streak_event_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "adrun":
@@ -4910,6 +4930,8 @@ def event_reaction_guidance(
     readable = re.sub(r"([a-z0-9])([A-Z])", lambda match: match.group(1) + " " + match.group(2), str(event_type or "event"))
     readable = re.sub(r"[_-]+", " ", readable).strip().lower() or "event"
     category = str(source or "Streamer.bot")[:40]
+    if str(source or "").strip().casefold() == "youtube" and name == "betterttvemoteadded":
+        return "YouTube.BetterTTVEmoteAdded is a schema-backed emote resource event (EmoteHandlerEmoteData), not a human action. The payload defines nullable name, nullable type, nullable imageUrl and required boolean zeroWidth. There is no actor, creator, user, moderator or broadcaster identity. Use only bounded name/type and a strict boolean zeroWidth; do not expose imageUrl or infer additional fields. Null/malformed metadata remains unknown."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatuseruntimedout":
         return "Twitch.SharedChatUserUntimedout is schema-backed (TwitchChannelModerateSharedUntimeoutEvent). data.moderator is the nullable moderator actor; data.targetUser is the nullable user whose timeout was removed; data.broadcaster is receiving-channel context; data.source is shared-chat origin-channel context. Keep all four identities separate; never substitute a channel or target for the moderator, and never call the target the actor. Use only bounded documented base-user identities, createdAt and strict shared-chat/test booleans. Null/malformed identities remain unknown. The schema defines no reason or duration; do not import fields from timeout/ban events or separate Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatuserunbanned":
