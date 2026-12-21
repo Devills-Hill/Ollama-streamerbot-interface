@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Twitch.SharedChatUserUnbanned` against the official `TwitchChannelModerateSharedUnbanEvent` WebSocket schema. Kept nullable moderator actor, unbanned target, receiving broadcaster and shared-chat source distinct. Added bounded identities, timestamp and strict shared-chat/test flags. The schema defines no reason or duration, so injected values and separate Action trigger variables are ignored. Added adversarial regression coverage for role conflicts, null/malformed roles, unsupported fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.SharedChatUserUntimedout`.
+
+## December 21, 2026
 - V1.3: completed `Twitch.SharedChatUserTimedout` against the official `TwitchChannelModerateSharedTimeoutEvent` WebSocket schema. Kept nullable moderator actor, timed-out target, receiving broadcaster and shared-chat source distinct. Added bounded identities, timestamp, non-negative integer timeout duration, redacted untrusted reason and strict shared-chat/test flags; Action trigger variables were not treated as WebSocket schema. Added adversarial regression coverage for role conflicts, null/malformed roles, invalid durations, reason sanitization and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.SharedChatUserUnbanned`.
 
 ## December 21, 2026
