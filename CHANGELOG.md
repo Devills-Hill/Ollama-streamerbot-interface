@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Crowd Control.EffectRequest` audit. The official WebSocket page explicitly publishes no schema or properties; implemented exact-source opaque/silent handling. Requester, target, broadcaster, actor, effect, game, pack, effect type, duration, price, currency, request identifier, message and timestamp remain unknown; separate Action trigger variables are not WebSocket payload schema. Added adversarial regression tests for conflicting injected identities/facts, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Crowd Control.EffectSuccess`.
+
+## December 21, 2026
 - V1.3: completed `Crowd Control.EffectFailure` audit. The official WebSocket page explicitly publishes no schema or properties; implemented exact-source opaque/silent handling. Requester, target, broadcaster, actor, effect, game, pack, failure reason, price, currency, request identifier, message and timestamp remain unknown; separate Action trigger variables are not WebSocket payload schema. Added adversarial regression tests for conflicting injected identities/facts, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Crowd Control.EffectRequest`.
 
 ## December 21, 2026
