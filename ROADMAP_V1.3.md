@@ -646,7 +646,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_moderator_added_context`, exact `Twitch.ModeratorAdded` dispatch in `event_context_from_data`, and event-specific identity guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting actor/target/broadcaster identities, null-role non-fallback, malformed identity fields, ignored injected identity fields, and source isolation.
 - Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Twitch.ModeratorRemoved`
+- [x] `Twitch.ModeratorRemoved` — documented moderator actor, removed moderator target user, and broadcaster channel context are separately mapped; nullable/malformed identities remain unknown; adversarial regression coverage added (tests not executed).
+
+
+#### Completed event disposition — `Twitch.ModeratorRemoved` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/moderator-removed
+- Documentation result: schema `TwitchChannelModerateGenericUserEvent`, matching ModeratorAdded's documented structure. The payload defines nullable `moderator`, `targetUser`, and `broadcaster` user objects; `createdAt`; and shared-chat/test flags. Each user object documents nullable string `id`, `login`, and `name`, plus string `type`.
+- Role map: `moderator` is the actor who performed the removal; `targetUser` is the person removed as moderator; `broadcaster` is channel context only. These identities are never interchangeable. Missing, null, malformed or incomplete identities remain unknown.
+- Facts: bounded valid provider ID/login/display name for each separate role, `createdAt`, and the four documented shared-chat/test booleans. No permissions, reason, extra participant or undocumented field is inferred.
+- Implementation: `headless_event_policy._twitch_moderator_removed_context`, exact `Twitch.ModeratorRemoved` dispatch in `event_context_from_data`, and event-specific identity guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting actor/target/broadcaster identities, null-role non-fallback, malformed identity fields, ignored injected identity fields, and source isolation.
+- Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Twitch.Modiversary`
 - [ ] `Twitch.PayItForward`
 - [ ] `Twitch.PermittedTermsAdded`
