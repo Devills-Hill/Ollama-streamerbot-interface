@@ -1541,7 +1541,19 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected spacing/value/unit/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
 
-- [ ] `Elgato.CameraHubPrompterModeChanged`
+- [x] `Elgato.CameraHubPrompterModeChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; mode/name/value, previous mode, prompter state, reading/display behavior, chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubPrompterModeChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-mode-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example only demonstrates event subscription and logging, not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterModeChanged`.
+- Disposition: payload is opaque; no mode, mode name/value, previous mode, prompter state, reading/display behavior, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_mode_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected mode/state/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
 - [ ] `Elgato.CameraHubPrompterOpacityChanged`
 - [ ] `Elgato.CameraHubPrompterScrollSpeedChanged`
 - [ ] `Elgato.CameraHubPrompterSelectedChannelChanged`
