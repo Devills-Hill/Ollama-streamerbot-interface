@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Twitch.SharedModiversary` against the published `TwitchChatNotification_SharedModiversary` WebSocket schema. Kept anniversary subject, receiving broadcaster and shared-chat source distinct; separated top-level anniversary months from user subscription months; added bounded metadata and strict flags; withheld message content, IDs and badges. Added adversarial regression coverage for role conflicts, null/malformed identities, malformed facts and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.ShieldModeBegin`.
+
+## December 21, 2026
 - V1.3: completed `Twitch.SharedChatUserUntimedout` against the official `TwitchChannelModerateSharedUntimeoutEvent` WebSocket schema. Kept nullable moderator actor, untimed-out target, receiving broadcaster and shared-chat source distinct. Added bounded identities, timestamp and strict shared-chat/test flags. The schema defines no reason or duration, so injected values and separate Action trigger variables are ignored. Added adversarial regression coverage for role conflicts, null/malformed roles, unsupported fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.SharedModiversary`.
 
 ## December 21, 2026
