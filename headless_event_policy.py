@@ -1845,6 +1845,34 @@ def _twitch_upcoming_ad_context(data: dict | None) -> str:
     )
 
 
+def _twitch_viewer_count_update_context(data: dict | None) -> str:
+    """Treat broadcaster as channel context and viewerCount as the documented count."""
+    if not isinstance(data, dict):
+        return "TWITCH VIEWER COUNT UPDATE; BROADCASTER=unknown; VIEWER COUNT=unknown."
+
+    broadcaster = data.get("broadcaster")
+    identity = "BROADCASTER (channel context only)=unknown"
+    if isinstance(broadcaster, dict):
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            raw = broadcaster.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        if fields:
+            identity = "BROADCASTER (channel context only){" + ", ".join(fields) + "}"
+
+    parts = ["TWITCH VIEWER COUNT UPDATE", identity]
+    count = data.get("viewerCount")
+    if isinstance(count, int) and not isinstance(count, bool):
+        parts.append(f"viewerCount={count}")
+    is_test = data.get("isTest")
+    if isinstance(is_test, bool):
+        parts.append(f"isTest={str(is_test).lower()}")
+    return "; ".join(parts)[:1200]
+
+
 def _twitch_user_untimedout_context(data: dict | None) -> str:
     """Keep moderator actor, untimed-out target and broadcaster channel distinct."""
     if not isinstance(data, dict):
@@ -4343,6 +4371,8 @@ def event_context_from_data(
         return _twitch_user_unbanned_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "useruntimedout":
         return _twitch_user_untimedout_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "viewercountupdate":
+        return _twitch_viewer_count_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4839,6 +4869,9 @@ def event_reaction_guidance(
 
     if str(source or "").strip().casefold() == "twitch" and name == "useruntimedout":
         return "Twitch.UserUntimedOut is schema-backed (TwitchChannelModerateUntimeoutEvent). data.moderator is the moderator/actor, data.targetUser is the untimed-out user/target, and data.broadcaster is channel context only. Keep all three identities distinct; null/malformed identities remain unknown. Use createdAt and strict shared-chat/test flags only. The published schema defines no reason or duration; ignore injected values and do not infer further moderation details."
+
+    if str(source or "").strip().casefold() == "twitch" and name == "viewercountupdate":
+        return "Twitch.ViewerCountUpdate is schema-backed (TwitchViewerCountEvent). data.broadcaster is channel context only, data.viewerCount is the documented integer count, and data.isTest is a boolean. The broadcaster may be null; do not infer a person actor or substitute another identity. Do not treat Action trigger variables as additional WebSocket fields."
 
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
