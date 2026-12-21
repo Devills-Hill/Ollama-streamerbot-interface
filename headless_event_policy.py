@@ -113,6 +113,55 @@ def _twitch_ad_run_event_context(data: dict | None) -> str:
     return "; ".join(parts)[:1000]
 
 
+def _twitch_announcement_event_context(data: dict | None) -> str:
+    """Render the schema-defined announcement author, channel and bounded message facts."""
+    import re
+
+    if not isinstance(data, dict):
+        return "ANNOUNCEMENT AUTHOR=unknown; CHANNEL BROADCASTER=context only or unknown; no announcement text supplied."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    def safe_text(value: object) -> str:
+        if not isinstance(value, str) or not value.strip():
+            return ""
+        clean = " ".join(value.split())
+        clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[email]", clean)
+        return clean[:300]
+
+    parts = [
+        identity("ANNOUNCEMENT AUTHOR (user)", data.get("user")),
+        identity("CHANNEL BROADCASTER (context only; not the announcement author)", data.get("broadcaster")),
+    ]
+    for field in ("text", "systemMessage", "announcementColor", "messageId", "createdAt"):
+        value = safe_text(data.get(field))
+        if value:
+            label = {
+                "text": "announcement_text",
+                "systemMessage": "system_message",
+                "announcementColor": "announcement_color",
+                "messageId": "message_id",
+                "createdAt": "created_at",
+            }[field]
+            parts.append(f"{label}={value}")
+    for field in ("isTest", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1000]
+
+
 def event_context_from_data(
     data: dict | None, event_type: str = "", source: str = ""
 ) -> str:
@@ -123,6 +172,8 @@ def event_context_from_data(
         return _watch_streak_event_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "adrun":
         return _twitch_ad_run_event_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "announcement":
+        return _twitch_announcement_event_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
