@@ -951,7 +951,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.ShoutoutCreated` — schema-backed event-associated user and broadcaster kept distinct without guessing creator/recipient direction; bounded documented viewer/timestamp/cooldown facts and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.ShoutoutReceived` — schema-backed shoutout creator (`data.user`) and receiving broadcaster kept distinct; bounded integer viewer count, timestamp and strict flags; no unsupported target/cooldown/ID fields; adversarial regression tests added (not executed).
 - [x] `Twitch.StreamOffline` — schema-backed nullable broadcaster retained solely as channel context; createdAt/endedAt and strict Shared Chat/test flags; no actor or undocumented stream facts inferred; adversarial regression tests added (not executed).
-- [ ] `Twitch.StreamOnline`
+- [x] `Twitch.StreamOnline` — schema-backed nullable broadcaster kept as channel context; bounded stream/channel identifiers, timestamps, status, game metadata and tags; strict Shared Chat/test flags; no human actor inferred and box-art URL withheld; adversarial regression tests added (not executed).
 - [ ] `Twitch.StreamUpdate`
 - [ ] `Twitch.StreamUpdateGameOnConnect`
 - [ ] `Twitch.Sub`
@@ -2443,3 +2443,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for broadcaster/channel role handling, null/malformed broadcaster, strict timestamp/boolean handling, unsupported injected fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.StreamOnline`.
+
+
+### Event audit — Twitch.StreamOnline — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.StreamOnline` against the published `TwitchStreamOnlineEvent` WebSocket schema.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/stream-online
+- Role map: nullable `data.broadcaster` is the channel now live. It is channel context, not a human actor, moderator, target or viewer. The schema defines no separate person/actor identity. Null/malformed broadcaster identity remains unknown.
+- Separate Stream Online Action trigger documentation exposes category and start-time variables; those Action variables are not used to extend the WebSocket schema.
+- Fact map: bounded nullable broadcaster base-user identity; nullable `channelId`, `id`, `type`, `channel`, `status`; required bounded `createdAt` and `startedAt`; nullable game object with bounded `Id`, `Name`, `IGDBId`; nullable string `tags` list (maximum 20 bounded entries); strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans. Game `BoxArtUrl` is deliberately withheld as a URL. Injected `user`, `moderator`, `viewerCount` and `title` are ignored; schema's stream title field is `status`.
+- Implemented `_twitch_stream_online_context`, exact `Twitch + StreamOnline` dispatch and dedicated reaction guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for broadcaster/channel role handling, nullable and malformed optional metadata, strict timestamps/booleans, game/tag bounds, withheld URL, unsupported injected fields and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.StreamUpdate`.
