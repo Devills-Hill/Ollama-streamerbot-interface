@@ -1036,6 +1036,28 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("OPAQUE STATUS EVENT", details)
         self.assertIn("provider_user", details)
 
+    def test_twitch_chat_subscriber_mode_on_is_opaque_and_silent(self):
+        payload = {
+            "moderator": {"id": "mod-1", "login": "eonert_12", "name": "EONERT"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "subscriberOnly": True,
+            "createdAt": "2026-12-21T15:30:00Z",
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+            "isTest": False,
+        }
+        details = event_context_from_data(payload, "ChatSubscriberModeOn", "Twitch")
+        self.assertIn("OPAQUE STATUS EVENT", details)
+        for unsupported in ("EONERT", "DEVILLS HILL", "subscriberOnly", "2026-12-21", "isInSharedChat"):
+            self.assertNotIn(unsupported, details)
+        guidance = event_reaction_guidance("Twitch", "ChatSubscriberModeOn", payload)
+        self.assertIn("no documented WebSocket payload schema", guidance)
+        self.assertIn("Trigger variables such as subscriberOnly are not payload evidence", guidance)
+        self.assertIn("do not generate a public reaction", guidance)
+        other_source = event_context_from_data(payload, "ChatSubscriberModeOn", "OtherProvider")
+        self.assertNotIn("OPAQUE STATUS EVENT", other_source)
+
     def test_twitch_chat_subscriber_mode_off_separates_moderator_and_channel_and_uses_schema_fields(self):
         payload = {
             "moderator": {"id": "mod-sub-1", "login": "eonert_12", "name": "EONERT", "type": "moderator"},
