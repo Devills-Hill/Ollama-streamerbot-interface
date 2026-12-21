@@ -1186,7 +1186,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.NewSponsor` — official `YouTubeNewSponsorEvent` schema implemented; event-associated user kept separate from nullable broadcast resource; documented sponsor/upgrade facts bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.NewSponsorOnlyEnded` — official `YouTubeSponsorEvent` schema implemented; nullable moderator actor kept separate from broadcast resource; documented event metadata bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.NewSponsorOnlyStarted` — official `YouTubeSponsorEvent` schema implemented; nullable moderator actor kept separate from broadcast resource; documented event metadata bounded and profile URLs withheld; adversarial regression tests added (not executed).
-- [ ] `YouTube.NewSubscriber`
+- [x] `YouTube.NewSubscriber` — official `YouTubeNewSubscriberEvent` schema implemented; nullable subscriber identity retained without broadcaster/recipient substitution; documented user flags and test marker handled strictly; adversarial regression tests added (not executed).
 - [ ] `YouTube.PollClosed`
 - [ ] `YouTube.PollStarted`
 - [ ] `YouTube.PollUpdated`
@@ -2900,6 +2900,21 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 
+
+
+
+#### Completed event disposition — `YouTube.NewSubscriber` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/new-subscriber
+- Schema title: `YouTubeNewSubscriberEvent`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.NewSubscriber`.
+- Nullable `data.user` is the event-associated subscriber. Null/malformed user remains unknown; no broadcaster, recipient, gifter or moderator identity is inferred from unrelated fields.
+- Retained documented user identity fields (`id`, `login`, `name`, `type`) and strict role booleans (`isModerator`, `isOwner`, `isSponsor`, `isVerified`), plus strict boolean `isTest`.
+- User profile and image URLs are withheld. Unknown/injected identity fields are ignored.
+- Separate New Subscriber Action trigger variables are not used to extend the WebSocket schema.
+- Implementation: `headless_event_policy._youtube_new_subscriber_context`, exact YouTube/NewSubscriber dispatch and dedicated guidance.
+- Adversarial regression coverage checks nullable subscriber identity, injected broadcaster/moderator/recipient/gifter fields, URL withholding, malformed/null user, strict booleans and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.NewSponsorOnlyStarted` (schema-backed)
