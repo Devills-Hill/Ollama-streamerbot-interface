@@ -1,4 +1,7 @@
 ## December 21, 2026 — V1.3 event contracts
+- Processed `Twitch.HypeChatLevel` sequentially against its exact official WebSocket event page. The page publishes no event payload schema or properties, so added source-scoped opaque handling and no-public-reaction guidance. No sender, broadcaster, message, amount, currency, hype level, tier, timestamp or identity is inferred from undocumented payload fields or separate trigger variables. Added adversarial regression coverage for conflicting identities and injected Hype Chat level-like fields, including source isolation. Tests added but not run; no builds, browser checks, runtime validation, live integrations, deployments or GitHub Actions. Next event: `Twitch.HypeTrainEnd`.
+
+## December 21, 2026 — V1.3 event contracts
 - Processed `Twitch.HypeChat` sequentially against its exact official WebSocket event page. The page publishes no event payload schema or properties, so added source-scoped opaque handling and no-public-reaction guidance. No sender, broadcaster, message, amount, currency, hype level, tier, timestamp or identity is inferred from undocumented payload fields or separate trigger variables. Added adversarial regression coverage for conflicting identities and injected Hype Chat-like fields, including source isolation. Tests added but not run; no builds, browser checks, runtime validation, live integrations, deployments or GitHub Actions. Next event: `Twitch.HypeChatLevel`.
 
 ## December 21, 2026 — V1.3 event contracts
