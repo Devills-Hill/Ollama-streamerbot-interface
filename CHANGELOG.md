@@ -3574,3 +3574,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.PollClosed` (`YouTubePollClosedEvent`). Added poll-result and winning-option extraction, strict integer/boolean validation, untrusted poll text handling and separate broadcast resource context; no human actor/voter identities are inferred. Added adversarial tests for injected identities, malformed/null values and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.PollStarted`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.PollStarted` (`YouTubeGenericPollEvent`). Added poll-state/options extraction, strict integer/boolean validation, untrusted poll text handling, URL withholding and separate broadcast resource context; no human actor/voter identities are inferred and no PollClosed-only winningOption is accepted. Added adversarial tests for injected identities, malformed/null values and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.PollUpdated`.
