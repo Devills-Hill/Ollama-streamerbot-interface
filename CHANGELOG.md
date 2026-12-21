@@ -3669,3 +3669,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: completed `Crowd Control.TimedEffectEnded` audit. The official WebSocket page explicitly publishes no schema or properties; implemented exact-source opaque/silent handling. Requester, target, broadcaster, actor, effect, game, game pack, price, currency, request identifier, status, remaining duration, message and timestamp remain unknown; separate Action trigger variables are not WebSocket payload schema. Added adversarial regression tests for injected identities/facts, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Crowd Control.TimedEffectStarted`.
+
+
+## December 21, 2026
+- V1.3: completed `Crowd Control.TimedEffectStarted` audit. The official WebSocket page explicitly publishes no schema or properties; implemented exact-source opaque/silent handling. Requester, target, broadcaster, actor, effect, game, game pack, price, currency, request identifier, status, duration, message and timestamp remain unknown; separate Action trigger variables are not WebSocket payload schema. Added adversarial regression tests for injected identities/facts, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Crowd Control.TimedEffectUpdated`.
