@@ -954,7 +954,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.StreamOnline` — schema-backed nullable broadcaster kept as channel context; bounded stream/channel identifiers, timestamps, status, game metadata and tags; strict Shared Chat/test flags; no human actor inferred and box-art URL withheld; adversarial regression tests added (not executed).
 - [x] `Twitch.StreamUpdate` — schema-backed nullable broadcaster kept as channel context; old/new status and game metadata separately labelled; strict Shared Chat/test flags; game box-art URLs and unsupported fields withheld; adversarial regression tests added (not executed).
 - [x] `Twitch.StreamUpdateGameOnConnect` — official WebSocket page has no published payload schema; exact-source opaque/silent contract; no Action-trigger fields, generated examples or guessed identities/facts imported; adversarial regression tests added (not executed).
-- [ ] `Twitch.Sub`
+- [x] `Twitch.Sub` — schema-backed subscriber/broadcaster separation; bounded documented subscription facts and strict field types; private message/system text and badge URLs withheld; adversarial regression tests added (not executed).
 - [ ] `Twitch.SubCounterRollover`
 - [ ] `Twitch.SuspiciousUserMessage`
 - [ ] `Twitch.SuspiciousUserUpdate`
@@ -2482,3 +2482,23 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests injecting conflicting broadcaster/user/moderator identities, game/category/title, viewer count, timestamps, connection flags and Shared Chat/test flags; tests verify no injected fact leaks, no public reaction guidance, null/non-object handling and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.Sub`.
+
+
+### Event audit — Twitch.Sub — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.Sub`.
+- Official WebSocket schema: https://docs.streamer.bot/api/websocket/events/twitch/sub — schema title `TwitchChatNotification_SubEvent`, with `additionalProperties: false`.
+- Role map:
+  - Nullable `data.user` is the subscriber.
+  - Nullable `data.broadcaster` is the receiving channel context only.
+  - The schema defines no gifter, moderator, actor, target or separate source-channel role. Never substitute the broadcaster for a missing subscriber.
+- Fact map:
+  - Bounded subscriber and broadcaster base-user identities (id/login/name/type).
+  - Subscriber `role` integer enum 0–4, `subscribed` boolean, nullable `subscriptionTier`, `monthsSubscribed` non-negative 32-bit integer, nullable `color`.
+  - `createdAt`, non-negative 32-bit integer `durationMonths`, nullable `subTier`, strict `isPrime`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans.
+  - Null/malformed identities and optional values remain unknown; booleans are not accepted as integers.
+  - Withhold `messageId`, `systemMessage`, badges and badge image URLs. Do not infer gifter/actor from undocumented fields or Action trigger variables.
+- Implemented `_twitch_sub_context`, exact `Twitch + Sub` dispatch and dedicated schema-aware reaction guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for conflicting subscriber/channel identities, nullable subscriber, malformed types, unsupported injected source/gifter/actor/target fields, private content and badge URL withholding, and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SubCounterRollover`.
