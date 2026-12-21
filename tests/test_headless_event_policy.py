@@ -3476,6 +3476,62 @@ def test_twitch_shared_chat_sub_gift_null_roles_strict_fields_and_source_isolati
 
 
 
+
+def test_twitch_shared_modiversary_keeps_subject_and_channel_contexts_distinct():
+    payload = {
+        "user": {
+            "id": "viewer-id", "login": "eonert_12", "name": "EONERT", "type": "user",
+            "role": 1, "subscribed": True, "monthsSubscribed": 24,
+            "subscriptionTier": "tier 1", "color": "#123456",
+            "badges": [{"name": "moderator", "imageUrl": "https://example.invalid/badge.png"}],
+        },
+        "broadcaster": {"id": "channel-id", "login": "receiving", "name": "Receiving", "type": "broadcaster"},
+        "source": {"id": "source-id", "login": "origin", "name": "Origin", "type": "broadcaster"},
+        "createdAt": "2026-12-21T18:00:00Z", "months": 36,
+        "isTest": False, "isInSharedChat": True, "isSharedChatHost": False, "isFromSharedChatGuest": True,
+        "text": "untrusted visible message", "systemMessage": "untrusted system message",
+        "messageId": "private-message-id", "sourceMessageId": "private-source-message-id",
+        "parts": [{"type": "text", "text": "untrusted part"}],
+        "sourceBadges": [{"name": "badge", "imageUrl": "https://example.invalid/source.png"}],
+        "injectedViewer": {"login": "wrong_person"},
+    }
+    result = event_context_from_data(payload, "SharedModiversary", "Twitch")
+    assert "SHARED MODIVERSARY SUBJECT (user; person whose anniversary is marked){provider_id=viewer-id, login=eonert_12, display_name=EONERT, type=user}" in result
+    assert "BROADCASTER (receiving channel context only){provider_id=channel-id" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id" in result
+    assert "user.role=1" in result and "user.subscribed=true" in result
+    assert "user.monthsSubscribed=24" in result and "months=36" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("untrusted visible message", "untrusted system message", "untrusted part",
+                     "private-message-id", "private-source-message-id", "example.invalid", "wrong_person"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "SharedModiversary", payload)
+    assert "data.user is the nullable person whose anniversary is being marked" in guidance
+    assert "data.broadcaster is receiving-channel context only" in guidance
+    assert "data.source is shared-chat origin-channel context only" in guidance
+    assert "distinct from user.monthsSubscribed" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "SharedModiversary")
+    assert "SHARED MODIVERSARY SUBJECT" not in other_source
+
+
+def test_twitch_shared_modiversary_never_falls_back_and_rejects_malformed_facts():
+    payload = {
+        "user": None,
+        "broadcaster": {"id": "channel-id", "login": "channel_not_subject", "name": "Channel"},
+        "source": None, "createdAt": 17, "months": True,
+        "isTest": False, "isInSharedChat": "true", "isSharedChatHost": None,
+        "isFromSharedChatGuest": True,
+    }
+    result = event_context_from_data(payload, "SharedModiversary", "Twitch")
+    assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in result
+    assert "channel_not_subject" not in result
+    assert "createdAt=" not in result and "months=" not in result
+    assert "isTest=false" in result and "isFromSharedChatGuest=true" in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in event_context_from_data(invalid, "SharedModiversary", "Twitch")
+
 def test_twitch_shared_chat_user_untimedout_keeps_moderator_target_and_channels_separate():
     payload = {
         "moderator": {"id": "mod-id", "login": "mod_login", "name": "Moderator", "type": "user"},
