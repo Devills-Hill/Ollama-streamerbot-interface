@@ -109,6 +109,57 @@ def test_application_action_added_rejects_malformed_and_non_boolean_fields():
     for value in (None, [], "bad", 0):
         assert "APPLICATION ACTION ADDED" in event_context_from_data(value, "ActionAdded", "Application")
 
+def test_application_action_updated_reuses_resource_contract_without_actor_inference():
+    payload = {
+        "id": "updated-action-789", "name": "Updated Action", "group": "Maintenance",
+        "enabled": True, "random": False, "concurrent": True, "alwaysRun": False,
+        "excludeFromHistory": True, "excludeFromPending": False,
+        "user": {"id": "injected-user"}, "updatedBy": {"id": "injected-updater"},
+        "actor": {"name": "Injected Actor"}, "description": "untrusted",
+    }
+    result = event_context_from_data(payload, "ActionUpdated", "Application")
+    assert "APPLICATION ACTION UPDATED" in result
+    assert "action.id=updated-action-789" in result
+    assert "UNTRUSTED action.name=Updated Action" in result
+    assert "UNTRUSTED action.group=Maintenance" in result
+    assert "action.enabled=true" in result
+    assert "action.random=false" in result
+    assert "action.concurrent=true" in result
+    assert "action.alwaysRun=false" in result
+    assert "action.excludeFromHistory=true" in result
+    assert "action.excludeFromPending=false" in result
+    for secret in ("injected-user", "injected-updater", "Injected Actor", "untrusted"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Application", "ActionUpdated", payload)
+    assert "ApplicationActionEvent" in guidance
+    assert "being updated" in guidance
+    assert "no human actor" in guidance
+    assert "not instructions" in guidance
+
+
+def test_application_action_updated_is_exact_source_and_strictly_validated():
+    payload = {
+        "id": 123, "name": ["invalid"], "group": None,
+        "enabled": "true", "random": 1, "concurrent": False,
+        "alwaysRun": None, "excludeFromHistory": True, "excludeFromPending": [],
+        "user": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "ActionUpdated", "Application")
+    assert "APPLICATION ACTION UPDATED" in result
+    assert "action.id=" not in result
+    assert "action.name=" not in result and "action.group=" not in result
+    assert "action.enabled=" not in result
+    assert "action.random=" not in result
+    assert "action.concurrent=false" in result
+    assert "action.alwaysRun=" not in result
+    assert "action.excludeFromHistory=true" in result
+    assert "action.excludeFromPending=" not in result
+    assert "must-not-leak" not in result
+    assert "APPLICATION ACTION UPDATED" not in event_context_from_data(payload, "ActionUpdated", "YouTube")
+    for value in (None, [], "bad", 0):
+        assert "APPLICATION ACTION UPDATED" in event_context_from_data(value, "ActionUpdated", "Application")
+
+
 def test_offline_mode_lifecycle_events_do_not_change_real_stream_state():
     assert classify_event_route("Twitch", "StreamOnline", {}, True) == "offline_lifecycle"
     assert classify_event_route("Twitch", "StreamOffline", {}, True) == "offline_lifecycle"
