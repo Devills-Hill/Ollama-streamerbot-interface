@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Twitch.StreamOffline` against the published `TwitchStreamOfflineEvent` WebSocket schema. Kept nullable broadcaster identity as channel context only; extracted bounded broadcaster identity, createdAt, endedAt and strict Shared Chat/test flags. No human actor or undocumented stream metadata is inferred; injected Action-trigger-only streamId and unsupported user/moderator/title/game fields are ignored. Added adversarial regression tests for null/malformed broadcaster, strict metadata, unsupported fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.StreamOnline`.
+
+## December 21, 2026
 - V1.3: completed `Twitch.ShoutoutReceived` against the published `TwitchShoutoutReceivedEvent` WebSocket schema. Kept nullable `data.user` (shoutout creator) distinct from nullable `data.broadcaster` (receiving channel); added bounded identities, signed integer viewer count, createdAt and strict Shared Chat/test flags. Ignored unsupported target, moderator, shoutout ID and cooldown fields. Added adversarial regression coverage for role conflicts, null/malformed fields, strict facts and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.StreamOffline`.
 
 ## December 21, 2026
