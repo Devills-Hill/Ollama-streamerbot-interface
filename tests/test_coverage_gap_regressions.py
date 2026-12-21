@@ -966,28 +966,31 @@ class CoverageGapRegressionTests(unittest.TestCase):
         })
         self.assertIn("Keep missing moderator identity unknown", guidance)
 
-    def test_twitch_chat_emote_mode_off_is_opaque_and_not_a_public_reaction(self):
+    def test_twitch_chat_emote_mode_off_uses_documented_moderator_schema(self):
         payload = {
-            "user": {"id": "viewer-1", "login": "eonert_12", "name": "EONERT"},
-            "moderator": {"login": "some_mod"},
-            "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
-            "targetUser": {"login": "target_user"},
-            "isEmoteOnly": False,
+            "moderator": {"id": "mod-1", "login": "eonert_12", "name": "EONERT", "type": "moderator"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL", "type": "broadcaster"},
+            "createdAt": "2026-12-21T12:34:56Z",
+            "emoteOnly": False,
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+            "isTest": False,
+            "user": {"login": "wrong-actor"},
+            "targetUser": {"login": "wrong-target"},
             "duration": 30,
-            "reason": "injected reason",
-            "message": "injected message",
+            "reason": "undocumented reason",
         }
         details = event_context_from_data(payload, "ChatEmoteModeOff", "Twitch")
-        self.assertIn("OPAQUE STATUS EVENT: Twitch.ChatEmoteModeOff", details)
-        self.assertIn("no published schema", details)
-        for untrusted in (
-            "eonert_12", "EONERT", "some_mod", "devills_hill", "DEVILLS HILL",
-            "target_user", "False", "30", "injected reason", "injected message",
-        ):
+        self.assertIn("MODERATOR/ACTOR (moderator){provider_id=mod-1, login=eonert_12, display_name=EONERT}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        self.assertIn("emoteOnly=false", details)
+        self.assertIn("createdAt=2026-12-21T12:34:56Z", details)
+        for untrusted in ("wrong-actor", "wrong-target", "30", "undocumented reason"):
             self.assertNotIn(untrusted, details)
         guidance = event_reaction_guidance("Twitch", "ChatEmoteModeOff", payload)
-        self.assertIn("no documented WebSocket payload schema", guidance)
-        self.assertIn("do not generate a public reaction", guidance)
+        self.assertIn("only to the explicitly supplied moderator identity", guidance)
+        self.assertIn("broadcaster is channel context, not the actor", guidance)
 
     def test_twitch_chat_cleared_attributes_only_documented_moderator(self):
         details = event_context_from_data({
