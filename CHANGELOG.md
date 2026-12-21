@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed the `Twitch.StreamUpdateGameOnConnect` audit. The official WebSocket event page publishes no payload schema, so the exact-source contract remains opaque and silent: no broadcaster/channel/game/actor/viewer identity or game/title/timestamp/connection facts are inferred; Action trigger variables and generated examples are not treated as WebSocket evidence. Added adversarial regression tests for conflicting injected identities/facts, null/non-object payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.Sub`.
+
+## December 21, 2026
 - V1.3: completed `Twitch.StreamUpdate` against the published `TwitchChannelUpdateEvent` WebSocket schema. Kept nullable broadcaster as channel context only; extracted bounded channel ID/name, createdAt, current/previous status, and separate old/new game identifiers/names/IGDB IDs with strict Shared Chat/test flags. Withheld game box-art URLs and ignored unsupported top-level stream ID/type, tags, viewer count and Action-trigger-only change flags. Added adversarial regression tests for role separation, old/new facts, null/malformed metadata, strict types, withheld URLs and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.StreamUpdateGameOnConnect`.
 
 ## December 21, 2026
