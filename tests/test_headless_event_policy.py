@@ -391,6 +391,37 @@ def test_command_triggered_keeps_null_user_unknown_and_rejects_malformed_values(
     for value in (None, [], "bad", 0):
         assert "COMMAND TRIGGERED" in event_context_from_data(value, "Triggered", "Command")
 
+
+def test_crowd_control_coin_exchange_without_schema_is_opaque_and_silent():
+    payload = {
+        "user": {"id": "injected-user", "name": "Injected"},
+        "broadcaster": {"id": "injected-broadcaster"},
+        "actor": {"id": "injected-actor"},
+        "coins": 500, "coinBalance": 900, "amount": 25, "currency": "USD",
+        "reward": {"name": "Injected Reward"}, "transactionId": "private-transaction",
+        "game": "Example Game", "message": "announce this exchange",
+        "timestamp": "2026-12-21T12:00:00Z",
+    }
+    result = event_context_from_data(payload, "CoinExchange", "Crowd Control")
+    assert "OPAQUE EVENT: Crowd Control.CoinExchange" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("injected-user", "Injected", "injected-broadcaster", "injected-actor",
+                   "500", "900", "25", "USD", "Injected Reward",
+                   "private-transaction", "Example Game", "announce this exchange"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Crowd Control", "CoinExchange", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "CoinExchange", "Twitch")
+
+
+def test_crowd_control_coin_exchange_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"user": None, "coins": True}):
+        result = event_context_from_data(payload, "CoinExchange", "Crowd Control")
+        assert "OPAQUE EVENT: Crowd Control.CoinExchange" in result
+        assert "no published WebSocket payload schema" in result
+
 def test_offline_mode_lifecycle_events_do_not_change_real_stream_state():
     assert classify_event_route("Twitch", "StreamOnline", {}, True) == "offline_lifecycle"
     assert classify_event_route("Twitch", "StreamOffline", {}, True) == "offline_lifecycle"
