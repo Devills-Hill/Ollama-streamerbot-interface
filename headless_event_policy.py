@@ -1795,6 +1795,66 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
 
 
 
+
+def _twitch_stream_online_context(data: dict | None) -> str:
+    """Describe the live stream and channel metadata without inventing a person actor."""
+    if not isinstance(data, dict):
+        return "TWITCH STREAM ONLINE; BROADCASTER=unknown."
+
+    def bounded_text(value: object, limit: int = 160) -> str | None:
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+            return None
+        clean = " ".join(value.strip().split())
+        if not clean or any(ord(ch) < 32 for ch in clean):
+            return None
+        return clean
+
+    parts = ["TWITCH STREAM ONLINE"]
+    broadcaster = data.get("broadcaster")
+    if not isinstance(broadcaster, dict):
+        parts.append("BROADCASTER (channel now live)=unknown")
+    else:
+        identity = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            value = bounded_text(broadcaster.get(field), 100)
+            if value:
+                identity.append(f"{output}={value}")
+        parts.append(
+            f"BROADCASTER (channel now live){{{', '.join(identity)}}}"
+            if identity else "BROADCASTER (channel now live)=unknown"
+        )
+
+    for field in ("channelId", "id", "type", "channel", "createdAt", "startedAt", "status"):
+        value = bounded_text(data.get(field))
+        if value:
+            parts.append(f"{field}={value}")
+
+    game = data.get("game")
+    if isinstance(game, dict):
+        game_facts = []
+        for field in ("Id", "Name", "IGDBId"):
+            value = bounded_text(game.get(field), 120)
+            if value:
+                game_facts.append(f"{field}={value}")
+        if game_facts:
+            parts.append("game{" + ", ".join(game_facts) + "}")
+
+    tags = data.get("tags")
+    if isinstance(tags, list):
+        safe_tags = []
+        for tag in tags[:20]:
+            value = bounded_text(tag, 80)
+            if value:
+                safe_tags.append(value)
+        if safe_tags:
+            parts.append("tags=" + ", ".join(safe_tags))
+
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1600]
+
 def _twitch_stream_offline_context(data: dict | None) -> str:
     """Describe the ended stream and its broadcaster without inventing an actor."""
     if not isinstance(data, dict):
@@ -3818,6 +3878,8 @@ def event_context_from_data(
         return _twitch_shoutout_received_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "streamoffline":
         return _twitch_stream_offline_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "streamonline":
+        return _twitch_stream_online_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4276,6 +4338,8 @@ def event_reaction_guidance(
         return "Twitch.ShoutoutReceived is schema-backed (TwitchShoutoutReceivedEvent). data.user is the nullable user who created/sent the shoutout; data.broadcaster is the nullable receiving-channel broadcaster. Keep creator and recipient channel distinct; never call broadcaster the creator or substitute it for missing user. The separate Shoutout Received trigger documentation confirms viewerCount belongs to the user who created the shoutout; it does not add payload fields. Use only bounded documented base-user identities, integer viewerCount, createdAt and strict shared-chat/test booleans. The WebSocket schema has no targetUser, moderator, shoutout ID or cooldown fields; ignore injected values. Null/malformed identities remain unknown."
     if str(source or "").strip().casefold() == "twitch" and name == "streamoffline":
         return "Twitch.StreamOffline is schema-backed (TwitchStreamOfflineEvent). The nullable data.broadcaster identifies the channel whose stream ended; it is channel context, not a human actor or a viewer. The schema defines no separate actor, moderator, target or participant. Use only bounded broadcaster base-user identity, createdAt, endedAt and strict isInSharedChat, isSharedChatHost, isFromSharedChatGuest and isTest booleans. Null/malformed broadcaster identity remains unknown; ignore injected streamId, title, game, status, user or other undocumented fields."
+    if str(source or "").strip().casefold() == "twitch" and name == "streamonline":
+        return "Twitch.StreamOnline is schema-backed (TwitchStreamOnlineEvent). Nullable data.broadcaster is the channel now live, not a human actor; no separate person actor, moderator or target is defined. Use only bounded broadcaster base-user identity, nullable channelId/id/type/channel/status, required createdAt/startedAt, nullable game object (Id, Name, BoxArtUrl, IGDBId), nullable string tags, and strict isInSharedChat, isSharedChatHost, isFromSharedChatGuest and isTest booleans. Null/malformed optional values remain unknown; do not treat game/tags/channel metadata as user identity or infer undocumented facts."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
