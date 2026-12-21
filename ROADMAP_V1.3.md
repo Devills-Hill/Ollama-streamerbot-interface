@@ -783,7 +783,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added for conflicting redeemer/broadcaster identities, null redeemer, malformed field types, integer bounds, untrusted text sanitization, withheld URLs/unconstrained parts, source isolation and null/non-object payloads.
 - Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.PredictionCanceled`
+- [x] `Twitch.PredictionCanceled` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Twitch.PredictionCanceled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/prediction-canceled
+- Documentation result: **No Schema Available**. The separate Prediction Canceled Action trigger documentation exposes prediction variables, but Action trigger variables are not a WebSocket payload schema and are not used as event-field evidence.
+- Exact source/event key: `Twitch.PredictionCanceled`.
+- Disposition: payload remains opaque. No prediction ID/title, outcomes, outcome IDs/colors, vote or point totals, winning outcome, prediction window, timestamps, broadcaster, creator, voter, moderator or other participant identity is inferred or extracted.
+- Prompt guidance prohibits inferring prediction details from undocumented payload fields, generated examples or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_prediction_canceled_context`, exact-source dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected prediction/outcome fields, vote totals, timestamps, conflicting participant identities, source isolation, and null/non-object payloads. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.PredictionCompleted`
 - [ ] `Twitch.PredictionCreated`
 - [ ] `Twitch.PredictionLocked`
