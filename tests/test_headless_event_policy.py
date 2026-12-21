@@ -1143,3 +1143,65 @@ def test_twitch_pay_it_forward_rejects_malformed_identity_and_subscription_metad
     for invalid in ("monthsSubscribed=", "user.role=", "user.subscribed=", "user.subscriptionTier=",
                     "createdAt=", "isTest=", "INJECTION"):
         assert invalid not in result
+
+
+def test_twitch_permitted_terms_added_keeps_moderator_and_broadcaster_distinct():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "moderator", "name": "MODERATOR", "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL", "type": "user"},
+        "createdAt": "2026-12-21T18:00:00Z",
+        "FromAutoMod": True,
+        "isTest": False,
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": False,
+        "Terms": ["spamword", "another-sensitive-term"],
+        "injectedUser": {"login": "wrong_person"},
+    }
+    result = event_context_from_data(payload, "PermittedTermsAdded", "Twitch")
+    assert "MODERATOR ACTOR (moderator" in result and "login=moderator" in result
+    assert "CHANNEL BROADCASTER (context only" in result and "login=devills_hill" in result
+    assert "FromAutoMod=true" in result
+    assert "termCount=2" in result and "term contents withheld" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
+    for withheld in ("spamword", "another-sensitive-term", "wrong_person"):
+        assert withheld not in result
+
+    guidance = event_reaction_guidance("Twitch", "PermittedTermsAdded")
+    assert "data.moderator" in guidance and "data.broadcaster" in guidance
+    assert "never reproduce permitted term contents" in guidance
+    other_source = event_context_from_data(payload, "PermittedTermsAdded", "YouTube")
+    assert "MODERATOR ACTOR (moderator" not in other_source
+
+
+def test_twitch_permitted_terms_added_keeps_null_identities_unknown():
+    payload = {
+        "moderator": None,
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "createdAt": "2026-12-21T18:00:00Z",
+        "FromAutoMod": False,
+        "Terms": None,
+    }
+    result = event_context_from_data(payload, "PermittedTermsAdded", "Twitch")
+    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "CHANNEL BROADCASTER (context only" in result
+    assert "login=devills_hill" in result
+    assert "termCount=unknown" in result
+
+
+def test_twitch_permitted_terms_added_rejects_malformed_fields_and_term_arrays():
+    payload = {
+        "moderator": {"id": 123, "login": " ", "name": "MODERATOR\\nINJECTION"},
+        "broadcaster": {"id": None, "login": "devills_hill"},
+        "createdAt": 42,
+        "FromAutoMod": "true",
+        "isTest": 1,
+        "Terms": ["valid-looking", 123, None],
+    }
+    result = event_context_from_data(payload, "PermittedTermsAdded", "Twitch")
+    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "login=devills_hill" in result
+    assert "createdAt=" not in result and "FromAutoMod=" not in result and "isTest=" not in result
+    assert "termCount=unknown" in result
+    for withheld in ("valid-looking", "INJECTION"):
+        assert withheld not in result
