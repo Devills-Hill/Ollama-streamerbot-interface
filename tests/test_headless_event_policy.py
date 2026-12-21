@@ -3912,3 +3912,50 @@ def test_twitch_shoutout_received_null_roles_and_strict_facts():
         assert "SHOUTOUT CREATOR" in event_context_from_data(invalid, "ShoutoutReceived", "Twitch")
     other_source = event_context_from_data(payload, "YouTube", "ShoutoutReceived")
     assert "SHOUTOUT RECEIVED" not in other_source
+
+
+def test_twitch_stream_offline_keeps_broadcaster_as_channel_context():
+    payload = {
+        "broadcaster": {"id": "channel-42", "login": "stream_owner", "name": "Stream Owner", "type": "broadcaster"},
+        "createdAt": "2026-12-21T20:01:00Z",
+        "endedAt": "2026-12-21T20:00:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "streamId": "trigger-variable-not-websocket-schema",
+        "user": {"id": "not-an-actor"}, "moderator": {"id": "not-a-moderator"},
+        "title": "not-in-websocket-schema", "game": {"name": "not-in-websocket-schema"},
+    }
+    result = event_context_from_data(payload, "StreamOffline", "Twitch")
+    assert "TWITCH STREAM OFFLINE" in result
+    assert "BROADCASTER (channel whose stream ended){provider_id=channel-42, login=stream_owner, display_name=Stream Owner, type=broadcaster}" in result
+    assert "createdAt=2026-12-21T20:01:00Z" in result
+    assert "endedAt=2026-12-21T20:00:00Z" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("trigger-variable-not-websocket-schema", "not-an-actor", "not-a-moderator", "not-in-websocket-schema"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "StreamOffline", payload)
+    assert "TwitchStreamOfflineEvent" in guidance
+    assert "channel whose stream ended" in guidance
+    assert "no separate actor" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "StreamOffline")
+    assert "TWITCH STREAM OFFLINE" not in other_source
+
+
+def test_twitch_stream_offline_null_broadcaster_and_strict_metadata():
+    payload = {
+        "broadcaster": None,
+        "createdAt": 17, "endedAt": None,
+        "isInSharedChat": True, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": None, "isTest": False,
+        "streamId": "must-not-leak",
+    }
+    result = event_context_from_data(payload, "StreamOffline", "Twitch")
+    assert "BROADCASTER (channel whose stream ended)=unknown" in result
+    assert "createdAt=" not in result and "endedAt=" not in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
+    assert "must-not-leak" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "TWITCH STREAM OFFLINE" in event_context_from_data(invalid, "StreamOffline", "Twitch")
+    other_source = event_context_from_data(payload, "YouTube", "StreamOffline")
+    assert "TWITCH STREAM OFFLINE" not in other_source
