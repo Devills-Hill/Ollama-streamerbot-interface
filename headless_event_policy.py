@@ -1836,6 +1836,15 @@ def _twitch_unban_request_created_context(data: dict | None) -> str:
     return "; ".join(parts)[:1400]
 
 
+def _twitch_upcoming_ad_context(data: dict | None) -> str:
+    """Keep undocumented UpcomingAd WebSocket payloads opaque."""
+    return (
+        "Twitch.UpcomingAd received; official WebSocket documentation "
+        "provides no payload schema. Event data is opaque; no ad schedule, "
+        "duration, countdown, identity or timestamp facts may be inferred."
+    )
+
+
 def _twitch_unban_request_denied_context(data: dict | None) -> str:
     """Keep undocumented UnbanRequestDenied payloads opaque and non-reactive."""
     return (
@@ -4167,6 +4176,8 @@ def event_context_from_data(
         return _twitch_unban_request_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "unbanrequestdenied":
         return _twitch_unban_request_denied_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "upcomingad":
+        return _twitch_upcoming_ad_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4648,6 +4659,9 @@ def event_reaction_guidance(
 
     if str(source or "").strip().casefold() == "twitch" and name == "unbanrequestdenied":
         return "Twitch.UnbanRequestDenied is listed in the official WebSocket event catalogue, but its event page explicitly says No Schema Available. Treat the entire payload as opaque. Do not infer request subject, moderator, broadcaster, target, reason, message, denial status details or timestamps from payload fields or separate Action trigger variables. Do not produce a public reaction from guessed details."
+
+    if str(source or "").strip().casefold() == "twitch" and name == "upcomingad":
+        return "Twitch.UpcomingAd is listed in the official WebSocket catalogue, but its event page explicitly says No Schema Available. Treat the entire payload as opaque. The separate Upcoming Ad Action trigger documents adLength, minutes, nextAdAt and snoozesLeft as Action variables; these are not WebSocket payload schema and must not be inferred. Do not invent an ad duration, countdown, schedule, timestamp or identity, and do not produce a public reaction from guessed details."
 
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
