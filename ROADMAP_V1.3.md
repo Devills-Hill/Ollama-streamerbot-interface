@@ -248,6 +248,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Facts: retain only the documented timestamp, follower-mode state/duration and shared-chat/test flags with strict primitive type checks. Do not infer a target, reason, or other action detail.
 - Implementation: `headless_event_policy._twitch_chat_follower_mode_off_context`, exact `Twitch.ChatFollowerModeOff` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting moderator/broadcaster/extra actor fields, documented values, ignored unsupported target/reason fields, and null moderator preservation. Tests added but not executed; no live packet acceptance is claimed.
+- [x] `Twitch.ChatFollowerModeOn` — documented nullable moderator/broadcaster roles and follower-mode state/duration/shared-chat fields implemented with source/event isolation and regression coverage (not executed).
+
+#### Completed event contract — `Twitch.ChatFollowerModeOn`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-follower-mode-on
+- Schema: `TwitchChannelModerateFollowerModeChangedEvent`, identical to the documented Off event schema. `moderator` and `broadcaster` are independently nullable `TwitchBaseUser` objects; `createdAt` is a string; `followerMode` is boolean; `followerModeDuration` is integer; `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest` are booleans.
+- Role map: `moderator` is the action actor; `broadcaster` is channel context only and must never substitute for a missing moderator. Missing/null moderator identity remains unknown.
+- Facts: retain only the documented timestamp, follower-mode state/duration and shared-chat/test flags with strict primitive type checks. Do not infer a target, reason, or other action detail.
+- Implementation: `headless_event_policy._twitch_chat_follower_mode_on_context`, exact `Twitch.ChatFollowerModeOn` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster/extra actor fields, documented values, ignored unsupported target/reason fields, null moderator preservation, and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - [ ] `Twitch.ChatFollowerModeOn`
 - [ ] `Twitch.ChatMessage`
 - [ ] `Twitch.ChatMessageDeleted`
