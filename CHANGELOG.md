@@ -1,4 +1,7 @@
 ## December 21, 2026 — V1.3 event contracts
+- Completed `Twitch.PollArchived` as an opaque/silent exact-source contract because the official WebSocket page explicitly publishes no payload schema. Excluded poll Action trigger variables and all guessed poll, vote, winner, timing and participant facts; no public reaction is authorized. Added adversarial payload, null/non-object and source-isolation regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PollCompleted`.
+
+## December 21, 2026 — V1.3 event contracts
 - Completed `Twitch.PermittedTermsDeleted` against the official WebSocket schema. Kept `moderator` (deletion actor) separate from `broadcaster` (channel context), preserving unknown identities instead of substituting roles. Extracted only bounded identity/timestamp/boolean facts and a validated deleted-term count; withheld actual term strings as moderation configuration data. Preserved exact schema casing `FromAutoMod` and `Terms`; added adversarial regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PollArchived`.
 
 ## December 21, 2026 — V1.3 event contracts
