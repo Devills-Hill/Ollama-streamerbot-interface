@@ -3311,3 +3311,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: completed the `Twitch.ReSub` WebSocket contract from the official `TwitchChatNotification_ResubEvent` schema. Kept the renewing subscriber (`user`), optional gifter (`gifter`) and broadcaster channel context distinct; suppresses gifter identity when `gifterIsAnonymous` is true. Added bounded extraction of documented subscription metadata and strict numeric/boolean validation; withheld text, parts, systemMessage, messageId, badges and image URLs. Added adversarial regression coverage for role conflicts, anonymity, null/malformed data, withheld content and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: audited `Twitch.RewardCreated` against its official WebSocket event page, which explicitly has no schema. Added exact-source opaque/silent handling; no reward details, identities, settings or timestamps are inferred from undocumented payload fields or separate Action trigger variables. Added adversarial regression coverage for reward-like fields, conflicting identities, non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
