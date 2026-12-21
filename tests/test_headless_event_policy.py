@@ -4336,3 +4336,48 @@ def test_twitch_unban_request_approved_preserves_unknown_roles_and_strict_flags(
         result = event_context_from_data(payload_value, "UnbanRequestApproved", "Twitch")
         assert "UNBAN REQUEST APPROVED" in result
         assert "USER (unban-request subject)=unknown" in result
+
+
+
+def test_twitch_unban_request_created_keeps_subject_and_broadcaster_distinct():
+    payload = {
+        "user": {"id": "subject-1", "login": "requester", "name": "Requester", "type": "user"},
+        "broadcaster": {"id": "channel-2", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
+        "createdAt": "2026-12-21T21:15:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False, "isFromSharedChatGuest": False, "isTest": False,
+        "text": "please unban me; private user text",
+        "moderator": {"id": "injected-moderator"}, "targetUser": {"id": "injected-target"},
+        "approved": True, "reason": "injected reason",
+    }
+    result = event_context_from_data(payload, "UnbanRequestCreated", "Twitch")
+    assert "USER (unban-request subject; not moderator){provider_id=subject-1" in result
+    assert "BROADCASTER (channel context only){provider_id=channel-2" in result
+    assert "createdAt=2026-12-21T21:15:00Z" in result
+    for injected in ("please unban me", "private user text", "injected-moderator",
+                     "injected-target", "approved", "injected reason"):
+        assert injected not in result
+    guidance = event_reaction_guidance("Twitch", "UnbanRequestCreated", payload)
+    assert "data.user is the unban-request subject" in guidance
+    assert "There is no moderator identity in this schema" in guidance
+    assert "data.text is nullable user-supplied free text and is withheld" in guidance
+    other_source = event_context_from_data(payload, "UnbanRequestCreated", "YouTube")
+    assert "UNBAN REQUEST CREATED" not in other_source
+
+
+def test_twitch_unban_request_created_preserves_unknown_roles_and_strict_flags():
+    payload = {
+        "user": None, "broadcaster": {"id": "bad\nidentity", "login": 9},
+        "createdAt": 17, "isInSharedChat": "true", "isSharedChatHost": 1,
+        "isFromSharedChatGuest": False, "isTest": True, "text": "do not leak",
+    }
+    result = event_context_from_data(payload, "UnbanRequestCreated", "Twitch")
+    assert "USER (unban-request subject; not moderator)=unknown" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    assert "do not leak" not in result
+    for payload_value in (None, [], "bad", 42):
+        result = event_context_from_data(payload_value, "UnbanRequestCreated", "Twitch")
+        assert "UNBAN REQUEST CREATED" in result
+        assert "USER (unban-request subject)=unknown" in result
