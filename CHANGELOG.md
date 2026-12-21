@@ -1,4 +1,7 @@
 ## December 22, 2026
+- V1.3: completed `Elgato.CameraHubPrompterOpacityChanged` audit. The official WebSocket page explicitly publishes No Schema Available and defines no payload properties; implemented exact-source opaque/silent handling. Opacity/value/units, previous opacity, transparency/display settings, prompter, chapter, script, channel, device, owner, identifiers and timestamp remain unknown. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected opacity/value/unit/transparency/display/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterScrollSpeedChanged`.
+
+## December 22, 2026
 - V1.3: completed `Elgato.CameraHubPrompterModeChanged` audit. The official WebSocket page explicitly publishes No Schema Available and defines no payload properties; implemented exact-source opaque/silent handling. Mode/name/value, previous mode, prompter state, reading/display behavior, chapter, script, channel, device, owner, identifiers and timestamp remain unknown. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected mode/state/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterOpacityChanged`.
 
 ## December 22, 2026
