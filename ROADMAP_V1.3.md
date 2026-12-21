@@ -1182,7 +1182,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.MemberMileStone` — official `YouTubeMemberMilestoneEvent` schema implemented; member identity kept distinct from broadcast resource; documented membership facts bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.MembershipGift` — official `YouTubeMembershipGiftEvent` schema implemented; event-associated user kept distinct from broadcast resource without guessing gifter/recipient role; documented gift count/tier bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.Message` — official `YouTubeMessageEvent` schema implemented; chat author kept distinct from broadcast context; message content sanitized, emote metadata bounded and untyped parts/URLs withheld; adversarial regression tests added (not executed).
-- [ ] `YouTube.MessageDeleted`
+- [x] `YouTube.MessageDeleted` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented without inferred identities or deletion facts; adversarial regression tests added (not executed).
 - [ ] `YouTube.NewSponsor`
 - [ ] `YouTube.NewSponsorOnlyEnded`
 - [ ] `YouTube.NewSponsorOnlyStarted`
@@ -2896,6 +2896,19 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._youtube_membership_gift_context`, exact YouTube/MembershipGift dispatch and dedicated guidance.
 - Adversarial regression tests cover user/broadcast separation, injected unrelated identities, URL withholding, documented count/tier fields, malformed/null data, strict primitive types and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
+
+
+
+#### Completed event disposition — `YouTube.MessageDeleted` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/message-deleted
+- Documentation result: **No Schema Available**. The page publishes only the event name and client subscription example; it does not define a payload schema.
+- Exact source/event key: `YouTube.MessageDeleted`.
+- Disposition: payload remains fully opaque. No deleting moderator, broadcaster, message author, target, deleted message text, reason, timestamp, message ID or other payload fact is inferred or extracted.
+- Separate Action trigger variables and generated examples are not WebSocket payload schema and are not used as evidence.
+- Implementation: `headless_event_policy._youtube_message_deleted_context`, exact YouTube/MessageDeleted dispatch and dedicated non-reactive guidance.
+- Adversarial regression coverage injects conflicting user/moderator/broadcaster/target identities, deleted content, message ID, reason, timestamp, URL and trigger-like fields; asserts no payload facts leak, no public reaction is authorized, null/non-object payloads remain opaque, and other sources do not inherit the contract.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.Message` (schema-backed)
