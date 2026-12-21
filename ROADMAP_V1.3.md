@@ -1236,7 +1236,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - [x] `Crowd Control.EffectFailure` — official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and effect/game/failure details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Crowd Control.EffectRequest` — official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and effect/game/price/request details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Crowd Control.EffectSuccess` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and effect/game/success/price/request details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
-- [ ] `Crowd Control.GameSessionEnd`
+- [x] `Crowd Control.GameSessionEnd` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and game/session/end details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [ ] `Crowd Control.GameSessionStart`
 - [ ] `Crowd Control.TimedEffectEnded`
 - [ ] `Crowd Control.TimedEffectStarted`
@@ -3278,6 +3278,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Contract: opaque and silent. No requester, target, broadcaster, actor, effect, game, pack, success result, price, currency, request identifier, timestamp, message or other payload fact is inferred or exposed.
 - Crowd Control Effect Success Action trigger variables are a separate Action interface and are not WebSocket payload schema.
 - Added adversarial tests for conflicting injected identities/facts, withheld content, null/non-object/malformed payloads, public-reaction suppression and exact-source isolation. Tests not executed.
+
+
+#### Completed event disposition — `Crowd Control.GameSessionEnd` (opaque; no schema)
+
+- Official WebSocket documentation explicitly states No Schema Available and defines no payload properties. The client subscription example is not a payload contract.
+- Exact source/event key: `Crowd Control.GameSessionEnd`.
+- Contract: opaque and silent. No requester, target, broadcaster, actor, game, session, end reason, duration, timestamp, message or other payload fact is inferred or exposed.
+- Crowd Control Action trigger variables are a separate Action interface and are not WebSocket payload schema.
+- Added adversarial tests for injected identities/facts, withheld content, null/non-object/malformed payloads, public-reaction suppression and exact-source isolation. Tests not executed.
 
 #### Completed event disposition — `Crowd Control.CoinExchange` (opaque; no schema)
 
