@@ -1,4 +1,8 @@
 ## December 21, 2026
+- V1.3: completed `Twitch.SharedChatGiftPaidUpgrade` against the official `TwitchChatNotification_SharedGiftPaidUpgradeEvent` schema. Kept nullable upgraded subscriber, original gifter, receiving broadcaster and shared-chat source identities distinct. Enforced suppression of populated gifterUser when gifterIsAnonymous is true and fail-closed unknown gifter when anonymity is missing/invalid. Added bounded documented subscriber metadata and strict shared-chat/test flags; withheld system message, message IDs, badges and image URLs. Added adversarial regression coverage for role conflicts, anonymity, null/malformed roles, withheld fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.SharedChatMessageDeleted`.
+
+
+## December 21, 2026
 - V1.3: completed `Twitch.SharedChatCommunitySubGift` against the official `TwitchChatNotification_SharedCommunitySubGiftEvent` schema. Kept nullable gifter, gifted-recipient list, receiving broadcaster and shared-chat source as distinct roles; null gifter remains unknown. Added bounded documented subscription/gift facts, strict numeric/boolean validation, capped recipient rendering, and withheld system message, message IDs, badges and image URLs. Added adversarial regression coverage for role conflicts, null/malformed values, withheld fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.SharedChatGiftPaidUpgrade`.
 
 
