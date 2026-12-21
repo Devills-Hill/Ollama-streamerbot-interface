@@ -3765,3 +3765,51 @@ def test_twitch_shared_chat_user_banned_null_roles_and_strict_metadata():
     other_source = event_context_from_data(payload, "SharedChatUserBanned", "YouTube")
     assert "SHARED CHAT BAN MODERATOR" not in other_source
     assert "channel_not_moderator" not in other_source
+
+
+def test_twitch_shield_mode_end_keeps_moderator_as_only_documented_person():
+    payload = {
+        "moderator": {"id": "mod-end-id", "login": "end_mod", "name": "End Moderator", "type": "user"},
+        "createdAt": "2026-12-21T18:30:00Z",
+        "endedAt": "2026-12-21T18:31:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "broadcaster": {"id": "channel-id", "login": "not_a_moderator"},
+        "targetUser": {"id": "target-id", "login": "not_a_moderator_either"},
+        "startedAt": "must_not_be_imported", "reason": "must_not_be_imported",
+    }
+    result = event_context_from_data(payload, "ShieldModeEnd", "Twitch")
+    assert "MODERATOR (moderator; actor){provider_id=mod-end-id, login=end_mod, display_name=End Moderator, type=user}" in result
+    assert "createdAt=2026-12-21T18:30:00Z" in result
+    assert "endedAt=2026-12-21T18:31:00Z" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("not_a_moderator", "target-id", "startedAt=", "must_not_be_imported"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "ShieldModeEnd", payload)
+    assert "TwitchChannelShieldModeEndedEvent" in guidance
+    assert "data.moderator is the nullable moderator actor" in guidance
+    assert "createdAt, endedAt" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "ShieldModeEnd")
+    assert "SHIELD MODE END" not in other_source
+
+
+def test_twitch_shield_mode_end_null_moderator_and_strict_metadata():
+    payload = {
+        "moderator": None,
+        "createdAt": 17,
+        "endedAt": "2026-12-21T18:31:00Z",
+        "isInSharedChat": True, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": None, "isTest": False,
+        "broadcaster": {"login": "channel_not_moderator"},
+    }
+    result = event_context_from_data(payload, "ShieldModeEnd", "Twitch")
+    assert "MODERATOR (moderator; actor)=unknown" in result
+    assert "createdAt=" not in result
+    assert "endedAt=2026-12-21T18:31:00Z" in result
+    assert "channel_not_moderator" not in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "MODERATOR (moderator; actor)=unknown" in event_context_from_data(invalid, "ShieldModeEnd", "Twitch")
+    other_source = event_context_from_data(payload, "YouTube", "ShieldModeEnd")
+    assert "SHIELD MODE END" not in other_source
