@@ -187,8 +187,20 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added with conflicting donor/broadcaster identities and injected campaign, start time, amount, currency, description and URL fields; asserts none are exposed and no public reaction is authorized.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.ChatCleared`
-- [ ] `Twitch.ChatCleared`
+- [x] `Twitch.ChatCleared` — documented nullable moderator is the action actor; broadcaster is channel context only; createdAt and shared-chat/test flags are extracted; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatCleared` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-cleared
+- Documentation provides a JSON Schema titled `TwitchModerateClearChat`. The documented payload contains nullable `moderator` and `broadcaster` objects, `createdAt`, and the boolean flags `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.ChatCleared`.
+- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No user/target, cleared message content, moderation reason or wider scope is inferred; these are not documented fields in this event schema.
+- Extracted facts are limited to the two documented identities, `createdAt`, and the four documented boolean flags.
+- Prompt guidance requires neutral wording, exact moderator attribution, and no invented target, message content, reason or scope.
+- Implementation: `headless_event_policy._twitch_chat_cleared_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster identities, injected unsupported target/message/reason fields, shared-chat flags, and null moderator identity. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [ ] `Twitch.ChatEmoteModeOff`
 - [ ] `Twitch.ChatEmoteModeOff`
 - [ ] `Twitch.ChatEmoteModeOn`
 - [ ] `Twitch.ChatFollowerModeChanged`
