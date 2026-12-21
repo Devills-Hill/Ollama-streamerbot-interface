@@ -3295,3 +3295,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: completed the `Twitch.Raid` WebSocket contract from the official `TwitchRaidEvent` schema. The nullable `data.raider` remains the raid-sending channel identity; no receiving broadcaster is inferred. Added bounded extraction of documented raider identity, viewer count, timestamp and shared-chat/test flags, plus adversarial regression coverage for conflicting identities and malformed/null payloads. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: audited `Twitch.RaidCancelled` against its exact official WebSocket event page, which explicitly publishes no payload schema. The separate Raid Cancelled Action trigger variables are not WebSocket payload evidence. Added an exact-source opaque/silent contract and adversarial regression coverage for conflicting identities, Action-trigger-like fields, null/non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
