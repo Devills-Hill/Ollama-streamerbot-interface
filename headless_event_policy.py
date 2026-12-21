@@ -1009,6 +1009,16 @@ def _twitch_guest_star_slot_update_context(data: dict | None) -> str:
         "a public reaction from guessed details."
     )
 
+def _twitch_hype_chat_context(data: dict | None) -> str:
+    """Keep undocumented Hype Chat payloads opaque."""
+    return (
+        "OPAQUE EVENT: Twitch.HypeChat has no published WebSocket payload schema. "
+        "Do not extract or infer a sender, broadcaster, channel, message, amount, "
+        "currency, hype level, tier, timestamp, identity or any other payload fact "
+        "from undocumented fields or separate Twitch trigger variables. Keep the "
+        "payload opaque; do not create a public reaction from guessed details."
+    )
+
 
 def _twitch_guest_star_settings_update_context(data: dict | None) -> str:
     """Render only documented Guest Star channel-setting facts; no person role is defined."""
@@ -1643,6 +1653,8 @@ def event_context_from_data(
         return _twitch_guest_star_guest_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "gueststarslotupdate":
         return _twitch_guest_star_slot_update_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "hypechat":
+        return _twitch_hype_chat_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "gueststarsettingsupdate":
         return _twitch_guest_star_settings_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "gueststarsessionend":
@@ -1950,6 +1962,8 @@ def event_reaction_guidance(
         return "This Twitch Guest Star settings-update event documents channel settings only: createdAt, groupLayout, slotCount and the documented boolean setting/shared-chat/test flags. The schema defines no human actor, guest, moderator or broadcaster identity. Do not infer people or additional settings from Action trigger variables or undocumented fields; only describe validated documented values."
     if str(source or "").strip().casefold() == "twitch" and name == "gueststarslotupdate":
         return "This Twitch Guest Star slot-update event has no documented WebSocket payload schema. Guest Star slot Action parameters such as source slot, destination slot, audio/video/live settings and volume are not WebSocket payload evidence. Do not infer a slot, guest, moderator, broadcaster, setting, session or participant from undocumented fields; do not generate a public reaction."
+    if str(source or "").strip().casefold() == "twitch" and name == "hypechat":
+        return "Twitch.HypeChat has no documented WebSocket payload schema. Keep the payload opaque: do not infer a sender, broadcaster, channel, message content, amount, currency, hype level, tier, timestamp or identity from undocumented fields or separate Twitch trigger variables. Do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "gueststarsessionend":
         return "This Twitch Guest Star session-end event has no documented WebSocket payload schema. Guest Star Action trigger variables such as sessionId, startedAt and endedAt are not WebSocket payload evidence. Do not infer a session ID, start/end time, broadcaster, guest, participant or other details from undocumented fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "gueststarsessionbegin":
