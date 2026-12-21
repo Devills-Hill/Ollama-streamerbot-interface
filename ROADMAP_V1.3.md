@@ -470,9 +470,10 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added for conflicting gifter/recipient/broadcaster identities, multiple recipients, null gifter, documented totals/subscription metadata, message redaction and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - Audit: exact official GiftBomb WebSocket schema inspected. The separate Gift Bomb Action trigger variables and generated JSONSchemaFaker payload are not treated as additional WebSocket schema evidence.
 - Completed `Twitch.GiftPaidUpgrade` from the official `TwitchChatNotification_GiftPaidUpgradeEvent` schema: `data.user` is the upgrading subscriber, `data.gifterUser` is the original gifter, and `data.broadcaster` is channel context only. `gifterIsAnonymous` is retained independently; null/incomplete identities remain unknown. Extracted only documented subscriber metadata, message ID, timestamp and shared-chat/test flags; redacted links/emails in untrusted `systemMessage`; ignored undocumented recipient/moderator fields. Added conflicting-identity, null-role, anonymity, content-sanitization and exact-source regression coverage. Tests were added but not executed.
+- Completed `Twitch.GiftSub` from the official `TwitchChatNotification_SubGiftEvent` WebSocket schema. `data.user` is the nullable gift-giver, `data.recipient` is the nullable gifted subscriber, and `data.broadcaster` is channel context only; none may substitute for another. Extracted documented duration, the exact published `cumlativeTotal` spelling, community-gift counters/flags, tier, identifiers, timestamp, gifter subscription metadata and shared-chat/test flags. Sanitized untrusted `systemMessage`; ignored undocumented moderator/target roles and badge image URLs. Added conflicting-identity, null-role, source-isolation and content-sanitization regressions. Tests were added but not executed.
 
 - [x] `Twitch.GiftPaidUpgrade`
-- [ ] `Twitch.GiftSub`
+- [x] `Twitch.GiftSub`
 - [ ] `Twitch.GoalBegin`
 - [ ] `Twitch.GoalEnd`
 - [ ] `Twitch.GoalProgress`
