@@ -585,6 +585,17 @@ def _twitch_chat_message_deleted_context(data: dict | None) -> str:
     return "; ".join(parts)[:1000]
 
 
+def _twitch_chat_slow_mode_changed_context(data: dict | None) -> str:
+    """Keep the undocumented Twitch slow-mode-changed payload opaque."""
+    return (
+        "OPAQUE STATUS EVENT: Twitch.ChatSlowModeChanged has no published WebSocket "
+        "payload schema. Do not infer or expose moderator, broadcaster, slow-mode state, "
+        "wait duration, timestamps, shared-chat flags or any other payload fact from "
+        "undocumented fields or trigger variables. This event does not authorize a "
+        "public reaction."
+    )
+
+
 def _twitch_chat_message_context(data: dict | None) -> str:
     """Render a Twitch chat message with sender, channel and reply identities isolated."""
     import re
@@ -838,6 +849,8 @@ def event_context_from_data(
         return _twitch_chat_follower_mode_off_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatfollowermodeon":
         return _twitch_chat_follower_mode_on_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatslowmodechanged":
+        return _twitch_chat_slow_mode_changed_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatmessagedeleted":
         return _twitch_chat_message_deleted_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatmessage":
@@ -1121,6 +1134,8 @@ def event_reaction_guidance(
         return "This Twitch charity-started event has no documented WebSocket payload schema. Do not infer donor, campaign, charity, broadcaster or fundraising details from trigger variables or undocumented payload fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatfollowermodeoff":
         return "A Twitch follower-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented followerMode, followerModeDuration, createdAt and shared-chat/test flags; do not infer targets or reason."
+    if str(source or "").strip().casefold() == "twitch" and name == "chatslowmodechanged":
+        return "This Twitch slow-mode-changed event has no documented WebSocket payload schema. Trigger variables such as slowMode and slowModeWaitTime are not payload evidence. Do not infer moderator, broadcaster, mode state, wait duration or other details from undocumented fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatmessagedeleted":
         return "A Twitch chat-message deletion is a moderation action. Attribute the action only to the explicitly supplied moderator identity; the targetUser is the deleted message author/target, not the moderator, and broadcaster is channel context only. Keep each missing identity unknown. Use only the documented message ID, timestamp and shared-chat/test flags; never infer or reveal deleted message text or a reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatmessage":
