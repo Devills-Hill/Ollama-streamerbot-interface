@@ -4647,3 +4647,49 @@ def test_twitch_user_untimedout_preserves_unknown_roles_and_strict_types():
         result = event_context_from_data(payload_value, "UserUntimedOut", "Twitch")
         assert "TWITCH USER UNTIMED OUT" in result
         assert "MODERATOR/ACTOR=unknown" in result
+
+
+
+def test_twitch_viewer_count_update_keeps_channel_context_and_count_separate():
+    payload = {
+        "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
+        "viewerCount": 187,
+        "isTest": False,
+        "user": {"id": "injected-user"}, "moderator": {"id": "injected-moderator"},
+        "actor": {"id": "injected-actor"}, "targetUser": {"id": "injected-target"},
+        "timestamp": "injected-time",
+    }
+    result = event_context_from_data(payload, "ViewerCountUpdate", "Twitch")
+    assert "BROADCASTER (channel context only){provider_id=channel-1" in result
+    assert "viewerCount=187" in result
+    assert "isTest=false" in result
+    for value in ("injected-user", "injected-moderator", "injected-actor", "injected-target", "injected-time"):
+        assert value not in result
+    guidance = event_reaction_guidance("Twitch", "ViewerCountUpdate", payload)
+    assert "data.broadcaster is channel context only" in guidance
+    assert "data.viewerCount is the documented integer count" in guidance
+    other_source = event_context_from_data(payload, "ViewerCountUpdate", "YouTube")
+    assert "TWITCH VIEWER COUNT UPDATE" not in other_source
+
+
+def test_twitch_viewer_count_update_preserves_null_broadcaster_and_strict_types():
+    payload = {
+        "broadcaster": None,
+        "viewerCount": True,
+        "isTest": "false",
+        "user": {"id": "not-a-documented-role"},
+    }
+    result = event_context_from_data(payload, "ViewerCountUpdate", "Twitch")
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "viewerCount=" not in result
+    assert "isTest=" not in result
+    assert "not-a-documented-role" not in result
+    payload["viewerCount"] = -1
+    payload["isTest"] = True
+    result = event_context_from_data(payload, "ViewerCountUpdate", "Twitch")
+    assert "viewerCount=-1" in result
+    assert "isTest=true" in result
+    for payload_value in (None, [], "bad", 0):
+        result = event_context_from_data(payload_value, "ViewerCountUpdate", "Twitch")
+        assert "TWITCH VIEWER COUNT UPDATE" in result
+        assert "viewerCount=" not in result
