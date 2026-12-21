@@ -3566,3 +3566,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.NewSponsorOnlyStarted` (`YouTubeSponsorEvent`). Kept nullable moderator actor distinct from broadcast resource, retained documented moderator identity/role flags and event/broadcast metadata, treated broadcast title/description as untrusted and withheld moderator profile URLs. Added adversarial tests for role separation, injected identities, null/malformed fields, strict booleans and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.NewSubscriber`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.NewSubscriber` (`YouTubeNewSubscriberEvent`). Preserved nullable event-associated subscriber identity, retained documented user identity/role flags and strict test marker, ignored injected broadcaster/recipient/gifter/moderator fields and withheld profile URLs. Added adversarial tests for identity separation, null/malformed fields, strict booleans and source isolation. Also corrected the adjacent Sponsor Only Started guidance dispatch so its exact-event instructions are independently reachable. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.PollClosed`.
