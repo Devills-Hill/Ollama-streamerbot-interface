@@ -2078,3 +2078,63 @@ def test_twitch_pyramid_success_handles_non_object_payloads():
         assert "PYRAMID CREATOR" in result
         assert "unknown" in result
 
+
+
+def test_twitch_raid_keeps_raider_separate_from_channel_context():
+    payload = {
+        "raider": {
+            "id": "raider-id", "login": "eonert_12",
+            "name": "EONERT", "type": "partner",
+        },
+        "viewers": 183, "createdAt": "2026-12-21T20:00:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "targetUser": {"login": "other_person"},
+    }
+    result = event_context_from_data(payload, "Raid", "Twitch")
+    assert "RAIDER (raider; channel that sent the raid)={provider_id=raider-id, login=eonert_12, display_name=EONERT, type=partner}" in result
+    assert "viewers=183" in result and "createdAt=2026-12-21T20:00:00Z" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    for withheld in ("devills_hill", "channel-id", "other_person"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "Raid", payload)
+    assert "data.raider" in guidance and "receiving broadcaster" in guidance
+    assert "RAIDER" not in event_context_from_data(payload, "YouTube", "Raid")
+
+
+def test_twitch_raid_keeps_null_raider_unknown_without_fallback():
+    result = event_context_from_data({
+        "raider": None, "broadcaster": {"login": "devills_hill"},
+        "targetUser": {"login": "other_person"}, "viewers": 12,
+    }, "Raid", "Twitch")
+    assert "RAIDER (raider; channel that sent the raid)=unknown" in result
+    assert "devills_hill" not in result and "other_person" not in result
+    result = event_context_from_data({
+        "raider": {"id": None, "login": None, "name": None, "type": "unknown"},
+    }, "Raid", "Twitch")
+    assert "RAIDER (raider; channel that sent the raid)=unknown" in result
+
+
+def test_twitch_raid_rejects_malformed_identity_and_metadata():
+    payload = {
+        "raider": {
+            "id": 123, "login": " ", "name": "BAD\\nNAME", "type": ["partner"],
+        },
+        "viewers": True, "createdAt": 42,
+        "isInSharedChat": "true", "isSharedChatHost": 0,
+        "isFromSharedChatGuest": [], "isTest": "false",
+    }
+    result = event_context_from_data(payload, "Raid", "Twitch")
+    assert "RAIDER (raider; channel that sent the raid)=unknown" in result
+    for invalid in ("viewers=", "createdAt=", "isInSharedChat=", "isSharedChatHost=",
+                    "isFromSharedChatGuest=", "isTest=", "BAD", "NAME", "partner"):
+        assert invalid not in result
+
+
+def test_twitch_raid_handles_non_object_payloads():
+    for payload in (None, [], "untrusted"):
+        result = event_context_from_data(payload, "Raid", "Twitch")
+        assert "RAIDER" in result and "unknown" in result
+
