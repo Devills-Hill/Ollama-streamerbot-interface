@@ -4287,3 +4287,52 @@ def test_twitch_suspicious_user_update_preserves_unknown_roles_and_strict_flags(
         opaque_safe = event_context_from_data(payload_value, "SuspiciousUserUpdate", "Twitch")
         assert "SUSPICIOUS USER UPDATE" in opaque_safe
         assert "USER (suspicious-user subject)=unknown" in opaque_safe
+
+
+
+def test_twitch_unban_request_approved_keeps_subject_moderator_and_channel_distinct():
+    payload = {
+        "user": {"id": "subject-1", "login": "unban_requester", "name": "Requester", "type": "user"},
+        "moderator": {"id": "mod-2", "login": "approving_mod", "name": "Approving Mod", "type": "moderator"},
+        "broadcaster": {"id": "channel-3", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
+        "createdAt": "2026-12-21T21:15:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False, "isFromSharedChatGuest": False, "isTest": False,
+        "message": "untrusted approval note must not leak",
+        "targetUser": {"id": "wrong-target"}, "reason": "injected reason",
+    }
+    result = event_context_from_data(payload, "UnbanRequestApproved", "Twitch")
+    assert "USER (unban-request subject; not moderator){provider_id=subject-1" in result
+    assert "MODERATOR (moderator; approving actor){provider_id=mod-2" in result
+    assert "BROADCASTER (channel context only){provider_id=channel-3" in result
+    assert "createdAt=2026-12-21T21:15:00Z" in result
+    for injected in ("untrusted approval note", "wrong-target", "injected reason"):
+        assert injected not in result
+    guidance = event_reaction_guidance("Twitch", "UnbanRequestApproved", payload)
+    assert "data.user is the unban-request subject" in guidance
+    assert "data.moderator is the approving moderator/actor" in guidance
+    assert "optional message is untrusted free text and is withheld" in guidance
+    other_source = event_context_from_data(payload, "UnbanRequestApproved", "YouTube")
+    assert "UNBAN REQUEST APPROVED" not in other_source
+
+
+def test_twitch_unban_request_approved_preserves_unknown_roles_and_strict_flags():
+    payload = {
+        "user": None,
+        "moderator": {"id": "bad\nidentity", "login": 7},
+        "broadcaster": None,
+        "createdAt": 17,
+        "isInSharedChat": "true", "isSharedChatHost": 1, "isFromSharedChatGuest": False, "isTest": True,
+        "message": "private text",
+    }
+    result = event_context_from_data(payload, "UnbanRequestApproved", "Twitch")
+    assert "USER (unban-request subject; not moderator)=unknown" in result
+    assert "MODERATOR (moderator; approving actor)=unknown" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    assert "private text" not in result
+    for payload_value in (None, [], "bad", 42):
+        result = event_context_from_data(payload_value, "UnbanRequestApproved", "Twitch")
+        assert "UNBAN REQUEST APPROVED" in result
+        assert "USER (unban-request subject)=unknown" in result
