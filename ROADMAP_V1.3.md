@@ -212,7 +212,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added with injected viewer, moderator, broadcaster, target, mode, duration, reason and message fields; asserts none are exposed and no public reaction is authorized.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.ChatEmoteModeOn`
+- [x] `Twitch.ChatEmoteModeOn` — documented nullable moderator is the action actor; broadcaster is channel context only; createdAt, emoteOnly and shared-chat/test flags are extracted; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatEmoteModeOn` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-emote-mode-on
+- Documentation provides the `TwitchChannelModerateEmoteModeChangedEvent` JSON Schema. It defines nullable `moderator` and `broadcaster` base-user objects, `createdAt`, `emoteOnly`, and the boolean flags `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.ChatEmoteModeOn`.
+- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No target user, duration, reason or affected participant is inferred.
+- Extracted facts are limited to the two documented identities, `createdAt`, `emoteOnly`, and the four documented boolean flags.
+- Prompt guidance requires exact moderator attribution, unknown preservation and neutral wording; `emoteOnly` is treated as the documented mode-state fact.
+- Implementation: `headless_event_policy._twitch_chat_emote_mode_on_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster/target identities, documented flags, unsupported injected fields and null moderator identity. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.ChatFollowerModeChanged`
 - [ ] `Twitch.ChatFollowerModeOff`
 - [ ] `Twitch.ChatFollowerModeOn`
