@@ -1,4 +1,7 @@
 ## December 21, 2026 — V1.3 event contracts
+- Completed `Twitch.PermittedTermsDeleted` against the official WebSocket schema. Kept `moderator` (deletion actor) separate from `broadcaster` (channel context), preserving unknown identities instead of substituting roles. Extracted only bounded identity/timestamp/boolean facts and a validated deleted-term count; withheld actual term strings as moderation configuration data. Preserved exact schema casing `FromAutoMod` and `Terms`; added adversarial regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PollArchived`.
+
+## December 21, 2026 — V1.3 event contracts
 - Completed `Twitch.PermittedTermsAdded` against the official WebSocket schema. Kept `moderator` (actor) separate from `broadcaster` (channel context), preserving unknown identities instead of substituting roles. Extracted only bounded identity/timestamp/boolean facts and a validated term count; withheld actual permitted-term strings as moderation configuration data. Preserved exact schema casing `FromAutoMod` and `Terms`; added adversarial regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PermittedTermsDeleted`.
 
 ## December 21, 2026 — V1.3 event contracts
