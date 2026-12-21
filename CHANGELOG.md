@@ -3287,3 +3287,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: audited `Twitch.PredictionCompleted` against its official WebSocket event page. The page publishes no payload schema, so the event now has an exact-source opaque/silent contract; separate Prediction Completed Action trigger variables are explicitly excluded as payload evidence. Added adversarial regression coverage for injected prediction/outcome/winner/vote/timestamp fields, conflicting identities, source isolation and null/malformed payloads. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: completed the `Twitch.PyramidSuccess` WebSocket contract from the official `PyramidEvent` schema. The nullable `data.user` is kept as the pyramid creator; broadcaster and undocumented owner/creator fields cannot replace it. Added bounded extraction of documented pyramid facts and adversarial regression coverage for conflicting identities, null/malformed values, non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
