@@ -354,7 +354,20 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_chat_unique_mode_off_context`, exact Twitch source/event dispatch in `event_context_from_data`, and event-specific guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, strict boolean handling, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.ChatUniqueModeOn`
+- [x] `Twitch.ChatUniqueModeOn` — schema-backed moderator/broadcaster separation; uniqueChat, createdAt and shared-chat/test flags extracted; regression coverage added (not executed).
+#### Completed event contract — `Twitch.ChatUniqueModeOn` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-unique-mode-on
+- The published `TwitchChannelModerateUniqueChatChangedEvent` schema defines nullable `moderator` and `broadcaster` base-user objects, `createdAt`, `uniqueChat`, and the boolean flags `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`. This is the same payload contract as the corresponding Unique Mode Off event; the event type remains independently dispatched.
+- Exact source/event key: `Twitch.ChatUniqueModeOn`.
+- Role map: `data.moderator` is the moderation/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No affected user, target or moderation reason is inferred; these are not part of the published schema.
+- Extracted facts are limited to the two documented identities, `createdAt`, `uniqueChat`, and the four documented shared-chat/test booleans. Boolean fields are accepted only as actual booleans.
+- The separate Unique Mode On Action trigger variable `%uniqueMode%` is not used as WebSocket schema evidence; the documented WebSocket field is `data.uniqueChat`.
+- Prompt guidance requires neutral attribution to the moderator only, keeps broadcaster separate, and prohibits invented targets or reasons.
+- Implementation: exact Twitch source/event dispatch in `event_context_from_data` reuses the schema-identical `_twitch_chat_unique_mode_off_context` formatter, with distinct event-specific guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, strict boolean handling, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.Cheer`
 - [ ] `Twitch.CoinCheer`
 - [ ] `Twitch.CommunityGoalContribution`
