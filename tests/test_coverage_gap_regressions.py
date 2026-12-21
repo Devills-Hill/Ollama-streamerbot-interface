@@ -283,6 +283,36 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("WATCH STREAK COUNT=20", streak_details)
         self.assertIn("CHANNEL POINTS AWARDED=450", streak_details)
         self.assertNotIn("name=Devills Hill", streak_details)
+        role_cases = [
+            ("Follow", {"targetUser": {"login": "follower", "name": "Follower"}, "broadcaster": {"login": "owner", "name": "Owner"}}, "FOLLOWER=Follower (login: follower)"),
+            ("Cheer", {"user": {"login": "cheerer", "name": "Cheerer"}, "broadcaster": {"login": "owner", "name": "Owner"}, "bits": 500}, "CHEERER=Cheerer (login: cheerer)"),
+            ("Sub", {"user": {"login": "subscriber", "name": "Subscriber"}, "broadcaster": {"login": "owner", "name": "Owner"}}, "SUBSCRIBER=Subscriber (login: subscriber)"),
+            ("ReSub", {"user": {"login": "subscriber", "name": "Subscriber"}, "gifter": {"login": "gifter", "name": "Gifter"}, "broadcaster": {"login": "owner", "name": "Owner"}, "isGift": True}, "SUBSCRIBER=Subscriber (login: subscriber)"),
+            ("GiftSub", {"user": {"login": "gifter", "name": "Gifter"}, "recipient": {"login": "recipient", "name": "Recipient"}, "broadcaster": {"login": "owner", "name": "Owner"}}, "GIFT RECIPIENT=Recipient (login: recipient)"),
+            ("GiftBomb", {"user": {"login": "gifter", "name": "Gifter"}, "recipients": [{"login": "one", "name": "One"}, {"login": "two", "name": "Two"}], "broadcaster": {"login": "owner", "name": "Owner"}, "total": 2}, "GIFT RECIPIENTS=One (login: one), Two (login: two)"),
+            ("RewardRedemption", {"user": {"login": "redeemer", "name": "Redeemer"}, "broadcaster": {"login": "owner", "name": "Owner"}, "reward": {"title": "Highlight"}}, "REWARD REDEEMER=Redeemer (login: redeemer)"),
+            ("Raid", {"raider": {"login": "raider", "name": "Raider"}, "viewers": 42}, "RAIDER=Raider (login: raider)"),
+            ("RaidStart", {"targetUser": {"login": "destination", "name": "Destination"}, "broadcaster": {"login": "owner", "name": "Owner"}, "viewers": 42}, "RAID DESTINATION CHANNEL=Destination (login: destination)"),
+            ("RaidSend", {"targetUser": {"login": "destination", "name": "Destination"}, "broadcaster": {"login": "owner", "name": "Owner"}, "viewers": 42}, "RAID DESTINATION CHANNEL=Destination (login: destination)"),
+        ]
+        for event_name, payload, expected_role in role_cases:
+            with self.subTest(event=event_name):
+                role_context = event_context_from_data(payload, event_name)
+                self.assertIn(expected_role, role_context)
+                if "broadcaster" in payload:
+                    self.assertIn("CHANNEL BROADCASTER (context, not the event actor)=Owner (login: owner)", role_context)
+        missing_follow = event_context_from_data({
+            "targetUser": None, "broadcaster": {"login": "owner", "name": "Owner"}
+        }, "Follow")
+        self.assertIn("FOLLOWER=unknown", missing_follow)
+        self.assertNotIn("FOLLOWER=Owner", missing_follow)
+        gift_roles = event_context_from_data({
+            "user": {"login": "gifter"}, "recipient": {"login": "recipient"},
+            "broadcaster": {"login": "owner"}
+        }, "GiftSub")
+        self.assertIn("GIFT GIVER=gifter", gift_roles)
+        self.assertIn("GIFT RECIPIENT=recipient", gift_roles)
+        self.assertNotIn("GIFT GIVER=recipient", gift_roles)
         missing_subject = event_context_from_data({
             "user": None,
             "broadcaster": {"login": "devills_hill", "name": "Devills Hill"},
