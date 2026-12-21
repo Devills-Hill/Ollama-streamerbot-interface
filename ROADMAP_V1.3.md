@@ -813,7 +813,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.PresentViewers` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [x] `Twitch.PrimePaidUpgrade` — documented subscriber/broadcaster roles and upgrade metadata implemented with adversarial regression tests (not executed).
 - [x] `Twitch.PyramidBroken` — schema-backed breaker/owner roles and documented pyramid facts implemented with adversarial regression tests (not executed).
-- [ ] `Twitch.PyramidSuccess`
+- [x] `Twitch.PyramidSuccess` — schema-backed creator identity and documented pyramid facts implemented with adversarial regression tests (not executed).
 - [ ] `Twitch.Raid`
 - [ ] `Twitch.RaidCancelled`
 - [ ] `Twitch.RaidSend`
@@ -2040,3 +2040,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added regression coverage for conflicting breaker/owner identities, missing/null roles, malformed values, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.PyramidSuccess`.
+
+
+### Event audit — Twitch.PyramidSuccess — 2026-12-21
+
+- Completed all 12 sequential audit steps for `Twitch.PyramidSuccess` against the official `PyramidEvent` WebSocket schema. The schema defines a nullable `data.user` BaseViewer plus `total`, `width`, nullable `emote`, `FirstMessage`, nullable `FirstMessageTimestamp` and `ReturningChatter`. The official Pyramid Success Action trigger describes successful pyramid creation; the user identity is therefore treated as the creator, while the separate trigger variables are not used as WebSocket payload fields.
+- Implemented exact-source extraction of the nullable creator identity, documented role/subscribed/type fields and typed pyramid facts. Missing, null and malformed creator identities remain unknown; broadcaster, owner-like and arbitrary creator fields are never substituted. Integer fields reject booleans and negative/out-of-range values; untrusted extra fields are ignored.
+- Added adversarial regression coverage for creator/channel identity conflicts, null creator, malformed identity/metadata, non-object payloads and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.Raid`.
