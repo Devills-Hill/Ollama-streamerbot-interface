@@ -604,7 +604,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
 - **Next event:** `Twitch.HypeTrainEnd`.
 
-- [ ] `Twitch.HypeTrainEnd`
+- [x] `Twitch.HypeTrainEnd` — official WebSocket page publishes no schema; exact-source opaque/silent handling and adversarial regression coverage added (tests not executed).
 - [ ] `Twitch.HypeTrainLevelUp`
 - [ ] `Twitch.HypeTrainStart`
 - [ ] `Twitch.HypeTrainUpdate`
@@ -1787,3 +1787,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added exact-source context handling, no-public-reaction guidance and adversarial regression coverage for injected conflicting identities and Guest Star-like fields.
 - Tests not run; no live packet acceptance claimed. No builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.GuestStarSettingsUpdate`.
+
+
+### Event audit — Twitch.HypeTrainEnd — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.HypeTrainEnd` event.
+- Official WebSocket reference: https://docs.streamer.bot/api/websocket/events/twitch/hype-train-end. The page explicitly states **No Schema Available** and publishes no payload properties or payload example. The client example only demonstrates subscribing to the event.
+- Contract disposition: safely opaque. No actor, subject, broadcaster, participant, contributor, Hype Train level, progress, goal, reward, timestamp or other payload fact is extracted. Separate Twitch Action trigger variables are not WebSocket payload evidence.
+- Implementation: added `_twitch_hype_train_end_context`, exact `Twitch.HypeTrainEnd` dispatch, and dedicated no-public-reaction guidance.
+- Regression: `test_twitch_hype_train_end_without_schema_stays_opaque` injects conflicting broadcaster/viewer/contributor identities and plausible Hype Train fields; it asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- Tests added but not executed; no live packet acceptance is claimed. Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.HypeTrainLevelUp`.
