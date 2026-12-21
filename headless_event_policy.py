@@ -470,7 +470,7 @@ def _twitch_permitted_terms_added_context(data: dict | None, event_label: str = 
 
     parts = [
         f"PERMITTED-TERMS-{event_label} EVENT",
-        identity("MODERATOR ACTOR (moderator; who added the terms)", data.get("moderator")),
+        identity("MODERATOR ACTOR (moderator; who changed the permitted terms)", data.get("moderator")),
         identity("CHANNEL BROADCASTER (context only; not the moderator)", data.get("broadcaster")),
     ]
     created_at = data.get("createdAt")
