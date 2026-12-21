@@ -317,7 +317,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_chat_slow_mode_on_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`. The identity/fact formatter is shared with the schema-identical SlowModeOff contract.
 - Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, ignored injected target/reason/duration fields, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.ChatSubscriberModeOff`
+- [x] `Twitch.ChatSubscriberModeOff` — documented nullable moderator is the action actor; broadcaster is channel context only; subscriberOnly, createdAt and shared-chat/test flags are extracted; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatSubscriberModeOff` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-subscriber-mode-off
+- Documentation publishes the `TwitchChannelModerateSubscriberOnlyChangedEvent` schema: nullable `moderator` and `broadcaster` base-user objects; `createdAt`; boolean `subscriberOnly`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.ChatSubscriberModeOff`.
+- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No affected user, target or moderation reason is inferred; these fields are not part of this event schema.
+- Extracted facts are limited to documented identities, timestamp, subscriber-only state and shared-chat/test flags. Boolean values are accepted only as booleans.
+- Prompt guidance requires neutral wording, exact moderator attribution and no invented target or reason.
+- Implementation: `headless_event_policy._twitch_chat_subscriber_mode_off_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`. The activation handler reuses the schema-identical formatter.
+- Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.ChatSubscriberModeOn`
 - [ ] `Twitch.ChatUniqueModeOff`
 - [ ] `Twitch.ChatUniqueModeOn`
