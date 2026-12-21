@@ -3594,3 +3594,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.SevenTVEmoteRemoved` using the official `EmoteHandlerEmoteData` schema. Treated it as an actorless emote resource event; retained bounded name/type and strict `zeroWidth`, withheld imageUrl, and ignored injected identities/undocumented fields. Added adversarial regression tests for resource facts, malformed/null metadata, URL withholding, strict booleans and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.StatisticsUpdated`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.StatisticsUpdated` (`YouTubeStatisticUpdateEvent`) as a broadcast state/metrics event with no human actor. Added strict integer handling for all six documented counters, nullable broadcast resource context, bounded untrusted broadcast metadata, strict `isTest`, and suppression of injected identities/undocumented fields. Added adversarial regression tests for metric extraction, malformed/null values, bool-vs-integer handling and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.SuperChat`.
