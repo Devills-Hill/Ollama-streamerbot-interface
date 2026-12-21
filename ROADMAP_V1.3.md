@@ -258,7 +258,6 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Facts: retain only the documented timestamp, follower-mode state/duration and shared-chat/test flags with strict primitive type checks. Do not infer a target, reason, or other action detail.
 - Implementation: `headless_event_policy._twitch_chat_follower_mode_on_context`, exact `Twitch.ChatFollowerModeOn` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting moderator/broadcaster/extra actor fields, documented values, ignored unsupported target/reason fields, null moderator preservation, and source isolation. Tests added but not executed; no live packet acceptance is claimed.
-- [ ] `Twitch.ChatFollowerModeOn`
 - [ ] `Twitch.ChatMessage`
 - [ ] `Twitch.ChatMessageDeleted`
 - [ ] `Twitch.ChatSlowModeChanged`
