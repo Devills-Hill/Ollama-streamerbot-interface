@@ -959,7 +959,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SuspiciousUserMessage` — official WebSocket page explicitly has no schema; trigger docs are marked Docs Needed; exact-source opaque/silent contract; sensitive message/identity fields withheld; adversarial regression tests added (not executed).
 - [x] `Twitch.SuspiciousUserUpdate` — schema-backed suspicious-user subject, moderator actor and broadcaster channel context remain distinct; documented status/timestamp/shared-chat facts are bounded; regression tests added (not executed).
 - [x] `Twitch.UnbanRequestApproved` — schema-backed unban-request subject, approving moderator and broadcaster channel context remain distinct; createdAt and strict shared-chat/test flags are extracted; optional free-text message withheld; regression tests added (not executed).
-- [ ] `Twitch.UnbanRequestCreated`
+- [x] `Twitch.UnbanRequestCreated` — schema-backed unban-request subject and broadcaster channel context remain distinct; createdAt and strict shared-chat/test flags are extracted; nullable free-text request message withheld; regression tests added (not executed).
 - [ ] `Twitch.UnbanRequestDenied`
 - [ ] `Twitch.UpcomingAd`
 - [ ] `Twitch.UserBanned`
@@ -2557,3 +2557,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting subject/moderator/broadcaster identities, null/malformed roles, withheld message/reason/target fields, strict timestamp/boolean handling and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.UnbanRequestCreated`.
+
+
+
+### Event audit — Twitch.UnbanRequestCreated — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.UnbanRequestCreated`.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/unban-request-created — schema title `TwitchUnbanRequestCreatedEvent`; `additionalProperties: false`.
+- Role map: nullable `data.user` is the unban-request subject; nullable `data.broadcaster` is channel context only. The schema defines no moderator, actor, approver or separate target identity. Null/malformed identities remain unknown.
+- Fact map: bounded base-user id/login/name/type for user and broadcaster; `createdAt`; strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest`.
+- Nullable `data.text` is user-supplied request content and is deliberately withheld as untrusted free text. Separate Action trigger variables are not used to expand the WebSocket contract.
+- Implemented `_twitch_unban_request_created_context`, exact `Twitch + UnbanRequestCreated` dispatch and dedicated schema-aware reaction guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for conflicting user/broadcaster and injected moderator/target/approval/reason fields, null/malformed identities, withheld request text, strict timestamp/boolean handling and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.UnbanRequestDenied`.
