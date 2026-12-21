@@ -660,3 +660,34 @@ def test_twitch_hype_chat_without_schema_stays_opaque():
 
     other_source = event_context_from_data(payload, "HypeChat", "YouTube")
     assert "OPAQUE EVENT: Twitch.HypeChat" not in other_source
+
+
+def test_twitch_hype_chat_level_without_schema_stays_opaque():
+    payload = {
+        "user": {"id": "viewer-id", "login": "eonert_12", "name": "EONERT"},
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "sender": {"login": "injected_sender"},
+        "message": "injected level message",
+        "text": "injected text",
+        "amount": 750,
+        "currency": "EUR",
+        "level": 4,
+        "hypeLevel": "level-four",
+        "tier": "high",
+        "createdAt": "2026-12-21T13:00:00Z",
+        "isTest": True,
+    }
+    result = event_context_from_data(payload, "HypeChatLevel", "Twitch")
+    assert result.startswith("OPAQUE EVENT: Twitch.HypeChatLevel")
+    for value in ("eonert_12", "EONERT", "devills_hill", "DEVILLS HILL",
+                  "injected_sender", "injected level message", "injected text",
+                  "750", "EUR", "level-four", "high", "2026-12-21"):
+        assert value not in result
+
+    guidance = event_reaction_guidance("Twitch", "HypeChatLevel")
+    assert "no documented WebSocket payload schema" in guidance
+    assert "message content, amount, currency, hype level, tier" in guidance
+    assert "Do not generate a public reaction" in guidance
+
+    other_source = event_context_from_data(payload, "HypeChatLevel", "YouTube")
+    assert "OPAQUE EVENT: Twitch.HypeChatLevel" not in other_source
