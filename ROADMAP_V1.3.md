@@ -1232,7 +1232,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 
 #### Crowd Control (9)
 
-- [ ] `Crowd Control.CoinExchange`
+- [x] `Crowd Control.CoinExchange` — official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling; no identities or transaction facts inferred; adversarial regression tests added (not executed).
 - [ ] `Crowd Control.EffectFailure`
 - [ ] `Crowd Control.EffectRequest`
 - [ ] `Crowd Control.EffectSuccess`
@@ -3250,3 +3250,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._command_triggered_event_context`, exact Command/Triggered dispatch and dedicated guidance. The event indicates a command-trigger event only; it does not prove successful downstream action execution.
 - Adversarial regression coverage checks user/command separation, injected identities, untrusted text, strict integer/boolean/string types, null user and exact-source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Crowd Control.CoinExchange` (opaque; no schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/crowd-control/coin-exchange
+- The official page explicitly states **No Schema Available**. No packet fields or role map can safely be established.
+- Exact source/event key: `Crowd Control.CoinExchange`.
+- Contract: opaque and silent. Do not infer or expose user/broadcaster/actor identity, coin balance, exchange amount, currency, reward, transaction, game, timestamp, message or other facts from packet fields, Crowd Control Action trigger variables or other event contracts.
+- Implementation: `headless_event_policy._crowd_control_coin_exchange_context`, exact Crowd Control/CoinExchange dispatch and dedicated reaction guidance. No public reaction is authorized.
+- Adversarial regression coverage supplies identity-shaped and transaction-like injected properties, checks that none leak, verifies null/malformed payloads remain opaque, and confirms exact-source isolation.
+- Tests added but not executed. Revisit only when the official WebSocket page publishes a schema.
