@@ -2732,3 +2732,30 @@ def test_twitch_seventv_emote_added_validates_nullable_fields_and_source_identit
     other_source = event_context_from_data(payload, "SevenTVEmoteAdded", "YouTube")
     assert "SevenTV emote added" not in other_source
     assert "invented_actor" not in other_source
+
+
+
+def test_twitch_seventv_emote_removed_remains_opaque_without_verified_websocket_schema():
+    payload = {
+        "name": "removed_emote",
+        "imageUrl": "https://private.invalid/emote.webp",
+        "type": "7TVChannel",
+        "zeroWidth": True,
+        "user": {"login": "invented_actor"},
+        "broadcaster": {"login": "invented_channel"},
+        "createdAt": "2026-12-21T21:00:00Z",
+    }
+    result = event_context_from_data(payload, "SevenTVEmoteRemoved", "Twitch")
+    assert "OPAQUE RESOURCE EVENT" in result
+    for withheld in ("removed_emote", "private.invalid", "7TVChannel", "invented_actor", "invented_channel", "2026-12-21"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "SevenTVEmoteRemoved", payload)
+    assert "Keep its payload opaque" in guidance
+    assert "Do not create a public reaction" in guidance
+    for invalid in (None, [], "untrusted"):
+        assert "OPAQUE RESOURCE EVENT" in event_context_from_data(
+            invalid, "SevenTVEmoteRemoved", "Twitch"
+        )
+    other_source = event_context_from_data(payload, "SevenTVEmoteRemoved", "YouTube")
+    assert "OPAQUE RESOURCE EVENT" not in other_source
+    assert "invented_actor" not in other_source
