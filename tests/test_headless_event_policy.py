@@ -3959,3 +3959,57 @@ def test_twitch_stream_offline_null_broadcaster_and_strict_metadata():
         assert "TWITCH STREAM OFFLINE" in event_context_from_data(invalid, "StreamOffline", "Twitch")
     other_source = event_context_from_data(payload, "YouTube", "StreamOffline")
     assert "TWITCH STREAM OFFLINE" not in other_source
+
+
+def test_twitch_stream_online_keeps_channel_and_stream_metadata_separate():
+    payload = {
+        "broadcaster": {"id": "channel-77", "login": "live_owner", "name": "Live Owner", "type": "broadcaster"},
+        "channelId": "channel-77", "id": "stream-99", "type": "live",
+        "channel": "live_owner", "createdAt": "2026-12-21T20:10:00Z",
+        "startedAt": "2026-12-21T20:00:00Z", "status": "A live title",
+        "game": {"Id": "game-1", "Name": "Just Chatting", "IGDBId": "igdb-1", "BoxArtUrl": "https://example.invalid/cover.jpg"},
+        "tags": ["English", "Community", "  "],
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "user": {"id": "not-a-human-actor"}, "moderator": {"id": "not-a-moderator"},
+        "viewerCount": 999, "title": "not-the-schema-status-field",
+    }
+    result = event_context_from_data(payload, "StreamOnline", "Twitch")
+    assert "TWITCH STREAM ONLINE" in result
+    assert "BROADCASTER (channel now live){provider_id=channel-77, login=live_owner, display_name=Live Owner, type=broadcaster}" in result
+    assert "channelId=channel-77" in result and "id=stream-99" in result
+    assert "type=live" in result and "channel=live_owner" in result
+    assert "createdAt=2026-12-21T20:10:00Z" in result and "startedAt=2026-12-21T20:00:00Z" in result
+    assert "status=A live title" in result and "game{Id=game-1, Name=Just Chatting, IGDBId=igdb-1}" in result
+    assert "tags=English, Community" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("https://example.invalid", "not-a-human-actor", "not-a-moderator", "viewerCount=999", "title=not-the-schema"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "StreamOnline", payload)
+    assert "TwitchStreamOnlineEvent" in guidance
+    assert "Nullable data.broadcaster is the channel now live" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "StreamOnline")
+    assert "TWITCH STREAM ONLINE" not in other_source
+
+
+def test_twitch_stream_online_null_roles_and_strict_optional_metadata():
+    payload = {
+        "broadcaster": None, "channelId": None, "id": 42, "type": True,
+        "channel": [], "createdAt": 17, "startedAt": None, "status": {"untrusted": True},
+        "game": {"Id": 99, "Name": "   ", "IGDBId": False, "BoxArtUrl": "https://must-not-leak"},
+        "tags": ["valid", 7, None, " "],
+        "isInSharedChat": True, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": None, "isTest": False,
+    }
+    result = event_context_from_data(payload, "StreamOnline", "Twitch")
+    assert "BROADCASTER (channel now live)=unknown" in result
+    for invalid_field in ("channelId=", "id=", "type=", "channel=", "createdAt=", "startedAt=", "status=", "Id=", "IGDBId="):
+        assert invalid_field not in result
+    assert "game{Name=" not in result and "must-not-leak" not in result
+    assert "tags=valid" in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "TWITCH STREAM ONLINE" in event_context_from_data(invalid, "StreamOnline", "Twitch")
+    other_source = event_context_from_data(payload, "YouTube", "StreamOnline")
+    assert "TWITCH STREAM ONLINE" not in other_source
