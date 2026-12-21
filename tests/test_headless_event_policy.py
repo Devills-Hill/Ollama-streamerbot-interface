@@ -4656,6 +4656,35 @@ def test_twitch_user_untimedout_preserves_unknown_roles_and_strict_types():
 
 
 
+
+def test_youtube_betterttv_emote_removed_keeps_undocumented_payload_opaque():
+    payload = {
+        "name": "InjectedEmote", "type": "BTTVChannel", "imageUrl": "https://cdn.example/emote.png",
+        "zeroWidth": True, "user": {"id": "injected-user"},
+        "creator": {"id": "injected-creator"}, "moderator": {"id": "injected-moderator"},
+        "broadcaster": {"id": "injected-channel"}, "createdAt": "2026-12-21T23:45:00Z",
+        "message": "fake trigger metadata",
+    }
+    result = event_context_from_data(payload, "BetterTTVEmoteRemoved", "YouTube")
+    assert "OPAQUE YOUTUBE EVENT: BetterTTV emote removed" in result
+    assert "no WebSocket payload schema is published" in result
+    for secret in ("InjectedEmote", "BTTVChannel", "cdn.example", "injected-user",
+                   "injected-creator", "injected-moderator", "injected-channel",
+                   "2026-12-21", "fake trigger metadata"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "BetterTTVEmoteRemoved", payload)
+    assert "has no published WebSocket payload schema" in guidance
+    assert "Do not create a public reaction" in guidance
+    other_source = event_context_from_data(payload, "Twitch", "BetterTTVEmoteRemoved")
+    assert "OPAQUE YOUTUBE EVENT" not in other_source
+
+
+def test_youtube_betterttv_emote_removed_stays_opaque_for_null_and_non_object_payloads():
+    for payload in (None, [], "bad", 0, {"user": None, "name": None}):
+        result = event_context_from_data(payload, "BetterTTVEmoteRemoved", "YouTube")
+        assert "OPAQUE YOUTUBE EVENT: BetterTTV emote removed" in result
+        assert "InjectedEmote" not in result
+
 def test_youtube_betterttv_emote_added_keeps_resource_metadata_actorless():
     payload = {
         "name": "WaveHello", "type": "BTTVChannel", "imageUrl": "https://cdn.example/emote.png",
