@@ -535,6 +535,38 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("devills_hill", details)
         self.assertNotIn("cdn.example", details)
 
+    def test_twitch_bits_badge_tier_separates_recipient_and_broadcaster(self):
+        details = event_context_from_data({
+            "user": {"id": "viewer-42", "login": "eonert_12", "name": "EONERT"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "bitBadgeTier": "100000",
+            "messageId": "msg-42",
+            "systemMessage": "Bits badge tier upgraded",
+            "createdAt": "2026-12-21T12:00:00Z",
+            "isTest": False,
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+        }, "BitsBadgeTier", "Twitch")
+        self.assertIn("BITS BADGE RECIPIENT (user){provider_id=viewer-42, login=eonert_12, display_name=EONERT}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the recipient){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        self.assertIn("bitBadgeTier=100000", details)
+        self.assertNotIn("DEVILLS HILL is the badge recipient", details)
+
+    def test_twitch_bits_badge_tier_preserves_null_recipient_and_redacts_text(self):
+        details = event_context_from_data({
+            "user": None,
+            "broadcaster": {"login": "devills_hill"},
+            "bitBadgeTier": None,
+            "systemMessage": "Contact private@example.com https://example.com",
+            "isTest": "false",
+        }, "BitsBadgeTier", "Twitch")
+        self.assertIn("BITS BADGE RECIPIENT (user)=unknown", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the recipient)", details)
+        self.assertIn("systemMessage=Contact [email] [link]", details)
+        self.assertNotIn("private@example.com", details)
+        self.assertNotIn("https://example.com", details)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
