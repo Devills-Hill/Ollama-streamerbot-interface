@@ -5795,6 +5795,47 @@ def test_youtube_seventv_emote_added_rejects_malformed_metadata_and_identity_fie
         assert "metadata unknown" in result
 
 
+def test_youtube_seventv_emote_removed_extracts_only_documented_resource_facts():
+    payload = {
+        "name": "WaveHello", "type": "SevenTVChannel",
+        "imageUrl": "https://cdn.7tv.app/emote/private.webp", "zeroWidth": True,
+        "user": {"id": "injected-user"}, "creator": {"id": "injected-creator"},
+        "moderator": {"id": "injected-moderator"},
+        "broadcaster": {"id": "injected-channel"},
+    }
+    result = event_context_from_data(payload, "SevenTVEmoteRemoved", "YouTube")
+    assert "YOUTUBE RESOURCE EVENT: SevenTV emote removed" in result
+    assert "no human actor or event subject is defined" in result
+    assert "emote_name=WaveHello" in result
+    assert "emote_type=SevenTVChannel" in result
+    assert "zero_width=true" in result
+    for secret in ("cdn.7tv.app", "injected-user", "injected-creator",
+                   "injected-moderator", "injected-channel"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "SevenTVEmoteRemoved", payload)
+    assert "not a human action" in guidance
+    assert "There is no actor, creator, user, moderator or broadcaster identity" in guidance
+    other_source = event_context_from_data(payload, "Twitch", "SevenTVEmoteRemoved")
+    assert "YOUTUBE RESOURCE EVENT" not in other_source
+
+
+def test_youtube_seventv_emote_removed_rejects_malformed_metadata_and_identity_fields():
+    payload = {
+        "name": None, "type": 42, "imageUrl": {"url": "https://private.example"},
+        "zeroWidth": "true", "actor": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "SevenTVEmoteRemoved", "YouTube")
+    assert "YOUTUBE RESOURCE EVENT: SevenTV emote removed" in result
+    assert "metadata unknown" not in result
+    assert "emote_name=" not in result and "emote_type=" not in result
+    assert "zero_width=" not in result
+    assert "private.example" not in result and "must-not-leak" not in result
+    for payload_value in (None, [], "bad", 0):
+        result = event_context_from_data(payload_value, "SevenTVEmoteRemoved", "YouTube")
+        assert "YOUTUBE RESOURCE EVENT: SevenTV emote removed" in result
+        assert "metadata unknown" in result
+
+
 def test_youtube_present_viewers_keeps_undocumented_payload_fully_opaque():
     payload = {
         "users": [{"id": "injected-viewer", "name": "Viewer One"}],
