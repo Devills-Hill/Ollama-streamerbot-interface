@@ -3610,3 +3610,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.UserBanned` (`YouTubeModerationBanEvent`). Kept nullable moderator actor, banned target and broadcast resource distinct; retained only documented identity/role and event fields with strict booleans; withheld profile/image URLs; treated broadcast metadata as untrusted and ignored injected identities. Added adversarial regression tests for role separation, malformed/null values, URL withholding, untrusted metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.UserTimedout`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.UserTimedout` (`YouTubeModerationTimeoutEvent`). Kept nullable moderator actor, timed-out target and broadcast resource distinct; retained documented integer duration and strict identity/boolean fields; withheld profile/image URLs; treated broadcast metadata as untrusted and ignored injected identities. Added adversarial regression tests for role separation, duration validation, malformed/null values, URL withholding, untrusted metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. YouTube event checklist complete; next: audit remaining provider groups alphabetically.
