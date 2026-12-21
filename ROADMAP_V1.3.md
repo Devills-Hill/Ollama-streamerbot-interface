@@ -226,7 +226,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_chat_emote_mode_on_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting moderator/broadcaster/target identities, documented flags, unsupported injected fields and null moderator identity. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.ChatFollowerModeChanged`
+- [x] `Twitch.ChatFollowerModeChanged` — official WebSocket page has no payload schema; explicit source/event-specific opaque/silent disposition implemented; regression coverage added (not executed).
+
+#### Completed event disposition — `Twitch.ChatFollowerModeChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-follower-mode-changed
+- Documentation result: **No Schema Available**. The separate Follower Mode Changed trigger page documents `%followerMode%` and `%followerModeDuration%`, but trigger variables are not a WebSocket payload schema and are not used as event-field evidence.
+- Exact source/event key: `Twitch.ChatFollowerModeChanged`.
+- Disposition: payload is opaque. No moderator, broadcaster, viewer/follower identity, mode state, duration, timestamp, shared-chat flag or other payload fact is extracted or inferred.
+- Prompt guidance prohibits inferring mode details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_chat_follower_mode_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting moderator, broadcaster and viewer identities plus injected mode/duration/timestamp/shared-chat fields; asserts none are exposed and public reaction is prohibited. A different source with the same event type does not inherit the Twitch opaque contract.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Twitch.ChatFollowerModeOff`
 - [ ] `Twitch.ChatFollowerModeOn`
 - [ ] `Twitch.ChatMessage`
