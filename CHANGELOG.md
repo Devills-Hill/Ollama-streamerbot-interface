@@ -3642,3 +3642,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Command.Cooldown` (`CommandCooldownEvent`). Kept nullable event-associated user identity separate from command metadata; retained only documented viewer fields, command metadata, cooldown integers, message/timestamp and strict booleans. Injected actor/broadcaster/moderator identities are ignored; command text and message remain untrusted. Added adversarial regression tests for null identity, malformed values, strict primitive types and exact-source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Command.Triggered`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Command.Triggered` (`CommandEvent`). Kept nullable event-associated user identity separate from command metadata; retained only documented viewer fields, command metadata, integer counters, message/timestamp and strict booleans. Injected actor/broadcaster/moderator identities are ignored; command text and message remain untrusted. Added adversarial regression tests for null identity, malformed values, strict primitive types and exact-source isolation. The event is not treated as proof of downstream action execution. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Command group complete; next source group: `Crowd Control` (`Crowd Control.CoinExchange`).
