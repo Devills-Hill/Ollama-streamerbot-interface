@@ -3365,3 +3365,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.SharedChatSessionBegin` handling. Kept nullable session host, broadcaster and participant identities distinct; capped participant context, validated session metadata and shared-chat/test flags, and excluded unsupported message/system fields. Added adversarial regression coverage for role conflicts, null/malformed fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.SharedChatSessionEnd` using the official `TwitchSharedChatSessionEndEvent` schema. Kept nullable session host and broadcaster channel context distinct; the schema defines no participants list or separate actor role, so injected participant/action fields are ignored. Added bounded documented host/channel identity, sessionId, createdAt and strict shared-chat/test flags, plus adversarial regression coverage for role conflicts, null/malformed values, unsupported fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
