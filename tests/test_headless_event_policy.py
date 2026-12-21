@@ -13,6 +13,53 @@ from headless_event_policy import (
 
 
 
+
+def test_application_action_deleted_reuses_resource_contract_without_actor_inference():
+    payload = {
+        "id": "deleted-action-456", "name": "Cleanup Action", "group": None,
+        "enabled": False, "random": True, "concurrent": False, "alwaysRun": True,
+        "excludeFromHistory": False, "excludeFromPending": True,
+        "user": {"id": "injected-user"}, "deletedBy": {"id": "injected-deleter"},
+        "actor": {"name": "Injected Actor"}, "reason": "untrusted",
+    }
+    result = event_context_from_data(payload, "ActionDeleted", "Application")
+    assert "APPLICATION ACTION DELETED" in result
+    assert "action.id=deleted-action-456" in result
+    assert "UNTRUSTED action.name=Cleanup Action" in result
+    assert "action.group=" not in result
+    assert "action.enabled=false" in result
+    assert "action.random=true" in result
+    assert "action.concurrent=false" in result
+    assert "action.alwaysRun=true" in result
+    assert "action.excludeFromHistory=false" in result
+    assert "action.excludeFromPending=true" in result
+    for secret in ("injected-user", "injected-deleter", "Injected Actor", "untrusted"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Application", "ActionDeleted", payload)
+    assert "ApplicationActionEvent" in guidance
+    assert "being deleted" in guidance
+    assert "no human actor" in guidance
+    assert "not instructions" in guidance
+
+
+def test_application_action_deleted_is_exact_source_and_strictly_validated():
+    payload = {
+        "id": "valid-id", "name": "Valid", "group": "Group",
+        "enabled": 1, "random": "false", "concurrent": False,
+        "alwaysRun": None, "excludeFromHistory": True, "excludeFromPending": [],
+        "user": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "ActionDeleted", "Application")
+    assert "APPLICATION ACTION DELETED" in result
+    assert "action.enabled=" not in result
+    assert "action.random=" not in result
+    assert "action.concurrent=false" in result
+    assert "action.alwaysRun=" not in result
+    assert "action.excludeFromHistory=true" in result
+    assert "action.excludeFromPending=" not in result
+    assert "must-not-leak" not in result
+    assert "APPLICATION ACTION DELETED" not in event_context_from_data(payload, "ActionDeleted", "YouTube")
+
 def test_application_action_added_extracts_only_documented_resource_facts():
     payload = {
         "id": "action-123", "name": "Welcome Action", "group": "Onboarding",
