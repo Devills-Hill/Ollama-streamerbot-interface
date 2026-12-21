@@ -819,7 +819,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.RaidSend` — schema-backed destination-channel identity and documented raid metadata implemented with adversarial regression tests (not executed).
 - [x] `Twitch.RaidStart` — schema-backed sending-broadcaster and destination-channel identities kept distinct with adversarial regression tests (not executed).
 - [x] `Twitch.ReSub` — schema-backed resubscriber, optional gifter and broadcaster roles kept distinct; anonymous gifter suppression and adversarial regression tests added (not executed).
-- [ ] `Twitch.RewardCreated`
+- [x] `Twitch.RewardCreated` — official WebSocket page has no schema; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
 - [ ] `Twitch.RewardDeleted`
 - [ ] `Twitch.RewardRedemption`
 - [ ] `Twitch.RewardRedemptionUpdated`
@@ -2099,3 +2099,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for conflicting subscriber/gifter/broadcaster identities, anonymous gifter suppression, null and malformed roles/metadata, withheld untrusted content, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.RewardCreated`.
+
+
+### Event audit — Twitch.RewardCreated — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.RewardCreated` event against its official WebSocket event page.
+- The official page explicitly states **No Schema Available** and provides only a client subscription example. Therefore there is no documented event-specific payload contract to map into identities or reward facts.
+- Implemented an exact-source opaque/silent contract. No reward ID/title/cost/prompt/settings, creator, broadcaster, actor, user, timestamp or other payload fact is extracted or inferred. Separate Action trigger variables and similarly named fields are not WebSocket schema evidence. No public reaction is authorized by guessed payload contents.
+- Added adversarial regression coverage injecting reward/action-like fields and conflicting user/broadcaster/creator identities; verified opaque handling, no public reaction guidance, null/non-object handling and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.RewardDeleted`.
