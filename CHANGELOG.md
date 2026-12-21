@@ -3618,3 +3618,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Application.ActionAdded` (`ApplicationActionEvent`) as a resource lifecycle event with no human actor. Retained only documented action id/name/group and strict boolean flags; treated names/groups as untrusted metadata and ignored injected identities/undocumented fields. Added adversarial regression tests for resource-only classification, malformed fields, strict booleans and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Application.ActionDeleted`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Application.ActionDeleted` (`ApplicationActionEvent`) using the shared action-resource contract. Kept the deleted action distinct from any human actor; retained only documented id/name/group and strict boolean flags; treated names/groups as untrusted metadata and ignored injected identities/undocumented fields. Added adversarial regression tests for deletion disposition, malformed values, strict booleans and exact-source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Application.ActionUpdated`.
