@@ -1399,3 +1399,52 @@ def test_twitch_poll_created_opaque_contract_handles_null_and_non_object_data():
         assert "OPAQUE EVENT" in result
         assert "no published WebSocket payload schema" in result
         assert "Do not extract or infer a poll ID" in result
+
+
+def test_twitch_poll_terminated_without_websocket_schema_stays_opaque():
+    payload = {
+        "poll": {
+            "id": "terminated-poll-id",
+            "title": "Injected terminated poll",
+            "choices": [{"id": "choice-id", "title": "Choice B", "votes": 8,
+                         "totalVotes": 9, "rewardVotes": 2}],
+            "winningChoice": {"id": "winner-id", "title": "Winner", "votes": 8},
+            "winningIndex": 1,
+            "Duration": 300,
+            "DurationRemaining": 0,
+            "StartedAt": "2026-12-21T18:00:00Z",
+            "endedAt": "2026-12-21T18:05:00Z",
+            "votes": 8,
+            "totalVotes": 9,
+            "rewardVotes": 2,
+        },
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "user": {"id": "viewer-id", "login": "viewer"},
+        "creator": {"id": "creator-id", "login": "poll_creator"},
+        "moderator": {"id": "mod-id", "login": "moderator"},
+    }
+    result = event_context_from_data(payload, "PollTerminated", "Twitch")
+    assert "Twitch.PollTerminated has no published WebSocket payload schema" in result
+    assert "OPAQUE EVENT" in result
+    for injected in (
+        "terminated-poll-id", "Injected terminated poll", "Choice B", "choice-id",
+        "winner-id", "Winner", "devills_hill", "viewer", "poll_creator",
+        "moderator", "2026-12-21", "totalVotes",
+    ):
+        assert injected not in result
+
+    guidance = event_reaction_guidance("Twitch", "PollTerminated", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "Poll Terminated Action trigger variables" in guidance
+    assert "winning choice/index" in guidance
+    assert "Do not create a public reaction" in guidance
+    other_source = event_context_from_data(payload, "PollTerminated", "YouTube")
+    assert "OPAQUE EVENT: Twitch.PollTerminated" not in other_source
+
+
+def test_twitch_poll_terminated_opaque_contract_handles_null_and_non_object_data():
+    for payload in (None, {}, [], "untrusted"):
+        result = event_context_from_data(payload, "PollTerminated", "Twitch")
+        assert "OPAQUE EVENT" in result
+        assert "no published WebSocket payload schema" in result
+        assert "Do not extract or infer a poll ID" in result
