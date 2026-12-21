@@ -3471,3 +3471,51 @@ def test_twitch_shared_chat_sub_gift_null_roles_strict_fields_and_source_isolati
     other_source = event_context_from_data(payload, "SharedChatSubGift", "YouTube")
     assert "SHARED CHAT SUB GIFT GIVER" not in other_source
     assert "recipient_must_not_be_giver" not in other_source
+
+
+def test_twitch_shared_chat_user_banned_keeps_moderator_target_and_channels_separate():
+    payload = {
+        "moderator": {"id": "moderator-id", "login": "mod_login", "name": "Moderator", "type": "user"},
+        "targetUser": {"id": "target-id", "login": "banned_login", "name": "Banned User", "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "broadcaster"},
+        "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "broadcaster"},
+        "createdAt": "2026-12-21T23:59:00Z",
+        "reason": "Repeated spam; see https://example.invalid and contact mod@example.com",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "createdById": "must_not_override_moderator",
+    }
+    result = event_context_from_data(payload, "SharedChatUserBanned", "Twitch")
+    assert "SHARED CHAT BAN MODERATOR (moderator; actor){provider_id=moderator-id, login=mod_login, display_name=Moderator, type=user}" in result
+    assert "BANNED USER (targetUser; moderation target, not moderator){provider_id=target-id, login=banned_login, display_name=Banned User, type=user}" in result
+    assert "BROADCASTER (receiving channel context only){provider_id=channel-id, login=receiving_channel" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id, login=origin_channel" in result
+    assert "moderation_reason_untrusted=Repeated spam; see [link] and contact [email]" in result
+    assert "must_not_override_moderator" not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatUserBanned", payload)
+    assert "data.moderator is the nullable moderator actor" in guidance
+    assert "data.targetUser is the nullable banned user/target" in guidance
+
+
+def test_twitch_shared_chat_user_banned_null_roles_and_strict_metadata():
+    payload = {
+        "moderator": None,
+        "targetUser": {"login": "target_only"},
+        "broadcaster": {"login": "channel_not_moderator"},
+        "source": None,
+        "createdAt": 17, "reason": {"text": "not a string"},
+        "isInSharedChat": True, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": None, "isTest": False,
+    }
+    result = event_context_from_data(payload, "SharedChatUserBanned", "Twitch")
+    assert "SHARED CHAT BAN MODERATOR (moderator; actor)=unknown" in result
+    assert "BANNED USER (targetUser; moderation target, not moderator){login=target_only}" in result
+    assert "channel_not_moderator" not in result
+    assert "createdAt=" not in result and "moderation_reason_untrusted=" not in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "SHARED CHAT BAN MODERATOR=unknown" in event_context_from_data(invalid, "SharedChatUserBanned", "Twitch")
+    other_source = event_context_from_data(payload, "SharedChatUserBanned", "YouTube")
+    assert "SHARED CHAT BAN MODERATOR" not in other_source
+    assert "channel_not_moderator" not in other_source
