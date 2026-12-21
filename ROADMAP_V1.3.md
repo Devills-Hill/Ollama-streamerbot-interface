@@ -144,7 +144,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.BlockedTermsDeleted` — schema-backed moderator/broadcaster separation implemented; deleted-term values withheld; regression tests added (not executed).
 - [x] `Twitch.BotEventSubConnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BotEventSubDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
-- [ ] `Twitch.BotWhisper`
+- [x] `Twitch.BotWhisper` — sender identity is schema-backed; private whisper text/ID withheld and public reactions prohibited; regression tests added (not executed).
 - [ ] `Twitch.BroadcasterAuthenticated`
 - [ ] `Twitch.BroadcasterChatConnected`
 - [ ] `Twitch.BroadcasterChatDisconnected`
@@ -273,6 +273,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [ ] `Twitch.Whisper`
 
 
+
+#### Completed event contract — `Twitch.BotWhisper`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/bot-whisper
+- Exact source/event key: `Twitch.BotWhisper`.
+- Schema-confirmed identity path: nullable `data.user.id/login/name` is the whisper sender. Missing/null/unusable sender remains unknown.
+- Schema-confirmed private fields: `whisperText` and `whisperId` are deliberately excluded from event context. Only sender identity is included; `createdAt` and shared-chat/test flags are not needed for a public reaction.
+- Implementation: `headless_event_policy._twitch_bot_whisper_context`, dispatched only for exact `Twitch.BotWhisper`; exact-event guidance prohibits repeating, summarizing, quoting or acknowledging the whisper in public chat and suppresses public reaction.
+- Regression coverage added for sender identity, unknown sender and deliberate text/ID non-disclosure in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Completed event disposition — `Twitch.BotEventSubDisconnected` (safely opaque)
 
@@ -1289,4 +1299,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BotWhisper` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BroadcasterAuthenticated` through all 12 steps. Do not request user-exported data as a prerequisite.
