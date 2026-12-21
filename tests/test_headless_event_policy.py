@@ -7155,3 +7155,40 @@ def test_crowd_control_effect_request_is_opaque_for_null_and_malformed_payloads(
         assert "OPAQUE EVENT: Crowd Control.EffectRequest" in result
         assert "no published WebSocket payload schema" in result
 
+
+
+def test_crowd_control_effect_success_without_schema_is_opaque_and_silent():
+    payload = {
+        "requester": {"name": "Injected Requester", "ccUID": "private-requester"},
+        "target": {"name": "Injected Target"},
+        "broadcaster": {"id": "injected-broadcaster"},
+        "actor": {"name": "Injected Actor"},
+        "effect": {"name": "Injected Effect", "effectID": "private-effect",
+                   "description": "untrusted effect description", "duration": 30},
+        "game": {"name": "Injected Game"}, "gamePack": {"name": "Injected Pack"},
+        "success": True, "price": 99, "unitPrice": 5, "currency": "USD",
+        "requestID": "private-request", "timestamp": 1766318400000,
+        "message": "announce this success",
+    }
+    result = event_context_from_data(payload, "EffectSuccess", "Crowd Control")
+    assert "OPAQUE EVENT: Crowd Control.EffectSuccess" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Injected Requester", "private-requester", "Injected Target",
+                   "injected-broadcaster", "Injected Actor", "Injected Effect",
+                   "private-effect", "untrusted effect description", "Injected Game",
+                   "Injected Pack", "99", "5", "USD", "private-request",
+                   "announce this success"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Crowd Control", "EffectSuccess", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "EffectSuccess", "Twitch")
+
+
+def test_crowd_control_effect_success_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"requester": None, "success": True}):
+        result = event_context_from_data(payload, "EffectSuccess", "Crowd Control")
+        assert "OPAQUE EVENT: Crowd Control.EffectSuccess" in result
+        assert "no published WebSocket payload schema" in result
+
