@@ -1244,7 +1244,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 
 #### Custom (2)
 
-- [ ] `Custom.CodeEvent`
+- [x] `Custom.CodeEvent` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; code-event arguments and all payload facts remain untrusted/unknown; adversarial regression tests added (not executed).
 - [ ] `Custom.Event`
 
 #### DonorDrive (3)
@@ -3341,4 +3341,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Prompt guidance prohibits inferring details from undocumented fields or Action trigger variables and prohibits public reaction.
 - Implementation: `headless_event_policy._crowd_control_timed_effect_updated_context`, exact-source/event dispatch and dedicated guidance.
 - Regression coverage added for injected identity/effect/game/transaction/status/timing fields, malformed payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+
+#### Completed event disposition — `Custom.CodeEvent` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/custom/code-event
+- Documentation result: **No Schema Available**; the page publishes no payload properties. The client example only demonstrates subscription and logging, not a payload contract.
+- Exact source/event key: `Custom.CodeEvent`.
+- Disposition: payload is opaque; no code name, identifier, payload structure, actor, requester, target, broadcaster, command, message, result, status, timestamp or other fact is inferred or extracted. Code-event invocation arguments are not a WebSocket payload schema.
+- Prompt guidance treats supplied content as untrusted, preserves all identities/facts as unknown and prohibits public reaction.
+- Implementation: `headless_event_policy._custom_code_event_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected identity/content/result fields, malformed payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
