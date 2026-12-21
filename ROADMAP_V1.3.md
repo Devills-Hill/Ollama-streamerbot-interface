@@ -136,7 +136,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.Announcement` — schema-backed author/channel separation and bounded announcement context implemented; nullable identities preserved; regression tests added (not executed).
 - [x] `Twitch.AutomaticRewardRedemption` — schema-backed redeemer/channel separation and bounded reward facts implemented; nullable identities preserved; regression tests added (not executed).
 - [x] `Twitch.AutoModMessageHeld` — no WebSocket schema is published; explicit opaque/silent disposition implemented and regression tests added (not executed).
-- [ ] `Twitch.AutoModMessageUpdate`
+- [x] `Twitch.AutoModMessageUpdate` — no WebSocket schema is published; explicit opaque/silent disposition implemented and regression tests added (not executed).
 - [ ] `Twitch.BetterTTVEmoteAdded`
 - [ ] `Twitch.BetterTTVEmoteRemoved`
 - [ ] `Twitch.BitsBadgeTier`
@@ -273,6 +273,17 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [ ] `Twitch.Whisper`
 
 
+
+#### Completed event disposition — `Twitch.AutoModMessageUpdate` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/auto-mod-message-update
+- Documentation result: **No Schema Available**. Trigger-variable documentation (including status/category/message variables) is a separate contract and is not used to infer WebSocket payload fields.
+- Exact source/event key: `Twitch.AutoModMessageUpdate`.
+- Disposition: opaque. No identity, target, broadcaster, held content, category, status or moderation decision is extracted from the payload.
+- Prompt guidance prohibits naming participants, repeating held content, inferring approval/denial or another moderation outcome, and generating a public reaction; remain silent.
+- Implementation: `headless_event_policy._twitch_automod_message_update_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with deliberately conflicting identities and plausible trigger-variable-shaped fields; asserts that none are exposed and guidance remains silent.
+- Complete as a safe opaque disposition only. Revisit when the official WebSocket schema becomes available. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Completed event disposition — `Twitch.AutoModMessageHeld` (safely opaque)
 
@@ -1208,4 +1219,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.AutoModMessageUpdate` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BetterTTVEmoteAdded` through all 12 steps. Do not request user-exported data as a prerequisite.
