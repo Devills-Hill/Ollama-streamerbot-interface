@@ -970,7 +970,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.VipAdded` — schema-backed moderator actor, newly appointed VIP target and broadcaster channel context kept distinct; createdAt and strict Shared Chat/test flags; adversarial regression tests added (not executed).
 - [x] `Twitch.VipRemoved` — schema-backed moderator actor, removed VIP target and broadcaster channel context kept distinct; createdAt and strict Shared Chat/test flags; adversarial regression tests added (not executed).
 - [x] `Twitch.WarnedUser` — schema-backed moderator actor, warned-user subject and broadcaster channel context kept distinct; createdAt, bounded untrusted reason and strict Shared Chat/test flags; adversarial regression tests added (not executed).
-- [ ] `Twitch.WarningAcknowledged`
+- [x] `Twitch.WarningAcknowledged` — schema-backed acknowledging user and broadcaster channel context kept distinct; createdAt, bounded untrusted reason and strict Shared Chat/test flags; adversarial regression tests added (not executed).
 - [x] `Twitch.WatchStreak` — source-specific contract implemented; viewer subject and broadcaster context are separately labelled; unknown viewer remains unknown; regression fixtures/tests added (not executed).
 - [ ] `Twitch.Whisper`
 
@@ -2699,4 +2699,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Extracted bounded base-user id/login/name/type fields, `createdAt`, nullable `reason` as untrusted text (bounded and URL/email-redacted), and strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans.
 - Implementation: `headless_event_policy._twitch_warned_user_context`, exact Twitch/WarnedUser dispatch, and dedicated event-reaction guidance.
 - Regression tests cover conflicting identities, unsupported injected target/actor fields, null/malformed identities, reason sanitization, strict timestamps/booleans, non-object payloads and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Twitch.WarningAcknowledged` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/warning-acknowledged
+- Schema title: `TwitchWarningAcknowledgedEvent`; `additionalProperties: false`.
+- Exact roles: nullable `data.user` is the user who acknowledged the warning (also described by the corresponding Action trigger); nullable `data.broadcaster` is channel context only. Keep identities separate; null/malformed values stay unknown.
+- The WebSocket schema defines no moderator/actor or separate target role. Do not import Action trigger variables or invent participants.
+- Extracted bounded base-user id/login/name/type fields, `createdAt`, nullable `reason` as untrusted text (bounded and URL/email-redacted), and strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans.
+- Implementation: `headless_event_policy._twitch_warning_acknowledged_context`, exact Twitch/WarningAcknowledged dispatch, and dedicated event-reaction guidance.
+- Regression tests cover conflicting/injected identities, null/malformed identities, reason sanitization, strict timestamps/booleans, non-object payloads and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
