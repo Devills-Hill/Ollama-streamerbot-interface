@@ -3446,3 +3446,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: audited `Twitch.UnbanRequestDenied`. The official WebSocket page explicitly has No Schema Available, so implemented exact-source opaque handling with no inferred identities, message, reason, denial details or timestamp. Added adversarial regression tests for injected conflicting fields, payload opacity, null/non-object handling and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: audited `Twitch.UpcomingAd`. The official WebSocket page explicitly has No Schema Available. Kept the event payload opaque and excluded separate Action trigger variables (`adLength`, `minutes`, `nextAdAt`, `snoozesLeft`) from the WebSocket contract. Added exact-source non-reactive handling and adversarial regression tests for injected fields, null/non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
