@@ -1,6 +1,6 @@
 ## December 21, 2026
 
-- Completed the sequential `Twitch.ChatCleared` V1.3 contract from its published WebSocket schema. The nullable `moderator` is the action actor; `broadcaster` is channel context only and never a fallback. Added bounded extraction of documented timestamp/shared-chat/test flags, explicit unknown handling, neutral prompt guidance and regression coverage for conflicting identities and unsupported fields. Tests were not executed. Static source review only; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+- Completed the sequential `Twitch.ChatCleared` V1.3 contract from its published WebSocket schema. The nullable `moderator` is the action actor; `broadcaster` is channel context only and never a fallback. Added bounded extraction of documented timestamp/shared-chat/test flags, explicit unknown handling, neutral prompt guidance and regression coverage for conflicting identities and unsupported fields. Tests were not executed. Static source review only; no builds, browser checks, runtime validation, deployments or GitHub Actions. Also removed a pre-existing duplicate `Twitch.ChatEmoteModeOff` inventory entry so the official Twitch event list remains 139 unique events.
 
 ## December 21, 2026
 
