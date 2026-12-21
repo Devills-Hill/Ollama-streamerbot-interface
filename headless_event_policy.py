@@ -69,6 +69,33 @@ def event_context_from_data(data: dict | None, event_type: str = "") -> str:
         clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
         return clean[:100]
 
+    # Streamer.bot documents WatchStreak's subject and channel as separate
+    # objects. Never let a broadcaster alias become the streak owner.
+    normalized_event_name = re.sub(r"[^a-z0-9]", "", str(event_type).casefold())
+    if normalized_event_name == "watchstreak":
+        def identity_label(value: object) -> str:
+            if not isinstance(value, dict):
+                return ""
+            login = clean_value(value.get("login")) if isinstance(value.get("login"), str) else ""
+            display = clean_value(value.get("name")) if isinstance(value.get("name"), str) else ""
+            if login and display and login.casefold() != display.casefold():
+                return f"{display} (login: {login})"
+            return login or display
+
+        subject = identity_label(data.get("user"))
+        broadcaster = identity_label(data.get("broadcaster"))
+        details = [
+            "EVENT SUBJECT (viewer who achieved the watch streak)=" + (subject or "unknown; Streamer.bot supplied no usable data.user identity"),
+            "CHANNEL BROADCASTER (not the streak subject)=" + (broadcaster or "unknown"),
+        ]
+        streak = data.get("streakCount")
+        if isinstance(streak, int) and not isinstance(streak, bool) and streak >= 0:
+            details.append(f"WATCH STREAK COUNT={streak}")
+        points = data.get("channelPointsAwarded")
+        if isinstance(points, int) and not isinstance(points, bool) and points >= 0:
+            details.append(f"CHANNEL POINTS AWARDED={points}")
+        return "; ".join(details)[:700]
+
     def visit(item, depth: int = 0) -> None:
         if depth > 2 or len(values) >= 12:
             return
