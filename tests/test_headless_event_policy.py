@@ -5431,6 +5431,73 @@ def test_twitch_viewer_count_update_preserves_null_broadcaster_and_strict_types(
         assert "viewerCount=" not in result
 
 
+def test_youtube_jewels_gifted_keeps_user_and_broadcast_distinct_and_bounds_gift_facts():
+    payload = {
+        "user": {"id": "viewer-101", "login": "jewel_sender", "name": "Jewel Sender",
+                 "type": "user", "isModerator": False, "isOwner": False,
+                 "isSponsor": True, "isVerified": False,
+                 "url": "https://private.example/profile",
+                 "profileImageUrl": "https://private.example/avatar"},
+        "broadcast": {"id": "broadcast-202", "channelId": "channel-303",
+                      "liveChatId": "chat-404", "title": "Welcome stream",
+                      "description": "Untrusted description",
+                      "publishedAt": "2026-12-21T20:00:00Z",
+                      "scheduledStartTime": "2026-12-21T21:00:00Z",
+                      "scheduledEndTime": "2026-12-21T23:00:00Z",
+                      "actualStartTime": "2026-12-21T21:01:00Z",
+                      "actualEndTime": "2026-12-21T22:59:00Z",
+                      "tags": ["community", "gaming"]},
+        "eventId": "event-505", "publishedAt": "2026-12-21T21:02:00Z",
+        "isTest": True, "jewelsAmount": 25, "name": "Thumbs up",
+        "url": "https://private.example/gift.png", "durationSeconds": 3,
+        "durationNanoSeconds": 3000000000, "hasVisualEffect": True,
+        "isCombo": False, "comboCount": 1, "altText": "A thumbs up gift",
+        "language": "en_US",
+        "gifter": {"id": "injected-gifter"}, "recipient": {"id": "injected-recipient"},
+        "moderator": {"id": "injected-moderator"},
+    }
+    result = event_context_from_data(payload, "JewelsGifted", "YouTube")
+    assert "YOUTUBE JEWELS GIFTED" in result
+    assert "USER{provider_id=viewer-101, login=jewel_sender, display_name=Jewel Sender, type=user}" in result
+    assert "broadcast.id=broadcast-202" in result and "broadcast.channelId=channel-303" in result
+    assert "jewelsAmount=25" in result and "durationSeconds=3" in result
+    assert "durationNanoSeconds=3000000000" in result and "comboCount=1" in result
+    assert "hasVisualEffect=true" in result and "isCombo=false" in result and "isTest=true" in result
+    assert "UNTRUSTED name=Thumbs up" in result and "UNTRUSTED altText=A thumbs up gift" in result
+    for secret in ("private.example", "injected-gifter", "injected-recipient", "injected-moderator"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "JewelsGifted", payload)
+    assert "event-associated user" in guidance and "never a substitute for user" in guidance
+    assert "YOUTUBE JEWELS GIFTED" not in event_context_from_data(payload, "JewelsGifted", "Twitch")
+
+
+def test_youtube_jewels_gifted_handles_null_and_malformed_schema_fields_strictly():
+    payload = {
+        "user": {"id": 9, "login": None, "name": [], "type": 4,
+                 "isModerator": "false", "isOwner": 0, "isSponsor": True},
+        "broadcast": {"id": 7, "channelId": None, "title": ["bad"],
+                      "actualStartTime": True, "publishedAt": 99},
+        "eventId": 3, "publishedAt": [], "isTest": "true", "jewelsAmount": True,
+        "durationSeconds": False, "durationNanoSeconds": "3", "hasVisualEffect": 1,
+        "isCombo": "false", "comboCount": 1.5, "name": ["bad"], "altText": 8,
+        "language": {}, "url": "https://private.example/never-leak",
+        "creator": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "JewelsGifted", "YouTube")
+    assert "YOUTUBE JEWELS GIFTED" in result and "USER=unknown" in result
+    assert "broadcast.id=" not in result and "broadcast.channelId=" not in result
+    assert "broadcast.title=" not in result and "broadcast.actualStartTime=" not in result
+    assert "eventId=" not in result and "publishedAt=" not in result
+    assert "jewelsAmount=" not in result and "durationSeconds=" not in result
+    assert "durationNanoSeconds=" not in result and "comboCount=" not in result
+    assert "hasVisualEffect=" not in result and "isCombo=" not in result and "isTest=" not in result
+    assert "user.isSponsor=true" in result and "user.isModerator=" not in result
+    assert "UNTRUSTED name=" not in result and "UNTRUSTED altText=" not in result
+    assert "private.example" not in result and "must-not-leak" not in result
+    for value in (None, [], "bad", 0, {"user": None, "broadcast": None}):
+        assert "YOUTUBE JEWELS GIFTED" in event_context_from_data(value, "JewelsGifted", "YouTube")
+
+
 def test_youtube_first_words_keeps_chat_author_separate_from_broadcast_and_bounds_content():
     payload = {
         "user": {"id": "viewer-101", "login": "first_chatter", "name": "First Chatter",
