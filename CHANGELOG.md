@@ -3430,3 +3430,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.SharedChatUserBanned` using the official `TwitchChannelModerateSharedBanEvent` schema. Kept moderator actor, banned target, receiving broadcaster and shared-chat source distinct; added bounded reason with link/email redaction and strict shared-chat/test flags. Added adversarial regression coverage for role conflicts, null/malformed identities, untrusted reason and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.SuspiciousUserUpdate` using the official `TwitchChannelSuspiciousUserUpdateEvent` schema. Kept suspicious-user subject, moderator actor and broadcaster channel context distinct; bounded lowTrustStatus, createdAt and strict shared-chat/test flags. Added adversarial regression coverage for role conflicts, null/malformed identities, unsupported fields, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
