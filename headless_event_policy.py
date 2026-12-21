@@ -879,6 +879,50 @@ def _twitch_raid_context(data: dict | None) -> str:
 
 
 
+
+def _twitch_raid_start_context(data: dict | None) -> str:
+    """Keep the sending broadcaster and destination channel as separate roles."""
+    if not isinstance(data, dict):
+        return "RAID-START EVENT; SENDING BROADCASTER (broadcaster)=unknown; RAID TARGET (targetUser)=unknown."
+
+    def clean_string(value: object, limit: int = 100) -> str:
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+            return ""
+        clean = " ".join(value.strip().split())
+        return clean if clean and not any(ord(ch) < 32 for ch in clean) else ""
+
+    def identity(value: object) -> str:
+        if not isinstance(value, dict):
+            return "unknown"
+        fields = []
+        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            item = clean_string(value.get(field))
+            if item:
+                fields.append(f"{label}={item}")
+        item = clean_string(value.get("type"), 60)
+        if item:
+            fields.append(f"type={item}")
+        return "{" + ", ".join(fields) + "}" if fields else "unknown"
+
+    parts = [
+        "RAID-START EVENT",
+        f"SENDING BROADCASTER (broadcaster; channel initiating the raid)={identity(data.get('broadcaster'))}",
+        f"RAID TARGET (targetUser; channel being raided)={identity(data.get('targetUser'))}",
+    ]
+    viewers = data.get("viewers")
+    if isinstance(viewers, int) and not isinstance(viewers, bool) and -2_147_483_648 <= viewers <= 2_147_483_647:
+        parts.append(f"viewers={viewers}")
+    created_at = clean_string(data.get("createdAt"), 100)
+    if created_at:
+        parts.append(f"createdAt={created_at}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    # profileImageUrl is deliberately withheld; it is not an identity source.
+    return "; ".join(parts)[:1400]
+
+
 def _twitch_raid_send_context(data: dict | None) -> str:
     """Render the destination being raided, never as the sender or broadcaster."""
     if not isinstance(data, dict):
@@ -2393,6 +2437,8 @@ def event_context_from_data(
         return _twitch_pyramid_success_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "raid":
         return _twitch_raid_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "raidstart":
+        return _twitch_raid_start_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "raidsend":
         return _twitch_raid_send_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "raidcancelled":
@@ -2782,6 +2828,8 @@ def event_reaction_guidance(
         return "A Twitch PrimePaidUpgrade event identifies data.user as the subscriber upgrading from a Prime subscription; data.broadcaster is channel context only and must never replace a missing subscriber. The event has no documented gifterUser or other actor role. Keep null/missing/malformed identities unknown. Use only documented subscriber metadata (monthsSubscribed, role, subscribed, subscriptionTier), upgradeTier/upgradeTierString, createdAt and shared-chat/test flags. Do not expose systemMessage, messageId, badges, image URLs or infer an original gifter."
     if str(source or "").strip().casefold() == "twitch" and name == "raidcancelled":
         return "Twitch.RaidCancelled has no published WebSocket payload schema. Keep the entire payload opaque: do not identify the raider, cancelled raid target, broadcaster, actor, recipient, channel, profile image, raid direction or timestamp from payload fields or separate Action trigger variables. Do not create a public reaction; remain silent."
+    if str(source or "").strip().casefold() == "twitch" and name == "raidstart":
+        return "A Twitch RaidStart event records a raid initiated by this channel: data.broadcaster is the sending broadcaster/channel context and data.targetUser is the destination channel being raided. Keep these nullable identities distinct; never swap or substitute them. Use only documented broadcaster/targetUser id/login/name/type, viewers, createdAt and shared-chat/test flags. Null or malformed identities remain unknown. Withhold profileImageUrl; do not infer additional people or use separate Action trigger variables as WebSocket payload evidence."
     if str(source or "").strip().casefold() == "twitch" and name == "raidsend":
         return "A Twitch RaidSend event identifies data.targetUser as the destination channel being raided, not the channel sending the raid, the broadcaster by assumption, or a viewer. The targetUser object may be null and its id/login/name may independently be null; missing or malformed identity remains unknown. Use only documented targetUser id/login/name/type, viewers, createdAt and shared-chat/test flags. Withhold profileImageUrl and never infer the sending channel from this payload or from Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "raid":
