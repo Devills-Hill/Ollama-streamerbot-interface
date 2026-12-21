@@ -810,7 +810,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.PredictionCreated` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [x] `Twitch.PredictionLocked` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [x] `Twitch.PredictionUpdated` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
-- [ ] `Twitch.PresentViewers`
+- [x] `Twitch.PresentViewers` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
 - [ ] `Twitch.PrimePaidUpgrade`
 - [ ] `Twitch.PyramidBroken`
 - [ ] `Twitch.PyramidSuccess`
@@ -2013,3 +2013,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for injected prediction/outcome/vote/timing fields, conflicting identities, source isolation and null/non-object payloads. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.PresentViewers`.
+
+
+### Event audit — Twitch.PresentViewers — 2026-12-21
+
+- Completed all 12 sequential audit steps for `Twitch.PresentViewers`. The official WebSocket event page explicitly publishes **No Schema Available**. The client example only demonstrates subscription and receiving the event envelope; it does not define `data` fields. Separate Action trigger variables, if present, are not WebSocket payload evidence.
+- Implemented an exact-source opaque/silent contract. No viewer list/count, present or active viewer identity, user ID/login/display name, broadcaster/channel/participant identity, timestamp, presence state or other payload fact is extracted or inferred. Public reaction is prohibited.
+- Added adversarial regression coverage for injected viewer identities/counts, conflicting broadcaster/viewer identities, timestamps, source isolation and null/non-object payloads. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.PrimePaidUpgrade`.
