@@ -1,20 +1,20 @@
 # LocalCast AI — Future Ideas
 
-**Status:** Active development — Step 1 is in progress; only the evidence-backed subitems below are marked complete.  
+**Status:** Backlog of future proposals — not an active release roadmap. V1.3 event-identity work is tracked separately in `ROADMAP_V1.3.md`.  
 **Baseline:** Stable V1.2.0  
 **Target branch:** `develop`  
 **Release branch:** `main` (stable releases only)  
-**Purpose:** Turn the V1.2 product-gap review into an actionable, testable delivery plan for Future Ideas.
+**Purpose:** Preserve uncommitted product and engineering proposals that are not included in the focused V1.3 event-identity release.
 
 > Roadmap status is evidence-based. A task is not complete because code exists or a test was written: implementation, regression coverage, relevant verification and documentation must all be recorded. User-performed live checks may be recorded as operator-confirmed, not assistant-verified.
 
 ## 1. Release direction and scope
 
-Future Ideas strengthens the existing self-hosted LocalCast AI architecture: Twitch chat through Streamer.bot, local llama.cpp inference with GGUF models, owner-controlled behaviour, and a browser dashboard. The priorities are more reliable event understanding, traceable decisions, measurable inference, safer data handling and repeatable verification.
+Future Ideas is a candidate backlog for later releases. It does not define active V1.3 scope. V1.3 is focused on correct, source-aware interpretation and sequential audit of every Streamer.bot WebSocket event; see `ROADMAP_V1.3.md`.
 
 ### Explicit scope boundary
 
-The prior product-gap item 1 — multi-platform chat adapters (including YouTube and Kick) — is **not part of Future Ideas**. The roadmap begins with the prior item 2 and carries forward the remaining candidate improvements. Do not add platform adapters, platform-specific OAuth flows, or multi-platform identity/routing abstractions as incidental work. Record a separate proposal for a later release if required.
+Multi-platform chat adapters (including YouTube and Kick) remain separate proposals. Do not infer that event interpretation coverage creates new incoming chat adapters.
 
 ### Product and engineering constraints
 
@@ -42,63 +42,13 @@ Use these statuses consistently in the work-package checklists:
 
 Do not mark an entire priority complete when only one subtask is finished. Record the commit SHA, exact command, result, environment and known limitations for verification. Distinguish automated tests, browser tests, controlled live tests and operator-reported results.
 
-## 3. Priority 1 — Stream event intelligence and response quality
+## 3. Priority 1 — Event identity and complete Streamer.bot event coverage (transferred to V1.3)
 
-**Outcome:** The bot interprets supported stream events consistently, builds useful context and only speaks when policy explicitly permits it.
+**Status:** Transferred to `ROADMAP_V1.3.md` on 2026-12-21. This is no longer an active Future Ideas work package.
 
-### 3.1 Supported-event inventory and contracts
+The EONERT/Devills_Hill WatchStreak attribution defect exposed a cross-event identity integrity risk. V1.3 now owns the complete Streamer.bot event catalogue, source-aware event contracts, per-event sequential implementation, identity-role separation, regression coverage and controlled live acceptance. Follow `ROADMAP_V1.3.md` exclusively for this work. Do not implement event-intelligence items from this backlog in parallel or mark them complete here.
 
-- [~] Inventory the application's required fallback subscriptions and existing fixture-backed event families in docs/STREAMERBOT_EVENT_SUPPORT_FUTURE_IDEAS.md; exhaustive connected-instance catalog and payload inventory remains open.
-- [~] Document observed fixture fields, actor/target semantics, timestamp/ID behaviour and missing-field handling for the currently fixture-backed events; provider-version-specific required/optional/nullable schemas and moderator semantics remain open.
-- [x] Define NormalizedEvent with source, event type, original timestamp, parsed timestamp, data and original packet provenance.
-- [~] Add NORMALIZED_EVENT_CONTRACT_VERSION = 1 and focused regression tests; test execution and future version-bump enforcement remain open.
-- [~] Review the existing synthetic fixture corpus and document its limits; sanitized provider-captured representative fixtures are still needed before claiming real payload coverage.
-- [~] Document unknown and malformed event handling in the support matrix; confirm and test all runtime dispositions through the end-to-end harness in Priority 2.
-
-**Deliverables:** Event support matrix, normalized event contract, sanitized fixtures and contract tests.
-
-### 3.2 Event significance and response policy
-
-- [ ] Separate events that update internal stream context from events eligible for a public response.
-- [ ] Define event categories and significance levels using existing policy architecture where possible.
-- [ ] Make response eligibility depend on owner configuration, subscription state, permission state, emergency stop, event validity and cooldown/deduplication policy.
-- [ ] Define deterministic precedence when global policy, category policy, profile policy and event-specific rules disagree.
-- [ ] Ensure a context-only event can never reach the outbound chat/action path.
-- [ ] Keep event reactions opt-in and preserve existing defaults for installations upgrading from V1.2.
-
-**Deliverables:** Documented decision table, policy implementation and tests for allowed, suppressed and invalid events.
-
-### 3.3 Correlation, grouping and deduplication
-
-- [ ] Define stable event identity using source IDs where available; use a bounded, deterministic fallback only where necessary.
-- [ ] Handle duplicate delivery without duplicate public replies or repeated actions.
-- [ ] Handle out-of-order and delayed delivery without corrupting current stream context.
-- [ ] Group related events into bounded stream moments only when correlation is reliable.
-- [ ] Define grouping windows, maximum group size, expiry and behaviour after reconnect/restart.
-- [ ] Prevent a burst of low-significance events from flooding chat; define per-event and aggregate cooldown behaviour.
-- [ ] Ensure deduplication state is bounded and does not accidentally suppress a genuinely new event.
-
-**Deliverables:** Correlation/grouping rules, bounded state implementation and burst/duplicate/order regression tests.
-
-### 3.4 Event context and response quality
-
-- [ ] Build event-specific context from validated fields, preserving who performed an event and who it affected.
-- [ ] Avoid inventing missing names, targets, amounts, relationships or event details in prompts.
-- [ ] Keep context size bounded and prioritize the most relevant recent stream moment.
-- [ ] Avoid exposing private/moderation-only event details in public response context unless explicitly allowed by policy.
-- [ ] Define prompt/context templates for supported event categories and test the rendered structure.
-- [ ] Ensure inference failure or empty output results in a safe no-response outcome, not a fabricated fallback fact.
-
-**Deliverables:** Context builders/templates, privacy filtering and deterministic tests.
-
-### 3.5 Controlled live acceptance
-
-- [ ] Exercise each newly enabled event category on a dedicated/test Streamer.bot setup.
-- [ ] Verify actor/target correctness, duplicates, cooldowns, reconnect behaviour and emergency stop.
-- [ ] Confirm no test message or action is sent to a production channel.
-- [ ] Record the tested application commit, Streamer.bot version/configuration, scenarios and observed results before enabling behaviour in production.
-
-**Exit gate:** No new automatic reaction is enabled by default until the relevant controlled live acceptance is recorded.
+Other Future Ideas priorities begin with end-to-end workflow testing and remain proposals until explicitly selected for a later release.
 
 ## 4. Priority 2 — End-to-end event workflow tests
 
@@ -613,7 +563,7 @@ This section is the execution order for Future Ideas. Follow it in sequence unle
 
 - [x] Update README release status to stable V1.2.0 and active Future Ideas development on `develop`; replace stale V1.1 status/navigation with current roadmap links.
 - [ ] Verify every README command and linked document against the actual scripts and repository paths before changing its wording. (Roadmap links were checked against the `develop` tree; the complete command/link audit remains open.)
-- [x] Create `docs/STREAMERBOT_EVENT_SUPPORT_FUTURE_IDEAS.md` from the currently implemented Streamer.bot subscriptions and payload handling; distinguish fallback subscriptions, fixture-backed events and dynamic provider catalog entries.
+- [x] Create `docs/STREAMERBOT_EVENT_SUPPORT_V1.3.md` from the currently implemented Streamer.bot subscriptions and payload handling; distinguish fallback subscriptions, fixture-backed events and dynamic provider catalog entries.
 - [x] Trace representative event payloads through the existing chat payload parsers, `headless_event_policy.py`, `streamerbot_protocol.py` and the runtime receive/dispatch path. No `stream_events.py` module exists in the current tree.
 - [x] Record source event name, observed fields, actor/target semantics, timestamp/ID behaviour, category, response gates and malformed-payload disposition for each currently supported or fixture-backed event in the matrix.
 - [x] Compare the matrix against the existing synthetic fixture corpus and contract tests; no unverified provider payloads were added.
@@ -795,9 +745,9 @@ At the end of each implementation session, update three things before moving to 
 
 Never mark a phase complete based only on code review, a planned test, or a test that was not actually run.
 
-### Future Ideas Step 1 — Event support inventory and normalized contract — 2026-12-21
+### V1.3 event contract work transferred to the focused roadmap — 2026-12-21
 
-- Corrected README release status/navigation: V1.2.0 is stable on `main`; Future Ideas development is active on `develop`. Commit: `3273b20334646a9af2c66445d5819485ee1575cc`.
+- Corrected README release status/navigation: V1.2.0 is stable on `main`; V1.3 development is active on `develop`. Commit: `3273b20334646a9af2c66445d5819485ee1575cc`.
 - Added `docs/STREAMERBOT_EVENT_SUPPORT_FUTURE_IDEAS.md`, documenting the runtime's required fallback Twitch subscriptions, the fixture-backed Twitch/OBS event families, actor/target limits, payload/timestamp normalization, malformed/unknown/duplicate handling and initial trace disposition/reason vocabulary. It explicitly does not claim live provider acceptance or support for every catalog event. Commit: `5bb9acc7cf663919e55e75cfa925c0ecda8cd49d`.
 - Added `NORMALIZED_EVENT_CONTRACT_VERSION = 1` to `streamerbot_protocol.py`. Commit: `11bc99e8ad28bc58bc30378d01501bc4f48129d2`.
 - Added focused tests for the versioned dataclass field contract, partial/invalid timestamps, preserved unknown provider fields, legacy metadata and malformed envelopes. Commit: `10c5fd062b78cabc42443d1c24a1783d381619ec`.
@@ -808,7 +758,7 @@ Never mark a phase complete based only on code review, a planned test, or a test
 ### README documentation audit — 2026-12-21
 
 - Audited all README local Markdown links against the develop tree: all local targets exist (FUTURE_IDEAS.md, ROADMAP_V1.2.md, ROADMAP.md and LICENSE). The README's referenced shell-script paths exist in the tree. Reviewed the documented production updater, volume-preserving stop command, backup/restore commands and explicit warning against routine docker compose down -v.
-- Found and corrected one stale deployment paragraph that still referred to V1.1; it now states V1.2.0 is stable on main and Future Ideas development on develop is not deployed by docker-deploy.sh. README commit: c689428ad38b878af3ac4eb01b41884925de3bed.
+- Found and corrected one stale deployment paragraph that still referred to V1.1; it now states V1.2.0 is stable on main and V1.3 development on develop is not deployed by docker-deploy.sh. README commit: c689428ad38b878af3ac4eb01b41884925de3bed.
 - Updated the 3.1 and 14.1 checklists to distinguish completed documentation/source work from remaining provider-specific fixture evidence, test execution, full command verification and workspace-name checks.
 - Static documentation/tree inspection only. No shell commands, tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
 
