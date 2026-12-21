@@ -1193,7 +1193,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.PresentViewers` — official WebSocket page explicitly says No Schema Available; kept exact-source payload opaque/silent; documented Action trigger viewer list and threshold are not WebSocket schema; adversarial opacity tests added (not executed).
 - [x] `YouTube.SevenTVEmoteAdded` — official `EmoteHandlerEmoteData` schema implemented as an actorless resource event; bounded name/type, strict `zeroWidth`, image URL withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.SevenTVEmoteRemoved` — official `EmoteHandlerEmoteData` schema implemented as an actorless resource event; bounded name/type, strict `zeroWidth`, image URL withheld; adversarial regression tests added (not executed).
-- [ ] `YouTube.StatisticsUpdated`
+- [x] `YouTube.StatisticsUpdated` — official `YouTubeStatisticUpdateEvent` implemented as a state/metrics event; six integer counters validated strictly, broadcast resource kept separate from people, untrusted metadata bounded; adversarial regression tests added (not executed).
 - [ ] `YouTube.SuperChat`
 - [ ] `YouTube.SuperSticker`
 - [ ] `YouTube.UserBanned`
@@ -2917,6 +2917,20 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Retain bounded, control-character-free name/type and strict boolean zeroWidth only. Withhold imageUrl; ignore injected identity-shaped and undocumented fields.
 - Implementation: `headless_event_policy._youtube_seventv_emote_added_context`, exact YouTube/SevenTVEmoteAdded dispatch and dedicated actorless resource guidance.
 - Adversarial regression coverage verifies documented resource facts, URL withholding, injected identity suppression, malformed/null metadata, strict boolean handling and source isolation.
+- Tests added but not executed; generated JSONSchemaFaker examples are not treated as live packet evidence.
+
+
+
+#### Completed event disposition — `YouTube.StatisticsUpdated` (schema-backed state/metrics event)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/statistics-updated
+- Schema title: `YouTubeStatisticUpdateEvent`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.StatisticsUpdated`.
+- The schema defines nullable `broadcast` resource metadata; integer `commentCount`, `concurrentViewers`, `dislikeCount`, `favoriteCount`, `likeCount` and `viewCount`; and required boolean `isTest`. It defines no human actor, viewer identity, moderator or broadcaster person role.
+- Broadcast identifiers and metadata remain resource context only. Title/description are untrusted provider text. Ignore injected identity-shaped and undocumented fields.
+- Integer counters reject booleans and non-integers. No non-negative bound is imposed because the published schema defines integer without a minimum; required-field absence remains unavailable rather than fabricated.
+- Implementation: `headless_event_policy._youtube_statistics_updated_context`, exact YouTube/StatisticsUpdated dispatch and dedicated state/metrics guidance.
+- Adversarial regression coverage verifies all six metrics, broadcast separation, untrusted text, injected identities, malformed/null values, strict primitive types and source isolation.
 - Tests added but not executed; generated JSONSchemaFaker examples are not treated as live packet evidence.
 
 
