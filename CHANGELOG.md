@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Elgato.CameraHubPrompterAutoScrollDisabled` audit. The official WebSocket page explicitly publishes no schema or payload properties; implemented exact-source opaque/silent handling. Prompter, chapter, script, channel, device, owner, auto-scroll state, content and timestamp remain unknown; Elgato trigger variables are not WebSocket schema. Added adversarial regression tests for injected identities/facts, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterAutoScrollEnabled`.
+
+## December 21, 2026
 - V1.3: completed `Elgato.CameraHubPrompterAutoScrollChapterEnabled` audit. The official WebSocket page explicitly publishes no schema or payload properties; implemented exact-source opaque/silent handling. Prompter, chapter, script, channel, device, owner, auto-scroll state, content and timestamp remain unknown; Elgato trigger variables are not WebSocket schema. Added adversarial regression tests for injected identities/facts, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterAutoScrollDisabled`.
 
 ## December 21, 2026
