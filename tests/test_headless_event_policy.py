@@ -4242,3 +4242,48 @@ def test_twitch_suspicious_user_message_opaque_for_null_and_non_object_payloads(
     assert "no Action variables or semantics" in guidance
     assert "Do not infer suspicious user/message author" in guidance
     assert "Do not expose potentially sensitive message content" in guidance
+
+
+
+def test_twitch_suspicious_user_update_keeps_user_moderator_and_broadcaster_distinct():
+    payload = {
+        "user": {"id": "subject-1", "login": "suspicious_viewer", "name": "Suspicious Viewer", "type": "user"},
+        "moderator": {"id": "mod-2", "login": "channel_mod", "name": "Channel Mod", "type": "moderator"},
+        "broadcaster": {"id": "channel-3", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
+        "lowTrustStatus": "restricted", "createdAt": "2026-12-21T21:15:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False, "isFromSharedChatGuest": False, "isTest": False,
+        "message": "must not leak", "reason": "unsupported reason", "targetUser": {"id": "wrong-target"},
+    }
+    result = event_context_from_data(payload, "SuspiciousUserUpdate", "Twitch")
+    assert "USER (suspicious-user subject; not moderator){provider_id=subject-1" in result
+    assert "MODERATOR (moderator; actor){provider_id=mod-2" in result
+    assert "BROADCASTER (channel context only){provider_id=channel-3" in result
+    assert "lowTrustStatus=restricted" in result and "createdAt=2026-12-21T21:15:00Z" in result
+    for injected in ("must not leak", "unsupported reason", "wrong-target"):
+        assert injected not in result
+    guidance = event_reaction_guidance("Twitch", "SuspiciousUserUpdate", payload)
+    assert "data.user is the suspicious-user subject" in guidance
+    assert "data.moderator is the moderator actor" in guidance
+    other_source = event_context_from_data(payload, "YouTube")
+    assert "SUSPICIOUS USER UPDATE" not in other_source
+
+
+def test_twitch_suspicious_user_update_preserves_unknown_roles_and_strict_flags():
+    payload = {
+        "user": None,
+        "moderator": {"id": "bad\nidentity", "login": 7},
+        "broadcaster": None,
+        "lowTrustStatus": None, "createdAt": 17,
+        "isInSharedChat": "true", "isSharedChatHost": 1, "isFromSharedChatGuest": False, "isTest": True,
+    }
+    result = event_context_from_data(payload, "SuspiciousUserUpdate", "Twitch")
+    assert "USER (suspicious-user subject; not moderator)=unknown" in result
+    assert "MODERATOR (moderator; actor)=unknown" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "lowTrustStatus=" not in result and "createdAt=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    for payload_value in (None, [], "bad", 42):
+        opaque_safe = event_context_from_data(payload_value, "SuspiciousUserUpdate", "Twitch")
+        assert "SUSPICIOUS USER UPDATE" in opaque_safe
+        assert "USER (suspicious-user subject)=unknown" in opaque_safe
