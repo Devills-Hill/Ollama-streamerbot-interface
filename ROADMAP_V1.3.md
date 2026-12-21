@@ -950,7 +950,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.ShieldModeEnd` — schema-backed nullable moderator actor, created/ended timestamps and strict shared-chat/test flags; no undocumented participant or channel roles inferred; adversarial regression tests added (not executed).
 - [x] `Twitch.ShoutoutCreated` — schema-backed event-associated user and broadcaster kept distinct without guessing creator/recipient direction; bounded documented viewer/timestamp/cooldown facts and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.ShoutoutReceived` — schema-backed shoutout creator (`data.user`) and receiving broadcaster kept distinct; bounded integer viewer count, timestamp and strict flags; no unsupported target/cooldown/ID fields; adversarial regression tests added (not executed).
-- [ ] `Twitch.StreamOffline`
+- [x] `Twitch.StreamOffline` — schema-backed nullable broadcaster retained solely as channel context; createdAt/endedAt and strict Shared Chat/test flags; no actor or undocumented stream facts inferred; adversarial regression tests added (not executed).
 - [ ] `Twitch.StreamOnline`
 - [ ] `Twitch.StreamUpdate`
 - [ ] `Twitch.StreamUpdateGameOnConnect`
@@ -2430,3 +2430,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting creator/receiving-channel/target identities, null/malformed roles, strict integer/timestamp/boolean handling, unsupported injected fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.StreamOffline`.
+
+
+### Event audit — Twitch.StreamOffline — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.StreamOffline` against the published `TwitchStreamOfflineEvent` WebSocket schema.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/stream-offline
+- Role map: nullable `data.broadcaster` identifies the channel whose stream ended. It is channel context only, not a human actor, moderator, target or viewer. The schema defines no separate person/actor identity. Null/malformed broadcaster identity remains unknown.
+- The separate Stream Offline Action trigger documentation exposes `endedAt`; trigger variables are not treated as additional WebSocket payload fields.
+- Fact map: bounded nullable broadcaster base-user identity (`id`, `login`, `name`, `type`); bounded `createdAt` and `endedAt`; strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans. Injected `streamId`, `user`, `moderator`, `title`, `game` and other undocumented fields are ignored. Although Streamer.bot v1.0.7 notes a Stream Offline Action trigger variable `%streamId%`, it is not part of this WebSocket event schema and is not imported.
+- Implemented `_twitch_stream_offline_context`, exact `Twitch + StreamOffline` dispatch and dedicated reaction guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for broadcaster/channel role handling, null/malformed broadcaster, strict timestamp/boolean handling, unsupported injected fields and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.StreamOnline`.
