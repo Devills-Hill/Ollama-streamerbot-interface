@@ -856,6 +856,38 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("no documented WebSocket payload schema", guidance)
         self.assertIn("do not generate a public reaction", guidance)
 
+    def test_twitch_charity_progress_is_opaque_and_not_a_public_reaction(self):
+        details = event_context_from_data({
+            "user": {"id": "donor-1", "login": "eonert_12", "name": "EONERT"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill"},
+            "charity": {
+                "id": "campaign-1",
+                "name": "Example Charity",
+                "description": "Campaign description",
+                "currentAmount": {"value": 525.25, "currency": "USD", "valueMinor": 52525},
+                "targetAmount": {"value": 1000, "currency": "USD", "valueMinor": 100000},
+                "logo": "https://example.org/logo.png",
+                "website": "example.org",
+            },
+            "amount": {"value": 25, "currency": "USD"},
+            "progress": 52.5,
+        }, "CharityProgress", "Twitch")
+        self.assertIn("OPAQUE STATUS EVENT: Twitch.CharityProgress", details)
+        self.assertIn("no published schema", details)
+        for untrusted in (
+            "eonert_12", "EONERT", "devills_hill", "campaign-1",
+            "Example Charity", "Campaign description", "525.25", "1000",
+            "52525", "100000", "example.org", "25", "USD", "52.5",
+        ):
+            self.assertNotIn(untrusted, details)
+        guidance = event_reaction_guidance("Twitch", "CharityProgress", {
+            "user": {"login": "eonert_12"},
+            "charity": {"name": "Example Charity"},
+            "currentAmount": {"value": 525.25, "currency": "USD"},
+        })
+        self.assertIn("no documented WebSocket payload schema", guidance)
+        self.assertIn("do not generate a public reaction", guidance)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
