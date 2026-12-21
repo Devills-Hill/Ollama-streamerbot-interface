@@ -878,6 +878,17 @@ def _twitch_raid_context(data: dict | None) -> str:
     return "; ".join(parts)[:1000]
 
 
+def _twitch_raid_cancelled_context(data: dict | None) -> str:
+    """Keep the undocumented Twitch raid-cancelled payload opaque."""
+    return (
+        "OPAQUE STATUS EVENT: Twitch.RaidCancelled has no published WebSocket payload "
+        "schema. Do not infer the raider, cancelled raid target, broadcaster, actor, "
+        "recipient, channel, profile image, raid direction, timestamp or any other "
+        "payload fact from undocumented fields or separate Action trigger variables. "
+        "This event does not authorize a public reaction."
+    )
+
+
 def _twitch_pyramid_success_context(data: dict | None) -> str:
     """Render the documented pyramid-success creator and pyramid facts."""
     if not isinstance(data, dict):
@@ -2339,6 +2350,8 @@ def event_context_from_data(
         return _twitch_pyramid_success_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "raid":
         return _twitch_raid_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "raidcancelled":
+        return _twitch_raid_cancelled_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcreated":
         return _twitch_poll_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcompleted":
@@ -2722,6 +2735,8 @@ def event_reaction_guidance(
         return "Twitch.PresentViewers has no published WebSocket payload schema. Keep the payload opaque and do not infer viewer lists/counts, present or active viewer identities, user IDs/logins/display names, broadcaster/channel/participant identities, timestamps or presence state from undocumented fields or Present Viewers Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "primepaidupgrade":
         return "A Twitch PrimePaidUpgrade event identifies data.user as the subscriber upgrading from a Prime subscription; data.broadcaster is channel context only and must never replace a missing subscriber. The event has no documented gifterUser or other actor role. Keep null/missing/malformed identities unknown. Use only documented subscriber metadata (monthsSubscribed, role, subscribed, subscriptionTier), upgradeTier/upgradeTierString, createdAt and shared-chat/test flags. Do not expose systemMessage, messageId, badges, image URLs or infer an original gifter."
+    if str(source or "").strip().casefold() == "twitch" and name == "raidcancelled":
+        return "Twitch.RaidCancelled has no published WebSocket payload schema. Keep the entire payload opaque: do not identify the raider, cancelled raid target, broadcaster, actor, recipient, channel, profile image, raid direction or timestamp from payload fields or separate Action trigger variables. Do not create a public reaction; remain silent."
     if str(source or "").strip().casefold() == "twitch" and name == "raid":
         return "A Twitch Raid event identifies data.raider as the channel/user sending the raid; it is not the receiving broadcaster and must never be replaced by channel context or another participant. The raider object may be null and its id/login/name may independently be null; missing or malformed identity remains unknown. Use only documented raider id/login/name/type, viewers, createdAt and shared-chat/test flags. Do not infer the receiving broadcaster from this payload or from Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "pyramidsuccess":
