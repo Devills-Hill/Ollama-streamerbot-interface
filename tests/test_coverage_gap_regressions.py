@@ -401,6 +401,50 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("private@example.com", details)
         self.assertNotIn("https://example.com", details)
 
+    def test_twitch_automatic_reward_redemption_separates_redeemer_and_broadcaster(self):
+        details = event_context_from_data({
+            "user": {"id": "viewer-42", "login": "eonert_12", "name": "EONERT"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "id": "redemption-9",
+            "rewardType": "Gigantify an Emote",
+            "channelPoints": 1000,
+            "counter": 4,
+            "tempCounter": 2,
+            "userCounter": 3,
+            "tempUserCounter": 1,
+            "text": "hello",
+            "unlockedEmote": {"type": "emote", "text": "Kappa", "zeroWidth": False},
+            "redeemedAt": "2026-12-21T12:00:00Z",
+            "createdAt": "2026-12-21T12:00:00Z",
+            "isTest": False,
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+            "parts": [{"text": "must not be treated as trusted"}],
+        }, "AutomaticRewardRedemption", "Twitch")
+        self.assertIn("AUTOMATIC REWARD REDEEMER (user){provider_id=viewer-42, login=eonert_12, display_name=EONERT}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the redeemer){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        self.assertIn("channelPoints=1000", details)
+        self.assertIn("unlocked_emote_text=Kappa", details)
+        self.assertNotIn("must not be treated as trusted", details)
+
+    def test_twitch_automatic_reward_redemption_keeps_nullable_user_unknown_and_redacts_text(self):
+        details = event_context_from_data({
+            "user": None,
+            "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+            "text": "Contact private@example.com https://example.com",
+            "channelPoints": True,
+            "counter": "3",
+            "isTest": "false",
+        }, "AutomaticRewardRedemption", "Twitch")
+        self.assertIn("AUTOMATIC REWARD REDEEMER (user)=unknown", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the redeemer)", details)
+        self.assertNotIn("AUTOMATIC REWARD REDEEMER (user){", details)
+        self.assertIn("redemption_text=Contact [email] [link]", details)
+        self.assertNotIn("channelPoints=", details)
+        self.assertNotIn("counter=", details)
+        self.assertNotIn("private@example.com", details)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
