@@ -42,10 +42,50 @@ def event_category(event_type: str) -> str:
     return "other"
 
 
-def event_context_from_data(data: dict | None, event_type: str = "") -> str:
-    """Extract bounded descriptive facts; explicitly separate moderation target and actor."""
+def _watch_streak_event_context(data: dict | None) -> str:
+    """Render the schema-defined Twitch WatchStreak subject and channel separately."""
+    if not isinstance(data, dict):
+        return (
+            "EVENT SUBJECT / STREAK OWNER=unknown (missing event data); "
+            "CHANNEL BROADCASTER=context only, not the streak owner."
+        )
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    user = identity("EVENT SUBJECT / STREAK OWNER", data.get("user"))
+    broadcaster = identity("CHANNEL BROADCASTER (context only; NOT the streak owner)", data.get("broadcaster"))
+    facts = []
+    for field, label in (("streakCount", "streak_count"), ("channelPointsAwarded", "channel_points_awarded")):
+        value = data.get(field)
+        if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 2_147_483_647:
+            facts.append(f"{label}={value}")
+    if not user.endswith("=unknown") and "{" in user and user.endswith("{}"):
+        user = "EVENT SUBJECT / STREAK OWNER=unknown"
+    if user == "EVENT SUBJECT / STREAK OWNER=unknown":
+        subject_rule = "STREAK OWNER IS UNKNOWN; do not substitute the broadcaster or any other participant."
+    else:
+        subject_rule = "Only the user object identifies the streak owner; broadcaster is channel context."
+    return "; ".join([user, broadcaster, *facts, subject_rule])[:1000]
+
+
+def event_context_from_data(
+    data: dict | None, event_type: str = "", source: str = ""
+) -> str:
+    """Extract bounded facts; use exact source/event contracts before generic legacy handling."""
     import re
 
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "watchstreak":
+        return _watch_streak_event_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
