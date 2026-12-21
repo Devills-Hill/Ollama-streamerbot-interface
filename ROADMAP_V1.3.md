@@ -1421,7 +1421,21 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected state/setting/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
 
-- [ ] `Elgato.CameraHubPrompterCrosshairEnabled`
+- [x] `Elgato.CameraHubPrompterCrosshairEnabled` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; crosshair enabled/disabled state/settings, prompter/chapter/script/channel/device/owner/content/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterCrosshairEnabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-crosshair-enabled
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterCrosshairEnabled`.
+- Disposition: payload is opaque; no crosshair enabled/disabled state, crosshair settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_crosshair_enabled_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected state/setting/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
 - [ ] `Elgato.CameraHubPrompterCrosshairImageChanged`
 - [ ] `Elgato.CameraHubPrompterDisconnected`
 - [ ] `Elgato.CameraHubPrompterFontChanged`
