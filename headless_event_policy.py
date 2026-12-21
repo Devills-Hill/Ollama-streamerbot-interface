@@ -1798,6 +1798,66 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
 
 
 
+
+def _twitch_sub_context(data: dict | None) -> str:
+    """Keep the nullable subscriber and receiving broadcaster distinct."""
+    if not isinstance(data, dict):
+        return "SUBSCRIBER (user)=unknown; BROADCASTER (channel context)=unknown."
+
+    def identity(label: str, value: object, fields: tuple[tuple[str, str], ...]) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        rendered = []
+        for field, output in fields:
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    rendered.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(rendered)}}}" if rendered else f"{label}=unknown"
+
+    user = data.get("user")
+    broadcaster = data.get("broadcaster")
+    parts = [
+        identity("SUBSCRIBER (user; never substitute broadcaster)", user,
+                 (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type"))),
+        identity("BROADCASTER (receiving channel context only)", broadcaster,
+                 (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type"))),
+    ]
+    if isinstance(user, dict):
+        role = user.get("role")
+        if isinstance(role, int) and not isinstance(role, bool) and role in (0, 1, 2, 3, 4):
+            parts.append(f"subscriber.role={role}")
+        months = user.get("monthsSubscribed")
+        if isinstance(months, int) and not isinstance(months, bool) and 0 <= months <= 2_147_483_647:
+            parts.append(f"subscriber.monthsSubscribed={months}")
+        subscribed = user.get("subscribed")
+        if isinstance(subscribed, bool):
+            parts.append(f"subscriber.subscribed={str(subscribed).lower()}")
+        for field in ("subscriptionTier", "color"):
+            value = user.get(field)
+            if isinstance(value, str) and value.strip() and len(value.strip()) <= 40:
+                clean = " ".join(value.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    parts.append(f"subscriber.{field}={clean}")
+    created = data.get("createdAt")
+    if isinstance(created, str) and created.strip() and len(created.strip()) <= 80 and not any(ord(ch) < 32 for ch in created):
+        parts.append(f"createdAt={' '.join(created.strip().split())}")
+    duration = data.get("durationMonths")
+    if isinstance(duration, int) and not isinstance(duration, bool) and 0 <= duration <= 2_147_483_647:
+        parts.append(f"durationMonths={duration}")
+    tier = data.get("subTier")
+    if isinstance(tier, str) and tier.strip() and len(tier.strip()) <= 40:
+        clean = " ".join(tier.strip().split())
+        if clean and not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"subTier={clean}")
+    for field in ("isPrime", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    # messageId, systemMessage, badges and badge image URLs are withheld.
+    return "; ".join(parts)[:1500]
+
 def _twitch_stream_update_game_on_connect_context(data: dict | None) -> str:
     """Keep StreamUpdateGameOnConnect opaque because no WebSocket schema is published."""
     return (
@@ -3948,6 +4008,8 @@ def event_context_from_data(
         return _twitch_stream_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "streamupdategameonconnect":
         return _twitch_stream_update_game_on_connect_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sub":
+        return _twitch_sub_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4412,6 +4474,8 @@ def event_reaction_guidance(
         return "Twitch.StreamUpdate is schema-backed (TwitchChannelUpdateEvent). Nullable data.broadcaster is the channel whose stream metadata changed, not a human actor; no separate person actor, moderator or target is defined. Use only bounded broadcaster base-user identity, nullable channelId/channel/status/oldStatus, createdAt, nullable oldGame and game objects with id/name/igdbId, and strict isInSharedChat/isSharedChatHost/isFromSharedChatGuest/isTest booleans. The published schema does not define top-level stream id/type, tags, viewer count or change flags; ignore injected values. Game boxArtUrl is withheld. Null/malformed optional values remain unknown."
     if str(source or "").strip().casefold() == "twitch" and name == "streamupdategameonconnect":
         return "Twitch.StreamUpdateGameOnConnect has no published WebSocket payload schema. Keep the payload opaque and silent. Do not infer broadcaster/channel/game/category, game ID/name, stream title/status, actor, moderator, viewer, timestamp, connection state or any other fact from undocumented payload fields, generated examples or separate Action trigger variables. Do not create a public reaction from guessed details."
+    if str(source or "").strip().casefold() == "twitch" and name == "sub":
+        return "Twitch.Sub is schema-backed (TwitchChatNotification_SubEvent). Nullable data.user is the subscriber; nullable data.broadcaster is the separate receiving-channel context only. Never substitute broadcaster for a missing subscriber. Use only bounded subscriber identity and documented user type, role (integer enum 0-4), subscribed, subscriptionTier, monthsSubscribed and color metadata; bounded broadcaster base-user identity; createdAt, durationMonths, subTier and strict isPrime/isInSharedChat/isSharedChatHost/isFromSharedChatGuest/isTest booleans. Null/malformed identities remain unknown; reject booleans as integer role/month values. Withhold messageId, systemMessage, badges and badge image URLs. Do not infer a gifter or other actor."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
