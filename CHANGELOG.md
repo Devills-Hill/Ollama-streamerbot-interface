@@ -3514,3 +3514,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.BroadcastMonitoringStarted` using `YouTubeGenericBroadcastEvent`. Kept nullable broadcast resource distinct from human identities; retained bounded documented metadata, required timestamp facts when well-typed, bounded tags and strict isTest; marked title/description untrusted and ignored injected actor/creator/moderator/broadcaster identities. Added adversarial regression tests for role separation, timestamp/type handling, null/malformed metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.BroadcastRemoved`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.BroadcastRemoved` using `YouTubeGenericBroadcastEvent`. Kept nullable broadcast resource distinct from human identities; retained bounded documented metadata, required timestamp facts when well-typed, bounded tags and strict isTest; marked title/description untrusted and ignored injected actor/creator/moderator/broadcaster identities. Added adversarial regression tests for role separation, timestamp/type handling, null/malformed metadata and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.BroadcastStarted`.
