@@ -758,6 +758,84 @@ def _twitch_pay_it_forward_context(data: dict | None) -> str:
     return "; ".join(parts)[:1200]
 
 
+def _twitch_pyramid_broken_context(data: dict | None) -> str:
+    """Keep the person who broke the pyramid separate from its owner."""
+    if not isinstance(data, dict):
+        return (
+            "PYRAMID-BROKEN EVENT; PYRAMID BREAKER (user)=unknown; "
+            "PYRAMID OWNER (ownerId/ownerUsername/ownerDisplay)=unknown."
+        )
+
+    def clean_string(value: object, limit: int = 100) -> str:
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+            return ""
+        clean = " ".join(value.strip().split())
+        return clean if clean and not any(ord(ch) < 32 for ch in clean) else ""
+
+    user = data.get("user")
+    user_fields = []
+    if isinstance(user, dict):
+        for field, label in (("id", "provider_id"), ("name", "login"), ("display", "display_name")):
+            value = clean_string(user.get(field))
+            if value:
+                user_fields.append(f"{label}={value}")
+    parts = [
+        "PYRAMID-BROKEN EVENT",
+        "PYRAMID BREAKER (user; person who broke the pyramid)="
+        + ("{" + ", ".join(user_fields) + "}" if user_fields else "unknown"),
+    ]
+
+    owner_fields = []
+    for field, label in (("ownerId", "provider_id"), ("ownerUsername", "login"),
+                         ("ownerDisplay", "display_name")):
+        value = clean_string(data.get(field))
+        if value:
+            owner_fields.append(f"{label}={value}")
+    parts.append(
+        "PYRAMID OWNER (person who initiated the pyramid; not the breaker)="
+        + ("{" + ", ".join(owner_fields) + "}" if owner_fields else "unknown")
+    )
+
+    for field in ("total", "width"):
+        value = data.get(field)
+        if isinstance(value, int) and not isinstance(value, bool) and -2_147_483_648 <= value <= 2_147_483_647:
+            parts.append(f"{field}={value}")
+
+    emote = data.get("emote")
+    if emote is None:
+        parts.append("emote=unknown")
+    else:
+        value = clean_string(emote, 100)
+        if value:
+            parts.append(f"emote={value}")
+
+    for field in ("FirstMessage", "ReturningChatter"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    first_message_timestamp = data.get("FirstMessageTimestamp")
+    if first_message_timestamp is None:
+        parts.append("FirstMessageTimestamp=unknown")
+    else:
+        value = clean_string(first_message_timestamp, 100)
+        if value:
+            parts.append(f"FirstMessageTimestamp={value}")
+
+    if isinstance(user, dict):
+        role = user.get("role")
+        if isinstance(role, int) and not isinstance(role, bool) and role in (0, 1, 2, 3, 4):
+            parts.append(f"breaker.role={role}")
+        subscribed = user.get("subscribed")
+        if isinstance(subscribed, bool):
+            parts.append(f"breaker.subscribed={str(subscribed).lower()}")
+        for field in ("type",):
+            value = clean_string(user.get(field), 60)
+            if value:
+                parts.append(f"breaker.{field}={value}")
+
+    return "; ".join(parts)[:1400]
+
+
 def _twitch_modiversary_context(data: dict | None) -> str:
     """Render the Modiversary subject and broadcaster context as separate roles."""
     if not isinstance(data, dict):
@@ -2150,6 +2228,8 @@ def event_context_from_data(
         return _twitch_present_viewers_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "primepaidupgrade":
         return _twitch_prime_paid_upgrade_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pyramidbroken":
+        return _twitch_pyramid_broken_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcreated":
         return _twitch_poll_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcompleted":
@@ -2533,6 +2613,8 @@ def event_reaction_guidance(
         return "Twitch.PresentViewers has no published WebSocket payload schema. Keep the payload opaque and do not infer viewer lists/counts, present or active viewer identities, user IDs/logins/display names, broadcaster/channel/participant identities, timestamps or presence state from undocumented fields or Present Viewers Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "primepaidupgrade":
         return "A Twitch PrimePaidUpgrade event identifies data.user as the subscriber upgrading from a Prime subscription; data.broadcaster is channel context only and must never replace a missing subscriber. The event has no documented gifterUser or other actor role. Keep null/missing/malformed identities unknown. Use only documented subscriber metadata (monthsSubscribed, role, subscribed, subscriptionTier), upgradeTier/upgradeTierString, createdAt and shared-chat/test flags. Do not expose systemMessage, messageId, badges, image URLs or infer an original gifter."
+    if str(source or "").strip().casefold() == "twitch" and name == "pyramidbroken":
+        return "A Twitch PyramidBroken event has two distinct person roles: data.user is the person who broke/destroyed the pyramid (breaker), while ownerId, ownerUsername and ownerDisplay identify the person who initiated/owns that pyramid. Never merge or substitute these identities. The user object may be null and owner fields may independently be null; missing identities remain unknown. Use only documented total, width, emote, FirstMessage, FirstMessageTimestamp, ReturningChatter and user role/subscribed/type fields. Do not infer the broadcaster as either person."
     if str(source or "").strip().casefold() == "twitch" and name == "pollupdated":
         return "Twitch.PollUpdated has no published WebSocket payload schema. Keep the payload opaque and do not infer poll IDs, titles, choices, choice IDs, vote totals, regular/reward votes, choice counts, duration, remaining duration, timestamps or broadcaster/creator/voter identities from undocumented fields or Poll Updated Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "pollterminated":
