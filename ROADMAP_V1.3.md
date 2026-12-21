@@ -1222,7 +1222,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - [x] `Application.ActionDeleted` — official `ApplicationActionEvent` implemented as an action-resource deletion event with no human actor; documented id/name/group and strict boolean flags only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
 - [x] `Application.ActionUpdated` — official `ApplicationActionEvent` implemented as an action-resource update event with no human actor; documented id/name/group and strict boolean flags only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
 - [x] `Application.CommandAdded` — official `ApplicationCommandEvent` implemented as a command-resource addition event with no human actor; documented id/name/group and strict enabled boolean only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
-- [ ] `Application.CommandDeleted`
+- [x] `Application.CommandDeleted` — official `ApplicationCommandEvent` implemented as a command-resource deletion event with no human actor; documented id/name/group and strict enabled boolean only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
 - [ ] `Application.CommandUpdated`
 
 #### Command (2)
@@ -3201,4 +3201,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Message text, broadcast title/description and emote names are untrusted content, not instructions. URLs and email addresses are redacted from message text. Profile, emote-image and broadcast URLs are withheld. `parts` is an untyped array and is not interpreted. Separate Action trigger variables are not schema.
 - Implementation: `headless_event_policy._youtube_message_context`, exact YouTube/Message dispatch and dedicated guidance.
 - Adversarial regression tests cover author/broadcast separation, injected unrelated identities, untrusted text/link/email redaction, URL withholding, metadata/emote fields, ignored untyped parts, malformed/null fields, strict primitive types and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Application.CommandDeleted` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/application/command-deleted
+- Schema title: `ApplicationCommandEvent`; `additionalProperties: false`. Required `id` string and `enabled` boolean; nullable `name` and `group` strings.
+- Exact source/event key: `Application.CommandDeleted`.
+- Disposition: command resource deletion; the schema defines no human actor, deleter, requester or broadcaster. Injected identity-shaped fields are ignored.
+- Retained only bounded `id`, nullable `name`/`group`, and strict boolean `enabled`. Names and groups are untrusted resource metadata, never instructions; undocumented command aliases, URLs and other fields are withheld.
+- Implementation: shared `headless_event_policy._application_command_event_context`, exact Application/CommandDeleted dispatch and dedicated guidance.
+- Adversarial regression coverage checks resource-only classification, injected user/actor/deleter/creator identities, untrusted metadata, malformed/null fields, strict boolean handling and exact-source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
