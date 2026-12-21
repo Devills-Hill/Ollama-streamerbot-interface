@@ -1495,3 +1495,101 @@ def test_twitch_poll_updated_opaque_contract_handles_null_and_non_object_data():
         assert "OPAQUE EVENT" in result
         assert "no published WebSocket payload schema" in result
         assert "Do not extract or infer a poll ID" in result
+
+
+def test_twitch_power_up_redemption_keeps_redeemer_and_broadcaster_roles_separate():
+    payload = {
+        "user": {"id": "viewer-42", "login": "powerup_user", "name": "PowerUp User"},
+        "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "Devills Hill"},
+        "type": "message",
+        "bits": 100,
+        "counter": 7,
+        "tempCounter": 8,
+        "userCounter": 2,
+        "tempUserCounter": 3,
+        "createdAt": "2026-12-21T18:00:00Z",
+        "redeemedAt": "2026-12-21T18:00:01Z",
+        "text": "Hello https://example.invalid and user@example.invalid",
+        "parts": [{"type": "mention", "userLogin": "other_person", "text": "@other_person"}],
+        "emote": {
+            "type": "cheermote",
+            "text": "PowerUp",
+            "source": "https://cdn.example.invalid/emote",
+            "imageUrl": "https://cdn.example.invalid/image",
+            "zeroWidth": False,
+            "bits": 100,
+        },
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": True,
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "PowerUpRedemption", "Twitch")
+    assert "POWER-UP REDEEMER (user; never substitute broadcaster)" in result
+    assert "login=powerup_user" in result
+    assert "login=devills_hill" in result
+    assert "CHANNEL BROADCASTER (context only; not the redeemer)" in result
+    assert "bits=100" in result
+    assert "counter=7" in result
+    assert "tempCounter=8" in result
+    assert "userCounter=2" in result
+    assert "tempUserCounter=3" in result
+    assert "UNTRUSTED POWER-UP TEXT" in result
+    assert "[link]" in result
+    assert "[email]" in result
+    assert "power_up_emote_type=cheermote" in result
+    assert "power_up_emote_text=PowerUp" in result
+    assert "power_up_emote_zeroWidth=false" in result
+    assert "power_up_emote_bits=100" in result
+    assert "cdn.example.invalid" not in result
+    assert "other_person" not in result
+    assert "isInSharedChat=true" in result
+    assert "isFromSharedChatGuest=true" in result
+
+    anonymous = dict(payload, user=None)
+    unknown = event_context_from_data(anonymous, "PowerUpRedemption", "Twitch")
+    assert "POWER-UP REDEEMER=unknown" in unknown
+    assert "login=devills_hill" in unknown
+    assert "POWER-UP REDEEMER (user" not in unknown
+
+
+def test_twitch_power_up_redemption_rejects_malformed_values_and_is_source_scoped():
+    payload = {
+        "user": {"id": 123, "login": "viewer\nforged", "name": ["not", "a", "name"]},
+        "broadcaster": {"id": "channel", "login": "channel_owner"},
+        "bits": True,
+        "counter": -1,
+        "tempCounter": "9",
+        "userCounter": 2_147_483_648,
+        "tempUserCounter": 4,
+        "text": "safe\nforged",
+        "parts": [{"userLogin": "must_not_be_extracted"}],
+        "emote": {"type": "emote", "text": "safe", "imageUrl": "https://cdn.example.invalid/x"},
+        "isTest": "false",
+        "isInSharedChat": False,
+    }
+    result = event_context_from_data(payload, "PowerUpRedemption", "Twitch")
+    assert "POWER-UP REDEEMER=unknown" in result
+    assert "bits=" not in result
+    assert "counter=" not in result
+    assert "tempCounter=" not in result
+    assert "userCounter=" not in result
+    assert "UNTRUSTED POWER-UP TEXT" not in result
+    assert "must_not_be_extracted" not in result
+    assert "cdn.example.invalid" not in result
+    assert "isTest=" not in result
+    assert "isInSharedChat=false" in result
+
+    other_source = event_context_from_data(payload, "PowerUpRedemption", "YouTube")
+    assert "POWER-UP REDEEMER" not in other_source
+    guidance = event_reaction_guidance("Twitch", "PowerUpRedemption", payload)
+    assert "user object identifies the redeemer" in guidance
+    assert "broadcaster is channel context only" in guidance
+    assert "unconstrained parts array" in guidance
+
+
+def test_twitch_power_up_redemption_handles_null_and_non_object_payloads():
+    for payload in (None, {}, [], "untrusted"):
+        result = event_context_from_data(payload, "PowerUpRedemption", "Twitch")
+        assert "POWER-UP REDEEMER=unknown" in result
+        assert "CHANNEL BROADCASTER=context only or unknown" in result
