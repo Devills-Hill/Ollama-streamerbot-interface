@@ -697,7 +697,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added for conflicting moderator/broadcaster identities, null-role non-fallback, malformed identities/flags/term arrays, withheld term strings, and source isolation.
 - Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.PermittedTermsDeleted`
+- [x] `Twitch.PermittedTermsDeleted` — schema-backed moderator actor and broadcaster context remain separate; deleted term contents withheld; malformed/null identities stay unknown; regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.PermittedTermsDeleted` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/permitted-terms-deleted
+- Documentation result: schema `TwitchChannelModerateTermsEvent`. It defines nullable `moderator` and `broadcaster` objects, `createdAt`, `FromAutoMod`, `isTest`, and the three shared-chat booleans. `Terms` is a nullable array of strings. The generated JSON example is illustrative only, not evidence of a live packet.
+- Role map: `moderator` is the actor who deleted the permitted terms; `broadcaster` is channel context only. They are never interchangeable. Missing, null, malformed or incomplete identities remain unknown.
+- Facts: bounded moderator/broadcaster ID, login and display name; bounded `createdAt`; strictly typed `FromAutoMod` and shared-chat/test flags; and a count only when `Terms` is a well-formed string array.
+- Sensitive content: actual deleted permitted-term strings are deliberately withheld from model/public event context. These are moderation configuration data, not public chat content. Exact schema casing `FromAutoMod` and `Terms` is preserved; Action trigger variables are not treated as WebSocket schema.
+- Implementation: shared schema-safe permitted-terms context formatter with event-specific ADDED/DELETED label, exact `Twitch.PermittedTermsDeleted` dispatch in `event_context_from_data`, and event-specific identity/content guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster identities, null-role non-fallback, malformed identities/flags/term arrays, withheld term strings, and source isolation.
+- Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.PollArchived`
 - [ ] `Twitch.PollCompleted`
 - [ ] `Twitch.PollCreated`
