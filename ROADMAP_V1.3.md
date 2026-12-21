@@ -844,7 +844,24 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; ambiguous roles kept distinct; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
 - **Next event:** `Twitch.SharedChatGiftPaidUpgrade`.
 
-- [ ] `Twitch.SharedChatGiftPaidUpgrade`
+- [x] `Twitch.SharedChatGiftPaidUpgrade` — schema-backed subscriber/original-gifter/broadcaster/shared-chat-source roles kept separate; anonymous gifter suppression enforced; documented subscriber facts and strict flags; regression tests added (not executed).
+
+
+
+#### Completed event disposition — `Twitch.SharedChatGiftPaidUpgrade` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-gift-paid-upgrade
+- Schema title: `TwitchChatNotification_SharedGiftPaidUpgradeEvent`.
+- Exact source/event key: `Twitch.SharedChatGiftPaidUpgrade`.
+- Role map: nullable `data.user` is the subscriber upgrading their gifted subscription; nullable `data.gifterUser` is the original gifter; nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. These identities are never merged or substituted.
+- Anonymity rule: when `gifterIsAnonymous` is true, suppress `gifterUser` even if an object is populated. When the flag is missing or malformed, gifter identity remains unknown rather than being disclosed.
+- Fact map: bounded subscriber/gifter/channel/source IDs/logins/display names; subscriber `monthsSubscribed`, `role`, `subscribed`, `subscriptionTier`; `createdAt`; strict shared-chat/test booleans. The gifter object is a base-user identity and no subscription metadata is inferred for it.
+- Withheld: `systemMessage`, `messageId`, `sourceMessageId`, badges and badge image URLs. No additional actor is inferred; Action trigger variables are not WebSocket payload evidence.
+- Implementation: `headless_event_policy._twitch_shared_chat_gift_paid_upgrade_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting subscriber/gifter/channel/source identities, explicit anonymity despite a populated gifter object, missing anonymity flag, null/malformed subscriber, withheld fields and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; anonymity ambiguity resolved fail-closed; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.SharedChatMessageDeleted`.
+
 - [ ] `Twitch.SharedChatMessageDeleted`
 - [ ] `Twitch.SharedChatPayItForward`
 - [ ] `Twitch.SharedChatPrimePaidUpgrade`
