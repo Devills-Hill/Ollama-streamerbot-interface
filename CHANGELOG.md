@@ -3530,3 +3530,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.FirstWords` using official `YouTubeMessageEvent`. Kept nullable `user` as message author and `broadcast` as separate resource context; retained documented user flags, broadcast metadata, message/event/timestamp facts, metadata and bounded emote facts. Message and provider text are untrusted; profile/emote URLs and untyped parts withheld. Added adversarial regression tests for role separation, text sanitization, strict types, null/malformed data and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.GiftMembershipReceived`.
+
+
+## December 21, 2026
+- V1.3: audited `YouTube.GiftMembershipReceived`. Although a cached search extract appeared schema-like, the canonical official WebSocket event page currently explicitly says **No Schema Available**. Kept event payload opaque and silent; did not import separate Action trigger variables or infer recipient/gifter/channel/tier/event metadata. Added adversarial opacity/source-isolation regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.JewelsGifted`.
