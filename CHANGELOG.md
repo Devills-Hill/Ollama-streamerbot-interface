@@ -1,5 +1,9 @@
 ## December 21, 2026
 
+- Completed the sequential `Twitch.ChatSlowModeOn` contract from its published WebSocket schema. The nullable moderator is the action actor and broadcaster is channel context only; added strict extraction of `slowMode`, integer `slowModeWaitTime`, `createdAt` and documented shared-chat/test flags, with null moderator remaining unknown. Added exact source/event dispatch, activation-specific prompt guidance and regressions for conflicting identities, unsupported fields and source isolation. Updated the V1.3 event ledger. Static documentation/source review only; tests not run, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
+
+## December 21, 2026
+
 - Completed the sequential `Twitch.ChatSlowModeOff` contract from its published WebSocket schema. The nullable moderator is the action actor and broadcaster is channel context only; added strict extraction of `slowMode`, integer `slowModeWaitTime`, `createdAt` and documented shared-chat/test flags, with null moderator remaining unknown. Added source/event-specific prompt guidance and regressions for conflicting identities, unsupported fields, zero wait time and source isolation. Updated the V1.3 event ledger. Static documentation/source review only; tests not run, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
 
 ## December 21, 2026
