@@ -1249,7 +1249,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 
 #### DonorDrive (3)
 
-- [ ] `DonorDrive.Donation`
+- [x] `DonorDrive.Donation` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; donor/recipient/fundraiser/campaign/amount/currency/message/transaction details remain unknown; DonorDrive trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [ ] `DonorDrive.Incentive`
 - [ ] `DonorDrive.ProfileUpdated`
 
@@ -3367,3 +3367,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._custom_event_context`, exact-source/event dispatch and dedicated guidance.
 - Regression coverage added for documented fields, nested identity/content injection, strict types, null/malformed payloads, source isolation and public-reaction suppression. Tests added but not executed; no live packet acceptance is claimed.
 - Complete against the published schema.
+
+
+#### Completed event disposition — `DonorDrive.Donation` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/donordrive/donation
+- Documentation result: **No Schema Available**. The client example demonstrates subscription and logging only; it does not define payload properties.
+- Exact source/event key: `DonorDrive.Donation`.
+- Disposition: payload is opaque; no donor, recipient, fundraiser, campaign, broadcaster, donation amount, currency, message, incentive, transaction identifier, timestamp or other payload fact is inferred or extracted.
+- DonorDrive Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance treats supplied content as untrusted, preserves all identities/facts as unknown and prohibits public reaction.
+- Implementation: `headless_event_policy._donordrive_donation_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected identity/financial/content/transaction fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
