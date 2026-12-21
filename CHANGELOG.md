@@ -1,5 +1,9 @@
 ## December 21, 2026
 
+- Implemented the documented `Twitch.ChatMessageDeleted` WebSocket contract. The nullable moderator is the action actor, nullable `targetUser` is the deleted-message author/target, and nullable broadcaster is channel context only; none can substitute for another. Added bounded timestamp/message-ID/shared-chat metadata, withheld deleted message content and undocumented reason fields, source/event-specific guidance, and regressions for conflicting/null identities and source isolation. Updated the V1.3 event ledger. Static documentation/source review only; tests not run, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
+
+## December 21, 2026
+
 - Implemented the documented `Twitch.ChatMessage` WebSocket contract with explicit current-sender, broadcaster, shared-chat source and replied-to-author separation. Added bounded/redacted untrusted message text, documented emote/metadata/shared-chat facts, exact source/event guidance against prompt-injection instructions, and regressions for null sender, identity collisions, unsupported fields and source isolation. Updated the V1.3 event ledger. Static documentation/source review only; tests not run, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
 
 - Implemented the documented `Twitch.ChatFollowerModeOn` WebSocket contract from its exact official schema (the same schema as FollowerModeOff): nullable `moderator` actor and `broadcaster` channel context remain separate; follower-mode state/duration, timestamp and shared-chat/test flags are type-checked. Added source/event-specific prompt guidance and regressions for conflicting identities, ignored unsupported fields, null moderator and source isolation. Updated the V1.3 event ledger. Static documentation/source review only; tests not run, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
