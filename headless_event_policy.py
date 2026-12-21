@@ -1754,6 +1754,42 @@ def _twitch_modiversary_context(data: dict | None) -> str:
 
 
 
+
+
+def _twitch_shared_chat_user_untimedout_context(data: dict | None) -> str:
+    """Keep shared-chat untimeout moderator, target and channel identities separate."""
+    if not isinstance(data, dict):
+        return "SHARED CHAT UNTIMEOUT MODERATOR=unknown; UNTIMED-OUT USER=unknown; BROADCASTER=unknown; SHARED CHAT SOURCE=unknown."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        identity("SHARED CHAT UNTIMEOUT MODERATOR (moderator; actor)", data.get("moderator")),
+        identity("UNTIMED-OUT USER (targetUser; moderation target, not moderator)", data.get("targetUser")),
+        identity("BROADCASTER (receiving channel context only)", data.get("broadcaster")),
+        identity("SHARED CHAT SOURCE (origin channel context only)", data.get("source")),
+    ]
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if clean and not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1400]
+
 def _twitch_shared_chat_user_unbanned_context(data: dict | None) -> str:
     """Keep unban moderator, target and both channel identities in distinct roles."""
     if not isinstance(data, dict):
@@ -3453,6 +3489,8 @@ def event_context_from_data(
         return _twitch_shared_chat_user_timedout_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatuserunbanned":
         return _twitch_shared_chat_user_unbanned_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatuseruntimedout":
+        return _twitch_shared_chat_user_untimedout_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatsubgift":
         return _twitch_shared_chat_sub_gift_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "sharedchatsub":
@@ -3890,6 +3928,8 @@ def event_reaction_guidance(
     readable = re.sub(r"([a-z0-9])([A-Z])", lambda match: match.group(1) + " " + match.group(2), str(event_type or "event"))
     readable = re.sub(r"[_-]+", " ", readable).strip().lower() or "event"
     category = str(source or "Streamer.bot")[:40]
+    if str(source or "").strip().casefold() == "twitch" and name == "sharedchatuseruntimedout":
+        return "Twitch.SharedChatUserUntimedout is schema-backed (TwitchChannelModerateSharedUntimeoutEvent). data.moderator is the nullable moderator actor; data.targetUser is the nullable user whose timeout was removed; data.broadcaster is receiving-channel context; data.source is shared-chat origin-channel context. Keep all four identities separate; never substitute a channel or target for the moderator, and never call the target the actor. Use only bounded documented base-user identities, createdAt and strict shared-chat/test booleans. Null/malformed identities remain unknown. The schema defines no reason or duration; do not import fields from timeout/ban events or separate Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatuserunbanned":
         return "Twitch.SharedChatUserUnbanned is schema-backed (TwitchChannelModerateSharedUnbanEvent). data.moderator is the nullable moderator actor; data.targetUser is the nullable unbanned user/target; data.broadcaster is receiving-channel context; data.source is shared-chat origin-channel context. Keep all four identities separate; never substitute a channel or target for the moderator, and never call the target the actor. Use only bounded documented base-user identities, createdAt and strict shared-chat/test booleans. Null/malformed identities remain unknown. This schema defines no reason or duration; do not import fields from ban/timeout events or separate Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatusertimedout":
