@@ -3373,3 +3373,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.SharedChatSessionUpdate` using the official `TwitchSharedChatSessionUpdateEvent` schema. Kept nullable host, broadcaster and participant identities separate; capped participant context at ten and never substituted channel/participant identities for a missing host. Added bounded session metadata, strict shared-chat/test flags and adversarial regression coverage for role conflicts, null/malformed fields, withheld content and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.SharedChatSub` using the official `TwitchChatNotification_SharedSubEvent` schema. Kept subscriber, receiving broadcaster and shared-chat origin channel separate; null subscriber is never replaced by either channel. Added bounded subscription facts, strict numeric/boolean validation, withheld message/system/badge content and adversarial regression coverage for role conflicts, null/malformed fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
