@@ -69,8 +69,6 @@ def _watch_streak_event_context(data: dict | None) -> str:
         value = data.get(field)
         if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 2_147_483_647:
             facts.append(f"{label}={value}")
-    if not user.endswith("=unknown") and "{" in user and user.endswith("{}"):
-        user = "EVENT SUBJECT / STREAK OWNER=unknown"
     if user == "EVENT SUBJECT / STREAK OWNER=unknown":
         subject_rule = "STREAK OWNER IS UNKNOWN; do not substitute the broadcaster or any other participant."
     else:
