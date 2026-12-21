@@ -663,11 +663,6 @@ def _twitch_chat_unique_mode_off_context(data: dict | None) -> str:
     return "; ".join(parts)[:1000]
 
 
-def _twitch_chat_unique_mode_on_context(data: dict | None) -> str:
-    """Attribute unique-mode activation using the schema-identical Twitch contract."""
-    return _twitch_chat_unique_mode_off_context(data)
-
-
 def _twitch_chat_subscriber_mode_off_context(data: dict | None) -> str:
     """Attribute subscriber-mode deactivation to its documented moderator and channel."""
     if not isinstance(data, dict):
@@ -984,8 +979,6 @@ def event_context_from_data(
         return _twitch_chat_follower_mode_on_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatuniquemodeoff":
         return _twitch_chat_unique_mode_off_context(data)
-    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatuniquemodeon":
-        return _twitch_chat_unique_mode_on_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatsubscribermodeoff":
         return _twitch_chat_subscriber_mode_off_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatsubscribermodeon":
@@ -1285,8 +1278,6 @@ def event_reaction_guidance(
         return "A Twitch subscriber-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented subscriberOnly, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatuniquemodeoff":
         return "A Twitch unique-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented uniqueChat, createdAt and shared-chat/test flags; do not infer targets or reason."
-    if str(source or "").strip().casefold() == "twitch" and name == "chatuniquemodeon":
-        return "A Twitch unique-mode-on event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented uniqueChat, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatsubscribermodeon":
         return "This Twitch subscriber-mode-on event has no documented WebSocket payload schema. Trigger variables such as subscriberOnly are not payload evidence. Do not infer moderator, broadcaster, subscriber-only state or other details from undocumented fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatslowmodeon":
