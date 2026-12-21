@@ -1,4 +1,7 @@
 ## December 21, 2026 — V1.3 event contracts
+- Completed `Twitch.Modiversary` against the official WebSocket schema. Kept `user` (anniversary subject) separate from `broadcaster` (channel context); null/malformed subjects remain unknown and are never replaced with the broadcaster. Extracted only bounded identity fields, `createdAt`, integer `months`, and documented shared-chat/test flags; withheld message text, systemMessage, parts, badges and message identifiers. Added adversarial regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.PayItForward`.
+
+## December 21, 2026 — V1.3 event contracts
 - Completed `Twitch.ModeratorRemoved` against the official WebSocket schema. Kept `moderator` (actor), `targetUser` (removed moderator), and `broadcaster` (channel context) as separate nullable roles; added bounded identity extraction, no-fallback guidance, and adversarial regression coverage. Tests added but not run; no builds, browser checks, live integrations, runtime validation, deployments or GitHub Actions. Next event: `Twitch.Modiversary`.
 
 ## December 21, 2026 — V1.3 event contracts
