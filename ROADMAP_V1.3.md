@@ -137,7 +137,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.AutomaticRewardRedemption` — schema-backed redeemer/channel separation and bounded reward facts implemented; nullable identities preserved; regression tests added (not executed).
 - [x] `Twitch.AutoModMessageHeld` — no WebSocket schema is published; explicit opaque/silent disposition implemented and regression tests added (not executed).
 - [x] `Twitch.AutoModMessageUpdate` — no WebSocket schema is published; explicit opaque/silent disposition implemented and regression tests added (not executed).
-- [ ] `Twitch.BetterTTVEmoteAdded`
+- [x] `Twitch.BetterTTVEmoteAdded` — schema-backed resource-only context implemented; no human identity inferred; regression tests added (not executed).
 - [ ] `Twitch.BetterTTVEmoteRemoved`
 - [ ] `Twitch.BitsBadgeTier`
 - [ ] `Twitch.BlockedTermsAdded`
@@ -273,6 +273,15 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [ ] `Twitch.Whisper`
 
 
+
+#### Completed event contract — `Twitch.BetterTTVEmoteAdded`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/better-ttv-emote-added
+- Exact source/event key: `Twitch.BetterTTVEmoteAdded`.
+- Schema fields: nullable `name`, `type`, `imageUrl`; strict boolean `zeroWidth`. This is a resource/catalogue event and defines no human actor or subject.
+- Implementation: `headless_event_policy._twitch_bttv_emote_added_context`, dispatched only for exact source/event. Only bounded name/type and strict zero-width state are included; image URLs and any unlisted identity-like fields are ignored.
+- Regression coverage added for resource-only classification, conflicting injected user/broadcaster fields, URL exclusion and malformed values in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Completed event disposition — `Twitch.AutoModMessageUpdate` (safely opaque)
 
@@ -1219,4 +1228,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BetterTTVEmoteAdded` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BetterTTVEmoteRemoved` through all 12 steps. Do not request user-exported data as a prerequisite.
