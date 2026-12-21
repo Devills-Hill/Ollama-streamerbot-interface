@@ -270,6 +270,42 @@ def _twitch_bttv_emote_removed_context(data: dict | None) -> str:
     return "; ".join(parts)[:500]
 
 
+def _twitch_bits_badge_tier_context(data: dict | None) -> str:
+    """Render the schema-defined Bits badge recipient separately from channel context."""
+    import re
+
+    if not isinstance(data, dict):
+        return "BITS BADGE RECIPIENT=unknown; CHANNEL BROADCASTER=context only or unknown."
+    parts = []
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts.append(identity("BITS BADGE RECIPIENT (user)", data.get("user")))
+    parts.append(identity("CHANNEL BROADCASTER (context only; not the recipient)", data.get("broadcaster")))
+    for field in ("bitBadgeTier", "messageId", "systemMessage", "createdAt"):
+        value = data.get(field)
+        if isinstance(value, str) and value.strip() and len(value.strip()) <= 300:
+            clean = " ".join(value.strip().split())
+            clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
+            clean = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[email]", clean)
+            parts.append(f"{field}={clean}")
+    for field in ("isTest", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1000]
+
+
 def event_context_from_data(
     data: dict | None, event_type: str = "", source: str = ""
 ) -> str:
@@ -292,6 +328,8 @@ def event_context_from_data(
         return _twitch_bttv_emote_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "betterttvemoteremoved":
         return _twitch_bttv_emote_removed_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "bitsbadgetier":
+        return _twitch_bits_badge_tier_context(data)
     if not isinstance(data, dict):
         return "No additional event details were supplied."
     allowed = {
