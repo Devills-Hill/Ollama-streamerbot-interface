@@ -949,7 +949,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.ShieldModeBegin` — schema-backed nullable moderator actor, timestamps and strict shared-chat/test flags; no undocumented participant or channel roles inferred; adversarial regression tests added (not executed).
 - [x] `Twitch.ShieldModeEnd` — schema-backed nullable moderator actor, created/ended timestamps and strict shared-chat/test flags; no undocumented participant or channel roles inferred; adversarial regression tests added (not executed).
 - [x] `Twitch.ShoutoutCreated` — schema-backed event-associated user and broadcaster kept distinct without guessing creator/recipient direction; bounded documented viewer/timestamp/cooldown facts and strict flags; adversarial regression tests added (not executed).
-- [ ] `Twitch.ShoutoutReceived`
+- [x] `Twitch.ShoutoutReceived` — schema-backed shoutout creator (`data.user`) and receiving broadcaster kept distinct; bounded integer viewer count, timestamp and strict flags; no unsupported target/cooldown/ID fields; adversarial regression tests added (not executed).
 - [ ] `Twitch.StreamOffline`
 - [ ] `Twitch.StreamOnline`
 - [ ] `Twitch.StreamUpdate`
@@ -2417,3 +2417,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting event-user/channel/target identities, null/malformed roles, strict viewer-count/timestamp/boolean handling, unsupported injected fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.ShoutoutReceived`.
+
+
+### Event audit — Twitch.ShoutoutReceived — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.ShoutoutReceived` using the published `TwitchShoutoutReceivedEvent` WebSocket schema.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shoutout-received
+- Role map: nullable `data.user` is the user who created/sent the shoutout; nullable `data.broadcaster` is the receiving channel/broadcaster. These are distinct roles. Never call the receiving broadcaster the creator or substitute it for missing user. Null/malformed identities remain unknown.
+- The separate Shoutout Received Action trigger documentation explicitly describes `viewerCount` as the viewer count from the user that created the shoutout. This corroborates the user role; Action variables are not used to add WebSocket payload fields.
+- Fact map: bounded nullable user/broadcaster base-user identity; integer `viewerCount` validated as signed 32-bit integer (booleans excluded; schema specifies integer without a non-negative minimum); bounded `createdAt`; strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans. Injected `targetUser`, `moderator`, `cooldownEndsAt` and `shoutoutId` are ignored; they are not in this WebSocket schema.
+- Implemented `_twitch_shoutout_received_context`, exact `Twitch + ShoutoutReceived` dispatch and dedicated reaction guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for conflicting creator/receiving-channel/target identities, null/malformed roles, strict integer/timestamp/boolean handling, unsupported injected fields and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.StreamOffline`.
