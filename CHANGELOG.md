@@ -3442,3 +3442,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.UnbanRequestCreated` using the official `TwitchUnbanRequestCreatedEvent` schema. Kept the unban-request subject and broadcaster channel context distinct; extracted createdAt and strict shared-chat/test flags while withholding nullable user-supplied request text. Did not infer a moderator or approval state. Added adversarial regression coverage for role conflicts, null/malformed identities, unsupported fields, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: audited `Twitch.UnbanRequestDenied`. The official WebSocket page explicitly has No Schema Available, so implemented exact-source opaque handling with no inferred identities, message, reason, denial details or timestamp. Added adversarial regression tests for injected conflicting fields, payload opacity, null/non-object handling and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
