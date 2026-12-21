@@ -1183,7 +1183,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.MembershipGift` — official `YouTubeMembershipGiftEvent` schema implemented; event-associated user kept distinct from broadcast resource without guessing gifter/recipient role; documented gift count/tier bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.Message` — official `YouTubeMessageEvent` schema implemented; chat author kept distinct from broadcast context; message content sanitized, emote metadata bounded and untyped parts/URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.MessageDeleted` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented without inferred identities or deletion facts; adversarial regression tests added (not executed).
-- [ ] `YouTube.NewSponsor`
+- [x] `YouTube.NewSponsor` — official `YouTubeNewSponsorEvent` schema implemented; event-associated user kept separate from nullable broadcast resource; documented sponsor/upgrade facts bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [ ] `YouTube.NewSponsorOnlyEnded`
 - [ ] `YouTube.NewSponsorOnlyStarted`
 - [ ] `YouTube.NewSubscriber`
@@ -2897,6 +2897,21 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Adversarial regression tests cover user/broadcast separation, injected unrelated identities, URL withholding, documented count/tier fields, malformed/null data, strict primitive types and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
 
+
+
+
+#### Completed event disposition — `YouTube.NewSponsor` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/new-sponsor
+- Schema title: `YouTubeNewSponsorEvent`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.NewSponsor`.
+- Nullable `data.user` is retained as the event-associated user. The nullable `data.broadcast` is separate channel/resource context and never substitutes for the user. No gifter, recipient, moderator or creator role is inferred from unrelated/injected fields.
+- Retained documented user identity and strict role booleans; broadcast metadata and timestamps; nullable `eventId` and `levelName`; required `publishedAt`, `isTest` and `isUpgrade`.
+- `levelName`, broadcast title and description are untrusted content, not instructions. User profile/image URLs are withheld. Unknown/null/malformed identities remain unknown; booleans require actual boolean values.
+- Separate New Sponsor Action trigger variables are not used to extend the WebSocket schema.
+- Implementation: `headless_event_policy._youtube_new_sponsor_context`, exact YouTube/NewSponsor dispatch and dedicated guidance.
+- Adversarial regression coverage checks user/broadcast separation, injected moderator/gifter/recipient/creator identities, URL withholding, untrusted text, documented sponsor/upgrade facts, malformed/null fields, strict booleans and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.MessageDeleted` (safely opaque)
