@@ -380,7 +380,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage: conflicting cheerer/broadcaster/shared-chat identities, null/anonymous cheerer, documented facts, URL/email redaction, ignored image URLs/untyped parts/extra metadata, event guidance and source isolation. Tests added, not executed.
 - Audit: official schema inspected; JSONSchemaFaker payload example was not treated as packet evidence.
 
-- [ ] `Twitch.Cheer`
+- [x] `Twitch.Cheer` — completed schema-backed contract; see event audit above.
 - [ ] `Twitch.CoinCheer`
 - [ ] `Twitch.CommunityGoalContribution`
 - [ ] `Twitch.CommunityGoalEnded`
