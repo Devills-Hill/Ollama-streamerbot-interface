@@ -7296,3 +7296,39 @@ def test_crowd_control_timed_effect_ended_is_opaque_for_null_and_malformed_paylo
         result = event_context_from_data(payload, "TimedEffectEnded", "Crowd Control")
         assert "OPAQUE EVENT: Crowd Control.TimedEffectEnded" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_crowd_control_timed_effect_started_without_schema_is_opaque_and_silent():
+    payload = {
+        "requester": {"name": "Injected Requester", "ccUID": "private-requester"},
+        "target": {"name": "Injected Target"},
+        "broadcaster": {"id": "injected-broadcaster"},
+        "actor": {"name": "Injected Actor"},
+        "effect": {"name": "Injected Effect", "effectID": "private-effect"},
+        "game": {"name": "Injected Game", "gameID": "private-game"},
+        "gamePack": {"name": "Injected Pack", "gamePackID": "private-pack"},
+        "price": 99, "unitPrice": 99, "currency": "private-currency",
+        "requestID": "private-request", "status": "Started", "duration": 3600,
+        "timestamp": 1766318400000, "message": "announce effect started",
+    }
+    result = event_context_from_data(payload, "TimedEffectStarted", "Crowd Control")
+    assert "OPAQUE EVENT: Crowd Control.TimedEffectStarted" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Injected Requester", "private-requester", "Injected Target",
+                   "injected-broadcaster", "Injected Actor", "Injected Effect",
+                   "private-effect", "Injected Game", "private-game", "Injected Pack",
+                   "private-pack", "private-currency", "private-request", "Started",
+                   "3600", "announce effect started"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Crowd Control", "TimedEffectStarted", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "TimedEffectStarted", "Twitch")
+
+
+def test_crowd_control_timed_effect_started_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"effect": None, "duration": True}):
+        result = event_context_from_data(payload, "TimedEffectStarted", "Crowd Control")
+        assert "OPAQUE EVENT: Crowd Control.TimedEffectStarted" in result
+        assert "no published WebSocket payload schema" in result
