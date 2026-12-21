@@ -1796,6 +1796,58 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
 
 
 
+
+def _twitch_stream_update_context(data: dict | None) -> str:
+    """Describe channel metadata changes without inventing a human actor."""
+    if not isinstance(data, dict):
+        return "TWITCH STREAM UPDATED; BROADCASTER=unknown."
+
+    def bounded_text(value: object, limit: int = 160) -> str | None:
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+            return None
+        clean = " ".join(value.strip().split())
+        if not clean or any(ord(ch) < 32 for ch in clean):
+            return None
+        return clean
+
+    parts = ["TWITCH STREAM UPDATED"]
+    broadcaster = data.get("broadcaster")
+    if not isinstance(broadcaster, dict):
+        parts.append("BROADCASTER (channel whose stream metadata changed)=unknown")
+    else:
+        identity = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            value = bounded_text(broadcaster.get(field), 100)
+            if value:
+                identity.append(f"{output}={value}")
+        parts.append(
+            f"BROADCASTER (channel whose stream metadata changed){{{', '.join(identity)}}}"
+            if identity else "BROADCASTER (channel whose stream metadata changed)=unknown"
+        )
+
+    for field in ("channelId", "channel", "createdAt", "status", "oldStatus"):
+        value = bounded_text(data.get(field))
+        if value:
+            parts.append(f"{field}={value}")
+
+    for field in ("oldGame", "game"):
+        game = data.get(field)
+        if not isinstance(game, dict):
+            continue
+        facts = []
+        for key in ("id", "name", "igdbId"):
+            value = bounded_text(game.get(key), 120)
+            if value:
+                facts.append(f"{key}={value}")
+        if facts:
+            parts.append(field + "{" + ", ".join(facts) + "}")
+
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1600]
+
 def _twitch_stream_online_context(data: dict | None) -> str:
     """Describe the live stream and channel metadata without inventing a person actor."""
     if not isinstance(data, dict):
@@ -3880,6 +3932,8 @@ def event_context_from_data(
         return _twitch_stream_offline_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "streamonline":
         return _twitch_stream_online_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "streamupdate":
+        return _twitch_stream_update_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4340,6 +4394,8 @@ def event_reaction_guidance(
         return "Twitch.StreamOffline is schema-backed (TwitchStreamOfflineEvent). The nullable data.broadcaster identifies the channel whose stream ended; it is channel context, not a human actor or a viewer. The schema defines no separate actor, moderator, target or participant. Use only bounded broadcaster base-user identity, createdAt, endedAt and strict isInSharedChat, isSharedChatHost, isFromSharedChatGuest and isTest booleans. Null/malformed broadcaster identity remains unknown; ignore injected streamId, title, game, status, user or other undocumented fields."
     if str(source or "").strip().casefold() == "twitch" and name == "streamonline":
         return "Twitch.StreamOnline is schema-backed (TwitchStreamOnlineEvent). Nullable data.broadcaster is the channel now live, not a human actor; no separate person actor, moderator or target is defined. Use only bounded broadcaster base-user identity, nullable channelId/id/type/channel/status, required createdAt/startedAt, nullable game object (Id, Name, BoxArtUrl, IGDBId), nullable string tags, and strict isInSharedChat, isSharedChatHost, isFromSharedChatGuest and isTest booleans. Null/malformed optional values remain unknown; do not treat game/tags/channel metadata as user identity or infer undocumented facts."
+    if str(source or "").strip().casefold() == "twitch" and name == "streamupdate":
+        return "Twitch.StreamUpdate is schema-backed (TwitchChannelUpdateEvent). Nullable data.broadcaster is the channel whose stream metadata changed, not a human actor; no separate person actor, moderator or target is defined. Use only bounded broadcaster base-user identity, nullable channelId/channel/status/oldStatus, createdAt, nullable oldGame and game objects with id/name/igdbId, and strict isInSharedChat/isSharedChatHost/isFromSharedChatGuest/isTest booleans. The published schema does not define top-level stream id/type, tags, viewer count or change flags; ignore injected values. Game boxArtUrl is withheld. Null/malformed optional values remain unknown."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
