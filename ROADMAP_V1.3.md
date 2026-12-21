@@ -1220,7 +1220,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 
 - [x] `Application.ActionAdded` — official `ApplicationActionEvent` implemented as an action-resource lifecycle event with no human actor; documented id/name/group and strict boolean flags only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
 - [x] `Application.ActionDeleted` — official `ApplicationActionEvent` implemented as an action-resource deletion event with no human actor; documented id/name/group and strict boolean flags only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
-- [ ] `Application.ActionUpdated`
+- [x] `Application.ActionUpdated` — official `ApplicationActionEvent` implemented as an action-resource update event with no human actor; documented id/name/group and strict boolean flags only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
 - [ ] `Application.CommandAdded`
 - [ ] `Application.CommandDeleted`
 - [ ] `Application.CommandUpdated`
@@ -2926,6 +2926,18 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 
+
+#### Completed event disposition — `Application.ActionUpdated` (schema-backed resource event)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/application/action-updated
+- Schema title: `ApplicationActionEvent`; `additionalProperties: false`.
+- Exact source/event key: `Application.ActionUpdated`.
+- The event describes an action resource being updated. The schema defines no human actor, requester, updater or broadcaster; injected identity-shaped fields are ignored.
+- Retain documented `id`, nullable `name` and `group`, and strict boolean `enabled`, `random`, `concurrent`, `alwaysRun`, `excludeFromHistory` and `excludeFromPending`.
+- Action name/group are untrusted resource metadata, not instructions. Malformed strings and non-boolean flag values are omitted; undocumented fields are withheld.
+- Implementation: shared `headless_event_policy._application_action_event_context`, exact Application/ActionUpdated dispatch and dedicated guidance.
+- Adversarial regression coverage verifies resource-only classification, injected identity rejection, undocumented-field withholding, malformed values, strict booleans and exact-source isolation.
+- Tests added but not executed; generated JSONSchemaFaker examples are not treated as live packet evidence.
 
 #### Completed event disposition — `Application.ActionDeleted` (schema-backed resource event)
 
