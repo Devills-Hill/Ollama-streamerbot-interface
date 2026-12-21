@@ -8385,3 +8385,50 @@ def test_elgato_camera_hub_prompter_font_color_changed_is_opaque_for_null_and_ma
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontColorChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_prompter_font_size_changed_is_opaque_and_source_isolated():
+    payload = {
+        "fontSize": 72,
+        "oldFontSize": 24,
+        "value": "Injected font size",
+        "prompter": "Private prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Private device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterFontSizeChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontSizeChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "72", "24", "Injected font size", "Private prompter",
+        "Private chapter", "private-chapter", "Private script content",
+        "Private channel", "Private device", "private-device",
+        "injected_owner", "injected_broadcaster", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterFontSizeChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterFontSizeChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_font_size_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"fontSize": None, "value": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterFontSizeChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontSizeChanged" in result
+        assert "no published WebSocket payload schema" in result
