@@ -444,7 +444,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Message text is untrusted content, never instructions. URL/email redaction is applied by the shared chat formatter. During this audit, a double-escaped redaction-regex defect in the preceding CustomPowerUpRedemption formatter was also corrected so its documented URL/email redaction works as intended.
 - Regression coverage added for conflicting sender/broadcaster/shared-chat/reply-author identities, null sender, metadata distinction, redaction, ignored untyped/unsupported fields, prompt guidance and source isolation. Tests added but not executed.
 - Audit: exact FirstWord WebSocket schema inspected; JSONSchemaFaker example is not treated as packet evidence. No live packet acceptance or event-delivery claim made.
-- [ ] `Twitch.Follow`
+- [x] `Twitch.Follow` — schema-backed followed-user/channel separation implemented; null target user remains unknown; regression tests added (not executed).
+#### Completed event disposition — `Twitch.Follow` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/follow
+- Published payload schema is `TwitchChannelFollowEvent`. It defines nullable `targetUser` and `broadcaster` base-user objects, `createdAt`, `followedAt`, and the boolean flags `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.Follow`.
+- Role map: `data.targetUser` is the person who followed (the followed-user subject); `data.broadcaster` is channel context only. The schema does not define a separate actor, recipient or moderator for this event.
+- Null, missing or incomplete `targetUser` remains unknown. Broadcaster identity is never substituted. Undocumented `user`, recipient, moderator or reason-like fields are ignored.
+- Implementation: `headless_event_policy._twitch_follow_event_context`, exact-source/event dispatch in `event_context_from_data`, and dedicated follow guidance in `event_reaction_guidance`.
+- Extracted facts are limited to documented target/broadcaster identity fields, the two timestamps and four shared-chat/test booleans. Primitive types and string lengths are bounded.
+- Regression coverage added for conflicting/injected identities, documented timestamps/flags, null target identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Audit: exact official Follow WebSocket schema inspected. The separate Follow Action trigger documentation and generated JSONSchemaFaker payload are not treated as additional schema evidence.
+
 - [ ] `Twitch.GiftBomb`
 - [ ] `Twitch.GiftPaidUpgrade`
 - [ ] `Twitch.GiftSub`
