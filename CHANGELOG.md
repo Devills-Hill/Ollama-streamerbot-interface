@@ -1,5 +1,9 @@
 ## December 21, 2026
 
+- Completed the sequential `Twitch.ChatSlowModeChanged` audit. Its official WebSocket page explicitly has No Schema Available; Action trigger variables `%slowMode%` and `%slowModeWaitTime%` are not treated as WebSocket payload evidence. Added an exact source/event opaque handler, prompt guidance prohibiting identity/state/duration inference and public reaction, regression coverage for misleading fields and source isolation, and the V1.3 roadmap audit entry. Tests not run; static review only, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
+
+## December 21, 2026
+
 - Implemented the documented `Twitch.ChatMessageDeleted` WebSocket contract. The nullable moderator is the action actor, nullable `targetUser` is the deleted-message author/target, and nullable broadcaster is channel context only; none can substitute for another. Added bounded timestamp/message-ID/shared-chat metadata, withheld deleted message content and undocumented reason fields, source/event-specific guidance, and regressions for conflicting/null identities and source isolation. Updated the V1.3 event ledger. Static documentation/source review only; tests not run, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
 
 ## December 21, 2026
