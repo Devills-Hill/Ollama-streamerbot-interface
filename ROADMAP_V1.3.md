@@ -200,7 +200,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_chat_cleared_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting moderator/broadcaster identities, injected unsupported target/message/reason fields, shared-chat flags, and null moderator identity. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.ChatEmoteModeOff`
+- [x] `Twitch.ChatEmoteModeOff` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatEmoteModeOff` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-emote-mode-off
+- Documentation result: **No Schema Available**. The client example only demonstrates subscribing and logging the event envelope/data; it does not define payload fields.
+- Exact source/event key: `Twitch.ChatEmoteModeOff`.
+- Disposition: the event name identifies an emote-only chat-mode-off status change only. Payload is opaque; no actor, broadcaster, affected user, prior mode state, duration, reason or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring identities or mode details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_chat_emote_mode_off_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with injected viewer, moderator, broadcaster, target, mode, duration, reason and message fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.ChatEmoteModeOn`
 - [ ] `Twitch.ChatFollowerModeChanged`
 - [ ] `Twitch.ChatFollowerModeOff`
