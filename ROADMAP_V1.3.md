@@ -960,7 +960,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SuspiciousUserUpdate` — schema-backed suspicious-user subject, moderator actor and broadcaster channel context remain distinct; documented status/timestamp/shared-chat facts are bounded; regression tests added (not executed).
 - [x] `Twitch.UnbanRequestApproved` — schema-backed unban-request subject, approving moderator and broadcaster channel context remain distinct; createdAt and strict shared-chat/test flags are extracted; optional free-text message withheld; regression tests added (not executed).
 - [x] `Twitch.UnbanRequestCreated` — schema-backed unban-request subject and broadcaster channel context remain distinct; createdAt and strict shared-chat/test flags are extracted; nullable free-text request message withheld; regression tests added (not executed).
-- [ ] `Twitch.UnbanRequestDenied`
+- [x] `Twitch.UnbanRequestDenied` — official page has No Schema Available; implemented exact-source opaque/silent handling; adversarial regression tests added (not executed).
 - [ ] `Twitch.UpcomingAd`
 - [ ] `Twitch.UserBanned`
 - [ ] `Twitch.UserTimedOut`
@@ -2571,3 +2571,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for conflicting user/broadcaster and injected moderator/target/approval/reason fields, null/malformed identities, withheld request text, strict timestamp/boolean handling and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.UnbanRequestDenied`.
+
+
+
+### Event audit — Twitch.UnbanRequestDenied — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.UnbanRequestDenied`.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/unban-request-denied — explicitly states **No Schema Available**; the page provides only a subscription example.
+- No WebSocket payload fields or identity roles are documented. Do not infer request subject, moderator/actor, broadcaster/channel, target, reason, message, denial details or timestamps.
+- Separate Action trigger variables and generated examples are not WebSocket payload schema and are not imported.
+- Implemented `_twitch_unban_request_denied_context`, exact `Twitch + UnbanRequestDenied` dispatch and dedicated opaque/non-reactive guidance. Payload is not parsed for facts; other sources cannot inherit this contract.
+- Added adversarial regression tests injecting conflicting identities, private text, reason, status and timestamp-like fields; tests verify no data leaks, no public reaction from guessed details, null/non-object handling and source isolation.
+- Tests added but not run. Static documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.UpcomingAd`.
