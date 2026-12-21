@@ -1793,6 +1793,43 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
 
 
 
+
+def _twitch_shoutout_received_context(data: dict | None) -> str:
+    """Keep shoutout creator and receiving broadcaster as distinct identities."""
+    if not isinstance(data, dict):
+        return "SHOUTOUT RECEIVED; SHOUTOUT CREATOR (data.user)=unknown; RECEIVING BROADCASTER=unknown."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        "SHOUTOUT RECEIVED",
+        identity("SHOUTOUT CREATOR (data.user; not the receiving broadcaster)", data.get("user")),
+        identity("RECEIVING BROADCASTER (data.broadcaster; channel receiving the shoutout)", data.get("broadcaster")),
+    ]
+    viewer_count = data.get("viewerCount")
+    if isinstance(viewer_count, int) and not isinstance(viewer_count, bool) and -2_147_483_648 <= viewer_count <= 2_147_483_647:
+        parts.append(f"viewerCount={viewer_count}")
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if clean and not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1200]
+
 def _twitch_shoutout_created_context(data: dict | None) -> str:
     """Keep the schema's event user distinct from broadcaster; do not guess shoutout direction."""
     if not isinstance(data, dict):
@@ -3745,6 +3782,8 @@ def event_context_from_data(
         return _twitch_shield_mode_end_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "shoutoutcreated":
         return _twitch_shoutout_created_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "shoutoutreceived":
+        return _twitch_shoutout_received_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "moderatoradded":
         return _twitch_moderator_added_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "blockedtermsadded":
@@ -4199,6 +4238,8 @@ def event_reaction_guidance(
         return "Twitch.ShieldModeEnd is schema-backed (TwitchChannelShieldModeEndedEvent). data.moderator is the nullable moderator actor; it is the only person identity defined by this schema. The schema defines no broadcaster, target or other participant identity, so do not infer one or substitute another event's fields. Use only bounded moderator base-user identity, createdAt, endedAt and strict shared-chat/test booleans. Null/malformed moderator identity remains unknown. The endedAt field is independently documented in this WebSocket schema; do not treat Action trigger variables as payload evidence."
     if str(source or "").strip().casefold() == "twitch" and name == "shoutoutcreated":
         return "Twitch.ShoutoutCreated is schema-backed (TwitchShoutoutCreatedEvent). data.user is a nullable event-associated user and data.broadcaster is nullable channel context; keep them separate. The WebSocket schema does not state whether data.user is the shoutout creator or recipient, and it does not expose a distinct target/recipient field, so do not assert shoutout direction or invent a target. Trigger variable documentation describes user/target roles but is not WebSocket payload schema. Use only bounded documented identities, non-negative integer viewerCount, createdAt, startedAt, cooldownEndsAt, targetCooldownEndsAt and strict shared-chat/test booleans. Null/malformed identities remain unknown."
+    if str(source or "").strip().casefold() == "twitch" and name == "shoutoutreceived":
+        return "Twitch.ShoutoutReceived is schema-backed (TwitchShoutoutReceivedEvent). data.user is the nullable user who created/sent the shoutout; data.broadcaster is the nullable receiving-channel broadcaster. Keep creator and recipient channel distinct; never call broadcaster the creator or substitute it for missing user. The separate Shoutout Received trigger documentation confirms viewerCount belongs to the user who created the shoutout; it does not add payload fields. Use only bounded documented base-user identities, integer viewerCount, createdAt and strict shared-chat/test booleans. The WebSocket schema has no targetUser, moderator, shoutout ID or cooldown fields; ignore injected values. Null/malformed identities remain unknown."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedmodiversary":
         return "Twitch.SharedModiversary is schema-backed (TwitchChatNotification_SharedModiversary). data.user is the nullable person whose anniversary is being marked; data.broadcaster is receiving-channel context only; data.source is shared-chat origin-channel context only. Never substitute either channel for the subject. Use only bounded documented user/base-user identity, user role/subscription metadata, top-level months, createdAt and strict shared-chat/test booleans. Top-level months is the anniversary-month count and is distinct from user.monthsSubscribed. Null/malformed identities remain unknown. Do not expose text, parts, systemMessage, messageId, sourceMessageId, badges or badge image URLs; do not infer moderator tenure beyond the documented months field."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
