@@ -942,7 +942,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.SharedChatSub` — schema-backed nullable subscriber, broadcaster and shared-chat source kept distinct; subscription facts and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedChatSubGift` — schema-backed nullable giver, recipient, broadcaster and source roles kept distinct; documented gift facts and strict flags; adversarial regression tests added (not executed).
 - [x] `Twitch.SharedChatUserBanned` — schema-backed moderator, banned target, broadcaster and shared-chat source roles kept distinct; bounded untrusted reason and strict flags; adversarial regression tests added (not executed).
-- [ ] `Twitch.SharedChatUserTimedout`
+- [x] `Twitch.SharedChatUserTimedout` — schema-backed moderator, timed-out target, broadcaster and shared-chat source kept distinct; bounded untrusted reason, non-negative integer duration and strict flags; adversarial regression tests added (not executed).
 - [ ] `Twitch.SharedChatUserUnbanned`
 - [ ] `Twitch.SharedChatUserUntimedout`
 - [ ] `Twitch.SharedModiversary`
@@ -2337,4 +2337,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source handling for bounded base-user identities, `createdAt`, nullable `reason` and strict shared-chat/test flags. Reason is treated as untrusted text with link/email redaction; trigger variables are not treated as WebSocket evidence.
 - Added adversarial regression tests for conflicting identities, null/malformed roles, untrusted reason handling, strict flags and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.SharedChatUserTimedout`.
+- **Next event:** `Twitch.SharedChatUserUnbanned`.
+
+
+### Event audit — Twitch.SharedChatUserTimedout — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.SharedChatUserTimedout` WebSocket event using the published `TwitchChannelModerateSharedTimeoutEvent` schema.
+- Role map: nullable `data.moderator` is the moderator actor; nullable `data.targetUser` is the timed-out user/target; nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. All four identities remain distinct; null/malformed roles stay unknown.
+- Implemented exact-source handling for bounded base-user identities, `createdAt`, non-negative 32-bit integer `duration`, nullable untrusted `reason` with link/email redaction, and strict shared-chat/test booleans. Boolean values are rejected as integer durations. Separate Action trigger variables are not treated as WebSocket schema evidence.
+- Added adversarial regression tests for conflicting identities, null/malformed roles, duration type/range, untrusted reason handling, strict flags and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.SharedChatUserUnbanned`.
