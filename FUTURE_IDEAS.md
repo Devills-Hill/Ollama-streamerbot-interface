@@ -748,7 +748,7 @@ Never mark a phase complete based only on code review, a planned test, or a test
 ### V1.3 event contract work transferred to the focused roadmap — 2026-12-21
 
 - Corrected README release status/navigation: V1.2.0 is stable on `main`; V1.3 development is active on `develop`. Commit: `3273b20334646a9af2c66445d5819485ee1575cc`.
-- Added `docs/STREAMERBOT_EVENT_SUPPORT_FUTURE_IDEAS.md`, documenting the runtime's required fallback Twitch subscriptions, the fixture-backed Twitch/OBS event families, actor/target limits, payload/timestamp normalization, malformed/unknown/duplicate handling and initial trace disposition/reason vocabulary. It explicitly does not claim live provider acceptance or support for every catalog event. Commit: `5bb9acc7cf663919e55e75cfa925c0ecda8cd49d`.
+- Added `docs/STREAMERBOT_EVENT_SUPPORT_V1.3.md`, documenting the runtime's required fallback Twitch subscriptions, the fixture-backed Twitch/OBS event families, actor/target limits, payload/timestamp normalization, malformed/unknown/duplicate handling and initial trace disposition/reason vocabulary. It explicitly does not claim live provider acceptance or support for every catalog event. Commit: `5bb9acc7cf663919e55e75cfa925c0ecda8cd49d`.
 - Added `NORMALIZED_EVENT_CONTRACT_VERSION = 1` to `streamerbot_protocol.py`. Commit: `11bc99e8ad28bc58bc30378d01501bc4f48129d2`.
 - Added focused tests for the versioned dataclass field contract, partial/invalid timestamps, preserved unknown provider fields, legacy metadata and malformed envelopes. Commit: `10c5fd062b78cabc42443d1c24a1783d381619ec`.
 - Updated `CHANGELOG.md`. Commit: `10c31b47643749b47df840cfc86793433db79e3b`.
