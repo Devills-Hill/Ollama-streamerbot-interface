@@ -3036,3 +3036,60 @@ def test_twitch_shared_chat_pay_it_forward_anonymity_null_roles_and_source_isola
     other_source = event_context_from_data(payload, "SharedChatPayItForward", "YouTube")
     assert "PAY-IT-FORWARD USER" not in other_source
     assert "must_not_be_forwarder_or_gifter" not in other_source
+
+def test_twitch_shared_chat_prime_paid_upgrade_keeps_subscriber_and_channel_roles_separate():
+    payload = {
+        "user": {
+            "id": "subscriber-id", "login": "prime_upgrader", "name": "Prime Upgrader",
+            "type": "user", "role": 1, "subscribed": True,
+            "subscriptionTier": "1000", "monthsSubscribed": 36,
+            "badges": [{"imageUrl": "https://private.invalid/subscriber.webp"}],
+        },
+        "broadcaster": {"id": "channel-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "user"},
+        "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "user"},
+        "upgradeTier": "2000", "upgradeTierString": "Tier 2",
+        "createdAt": "2026-12-21T23:10:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "messageId": "withheld-message-id", "sourceMessageId": "withheld-source-message-id",
+        "systemMessage": "withheld system text",
+        "sourceBadges": [{"imageUrl": "https://private.invalid/source.webp"}],
+    }
+    result = event_context_from_data(payload, "SharedChatPrimePaidUpgrade", "Twitch")
+    assert "PRIME-UPGRADED SUBSCRIBER (user){provider_id=subscriber-id, login=prime_upgrader, display_name=Prime Upgrader}" in result
+    assert "CHANNEL BROADCASTER (context only; not subscriber){provider_id=channel-id, login=receiving_channel, display_name=Receiving Channel}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only; not subscriber){provider_id=source-id, login=origin_channel, display_name=Origin Channel}" in result
+    assert "subscriber_monthsSubscribed=36" in result and "subscriber_role=1" in result
+    assert "subscriber_subscribed=true" in result and "subscriber_subscriptionTier=1000" in result
+    assert "upgradeTier=2000" in result and "upgradeTierString=Tier 2" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("withheld-message-id", "withheld-source-message-id", "withheld system text", "private.invalid"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatPrimePaidUpgrade", payload)
+    assert "data.user is the nullable subscriber upgrading from Prime" in guidance
+    assert "schema defines no gifter role or anonymity flag" in guidance
+
+
+def test_twitch_shared_chat_prime_paid_upgrade_null_subscriber_and_source_isolation():
+    payload = {
+        "user": None,
+        "broadcaster": {"login": "must_not_be_subscriber"},
+        "source": {"login": "must_not_be_subscriber_either"},
+        "upgradeTier": "1000", "upgradeTierString": "Tier 1",
+        "isInSharedChat": "true", "isSharedChatHost": False,
+        "isFromSharedChatGuest": None, "isTest": True,
+        "messageId": "must_not_leak_message_id",
+    }
+    result = event_context_from_data(payload, "SharedChatPrimePaidUpgrade", "Twitch")
+    assert "PRIME-UPGRADED SUBSCRIBER=unknown" in result
+    assert "must_not_be_subscriber" not in result
+    assert "must_not_be_subscriber_either" not in result
+    assert "upgradeTier=1000" in result and "isTest=true" in result
+    assert "isInSharedChat=" not in result and "must_not_leak_message_id" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "PRIME-UPGRADED SUBSCRIBER=unknown" in event_context_from_data(
+            invalid, "SharedChatPrimePaidUpgrade", "Twitch"
+        )
+    other_source = event_context_from_data(payload, "SharedChatPrimePaidUpgrade", "YouTube")
+    assert "PRIME-UPGRADED SUBSCRIBER" not in other_source
+    assert "must_not_be_subscriber_either" not in other_source
