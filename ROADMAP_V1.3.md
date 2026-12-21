@@ -148,7 +148,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.BroadcasterAuthenticated` — no WebSocket schema is published; explicit opaque/internal-authentication disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BroadcasterChatConnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BroadcasterChatDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
-- [ ] `Twitch.BroadcasterEventSubConnected`
+- [x] `Twitch.BroadcasterEventSubConnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [ ] `Twitch.BroadcasterEventSubDisconnected`
 - [ ] `Twitch.CharityCompleted`
 - [ ] `Twitch.CharityDonation`
@@ -273,6 +273,17 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [ ] `Twitch.Whisper`
 
 
+
+#### Completed event disposition — `Twitch.BroadcasterEventSubConnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/broadcaster-event-sub-connected
+- Documentation result: **No Schema Available**. No trigger variables or other documentation are substituted for the WebSocket payload contract.
+- Exact source/event key: `Twitch.BroadcasterEventSubConnected`.
+- Disposition: the event name itself establishes that the broadcaster EventSub connection connected. Payload is opaque; no broadcaster account, bot account, viewer, session, subscription details or other field is inferred or extracted.
+- Prompt guidance treats this as an internal connection-status event and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_broadcaster_eventsub_connected_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with injected account/bot/user/session/subscription/token fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque status disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Completed event disposition — `Twitch.BroadcasterChatDisconnected` (safely opaque)
 
@@ -1332,4 +1343,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BroadcasterEventSubConnected` through all 12 steps. Do not request user-exported data as a prerequisite.
+- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process `Twitch.BroadcasterEventSubDisconnected` through all 12 steps. Do not request user-exported data as a prerequisite.
