@@ -3303,3 +3303,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: completed the `Twitch.RaidSend` WebSocket contract from the official `TwitchChannelModerateRaidSendEvent` schema. The nullable `data.targetUser` is the destination channel being raided, kept separate from sender/broadcaster/other identities. Added bounded extraction of documented target identity, viewer count, timestamp and shared-chat/test flags; withheld profileImageUrl. Added adversarial regression coverage for identity conflicts, null/malformed values, non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: completed the `Twitch.RaidStart` WebSocket contract from the official `TwitchChannelModerateRaidStartEvent` schema. Kept nullable `data.broadcaster` (sending channel) separate from nullable `data.targetUser` (destination channel being raided), with no role substitution. Added bounded extraction of documented identities, viewer count, timestamp and shared-chat/test flags; withheld profileImageUrl. Added adversarial regression coverage for role conflicts, null/malformed values, non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
