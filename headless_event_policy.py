@@ -538,14 +538,8 @@ def _twitch_chat_emote_mode_on_context(data: dict | None) -> str:
 
 
 def _twitch_chat_emote_mode_off_context(data: dict | None) -> str:
-    """Keep the undocumented Twitch emote-mode event safely opaque."""
-    return (
-        "OPAQUE STATUS EVENT: Twitch.ChatEmoteModeOff indicates an emote-only chat-mode "
-        "change, but its WebSocket payload has no published schema. Do not infer or name "
-        "the actor, broadcaster, affected users, prior mode state, duration, reason or any "
-        "other payload fact from undocumented fields or trigger variables. This event does "
-        "not authorize a public reaction."
-    )
+    """Attribute emote-mode deactivation using the documented moderator/channel schema."""
+    return _twitch_chat_emote_mode_on_context(data)
 
 
 def _twitch_chat_cleared_context(data: dict | None) -> str:
@@ -927,7 +921,7 @@ def event_reaction_guidance(
     if str(source or "").strip().casefold() == "twitch" and name == "chatemotemodeon":
         return "A Twitch emote-mode-on event records a moderation action. Attribute it only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. The documented emoteOnly flag describes the mode state; do not infer targets, duration or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatemotemodeoff":
-        return "This Twitch emote-mode-off event has no documented WebSocket payload schema. Do not infer an actor, broadcaster, affected user, prior mode state, duration or reason from undocumented fields or trigger variables; do not generate a public reaction."
+        return "A Twitch emote-mode-off event records a moderation action. Attribute it only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. The documented emoteOnly flag describes the mode state; do not infer targets, duration or reason."
     if "follow" in name:
         return "For this " + category + " follow event, welcome the follower by supplied display name and make it personal."
     if any(x in name for x in ("resub", "renew")):
