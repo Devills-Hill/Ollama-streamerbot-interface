@@ -7899,3 +7899,57 @@ def test_elgato_camera_hub_prompter_brightness_changed_is_opaque_for_null_and_ma
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterBrightnessChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_prompter_channels_changed_is_opaque_and_source_isolated():
+    payload = {
+        "channels": [
+            {"id": "private-channel-1", "name": "Injected channel one"},
+            {"id": "private-channel-2", "name": "Injected channel two"},
+        ],
+        "channel": {"id": "private-channel", "name": "Injected current channel"},
+        "selectedChannel": "private-selected-channel",
+        "activeChannel": "private-active-channel",
+        "previousChannel": "private-previous-channel",
+        "channelCount": 2,
+        "prompter": "Injected prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "device": {"name": "Injected device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterChannelsChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterChannelsChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-channel-1", "Injected channel one", "private-channel-2",
+        "Injected channel two", "private-channel", "Injected current channel",
+        "private-selected-channel", "private-active-channel",
+        "private-previous-channel", "Injected prompter", "Private chapter",
+        "private-chapter", "Private script content", "Injected device",
+        "private-device", "injected_owner", "injected_broadcaster",
+        "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterChannelsChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "channel identifiers" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterChannelsChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_channels_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"channels": None, "selectedChannel": "injected"}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterChannelsChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterChannelsChanged" in result
+        assert "no published WebSocket payload schema" in result
