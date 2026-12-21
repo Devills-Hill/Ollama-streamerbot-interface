@@ -1,5 +1,9 @@
 ## December 21, 2026
 
+- Corrected the earlier `Twitch.ChatEmoteModeOff` audit disposition after fresh inspection of its official WebSocket page confirmed a published schema (nullable moderator/broadcaster, createdAt, emoteOnly and shared-chat/test flags). Replaced the opaque handler with exact moderator/channel attribution and documented-field extraction, and replaced the opaque regression with schema-backed identity/unsupported-field coverage. The earlier “No Schema Available” statement was incorrect. Tests were not executed; static source review only.
+
+## December 21, 2026
+
 - Completed the sequential `Twitch.ChatEmoteModeOn` V1.3 event contract from its published WebSocket schema. The nullable moderator is the action actor and broadcaster is channel context only; added bounded extraction of createdAt, emoteOnly and documented shared-chat/test flags, explicit unknown handling, neutral prompt guidance and regression coverage for conflicting identities, injected fields and null moderator. Tests were added but not executed. Static source review only; no builds, browser checks, runtime validation, deployments or GitHub Actions.
 
 ## December 21, 2026
