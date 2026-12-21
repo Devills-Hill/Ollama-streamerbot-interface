@@ -3450,3 +3450,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: audited `Twitch.UpcomingAd`. The official WebSocket page explicitly has No Schema Available. Kept the event payload opaque and excluded separate Action trigger variables (`adLength`, `minutes`, `nextAdAt`, `snoozesLeft`) from the WebSocket contract. Added exact-source non-reactive handling and adversarial regression tests for injected fields, null/non-object payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.UserBanned` from the official `TwitchChannelModerateBanEvent` contract. Kept moderator actor, banned target and broadcaster channel context distinct; extracted createdAt, strict Shared Chat/test flags and bounded untrusted reason with link/email redaction. Added adversarial regression tests for role conflicts, null/malformed identities, sanitization, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
