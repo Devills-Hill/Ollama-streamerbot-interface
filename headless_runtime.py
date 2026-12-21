@@ -982,9 +982,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     @staticmethod
     def _event_context_from_data(
-        data: dict[str, Any] | None, event_type: str = ""
+        data: dict[str, Any] | None, event_type: str = "", source: str = ""
     ) -> str:
-        return extract_headless_event_context(data, event_type)
+        return extract_headless_event_context(data, event_type, source)
 
     @staticmethod
     def _scene_name_from_event(data: dict[str, Any]) -> str:
@@ -1016,7 +1016,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         """Generate a concise, characterful reaction grounded in one explicitly enabled event."""
         settings = self._model_inference_settings(settings)
         category = self._event_category(event_type)
-        details = self._event_context_from_data(event_data, event_type)
+        details = self._event_context_from_data(event_data, event_type, source)
         # Event reactions must use the same active owner character profile and
         # personality tuning as addressed chat replies; otherwise the companion
         # changes identity whenever a stream event fires.
