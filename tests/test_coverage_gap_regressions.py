@@ -363,6 +363,44 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("isAutomatic=", details)
         self.assertNotIn("isTest=", details)
 
+    def test_twitch_announcement_labels_author_and_broadcaster_separately(self):
+        details = event_context_from_data({
+            "user": {
+                "id": "viewer-42", "login": "eonert_12", "name": "EONERT",
+                "type": "user", "role": 0, "subscribed": False, "monthsSubscribed": 0,
+            },
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "text": "Welcome everyone",
+            "systemMessage": "An announcement was sent",
+            "announcementColor": "BLUE",
+            "messageId": "msg-1",
+            "createdAt": "2026-12-21T12:00:00Z",
+            "isTest": False,
+            "isInSharedChat": True,
+            "isSharedChatHost": False,
+            "isFromSharedChatGuest": True,
+            "parts": [{"text": "ignored arbitrary parts"}],
+        }, "Announcement", "Twitch")
+        self.assertIn("ANNOUNCEMENT AUTHOR (user){provider_id=viewer-42, login=eonert_12, display_name=EONERT}", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the announcement author){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
+        self.assertIn("announcement_text=Welcome everyone", details)
+        self.assertIn("announcement_color=BLUE", details)
+        self.assertNotIn("ignored arbitrary parts", details)
+
+    def test_twitch_announcement_preserves_unknown_nullable_identities_and_redacts_text(self):
+        details = event_context_from_data({
+            "user": None,
+            "broadcaster": None,
+            "text": "Contact private@example.com https://example.com",
+            "systemMessage": None,
+            "isTest": True,
+        }, "Announcement", "Twitch")
+        self.assertIn("ANNOUNCEMENT AUTHOR (user)=unknown", details)
+        self.assertIn("CHANNEL BROADCASTER (context only; not the announcement author)=unknown", details)
+        self.assertIn("announcement_text=Contact [email] [link]", details)
+        self.assertNotIn("private@example.com", details)
+        self.assertNotIn("https://example.com", details)
+
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
             parse_event_reaction_categories('["community","obs","community"]'),
