@@ -1,5 +1,9 @@
 ## December 21, 2026
 
+- Completed the sequential `Twitch.ChatUniqueModeOn` contract from its published WebSocket schema. The nullable moderator is the action actor and broadcaster is channel context only; reused the schema-identical Unique Mode Off field formatter while retaining exact event dispatch and On-specific prompt guidance. Added strict extraction of `uniqueChat`, `createdAt` and documented shared-chat/test flags, with null moderator remaining unknown. The Action trigger variable `%uniqueMode%` was not treated as WebSocket schema evidence. Added regressions for conflicting identities, unsupported fields, strict booleans and source isolation. Updated the V1.3 event ledger. Static documentation/source review only; tests not run, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
+
+## December 21, 2026
+
 - Completed the sequential `Twitch.ChatUniqueModeOff` contract from its published WebSocket schema. The nullable moderator is the action actor and broadcaster is channel context only; added strict extraction of `uniqueChat`, `createdAt` and documented shared-chat/test flags, with null moderator remaining unknown. Added exact source/event dispatch, event-specific prompt guidance and regressions for conflicting identities, unsupported fields, strict booleans and source isolation. Updated the V1.3 event ledger. Static documentation/source review only; tests not run, no live packet acceptance, builds, browser checks, deployments or GitHub Actions.
 
 ## December 21, 2026
