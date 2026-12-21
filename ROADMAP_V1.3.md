@@ -535,8 +535,20 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression: `test_twitch_guest_star_session_begin_without_schema_stays_opaque` injects session/time, conflicting guest/broadcaster and other participant identities, and slot fields; asserts none are exposed, public reaction is prohibited, and another source cannot inherit the Twitch contract.
 - All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
 - Static review and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
-- **Next event:** `Twitch.GuestStarSessionEnd`.
-- [ ] `Twitch.GuestStarSessionEnd`
+- **Next event:** `Twitch.GuestStarSettingsUpdate`.
+- [x] `Twitch.GuestStarSessionEnd` — official WebSocket page publishes no payload schema; implemented exact-source opaque/silent handling and regression coverage (tests not run).
+#### Completed event disposition — `Twitch.GuestStarSessionEnd` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/guest-star-session-end
+- Documentation result: **No Schema Available**; no payload properties or JSON schema are published.
+- The separate Guest Star Session End Action trigger page documents `%sessionId%`, `%startedAt%` and `%endedAt%`; Action trigger variables are not WebSocket payload evidence and are not used to define this event contract.
+- Exact source/event key: `Twitch.GuestStarSessionEnd`.
+- Disposition: payload remains opaque. No session ID, start/end time, broadcaster, guest, participant, slot, status, identity or other payload fact is extracted or inferred.
+- Implementation: `headless_event_policy._twitch_guest_star_session_end_context`, exact-source/event dispatch, and dedicated no-public-reaction guidance.
+- Regression: `test_twitch_guest_star_session_end_without_schema_stays_opaque` injects session/time, conflicting guest/broadcaster and other participant identities, slot and status fields; asserts none are exposed, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
+- Static review and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.GuestStarSettingsUpdate`.
 - [ ] `Twitch.GuestStarSettingsUpdate`
 - [ ] `Twitch.GuestStarSlotUpdate`
 - [ ] `Twitch.HypeChat`
@@ -1714,3 +1726,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added exact-source context handling, no-public-reaction guidance and adversarial regression coverage for injected conflicting identities and Guest Star-like fields.
 - Tests not run; no live packet acceptance claimed. No builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.GuestStarSessionEnd`.
+
+
+
+### Event audit — Twitch.GuestStarSessionEnd — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.GuestStarSessionEnd` event. Its official WebSocket event page explicitly publishes no payload schema or properties.
+- Kept session ID, start/end time, broadcaster, guest, participant, slot, status and all other payload values opaque. The separate Action trigger variables `%sessionId%`, `%startedAt%` and `%endedAt%` are not substituted for WebSocket schema evidence.
+- Added exact-source context handling, no-public-reaction guidance and adversarial regression coverage for injected conflicting identities and Guest Star-like fields.
+- Tests not run; no live packet acceptance claimed. No builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.GuestStarSettingsUpdate`.
