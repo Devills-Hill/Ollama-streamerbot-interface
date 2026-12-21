@@ -848,6 +848,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 
 
 
+#### Completed event disposition — `Twitch.SharedChatMessageDeleted` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-message-deleted
+- Schema title: `TwitchChannelModerateSharedDeleteEvent`.
+- Exact source/event key: `Twitch.SharedChatMessageDeleted`.
+- Role map: nullable `data.moderator` is the moderator actor who performed the deletion; nullable `data.targetUser` is the author of the deleted message; nullable `data.source` is shared-chat origin-channel context only. The three roles are never merged or substituted. This schema does not publish a broadcaster field.
+- Fact map: bounded moderator/target/source IDs, logins and display names; strict `isTest`, `isInSharedChat`, `isSharedChatHost` and `isFromSharedChatGuest` booleans.
+- Withheld: `messageId`; deleted message text/content is not present in the WebSocket schema. Separate Action trigger variables `%message%` and `%targetMessageId%` are not WebSocket payload evidence.
+- Implementation: `headless_event_policy._twitch_shared_chat_message_deleted_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting moderator/author/source identities, unsupported broadcaster/message fields, null/malformed roles, strict booleans and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema and separate Action trigger docs inspected; role/fact maps documented; role and content ambiguity resolved; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.SharedChatPayItForward`.
+
 #### Completed event disposition — `Twitch.SharedChatGiftPaidUpgrade` (schema-backed)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-gift-paid-upgrade
@@ -860,9 +873,9 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_shared_chat_gift_paid_upgrade_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for conflicting subscriber/gifter/channel/source identities, explicit anonymity despite a populated gifter object, missing anonymity flag, null/malformed subscriber, withheld fields and source isolation.
 - Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; anonymity ambiguity resolved fail-closed; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
-- **Next event:** `Twitch.SharedChatMessageDeleted`.
+- **Next event:** `Twitch.SharedChatPayItForward`.
 
-- [ ] `Twitch.SharedChatMessageDeleted`
+- [x] `Twitch.SharedChatMessageDeleted` — schema-backed moderator/targetUser/source roles kept distinct; message identifier withheld; strict shared-chat/test flags; regression tests added (not executed).
 - [ ] `Twitch.SharedChatPayItForward`
 - [ ] `Twitch.SharedChatPrimePaidUpgrade`
 - [ ] `Twitch.SharedChatRaid`
