@@ -507,3 +507,32 @@ def test_twitch_guest_star_session_begin_without_schema_stays_opaque():
 
     other_source = event_context_from_data(payload, "GuestStarSessionBegin", "YouTube")
     assert "OPAQUE EVENT: Twitch.GuestStarSessionBegin" not in other_source
+
+
+
+def test_twitch_guest_star_session_end_without_schema_stays_opaque():
+    payload = {
+        "sessionId": "injected-session",
+        "startedAt": "2026-12-21T11:00:00Z",
+        "endedAt": "2026-12-21T12:00:00Z",
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "guest": {"id": "guest-id", "login": "eonert_12", "name": "EONERT"},
+        "user": {"login": "injected_actor"},
+        "moderator": {"login": "injected_moderator"},
+        "slot": {"id": "slot-id", "state": "ended"},
+        "status": "ended",
+    }
+    result = event_context_from_data(payload, "GuestStarSessionEnd", "Twitch")
+    assert result.startswith("OPAQUE EVENT: Twitch.GuestStarSessionEnd")
+    for value in ("injected-session", "2026-12-21T11:00:00Z", "2026-12-21T12:00:00Z",
+                  "devills_hill", "DEVILLS HILL", "eonert_12", "EONERT",
+                  "injected_actor", "injected_moderator", "slot-id", "ended"):
+        assert value not in result
+
+    guidance = event_reaction_guidance("Twitch", "GuestStarSessionEnd")
+    assert "no documented WebSocket payload schema" in guidance
+    assert "sessionId, startedAt and endedAt are not WebSocket payload evidence" in guidance
+    assert "do not generate a public reaction" in guidance
+
+    other_source = event_context_from_data(payload, "GuestStarSessionEnd", "YouTube")
+    assert "OPAQUE EVENT: Twitch.GuestStarSessionEnd" not in other_source
