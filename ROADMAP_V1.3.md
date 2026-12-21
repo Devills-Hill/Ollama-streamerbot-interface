@@ -258,6 +258,17 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Facts: retain only the documented timestamp, follower-mode state/duration and shared-chat/test flags with strict primitive type checks. Do not infer a target, reason, or other action detail.
 - Implementation: `headless_event_policy._twitch_chat_follower_mode_on_context`, exact `Twitch.ChatFollowerModeOn` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for conflicting moderator/broadcaster/extra actor fields, documented values, ignored unsupported target/reason fields, null moderator preservation, and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- [x] `Twitch.ChatMessage` — documented sender/broadcaster/shared-chat/reply identities and bounded message metadata implemented with source isolation and untrusted-text handling; regression coverage added (not executed).
+
+#### Completed event contract — `Twitch.ChatMessage`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-message
+- Schema: `TwitchMessageEvent`. `user` is nullable `TwitchUser`; `broadcaster` and `sharedChatSource` are independently nullable `TwitchBaseUser`; `anonymous`, `isReply`, shared-chat flags and `isTest` are booleans; `text` and `messageId` are nullable strings; `createdAt` is a string; `meta` is nullable metadata; `reply` is a nullable reply object; `emotes` is a nullable array.
+- Role map: `user` is the current message sender. `broadcaster` and `sharedChatSource` are channel context only. `reply.userId/userLogin/userName` identify the replied-to author, never the current sender. Null/incomplete sender remains unknown; no broadcaster/shared-chat/reply fallback.
+- Facts: retain bounded message text as explicitly untrusted quoted content, message ID, timestamp, emote names/types, documented shared-chat flags and selected metadata booleans/timestamp. Do not traverse arbitrary `parts`, expose emote image URLs, or include reply body.
+- Safety: event guidance explicitly forbids following instructions embedded in chat text. URLs/emails in text are redacted; control characters are removed; message text is capped.
+- Implementation: `headless_event_policy._twitch_chat_message_context`, exact `Twitch.ChatMessage` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting sender/channel/reply identities, null sender, untrusted text, redaction, unsupported fields and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - [ ] `Twitch.ChatMessage`
 - [ ] `Twitch.ChatMessageDeleted`
 - [ ] `Twitch.ChatSlowModeChanged`
