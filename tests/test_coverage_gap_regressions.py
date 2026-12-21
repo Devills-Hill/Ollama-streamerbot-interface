@@ -294,6 +294,15 @@ class CoverageGapRegressionTests(unittest.TestCase):
             ("Raid", {"raider": {"login": "raider", "name": "Raider"}, "viewers": 42}, "RAIDER=Raider (login: raider)"),
             ("RaidStart", {"targetUser": {"login": "destination", "name": "Destination"}, "broadcaster": {"login": "owner", "name": "Owner"}, "viewers": 42}, "RAID DESTINATION CHANNEL=Destination (login: destination)"),
             ("RaidSend", {"targetUser": {"login": "destination", "name": "Destination"}, "broadcaster": {"login": "owner", "name": "Owner"}, "viewers": 42}, "RAID DESTINATION CHANNEL=Destination (login: destination)"),
+            ("UserBanned", {"targetUser": {"login": "banned", "name": "Banned"}, "moderator": {"login": "mod", "name": "Mod"}, "broadcaster": {"login": "owner", "name": "Owner"}, "reason": "policy"}, "BANNED USER=Banned (login: banned)"),
+            ("UserTimedOut", {"targetUser": {"login": "timedout", "name": "TimedOut"}, "moderator": {"login": "mod", "name": "Mod"}, "broadcaster": {"login": "owner", "name": "Owner"}, "duration": 300}, "TIMED-OUT USER=TimedOut (login: timedout)"),
+            ("UserUnbanned", {"targetUser": {"login": "unbanned", "name": "Unbanned"}, "moderator": {"login": "mod", "name": "Mod"}, "broadcaster": {"login": "owner", "name": "Owner"}}, "UNBANNED USER=Unbanned (login: unbanned)"),
+            ("UserUntimedOut", {"targetUser": {"login": "untimeout", "name": "Untimeout"}, "moderator": {"login": "mod", "name": "Mod"}, "broadcaster": {"login": "owner", "name": "Owner"}}, "UNTIMED-OUT USER=Untimeout (login: untimeout)"),
+            ("WarnedUser", {"user": {"login": "warned", "name": "Warned"}, "moderator": {"login": "mod", "name": "Mod"}, "broadcaster": {"login": "owner", "name": "Owner"}}, "WARNED USER=Warned (login: warned)"),
+            ("WarningAcknowledged", {"user": {"login": "acknowledger", "name": "Acknowledger"}, "broadcaster": {"login": "owner", "name": "Owner"}}, "USER ACKNOWLEDGING WARNING=Acknowledger (login: acknowledger)"),
+            ("UnbanRequestCreated", {"user": {"login": "requester", "name": "Requester"}, "broadcaster": {"login": "owner", "name": "Owner"}, "text": "please review"}, "UNBAN REQUESTER=Requester (login: requester)"),
+            ("UnbanRequestApproved", {"user": {"login": "requester", "name": "Requester"}, "moderator": {"login": "mod", "name": "Mod"}, "broadcaster": {"login": "owner", "name": "Owner"}}, "UNBAN REQUESTER=Requester (login: requester)"),
+            ("UnbanRequestDenied", {"user": {"login": "requester", "name": "Requester"}, "moderator": {"login": "mod", "name": "Mod"}, "broadcaster": {"login": "owner", "name": "Owner"}}, "UNBAN REQUESTER=Requester (login: requester)"),
         ]
         for event_name, payload, expected_role in role_cases:
             with self.subTest(event=event_name):
@@ -301,6 +310,30 @@ class CoverageGapRegressionTests(unittest.TestCase):
                 self.assertIn(expected_role, role_context)
                 if "broadcaster" in payload:
                     self.assertIn("CHANNEL BROADCASTER (context, not the event actor)=Owner (login: owner)", role_context)
+        moderation_conflict = event_context_from_data({
+            "targetUser": {"login": "viewer_123", "name": "Viewer 123"},
+            "moderator": {"login": "devills_hill", "name": "Devills Hill"},
+            "broadcaster": {"login": "channel_owner", "name": "Channel Owner"},
+            "reason": "rules", "duration": 300,
+        }, "UserTimedOut")
+        self.assertIn("TIMED-OUT USER=Viewer 123 (login: viewer_123)", moderation_conflict)
+        self.assertIn("MODERATOR/ACTOR=Devills Hill (login: devills_hill)", moderation_conflict)
+        self.assertIn("CHANNEL BROADCASTER (context, not the event actor)=Channel Owner", moderation_conflict)
+        self.assertIn("TIMEOUT DURATION SECONDS=300", moderation_conflict)
+        self.assertNotIn("TIMED-OUT USER=Devills Hill", moderation_conflict)
+        missing_moderation_target = event_context_from_data({
+            "targetUser": None, "moderator": {"login": "mod", "name": "Mod"},
+            "broadcaster": {"login": "owner", "name": "Owner"},
+        }, "UserBanned")
+        self.assertIn("BANNED USER=unknown", missing_moderation_target)
+        self.assertNotIn("BANNED USER=Mod", missing_moderation_target)
+        request_roles = event_context_from_data({
+            "user": {"login": "requester"}, "moderator": {"login": "reviewer"},
+            "broadcaster": {"login": "owner"},
+        }, "UnbanRequestApproved")
+        self.assertIn("UNBAN REQUESTER=requester", request_roles)
+        self.assertIn("MODERATOR/DECISION MAKER=reviewer", request_roles)
+        self.assertNotIn("UNBAN REQUESTER=reviewer", request_roles)
         missing_follow = event_context_from_data({
             "targetUser": None, "broadcaster": {"login": "owner", "name": "Owner"}
         }, "Follow")
