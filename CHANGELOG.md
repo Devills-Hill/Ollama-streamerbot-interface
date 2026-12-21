@@ -3381,3 +3381,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.SharedChatSubGift` using the official `TwitchChatNotification_SharedSubGiftEvent` schema. Kept nullable giver, recipient, receiving broadcaster and shared-chat source identities distinct; never substituted a channel or recipient for the giver. Added documented community-gift/subscription facts, strict numeric/boolean validation, withheld message/system/badge content and adversarial regression coverage. Did not infer anonymity from Action trigger variables. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.SharedChatUserBanned` using the official `TwitchChannelModerateSharedBanEvent` schema. Kept moderator actor, banned target, receiving broadcaster and shared-chat source distinct; added bounded reason with link/email redaction and strict shared-chat/test flags. Added adversarial regression coverage for role conflicts, null/malformed identities, untrusted reason and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions.
