@@ -710,7 +710,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added for conflicting moderator/broadcaster identities, null-role non-fallback, malformed identities/flags/term arrays, withheld term strings, and source isolation.
 - Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.PollArchived`
+- [x] `Twitch.PollArchived` — official WebSocket page explicitly has no schema; implemented exact-source opaque/silent handling, excluded Action trigger variables, and added adversarial regression coverage (tests not executed).
+
+#### Completed event disposition — `Twitch.PollArchived` (opaque; no published WebSocket schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/poll-archived
+- The official page explicitly states **No Schema Available**. Its client example demonstrates only event subscription and callback delivery; it does not define a `data` payload contract.
+- The separate Poll Archived Action trigger page documents `poll.*` variables (poll ID/title, choices, vote counts, winning choice, duration and timestamps). These Action trigger variables are not WebSocket payload schema and are not consumed as event facts. Generated examples or injected fields are not evidence of a live packet.
+- Contract: exact `Twitch.PollArchived` dispatch returns a fixed opaque disposition. No poll ID, title, choices, votes, winning choice, duration, timestamps, broadcaster, voter, participant, identity or other payload fact is extracted. No public reaction is authorized.
+- Implementation: `_twitch_poll_archived_context`, exact-source dispatch in `event_context_from_data`, and event-specific opaque/silent guidance in `event_reaction_guidance`.
+- Regression coverage added with adversarial poll-shaped data and conflicting broadcaster/user/moderator identities, plus null/non-object payload handling and source isolation.
+- Complete as a safely opaque event contract, not as a schema-backed interpretation. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.PollCompleted`
 - [ ] `Twitch.PollCreated`
 - [ ] `Twitch.PollTerminated`
