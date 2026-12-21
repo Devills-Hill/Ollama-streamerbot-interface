@@ -1067,3 +1067,79 @@ def test_twitch_modiversary_rejects_malformed_identity_and_month_count():
     assert "months=" not in result
     assert "isTest=" not in result
     assert "INJECTION" not in result
+
+
+def test_twitch_pay_it_forward_keeps_forwarder_original_gifter_and_broadcaster_distinct():
+    payload = {
+        "user": {
+            "id": "forwarder-id", "login": "forwarder", "name": "FORWARDER",
+            "monthsSubscribed": 18, "role": 1, "subscribed": True,
+            "subscriptionTier": "1000", "type": "user",
+            "badges": [{"name": "subscriber", "imageUrl": "https://example.invalid/badge"}],
+        },
+        "gifterUser": {"id": "gifter-id", "login": "original_gifter", "name": "ORIGINAL GIFTER"},
+        "gifterIsAnonymous": False,
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "createdAt": "2026-12-21T18:00:00Z",
+        "isTest": False, "isInSharedChat": True,
+        "isSharedChatHost": False, "isFromSharedChatGuest": False,
+        "systemMessage": "untrusted system message", "messageId": "private-message-id",
+        "injectedViewer": {"login": "wrong_person"},
+    }
+    result = event_context_from_data(payload, "PayItForward", "Twitch")
+    assert "FORWARDING USER (user" in result and "login=forwarder" in result
+    assert "ORIGINAL GIFTER (gifterUser" in result and "login=original_gifter" in result
+    assert "CHANNEL BROADCASTER (context only" in result and "login=devills_hill" in result
+    assert "user.monthsSubscribed=18" in result and "user.role=1" in result
+    assert "user.subscribed=true" in result and "user.subscriptionTier=1000" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
+    for withheld in ("untrusted system message", "private-message-id", "wrong_person", "example.invalid"):
+        assert withheld not in result
+
+    guidance = event_reaction_guidance("Twitch", "PayItForward")
+    assert "data.user" in guidance and "data.gifterUser" in guidance
+    assert "gifterIsAnonymous is true" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "PayItForward")
+    assert "FORWARDING USER (user" not in other_source
+
+
+def test_twitch_pay_it_forward_honors_anonymous_original_gifter_and_nullable_roles():
+    payload = {
+        "user": {"id": "forwarder-id", "login": "forwarder"},
+        "gifterUser": {"id": "private-id", "login": "private_gifter", "name": "PRIVATE GIFTER"},
+        "gifterIsAnonymous": True,
+        "broadcaster": None,
+        "createdAt": "2026-12-21T18:00:00Z",
+    }
+    result = event_context_from_data(payload, "PayItForward", "Twitch")
+    assert "login=forwarder" in result
+    assert "ORIGINAL GIFTER (gifterUser)=anonymous" in result
+    assert "private_gifter" not in result and "private-id" not in result
+    assert "CHANNEL BROADCASTER (context only; not either participant)=unknown" in result
+
+    payload["user"] = None
+    payload["gifterIsAnonymous"] = False
+    payload["gifterUser"] = None
+    result = event_context_from_data(payload, "PayItForward", "Twitch")
+    assert "FORWARDING USER (user)=unknown" in result
+    assert "ORIGINAL GIFTER (gifterUser)=unknown" in result
+
+
+def test_twitch_pay_it_forward_rejects_malformed_identity_and_subscription_metadata():
+    payload = {
+        "user": {
+            "id": 123, "login": " ", "name": "FORWARDER\\nINJECTION",
+            "monthsSubscribed": True, "role": 9, "subscribed": "yes",
+            "subscriptionTier": ["1000"],
+        },
+        "gifterUser": {"id": None, "login": "gifter"},
+        "gifterIsAnonymous": "false",
+        "broadcaster": {"id": None, "login": "devills_hill"},
+        "createdAt": 42, "isTest": "false",
+    }
+    result = event_context_from_data(payload, "PayItForward", "Twitch")
+    assert "FORWARDING USER (user)=unknown" in result
+    assert "login=gifter" in result and "login=devills_hill" in result
+    for invalid in ("monthsSubscribed=", "user.role=", "user.subscribed=", "user.subscriptionTier=",
+                    "createdAt=", "isTest=", "INJECTION"):
+        assert invalid not in result
