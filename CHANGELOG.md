@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Twitch.SubCounterRollover` audit. The official WebSocket page explicitly has no schema/properties; exact-source contract remains opaque and silent. The separate Action trigger variables `rollover`, `rolloverCount` and `subCounter` are not WebSocket payload fields and are not imported. No identity, counter, threshold, count or timestamp is inferred. Added adversarial regression tests for conflicting injected identities/facts, null/non-object payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.SuspiciousUserMessage`.
+
+## December 21, 2026
 - V1.3: completed schema-backed `Twitch.Sub` (`TwitchChatNotification_SubEvent`). Kept nullable subscriber identity separate from broadcaster channel context; extracted only documented bounded subscription facts with strict role/numeric/boolean validation; withheld message IDs, system text, badges and badge image URLs; ignored unsupported gifter/actor/source fields. Added adversarial regression tests for conflicting identities, null/malformed data, withheld content and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.SubCounterRollover`.
 
 ## December 21, 2026
