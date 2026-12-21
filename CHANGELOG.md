@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Elgato.CameraHubPrompterBrightnessChanged` audit. The official WebSocket page explicitly publishes no schema and no properties; empty schema/example objects are not a payload contract. Implemented exact-source opaque/silent handling. No brightness values, previous values, prompter, chapter, script, channel, device, owner, content or timestamp are inferred. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected brightness/identity/fact fields, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterChannelsChanged`.
+
+## December 21, 2026
 - V1.3: completed `Elgato.CameraHubPrompterBackgroundColorChanged` audit. The official WebSocket page explicitly publishes no schema or payload properties; implemented exact-source opaque/silent handling. Separate Action trigger variables for current/previous colors and RGBA channels are not WebSocket schema. No color values, prompter, chapter, script, channel, device, owner, content or timestamp are inferred. Added adversarial regression tests for injected color/identity/fact fields, withheld content, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterBrightnessChanged`.
 
 ## December 21, 2026
