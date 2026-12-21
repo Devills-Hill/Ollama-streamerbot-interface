@@ -919,6 +919,28 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("no documented WebSocket payload schema", guidance)
         self.assertIn("do not generate a public reaction", guidance)
 
+    def test_twitch_chat_follower_mode_changed_is_opaque_and_not_a_public_reaction(self):
+        payload = {
+            "moderator": {"id": "mod-1", "login": "eonert_12", "name": "EONERT"},
+            "broadcaster": {"id": "channel-1", "login": "devills_hill", "name": "DEVILLS HILL"},
+            "user": {"login": "wrong-viewer"},
+            "followerMode": True,
+            "followerModeDuration": 30,
+            "createdAt": "2026-12-21T12:34:56Z",
+            "isInSharedChat": True,
+        }
+        details = event_context_from_data(payload, "ChatFollowerModeChanged", "Twitch")
+        self.assertIn("OPAQUE STATUS EVENT: Twitch.ChatFollowerModeChanged", details)
+        self.assertIn("no published WebSocket payload schema", details)
+        for untrusted in ("eonert_12", "EONERT", "devills_hill", "DEVILLS HILL",
+                          "wrong-viewer", "followerMode", "true", "30", "2026-12-21"):
+            self.assertNotIn(untrusted, details)
+        guidance = event_reaction_guidance("Twitch", "ChatFollowerModeChanged", payload)
+        self.assertIn("no documented WebSocket payload schema", guidance)
+        self.assertIn("do not generate a public reaction", guidance)
+        other_source = event_context_from_data(payload, "ChatFollowerModeChanged", "OtherProvider")
+        self.assertNotIn("OPAQUE STATUS EVENT: Twitch.ChatFollowerModeChanged", other_source)
+
     def test_twitch_chat_emote_mode_on_attributes_moderator_and_documented_flags(self):
         payload = {
             "moderator": {"id": "mod-1", "login": "eonert_12", "name": "EONERT", "type": "moderator"},
