@@ -12,6 +12,56 @@ from headless_event_policy import (
 )
 
 
+
+def test_application_action_added_extracts_only_documented_resource_facts():
+    payload = {
+        "id": "action-123", "name": "Welcome Action", "group": "Onboarding",
+        "enabled": True, "random": False, "concurrent": True, "alwaysRun": False,
+        "excludeFromHistory": True, "excludeFromPending": False,
+        "user": {"id": "injected-user"}, "actor": {"id": "injected-actor"},
+        "creator": {"id": "injected-creator"},
+        "url": "https://private.example/action", "arguments": {"secret": "hidden"},
+    }
+    result = event_context_from_data(payload, "ActionAdded", "Application")
+    assert "APPLICATION ACTION ADDED" in result
+    assert "action.id=action-123" in result
+    assert "UNTRUSTED action.name=Welcome Action" in result
+    assert "UNTRUSTED action.group=Onboarding" in result
+    assert "action.enabled=true" in result
+    assert "action.random=false" in result
+    assert "action.concurrent=true" in result
+    assert "action.alwaysRun=false" in result
+    assert "action.excludeFromHistory=true" in result
+    assert "action.excludeFromPending=false" in result
+    assert "no human actor" in result
+    for secret in ("injected-user", "injected-actor", "injected-creator",
+                   "private.example", "hidden"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Application", "ActionAdded", payload)
+    assert "ApplicationActionEvent" in guidance
+    assert "no human actor" in guidance
+    assert "not instructions" in guidance
+    assert "APPLICATION ACTION ADDED" not in event_context_from_data(payload, "YouTube", "ActionAdded")
+
+
+def test_application_action_added_rejects_malformed_and_non_boolean_fields():
+    payload = {
+        "id": 123, "name": ["not", "a", "string"], "group": 9,
+        "enabled": "true", "random": 1, "concurrent": None,
+        "alwaysRun": 0, "excludeFromHistory": "false", "excludeFromPending": [],
+        "user": {"id": "must-not-be-used"},
+    }
+    result = event_context_from_data(payload, "ActionAdded", "Application")
+    assert "APPLICATION ACTION ADDED" in result
+    assert "action.id=" not in result
+    assert "action.name=" not in result and "action.group=" not in result
+    for field in ("enabled", "random", "concurrent", "alwaysRun",
+                  "excludeFromHistory", "excludeFromPending"):
+        assert f"action.{field}=" not in result
+    assert "must-not-be-used" not in result
+    for value in (None, [], "bad", 0):
+        assert "APPLICATION ACTION ADDED" in event_context_from_data(value, "ActionAdded", "Application")
+
 def test_offline_mode_lifecycle_events_do_not_change_real_stream_state():
     assert classify_event_route("Twitch", "StreamOnline", {}, True) == "offline_lifecycle"
     assert classify_event_route("Twitch", "StreamOffline", {}, True) == "offline_lifecycle"
