@@ -254,3 +254,66 @@ def test_twitch_gift_paid_upgrade_keeps_missing_roles_unknown_and_is_source_scop
     assert "data.user" in guidance and "data.gifterUser" in guidance
     assert "broadcaster is channel context only" in guidance
     assert "untrusted content" in guidance
+
+
+
+def test_twitch_gift_sub_keeps_gifter_recipient_and_broadcaster_distinct():
+    result = event_context_from_data({
+        "user": {
+            "id": "gifter-id", "login": "giftgiver", "name": "Gift Giver",
+            "role": 1, "monthsSubscribed": 12, "subscribed": True,
+            "subscriptionTier": "1000",
+        },
+        "recipient": {"id": "recipient-id", "login": "eonert_12", "name": "EONERT"},
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "durationMonths": 3,
+        "cumlativeTotal": 42,
+        "communityGiftId": "community-id",
+        "communitySubGiftCount": 5,
+        "communitySubGiftCumulativeTotal": 17,
+        "fromCommunitySubGift": True,
+        "randomCommunitySubGift": False,
+        "subTier": "1000",
+        "messageId": "gift-message",
+        "createdAt": "2026-12-21T12:00:00Z",
+        "systemMessage": "Gift sent! https://example.com viewer@example.com",
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": False,
+        "isTest": False,
+        "moderator": {"name": "must-not-be-used"},
+        "targetUser": {"name": "must-not-be-used"},
+    }, "GiftSub", "Twitch")
+    assert "GIFT-GIVER" in result and "login=giftgiver" in result
+    assert "GIFT RECIPIENT" in result and "login=eonert_12" in result
+    assert "CHANNEL BROADCASTER" in result and "login=devills_hill" in result
+    assert "durationMonths=3" in result and "cumlativeTotal=42" in result
+    assert "communitySubGiftCount=5" in result
+    assert "communitySubGiftCumulativeTotal=17" in result
+    assert "fromCommunitySubGift=true" in result
+    assert "randomCommunitySubGift=false" in result
+    assert "gifter.monthsSubscribed=12" in result
+    assert "gift-message" in result
+    assert "[link]" in result and "[email]" in result
+    assert "must-not-be-used" not in result
+
+
+def test_twitch_gift_sub_keeps_null_roles_unknown_and_is_source_scoped():
+    result = event_context_from_data({
+        "user": None,
+        "recipient": None,
+        "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
+        "durationMonths": 1,
+    }, "GiftSub", "Twitch")
+    assert "GIFT-GIVER=unknown" in result
+    assert "GIFT RECIPIENT=unknown" in result
+    assert "CHANNEL BROADCASTER" in result
+    other_source = event_context_from_data({
+        "user": {"login": "gifter"},
+        "recipient": {"login": "recipient"},
+    }, "GiftSub", "YouTube")
+    assert "GIFT-GIVER" not in other_source
+    guidance = event_reaction_guidance("Twitch", "GiftSub")
+    assert "data.user" in guidance and "data.recipient" in guidance
+    assert "broadcaster is channel context only" in guidance
+    assert "untrusted content" in guidance
