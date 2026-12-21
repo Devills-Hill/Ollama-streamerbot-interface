@@ -3482,3 +3482,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Twitch.WarnedUser` from the official `TwitchChannelModerateWarnedUserEvent` contract. Kept moderator actor, warned-user subject and broadcaster channel context distinct; bounded and sanitized untrusted reason; extracted createdAt and strict Shared Chat/test flags. Added adversarial regression tests for role conflicts, null/malformed identities, reason redaction, unsupported fields, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.WarningAcknowledged`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Twitch.WarningAcknowledged` from the official `TwitchWarningAcknowledgedEvent` contract. Kept acknowledging user and broadcaster channel context distinct; did not infer a moderator/actor role; bounded and sanitized untrusted reason; extracted createdAt and strict Shared Chat/test flags. Added adversarial regression tests for role conflicts, null/malformed identities, reason redaction, unsupported fields, strict types and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.Whisper`.
