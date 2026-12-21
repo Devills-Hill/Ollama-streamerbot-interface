@@ -1,4 +1,7 @@
 ## December 22, 2026
+- V1.3: completed `Elgato.CameraHubPrompterHorizontalMarginChanged` audit. The official WebSocket page explicitly publishes no schema or payload properties; implemented exact-source opaque/silent handling. No horizontal margin, margin value/units, previous margin, layout settings, prompter, chapter, script, channel, device, owner, identifiers or timestamp is inferred. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected margin/value/unit/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterLineSpacingChanged`.
+
+## December 22, 2026
 - V1.3: completed `Elgato.CameraHubPrompterFontSizeChanged` audit. The official WebSocket page explicitly publishes no schema or payload properties; implemented exact-source opaque/silent handling. No font size/value, previous font size, typography settings, prompter, chapter, script, channel, device, owner, identifiers or timestamp is inferred. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected size/value/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterHorizontalMarginChanged`.
 
 ## December 22, 2026
