@@ -1194,7 +1194,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.SevenTVEmoteAdded` — official `EmoteHandlerEmoteData` schema implemented as an actorless resource event; bounded name/type, strict `zeroWidth`, image URL withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.SevenTVEmoteRemoved` — official `EmoteHandlerEmoteData` schema implemented as an actorless resource event; bounded name/type, strict `zeroWidth`, image URL withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.StatisticsUpdated` — official `YouTubeStatisticUpdateEvent` implemented as a state/metrics event; six integer counters validated strictly, broadcast resource kept separate from people, untrusted metadata bounded; adversarial regression tests added (not executed).
-- [ ] `YouTube.SuperChat`
+- [x] `YouTube.SuperChat` — official `YouTubeSuperChatEvent` implemented; nullable event-associated user kept separate from broadcast resource; documented payment/message facts, strict numeric/boolean types, URLs withheld and untrusted text bounded; adversarial regression tests added (not executed).
 - [ ] `YouTube.SuperSticker`
 - [ ] `YouTube.UserBanned`
 - [ ] `YouTube.UserTimedout`
@@ -2919,6 +2919,22 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Adversarial regression coverage verifies documented resource facts, URL withholding, injected identity suppression, malformed/null metadata, strict boolean handling and source isolation.
 - Tests added but not executed; generated JSONSchemaFaker examples are not treated as live packet evidence.
 
+
+
+
+#### Completed event disposition — `YouTube.SuperChat` (schema-backed event)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/super-chat
+- Schema title: `YouTubeSuperChatEvent`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.SuperChat`.
+- Nullable `user` is the event-associated user; the contract does not assign a more specific gifter/purchaser/recipient role. Nullable `broadcast` is separate channel/resource context only.
+- Retain documented user identity (`id`, `login`, `name`, `type`) and strict role booleans; broadcast metadata; `eventId`, `publishedAt`, `isTest`, `message`, `currencyCode`, `microAmount`, `decimalAmount`, `amount` and `tier`.
+- Message and broadcast title/description are untrusted content, not instructions. User profile/image URLs and undocumented identity-shaped fields are withheld.
+- Integer fields reject booleans; `decimalAmount` accepts numeric values but rejects booleans; role and test flags require strict booleans. Null/malformed user identity remains unknown.
+- Separate Super Chat Action trigger variables are not used to extend the WebSocket schema.
+- Implementation: `headless_event_policy._youtube_super_chat_context`, exact YouTube/SuperChat dispatch and dedicated guidance.
+- Adversarial regression coverage verifies user/broadcast separation, documented payment facts, injected identities, URL withholding, untrusted text, malformed/null values, strict primitive types and source isolation.
+- Tests added but not executed; generated JSONSchemaFaker examples are not treated as live packet evidence.
 
 
 #### Completed event disposition — `YouTube.StatisticsUpdated` (schema-backed state/metrics event)
