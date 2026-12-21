@@ -1,4 +1,7 @@
 ## December 22, 2026
+- V1.3: completed `Elgato.CameraHubPrompterFontColorChanged` audit. The official WebSocket page explicitly publishes no schema or payload properties; implemented exact-source opaque/silent handling. No font color, color channels, hex/RGB/RGBA values, previous color, typography settings, prompter, chapter, script, channel, device, owner, identifiers or timestamp is inferred. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected color/channel/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterFontSizeChanged`.
+
+## December 22, 2026
 - V1.3: completed `Elgato.CameraHubPrompterFontChanged` audit. The official WebSocket page explicitly publishes no schema or payload properties; implemented exact-source opaque/silent handling. No font family/name, previous font, typography settings, prompter, chapter, script, channel, device, owner, identifiers or timestamp is inferred. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected font/typography/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubPrompterFontColorChanged`.
 
 ## December 22, 2026
