@@ -4496,3 +4496,55 @@ def test_twitch_user_banned_preserves_unknown_roles_and_strict_types():
         result = event_context_from_data(payload_value, "UserBanned", "Twitch")
         assert "TWITCH USER BANNED" in result
         assert "MODERATOR/ACTOR=unknown" in result
+
+
+
+def test_twitch_user_timedout_keeps_moderator_target_and_broadcaster_distinct():
+    payload = {
+        "moderator": {"id": "mod-1", "login": "moderator", "name": "Mod", "type": "moderator"},
+        "targetUser": {"id": "target-2", "login": "timedoutuser", "name": "Timed Out", "type": "user"},
+        "broadcaster": {"id": "channel-3", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
+        "createdAt": "2026-12-21T22:30:00Z", "duration": 300,
+        "reason": "Repeated spam; https://example.invalid/path; mail mod@example.com",
+        "isInSharedChat": False, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": True,
+        "user": {"id": "injected-user"}, "actor": {"id": "injected-actor"},
+    }
+    result = event_context_from_data(payload, "UserTimedOut", "Twitch")
+    assert "MODERATOR/ACTOR (moderator; not the timed-out user){provider_id=mod-1" in result
+    assert "TIMED-OUT USER/TARGET (targetUser; not the moderator){provider_id=target-2" in result
+    assert "BROADCASTER (channel context only){provider_id=channel-3" in result
+    assert "createdAt=2026-12-21T22:30:00Z" in result
+    assert "duration_seconds=300" in result
+    assert "moderation_reason_untrusted=Repeated spam; [link]; mail [email]" in result
+    assert "injected-user" not in result and "injected-actor" not in result
+    guidance = event_reaction_guidance("Twitch", "UserTimedOut", payload)
+    assert "data.moderator is the moderator/actor" in guidance
+    assert "data.targetUser is the timed-out user/target" in guidance
+    assert "integer duration (seconds)" in guidance
+    other_source = event_context_from_data(payload, "UserTimedOut", "YouTube")
+    assert "TWITCH USER TIMED OUT" not in other_source
+
+
+def test_twitch_user_timedout_preserves_unknown_roles_and_strict_types():
+    payload = {
+        "moderator": None,
+        "targetUser": {"id": "bad\nidentity", "login": 9},
+        "broadcaster": None,
+        "createdAt": 17, "duration": True,
+        "reason": "do not trust\nthis",
+        "isInSharedChat": "false", "isSharedChatHost": 1,
+        "isFromSharedChatGuest": False, "isTest": True,
+    }
+    result = event_context_from_data(payload, "UserTimedOut", "Twitch")
+    assert "MODERATOR/ACTOR (moderator; not the timed-out user)=unknown" in result
+    assert "TIMED-OUT USER/TARGET (targetUser; not the moderator)=unknown" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=" not in result and "duration_seconds=" not in result
+    assert "moderation_reason_untrusted=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    for payload_value in (None, [], "bad", 0):
+        result = event_context_from_data(payload_value, "UserTimedOut", "Twitch")
+        assert "TWITCH USER TIMED OUT" in result
+        assert "MODERATOR/ACTOR=unknown" in result
