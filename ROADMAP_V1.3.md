@@ -1192,7 +1192,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.PollUpdated` — official `YouTubeGenericPollEvent` schema implemented; poll facts and broadcast resource kept separate from human identities; strict integer/boolean handling, untrusted poll text and URL withholding; adversarial regression tests added (not executed).
 - [x] `YouTube.PresentViewers` — official WebSocket page explicitly says No Schema Available; kept exact-source payload opaque/silent; documented Action trigger viewer list and threshold are not WebSocket schema; adversarial opacity tests added (not executed).
 - [x] `YouTube.SevenTVEmoteAdded` — official `EmoteHandlerEmoteData` schema implemented as an actorless resource event; bounded name/type, strict `zeroWidth`, image URL withheld; adversarial regression tests added (not executed).
-- [ ] `YouTube.SevenTVEmoteRemoved`
+- [x] `YouTube.SevenTVEmoteRemoved` — official `EmoteHandlerEmoteData` schema implemented as an actorless resource event; bounded name/type, strict `zeroWidth`, image URL withheld; adversarial regression tests added (not executed).
 - [ ] `YouTube.StatisticsUpdated`
 - [ ] `YouTube.SuperChat`
 - [ ] `YouTube.SuperSticker`
@@ -2916,6 +2916,18 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - The schema defines nullable `name`, nullable `type`, nullable `imageUrl`, and required boolean `zeroWidth`. It defines no human actor, creator, user, moderator or broadcaster identity.
 - Retain bounded, control-character-free name/type and strict boolean zeroWidth only. Withhold imageUrl; ignore injected identity-shaped and undocumented fields.
 - Implementation: `headless_event_policy._youtube_seventv_emote_added_context`, exact YouTube/SevenTVEmoteAdded dispatch and dedicated actorless resource guidance.
+- Adversarial regression coverage verifies documented resource facts, URL withholding, injected identity suppression, malformed/null metadata, strict boolean handling and source isolation.
+- Tests added but not executed; generated JSONSchemaFaker examples are not treated as live packet evidence.
+
+
+#### Completed event disposition — `YouTube.SevenTVEmoteRemoved` (schema-backed resource event)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/seven-tv-emote-removed
+- Schema title: `EmoteHandlerEmoteData`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.SevenTVEmoteRemoved`.
+- The schema defines nullable `name`, nullable `type`, nullable `imageUrl`, and required boolean `zeroWidth`. It defines no human actor, creator, user, moderator or broadcaster identity.
+- Retain bounded, control-character-free name/type and strict boolean zeroWidth only. Withhold imageUrl; ignore injected identity-shaped and undocumented fields.
+- Implementation: `headless_event_policy._youtube_seventv_emote_removed_context`, exact YouTube/SevenTVEmoteRemoved dispatch and dedicated actorless resource guidance.
 - Adversarial regression coverage verifies documented resource facts, URL withholding, injected identity suppression, malformed/null metadata, strict boolean handling and source isolation.
 - Tests added but not executed; generated JSONSchemaFaker examples are not treated as live packet evidence.
 
