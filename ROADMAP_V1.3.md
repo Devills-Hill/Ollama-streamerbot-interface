@@ -269,8 +269,21 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [ ] `Twitch.VipRemoved`
 - [ ] `Twitch.WarnedUser`
 - [ ] `Twitch.WarningAcknowledged`
-- [ ] `Twitch.WatchStreak`
+- [x] `Twitch.WatchStreak` — source-specific contract implemented; viewer subject and broadcaster context are separately labelled; unknown viewer remains unknown; regression fixtures/tests added (not executed).
 - [ ] `Twitch.Whisper`
+
+
+
+#### Completed event contract — `Twitch.WatchStreak`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/watch-streak
+- Exact source/event key: `Twitch.WatchStreak`.
+- Schema-confirmed identity paths: `data.user.id/login/name` is the streak owner; `data.broadcaster.id/login/name` is channel context only. Both identity objects may be null.
+- Schema-confirmed facts handled: `data.streakCount` and `data.channelPointsAwarded`, accepted only as bounded non-negative integers.
+- Implementation: `headless_event_policy._watch_streak_event_context`; exact source + event match in `event_context_from_data`; source is passed through `HeadlessRuntime._generate_event_reaction`.
+- Regression coverage added for conflicting viewer/broadcaster identities, null/missing/malformed viewer identity, numeric facts, and source/event collision isolation in `tests/test_coverage_gap_regressions.py`.
+- Unknown/missing viewer is explicitly labelled unknown and broadcaster is explicitly prohibited as a substitute.
+- Static review complete. Tests were added but not executed; no live packet acceptance is claimed.
 
 ### 3.4 YouTube event queue — all 31 documented event types
 
@@ -1154,4 +1167,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
 - Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** the complete documentation-derived event queue is now listed in Sections 3.3–3.5; next implement Step 1's WatchStreak regression. Do not request user-exported data as a prerequisite.
+- **Next action:** the `Twitch.WatchStreak` source-specific regression contract is implemented and checked off; next process the first remaining Twitch queue entry, `Twitch.AdRun`, through all 12 steps. Do not request user-exported data as a prerequisite.
