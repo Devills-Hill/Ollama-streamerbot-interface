@@ -2692,3 +2692,43 @@ def test_twitch_reward_updated_ignores_action_like_fields_and_non_object_payload
     other_source = event_context_from_data(adversarial, "RewardUpdated", "YouTube")
     assert "OPAQUE STATUS EVENT" not in other_source
     assert "Action-like title" not in other_source
+
+
+def test_twitch_seventv_emote_added_maps_resource_without_inventing_human_actor():
+    payload = {
+        "name": "c0Lar", "imageUrl": "https://cdn.7tv.app/emote/example/4x.webp",
+        "type": "7TVChannel", "zeroWidth": True,
+    }
+    result = event_context_from_data(payload, "SevenTVEmoteAdded", "Twitch")
+    assert "RESOURCE EVENT: SevenTV emote added" in result
+    assert "no human actor or event subject is defined" in result
+    assert "emote_name=c0Lar" in result
+    assert "emote_type=7TVChannel" in result
+    assert "zero_width=true" in result
+    assert "cdn.7tv.app" not in result and "imageUrl" not in result
+    guidance = event_reaction_guidance("Twitch", "SevenTVEmoteAdded", payload)
+    assert "not a human action" in guidance
+    assert "Do not infer a creator, user, moderator or broadcaster actor" in guidance
+
+
+def test_twitch_seventv_emote_added_validates_nullable_fields_and_source_identity():
+    payload = {
+        "name": None, "imageUrl": "https://private.invalid/emote.webp",
+        "type": 123, "zeroWidth": "true",
+        "user": {"login": "invented_actor"},
+        "broadcaster": {"login": "invented_channel"},
+        "createdAt": "2026-12-21T21:00:00Z",
+    }
+    result = event_context_from_data(payload, "SevenTVEmoteAdded", "Twitch")
+    assert "RESOURCE EVENT: SevenTV emote added" in result
+    assert "emote_name=" not in result and "emote_type=" not in result
+    assert "zero_width=" not in result
+    for withheld in ("private.invalid", "invented_actor", "invented_channel", "2026-12-21"):
+        assert withheld not in result
+    for invalid in (None, [], "untrusted"):
+        assert "emote metadata unknown" in event_context_from_data(
+            invalid, "SevenTVEmoteAdded", "Twitch"
+        )
+    other_source = event_context_from_data(payload, "SevenTVEmoteAdded", "YouTube")
+    assert "SevenTV emote added" not in other_source
+    assert "invented_actor" not in other_source
