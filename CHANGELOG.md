@@ -3570,3 +3570,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `YouTube.NewSubscriber` (`YouTubeNewSubscriberEvent`). Preserved nullable event-associated subscriber identity, retained documented user identity/role flags and strict test marker, ignored injected broadcaster/recipient/gifter/moderator fields and withheld profile URLs. Added adversarial tests for identity separation, null/malformed fields, strict booleans and source isolation. Also corrected the adjacent Sponsor Only Started guidance dispatch so its exact-event instructions are independently reachable. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.PollClosed`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.PollClosed` (`YouTubePollClosedEvent`). Added poll-result and winning-option extraction, strict integer/boolean validation, untrusted poll text handling and separate broadcast resource context; no human actor/voter identities are inferred. Added adversarial tests for injected identities, malformed/null values and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.PollStarted`.
