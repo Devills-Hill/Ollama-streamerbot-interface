@@ -3638,3 +3638,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: implemented schema-backed `Application.CommandUpdated` (`ApplicationCommandEvent`) as a command-resource update event with no human actor, updater or requester. Retained only bounded id, nullable name/group and strict enabled boolean; treated names/groups as untrusted metadata and ignored injected identities/undocumented fields. Added adversarial regression tests for resource-only classification, malformed/null values, strict booleans and exact-source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Application event checklist complete; next source group: `Command` (`Command.Cooldown`).
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `Command.Cooldown` (`CommandCooldownEvent`). Kept nullable event-associated user identity separate from command metadata; retained only documented viewer fields, command metadata, cooldown integers, message/timestamp and strict booleans. Injected actor/broadcaster/moderator identities are ignored; command text and message remain untrusted. Added adversarial regression tests for null identity, malformed values, strict primitive types and exact-source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Command.Triggered`.
