@@ -821,7 +821,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.ReSub` — schema-backed resubscriber, optional gifter and broadcaster roles kept distinct; anonymous gifter suppression and adversarial regression tests added (not executed).
 - [x] `Twitch.RewardCreated` — official WebSocket page has no schema; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
 - [x] `Twitch.RewardDeleted` — official WebSocket page has no schema; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
-- [ ] `Twitch.RewardRedemption`
+- [x] `Twitch.RewardRedemption` — schema-backed redeemer/broadcaster/reward roles and documented redemption metadata implemented with adversarial regression tests (not executed).
 - [ ] `Twitch.RewardRedemptionUpdated`
 - [ ] `Twitch.RewardUpdated`
 - [ ] `Twitch.SevenTVEmoteAdded`
@@ -2116,4 +2116,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented an exact-source opaque/silent contract. No reward ID/title/cost/prompt/settings, deleter, creator, broadcaster, actor, user, timestamp or other payload fact is extracted or inferred. Similarly named payload fields and separate Action trigger variables are not WebSocket schema evidence. No public reaction is authorized by guessed payload contents.
 - Added adversarial regression coverage injecting reward/action-like fields and conflicting user/broadcaster/deleter/creator identities; verifies opaque handling, no public reaction guidance, null/non-object handling and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.RewardRedemption`.
+
+### Event audit — Twitch.RewardRedemption — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.RewardRedemption` event against the official WebSocket event page and its published JSON Schema.
+- `data.user` is the redeemer; `data.broadcaster` is channel context only. Both identity objects are nullable; missing, null or malformed redeemer identity remains unknown and is never replaced with the broadcaster. `data.reward` is a distinct nullable reward resource, not a person.
+- Implemented exact-source extraction of bounded redeemer/broadcaster identity fields, documented reward identity/title/prompt/group/cost and configuration flags, redemptionId/status, counter/userCounter, createdAt/redeemedAt and shared-chat/test flags. Numeric and boolean types are strictly validated; strings are bounded and sanitized. User-controlled `userInput` is withheld and never treated as instructions.
+- Added adversarial regression coverage for conflicting roles, null/malformed identities, reward metadata and numeric/boolean validation, untrusted userInput withholding, non-object payloads and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.RewardRedemptionUpdated`.
