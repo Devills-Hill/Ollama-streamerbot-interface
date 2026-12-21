@@ -1933,3 +1933,85 @@ def test_twitch_prime_paid_upgrade_rejects_malformed_metadata_and_identity_field
                     "subscriber.subscriptionTier=", "upgradeTier=", "upgradeTierString=",
                     "createdAt=", "isTest=", "isInSharedChat=", "INJECTION"):
         assert invalid not in result
+
+
+def test_twitch_pyramid_broken_keeps_breaker_and_pyramid_owner_distinct():
+    payload = {
+        "user": {
+            "id": "breaker-id", "name": "eonert_12", "display": "EONERT",
+            "role": 2, "subscribed": True, "type": "subscriber",
+        },
+        "ownerId": "owner-id", "ownerUsername": "devills_hill",
+        "ownerDisplay": "DEVILLS HILL",
+        "total": 8, "width": 4, "emote": "Kappa",
+        "FirstMessage": True, "FirstMessageTimestamp": "2026-12-21T20:00:00Z",
+        "ReturningChatter": False,
+        "broadcaster": {"id": "broadcaster-id", "login": "third_person"},
+        "creator": {"login": "must_not_be_used"},
+    }
+    result = event_context_from_data(payload, "PyramidBroken", "Twitch")
+    assert "PYRAMID BREAKER (user; person who broke the pyramid)={provider_id=breaker-id, login=eonert_12, display_name=EONERT}" in result
+    assert "PYRAMID OWNER (person who initiated the pyramid; not the breaker)={provider_id=owner-id, login=devills_hill, display_name=DEVILLS HILL}" in result
+    assert "total=8" in result and "width=4" in result and "emote=Kappa" in result
+    assert "FirstMessage=true" in result and "ReturningChatter=false" in result
+    assert "FirstMessageTimestamp=2026-12-21T20:00:00Z" in result
+    assert "breaker.role=2" in result and "breaker.subscribed=true" in result
+    assert "breaker.type=subscriber" in result
+    for withheld in ("third_person", "must_not_be_used", "broadcaster-id"):
+        assert withheld not in result
+
+    guidance = event_reaction_guidance("Twitch", "PyramidBroken", payload)
+    assert "data.user" in guidance and "ownerId, ownerUsername and ownerDisplay" in guidance
+    assert "Never merge or substitute these identities" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "PyramidBroken")
+    assert "PYRAMID BREAKER" not in other_source
+
+
+def test_twitch_pyramid_broken_never_falls_back_between_breaker_and_owner():
+    payload = {
+        "user": None,
+        "ownerId": None,
+        "ownerUsername": "devills_hill",
+        "ownerDisplay": None,
+    }
+    result = event_context_from_data(payload, "PyramidBroken", "Twitch")
+    assert "PYRAMID BREAKER (user; person who broke the pyramid)=unknown" in result
+    assert "PYRAMID OWNER" in result and "login=devills_hill" in result
+    assert "EONERT" not in result
+
+    payload = {
+        "user": {"id": "breaker-id", "name": "eonert_12", "display": "EONERT",
+                 "role": 1, "subscribed": False},
+        "ownerId": None, "ownerUsername": None, "ownerDisplay": None,
+    }
+    result = event_context_from_data(payload, "PyramidBroken", "Twitch")
+    assert "login=eonert_12" in result
+    assert "PYRAMID OWNER (person who initiated the pyramid; not the breaker)=unknown" in result
+
+
+def test_twitch_pyramid_broken_rejects_malformed_identity_and_metadata_fields():
+    payload = {
+        "user": {
+            "id": 123, "name": " ", "display": "BAD\\nDISPLAY",
+            "role": True, "subscribed": "yes", "type": ["subscriber"],
+        },
+        "ownerId": 123, "ownerUsername": " ", "ownerDisplay": "BAD\\nOWNER",
+        "total": True, "width": "4", "emote": 42,
+        "FirstMessage": "true", "FirstMessageTimestamp": 42,
+        "ReturningChatter": 0,
+    }
+    result = event_context_from_data(payload, "PyramidBroken", "Twitch")
+    assert "PYRAMID BREAKER (user; person who broke the pyramid)=unknown" in result
+    assert "PYRAMID OWNER (person who initiated the pyramid; not the breaker)=unknown" in result
+    for invalid in ("total=", "width=", "emote=", "FirstMessage=", "ReturningChatter=",
+                    "FirstMessageTimestamp=", "breaker.role=", "breaker.subscribed=",
+                    "breaker.type=", "BAD", "DISPLAY", "OWNER"):
+        assert invalid not in result
+
+
+def test_twitch_pyramid_broken_handles_non_object_payloads_without_identity_fallback():
+    for payload in (None, [], "untrusted"):
+        result = event_context_from_data(payload, "PyramidBroken", "Twitch")
+        assert "PYRAMID BREAKER" in result
+        assert "PYRAMID OWNER" in result
+        assert "unknown" in result
