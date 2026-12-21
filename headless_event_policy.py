@@ -545,6 +545,12 @@ def _twitch_chat_follower_mode_off_context(data: dict | None) -> str:
 
 
 
+def _twitch_chat_follower_mode_on_context(data: dict | None) -> str:
+    """Attribute follower-mode activation using the documented moderator and channel roles."""
+    # The On and Off events share the same documented payload schema and role semantics.
+    return _twitch_chat_follower_mode_off_context(data)
+
+
 def _twitch_chat_follower_mode_changed_context(data: dict | None) -> str:
     """Keep the undocumented Twitch follower-mode-changed payload opaque."""
     return (
@@ -694,6 +700,8 @@ def event_context_from_data(
         return _twitch_chat_follower_mode_changed_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatfollowermodeoff":
         return _twitch_chat_follower_mode_off_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatfollowermodeon":
+        return _twitch_chat_follower_mode_on_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatemotemodeon":
         return _twitch_chat_emote_mode_on_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatemotemodeoff":
@@ -973,6 +981,8 @@ def event_reaction_guidance(
         return "This Twitch charity-started event has no documented WebSocket payload schema. Do not infer donor, campaign, charity, broadcaster or fundraising details from trigger variables or undocumented payload fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatfollowermodeoff":
         return "A Twitch follower-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented followerMode, followerModeDuration, createdAt and shared-chat/test flags; do not infer targets or reason."
+    if str(source or "").strip().casefold() == "twitch" and name == "chatfollowermodeon":
+        return "A Twitch follower-mode-on event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented followerMode, followerModeDuration, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatfollowermodechanged":
         return "This Twitch follower-mode-changed event has no documented WebSocket payload schema. Do not infer moderator, broadcaster, follower-mode state or duration from undocumented fields or trigger variables; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatcleared":
