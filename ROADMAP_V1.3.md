@@ -600,6 +600,12 @@ V1.3 cannot be called complete until:
 ### Step 0 — Establish the event catalogue
 Capture `GetEvents`, Streamer.bot version, source groups and exact event names. Commit the sanitized catalogue manifest. Do not begin event implementation until the inventory can be reconciled.
 
+**Existing dashboard retrieval path:** capability discovery already requests `GetInfo` and `GetEvents`, and the read-only endpoint `/api/v1/streamerbot/capabilities` exposes the cached discovery result. After the dashboard reports Streamer.bot connected and capability discovery has completed, open that endpoint in the same authenticated browser session as the dashboard. Extract only:
+- `capabilities.GetInfo.info.version` (and `name`, if present);
+- `capabilities.GetEvents` including its `status` and complete event catalogue payload.
+
+Do not share the full capabilities response: it contains unrelated discovery data. Do not include dashboard tokens, Streamer.bot passwords, chat data or action details. If `GetEvents.status` is not `ok`, record the failure and stop; do not infer the installed catalogue from the documentation snapshot. Record the capture date/time and preserve the exact category and event-name spelling in the committed manifest.
+
 ### Step 1 — Reproduce and lock the WatchStreak regression
 Build the exact conflicting-identity fixture: `data.user = eonert_12`, `data.broadcaster = Devills_Hill`, `streakCount = 20`. Assert the event subject is EONERT and broadcaster is context only. Add prompt-level assertions that the model is told not to transfer the streak to the broadcaster.
 
