@@ -443,3 +443,41 @@ def test_twitch_goal_progress_uses_documented_goal_fields_and_keeps_broadcaster_
     guidance = event_reaction_guidance("Twitch", "GoalProgress")
     assert "channel context only" in guidance
     assert "There is no documented human actor, contributor or target" in guidance
+
+
+
+def test_twitch_guest_star_guest_update_without_schema_stays_opaque():
+    payload = {
+        "guest": {"id": "guest-id", "login": "invented_guest"},
+        "broadcaster": {"id": "channel-id", "login": "devills_hill"},
+        "slot": {"id": "slot-id", "state": "live"},
+        "sessionId": "session-id",
+        "status": "accepted",
+        "user": {"login": "injected_actor"},
+        "moderator": {"login": "injected_moderator"},
+    }
+    result = event_context_from_data(payload, "GuestStarGuestUpdate", "Twitch")
+    assert result.startswith("OPAQUE EVENT: Twitch.GuestStarGuestUpdate")
+    for value in ("invented_guest", "devills_hill", "slot-id", "session-id", "injected_actor", "injected_moderator"):
+        assert value not in result
+    guidance = event_reaction_guidance("Twitch", "GuestStarGuestUpdate")
+    assert "no published WebSocket payload schema" in guidance
+    assert "Do not generate a public reaction" in guidance
+    other_source = event_context_from_data(payload, "GuestStarGuestUpdate", "YouTube")
+    assert "OPAQUE EVENT: Twitch.GuestStarGuestUpdate" not in other_source
+
+
+
+def test_twitch_goal_end_keeps_ended_at_contract_separate_from_goal_progress():
+    result = event_context_from_data({
+        "broadcaster": {"login": "channel_context"},
+        "id": "goal-id", "type": "follower", "description": "goal ended",
+        "currentAmount": 10, "targetAmount": 10,
+        "createdAt": "created", "startedAt": "started", "endedAt": "ended",
+    }, "GoalEnd", "Twitch")
+    assert "endedAt=ended" in result
+    progress = event_context_from_data({
+        "broadcaster": {"login": "channel_context"},
+        "currentAmount": 5, "targetAmount": 10, "endedAt": "must-not-appear",
+    }, "GoalProgress", "Twitch")
+    assert "endedAt" not in progress and "must-not-appear" not in progress
