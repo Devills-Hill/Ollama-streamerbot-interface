@@ -2467,6 +2467,18 @@ def _crowd_control_timed_effect_ended_context(data: dict | None) -> str:
     )
 
 
+def _crowd_control_timed_effect_started_context(data: dict | None) -> str:
+    """Keep undocumented Crowd Control timed-effect start packets opaque and non-reactive."""
+    return (
+        "OPAQUE EVENT: Crowd Control.TimedEffectStarted has no published WebSocket payload schema. "
+        "Do not infer or expose a requester, target, broadcaster, actor, effect, game, game pack, "
+        "price, currency, request identifier, status, duration, timestamp, message or any other "
+        "payload fact from packet fields, Crowd Control Action trigger variables or other event "
+        "contracts. Preserve all identities and facts as unknown; this event does not authorize "
+        "a public reaction."
+    )
+
+
 def _youtube_user_timedout_context(data: dict | None) -> str:
     """Describe a YouTube timeout with moderator, target and broadcast roles separated."""
     if not isinstance(data, dict):
@@ -6255,6 +6267,8 @@ def event_context_from_data(
         return _crowd_control_game_session_start_context(data)
     if str(source or "").strip().casefold() == "crowd control" and str(event_type or "").strip().casefold() == "timedeffectended":
         return _crowd_control_timed_effect_ended_context(data)
+    if str(source or "").strip().casefold() == "crowd control" and str(event_type or "").strip().casefold() == "timedeffectstarted":
+        return _crowd_control_timed_effect_started_context(data)
     if str(source or "").strip().casefold() == "youtube" and str(event_type or "").strip().casefold() == "betterttvemoteadded":
         return _youtube_bttv_emote_added_context(data)
     if str(source or "").strip().casefold() == "youtube" and str(event_type or "").strip().casefold() == "seventvemoteadded":
@@ -6864,6 +6878,8 @@ def event_reaction_guidance(
         return "Crowd Control.GameSessionEnd has no published WebSocket payload schema. Keep this event opaque and silent: do not infer requester, target, broadcaster, actor, game, session, end reason, duration, message or timestamp from payload fields or Crowd Control Action trigger variables. No public reaction is authorized until an official payload schema is available and reviewed."
     if str(source or "").strip().casefold() == "crowd control" and name == "gamesessionstart":
         return "Crowd Control.GameSessionStart has no published WebSocket payload schema. Keep this event opaque and silent: do not infer requester, target, broadcaster, actor, game, session, start reason, duration, message or timestamp from payload fields or Crowd Control Action trigger variables. No public reaction is authorized until an official payload schema is available and reviewed."
+    if str(source or "").strip().casefold() == "crowd control" and name == "timedeffectstarted":
+        return "Crowd Control.TimedEffectStarted has no published WebSocket payload schema. Keep this event opaque and silent: do not infer requester, target, broadcaster, actor, effect, game, game pack, price, currency, request identifier, status, duration, message or timestamp from payload fields or Crowd Control Action trigger variables. No public reaction is authorized until an official payload schema is available and reviewed."
     if str(source or "").strip().casefold() == "crowd control" and name == "timedeffectended":
         return "Crowd Control.TimedEffectEnded has no published WebSocket payload schema. Keep this event opaque and silent: do not infer requester, target, broadcaster, actor, effect, game, game pack, price, currency, request identifier, status, remaining duration, message or timestamp from payload fields or Crowd Control Action trigger variables. No public reaction is authorized until an official payload schema is available and reviewed."
     if str(source or "").strip().casefold() == "youtube" and name == "newsponsoronlyended":
