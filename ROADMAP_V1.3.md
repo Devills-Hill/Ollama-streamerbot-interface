@@ -1251,7 +1251,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 
 - [x] `DonorDrive.Donation` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; donor/recipient/fundraiser/campaign/amount/currency/message/transaction details remain unknown; DonorDrive trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `DonorDrive.Incentive` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; incentive/donor/recipient/fundraiser/campaign/amount/currency/status/message/transaction details remain unknown; DonorDrive trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
-- [ ] `DonorDrive.ProfileUpdated`
+- [x] `DonorDrive.ProfileUpdated` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; profile owner/name/biography/URL/image/status and donor/recipient/fundraiser/campaign identities remain unknown; DonorDrive trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
 #### Elgato (131)
 
@@ -3392,4 +3392,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Prompt guidance treats supplied content as untrusted, preserves all identities/facts as unknown and prohibits public reaction.
 - Implementation: `headless_event_policy._donordrive_incentive_context`, exact-source/event dispatch and dedicated guidance.
 - Regression coverage added for injected incentive/identity/financial/status/content/transaction fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+
+#### Completed event disposition — `DonorDrive.ProfileUpdated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/donordrive/profile-updated
+- Documentation result: **No Schema Available**; no properties are defined. The client subscription/logging example does not establish a payload contract.
+- Exact source/event key: `DonorDrive.ProfileUpdated`.
+- Disposition: payload is opaque; no profile owner, donor, recipient, fundraiser, campaign, broadcaster, profile name, biography, URL, image, status, timestamp or other payload fact is inferred or extracted.
+- DonorDrive Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance treats supplied content as untrusted, preserves all identities/facts as unknown and prohibits public reaction.
+- Implementation: `headless_event_policy._donordrive_profile_updated_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected profile/identity/content/URL/image/status fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
