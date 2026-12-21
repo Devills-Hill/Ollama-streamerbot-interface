@@ -3534,3 +3534,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 21, 2026
 - V1.3: audited `YouTube.GiftMembershipReceived`. Although a cached search extract appeared schema-like, the canonical official WebSocket event page currently explicitly says **No Schema Available**. Kept event payload opaque and silent; did not import separate Action trigger variables or infer recipient/gifter/channel/tier/event metadata. Added adversarial opacity/source-isolation regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.JewelsGifted`.
+
+
+## December 21, 2026
+- V1.3: implemented schema-backed `YouTube.JewelsGifted` (`YouTubeJewelsGiftedEvent`). Kept nullable event-associated user distinct from broadcast resource without overstating purchaser/gifter role; bounded documented gift facts, treated descriptive text as untrusted and withheld URLs. Added adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.MemberMileStone`.
