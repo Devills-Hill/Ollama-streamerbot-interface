@@ -150,7 +150,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.BroadcasterChatDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BroadcasterEventSubConnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BroadcasterEventSubDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
-- [ ] `Twitch.CharityCompleted`
+- [x] `Twitch.CharityCompleted` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; trigger variables deliberately not treated as WebSocket schema; regression tests added (not executed).
 - [ ] `Twitch.CharityDonation`
 - [ ] `Twitch.CharityProgress`
 - [ ] `Twitch.CharityStarted`
