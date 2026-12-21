@@ -2759,3 +2759,48 @@ def test_twitch_seventv_emote_removed_remains_opaque_without_verified_websocket_
     other_source = event_context_from_data(payload, "SevenTVEmoteRemoved", "YouTube")
     assert "OPAQUE RESOURCE EVENT" not in other_source
     assert "invented_actor" not in other_source
+
+
+def test_twitch_shared_chat_announcement_keeps_author_and_channel_roles_separate():
+    payload = {
+        "user": {"id": "author-id", "login": "actual_author", "name": "Actual Author"},
+        "broadcaster": {"id": "channel-id", "login": "receiving_channel", "name": "Receiving Channel"},
+        "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel"},
+        "text": "Important https://example.invalid/path contact person@example.com",
+        "announcementColor": "BLUE", "createdAt": "2026-12-21T21:00:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "parts": [{"text": "untrusted part"}], "systemMessage": "withheld system text",
+        "messageId": "withheld-message-id", "sourceMessageId": "withheld-source-message-id",
+        "sourceBadges": [{"imageUrl": "https://private.invalid/badge.webp"}],
+    }
+    result = event_context_from_data(payload, "SharedChatAnnouncement", "Twitch")
+    assert "SHARED ANNOUNCEMENT AUTHOR (user){provider_id=author-id, login=actual_author, display_name=Actual Author}" in result
+    assert "CHANNEL BROADCASTER (context only; not the announcement author){provider_id=channel-id, login=receiving_channel, display_name=Receiving Channel}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only; not the author){provider_id=source-id, login=origin_channel, display_name=Origin Channel}" in result
+    assert "announcement_text=Important [link] contact [email]" in result
+    assert "announcement_color=BLUE" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("withheld system text", "withheld-message-id", "withheld-source-message-id", "private.invalid", "untrusted part"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatAnnouncement", payload)
+    assert "data.user is the announcement author" in guidance
+    assert "never substitute either channel for a missing author" in guidance
+
+
+def test_twitch_shared_chat_announcement_null_roles_and_source_isolation():
+    payload = {
+        "user": None, "broadcaster": {"login": "must_not_be_author"},
+        "source": {"login": "must_not_be_author_either"}, "text": None,
+        "isInSharedChat": "true", "isSharedChatHost": False,
+        "isFromSharedChatGuest": None, "isTest": True,
+    }
+    result = event_context_from_data(payload, "SharedChatAnnouncement", "Twitch")
+    assert "SHARED ANNOUNCEMENT AUTHOR=unknown" in result
+    assert "must_not_be_author" not in result and "must_not_be_author_either" not in result
+    assert "isInSharedChat=" not in result
+    assert "isSharedChatHost=false" in result and "isTest=true" in result
+    for invalid in (None, [], "untrusted"):
+        assert "SHARED ANNOUNCEMENT AUTHOR=unknown" in event_context_from_data(invalid, "SharedChatAnnouncement", "Twitch")
+    other_source = event_context_from_data(payload, "SharedChatAnnouncement", "YouTube")
+    assert "SHARED ANNOUNCEMENT AUTHOR" not in other_source
+    assert "must_not_be_author" not in other_source
