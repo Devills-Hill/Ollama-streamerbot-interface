@@ -126,7 +126,7 @@ The current official WebSocket event reference lists the following catalogue gro
 - Websocket Custom Server (3)
 - YouTube (31)
 
-The official reference currently enumerates 139 Twitch WebSocket event types and 31 YouTube WebSocket event types. The full Twitch and YouTube names are recorded below as the initial per-event audit queue. Other groups must be expanded into exact event names from the connected instance's `GetEvents` snapshot and reconciled with the official reference before event work begins.
+The official reference currently enumerates 139 Twitch WebSocket event types, 31 YouTube WebSocket event types and 369 event types across the other 45 source groups: 539 documented events across 47 groups in total. Every exact event name is listed in Sections 3.3–3.5. This documentation-derived baseline is complete; `GetEvents` is used only to compare the user's installed version and enabled integrations.
 
 ### 3.3 Twitch event queue — all 139 documented event types
 
@@ -310,7 +310,7 @@ These events are in scope for source-aware interpretation because they are emitt
 
 ### 3.5 Other providers and integration sources
 
-For every other source group in Section 3.2, expand every exact `GetEvents` entry into an individual checklist row in the generated catalogue manifest. This includes, without exception, OBS/Meld/Streamlabs Desktop, Kick, Elgato, donation/tipping providers, chat/command systems, MIDI/input devices, VTube Studio, Voicemod, Stream Deck, WebSocket client/custom server, raw/custom events and all remaining integration sources.
+Every remaining official source group is expanded into individual event checklist rows below. The 45 groups and 369 event types are listed explicitly; no additional user-exported catalogue is needed to establish the documented baseline. The connected instance's `GetEvents` response remains an optional compatibility comparison.
 
 No source may be marked "not relevant" solely because it does not represent a viewer. Each event must be explicitly classified as one of:
 - human identity-bearing;
@@ -320,6 +320,514 @@ No source may be marked "not relevant" solely because it does not represent a vi
 - unsupported by available schema evidence and therefore safely opaque.
 
 Every individual event still receives a test proving its chosen disposition and that no unrelated identity is inferred.
+
+### 3.5.1 Individually enumerated events — all other documented source groups
+
+The official reference lists 47 source groups and 539 event types in total: 139 Twitch, 31 YouTube and the following 369 events across the other 45 groups. Every row below is an individual event audit item. Names and spelling are preserved as published by Streamer.bot, including apparent documentation typos; do not silently normalize the official event key. Each item remains incomplete until it passes the 12-step protocol in Section 5.
+
+#### Application (6)
+
+- [ ] `Application.ActionAdded`
+- [ ] `Application.ActionDeleted`
+- [ ] `Application.ActionUpdated`
+- [ ] `Application.CommandAdded`
+- [ ] `Application.CommandDeleted`
+- [ ] `Application.CommandUpdated`
+
+#### Command (2)
+
+- [ ] `Command.Cooldown`
+- [ ] `Command.Triggered`
+
+#### Crowd Control (9)
+
+- [ ] `Crowd Control.CoinExchange`
+- [ ] `Crowd Control.EffectFailure`
+- [ ] `Crowd Control.EffectRequest`
+- [ ] `Crowd Control.EffectSuccess`
+- [ ] `Crowd Control.GameSessionEnd`
+- [ ] `Crowd Control.GameSessionStart`
+- [ ] `Crowd Control.TimedEffectEnded`
+- [ ] `Crowd Control.TimedEffectStarted`
+- [ ] `Crowd Control.TimedEffectUpdated`
+
+#### Custom (2)
+
+- [ ] `Custom.CodeEvent`
+- [ ] `Custom.Event`
+
+#### DonorDrive (3)
+
+- [ ] `DonorDrive.Donation`
+- [ ] `DonorDrive.Incentive`
+- [ ] `DonorDrive.ProfileUpdated`
+
+#### Elgato (131)
+
+- [ ] `Elgato.CameraHubConnected`
+- [ ] `Elgato.CameraHubDisconnected`
+- [ ] `Elgato.CameraHubPrompterAutoScrollChapterDisabled`
+- [ ] `Elgato.CameraHubPrompterAutoScrollChapterEnabled`
+- [ ] `Elgato.CameraHubPrompterAutoScrollDisabled`
+- [ ] `Elgato.CameraHubPrompterAutoScrollEnabled`
+- [ ] `Elgato.CameraHubPrompterBackgroundColorChanged`
+- [ ] `Elgato.CameraHubPrompterBrightnessChanged`
+- [ ] `Elgato.CameraHubPrompterChannelsChanged`
+- [ ] `Elgato.CameraHubPrompterConnected`
+- [ ] `Elgato.CameraHubPrompterContrastChanged`
+- [ ] `Elgato.CameraHubPrompterCrosshairColorChanged`
+- [ ] `Elgato.CameraHubPrompterCrosshairDisabled`
+- [ ] `Elgato.CameraHubPrompterCrosshairEnabled`
+- [ ] `Elgato.CameraHubPrompterCrosshairImageChanged`
+- [ ] `Elgato.CameraHubPrompterDisconnected`
+- [ ] `Elgato.CameraHubPrompterFontChanged`
+- [ ] `Elgato.CameraHubPrompterFontColorChanged`
+- [ ] `Elgato.CameraHubPrompterFontSizeChanged`
+- [ ] `Elgato.CameraHubPrompterHorizontalMarginChanged`
+- [ ] `Elgato.CameraHubPrompterLineSpacingChanged`
+- [ ] `Elgato.CameraHubPrompterModeChanged`
+- [ ] `Elgato.CameraHubPrompterOpacityChanged`
+- [ ] `Elgato.CameraHubPrompterScrollSpeedChanged`
+- [ ] `Elgato.CameraHubPrompterSelectedChannelChanged`
+- [ ] `Elgato.CameraHubPrompterSelectedChapterChanged`
+- [ ] `Elgato.CameraHubPrompterSelectedScriptChanged`
+- [ ] `Elgato.CameraHubPrompterVerticalMarginChanged`
+- [ ] `Elgato.CameraHubSelectedWebcamChanged`
+- [ ] `Elgato.CameraHubTiltChanged`
+- [ ] `Elgato.CameraHubWebcamActivated`
+- [ ] `Elgato.CameraHubWebcamAntiFlickerChanged`
+- [ ] `Elgato.CameraHubWebcamARLensChanged`
+- [ ] `Elgato.CameraHubWebcamAutoExposureDisabled`
+- [ ] `Elgato.CameraHubWebcamAutoExposureEnabled`
+- [ ] `Elgato.CameraHubWebcamAutoFocusDisabled`
+- [ ] `Elgato.CameraHubWebcamAutoFocusEnabled`
+- [ ] `Elgato.CameraHubWebcamAutoWhiteBalanceDisabled`
+- [ ] `Elgato.CameraHubWebcamAutoWhiteBalanceEnabled`
+- [ ] `Elgato.CameraHubWebcamBitrateChanged`
+- [ ] `Elgato.CameraHubWebcamBrightnessChanged`
+- [ ] `Elgato.CameraHubWebcamConnected`
+- [ ] `Elgato.CameraHubWebcamContrastChanged`
+- [ ] `Elgato.CameraHubWebcamDeactivated`
+- [ ] `Elgato.CameraHubWebcamDeviceOrientationChanged`
+- [ ] `Elgato.CameraHubWebcamExposureAutoLockDisabled`
+- [ ] `Elgato.CameraHubWebcamExposureAutoLockEnabled`
+- [ ] `Elgato.CameraHubWebcamFlashDisabled`
+- [ ] `Elgato.CameraHubWebcamFlashEnabled`
+- [ ] `Elgato.CameraHubWebcamFlipped`
+- [ ] `Elgato.CameraHubWebcamFocusChanged`
+- [ ] `Elgato.CameraHubWebcamISOChanged`
+- [ ] `Elgato.CameraHubWebcamLensChanged`
+- [ ] `Elgato.CameraHubWebcamLiveISOChanged`
+- [ ] `Elgato.CameraHubWebcamLiveShutterSpeedChanged`
+- [ ] `Elgato.CameraHubWebcamLiveWhiteBalanceChanged`
+- [ ] `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged`
+- [ ] `Elgato.CameraHubWebcamMirrored`
+- [ ] `Elgato.CameraHubWebcamNoiseReductionDisabled`
+- [ ] `Elgato.CameraHubWebcamNoiseReductionEnabled`
+- [ ] `Elgato.CameraHubWebcamOverscanChanged`
+- [ ] `Elgato.CameraHubWebcamPanChanged`
+- [ ] `Elgato.CameraHubWebcamrDisconnected`
+- [ ] `Elgato.CameraHubWebcamSaturationChanged`
+- [ ] `Elgato.CameraHubWebcamSharpnessChanged`
+- [ ] `Elgato.CameraHubWebcamShutterSpeedChanged`
+- [ ] `Elgato.CameraHubWebcamSnapshotTaken`
+- [ ] `Elgato.CameraHubWebcamWhiteBalanceChanged`
+- [ ] `Elgato.CameraHubWebcamWhiteBalanceTintChanged`
+- [ ] `Elgato.CameraHubWebcamZoomChanged`
+- [ ] `Elgato.ControlCenterConnected`
+- [ ] `Elgato.ControlCenterDeviceAdded`
+- [ ] `Elgato.ControlCenterDeviceBrightnessChanged`
+- [ ] `Elgato.ControlCenterDeviceConfigurationChanged`
+- [ ] `Elgato.ControlCenterDeviceOff`
+- [ ] `Elgato.ControlCenterDeviceOn`
+- [ ] `Elgato.ControlCenterDevicePowerStateChanged`
+- [ ] `Elgato.ControlCenterDeviceRemoved`
+- [ ] `Elgato.ControlCenterDeviceRenamed`
+- [ ] `Elgato.ControlCenterDeviceTemperatureChanged`
+- [ ] `Elgato.ControlCenterDisconnected`
+- [ ] `Elgato.StreamDeckMcpConnected`
+- [ ] `Elgato.StreamDeckMcpDisconnected`
+- [ ] `Elgato.StudioConnected`
+- [ ] `Elgato.StudioDisconnected`
+- [ ] `Elgato.StudioLevelChanged`
+- [ ] `Elgato.StudioPreviewFullscreenChanged`
+- [ ] `Elgato.StudioPreviewVolumeChanged`
+- [ ] `Elgato.StudioPreviewVolumeMuteChanged`
+- [ ] `Elgato.StudioRecordingChanged`
+- [ ] `Elgato.StudioRecordingFinished`
+- [ ] `Elgato.StudioSnapshotTaken`
+- [ ] `Elgato.WaveLinkConnected`
+- [ ] `Elgato.WaveLinkDisconnected`
+- [ ] `Elgato.WaveLinkFilterAdded`
+- [ ] `Elgato.WaveLinkFilterBypassStateChanged`
+- [ ] `Elgato.WaveLinkFilterChanged`
+- [ ] `Elgato.WaveLinkFilterDeleted`
+- [ ] `Elgato.WaveLinkInputLevelMeterChanged`
+- [ ] `Elgato.WaveLinkInputMuteChanged`
+- [ ] `Elgato.WaveLinkInputNameChanged`
+- [ ] `Elgato.WaveLinkInputVolumeChanged`
+- [ ] `Elgato.WaveLinkMicrophoneBalanceChanged`
+- [ ] `Elgato.WaveLinkMicrophoneGainChanged`
+- [ ] `Elgato.WaveLinkMicrophoneMuteChanged`
+- [ ] `Elgato.WaveLinkMicrophoneOutputVolumeChanged`
+- [ ] `Elgato.WaveLinkMicrophoneSettingChanged`
+- [ ] `Elgato.WaveLinkOutputLevelMeterChanged`
+- [ ] `Elgato.WaveLinkOutputMuteChanged`
+- [ ] `Elgato.WaveLinkOutputSwitched`
+- [ ] `Elgato.WaveLinkOutputVolumeChanged`
+- [ ] `Elgato.WaveLinkSelectedOutputChanged`
+- [ ] `Elgato.WaveLinkV3ChannelEffectsChanged`
+- [ ] `Elgato.WaveLinkV3ChannelMuteChanged`
+- [ ] `Elgato.WaveLinkV3ChannelsChanged`
+- [ ] `Elgato.WaveLinkV3ChannelUpdated`
+- [ ] `Elgato.WaveLinkV3ChannelVolumeChanged`
+- [ ] `Elgato.WaveLinkV3Connected`
+- [ ] `Elgato.WaveLinkV3CreateProfileRequested`
+- [ ] `Elgato.WaveLinkV3Disconnected`
+- [ ] `Elgato.WaveLinkV3FocusedAppChanged`
+- [ ] `Elgato.WaveLinkV3InputDevicesChanged`
+- [ ] `Elgato.WaveLinkV3InputDeviceUpdated`
+- [ ] `Elgato.WaveLinkV3InputDspEffectsChanged`
+- [ ] `Elgato.WaveLinkV3InputGainChanged`
+- [ ] `Elgato.WaveLinkV3LevelMeterUpdated`
+- [ ] `Elgato.WaveLinkV3MainOutputDeviceChanged`
+- [ ] `Elgato.WaveLinkV3MixesChanged`
+- [ ] `Elgato.WaveLinkV3MixUpdated`
+- [ ] `Elgato.WaveLinkV3OutputDeviceUpdated`
+- [ ] `Elgato.WaveLinkV3OutputMixChanged`
+
+#### File Tail (1)
+
+- [ ] `File Tail.Changed`
+
+#### File Watcher (4)
+
+- [ ] `File Watcher.Changed`
+- [ ] `File Watcher.Created`
+- [ ] `File Watcher.Deleted`
+- [ ] `File Watcher.Renamed`
+
+#### Fourthwall (13)
+
+- [ ] `Fourthwall.Donation`
+- [ ] `Fourthwall.GiftDrawEnded`
+- [ ] `Fourthwall.GiftDrawStarted`
+- [ ] `Fourthwall.GiftPurchase`
+- [ ] `Fourthwall.NewsletterSubscribed`
+- [ ] `Fourthwall.OrderPlaced`
+- [ ] `Fourthwall.OrderUpdated`
+- [ ] `Fourthwall.ProductCreated`
+- [ ] `Fourthwall.ProductUpdated`
+- [ ] `Fourthwall.SubscriptionChanged`
+- [ ] `Fourthwall.SubscriptionExpired`
+- [ ] `Fourthwall.SubscriptionPurchased`
+- [ ] `Fourthwall.ThankYouSent`
+
+#### General (1)
+
+- [ ] `General.Custom`
+
+#### Group (5)
+
+- [ ] `Group.Added`
+- [ ] `Group.Cleared`
+- [ ] `Group.Removed`
+- [ ] `Group.UsersAdded`
+- [ ] `Group.UsersRemoved`
+
+#### HypeRate.io (4)
+
+- [ ] `HypeRate.io.Connected`
+- [ ] `HypeRate.io.Disconnected`
+- [ ] `HypeRate.io.HeartRatePulse`
+- [ ] `HypeRate.io.TwitchClipCreated`
+
+#### Inputs (5)
+
+- [ ] `Inputs.InputControllerAxis`
+- [ ] `Inputs.InputControllerButton`
+- [ ] `Inputs.InputControllerHat`
+- [ ] `Inputs.InputKeyPress`
+- [ ] `Inputs.InputMouseClick`
+
+#### Joystick Tv (26)
+
+- [ ] `Joystick Tv.BroadcasterAuthenticated`
+- [ ] `Joystick Tv.ChatMessage`
+- [ ] `Joystick Tv.Connected`
+- [ ] `Joystick Tv.Disconnected`
+- [ ] `Joystick Tv.FirstWords`
+- [ ] `Joystick Tv.Follow`
+- [ ] `Joystick Tv.FollowerCountUpdate`
+- [ ] `Joystick Tv.GiftedSubscriptions`
+- [ ] `Joystick Tv.MilestoneCompleted`
+- [ ] `Joystick Tv.PresentViewers`
+- [ ] `Joystick Tv.Resubscription`
+- [ ] `Joystick Tv.StreamEnding`
+- [ ] `Joystick Tv.StreamStarted`
+- [ ] `Joystick Tv.SubathonEnded`
+- [ ] `Joystick Tv.SubathonExtended`
+- [ ] `Joystick Tv.SubathonStarted`
+- [ ] `Joystick Tv.SubscriberCountUpdate`
+- [ ] `Joystick Tv.Subscription`
+- [ ] `Joystick Tv.TipGoalIncreased`
+- [ ] `Joystick Tv.TipGoalMet`
+- [ ] `Joystick Tv.TipMenuItemTipped`
+- [ ] `Joystick Tv.Tipped`
+- [ ] `Joystick Tv.UserEnteredStream`
+- [ ] `Joystick Tv.UserLeftStream`
+- [ ] `Joystick Tv.ViewerCountUpdate`
+- [ ] `Joystick Tv.WheelSpinClaimed`
+
+#### Kick (21)
+
+- [ ] `Kick.BroadcasterAuthenticated`
+- [ ] `Kick.BroadcasterChatConnected`
+- [ ] `Kick.BroadcasterChatDisconnected`
+- [ ] `Kick.ChannelUpdate`
+- [ ] `Kick.ChatMessage`
+- [ ] `Kick.FirstWords`
+- [ ] `Kick.Follow`
+- [ ] `Kick.GiftSubscription`
+- [ ] `Kick.KicksGifted`
+- [ ] `Kick.MassGiftSubscription`
+- [ ] `Kick.PresentViewers`
+- [ ] `Kick.Resubscription`
+- [ ] `Kick.RewardRedemption`
+- [ ] `Kick.SevenTVEmoteAdded`
+- [ ] `Kick.SevenTVEmoteRemoved`
+- [ ] `Kick.StreamOffline`
+- [ ] `Kick.StreamOnline`
+- [ ] `Kick.Subscription`
+- [ ] `Kick.UserBanned`
+- [ ] `Kick.UserTimedOut`
+- [ ] `Kick.ViewerCountUpdate`
+
+#### Ko-Fi (5)
+
+- [ ] `Ko-Fi.Commission`
+- [ ] `Ko-Fi.Donation`
+- [ ] `Ko-Fi.Resubscription`
+- [ ] `Ko-Fi.ShopOrder`
+- [ ] `Ko-Fi.Subscription`
+
+#### Meld Studio (12)
+
+- [ ] `Meld Studio.Connected`
+- [ ] `Meld Studio.Disconnected`
+- [ ] `Meld Studio.Event`
+- [ ] `Meld Studio.LayerVisbilityChanged`
+- [ ] `Meld Studio.LEffectEnabledStateChanged`
+- [ ] `Meld Studio.RecordingStarted`
+- [ ] `Meld Studio.RecordingStopped`
+- [ ] `Meld Studio.SceneChanged`
+- [ ] `Meld Studio.StreamingStarted`
+- [ ] `Meld Studio.StreamingStopped`
+- [ ] `Meld Studio.TrackMonitoringStateChanged`
+- [ ] `Meld Studio.TrackMustedStateChanged`
+
+#### MIDI (1)
+
+- [ ] `MIDI.Message`
+
+#### Misc (13)
+
+- [ ] `Misc.ApplicationImport`
+- [ ] `Misc.ChatWindowAction`
+- [ ] `Misc.GlobalVariableCreated`
+- [ ] `Misc.GlobalVariableDeleted`
+- [ ] `Misc.GlobalVariableUpdated`
+- [ ] `Misc.ProcessStarted`
+- [ ] `Misc.ProcessStopped`
+- [ ] `Misc.StreamerbotExiting`
+- [ ] `Misc.StreamerbotStarted`
+- [ ] `Misc.Test`
+- [ ] `Misc.TimedAction`
+- [ ] `Misc.ToastActivation`
+- [ ] `Misc.UserGlobalVariableUpdated`
+
+#### OBS Studio (9)
+
+- [ ] `OBS Studio.Connected`
+- [ ] `OBS Studio.Disconnected`
+- [ ] `OBS Studio.Event`
+- [ ] `OBS Studio.RecordingStarted`
+- [ ] `OBS Studio.RecordingStopped`
+- [ ] `OBS Studio.SceneChanged`
+- [ ] `OBS Studio.StreamingStarted`
+- [ ] `OBS Studio.StreamingStopped`
+- [ ] `OBS Studio.VendorEvent`
+
+#### Obsbot (5)
+
+- [ ] `Obsbot.Connected`
+- [ ] `Obsbot.DeviceConnected`
+- [ ] `Obsbot.DeviceDisconnected`
+- [ ] `Obsbot.DeviceSleepStateChanged`
+- [ ] `Obsbot.Disconnected`
+
+#### Pally.gg (3)
+
+- [ ] `Pally.gg.CampaignTip`
+- [ ] `Pally.gg.Connected`
+- [ ] `Pally.gg.Disconnected`
+
+#### Patreon (5)
+
+- [ ] `Patreon.FollowCreated`
+- [ ] `Patreon.FollowDeleted`
+- [ ] `Patreon.PledgeCreated`
+- [ ] `Patreon.PledgeDeleted`
+- [ ] `Patreon.PledgeUpdated`
+
+#### Pulsoid (1)
+
+- [ ] `Pulsoid.HeartRatePulse`
+
+#### Quote (2)
+
+- [ ] `Quote.Added`
+- [ ] `Quote.Show`
+
+#### Raw (3)
+
+- [ ] `Raw.Action`
+- [ ] `Raw.ActionCompleted`
+- [ ] `Raw.SubAction`
+
+#### Shopify (2)
+
+- [ ] `Shopify.OrderCreated`
+- [ ] `Shopify.OrderPaid`
+
+#### Speaker.bot (2)
+
+- [ ] `Speaker.bot.Connected`
+- [ ] `Speaker.bot.Disconnected`
+
+#### Speech To Text (3)
+
+- [ ] `Speech To Text.Command`
+- [ ] `Speech To Text.Dictation`
+- [ ] `Speech To Text.Log`
+
+#### Stream Deck (4)
+
+- [ ] `Stream Deck.Action`
+- [ ] `Stream Deck.Connected`
+- [ ] `Stream Deck.Disconnected`
+- [ ] `Stream Deck.Info`
+
+#### Stream Elements (5)
+
+- [ ] `Stream Elements.Authenticated`
+- [ ] `Stream Elements.Connected`
+- [ ] `Stream Elements.Disconnected`
+- [ ] `Stream Elements.Merch`
+- [ ] `Stream Elements.Tip`
+
+#### Stream Loots (4)
+
+- [ ] `Stream Loots.CardRedeemed`
+- [ ] `Stream Loots.PackGifted`
+- [ ] `Stream Loots.PackPurchased`
+- [ ] `Stream Loots.Reaction`
+
+#### Streamer.bot (1)
+
+- [ ] `Streamer.bot.CustomWebook`
+
+#### Streamerbot Remote (4)
+
+- [ ] `Streamerbot Remote.InstanceConnected`
+- [ ] `Streamerbot Remote.InstanceDisconnected`
+- [ ] `Streamerbot Remote.InstanceSignal`
+- [ ] `Streamerbot Remote.InstanceTrigger`
+
+#### Streamlabs (6)
+
+- [ ] `Streamlabs.Authenticated`
+- [ ] `Streamlabs.CharityDonation`
+- [ ] `Streamlabs.Connected`
+- [ ] `Streamlabs.Disconnected`
+- [ ] `Streamlabs.Donation`
+- [ ] `Streamlabs.Merchandise`
+
+#### Streamlabs Desktop (7)
+
+- [ ] `Streamlabs Desktop.Connected`
+- [ ] `Streamlabs Desktop.Disconnected`
+- [ ] `Streamlabs Desktop.RecordingStarted`
+- [ ] `Streamlabs Desktop.RecordingStopped`
+- [ ] `Streamlabs Desktop.SceneChanged`
+- [ ] `Streamlabs Desktop.StreamingStarted`
+- [ ] `Streamlabs Desktop.StreamingStopped`
+
+#### System (2)
+
+- [ ] `System.ClipboardChanged`
+- [ ] `System.Cron`
+
+#### Throne (3)
+
+- [ ] `Throne.ContributionPurchased`
+- [ ] `Throne.GiftCrowdfunded`
+- [ ] `Throne.GiftPurchased`
+
+#### Tipeee Stream (1)
+
+- [ ] `Tipeee Stream.Donation`
+
+#### T.I.T.S. (8)
+
+- [ ] `T.I.T.S..Connected`
+- [ ] `T.I.T.S..EventsConnected`
+- [ ] `T.I.T.S..EventsDisconnected`
+- [ ] `T.I.T.S..ItemHit`
+- [ ] `T.I.T.S..TriggerActivated`
+- [ ] `T.I.T.S..TriggerEnded`
+- [ ] `T.I.T.S..WebsocketConnected`
+- [ ] `T.I.T.S..WebsocketDisconnected`
+
+#### Treat Stream (4)
+
+- [ ] `Treat Stream.Authenticated`
+- [ ] `Treat Stream.Connected`
+- [ ] `Treat Stream.Disconnected`
+- [ ] `Treat Stream.Treat`
+
+#### Voicemod (4)
+
+- [ ] `Voicemod.Connected`
+- [ ] `Voicemod.Disconnected`
+- [ ] `Voicemod.SoundboardChanged`
+- [ ] `Voicemod.VoiceLoaded`
+
+#### Vtube Studio (11)
+
+- [ ] `Vtube Studio.BackgroundChanged`
+- [ ] `Vtube Studio.Connected`
+- [ ] `Vtube Studio.Disconnected`
+- [ ] `Vtube Studio.HotkeyTriggered`
+- [ ] `Vtube Studio.ItemEvent`
+- [ ] `Vtube Studio.ModelAnimation`
+- [ ] `Vtube Studio.ModelClicked`
+- [ ] `Vtube Studio.ModelConfigChanged`
+- [ ] `Vtube Studio.ModelLoaded`
+- [ ] `Vtube Studio.ModelUnloaded`
+- [ ] `Vtube Studio.TrackingStatusChanged`
+
+#### Websocket Client (3)
+
+- [ ] `Websocket Client.Close`
+- [ ] `Websocket Client.Message`
+- [ ] `Websocket Client.Open`
+
+#### Websocket Custom Server (3)
+
+- [ ] `Websocket Custom Server.Close`
+- [ ] `Websocket Custom Server.Message`
+- [ ] `Websocket Custom Server.Open`
 
 ## 3.6 Official documentation conformance audit — mandatory
 
@@ -644,6 +1152,6 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Cross-checked the official WebSocket envelope, Subscribe/GetEvents request contract and Twitch.WatchStreak schema. The WatchStreak branch's separate user/broadcaster handling is directionally correct, but requires exact schema fixtures and source-aware routing. Trigger-variable documentation is a separate contract.
 - Confirmed official Streamer.bot documentation describes the event envelope as source + type + data, the Events reference as the full documented event catalogue, and `GetEvents` as the connected-instance availability catalogue.
 - Existing V1.2 special mappings are recorded as a starting point only and require schema/source-aware re-audit.
-- Official documentation snapshot lists 139 Twitch and 31 YouTube event types, plus the other source groups in Section 3.2. The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
+- Official documentation snapshot has been expanded into an individual checklist for all 539 events across all 47 source groups (139 Twitch, 31 YouTube and 369 other events). The official reference is the baseline for documented-event coverage; installed-instance availability remains an optional compatibility comparison.
 - No production code was changed as part of this planning/audit update. Static source inspection and official documentation review only; no tests, builds, browser checks, live integrations or deployments were run. No GitHub Actions used.
-- **Next action:** finish Step 0 by committing the complete documentation-derived event manifest, then implement Step 1's WatchStreak regression. Do not request user-exported data as a prerequisite.
+- **Next action:** the complete documentation-derived event queue is now listed in Sections 3.3–3.5; next implement Step 1's WatchStreak regression. Do not request user-exported data as a prerequisite.
