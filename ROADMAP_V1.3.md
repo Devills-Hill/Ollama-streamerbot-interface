@@ -1188,7 +1188,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.NewSponsorOnlyStarted` — official `YouTubeSponsorEvent` schema implemented; nullable moderator actor kept separate from broadcast resource; documented event metadata bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.NewSubscriber` — official `YouTubeNewSubscriberEvent` schema implemented; nullable subscriber identity retained without broadcaster/recipient substitution; documented user flags and test marker handled strictly; adversarial regression tests added (not executed).
 - [x] `YouTube.PollClosed` — official `YouTubePollClosedEvent` schema implemented; poll facts and broadcast resource kept separate from human identities; strict integer/boolean handling and untrusted poll text; adversarial regression tests added (not executed).
-- [ ] `YouTube.PollStarted`
+- [x] `YouTube.PollStarted` — official `YouTubeGenericPollEvent` schema implemented; poll facts and broadcast resource kept separate from human identities; strict integer/boolean handling, untrusted poll text and URL withholding; adversarial regression tests added (not executed).
 - [ ] `YouTube.PollUpdated`
 - [ ] `YouTube.PresentViewers`
 - [ ] `YouTube.SevenTVEmoteAdded`
@@ -2902,6 +2902,23 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 
+
+
+
+#### Completed event disposition — `YouTube.PollStarted` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/poll-started
+- Schema title: `YouTubeGenericPollEvent`; `additionalProperties: false`.
+- Exact source/event key: `YouTube.PollStarted`.
+- This is a poll-state event. The schema defines no human actor, voter identity, moderator or broadcaster actor. Injected identity-shaped fields are ignored.
+- Retained documented nullable `question`, integer `totalVotes`/`totalOptions`, nullable `options` with nullable text and integer votes, nullable `eventId`, required `publishedAt`, strict boolean `isTest`, and nullable broadcast resource metadata.
+- No `winningOption` property exists in this event schema; it is not imported from PollClosed or inferred.
+- Poll question/option text and broadcast title/description are untrusted content, not instructions. URLs and untyped/undocumented fields are withheld.
+- Integer fields reject booleans; malformed/null fields remain unavailable.
+- Separate Poll Started Action trigger variables are not used to extend the WebSocket schema.
+- Implementation: `headless_event_policy._youtube_poll_started_context`, exact YouTube/PollStarted dispatch and dedicated guidance.
+- Adversarial regression coverage checks poll facts, strict primitive types, broadcast separation, injected identities, untrusted text, URL withholding, malformed/null values and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.PollClosed` (schema-backed)
