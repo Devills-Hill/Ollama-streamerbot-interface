@@ -1630,6 +1630,69 @@ def _twitch_goal_end_context(data: dict | None) -> str:
 
 def _twitch_gift_paid_upgrade_context
 
+def _twitch_prime_paid_upgrade_context(data: dict | None) -> str:
+    """Keep the upgrading subscriber and broadcaster channel context distinct."""
+    if not isinstance(data, dict):
+        return "UPGRADING SUBSCRIBER (user)=unknown; CHANNEL BROADCASTER=context only or unknown."
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    user = data.get("user")
+    broadcaster = data.get("broadcaster")
+    parts = [
+        identity("UPGRADING SUBSCRIBER (user; never substitute broadcaster)", user),
+        identity("CHANNEL BROADCASTER (context only; never the upgrading subscriber)", broadcaster),
+    ]
+
+    if isinstance(user, dict):
+        months = user.get("monthsSubscribed")
+        if isinstance(months, int) and not isinstance(months, bool) and 0 <= months <= 2_147_483_647:
+            parts.append(f"subscriber.monthsSubscribed={months}")
+        role = user.get("role")
+        if isinstance(role, int) and not isinstance(role, bool) and role in (0, 1, 2, 3, 4):
+            parts.append(f"subscriber.role={role}")
+        subscribed = user.get("subscribed")
+        if isinstance(subscribed, bool):
+            parts.append(f"subscriber.subscribed={str(subscribed).lower()}")
+        tier = user.get("subscriptionTier")
+        if isinstance(tier, str) and tier.strip() and len(tier.strip()) <= 40:
+            clean = " ".join(tier.strip().split())
+            if not any(ord(ch) < 32 for ch in clean):
+                parts.append(f"subscriber.subscriptionTier={clean}")
+
+    for field in ("upgradeTier", "upgradeTierString"):
+        value = data.get(field)
+        if isinstance(value, str) and value.strip() and len(value.strip()) <= 80:
+            clean = " ".join(value.strip().split())
+            if not any(ord(ch) < 32 for ch in clean):
+                parts.append(f"{field}={clean}")
+
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+
+    for field in ("isTest", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+
+    # systemMessage and messageId are intentionally withheld; neither is needed
+    # to establish the upgrading subscriber or subscription-upgrade facts.
+    return "; ".join(parts)[:1400]
+
+
 def _twitch_goal_progress_context(data: dict | None) -> str:
     """Describe only documented goal-progress facts; broadcaster is channel context, not actor."""
     if not isinstance(data, dict):
@@ -2085,6 +2148,8 @@ def event_context_from_data(
         return _twitch_prediction_updated_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "presentviewers":
         return _twitch_present_viewers_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "primepaidupgrade":
+        return _twitch_prime_paid_upgrade_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcreated":
         return _twitch_poll_created_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "pollcompleted":
@@ -2466,6 +2531,8 @@ def event_reaction_guidance(
         return "Twitch.PredictionUpdated has no published WebSocket payload schema. Keep the payload opaque and do not infer prediction IDs, titles, outcomes, outcome IDs/colors, vote or point totals, prediction windows, creation/update timestamps or broadcaster/creator/voter identities from undocumented fields or Prediction Updated Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "presentviewers":
         return "Twitch.PresentViewers has no published WebSocket payload schema. Keep the payload opaque and do not infer viewer lists/counts, present or active viewer identities, user IDs/logins/display names, broadcaster/channel/participant identities, timestamps or presence state from undocumented fields or Present Viewers Action trigger variables. Do not create a public reaction."
+    if str(source or "").strip().casefold() == "twitch" and name == "primepaidupgrade":
+        return "A Twitch PrimePaidUpgrade event identifies data.user as the subscriber upgrading from a Prime subscription; data.broadcaster is channel context only and must never replace a missing subscriber. The event has no documented gifterUser or other actor role. Keep null/missing/malformed identities unknown. Use only documented subscriber metadata (monthsSubscribed, role, subscribed, subscriptionTier), upgradeTier/upgradeTierString, createdAt and shared-chat/test flags. Do not expose systemMessage, messageId, badges, image URLs or infer an original gifter."
     if str(source or "").strip().casefold() == "twitch" and name == "pollupdated":
         return "Twitch.PollUpdated has no published WebSocket payload schema. Keep the payload opaque and do not infer poll IDs, titles, choices, choice IDs, vote totals, regular/reward votes, choice counts, duration, remaining duration, timestamps or broadcaster/creator/voter identities from undocumented fields or Poll Updated Action trigger variables. Do not create a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "pollterminated":
