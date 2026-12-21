@@ -1,10 +1,10 @@
 # LocalCast AI — V1.3 Event Identity and Complete Event Coverage Roadmap
 
-**Status:** Planning baseline — implementation has not started under this roadmap. Existing V1.2 identity mappings are partial and must be re-audited.  
+**Status:** In progress — sequential event-contract implementation is underway on `develop`. Existing V1.2 identity mappings remain partial and are being re-audited.  
 **Target branch:** `develop`  
 **Stable baseline:** V1.2.0 on `main`  
 **Scope owner:** Streamer.bot WebSocket event ingestion, interpretation, context construction and event-reaction prompting.  
-**Release rule:** V1.3 is not complete until every event returned by the connected Streamer.bot instance's `GetEvents` catalogue has an individually reviewed disposition and the identity/data-integrity gates below pass.
+**Release rule:** V1.3 is not complete until every event in the official documentation baseline has an individually reviewed disposition, runtime-only events are safely isolated when discovered, and the identity/data-integrity gates below pass. The connected instance's `GetEvents` catalogue is a compatibility check, not a prerequisite.
 
 > This roadmap replaces the former broad V1.3 product-gap plan. Other candidate work remains in `FUTURE_IDEAS.md`. This V1.3 release is deliberately focused on correctness and exhaustive coverage of Streamer.bot events. No GitHub Actions.
 
@@ -175,7 +175,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added with conflicting donor/broadcaster identities and injected charity, campaign, current/target amounts, currency, description and URL fields; asserts none are exposed and no public reaction is authorized.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.CharityStarted`
+- [x] `Twitch.CharityStarted` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; charity trigger variables deliberately not treated as WebSocket evidence; regression tests added (not executed).
+#### Completed event disposition — `Twitch.CharityStarted` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/charity-started
+- Documentation result: **No Schema Available**. The separate Charity Started trigger page exposes campaign fields (including amounts, description, logo and website), but trigger variables are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Twitch.CharityStarted`.
+- Disposition: the event name identifies a charity-campaign start only. Payload is opaque; no donor, campaign, charity, broadcaster, current/target amount, currency, description, logo URL, website or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring fundraising details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_charity_started_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting donor/broadcaster identities and injected campaign, start time, amount, currency, description and URL fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [ ] `Twitch.ChatCleared`
 - [ ] `Twitch.ChatCleared`
 - [ ] `Twitch.ChatEmoteModeOff`
 - [ ] `Twitch.ChatEmoteModeOn`
