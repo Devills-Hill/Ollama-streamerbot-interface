@@ -952,7 +952,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.ShoutoutReceived` — schema-backed shoutout creator (`data.user`) and receiving broadcaster kept distinct; bounded integer viewer count, timestamp and strict flags; no unsupported target/cooldown/ID fields; adversarial regression tests added (not executed).
 - [x] `Twitch.StreamOffline` — schema-backed nullable broadcaster retained solely as channel context; createdAt/endedAt and strict Shared Chat/test flags; no actor or undocumented stream facts inferred; adversarial regression tests added (not executed).
 - [x] `Twitch.StreamOnline` — schema-backed nullable broadcaster kept as channel context; bounded stream/channel identifiers, timestamps, status, game metadata and tags; strict Shared Chat/test flags; no human actor inferred and box-art URL withheld; adversarial regression tests added (not executed).
-- [ ] `Twitch.StreamUpdate`
+- [x] `Twitch.StreamUpdate` — schema-backed nullable broadcaster kept as channel context; old/new status and game metadata separately labelled; strict Shared Chat/test flags; game box-art URLs and unsupported fields withheld; adversarial regression tests added (not executed).
 - [ ] `Twitch.StreamUpdateGameOnConnect`
 - [ ] `Twitch.Sub`
 - [ ] `Twitch.SubCounterRollover`
@@ -2456,3 +2456,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests for broadcaster/channel role handling, nullable and malformed optional metadata, strict timestamps/booleans, game/tag bounds, withheld URL, unsupported injected fields and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.StreamUpdate`.
+
+
+### Event audit — Twitch.StreamUpdate — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.StreamUpdate` against the published `TwitchChannelUpdateEvent` WebSocket schema.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/stream-update
+- Role map: nullable `data.broadcaster` is the channel whose stream metadata changed. It is channel context, not a human actor, moderator, target or viewer. The schema defines no separate person/actor identity. Null/malformed broadcaster identity remains unknown.
+- The separate Stream Update Action trigger documentation describes title/description and game-change trigger behavior and exposes Action variables such as gameUpdate/statusUpdate; those Action variables are not WebSocket payload fields and are not imported.
+- Fact map: bounded nullable broadcaster base-user identity; nullable `channelId`, `channel`, `status`, `oldStatus`; bounded `createdAt`; nullable `oldGame` and `game` objects with bounded `id`, `name`, `igdbId`; strict `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest` booleans. Game `boxArtUrl` is withheld as a URL. Top-level `id`, `type`, `tags`, `viewerCount`, `gameUpdate` and `statusUpdate` are not in the published schema and are ignored.
+- Implemented `_twitch_stream_update_context`, exact `Twitch + StreamUpdate` dispatch and dedicated reaction guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for broadcaster/channel role handling, distinct old/new status and game facts, null/malformed optional metadata, strict types, withheld URLs, unsupported injected fields and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.StreamUpdateGameOnConnect`.
