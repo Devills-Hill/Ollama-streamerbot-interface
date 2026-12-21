@@ -1,4 +1,7 @@
 ## December 21, 2026
+- V1.3: completed `Twitch.SharedChatMessageDeleted` against the official `TwitchChannelModerateSharedDeleteEvent` WebSocket schema. Kept nullable moderator actor, deleted-message author (`targetUser`) and shared-chat origin source distinct; no broadcaster field is assumed. Extracted bounded documented identities and strict shared-chat/test flags, withheld `messageId`, and did not import deleted text or Action trigger variables into the WebSocket contract. Added adversarial regression coverage for role conflicts, unsupported fields, null/malformed roles and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.SharedChatPayItForward`.
+
+## December 21, 2026
 - V1.3: completed `Twitch.SharedChatGiftPaidUpgrade` against the official `TwitchChatNotification_SharedGiftPaidUpgradeEvent` schema. Kept nullable upgraded subscriber, original gifter, receiving broadcaster and shared-chat source identities distinct. Enforced suppression of populated gifterUser when gifterIsAnonymous is true and fail-closed unknown gifter when anonymity is missing/invalid. Added bounded documented subscriber metadata and strict shared-chat/test flags; withheld system message, message IDs, badges and image URLs. Added adversarial regression coverage for role conflicts, anonymity, null/malformed roles, withheld fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Twitch.SharedChatMessageDeleted`.
 
 
