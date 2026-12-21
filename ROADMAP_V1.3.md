@@ -770,7 +770,19 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added with adversarial poll-shaped data and conflicting broadcaster/user/creator/moderator identities, plus null/non-object payload handling and source isolation.
 - Complete as a safely opaque event contract, not as a schema-backed interpretation. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Twitch.PowerUpRedemption`
+- [x] `Twitch.PowerUpRedemption` — schema-backed redeemer/broadcaster separation, bounded documented facts, untrusted text handling, opaque unconstrained parts, and adversarial regression coverage (tests not executed).
+
+#### Completed event contract — `Twitch.PowerUpRedemption` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/power-up-redemption
+- The published `TwitchPowerUpRedemption` schema defines nullable `user` and `broadcaster` objects. `user` is the redeemer; `broadcaster` is channel context only. A missing/null/malformed redeemer remains unknown and is never replaced with the broadcaster.
+- Documented scalar facts handled with strict type and bounds checks: top-level `type`, `bits`, `counter`, `tempCounter`, `userCounter`, `tempUserCounter`, `createdAt`, `redeemedAt`, `text`, and shared-chat/test flags. Boolean values are not accepted as integers.
+- The documented `emote` object is limited to safe type/text/zero-width/bits facts. Image URLs and source URLs are withheld. The schema declares `parts` items as unconstrained objects; the implementation deliberately does not inspect or interpret this array. User-provided text is marked untrusted, bounded and sanitized.
+- The separate Power Up Action trigger page currently says documentation needed; no Action trigger variables are used to define this WebSocket contract. Streamer.bot v1.0.7 notes the new dedicated Power Up Redemption trigger and migration away from Automatic Reward Redemption for Power Ups; this event remains distinct from ordinary/custom reward contracts.
+- Implementation: `_twitch_power_up_redemption_context`, exact-source dispatch in `event_context_from_data`, and role/content-specific guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting redeemer/broadcaster identities, null redeemer, malformed field types, integer bounds, untrusted text sanitization, withheld URLs/unconstrained parts, source isolation and null/non-object payloads.
+- Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Twitch.PredictionCanceled`
 - [ ] `Twitch.PredictionCompleted`
 - [ ] `Twitch.PredictionCreated`
