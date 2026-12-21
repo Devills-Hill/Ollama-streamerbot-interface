@@ -8529,3 +8529,53 @@ def test_elgato_camera_hub_prompter_line_spacing_changed_is_opaque_for_null_and_
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterLineSpacingChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_prompter_mode_changed_is_opaque_and_source_isolated():
+    payload = {
+        "mode": "injected-reading-mode",
+        "modeName": "Private mode",
+        "modeValue": 42,
+        "previousMode": "old-mode",
+        "state": "active",
+        "isReading": True,
+        "prompter": "Private prompter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter"},
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Private device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterModeChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterModeChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "injected-reading-mode", "Private mode", "42", "old-mode", "active",
+        "Private prompter", "Private chapter", "private-chapter",
+        "Private script content", "Private channel", "Private device",
+        "private-device", "injected_owner", "injected_broadcaster",
+        "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterModeChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterModeChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_mode_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"mode": None, "modeValue": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterModeChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterModeChanged" in result
+        assert "no published WebSocket payload schema" in result
