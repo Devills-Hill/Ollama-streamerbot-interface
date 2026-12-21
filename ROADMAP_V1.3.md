@@ -968,7 +968,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.UserUntimedOut` — schema-backed moderator actor, untimed-out target and broadcaster context kept distinct; createdAt and strict Shared Chat/test flags; unsupported reason/duration ignored; adversarial regression tests added (not executed).
 - [x] `Twitch.ViewerCountUpdate` — schema-backed nullable broadcaster channel context, integer viewerCount and strict isTest boolean; no actor inferred; adversarial regression tests added (not executed).
 - [x] `Twitch.VipAdded` — schema-backed moderator actor, newly appointed VIP target and broadcaster channel context kept distinct; createdAt and strict Shared Chat/test flags; adversarial regression tests added (not executed).
-- [ ] `Twitch.VipRemoved`
+- [x] `Twitch.VipRemoved` — schema-backed moderator actor, removed VIP target and broadcaster channel context kept distinct; createdAt and strict Shared Chat/test flags; adversarial regression tests added (not executed).
 - [ ] `Twitch.WarnedUser`
 - [ ] `Twitch.WarningAcknowledged`
 - [x] `Twitch.WatchStreak` — source-specific contract implemented; viewer subject and broadcaster context are separately labelled; unknown viewer remains unknown; regression fixtures/tests added (not executed).
@@ -2676,5 +2676,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Exact roles: nullable `data.moderator` is the moderator/action actor; nullable `data.targetUser` is the person newly granted VIP status; nullable `data.broadcaster` is channel context only. All three identities remain distinct; null/malformed values stay unknown with no substitution.
 - Extracted only bounded base-user id/login/name/type fields, `createdAt`, and strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`. No reason, duration or additional actor is inferred.
 - Implementation: `headless_event_policy._twitch_vip_added_context`, exact Twitch/VipAdded dispatch, and dedicated event-reaction guidance.
+- Regression tests cover conflicting moderator/target/broadcaster identities, unsupported injected fields, null/malformed identities, strict timestamps/booleans, non-object payloads and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Twitch.VipRemoved` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/vip-removed
+- Schema title: `TwitchChannelModerateGenericUserEvent`; `additionalProperties: false`.
+- Exact roles: nullable `data.moderator` is the moderator/action actor; nullable `data.targetUser` is the person whose VIP status was removed; nullable `data.broadcaster` is channel context only. Keep all identities distinct; null/malformed values stay unknown with no substitution.
+- Extracted only bounded base-user id/login/name/type fields, `createdAt`, and strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`. No reason, duration or additional actor is inferred.
+- Implementation: `headless_event_policy._twitch_vip_removed_context`, exact Twitch/VipRemoved dispatch, and dedicated event-reaction guidance.
 - Regression tests cover conflicting moderator/target/broadcaster identities, unsupported injected fields, null/malformed identities, strict timestamps/booleans, non-object payloads and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
