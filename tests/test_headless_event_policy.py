@@ -3865,3 +3865,50 @@ def test_twitch_shoutout_created_null_roles_and_strict_facts():
         assert "EVENT-ASSOCIATED USER" in event_context_from_data(invalid, "ShoutoutCreated", "Twitch")
     other_source = event_context_from_data(payload, "ShoutoutCreated", "YouTube")
     assert "SHOUTOUT CREATED" not in other_source
+
+
+def test_twitch_shoutout_received_keeps_creator_and_receiving_broadcaster_distinct():
+    payload = {
+        "user": {"id": "creator-id", "login": "shoutout_creator", "name": "Shoutout Creator", "type": "user"},
+        "broadcaster": {"id": "recipient-channel-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "broadcaster"},
+        "viewerCount": 73,
+        "createdAt": "2026-12-21T20:00:00Z",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "targetUser": {"id": "must-not-be-recipient", "login": "invented_target"},
+        "moderator": {"id": "must-not-be-creator"},
+        "cooldownEndsAt": "must_not_be_imported",
+        "shoutoutId": "must_not_be_imported",
+    }
+    result = event_context_from_data(payload, "ShoutoutReceived", "Twitch")
+    assert "SHOUTOUT CREATOR (data.user; not the receiving broadcaster){provider_id=creator-id, login=shoutout_creator, display_name=Shoutout Creator, type=user}" in result
+    assert "RECEIVING BROADCASTER (data.broadcaster; channel receiving the shoutout){provider_id=recipient-channel-id, login=receiving_channel, display_name=Receiving Channel, type=broadcaster}" in result
+    assert "viewerCount=73" in result and "createdAt=2026-12-21T20:00:00Z" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    for withheld in ("invented_target", "must-not-be-recipient", "must-not-be-creator", "must_not_be_imported"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "ShoutoutReceived", payload)
+    assert "TwitchShoutoutReceivedEvent" in guidance
+    assert "user who created/sent the shoutout" in guidance
+    assert "receiving-channel broadcaster" in guidance
+    other_source = event_context_from_data(payload, "YouTube", "ShoutoutReceived")
+    assert "SHOUTOUT RECEIVED" not in other_source
+
+
+def test_twitch_shoutout_received_null_roles_and_strict_facts():
+    payload = {
+        "user": None, "broadcaster": {"login": "recipient_only"},
+        "viewerCount": True, "createdAt": 17,
+        "isInSharedChat": True, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": None, "isTest": False,
+    }
+    result = event_context_from_data(payload, "ShoutoutReceived", "Twitch")
+    assert "SHOUTOUT CREATOR (data.user; not the receiving broadcaster)=unknown" in result
+    assert "recipient_only" in result
+    assert "viewerCount=" not in result and "createdAt=" not in result
+    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
+    for invalid in (None, [], "untrusted"):
+        assert "SHOUTOUT CREATOR" in event_context_from_data(invalid, "ShoutoutReceived", "Twitch")
+    other_source = event_context_from_data(payload, "YouTube", "ShoutoutReceived")
+    assert "SHOUTOUT RECEIVED" not in other_source
