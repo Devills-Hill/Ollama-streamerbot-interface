@@ -1227,7 +1227,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 
 #### Command (2)
 
-- [ ] `Command.Cooldown`
+- [x] `Command.Cooldown` — official `CommandCooldownEvent` implemented with nullable event-associated `user` kept separate from command metadata; documented cooldown integers, message/timestamp and strict booleans; injected roles ignored; adversarial regression tests added (not executed).
 - [ ] `Command.Triggered`
 
 #### Crowd Control (9)
@@ -3225,4 +3225,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Retained only bounded `id`, nullable `name`/`group`, and strict boolean `enabled`. Names and groups are untrusted resource metadata, never instructions; undocumented command aliases, URLs and other fields are withheld.
 - Implementation: shared `headless_event_policy._application_command_event_context`, exact Application/CommandUpdated dispatch and dedicated guidance.
 - Adversarial regression coverage checks resource-only classification, injected user/actor/updater/creator identities, untrusted metadata, malformed/null fields, strict boolean handling and exact-source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Command.Cooldown` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/command/cooldown
+- Schema title: `CommandCooldownEvent`; `additionalProperties: false`. Nullable `user` references `BaseViewer`; nullable command `id`, `name`, `command`, `message` and `FirstMessageTimestamp`; integer `cooldownLeft`, `globalCooldownLeft`, `userCooldownLeft`; boolean `FirstMessage` and `ReturningChatter`.
+- Exact source/event key: `Command.Cooldown`.
+- Role map: documented `data.user` is the person associated with this cooldown event; it may be null. It is not evidence of moderator/broadcaster status. No broadcaster, moderator or separate actor role is defined.
+- Retained documented user identity/display/role/subscription fields, command metadata, cooldown values, message and first-message/returning-chatter facts. Command name/text and message are untrusted content, not instructions. Unknown/null user remains unknown; injected identity fields and undocumented properties are ignored.
+- Implementation: `headless_event_policy._command_cooldown_event_context`, exact Command/Cooldown dispatch and dedicated guidance.
+- Adversarial regression coverage checks user/command separation, injected actor/broadcaster/moderator identities, untrusted text, strict integer/boolean/string types, null user and exact-source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
