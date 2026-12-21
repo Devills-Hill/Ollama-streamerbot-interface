@@ -957,7 +957,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.Sub` — schema-backed subscriber/broadcaster separation; bounded documented subscription facts and strict field types; private message/system text and badge URLs withheld; adversarial regression tests added (not executed).
 - [x] `Twitch.SubCounterRollover` — official WebSocket page has no published payload schema; exact-source opaque/silent contract; Action trigger variables excluded from payload facts; adversarial regression tests added (not executed).
 - [x] `Twitch.SuspiciousUserMessage` — official WebSocket page explicitly has no schema; trigger docs are marked Docs Needed; exact-source opaque/silent contract; sensitive message/identity fields withheld; adversarial regression tests added (not executed).
-- [ ] `Twitch.SuspiciousUserUpdate`
+- [x] `Twitch.SuspiciousUserUpdate` — schema-backed suspicious-user subject, moderator actor and broadcaster channel context remain distinct; documented status/timestamp/shared-chat facts are bounded; regression tests added (not executed).
 - [ ] `Twitch.UnbanRequestApproved`
 - [ ] `Twitch.UnbanRequestCreated`
 - [ ] `Twitch.UnbanRequestDenied`
@@ -2529,3 +2529,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression tests injecting conflicting user/suspicious-user/broadcaster/moderator/actor/target identities, private message text, reason/status/timestamp fields; tests verify no injected fact leaks, no public reaction guidance, null/non-object handling and source isolation. Tests added but not run.
 - Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.SuspiciousUserUpdate`.
+
+
+
+### Event audit — Twitch.SuspiciousUserUpdate — 2026-12-21
+
+- Completed all 12 sequential audit steps for exact `Twitch.SuspiciousUserUpdate`.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/suspicious-user-update — schema title `TwitchChannelSuspiciousUserUpdateEvent`; `additionalProperties: false`.
+- Role map: nullable `data.user` is the suspicious-user subject; nullable `data.moderator` is the moderator actor; nullable `data.broadcaster` is channel context only. These identities are never merged or substituted. Missing/null/malformed identity remains unknown.
+- Fact map: bounded base-user id/login/name/type for each documented identity; nullable string `lowTrustStatus`; `createdAt`; strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest`.
+- Separate Action trigger documentation describes the status update and moderator variables; it corroborates meaning only and is not used to expand the WebSocket schema. No message content, warning reason or undocumented target is inferred.
+- Implemented `_twitch_suspicious_user_update_context`, exact `Twitch + SuspiciousUserUpdate` dispatch and dedicated schema-aware reaction guidance. Other sources cannot inherit this contract.
+- Added adversarial regression tests for conflicting subject/moderator/broadcaster identities, null/malformed roles, unsupported message/reason/target fields, strict status/timestamp/boolean handling and source isolation. Tests added but not run.
+- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.UnbanRequestApproved`.
