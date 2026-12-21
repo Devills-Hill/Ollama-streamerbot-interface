@@ -818,7 +818,7 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.RaidCancelled` — official WebSocket page has no schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Twitch.RaidSend` — schema-backed destination-channel identity and documented raid metadata implemented with adversarial regression tests (not executed).
 - [x] `Twitch.RaidStart` — schema-backed sending-broadcaster and destination-channel identities kept distinct with adversarial regression tests (not executed).
-- [ ] `Twitch.ReSub`
+- [x] `Twitch.ReSub` — schema-backed resubscriber, optional gifter and broadcaster roles kept distinct; anonymous gifter suppression and adversarial regression tests added (not executed).
 - [ ] `Twitch.RewardCreated`
 - [ ] `Twitch.RewardDeleted`
 - [ ] `Twitch.RewardRedemption`
@@ -2089,3 +2089,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added adversarial regression coverage for conflicting broadcaster/target/other-user identities, each role independently null, malformed identity/metadata, withheld profile URL, non-object payloads and source isolation. Tests added but not run.
 - Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.ReSub`.
+
+
+### Event audit — Twitch.ReSub — 2026-12-21
+
+- Completed all 12 sequential audit steps for the exact `Twitch.ReSub` event against the official `TwitchChatNotification_ResubEvent` WebSocket schema.
+- `data.user` is the subscriber whose subscription renewed; `data.gifter` is a distinct optional gifter; `data.broadcaster` is channel context only. A true `gifterIsAnonymous` suppresses the gifter identity even if a populated object is present. Null/malformed identities remain unknown and are never substituted across roles.
+- Implemented exact-source extraction of documented identity fields, subscriber months/role/subscribed/tier metadata, cumulative/duration/streak months, subscription tier, createdAt, gift/Prime and shared-chat/test flags. Integer and boolean fields are type/range checked; bounded strings are sanitized. Text, parts, systemMessage, messageId, badges and image URLs are withheld.
+- Added adversarial regression coverage for conflicting subscriber/gifter/broadcaster identities, anonymous gifter suppression, null and malformed roles/metadata, withheld untrusted content, non-object payloads and source isolation. Tests added but not run.
+- Static source and official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next event:** `Twitch.RewardCreated`.
