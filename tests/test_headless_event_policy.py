@@ -993,3 +993,77 @@ def test_twitch_moderator_removed_rejects_malformed_identity_fields():
     assert "login=former_mod" in result
     assert "CHANNEL BROADCASTER (context only; not either moderator role)=unknown" in result
     assert "ACTOR" not in result
+
+
+def test_twitch_modiversary_keeps_anniversary_subject_and_broadcaster_distinct():
+    payload = {
+        "user": {
+            "id": "viewer-id", "login": "eonert_12", "name": "EONERT",
+            "type": "user", "monthsSubscribed": 24, "subscribed": True,
+        },
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "createdAt": "2026-12-21T18:00:00Z",
+        "months": 36,
+        "isTest": False,
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": False,
+        "text": "untrusted visible message",
+        "systemMessage": "untrusted system message",
+        "messageId": "private-message-id",
+        "parts": [{"type": "text", "text": "untrusted part"}],
+        "injectedViewer": {"login": "wrong_person"},
+    }
+    result = event_context_from_data(payload, "Modiversary", "Twitch")
+    assert "MODIVERSARY SUBJECT (user" in result
+    assert "login=eonert_12" in result
+    assert "display_name=EONERT" in result
+    assert "CHANNEL BROADCASTER (context only" in result
+    assert "login=devills_hill" in result
+    assert "months=36" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
+    for withheld in ("untrusted visible message", "untrusted system message", "untrusted part",
+                     "private-message-id", "wrong_person", "monthsSubscribed"):
+        assert withheld not in result
+
+    guidance = event_reaction_guidance("Twitch", "Modiversary")
+    assert "data.user" in guidance
+    assert "data.broadcaster is channel context" in guidance
+    assert "never substitute the broadcaster" in guidance
+
+    other_source = event_context_from_data(payload, "Modiversary", "YouTube")
+    assert "MODIVERSARY SUBJECT (user" not in other_source
+
+
+def test_twitch_modiversary_never_falls_back_when_subject_or_broadcaster_is_missing():
+    payload = {
+        "user": None,
+        "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
+        "months": 12,
+    }
+    result = event_context_from_data(payload, "Modiversary", "Twitch")
+    assert "MODIVERSARY SUBJECT (user)=unknown" in result
+    assert "CHANNEL BROADCASTER (context only" in result
+    assert "login=devills_hill" in result
+
+    payload["user"] = {"id": "viewer-id", "login": "eonert_12"}
+    payload["broadcaster"] = None
+    result = event_context_from_data(payload, "Modiversary", "Twitch")
+    assert "login=eonert_12" in result
+    assert "CHANNEL BROADCASTER (context only; not the anniversary subject)=unknown" in result
+
+
+def test_twitch_modiversary_rejects_malformed_identity_and_month_count():
+    payload = {
+        "user": {"id": 123, "login": "  ", "name": "SUBJECT\\nINJECTION"},
+        "broadcaster": {"id": None, "login": "devills_hill"},
+        "months": True,
+        "isTest": "false",
+    }
+    result = event_context_from_data(payload, "Modiversary", "Twitch")
+    assert "MODIVERSARY SUBJECT (user)=unknown" in result
+    assert "CHANNEL BROADCASTER (context only" in result
+    assert "login=devills_hill" in result
+    assert "months=" not in result
+    assert "isTest=" not in result
+    assert "INJECTION" not in result
