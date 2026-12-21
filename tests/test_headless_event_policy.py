@@ -4165,3 +4165,39 @@ def test_twitch_sub_null_malformed_and_unsupported_fields_stay_unknown():
         assert "SUBSCRIBER (user; never substitute broadcaster)=unknown" in event_context_from_data(payload, "Sub", "Twitch")
     other_source = event_context_from_data({"user": {"id": "not-twitch"}}, "Sub", "YouTube")
     assert "SUBSCRIBER (user; never substitute broadcaster)" not in other_source
+
+
+def test_twitch_sub_counter_rollover_stays_opaque_and_silent():
+    payload = {
+        "broadcaster": {"id": "invented-channel-id", "login": "invented_channel", "name": "INVENTED"},
+        "user": {"id": "invented-user-id", "login": "invented_user"},
+        "actor": {"id": "invented-actor-id"}, "moderator": {"id": "invented-moderator-id"},
+        "rollover": 50, "rolloverCount": 3, "subCounter": 20,
+        "counter": 20, "threshold": 50, "createdAt": "2026-12-21T21:00:00Z",
+        "isTest": False, "isInSharedChat": True,
+    }
+    result = event_context_from_data(payload, "SubCounterRollover", "Twitch")
+    assert "OPAQUE EVENT: Twitch.SubCounterRollover" in result
+    assert "no published WebSocket payload schema" in result
+    for injected in ("invented-channel-id", "invented_channel", "INVENTED",
+                     "invented-user-id", "invented_user", "invented-actor-id",
+                     "invented-moderator-id", "rollover", "rolloverCount", "subCounter",
+                     "threshold", "2026-12-21", "isTest", "isInSharedChat"):
+        assert injected not in result
+    guidance = event_reaction_guidance("Twitch", "SubCounterRollover", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "trigger variables are not WebSocket payload fields" in guidance
+    assert "Keep the payload opaque and silent" in guidance
+    assert "Do not create a public reaction" in guidance
+    other_source = event_context_from_data(payload, "SubCounterRollover", "YouTube")
+    assert "OPAQUE EVENT: Twitch.SubCounterRollover" not in other_source
+
+
+def test_twitch_sub_counter_rollover_opaque_for_null_and_non_object_payloads():
+    for payload in (None, [], "untrusted", 42, {"rollover": None, "subCounter": "20"}):
+        result = event_context_from_data(payload, "SubCounterRollover", "Twitch")
+        assert "OPAQUE EVENT: Twitch.SubCounterRollover" in result
+        assert "no published WebSocket payload schema" in result
+    guidance = event_reaction_guidance("Twitch", "SubCounterRollover", {})
+    assert "rollover, rolloverCount and subCounter" in guidance
+    assert "Do not infer broadcaster/channel/subscriber/actor identity" in guidance
