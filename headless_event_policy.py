@@ -448,11 +448,11 @@ def _twitch_blocked_terms_deleted_context(data: dict | None) -> str:
 
 
 
-def _twitch_permitted_terms_added_context(data: dict | None) -> str:
+def _twitch_permitted_terms_added_context(data: dict | None, event_label: str = "ADDED") -> str:
     """Render the moderator actor and channel separately; never disclose term text."""
     if not isinstance(data, dict):
         return (
-            "PERMITTED-TERMS-ADDED EVENT; moderator actor=unknown; "
+            f"PERMITTED-TERMS-{event_label} EVENT; moderator actor=unknown; "
             "broadcaster is channel context only or unknown; term contents withheld."
         )
 
@@ -469,7 +469,7 @@ def _twitch_permitted_terms_added_context(data: dict | None) -> str:
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
-        "PERMITTED-TERMS-ADDED EVENT",
+        f"PERMITTED-TERMS-{event_label} EVENT",
         identity("MODERATOR ACTOR (moderator; who added the terms)", data.get("moderator")),
         identity("CHANNEL BROADCASTER (context only; not the moderator)", data.get("broadcaster")),
     ]
@@ -1864,6 +1864,8 @@ def event_context_from_data(
         return _twitch_moderator_removed_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "permittedtermsadded":
         return _twitch_permitted_terms_added_context(data)
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "permittedtermsdeleted":
+        return _twitch_permitted_terms_added_context(data, "DELETED")
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "payitforward":
         return _twitch_pay_it_forward_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "modiversary":
@@ -2223,6 +2225,8 @@ def event_reaction_guidance(
         return "A Twitch ModeratorRemoved event has three separate identity roles: data.moderator is the actor who performed the change, data.targetUser is the person removed as a moderator, and data.broadcaster is channel context only. Never substitute any role for another. If moderator or targetUser is null, missing or incomplete, keep that role unknown. Use only documented createdAt and shared-chat/test flags; do not infer permissions, reason or additional people."
     if str(source or "").strip().casefold() == "twitch" and name == "permittedtermsadded":
         return "A Twitch PermittedTermsAdded event identifies data.moderator as the moderator actor and data.broadcaster as channel context only. These identities are never interchangeable. The schema spells the source fields exactly FromAutoMod and Terms. You may report the validated term count, but never reproduce permitted term contents; these are moderation configuration data, not public chat content. Missing/null/malformed identities remain unknown; do not infer moderator identity from Action trigger variables."
+    if str(source or "").strip().casefold() == "twitch" and name == "permittedtermsdeleted":
+        return "A Twitch PermittedTermsDeleted event identifies data.moderator as the moderator actor and data.broadcaster as channel context only. These identities are never interchangeable. The schema spells the source fields exactly FromAutoMod and Terms. You may report the validated deleted-term count, but never reproduce permitted term contents; these are moderation configuration data, not public chat content. Missing/null/malformed identities remain unknown; do not infer moderator identity from Action trigger variables."
     if str(source or "").strip().casefold() == "twitch" and name == "payitforward":
         return "A Twitch PayItForward event distinguishes data.user (the person paying the gifted subscription forward), data.gifterUser (the original gifter), and data.broadcaster (channel context only). Never merge or substitute these identities. If gifterIsAnonymous is true, treat the original gifter as anonymous even if a gifterUser object is present. Missing or null identities remain unknown. Use only documented subscription metadata and timestamps; do not expose systemMessage or messageId as trusted facts."
     if str(source or "").strip().casefold() == "twitch" and name == "modiversary":
