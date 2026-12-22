@@ -17610,3 +17610,55 @@ def test_kick_first_words_handles_malformed_payloads_and_exact_source_isolation(
     assert "KICK FIRST WORDS" in event_context_from_data(payload, "FirstWords", "Kick")
     assert "KICK FIRST WORDS" not in event_context_from_data(payload, "FirstWords", "Twitch")
     assert "secret" not in event_context_from_data(payload, "FirstWords", "Kick")
+
+
+def test_kick_follow_identifies_follower_and_withholds_profile_url():
+    payload = {
+        "user": {"id": "follower-1", "login": "follower_login", "name": "Follower",
+                 "type": "viewer", "profilePicture": "https://private.example/avatar",
+                 "role": 0, "isSubscribed": True},
+        "timestamp": "2026-12-22T12:00:00Z",
+    }
+    result = event_context_from_data(payload, "Follow", "Kick")
+    assert "FOLLOWER" in result and "follower-1" in result and "follower_login" in result
+    assert "role=0" in result and "isSubscribed=true" in result
+    assert "private.example" not in result and "present (URL withheld)" in result
+    assert "broadcaster" in result and "No public reaction" in result
+    guidance = event_reaction_guidance("Kick", "Follow", payload)
+    assert "user is the follower" in guidance and "never fetched" in guidance
+
+
+def test_kick_follow_preserves_nullable_user_and_optional_timestamp():
+    result = event_context_from_data({"user": None}, "Follow", "Kick")
+    assert "FOLLOWER=unknown (null)" in result
+    assert "timestamp=unknown (missing)" in result
+    assert "No public reaction is authorized" in result
+    result = event_context_from_data({"timestamp": None}, "Follow", "Kick")
+    assert "FOLLOWER=unknown (missing)" in result
+    assert "timestamp=null" in result
+
+
+def test_kick_follow_rejects_wrong_types_and_ignores_injected_properties():
+    payload = {
+        "user": {"id": 123, "login": "valid_login", "name": [], "type": 9,
+                 "role": True, "isSubscribed": "yes", "profilePicture": 7,
+                 "actor": {"name": "injected"}},
+        "timestamp": [],
+        "broadcaster": {"id": "injected-channel"},
+    }
+    result = event_context_from_data(payload, "Follow", "Kick")
+    for marker in ("provider_id=unknown (invalid)", "display_name=unknown (invalid)",
+                   "type=unknown (invalid)", "role=unknown (invalid)",
+                   "isSubscribed=unknown (invalid)", "profilePicture=unknown (invalid)",
+                   "timestamp=unknown (invalid)"):
+        assert marker in result
+    assert "injected" not in result and "injected-channel" not in result
+
+
+def test_kick_follow_handles_malformed_payloads_and_exact_source_isolation():
+    for payload in (None, [], "follow", 7):
+        result = event_context_from_data(payload, "Follow", "Kick")
+        assert "malformed payload" in result and "No public reaction is authorized" in result
+    payload = {"user": {"id": "kick-follower"}}
+    assert "KICK FOLLOW" in event_context_from_data(payload, "Follow", "Kick")
+    assert "KICK FOLLOW" not in event_context_from_data(payload, "Follow", "Twitch")
