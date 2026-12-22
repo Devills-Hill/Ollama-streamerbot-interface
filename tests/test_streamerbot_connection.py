@@ -308,10 +308,15 @@ class StreamerBotConnectionTests(unittest.TestCase):
                 if self.recv_count == 2:
                     request = self.sent[-1]
                     self.assert_subscription(request)
-                    return json.dumps({"id": request["id"], "status": "ok"})
+                    return json.dumps({
+                        "id": request["id"],
+                        "status": "ok",
+                        "events": {"Twitch": ["ChatMessage", "StreamOnline"]},
+                    })
                 if self.disconnect_after_subscribe:
                     raise ConnectionError("simulated socket loss")
                 return json.dumps({
+                    "timeStamp": "2026-12-03T10:00:00Z",
                     "event": {"source": "Twitch", "type": "StreamOnline"},
                     "data": {"title": "Live"},
                 })
@@ -320,6 +325,8 @@ class StreamerBotConnectionTests(unittest.TestCase):
             def assert_subscription(request):
                 if request.get("request") != "Subscribe":
                     raise AssertionError("connection did not subscribe after Hello")
+                if request.get("events") != {"Twitch": ["ChatMessage", "StreamOnline"]}:
+                    raise AssertionError("connection sent a subscription different from the configured event map")
 
             def settimeout(self, _timeout):
                 pass
