@@ -8931,3 +8931,48 @@ def test_elgato_camera_hub_selected_webcam_changed_is_opaque_for_null_and_malfor
         )
         assert "OPAQUE EVENT: Elgato.CameraHubSelectedWebcamChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_tilt_changed_is_opaque_and_source_isolated():
+    payload = {
+        "tilt": 42,
+        "tiltValue": 24,
+        "tiltUnit": "degrees",
+        "previousTilt": 12,
+        "orientation": {"x": 1, "y": 2, "z": 3},
+        "position": "private-position",
+        "camera": {"model": "Private camera", "id": "private-camera-id"},
+        "device": {"name": "Private device", "id": "private-device"},
+        "adjustmentState": "active",
+        "prompter": "Private prompter",
+        "webcam": "Private webcam",
+        "channel": "Private channel",
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "CameraHubTiltChanged", "Elgato")
+    assert "OPAQUE EVENT: Elgato.CameraHubTiltChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "42", "24", "degrees", "12", '"x"', "private-position",
+        "Private camera", "private-camera-id", "Private device", "private-device",
+        "active", "Private prompter", "Private webcam", "Private channel",
+        "injected_owner", "injected_broadcaster", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "CameraHubTiltChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubTiltChanged"
+    )
+
+
+def test_elgato_camera_hub_tilt_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"tilt": None, "orientation": ["bad"]}):
+        result = event_context_from_data(payload, "CameraHubTiltChanged", "Elgato")
+        assert "OPAQUE EVENT: Elgato.CameraHubTiltChanged" in result
+        assert "no published WebSocket payload schema" in result
