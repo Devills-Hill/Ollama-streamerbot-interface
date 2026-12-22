@@ -25054,3 +25054,56 @@ def test_tits_item_hit_is_exact_source_only_and_suppresses_side_effects():
     guidance = event_reaction_guidance("ThrowingSystem", "ItemHit", payload)
     assert "item throw" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_tits_trigger_activated_keeps_undocumented_trigger_payload_opaque():
+    payload = {
+        "triggerId": "private-trigger-id", "triggerName": "private-trigger-name",
+        "activated": True, "activationState": "active",
+        "arguments": {"item": "private-item", "character": "private-character"},
+        "recipient": "private-recipient",
+    }
+    result = event_context_from_data(payload, "TriggerActivated", "ThrowingSystem")
+    assert "OPAQUE EVENT: ThrowingSystem.TriggerActivated" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-trigger-id", "private-trigger-name", "active",
+                   "private-item", "private-character", "private-recipient"):
+        assert secret not in result
+    guidance = event_reaction_guidance("ThrowingSystem", "TriggerActivated", payload)
+    assert "opaque and silent" in guidance
+    assert "No trigger activation" in guidance
+
+
+def test_tits_trigger_activated_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"triggerId": ["private"], "activated": "yes"}):
+        result = event_context_from_data(payload, "TriggerActivated", "ThrowingSystem")
+        assert "OPAQUE EVENT: ThrowingSystem.TriggerActivated" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_tits_trigger_activated_ignores_injected_action_and_integration_fields():
+    payload = {
+        "triggerId": "private-trigger-id", "triggerName": "private-trigger-name",
+        "apiKey": "private-api-key", "actionName": "private-action",
+        "triggerArguments": {"command": "private-command"},
+    }
+    result = event_context_from_data(payload, "TriggerActivated", "ThrowingSystem")
+    for secret in ("private-trigger-id", "private-trigger-name", "private-api-key",
+                   "private-action", "private-command"):
+        assert secret not in result
+    assert "Action trigger variables" in result
+    assert "integration configuration" in result
+
+
+def test_tits_trigger_activated_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"triggerId": "private-trigger-id", "activated": True}
+    result = event_context_from_data(payload, "TriggerActivated", "ThrowingSystem")
+    wrong_source = event_context_from_data(payload, "TriggerActivated", "T.I.T.S.")
+    wrong_type = event_context_from_data(payload, "TriggerEnded", "ThrowingSystem")
+    assert "OPAQUE EVENT: ThrowingSystem.TriggerActivated" in result
+    assert "OPAQUE EVENT: ThrowingSystem.TriggerActivated" not in wrong_source
+    assert "OPAQUE EVENT: ThrowingSystem.TriggerActivated" not in wrong_type
+    assert "private-trigger-id" not in result
+    guidance = event_reaction_guidance("ThrowingSystem", "TriggerActivated", payload)
+    assert "trigger activation" in guidance
+    assert "public reaction is authorized" in guidance
