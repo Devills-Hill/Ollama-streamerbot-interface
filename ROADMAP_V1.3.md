@@ -1316,7 +1316,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.BroadcastStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastUpdated` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.FirstWords` — current official `FirstWordsEvent` draft-04 schema; nullable BaseViewer user, nullable message and boolean action only; no broadcaster/moderator inference; prior stale YouTubeMessageEvent contract removed; adversarial regression tests added (not executed).
-- [x] `YouTube.GiftMembershipReceived` — official WebSocket page currently says No Schema Available; exact-source opaque/silent contract; Action trigger variables and cached generated schema-like search output are not payload evidence; adversarial opacity tests added (not executed).
+- [x] `YouTube.GiftMembershipReceived` — current official `YouTubeGiftMembershipReceivedEvent` draft-04 schema implemented; gifted member and gifter are distinct; nullable broadcast resource and untrusted provider metadata bounded; URLs withheld; adversarial regressions added (not executed).
 - [x] `YouTube.JewelsGifted` — official `YouTubeJewelsGiftedEvent` schema implemented; event-associated user kept distinct from broadcast resource; gift facts bounded and URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.MemberMileStone` — official `YouTubeMemberMilestoneEvent` schema implemented; member identity kept distinct from broadcast resource; documented membership facts bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.MembershipGift` — official `YouTubeMembershipGiftEvent` schema implemented; event-associated user kept distinct from broadcast resource without guessing gifter/recipient role; documented gift count/tier bounded and profile URLs withheld; adversarial regression tests added (not executed).
@@ -6867,15 +6867,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Regression tests cover schema-specific field handling, nullable/malformed values, enum/bool strictness, untrusted text, injected-field isolation and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 
 
-#### Completed event disposition — `YouTube.GiftMembershipReceived` (official WebSocket schema unavailable)
+#### Completed event disposition — `YouTube.GiftMembershipReceived` (schema-backed)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/gift-membership-received
-- The current official event page explicitly states **No Schema Available** and provides only a subscription example. The search index surfaced a schema-like cached extract, but opening the canonical page shows no published schema; the canonical page is authoritative for this audit.
-- Separate Action trigger documentation lists `%gifter...%`, `%user...%`, `%tier%` and event ID variables. These are Action trigger variables, not WebSocket payload schema and are not imported.
-- No recipient, gifter, broadcast/channel, membership tier, event ID, timestamp or other payload fact/identity role is established. Do not infer or extract any of them from payload keys, generated examples, Action variables or cached search snippets.
-- Implementation: `headless_event_policy._youtube_gift_membership_received_context`, exact YouTube/GiftMembershipReceived dispatch and dedicated opaque/non-reactive guidance. Payload remains opaque; no public reaction is authorized until an official schema is published.
-- Adversarial regression tests inject gifter/recipient/broadcaster identities, tier, event ID, timestamps, profile/image URLs and Action-variable-like fields; tests assert no fact leaks, no public reaction, null/non-object handling and source isolation.
-- Tests added but not executed; no live packet acceptance is claimed.
+- Schema title: `YouTubeGiftMembershipReceivedEvent`, JSON Schema draft-04; root `additionalProperties:false`.
+- Root properties: nullable `user` and `gifter` (`YouTubeBaseUser`), nullable `eventId`, string `publishedAt`, nullable `broadcast` (`YouTubeBroadcastWebsocketData`), boolean `isTest`, nullable string `tier`. Neither root nor nested definitions contain a JSON Schema `required` array, despite rendered Properties labels.
+- `YouTubeBaseUser`: nullable string `id`, `login`, `name`, `url`, `profileImageUrl`; string `type`; booleans `isOwner`, `isModerator`, `isSponsor`, `isVerified`. Nested objects reject additional properties. URLs are withheld.
+- Role map: `user` is the gifted member; `gifter` is the separate gifting user. Preserve both independently; null/malformed/missing identities remain unknown. `broadcast` is channel/resource context only, never a person identity.
+- Broadcast nested fields: nullable strings `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `defaultLanguage`, `defaultAudioLanguage`, `status`; string `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime`; nullable array of strings `tags`. No date-time format is declared.
+- Implementation: dedicated exact-source formatter, strict boolean flags, bounded identity/resource strings and tags, URL withholding, and explicit UNTRUSTED treatment for all provider-supplied metadata. Unknown or undeclared fields are ignored. No inferred extra person roles.
+- JSONSchemaFaker example is synthetic, not a live packet. Separate Action trigger variables are not WebSocket schema.
+- Three adversarial regression tests cover role separation, nullable/malformed fields, strict types, untrusted metadata, URL withholding, undeclared-property isolation and source mismatch. Tests added but not executed.
 
 
 #### Completed event disposition — `YouTube.JewelsGifted` (schema-backed)
