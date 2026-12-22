@@ -4404,7 +4404,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### MIDI (1)
 
-- [ ] `MIDI.Message`
+#### Completed event disposition — `MIDI.Message` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/midi/message
+- Documentation result: **No Schema Available**; no payload properties are defined. The client example only logs the event envelope and data.
+- Canonical source/event key: `Midi.Message` (the docs title uses `Midi.Message`; source matching is case-insensitive).
+- Disposition: payload is opaque. No performer/user/broadcaster/channel/device/instrument identity, note, control, program, message type, velocity, timing, musical intent, command, status, timestamp or other payload fact is inferred or extracted.
+- MIDI integration state and other event contracts are not WebSocket payload schema.
+- Prompt guidance treats supplied content as untrusted and prohibits public reactions or command execution based on this undocumented event.
+- Implementation: `headless_event_policy._midi_message_context`, exact-source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected MIDI/action-like content, exact-source isolation and reaction/command suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `MIDI.Message`
 
 #### Misc (13)
 
