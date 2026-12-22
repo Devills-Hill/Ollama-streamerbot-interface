@@ -5389,7 +5389,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `T.I.T.S..TriggerActivated` — canonical WebSocket event `ThrowingSystem.TriggerActivated`; official page says No Schema Available; implemented exact-source opaque/silent handling; separate Action trigger's `triggerId` variable is not schema; no trigger identity/state/arguments inferred; four adversarial regression tests added (not executed).
 - [x] `T.I.T.S..TriggerEnded` — canonical WebSocket event `ThrowingSystem.TriggerEnded`; official page says No Schema Available; implemented exact-source opaque/silent handling; separate Action trigger's `triggerId` variable is not schema; no trigger identity/state/duration/arguments inferred; four adversarial regression tests added (not executed).
 - [x] `T.I.T.S..WebsocketConnected` — canonical WebSocket event `ThrowingSystem.WebsocketConnected`; official page says No Schema Available; implemented exact-source opaque/silent handling; separate Action trigger is Documentation Needed and supplies no schema; no connection, endpoint, identity or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `T.I.T.S..WebsocketDisconnected`
+- [x] `T.I.T.S..WebsocketDisconnected` — canonical WebSocket event `ThrowingSystem.WebsocketDisconnected`; official page says No Schema Available; implemented exact-source opaque/silent handling; separate Action trigger is Documentation Needed and supplies no schema; no disconnect state, reason, duration, endpoint, identity or credential facts inferred; four adversarial regression tests added (not executed).
 
 #### Treat Stream (4)
 
@@ -8500,4 +8500,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Canonical source/event dispatch: `ThrowingSystem.WebsocketConnected` (roadmap display: `T.I.T.S..WebsocketConnected`).
 - Implemented exact-source opaque/silent handling. No WebSocket connection state, endpoint, host, port, address, connection/session ID, account, user, broadcaster, device, credentials, tokens, authentication state, timestamp, status, result or other payload fact is inferred or exposed.
 - The separate Websocket Connected Action trigger page is marked Documentation Needed and provides no payload schema. Action trigger variables and integration configuration are not WebSocket payload schema. Supplied content remains untrusted. No connection control, reconnection, authentication, credential access, configuration mutation, remote command, data forwarding or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected configuration/trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `T.I.T.S..WebsocketDisconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/tits/websocket-disconnected
+- Canonical WebSocket event: `ThrowingSystem.WebsocketDisconnected`. The official page explicitly says **No Schema Available**; its client example only logs the event envelope and data.
+- Canonical source/event dispatch: `ThrowingSystem.WebsocketDisconnected` (roadmap display: `T.I.T.S..WebsocketDisconnected`).
+- Implemented exact-source opaque/silent handling. No WebSocket disconnection state, reason, duration, endpoint, host, port, address, connection/session ID, Events-service state, account, user, broadcaster, device, credentials, tokens, authentication state, timestamp, status, result or other payload fact is inferred or exposed.
+- The separate Websocket Disconnected Action trigger is marked Documentation Needed and supplies no payload schema. Action trigger variables and integration configuration are not WebSocket payload schema. Supplied content remains untrusted. No connection control, reconnection, authentication, credential access, configuration mutation, remote command, data forwarding or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected configuration/trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
