@@ -1627,7 +1627,15 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected margin/layout/device/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Elgato.CameraHubSelectedWebcamChanged`
+- [x] `Elgato.CameraHubSelectedWebcamChanged`
+- Documentation result: **No Schema Available**. The official page defines no payload properties; its client example only demonstrates subscription and logging. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubSelectedWebcamChanged`.
+- Disposition: payload is opaque. No selected/current/previous webcam, webcam name/identifier, camera/device model or state, selection state, prompter, channel, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance preserves all identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_selected_webcam_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected webcam/camera/device/selection/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Elgato.CameraHubTiltChanged`
 - [ ] `Elgato.CameraHubWebcamActivated`
 - [ ] `Elgato.CameraHubWebcamAntiFlickerChanged`
