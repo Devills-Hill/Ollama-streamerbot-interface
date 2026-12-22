@@ -16941,3 +16941,70 @@ def test_joystick_tv_tip_menu_item_tipped_handles_malformed_payloads_and_source_
     guidance = event_reaction_guidance("JoystickTv", "TipMenuItemTipped", {"amount": 10})
     assert "JoystickTvTipMenuItemTippedEvent" in guidance
     assert "currency or unit" in guidance
+
+
+def test_joystick_tv_tipped_retains_documented_tip_fields_without_inventing_units():
+    payload = {
+        "eventId": "evt-1", "occurredAt": "2026-12-22T12:00:00Z",
+        "isTest": False, "user": {
+            "id": "u1", "login": "tipper", "name": "Tipper", "type": "viewer",
+            "role": 1, "isSubscribed": True, "isModerator": False,
+        },
+        "amount": 100, "tipMenuItem": "rose", "isTipMenuItem": True,
+        "totalTipped": 500,
+    }
+    result = event_context_from_data(payload, "Tipped", "JoystickTv")
+    for marker in ("eventId=evt-1", "event_user(", "login=tipper",
+                   "amount=100", "tipMenuItem=rose", "totalTipped=500",
+                   "isTipMenuItem=true", "No public reaction is authorized"):
+        assert marker in result
+    assert "without documented currency or units" in result
+    assert "not establish a broadcaster" in result
+
+
+def test_joystick_tv_tipped_preserves_nullable_and_missing_fields():
+    result = event_context_from_data(
+        {"eventId": None, "occurredAt": None, "tipMenuItem": None, "user": None},
+        "Tipped", "JoystickTv",
+    )
+    for marker in ("eventId=null", "occurredAt=null",
+                   "tipMenuItem=null", "event_user=null"):
+        assert marker in result
+    assert "amount=" not in result and "isTest=" not in result
+    missing = event_context_from_data({}, "Tipped", "JoystickTv")
+    assert "eventId=" not in missing and "event_user=" not in missing
+
+
+def test_joystick_tv_tipped_rejects_wrong_types_and_injected_roles():
+    payload = {
+        "eventId": 4, "occurredAt": [], "tipMenuItem": 3,
+        "isTest": 1, "isTipMenuItem": "true", "amount": True,
+        "totalTipped": 5.5,
+        "user": {
+            "id": 8, "login": None, "name": ["x"], "type": None,
+            "role": True, "isSubscribed": 1, "isModerator": "false",
+            "broadcaster": "injected", "moderator": "injected",
+        },
+        "recipient": "injected", "currency": "USD",
+    }
+    result = event_context_from_data(payload, "Tipped", "JoystickTv")
+    for marker in ("eventId=unknown (invalid)", "occurredAt=unknown (invalid)",
+                   "tipMenuItem=unknown (invalid)", "isTest=unknown (invalid)",
+                   "amount=unknown (invalid)", "totalTipped=unknown (invalid)",
+                   "role=unknown (invalid)", "undocumented user properties ignored",
+                   "undocumented top-level properties ignored"):
+        assert marker in result
+    for secret in ("injected", "USD", "false"):
+        assert secret not in result
+
+
+def test_joystick_tv_tipped_handles_malformed_payloads_and_source_isolation():
+    for malformed in (None, [], "tip", 3):
+        result = event_context_from_data(malformed, "Tipped", "JoystickTv")
+        assert "malformed payload" in result
+    assert "JOYSTICK TV TIPPED" not in event_context_from_data(
+        {"amount": 5}, "Tipped", "Twitch"
+    )
+    guidance = event_reaction_guidance("JoystickTv", "Tipped", {"amount": 5})
+    assert "JoystickTvTippedEvent" in guidance
+    assert "currency or units" in guidance
