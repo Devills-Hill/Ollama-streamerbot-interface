@@ -5677,7 +5677,7 @@ If documentation is absent, incomplete or conflicts with the installed version, 
 - [x] Generic recursive identity extraction is removed from the authoritative event-context path; unmatched or source-less events now produce opaque context without inspecting payload aliases.
 - [x] Generic moderation alias search is removed from authoritative target/actor assignment; moderation roles are emitted only by exact source/event contracts.
 - [x] Standard event envelope validation matches the documented base contract: required ISO 8601 `timeStamp`, object `event` with non-empty string `source`/`type`, and object `data` when present. Legacy string-valued `event`, timestamp aliases/numeric timestamps and explicit null/non-object data are rejected; omitted optional data is normalized to an empty object.
-- [ ] Subscribe and GetEvents request/response handling has documentation-backed protocol fixtures.
+- [x] Subscribe and GetEvents request/response handling has documentation-backed protocol fixtures: Subscribe acknowledgement is validated against the exact requested category/event map; GetEvents response fixture follows the documented `status`/`id`/`events` shape; connection fixtures verify subscription resends after reconnect.
 - [ ] Every event in the manifest has an event-specific documentation/schema conformance record or explicit opaque disposition.
 - [ ] Every field used for an identity or fact is traceable to an exact documented schema path or explicitly recorded live evidence for a version-specific extension.
 - [ ] Trigger variables, Action arguments, UI labels and WebSocket payload fields are tracked as separate contracts.
