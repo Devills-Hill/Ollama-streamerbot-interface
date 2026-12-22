@@ -4626,7 +4626,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._obs_event_context` with exact canonical source/event dispatch and guidance.
 - Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-trigger-like fields, exact wire-source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `OBS Studio.RecordingStarted`
+- [x] `OBS Studio.RecordingStarted` — official WebSocket event is `Obs.RecordingStarted`; documentation has No Schema Available and no properties; exact-source opaque/silent handling implemented; OBS Recording Started Action trigger variables are not WebSocket schema; regression tests added (not executed).
+#### Completed event disposition — `OBS Studio.RecordingStarted` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/obs/recording-started
+- Documentation result: **No Schema Available**; no payload properties are defined. The generic client example only subscribes and logs the envelope/data; it is not a payload schema.
+- Roadmap display key: `OBS Studio.RecordingStarted`; canonical WebSocket source/event key: `Obs.RecordingStarted`.
+- The separate OBS Recording Started Action trigger documents connection selection and generic `obs.*` variables. Those trigger variables describe Action context, not this WebSocket event's payload schema.
+- Disposition: payload is opaque. No recording file/path, output settings, duration, OBS connection identity/name, host, port, OBS/WebSocket version, authentication, user, broadcaster, timestamp, recording state details, status, result or other payload fact is extracted or inferred.
+- Prompt guidance treats supplied content as untrusted and prohibits recording controls, OBS settings changes, credential access, public reactions or other side effects based on this undocumented event.
+- Implementation: `headless_event_policy._obs_recording_started_context` with exact canonical source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact wire-source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `OBS Studio.RecordingStopped`
 - [ ] `OBS Studio.SceneChanged`
 - [ ] `OBS Studio.StreamingStarted`
