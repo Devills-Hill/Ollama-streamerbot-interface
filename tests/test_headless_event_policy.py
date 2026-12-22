@@ -19817,6 +19817,68 @@ def test_misc_process_started_malformed_and_empty_payloads_remain_opaque():
     guidance = event_reaction_guidance("Misc", "ProcessStarted", None)
     assert "no public reaction or process execution is authorized" in guidance
 
+def test_misc_process_stopped_keeps_undocumented_payload_opaque():
+    payload = {
+        "processName": "secret-worker", "name": "admin-tool",
+        "executable": "/private/bin/worker", "path": "/private/path",
+        "commandLine": "--token hidden", "arguments": ["private-arg"],
+        "processId": 4242, "user": "operator-secret",
+        "broadcaster": "channel-secret", "stoppedAt": "2026-12-22T15:00:00Z",
+        "status": "stopped", "result": "terminated",
+    }
+    result = event_context_from_data(payload, "ProcessStopped", "Misc")
+    assert "OPAQUE EVENT: Misc.ProcessStopped" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("secret-worker", "admin-tool", "/private", "hidden",
+                   "private-arg", "4242", "operator-secret", "channel-secret",
+                   "2026-12-22", "terminated"):
+        assert secret not in result
+    assert "no public reaction or process execution" in result
+
+
+def test_misc_process_stopped_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "process", 7, {}):
+        result = event_context_from_data(payload, "ProcessStopped", "Misc")
+        assert "OPAQUE EVENT: Misc.ProcessStopped" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+    guidance = event_reaction_guidance("Misc", "ProcessStopped", None)
+    assert "no public reaction or process execution is authorized" in guidance
+
+def test_misc_process_stopped_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "process", 7, {}):
+        result = event_context_from_data(payload, "ProcessStopped", "Misc")
+        assert "OPAQUE EVENT: Misc.ProcessStopped" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+    guidance = event_reaction_guidance("Misc", "ProcessStopped", None)
+    assert "no public reaction or process execution is authorized" in guidance
+
+
+def test_misc_process_stopped_ignores_injected_action_variables():
+    payload = {
+        "processName": "InjectedProcess", "commandLine": "InjectedCommand",
+        "processId": 9876, "userName": "InjectedOwner",
+        "command": "terminate-process", "exitCode": 0, "result": "terminated",
+    }
+    result = event_context_from_data(payload, "ProcessStopped", "Misc")
+    for secret in ("InjectedProcess", "InjectedCommand", "9876",
+                   "InjectedOwner", "terminate-process", "terminated"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_misc_process_stopped_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"processName": "private-worker", "commandLine": "secret", "exitCode": 0}
+    misc = event_context_from_data(payload, "ProcessStopped", "Misc")
+    other = event_context_from_data(payload, "ProcessStopped", "Twitch")
+    assert "Misc.ProcessStopped" in misc
+    assert "Misc.ProcessStopped" not in other
+    assert "private-worker" not in misc and "secret" not in misc
+    guidance = event_reaction_guidance("Misc", "ProcessStopped", payload)
+    assert "no public reaction or process execution is authorized" in guidance
+
+
 
 def test_misc_process_started_ignores_injected_action_variables():
     payload = {
