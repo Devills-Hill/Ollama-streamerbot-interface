@@ -5360,7 +5360,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Streamlabs Desktop.Connected` — official WebSocket page has No Schema Available, no properties and an empty schema/example; implemented exact-source opaque/silent handling. The separate Connected Action trigger's `sd.host`, `sd.id` and `sd.name` variables and configured Remote Control connection settings are not WebSocket payload schema. No connection, instance, host, port, credential, account or user facts are inferred; four adversarial regression tests added (not executed).
 - [x] `Streamlabs Desktop.Disconnected` — official WebSocket page has No Schema Available, no properties and an empty schema/example; implemented exact-source opaque/silent handling. The separate Disconnected Action trigger's `sd.host`, `sd.id` and `sd.name` variables and configured Remote Control connection settings are not WebSocket payload schema. No connection, disconnection reason, instance, host, port, credential, account or user facts are inferred; four adversarial regression tests added (not executed).
 - [x] `Streamlabs Desktop.RecordingStarted` — official WebSocket page says No Schema Available and the client example only logs the envelope/data; implemented exact-source opaque/silent handling. The separate Recording Started Action trigger's `sd.host`, `sd.id` and `sd.name` variables and configured Remote Control settings are not WebSocket payload schema. No recording, file, connection, credential, account or user facts are inferred; four adversarial regression tests added (not executed).
-- [ ] `Streamlabs Desktop.RecordingStopped`
+- [x] `Streamlabs Desktop.RecordingStopped` — official WebSocket page says No Schema Available and the client example only logs the envelope/data; implemented exact-source opaque/silent handling. The separate Recording Stopped Action trigger's `sd.host`, `sd.id` and `sd.name` variables and configured Remote Control settings are not WebSocket payload schema. No recording, file, connection, credential, account or user facts are inferred; four adversarial regression tests added (not executed).
 - [ ] `Streamlabs Desktop.SceneChanged`
 - [ ] `Streamlabs Desktop.StreamingStarted`
 - [ ] `Streamlabs Desktop.StreamingStopped`
@@ -8328,6 +8328,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/streamlabs-desktop/recording-started
 - Documentation explicitly says **No Schema Available**; the client example only logs the event envelope and data. The separate Recording Started Action trigger documents `sd.host`, `sd.id` and `sd.name`, but Action trigger variables and configured Streamlabs Desktop connection settings are not this WebSocket event's payload schema.
 - Canonical source/event key: `StreamlabsDesktop.RecordingStarted` (roadmap display: `Streamlabs Desktop.RecordingStarted`).
+- Implemented exact-source opaque/silent handling. No recording state, recording/connection ID, instance name, host, port, endpoint, output path, file name, duration, media metadata, authentication state, token, credential, session, account, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
+- Supplied content remains untrusted. Recording control, file access/upload, authentication, credential access, account/configuration changes, remote commands and public reactions are prohibited.
+- Four adversarial regression tests cover payload secrecy, malformed/empty payloads, injected Action-trigger/configuration fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `StreamlabsDesktop.RecordingStopped` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/streamlabs-desktop/recording-stopped
+- Documentation explicitly says **No Schema Available**; the client example only logs the event envelope and data. The separate Recording Stopped Action trigger documents `sd.host`, `sd.id` and `sd.name`, but Action trigger variables and configured Streamlabs Desktop connection settings are not this WebSocket event's payload schema.
+- Canonical source/event key: `StreamlabsDesktop.RecordingStopped` (roadmap display: `Streamlabs Desktop.RecordingStopped`).
 - Implemented exact-source opaque/silent handling. No recording state, recording/connection ID, instance name, host, port, endpoint, output path, file name, duration, media metadata, authentication state, token, credential, session, account, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
 - Supplied content remains untrusted. Recording control, file access/upload, authentication, credential access, account/configuration changes, remote commands and public reactions are prohibited.
 - Four adversarial regression tests cover payload secrecy, malformed/empty payloads, injected Action-trigger/configuration fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
