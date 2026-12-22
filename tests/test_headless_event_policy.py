@@ -6388,6 +6388,50 @@ def test_twitch_whisper_preserves_unknown_sender_and_rejects_malformed_metadata(
         assert "PRIVATE TWITCH WHISPER EVENT" in result
         assert "sender unknown" in result
 
+def test_twitch_whisper_enforces_nullable_schema_fields_and_ignores_undeclared_roles():
+    payload = {
+        "user": {"id": None, "login": "sender-login", "name": None, "type": None},
+        "createdAt": "not-schema-formatted",
+        "whisperId": None,
+        "whisperText": None,
+        "isInSharedChat": False, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": True,
+        "moderator": {"id": "undeclared-moderator"},
+        "recipient": {"id": "undeclared-recipient"},
+        "broadcaster": {"id": "undeclared-broadcaster"},
+        "message": "undeclared-message",
+    }
+    result = event_context_from_data(payload, "Whisper", "Twitch")
+    assert "WHISPER SENDER (user){login=sender-login}" in result
+    assert "createdAt=not-schema-formatted" in result
+    assert "isInSharedChat=false" in result and "isSharedChatHost=true" in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    for secret in ("undeclared-moderator", "undeclared-recipient",
+                   "undeclared-broadcaster", "undeclared-message"):
+        assert secret not in result
+    assert "whisperText and whisperId are deliberately withheld" in result
+
+
+def test_twitch_whisper_withholds_private_fields_for_all_null_and_malformed_values():
+    payloads = (
+        {"user": None, "whisperId": "private-id", "whisperText": "private-body"},
+        {"user": "bad", "whisperId": {"id": "nested-id"}, "whisperText": ["private-body"]},
+        {"user": {"id": 42, "login": None, "name": [], "type": False},
+         "whisperId": "private-id-2", "whisperText": "private-body-2",
+         "createdAt": 17, "isInSharedChat": "true", "isSharedChatHost": 1,
+         "isFromSharedChatGuest": None, "isTest": "false"},
+    )
+    for payload in payloads:
+        result = event_context_from_data(payload, "Whisper", "Twitch")
+        assert "private-id" not in result and "private-id-2" not in result
+        assert "private-body" not in result
+        assert "WHISPER SENDER (user)=unknown" in result or "WHISPER SENDER (user){" in result
+    assert len({
+        event_context_from_data(payload, "Whisper", "Twitch")
+        for payload in (None, [], "bad", 0)
+    }) == 1
+
+
 def test_twitch_warning_acknowledged_keeps_user_and_broadcaster_distinct():
     payload = {
         "user": {"id": "ack-user", "login": "acknowledger", "name": "Acknowledging User", "type": "twitch"},
