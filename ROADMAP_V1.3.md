@@ -4282,7 +4282,21 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Meld Studio.Event`
-- [ ] `Meld Studio.LayerVisbilityChanged`
+- [x] `Meld Studio.LayerVisbilityChanged` — official WebSocket page has no payload schema; canonical source/event is `MeldStudio.LayerVisbilityChanged`; exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `MeldStudio.LayerVisbilityChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/meld-studio/layer-visbility-changed
+- Documentation result: **No Schema Available**. The official page names the event `MeldStudio.LayerVisbilityChanged`; its client example subscribes and logs only the generic event envelope and data, defining no payload fields.
+- Exact source/event key: `MeldStudio.LayerVisbilityChanged` (roadmap display label preserves the documented spelling `LayerVisbilityChanged`).
+- Disposition: payload is opaque; no account/user/broadcaster/channel/device/application/endpoint identity, layer identity/name/visibility, scene/source/effect, actor, status or timestamp is inferred or extracted.
+- Meld Studio Action trigger variables and integration state are not WebSocket schema.
+- Prompt guidance prohibits inferring layer state or identities from undocumented fields or trigger variables, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._meld_studio_layer_visbility_changed_context`, exact-source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like content and exact-source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Meld Studio.LayerVisbilityChanged`
 - [ ] `Meld Studio.LEffectEnabledStateChanged`
 - [ ] `Meld Studio.RecordingStarted`
 - [ ] `Meld Studio.RecordingStopped`
