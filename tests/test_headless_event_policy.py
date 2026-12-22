@@ -9024,3 +9024,57 @@ def test_elgato_camera_hub_webcam_activated_is_opaque_for_null_and_malformed_pay
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamActivated" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_webcam_anti_flicker_changed_is_opaque_and_source_isolated():
+    payload = {
+        "antiFlicker": True,
+        "antiFlickerEnabled": True,
+        "enabled": True,
+        "frequency": 60,
+        "frequencyHz": 50,
+        "value": "auto",
+        "previousValue": "off",
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "camera": {"model": "Private camera", "id": "private-camera-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "image": "private-image",
+        "video": {"frameRate": 60},
+        "prompter": "Private prompter",
+        "channel": "Private channel",
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamAntiFlickerChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamAntiFlickerChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "True", "60", "50", "auto", "off", "Private webcam",
+        "private-webcam-id", "Private camera", "private-camera-id",
+        "Private device", "private-device-id", "private-image",
+        "Private prompter", "Private channel", "injected_owner",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamAntiFlickerChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamAntiFlickerChanged"
+    )
+
+
+def test_elgato_camera_hub_webcam_anti_flicker_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"antiFlicker": None, "frequency": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamAntiFlickerChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamAntiFlickerChanged" in result
+        assert "no published WebSocket payload schema" in result
