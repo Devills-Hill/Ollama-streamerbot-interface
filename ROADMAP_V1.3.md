@@ -4096,8 +4096,15 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added three adversarial regression tests for opaque handling, malformed/null payloads, injected identity/credential/permission/disconnection fields, Action-variable isolation and source isolation. Tests not run.
 
 - [x] `Kick.BroadcasterChatDisconnected`
-- [x] `Kick.BroadcasterChatDisconnected`
-- [ ] `Kick.ChannelUpdate`
+#### Completed event disposition — `Kick.ChannelUpdate`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/kick/channel-update defines `KickChannelUpdateEvent`. The schema has no `required` array: `channelId`, `channel`, `title`, `categoryName`, `categoryThumbnail`, `oldTitle`, `oldCategoryName`, and `oldCategoryThumbnail` are optional nullable strings; `categoryId` and `oldCategoryId` are optional integers; `is_test` is an optional boolean. Additional properties are disallowed.
+- Added exact-source validation with distinct missing/null/invalid handling and strict integer/boolean checks (booleans are not integers). No numeric range is invented.
+- Channel/category names and titles are withheld as untrusted resource metadata. Thumbnail URL values are validated but withheld and never fetched. No human actor, moderator, broadcaster account or update requester is inferred.
+- Added four adversarial regression tests for schema fields, strict types, null/missing/invalid values, injected identities/credentials, malformed payloads and source isolation. Tests not run.
+
+- [x] `Kick.ChannelUpdate`
+- [x] `Kick.ChannelUpdate`
 - [ ] `Kick.ChatMessage`
 - [ ] `Kick.FirstWords`
 - [ ] `Kick.Follow`
