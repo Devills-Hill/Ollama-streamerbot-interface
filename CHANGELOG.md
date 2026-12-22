@@ -4246,3 +4246,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.SubathonStarted` against the official `JoystickTvSubathonEvent` schema. Reused the strict exact-source subathon validator for nullable eventId/occurredAt/expiresAt/expiresAtDate strings and boolean isTest, with event-specific guidance; preserved missing/null/invalid distinctions and ignored undocumented fields. No human actor, broadcaster, participant or recipient is defined; expiry metadata does not establish duration, target or outcome. Added four adversarial regression tests for schema fields, invalid/injected values, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.SubscriberCountUpdate`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.SubscriberCountUpdate` against the official `JoystickTvCountEvent` schema. Added exact-source aggregate count handling for nullable eventId/occurredAt, boolean isTest and integer count/previous/change; strict type checks, missing/null/invalid distinctions and undocumented-field isolation. No numeric range or person/channel role is inferred. Added four adversarial regression tests covering values, null/missing, invalid types, injected identities and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.Subscription`.
