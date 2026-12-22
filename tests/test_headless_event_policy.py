@@ -20110,6 +20110,61 @@ def test_misc_timed_action_is_exact_source_only():
 
 
 
+
+def test_obs_connected_keeps_undocumented_payload_opaque():
+    payload = {
+        "name": "Private OBS", "host": "192.0.2.10", "port": 4455,
+        "studioVersion": "31.0.0", "websocketVersion": "5.5.0",
+        "password": "secret-password", "user": "InjectedUser",
+        "broadcaster": "InjectedBroadcaster", "status": "connected",
+    }
+    result = event_context_from_data(payload, "Connected", "Obs")
+    assert "OPAQUE EVENT: Obs.Connected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Private OBS", "192.0.2.10", "4455", "31.0.0",
+                   "5.5.0", "secret-password", "InjectedUser",
+                   "InjectedBroadcaster", "connected"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_obs_connected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "connection", 7, {}):
+        result = event_context_from_data(payload, "Connected", "Obs")
+        assert "OPAQUE EVENT: Obs.Connected" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+    guidance = event_reaction_guidance("Obs", "Connected", None)
+    assert "no connection changes, credential access, reconnection attempts, public reactions or other side effects are authorized" in guidance
+
+
+def test_obs_connected_ignores_injected_action_variables():
+    payload = {
+        "obsHost": "InjectedHost", "obsName": "InjectedName",
+        "obsStudioVersion": "InjectedVersion",
+        "obsWebsocketVersion": "InjectedWsVersion",
+        "obsPassword": "InjectedPassword", "reconnect": True,
+    }
+    result = event_context_from_data(payload, "Connected", "Obs")
+    for secret in ("InjectedHost", "InjectedName", "InjectedVersion",
+                   "InjectedWsVersion", "InjectedPassword"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_obs_connected_is_exact_wire_source_only_and_suppresses_side_effects():
+    payload = {"name": "Private OBS", "host": "192.0.2.10"}
+    obs = event_context_from_data(payload, "Connected", "Obs")
+    display_alias = event_context_from_data(payload, "Connected", "OBS Studio")
+    twitch = event_context_from_data(payload, "Connected", "Twitch")
+    assert "Obs.Connected" in obs
+    assert "Obs.Connected" not in display_alias
+    assert "Obs.Connected" not in twitch
+    assert "Private OBS" not in obs
+    guidance = event_reaction_guidance("Obs", "Connected", payload)
+    assert "no connection changes, credential access, reconnection attempts, public reactions or other side effects are authorized" in guidance
+
+
 def test_misc_user_global_variable_updated_keeps_undocumented_payload_opaque():
     payload = {
         "name": "private-user-var", "value": "secret-value", "type": "string",
