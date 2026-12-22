@@ -8826,11 +8826,12 @@ def _twitch_unban_request_created_context(data: dict | None) -> str:
 
 
 def _twitch_upcoming_ad_context(data: dict | None) -> str:
-    """Keep undocumented UpcomingAd WebSocket payloads opaque."""
+    """Keep undocumented UpcomingAd WebSocket payloads opaque and non-reactive."""
     return (
-        "Twitch.UpcomingAd received; official WebSocket documentation "
-        "provides no payload schema. Event data is opaque; no ad schedule, "
-        "duration, countdown, identity or timestamp facts may be inferred."
+        "Twitch.UpcomingAd received; payload=opaque; non-reactive; official "
+        "WebSocket documentation provides no payload schema. Do not infer an "
+        "ad schedule, duration, countdown, snooze count, identity, timestamp "
+        "or any other payload fact."
     )
 
 
