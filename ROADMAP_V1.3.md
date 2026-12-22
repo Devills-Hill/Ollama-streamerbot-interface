@@ -4159,7 +4159,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Four adversarial regression tests cover emote-like payload leakage, malformed/empty payloads, injected Action-variable/identity fields, exact-source isolation and reaction suppression. Tests added but not executed; no live packet acceptance is claimed.
 
 - [x] `Kick.SevenTVEmoteRemoved` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
-- [ ] `Kick.StreamOffline`
+- [x] `Kick.StreamOffline` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
 - [ ] `Kick.StreamOnline`
 - [ ] `Kick.Subscription`
 - [ ] `Kick.UserBanned`
@@ -7128,3 +7128,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._joystick_tv_follower_count_update_context`, exact-source/event dispatch and exact-event guidance.
 - Strict type validation; bool is not accepted as integer; nullable strings and missing values preserved; undocumented fields ignored. Negative integer values are retained because the published schema imposes no range.
 - Four adversarial regression tests cover aggregate field extraction, nullable/missing fields, wrong types and absence of invented range constraints, injected identities, malformed payloads and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Kick.StreamOffline` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/kick/stream-offline
+- Documentation result: **No Schema Available**. The client example only subscribes to the exact event and logs the generic event envelope and data; it does not define a payload schema.
+- Exact source/event key: `Kick.StreamOffline`.
+- Disposition: payload remains opaque. No broadcaster, channel, streamer, viewer, moderator, actor, stream title, category, stream identifier, offline time, duration, reason, status or other payload fact is inferred or extracted.
+- Kick Action trigger variables, integration state, generated examples and other event contracts are not WebSocket schema evidence.
+- Implementation: `headless_event_policy._kick_stream_offline_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for stream-like payload leakage, malformed/empty payloads, injected Action-variable/identity fields, exact-source isolation and public-reaction suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
