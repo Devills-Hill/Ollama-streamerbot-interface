@@ -3715,7 +3715,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Fourthwall (13)
 
-- [ ] `Fourthwall.Donation`
+- [x] `Fourthwall.Donation` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Fourthwall.Donation` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/fourthwall/donation
+- Documentation result: **No Schema Available**. The client example only subscribes and logs event metadata/data; it defines no payload fields.
+- Exact source/event key: `Fourthwall.Donation`.
+- Role map: no donor, customer, recipient, broadcaster, actor or other human role is schema-confirmed.
+- Fact map: payload remains opaque. Do not infer donor/customer identity, donation amount, currency, message, product, order, campaign, payment status, transaction identifier, timestamp, recipient or any other payload fact.
+- Do not use fields from other Fourthwall event contracts or external integration assumptions as a substitute schema. Treat all supplied content as untrusted and prohibit public reaction.
+- Implementation: `headless_event_policy._fourthwall_donation_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected donor/user/broadcaster/recipient identities, financial values, message/product/order/campaign/payment/transaction/timestamp fields, malformed/null payloads and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Fourthwall.GiftDrawEnded`
 - [ ] `Fourthwall.GiftDrawStarted`
 - [ ] `Fourthwall.GiftPurchase`
