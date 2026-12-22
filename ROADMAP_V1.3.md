@@ -5396,7 +5396,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Treat Stream.Authenticated` — canonical WebSocket event `TreatStream.Authenticated`; official page says No Schema Available and shows empty schema/example objects; implemented exact-source opaque/silent handling; TreatStream integration configuration is Documentation Needed and separate Treat trigger variables are not schema; no authentication, account, identity, connection, credential or treat facts inferred; four adversarial regression tests added (not executed).
 - [x] `Treat Stream.Connected` — canonical WebSocket event `TreatStream.Connected`; official page says No Schema Available; implemented exact-source opaque/silent handling; TreatStream integration configuration is Documentation Needed and separate Treat trigger variables are not schema; no connection, account, identity, endpoint or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Treat Stream.Disconnected` — canonical WebSocket event `TreatStream.Disconnected`; official page says No Schema Available; implemented exact-source opaque/silent handling; TreatStream integration configuration is Documentation Needed and separate Treat trigger variables are not schema; no disconnection, account, identity, endpoint or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Treat Stream.Treat`
+- [x] `Treat Stream.Treat` — canonical WebSocket event `TreatStream.Treat`; official page says No Schema Available; implemented exact-source opaque/silent handling; separate Treat Action trigger variables (message/timestamp/type/username) and integration configuration are not schema; no treat, user, recipient, message, order, payment or financial facts inferred; four adversarial regression tests added (not executed).
 
 #### Voicemod (4)
 
@@ -8541,3 +8541,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source opaque/silent handling. No disconnection state, reason, duration, account, user, broadcaster, TreatStream identity, session, endpoint, host, port, address, credentials, tokens, authentication state, timestamp, status, result or other payload fact is inferred or exposed.
 - TreatStream integration configuration is marked Documentation Needed; the separate Treat trigger variables are not this event's WebSocket payload schema. Supplied content remains untrusted. No connection control, reconnection, authentication, credential access, account/configuration change, treat/order processing, data forwarding or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Treat Stream.Treat` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/treat-stream/treat
+- Canonical WebSocket event: `TreatStream.Treat`. The official page explicitly says **No Schema Available**; its client example only logs the event envelope and data.
+- Canonical source/event dispatch: `TreatStream.Treat` (roadmap display: `Treat Stream.Treat`).
+- Implemented exact-source opaque/silent handling. No treat type, item/product, message, username, recipient, giver, quantity, amount, currency, order, payment, transaction, account, user, broadcaster, TreatStream identity, timestamp, status, result or other payload fact is inferred or exposed.
+- The separate Treat Action trigger documents message, timestamp, type and username variables; these Action trigger variables and TreatStream integration configuration are not this event's WebSocket payload schema. Supplied content remains untrusted. No treat/order processing, purchase, payment/refund, financial/account action, credential access, configuration mutation, data forwarding or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected Action/integration fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
