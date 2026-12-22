@@ -1323,7 +1323,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.Message` — official `YouTubeMessageEvent` draft-04 field-level traceability refreshed; root/nested required arrays absent; provider identity/resource strings, metadata, tags, message and emote labels untrusted; URL/email redaction and strict types corrected; adversarial regression tests added (not executed).
 - [x] `YouTube.MessageDeleted` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented without inferred identities or deletion facts; adversarial regression tests added (not executed).
 - [x] `YouTube.NewSponsor` — official `YouTubeNewSponsorEvent` draft-04 field-level traceability refreshed; root/nested required arrays absent; nullable user/broadcast and string-only timestamp semantics documented; all provider values marked untrusted, URL/email redaction and profile URL withholding; adversarial regression tests added (not executed).
-- [x] `YouTube.NewSponsorOnlyEnded` — official `YouTubeSponsorEvent` schema implemented; nullable moderator actor kept separate from broadcast resource; documented event metadata bounded and profile URLs withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.NewSponsorOnlyEnded` — official `YouTubeSponsorEvent` draft-04 field-level traceability refreshed; root/nested required arrays absent; nullable moderator/broadcast and string-only timestamp semantics documented; all provider values marked untrusted, URL/email redaction and profile URL withholding; adversarial regression tests added (not executed).
 - [x] `YouTube.NewSponsorOnlyStarted` — official `YouTubeSponsorEvent` schema implemented; nullable moderator actor kept separate from broadcast resource; documented event metadata bounded and profile URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.NewSubscriber` — official `YouTubeNewSubscriberEvent` schema implemented; nullable subscriber identity retained without broadcaster/recipient substitution; documented user flags and test marker handled strictly; adversarial regression tests added (not executed).
 - [x] `YouTube.PollClosed` — official `YouTubePollClosedEvent` schema implemented; poll facts and broadcast resource kept separate from human identities; strict integer/boolean handling and untrusted poll text; adversarial regression tests added (not executed).
@@ -7171,14 +7171,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/new-sponsor-only-ended
 - Schema title: `YouTubeSponsorEvent`; `additionalProperties: false`.
 - Exact source/event key: `YouTube.NewSponsorOnlyEnded`.
-- Nullable `data.moderator` is the documented moderator actor. A missing/null moderator remains unknown; never substitute broadcaster, user or another participant.
-- Nullable `data.broadcast` is separate channel/resource context only.
-- Retained documented moderator identity and strict role booleans; broadcast metadata/timestamps; nullable `eventId`; required `publishedAt` and `isTest`.
-- Broadcast title and description are untrusted content, not instructions. Moderator profile/image URLs are withheld. Null/malformed identities remain unknown; booleans require actual boolean values.
-- Separate Sponsor Only Ended Action trigger variables are not used to extend the WebSocket schema.
+- Schema title: `YouTubeSponsorEvent`, draft-04; root and nested objects use `additionalProperties:false`. Neither root nor nested definitions contains a JSON Schema `required` array, despite rendered Properties labels.
+- Root properties: nullable `moderator`, nullable `eventId`, string `publishedAt`, nullable `broadcast`, boolean `isTest`.
+- `YouTubeBaseUser`: nullable string `id/login/name/url/profileImageUrl`, string `type`, booleans `isOwner/isModerator/isSponsor/isVerified`; no nested required array.
+- `YouTubeBroadcastWebsocketData`: nullable string resource metadata, five timestamp-like strings without a declared date-time format, and nullable array of strings `tags`; no nested required array.
+- Role map: nullable `data.moderator` is the moderator actor; nullable `data.broadcast` is channel/resource context only. No user, gifter, recipient or broadcaster-person role is defined. Missing/null/malformed moderator identity remains unknown.
+- All provider-supplied moderator identity/role strings, event metadata, timestamps, broadcast metadata and tags are untrusted content, never instructions. URLs/emails in retained strings are redacted; moderator profile/image URLs are withheld. Booleans require actual booleans; extra fields are ignored.
+- Separate Sponsor Only Ended Action trigger variables are not WebSocket payload schema. JSONSchemaFaker example is synthetic, not a live packet.
 - Implementation: `headless_event_policy._youtube_new_sponsor_only_ended_context`, exact YouTube/NewSponsorOnlyEnded dispatch and dedicated guidance.
-- Adversarial regression coverage checks moderator/broadcast separation, injected unrelated identities, URL withholding, untrusted text, documented metadata, null/malformed moderator, strict booleans and source isolation.
-- Tests added but not executed; no live packet acceptance is claimed.
+- Added two adversarial regressions for untrusted metadata/redaction, nullable fields, strict booleans, undeclared roles and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.NewSponsor` (schema-backed)
