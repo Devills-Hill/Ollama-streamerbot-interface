@@ -14044,3 +14044,40 @@ def test_file_watcher_changed_handles_null_malformed_and_oversized_fields():
         "Changed", "FileWatcher",
     )
     assert "lines are unavailable" in nullable
+
+
+
+def test_file_watcher_created_is_opaque_and_source_isolated():
+    payload = {
+        "fileName": "private-created.txt", "fullPath": "/private/new/private-created.txt",
+        "contents": "private file contents", "createdAt": "private-timestamp",
+        "fileType": "private-type", "size": 1234, "permissions": "private-permissions",
+        "watcher": "private-watcher",
+        "user": {"login": "injected_user"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+    }
+    result = event_context_from_data(payload, "Created", "FileWatcher")
+    assert "OPAQUE EVENT: FileWatcher.Created" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-created.txt", "/private/new/private-created.txt",
+        "private file contents", "private-timestamp", "private-type",
+        "1234", "private-permissions", "private-watcher",
+        "injected_user", "injected_owner", "injected_broadcaster",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("FileWatcher", "Created", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "Created"
+    )
+
+
+def test_file_watcher_created_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"fileName": None, "createdAt": {"bad": True}}):
+        result = event_context_from_data(payload, "Created", "FileWatcher")
+        assert "OPAQUE EVENT: FileWatcher.Created" in result
+        assert "no published WebSocket payload schema" in result
