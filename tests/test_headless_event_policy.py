@@ -27499,13 +27499,15 @@ def test_twitch_cheer_schema_fields_and_identity_roles_are_separate():
 
 def test_twitch_cheer_anonymous_or_null_cheerer_never_falls_back_to_channel():
     payload = {
-        "user": None,
+        "user": {"id": "hidden-id", "login": "must_not_disclose", "name": "Anonymous Cheerer"},
         "broadcaster": {"id": "channel-id", "login": "channel_login", "name": "Channel"},
         "sharedChatSource": {"id": "source-id", "login": "source_login", "name": "Source"},
         "anonymous": True, "bits": 100,
     }
     result = event_context_from_data(payload, "Cheer", "Twitch")
-    assert "CHEERER (user; never substitute broadcaster)=unknown" in result
+    assert "CHEERER (user; never substitute broadcaster)=unknown (anonymous)" in result
+    for secret in ("hidden-id", "must_not_disclose", "Anonymous Cheerer"):
+        assert secret not in result
     assert "CHANNEL BROADCASTER (channel context only; not the cheerer){provider_id=channel-id" in result
     assert "SHARED CHAT SOURCE CHANNEL (context only; not the cheerer){provider_id=source-id" in result
     assert "anonymous=true" in result and "bits=100" in result
