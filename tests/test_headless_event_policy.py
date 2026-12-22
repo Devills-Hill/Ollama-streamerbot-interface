@@ -23109,3 +23109,63 @@ def test_stream_elements_tip_is_exact_source_only_and_suppresses_side_effects():
     guidance = event_reaction_guidance("StreamElements", "Tip", payload)
     assert "No payment/refund operation" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_stream_loots_card_redeemed_keeps_undocumented_card_payload_opaque():
+    payload = {
+        "username": "private-player", "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "cardName": "private-card", "cardId": "private-card-id",
+        "cardEffect": "private-effect", "gameState": "private-game-state",
+        "cost": 250, "currency": "EUR", "message": "private-card-message",
+        "timestamp": "private-timestamp", "status": "redeemed",
+    }
+    result = event_context_from_data(payload, "CardRedeemed", "StreamLoots")
+    assert "OPAQUE EVENT: StreamLoots.CardRedeemed" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-player", "injected_user", "injected_broadcaster", "private-card",
+        "private-card-id", "private-effect", "private-game-state", "250", "EUR",
+        "private-card-message", "private-timestamp", "redeemed",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamLoots", "CardRedeemed", payload)
+    assert "opaque and silent" in guidance
+    assert "No card redemption, game control" in guidance
+
+
+def test_stream_loots_card_redeemed_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"cardName": None, "cardId": ["bad"]}):
+        result = event_context_from_data(payload, "CardRedeemed", "StreamLoots")
+        assert "OPAQUE EVENT: StreamLoots.CardRedeemed" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_stream_loots_card_redeemed_ignores_trigger_and_integration_fields():
+    payload = {
+        "cardName": "private-card", "cardId": "private-id",
+        "cardEffect": "private-effect", "gameState": "private-state",
+        "alertsWidgetUrl": "private-widget-url", "accessToken": "private-token",
+        "eventSource": "StreamLoots",
+    }
+    result = event_context_from_data(payload, "CardRedeemed", "StreamLoots")
+    for secret in ("private-card", "private-id", "private-effect",
+                   "private-state", "private-widget-url", "private-token"):
+        assert secret not in result
+    assert "Card Redeemed Action trigger" in result
+    assert "Documentation Needed" in result
+    assert "not this Streamer.bot WebSocket event schema" in result
+
+
+def test_stream_loots_card_redeemed_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"cardName": "private-card", "cardEffect": "play"}
+    result = event_context_from_data(payload, "CardRedeemed", "StreamLoots")
+    wrong_source = event_context_from_data(payload, "CardRedeemed", "StreamElements")
+    wrong_type = event_context_from_data(payload, "PackGifted", "StreamLoots")
+    assert "OPAQUE EVENT: StreamLoots.CardRedeemed" in result
+    assert "OPAQUE EVENT: StreamLoots.CardRedeemed" not in wrong_source
+    assert "OPAQUE EVENT: StreamLoots.CardRedeemed" not in wrong_type
+    assert "private-card" not in result
+    guidance = event_reaction_guidance("StreamLoots", "CardRedeemed", payload)
+    assert "No card redemption, game control" in guidance
+    assert "public reaction is authorized" in guidance
