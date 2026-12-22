@@ -17270,3 +17270,59 @@ def test_joystick_tv_wheel_spin_claimed_handles_malformed_payloads_and_source_is
     )
     assert "JoystickTvWheelSpinClaimedEvent" in guidance
     assert "opaque" in guidance and "claimant" in guidance
+
+
+def test_kick_broadcaster_authenticated_is_opaque_and_suppresses_public_reaction():
+    payload = {
+        "broadcaster": {"id": "channel-1", "name": "streamer"},
+        "user": {"id": "user-1", "name": "viewer"},
+        "authenticated": True, "status": "connected",
+    }
+    result = event_context_from_data(
+        payload, "BroadcasterAuthenticated", "Kick"
+    )
+    assert "Kick.BroadcasterAuthenticated" in result
+    assert "no published WebSocket payload schema" in result
+    assert "all identities and facts as unknown" in result
+    assert "No public reaction" in result
+    for secret in ("channel-1", "streamer", "user-1", "viewer", "connected"):
+        assert secret not in result
+
+
+def test_kick_broadcaster_authenticated_keeps_malformed_and_null_payloads_opaque():
+    for payload in (None, [], "authenticated", 7, {}):
+        result = event_context_from_data(
+            payload, "BroadcasterAuthenticated", "Kick"
+        )
+        assert "no published WebSocket payload schema" in result
+        assert "No public reaction" in result
+        assert "authenticated" not in result.lower() or "Kick.BroadcasterAuthenticated" in result
+
+
+def test_kick_broadcaster_authenticated_does_not_promote_action_variables_or_other_event_fields():
+    payload = {
+        "broadcasterUserId": "injected-account",
+        "accessToken": "secret-token",
+        "refreshToken": "secret-refresh",
+        "permissions": ["chat:write"],
+        "authentication": {"success": True},
+        "timestamp": "injected-time",
+        "actor": {"name": "injected-actor"},
+    }
+    result = event_context_from_data(
+        payload, "BroadcasterAuthenticated", "Kick"
+    )
+    for secret in ("injected-account", "secret-token", "secret-refresh",
+                   "chat:write", "injected-time", "injected-actor"):
+        assert secret not in result
+    assert "no published WebSocket payload schema" in result
+    assert "No public reaction" in result
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "BroadcasterAuthenticated", "Twitch"
+    )
+    guidance = event_reaction_guidance(
+        "Kick", "BroadcasterAuthenticated", payload
+    )
+    assert "no published WebSocket payload schema" in guidance
+    assert "authentication result or method" in guidance
+    assert "No public reaction is authorized" in guidance
