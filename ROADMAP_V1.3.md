@@ -3942,7 +3942,14 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Action trigger variables and other event contracts are not WebSocket schema. Supplied payload remains untrusted; no actor, subject or target is established, and no public reaction is authorized.
 - Added exact-source handler, dispatch and event-specific guidance, plus four adversarial regression tests for injected payload fields, malformed/null data, Action-variable injection, source isolation and reaction suppression. Tests not run; no live packet acceptance is claimed.
 
-- [ ] `Joystick Tv.Resubscription`
+- [x] `Joystick Tv.Resubscription` — official `JoystickTvUserEvent` schema; exact-source validation, role mapping and adversarial tests added (not executed).
+#### Completed event disposition — `JoystickTv.Resubscription`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/resubscription; payload schema is `JoystickTvUserEvent` with nullable `eventId`/`occurredAt`, boolean `isTest`, and nullable `user` object.
+- Nested user fields: nullable `id`/`login`/`name`, string `type`, role integer enum 0–4, and boolean `isSubscribed`/`isModerator`. The JSON Schema has no `required` array; absent values remain unknown.
+- Implemented exact-source handling with strict type/enum checks, missing/null/invalid distinctions and undocumented-field isolation. The user is only the event-associated person; no broadcaster, moderator actor, recipient, renewal count or subscription duration is inferred.
+- Added four adversarial regression tests for role mapping, nullable/missing fields, invalid types/injected identities, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
+
 - [ ] `Joystick Tv.StreamEnding`
 - [ ] `Joystick Tv.StreamStarted`
 - [ ] `Joystick Tv.SubathonEnded`
