@@ -7782,3 +7782,9 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Changed the collector to write the GPU query result to its private `/tmp` workspace and merge host CPU/memory data there; only the final complete document is now published to the shared telemetry path. Both successful and failed GPU-query branches use the private intermediate file. The shared file therefore has one publication point per cycle.
 - Implementation commit: `8823c67c93ea216915cf052e370e7a08d16b0c7e`.
 - Deployment and intermittent browser/backend verification remain pending. No GitHub Actions were used.
+
+
+- User reported telemetry line graphs appeared to advance late/jump between updates after host snapshot race fix.
+- Updated `web/assets/js/dashboard-live.js` with a single shared `requestAnimationFrame` loop that continuously repositions existing host CPU, host memory, and GPU chart points against the rolling 30-second time window between real telemetry refreshes. The loop uses only the existing collected samples; it does not interpolate, fabricate, or increase measurement frequency. Detached chart nodes are removed from the animation registry.
+- Implementation commit: `16c5c4247923e5f95053f5676fd221ee9f39cf26`.
+- Browser smoothness and performance verification pending deployment. No GitHub Actions were used.
