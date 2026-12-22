@@ -320,8 +320,9 @@ class StreamerBotConnection:
                     "request": "Subscribe",
                     "events": self.subscriptions,
                 })
-                if result.get("status") != "ok":
-                    raise RuntimeError("Streamer.bot rejected event subscriptions")
+                StreamerBotProtocol.validate_subscription_response(
+                    result, self.subscriptions
+                )
                 if self.stop_event.is_set():
                     raise ConnectionError("Streamer.bot connection was stopped during subscription.")
                 self.connected.set()
