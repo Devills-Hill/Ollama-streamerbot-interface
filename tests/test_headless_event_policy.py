@@ -25439,3 +25439,58 @@ def test_treat_stream_disconnected_is_exact_source_only_and_suppresses_side_effe
     guidance = event_reaction_guidance("TreatStream", "Disconnected", payload)
     assert "connection control" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_treat_stream_treat_keeps_undocumented_treat_payload_opaque():
+    payload = {
+        "username": "private-user", "type": "Pizza", "message": "private-message",
+        "timestamp": "private-timestamp", "recipient": "private-recipient",
+        "giver": "private-giver", "amount": 25, "currency": "USD",
+        "orderId": "private-order", "paymentId": "private-payment",
+    }
+    result = event_context_from_data(payload, "Treat", "TreatStream")
+    assert "OPAQUE EVENT: TreatStream.Treat" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-user", "Pizza", "private-message", "private-timestamp",
+                   "private-recipient", "private-giver", "25", "USD",
+                   "private-order", "private-payment"):
+        assert secret not in result
+    guidance = event_reaction_guidance("TreatStream", "Treat", payload)
+    assert "opaque and silent" in guidance
+    assert "No treat/order processing" in guidance
+
+
+def test_treat_stream_treat_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"type": ["Pizza"], "username": 42}):
+        result = event_context_from_data(payload, "Treat", "TreatStream")
+        assert "OPAQUE EVENT: TreatStream.Treat" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_treat_stream_treat_ignores_injected_action_trigger_and_integration_fields():
+    payload = {
+        "username": "private-user", "type": "private-type",
+        "message": "private-message", "timestamp": "private-timestamp",
+        "amount": 999, "currency": "EUR", "token": "private-token",
+        "actionName": "private-action", "accountId": "private-account",
+    }
+    result = event_context_from_data(payload, "Treat", "TreatStream")
+    for secret in ("private-user", "private-type", "private-message", "private-timestamp",
+                   "999", "EUR", "private-token", "private-action", "private-account"):
+        assert secret not in result
+    assert "Action trigger variables" in result
+    assert "integration configuration" in result
+
+
+def test_treat_stream_treat_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"username": "private-user", "type": "Pizza", "message": "private-message"}
+    result = event_context_from_data(payload, "Treat", "TreatStream")
+    wrong_source = event_context_from_data(payload, "Treat", "Treat Stream")
+    wrong_type = event_context_from_data(payload, "Connected", "TreatStream")
+    assert "OPAQUE EVENT: TreatStream.Treat" in result
+    assert "OPAQUE EVENT: TreatStream.Treat" not in wrong_source
+    assert "OPAQUE EVENT: TreatStream.Treat" not in wrong_type
+    assert "private-user" not in result
+    guidance = event_reaction_guidance("TreatStream", "Treat", payload)
+    assert "treat/order processing" in guidance
+    assert "public reaction is authorized" in guidance
