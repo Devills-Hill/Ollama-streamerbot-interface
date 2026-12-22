@@ -4266,3 +4266,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.Tipped` against the official `JoystickTvTippedEvent` schema. Added exact-source validation for nullable event metadata, booleans, integer amount/totalTipped and nullable nested user fields, preserving missing/null/invalid distinctions and ignoring undocumented fields. No currency/units, broadcaster, moderator actor or recipient identity is inferred. Added four adversarial regression tests for documented fields, null/missing, invalid/injected roles, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.UserEnteredStream`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.UserEnteredStream` against the official `JoystickTvUserEvent` schema. Added exact-source handling with the shared strict Joystick TV user validator for nullable event metadata, test flag and nullable entrant object, preserving missing/null/invalid distinctions and ignoring undocumented properties. The user is the stream entrant only; no broadcaster, moderator actor or other participant is inferred. Added four adversarial regression tests for entrant mapping, null/missing, invalid/injected roles, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.UserLeftStream`.
