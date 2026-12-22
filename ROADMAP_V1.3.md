@@ -5549,6 +5549,16 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._websocket_client_message_context`, exact-source/event dispatch and exact-event reaction guidance.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected configuration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Completed event disposition — `Websocket Custom Server.Open` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/websocket-custom-server/open
+- Documentation result: **No Schema Available**. No payload properties are defined; the official client example only logs the event envelope and data.
+- Exact source/event key: `WebsocketCustomServer.Open`.
+- Disposition: payload is opaque; no opened/connected state, client identity, URL, endpoint, host, port, session, authentication, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- Custom-server configuration and Action trigger variables are not WebSocket schema. Supplied content remains untrusted; connection control/reconnection, authentication, credential access, configuration mutation, remote commands, data forwarding and public reactions are prohibited.
+- Implementation: `headless_event_policy._websocket_custom_server_open_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected configuration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
 #### Completed event disposition — `Websocket Custom Server.Message` (safely opaque)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/websocket-custom-server/message
@@ -5593,7 +5603,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 - [x] `Websocket Custom Server.Close` — canonical WebSocket event `WebsocketCustomServer.Close`; official page says No Schema Available with empty schema/example and the client example only logs envelope/data; implemented exact-source opaque/silent handling; no close reason, connection, client, endpoint, identity, authentication or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Websocket Custom Server.Message` — canonical WebSocket event `WebsocketCustomServer.Message`; official page says No Schema Available and the client example only logs envelope/data; separate Action trigger `%data%` is not WebSocket schema; implemented exact-source opaque/silent handling; no message, sender, client, endpoint, identity, authentication or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Websocket Custom Server.Open`
+- [x] `Websocket Custom Server.Open` — canonical WebSocket event `WebsocketCustomServer.Open`; official page says No Schema Available and the client example only logs envelope/data; implemented exact-source opaque/silent handling; no opened/connected state, client, endpoint, identity, authentication or credential facts inferred; four adversarial regression tests added (not executed).
 
 ## 3.6 Official documentation conformance audit — mandatory
 
