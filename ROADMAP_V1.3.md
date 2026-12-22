@@ -3982,7 +3982,14 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - No human actor, broadcaster, participant or recipient is defined. Expiry metadata does not establish how much time was added or the reason for the extension.
 - Added four adversarial regression tests for documented metadata, missing/null/invalid values, injected identities/reasons, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
 
-- [ ] `Joystick Tv.SubathonStarted`
+- [x] `Joystick Tv.SubathonStarted` — official `JoystickTvSubathonEvent` schema; exact-source validation and adversarial tests added (not executed).
+#### Completed event disposition — `JoystickTv.SubathonStarted`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/subathon-started; schema `JoystickTvSubathonEvent` defines nullable string `eventId`, `occurredAt`, `expiresAt`, `expiresAtDate` and boolean `isTest`; additional properties are disallowed. The JSON Schema contains no top-level `required` array, so absent values remain unknown.
+- Implemented exact-source handling with strict string/boolean validation, missing/null/invalid distinctions and undocumented-field isolation. The shared validator is reused with event-specific labeling and guidance.
+- No human actor, broadcaster, participant or recipient is defined. Expiry metadata does not establish subathon duration, a target or other outcome.
+- Added four adversarial regression tests for documented metadata, missing/null/invalid values, injected identities/reasons, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
+
 - [ ] `Joystick Tv.SubscriberCountUpdate`
 - [ ] `Joystick Tv.Subscription`
 - [ ] `Joystick Tv.TipGoalIncreased`
