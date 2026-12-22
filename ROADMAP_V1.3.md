@@ -1645,7 +1645,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected tilt/orientation/camera/device/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Elgato.CameraHubWebcamActivated`
+- [x] `Elgato.CameraHubWebcamActivated` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Elgato.CameraHubWebcamAntiFlickerChanged`
 - [ ] `Elgato.CameraHubWebcamARLensChanged`
 - [ ] `Elgato.CameraHubWebcamAutoExposureDisabled`
@@ -3792,3 +3792,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._elgato_camera_hub_disconnected_context`, exact-source/event dispatch and dedicated guidance.
 - Regression coverage added for injected device/camera/identity/disconnection/model/address/settings fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
+
+
+#### Completed event disposition — `Elgato.CameraHubWebcamActivated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-activated
+- Documentation result: **No Schema Available**; no payload properties are defined. The client example only demonstrates subscription and logging; it does not establish a payload contract.
+- Exact source/event key: `Elgato.CameraHubWebcamActivated`.
+- Disposition: payload is opaque. No webcam activation state, webcam name or identifier, camera/device model or state, activation result, settings, prompter, channel, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves all identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_activated_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected activation/webcam/camera/device/settings/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
