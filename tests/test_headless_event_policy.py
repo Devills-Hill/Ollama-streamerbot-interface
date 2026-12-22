@@ -13319,6 +13319,59 @@ def test_elgato_wave_link_v3_connected_is_opaque_for_null_and_malformed_payloads
         assert "no published WebSocket payload schema" in result
 
 
+def test_elgato_wave_link_v3_focused_app_changed_is_opaque_and_source_isolated():
+    payload = {
+        "app": {"name": "Private App", "id": "private-app"},
+        "application": "private-application", "process": "private-process",
+        "executable": "private-executable", "windowTitle": "private-window",
+        "path": "private-path", "focused": True, "foreground": True,
+        "previousApp": "private-previous", "nextApp": "private-next",
+        "timestamp": "private-timestamp",
+        "waveLink": {"id": "private-instance", "version": "private-version"},
+        "device": {"id": "private-device"}, "input": "private-input",
+        "output": "private-output", "channel": "private-channel",
+        "mix": "private-mix", "profile": "private-profile",
+        "routing": "private-routing", "audio": "private-audio",
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+    }
+    result = event_context_from_data(
+        payload, "WaveLinkV3FocusedAppChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.WaveLinkV3FocusedAppChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "Private App", "private-app", "private-application", "private-process",
+        "private-executable", "private-window", "private-path",
+        "private-previous", "private-next", "private-timestamp",
+        "private-instance", "private-version", "private-device", "private-input",
+        "private-output", "private-channel", "private-mix", "private-profile",
+        "private-routing", "private-audio", "injected_owner", "injected_user",
+        "injected_broadcaster", "private content",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "WaveLinkV3FocusedAppChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "WaveLinkV3FocusedAppChanged"
+    )
+
+
+def test_elgato_wave_link_v3_focused_app_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"app": None, "process": {"bad": True}}):
+        result = event_context_from_data(
+            payload, "WaveLinkV3FocusedAppChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.WaveLinkV3FocusedAppChanged" in result
+        assert "no published WebSocket payload schema" in result
+
+
 def test_elgato_wave_link_v3_disconnected_is_opaque_and_source_isolated():
     payload = {
         "disconnected": True, "state": "offline", "reason": "private-reason",
