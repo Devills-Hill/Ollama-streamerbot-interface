@@ -25269,3 +25269,59 @@ def test_tits_websocket_disconnected_is_exact_source_only_and_suppresses_side_ef
     guidance = event_reaction_guidance("ThrowingSystem", "WebsocketDisconnected", payload)
     assert "connection control" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_treat_stream_authenticated_keeps_undocumented_auth_payload_opaque():
+    payload = {
+        "authenticated": True, "state": "authenticated", "username": "private-user",
+        "accountId": "private-account", "token": "private-token",
+        "accessToken": "private-access-token", "refreshToken": "private-refresh-token",
+        "host": "private-host", "port": 443, "sessionId": "private-session",
+    }
+    result = event_context_from_data(payload, "Authenticated", "TreatStream")
+    assert "OPAQUE EVENT: TreatStream.Authenticated" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("authenticated", "private-user", "private-account", "private-token",
+                   "private-access-token", "private-refresh-token", "private-host",
+                   "443", "private-session"):
+        assert secret not in result
+    guidance = event_reaction_guidance("TreatStream", "Authenticated", payload)
+    assert "opaque and silent" in guidance
+    assert "No authentication attempt" in guidance
+
+
+def test_treat_stream_authenticated_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"authenticated": "yes", "token": ["private"]}):
+        result = event_context_from_data(payload, "Authenticated", "TreatStream")
+        assert "OPAQUE EVENT: TreatStream.Authenticated" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_treat_stream_authenticated_ignores_injected_integration_and_trigger_fields():
+    payload = {
+        "username": "private-user", "token": "private-token",
+        "accessToken": "private-access-token", "password": "private-password",
+        "treatType": "private-treat", "message": "private-message",
+        "timestamp": "private-timestamp", "actionName": "private-action",
+    }
+    result = event_context_from_data(payload, "Authenticated", "TreatStream")
+    for secret in ("private-user", "private-token", "private-access-token",
+                   "private-password", "private-treat", "private-message",
+                   "private-timestamp", "private-action"):
+        assert secret not in result
+    assert "Action trigger variables" in result
+    assert "integration configuration" in result
+
+
+def test_treat_stream_authenticated_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"authenticated": True, "token": "private-token"}
+    result = event_context_from_data(payload, "Authenticated", "TreatStream")
+    wrong_source = event_context_from_data(payload, "Authenticated", "Treat Stream")
+    wrong_type = event_context_from_data(payload, "Connected", "TreatStream")
+    assert "OPAQUE EVENT: TreatStream.Authenticated" in result
+    assert "OPAQUE EVENT: TreatStream.Authenticated" not in wrong_source
+    assert "OPAQUE EVENT: TreatStream.Authenticated" not in wrong_type
+    assert "private-token" not in result
+    guidance = event_reaction_guidance("TreatStream", "Authenticated", payload)
+    assert "authentication attempt" in guidance
+    assert "public reaction is authorized" in guidance
