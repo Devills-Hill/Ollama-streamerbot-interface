@@ -9551,6 +9551,58 @@ def test_elgato_camera_hub_webcam_flash_disabled_is_opaque_for_null_and_malforme
         assert "no published WebSocket payload schema" in result
 
 
+
+
+
+def test_elgato_camera_hub_webcam_flash_enabled_is_opaque_and_source_isolated():
+    payload = {
+        "flash": True, "flashEnabled": True, "isFlashEnabled": True,
+        "state": "enabled", "result": "on", "mode": "continuous",
+        "intensity": 100, "brightness": 1.5, "frequency": 10,
+        "previousSetting": False, "currentSetting": True,
+        "camera": {"name": "Private camera", "id": "private-camera-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "model": "Private model", "settings": {"resolution": "4K"},
+        "lens": {"name": "Private lens", "id": "private-lens-id"},
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamFlashEnabled", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamFlashEnabled" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "True", "enabled", "on", "continuous", "100", "1.5", "10", "False",
+        "Private camera", "private-camera-id", "Private webcam", "private-webcam-id",
+        "Private device", "private-device-id", "Private model", "4K",
+        "Private lens", "private-lens-id", "Private prompter", "Private channel",
+        "injected_owner", "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamFlashEnabled", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamFlashEnabled"
+    )
+
+
+def test_elgato_camera_hub_webcam_flash_enabled_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"flash": None, "camera": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamFlashEnabled", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamFlashEnabled" in result
+        assert "no published WebSocket payload schema" in result
+
+
 def test_elgato_camera_hub_webcam_exposure_auto_lock_enabled_is_opaque_and_source_isolated():
     payload = {
         "exposureAutoLock": True, "autoLock": True, "locked": True,
