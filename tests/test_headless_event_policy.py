@@ -11374,3 +11374,57 @@ def test_elgato_control_center_device_renamed_is_opaque_for_null_and_malformed_p
         result = event_context_from_data(payload, "ControlCenterDeviceRenamed", "Elgato")
         assert "OPAQUE EVENT: Elgato.ControlCenterDeviceRenamed" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_control_center_device_temperature_changed_is_opaque_and_source_isolated():
+    payload = {
+        "temperature": 91.7, "temperatureCelsius": 91.7,
+        "temperatureFahrenheit": 197.06, "value": 91.7, "unit": "C",
+        "scale": "celsius", "sensor": "private-sensor",
+        "threshold": 80, "warning": True, "alert": "overheating",
+        "device": {"name": "Private Light", "id": "private-device-id", "type": "light"},
+        "name": "Private device", "id": "private-id", "type": "private-type",
+        "model": "Private model", "manufacturer": "Private manufacturer",
+        "serialNumber": "private-serial", "firmware": "private-firmware",
+        "capabilities": ["private-capability"], "configuration": {"mode": "private"},
+        "connected": True, "powerState": "on",
+        "location": "private-location", "address": "private-address",
+        "owner": {"login": "injected_owner"}, "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "camera": "private-camera", "light": "private-light",
+        "accessory": "private-accessory", "content": "private content",
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "ControlCenterDeviceTemperatureChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.ControlCenterDeviceTemperatureChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "91.7", "197.06", "C", "celsius", "private-sensor", "80",
+        "overheating", "Private Light", "private-device-id", "Private device",
+        "private-id", "private-type", "Private model", "Private manufacturer",
+        "private-serial", "private-firmware", "private-capability",
+        "private-location", "private-address", "injected_owner", "injected_user",
+        "injected_broadcaster", "private-camera", "private-light",
+        "private-accessory", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "ControlCenterDeviceTemperatureChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "ControlCenterDeviceTemperatureChanged"
+    )
+
+
+def test_elgato_control_center_device_temperature_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"temperature": None, "sensor": ["bad"]}):
+        result = event_context_from_data(
+            payload, "ControlCenterDeviceTemperatureChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.ControlCenterDeviceTemperatureChanged" in result
+        assert "no published WebSocket payload schema" in result
