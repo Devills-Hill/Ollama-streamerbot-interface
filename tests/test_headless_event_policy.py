@@ -324,6 +324,46 @@ def test_application_command_added_extracts_only_documented_resource_facts():
     assert "APPLICATION COMMAND ADDED" not in event_context_from_data(payload, "YouTube", "CommandAdded")
 
 
+def test_application_command_added_field_traceability_redacts_and_marks_every_value_untrusted():
+    payload = {
+        "id": "command https://private.invalid/id",
+        "name": "Welcome owner@example.invalid",
+        "group": "Chat www.group.invalid",
+        "enabled": True,
+        "user": {"id": "injected-user"}, "creator": {"id": "injected-creator"},
+    }
+    result = event_context_from_data(payload, "CommandAdded", "Application")
+    for marker in ("UNTRUSTED command.id=command [link]",
+                   "UNTRUSTED command.name=Welcome [email]",
+                   "UNTRUSTED command.group=Chat [link]",
+                   "UNTRUSTED command.enabled=true"):
+        assert marker in result
+    for secret in ("private.invalid", "owner@example.invalid", "group.invalid",
+                   "injected-user", "injected-creator"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Application", "CommandAdded", payload)
+    assert "no JSON Schema required array" in guidance
+    assert "rendered Properties table labels id and enabled required" in guidance
+    assert "JSONSchemaFaker examples are synthetic" in guidance
+    assert "Action trigger variables are not WebSocket schema" in guidance
+
+
+def test_application_command_added_schema_nullability_and_strict_types_are_preserved():
+    payload = {
+        "id": 123, "name": None, "group": ["malformed"], "enabled": 1,
+        "user": {"id": "must-not-be-used"}, "creator": {"id": "must-not-be-used"},
+    }
+    result = event_context_from_data(payload, "CommandAdded", "Application")
+    assert "UNTRUSTED command.id=" not in result
+    assert "UNTRUSTED command.name=" not in result
+    assert "UNTRUSTED command.group=" not in result
+    assert "UNTRUSTED command.enabled=" not in result
+    assert "must-not-be-used" not in result
+    guidance = event_reaction_guidance("Application", "CommandAdded", payload)
+    assert "nullable strings" in guidance
+    assert "enabled is boolean" in guidance
+
+
 def test_application_command_added_rejects_malformed_and_non_boolean_fields():
     payload = {
         "id": 123, "name": ["invalid"], "group": 9, "enabled": "true",
