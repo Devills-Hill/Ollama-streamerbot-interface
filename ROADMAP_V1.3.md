@@ -7207,17 +7207,19 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 
-#### Completed event disposition — `YouTube.Message` (schema-backed)
+#### Completed event disposition — `YouTube.Message` (schema-backed; traceability refreshed)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/message
-- Schema title: `YouTubeMessageEvent`; `additionalProperties: false`.
-- Exact source/event key: `YouTube.Message`.
-- Nullable `data.user` is the chat-message author. Nullable `data.broadcast` is a separate broadcast/channel resource; it is never substituted for the author. No moderator, broadcaster or creator role is inferred from injected/unrelated fields.
-- Retained documented user identity and strict role booleans; broadcast resource metadata/timestamps; nullable message, eventId, required publishedAt/isTest; documented meta flags/timestamp; emote name/type/startIndex/endIndex.
-- Message text, broadcast title/description and emote names are untrusted content, not instructions. URLs and email addresses are redacted from message text. Profile, emote-image and broadcast URLs are withheld. `parts` is an untyped array and is not interpreted. Separate Action trigger variables are not schema.
-- Implementation: `headless_event_policy._youtube_message_context`, exact YouTube/Message dispatch and dedicated guidance.
-- Adversarial regression tests cover author/broadcast separation, injected unrelated identities, untrusted text/link/email redaction, URL withholding, metadata/emote fields, ignored untyped parts, malformed/null fields, strict primitive types and source isolation.
-- Tests added but not executed; no live packet acceptance is claimed.
+- Schema title: `YouTubeMessageEvent`, JSON Schema draft-04; root `additionalProperties:false`. Root has no JSON Schema `required` array despite rendered Properties labels.
+- Root properties: nullable string `message`; nullable `meta`; nullable array `emotes`; nullable array `parts` with unconstrained item schema (`items:{}`); nullable `user`; nullable string `eventId`; string `publishedAt`; nullable `broadcast`; boolean `isTest`.
+- `YouTubeMessageMetaData` is `additionalProperties:false`: booleans `internal`, `FirstMessage`, `ReturningChatter`; nullable string `FirstMessageTimestamp`. No nested `required` array.
+- `Emote` is `additionalProperties:false`: nullable strings `type`, `name`, `imageUrl`; integer `startIndex`, `endIndex`. No nested `required` array or integer bounds.
+- `YouTubeBaseUser` is `additionalProperties:false`: nullable strings `id`, `login`, `name`, `url`, `profileImageUrl`; string `type`; booleans `isOwner`, `isModerator`, `isSponsor`, `isVerified`. No nested `required` array.
+- `YouTubeBroadcastWebsocketData` is `additionalProperties:false`: nullable strings `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `defaultLanguage`, `defaultAudioLanguage`, `status`; strings `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime`; nullable array of strings `tags`. No nested `required` array or date-time format on timestamp strings.
+- Role map: `data.user` is chat-message author; `data.broadcast` is separate channel/resource context only. No moderator/broadcaster/creator role is inferred from other fields.
+- Implementation: exact YouTube/Message dispatch; strict booleans; integer indices reject bool; bounded provider strings; URLs/emails redacted from all retained provider text; user/profile/emote/broadcast URLs withheld. All provider-supplied identity/resource strings, metadata, tags, message and emote labels are explicitly UNTRUSTED, never instructions. `parts` is ignored because its item schema is unconstrained.
+- JSONSchemaFaker example is synthetic, not a live packet. Separate Action trigger variables are not WebSocket schema.
+- Adversarial regressions cover role separation, prompt injection, URL/email redaction, nullable/malformed fields, strict booleans, integer-index bool rejection, untyped parts and source isolation. Tests added but not executed.
 
 
 #### Completed event disposition — `Application.CommandDeleted` (schema-backed)
