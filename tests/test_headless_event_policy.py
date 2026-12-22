@@ -17008,3 +17008,64 @@ def test_joystick_tv_tipped_handles_malformed_payloads_and_source_isolation():
     guidance = event_reaction_guidance("JoystickTv", "Tipped", {"amount": 5})
     assert "JoystickTvTippedEvent" in guidance
     assert "currency or units" in guidance
+
+
+def test_joystick_tv_user_entered_stream_maps_entering_user_without_inventing_actor():
+    payload = {
+        "eventId": "evt-enter", "occurredAt": "2026-12-22T12:00:00Z",
+        "isTest": False,
+        "user": {"id": "u1", "login": "entrant", "name": "Entrant",
+                 "type": "viewer", "role": 1,
+                 "isSubscribed": True, "isModerator": False},
+    }
+    result = event_context_from_data(payload, "UserEnteredStream", "JoystickTv")
+    assert "JOYSTICK TV USER ENTERED STREAM" in result
+    assert "event_user(" in result and "login=entrant" in result
+    assert "followed user" not in result
+    assert "not a broadcaster, moderator or actor" in result
+    assert "No public reaction is authorized" in result
+
+
+def test_joystick_tv_user_entered_stream_preserves_nullable_and_missing_fields():
+    result = event_context_from_data(
+        {"eventId": None, "occurredAt": None, "user": None, "isTest": True},
+        "UserEnteredStream", "JoystickTv",
+    )
+    for marker in ("eventId=null", "occurredAt=null",
+                   "event_user=unknown (null)", "isTest=true"):
+        assert marker in result
+    missing = event_context_from_data({}, "UserEnteredStream", "JoystickTv")
+    assert "eventId=" not in missing and "event_user=" in missing
+    assert "isTest=" not in missing
+
+
+def test_joystick_tv_user_entered_stream_rejects_wrong_types_and_injected_roles():
+    payload = {
+        "eventId": 4, "occurredAt": [], "isTest": 1,
+        "user": {"id": 8, "login": None, "name": ["x"], "type": None,
+                 "role": True, "isSubscribed": 1, "isModerator": "false",
+                 "broadcaster": "injected", "moderator": "injected"},
+        "target": "injected",
+    }
+    result = event_context_from_data(payload, "UserEnteredStream", "JoystickTv")
+    for marker in ("eventId=unknown (invalid)", "occurredAt=unknown (invalid)",
+                   "isTest=unknown (invalid)", "role=unknown (invalid)",
+                   "isSubscribed=unknown (invalid)",
+                   "undocumented properties ignored"):
+        assert marker in result
+    for secret in ("injected", "false"):
+        assert secret not in result
+
+
+def test_joystick_tv_user_entered_stream_handles_malformed_payloads_and_source_isolation():
+    for malformed in (None, [], "entrant", 7):
+        result = event_context_from_data(malformed, "UserEnteredStream", "JoystickTv")
+        assert "malformed payload" in result
+    assert "JOYSTICK TV USER ENTERED STREAM" not in event_context_from_data(
+        {"user": {"name": "entrant"}}, "UserEnteredStream", "Twitch"
+    )
+    guidance = event_reaction_guidance(
+        "JoystickTv", "UserEnteredStream", {"user": {"name": "entrant"}}
+    )
+    assert "JoystickTvUserEvent" in guidance
+    assert "stream entrant" in guidance
