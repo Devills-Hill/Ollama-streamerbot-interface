@@ -3503,7 +3503,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 - [x] `Elgato.CameraHubWebcamMirrored` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamNoiseReductionDisabled` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamNoiseReductionEnabled`
+- [x] `Elgato.CameraHubWebcamNoiseReductionEnabled` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [ ] `Elgato.CameraHubWebcamOverscanChanged`
 - [ ] `Elgato.CameraHubWebcamPanChanged`
 - [ ] `Elgato.CameraHubWebcamrDisconnected`
@@ -5726,3 +5726,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._elgato_camera_hub_webcam_noise_reduction_disabled_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected noise-reduction/state/algorithm/level/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - Next distinct roadmap event: `Elgato.CameraHubWebcamNoiseReductionEnabled`.
+
+
+
+#### Completed event disposition — `Elgato.CameraHubWebcamNoiseReductionEnabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-noise-reduction-enabled
+- Documentation result: **No Schema Available**. The client example demonstrates subscription and logging only; Elgato Action trigger variables are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Elgato.CameraHubWebcamNoiseReductionEnabled`.
+- Disposition: payload is opaque. No noise-reduction state, enabled/disabled result, denoising algorithm, strength, level, audio/video processing mode, previous/current setting, camera/webcam/device identity or model, media properties, lens, prompter, channel, user/owner/broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance requires opaque/silent handling, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_noise_reduction_enabled_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected noise-reduction/state/algorithm/level/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Next distinct roadmap event: `Elgato.CameraHubWebcamOverscanChanged`.
