@@ -9111,12 +9111,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - **Next sequential field-level event:** begin the YouTube inventory with `YouTube.BetterTTVEmoteAdded`, following the same official-schema-first protocol.
 
 
-### Field-level schema traceability — \`YouTube.BetterTTVEmoteAdded\`
+### Field-level schema traceability — `YouTube.BetterTTVEmoteAdded`
 
-- Re-opened the current official WebSocket event reference: https://docs.streamer.bot/api/websocket/events/youtube/better-ttv-emote-added. It publishes draft-04 schema \`EmoteHandlerEmoteData\`; the root object sets \`additionalProperties: false\`.
-- Root properties: nullable strings \`name\`, \`imageUrl\` and \`type\`; boolean \`zeroWidth\`. The rendered Properties table labels \`zeroWidth\` required, but the published JSON Schema has no root \`required\` array. Do not silently elevate the rendered label into a JSON Schema constraint.
+- Re-opened the current official WebSocket event reference: https://docs.streamer.bot/api/websocket/events/youtube/better-ttv-emote-added. It publishes draft-04 schema `EmoteHandlerEmoteData`; the root object sets `additionalProperties: false`.
+- Root properties: nullable strings `name`, `imageUrl` and `type`; boolean `zeroWidth`. The rendered Properties table labels `zeroWidth` required, but the published JSON Schema has no root `required` array. Do not silently elevate the rendered label into a JSON Schema constraint.
 - This is an emote resource event, not a human action. The schema defines no actor, creator, user, moderator, broadcaster, target or recipient. Null/missing/malformed metadata remains unknown; undeclared injected identity fields are ignored.
-- Existing exact-source formatter uses bounded non-empty \`name\` and \`type\`, accepts only strict boolean \`zeroWidth\`, and withholds \`imageUrl\` entirely. No URL fetch, image retrieval or public reaction is authorized by this resource event.
+- Existing exact-source formatter uses bounded non-empty `name` and `type`, accepts only strict boolean `zeroWidth`, and withholds `imageUrl` entirely. No URL fetch, image retrieval or public reaction is authorized by this resource event.
 - JSONSchemaFaker example is synthetic, not a live packet or installed-version guarantee. Added two further adversarial regressions for bounded resource strings, ignored URLs/nested extras, nullable metadata and absence of inferred identities. Four dedicated BetterTTVEmoteAdded tests now cover the contract.
 - Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next sequential field-level event:** \`YouTube.BetterTTVEmoteRemoved\`.
+- **Next sequential field-level event:** `YouTube.BetterTTVEmoteRemoved`.
