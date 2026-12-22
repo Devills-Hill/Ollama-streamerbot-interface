@@ -4181,7 +4181,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for injected customer/broadcaster identities, amount/currency/message fields, malformed payloads, trigger-variable-like fields and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Ko-Fi.Donation`
+- [x] `Ko-Fi.Donation` — official WebSocket page has no payload schema; exact-source opaque/silent disposition implemented; Ko-Fi trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Kofi.Donation` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/ko-fi/donation
+- Documentation result: **No Schema Available**. The separate Ko-Fi Donation trigger page lists amount, currency, sender, public flag, message, message ID and timestamp variables; these are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Kofi.Donation` (the documentation catalogue displays the source as Ko-Fi; the event's canonical subscription key is Kofi.Donation).
+- Disposition: payload is opaque; no donor/customer/recipient/broadcaster/channel identity, donation amount, currency, message, message identifier, timestamp or public/private status is inferred or extracted.
+- Prompt guidance prohibits inferring donation details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._kofi_donation_context`, exact-source/event dispatch and guidance.
+- Regression coverage added for injected donor/recipient/broadcaster identities, amount/currency/message fields, malformed payloads, trigger-variable-like fields and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Ko-Fi.Resubscription`
 - [ ] `Ko-Fi.ShopOrder`
 - [ ] `Ko-Fi.Subscription`
