@@ -3878,7 +3878,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### General (1)
 
-- [ ] `General.Custom`
+- [x] `General.Custom` — schema-backed nullable string envelope validated; arbitrary custom content withheld as untrusted; regression tests added (not executed).
 
 #### Group (5)
 
@@ -6692,3 +6692,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._fourthwall_thank_you_sent_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected sender/recipient/customer/supporter/subscriber/order/product/shop identities, message content, delivery status, payment/commerce facts, timestamps, malformed/null payloads, source isolation and public-reaction suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `General.Custom` (schema-backed; content withheld)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/general/custom
+- Documentation provides the `CustomEvent` JSON Schema: object payload, optional `data` property with type `null` or `string`, and `additionalProperties: false`.
+- Exact source/event key: `General.Custom`.
+- Contract: accept only an object envelope; distinguish missing, null, and string `data`; reject other data types as invalid. Undocumented top-level properties are ignored and never promoted into context.
+- The string is arbitrary custom content. Only its bounded structural fact (character count) is exposed; its contents are withheld as untrusted input. No parsing, execution, instruction following, identity extraction, or actor/requester/target/broadcaster/command/result inference is permitted.
+- No human roles are defined. The event alone does not authorize a public reaction.
+- Implementation: `headless_event_policy._general_custom_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for valid string, null/missing data, malformed payloads, wrong data types, injected top-level role/fact fields, content withholding, and source isolation.
+- Complete as a schema-backed interpretation contract. Tests were added but not executed; no live packet acceptance is claimed.
