@@ -3645,7 +3645,17 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### File Tail (1)
 
-- [ ] `File Tail.Changed`
+- [x] `FileTail.Changed` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; separate File Tail Action trigger variables are not WebSocket schema; regression tests added (not executed).
+#### Completed event disposition — `FileTail.Changed` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/file-tail/changed
+- Documentation result: **No Schema Available**. The client example only subscribes and logs event metadata/data. The separate File Tail Action trigger documents `%fileName%`, `%filePath%` and `%line%`; those trigger variables are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `FileTail.Changed`.
+- Disposition: payload is opaque. No file name/path, file contents, appended line, encoding, file identity, watcher identity/configuration, timestamp, user, owner, broadcaster or other payload fact is inferred or extracted.
+- Prompt guidance requires treating supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._file_tail_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected file/path/content/line/encoding/watcher/timestamp/identity fields, malformed/null payloads, source isolation and public-reaction suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### File Watcher (4)
 
