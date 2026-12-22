@@ -17787,3 +17787,74 @@ def test_kick_kicks_gifted_is_exact_source_only():
     assert "Kick.KicksGifted" in event_context_from_data(payload, "KicksGifted", "Kick")
     assert "Kick.KicksGifted" not in event_context_from_data(payload, "KicksGifted", "Twitch")
     assert "must-not-leak" not in event_context_from_data(payload, "KicksGifted", "Kick")
+
+
+def test_kick_mass_gift_subscription_keeps_gifter_and_each_recipient_distinct():
+    payload = {
+        "isAnonymous": False,
+        "user": {"id": "mass-gifter", "login": "gifter_login", "name": "Gifter",
+                 "type": "user", "role": 0, "isSubscribed": True},
+        "recipients": [
+            {"id": "recipient-a", "name": "Recipient A", "type": "user",
+             "role": 1, "isSubscribed": False},
+            {"id": "recipient-b", "name": "Recipient B", "type": "user",
+             "role": 2, "isSubscribed": True},
+        ],
+        "subscribedAt": "unparsed-start", "expiresAt": "unparsed-end",
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "MassGiftSubscription", "Kick")
+    assert "mass-gifter" in result and "recipient-a" in result and "recipient-b" in result
+    assert "GIFTER{" in result and "RECIPIENT[0]{" in result and "RECIPIENT[1]{" in result
+    assert "RECIPIENT_COUNT=2" in result
+    assert "unparsed" in result and "No broadcaster" in result
+    guidance = event_reaction_guidance("Kick", "MassGiftSubscription", payload)
+    assert "distinct gifted subscriber" in guidance and "isTest=true" in guidance
+
+
+def test_kick_mass_gift_subscription_anonymity_suppresses_only_gifter():
+    payload = {
+        "isAnonymous": True,
+        "user": {"id": "secret-mass-gifter", "name": "Secret Gifter"},
+        "recipients": [{"id": "visible-a"}, {"id": "visible-b"}],
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "MassGiftSubscription", "Kick")
+    assert "secret-mass-gifter" not in result and "Secret Gifter" not in result
+    assert "visible-a" in result and "visible-b" in result
+    assert "identity suppressed by isAnonymous=true" in result
+
+
+def test_kick_mass_gift_subscription_rejects_malformed_and_injected_fields():
+    for payload in (None, [], "gift", 7):
+        result = event_context_from_data(payload, "MassGiftSubscription", "Kick")
+        assert "malformed payload" in result and "No public reaction is authorized" in result
+    payload = {
+        "user": {"id": "allowed-gifter", "isSubscribed": "yes", "role": True,
+                 "profilePicture": "https://private.example/a", "actor": {"name": "injected"}},
+        "recipients": "not-an-array", "subscribedAt": 42, "expiresAt": None,
+        "isTest": "false", "broadcaster": {"id": "injected-channel"},
+        "amount": 500, "message": "injected content",
+    }
+    result = event_context_from_data(payload, "MassGiftSubscription", "Kick")
+    assert "allowed-gifter" in result
+    assert "isSubscribed=unknown (invalid)" in result and "role=unknown (invalid)" in result
+    assert "RECIPIENTS=unknown (invalid)" in result
+    assert "private.example" not in result
+    for secret in ("injected", "500", "injected content"):
+        assert secret not in result
+    assert "Test events must not cause public reactions" in result
+
+
+def test_kick_mass_gift_subscription_is_exact_source_only_and_bounded():
+    payload = {"user": {"id": "kick-gifter"}, "recipients": [{"id": "kick-recipient"}]}
+    kick = event_context_from_data(payload, "MassGiftSubscription", "Kick")
+    other = event_context_from_data(payload, "MassGiftSubscription", "Twitch")
+    assert "KICK MASS GIFT SUBSCRIPTION" in kick
+    assert "KICK MASS GIFT SUBSCRIPTION" not in other
+    assert "kick-gifter" not in other
+    large = {"recipients": [{"id": f"r-{i}"} for i in range(60)]}
+    bounded = event_context_from_data(large, "MassGiftSubscription", "Kick")
+    assert "RECIPIENT_COUNT=60" in bounded
+    assert "additional recipients omitted (bounded output)" in bounded
+    assert "r-59" not in bounded
