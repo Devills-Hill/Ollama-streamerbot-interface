@@ -5288,15 +5288,21 @@ def test_twitch_unban_request_approved_rejects_undeclared_fields_and_private_mes
     assert result == event_context_from_data({**payload, "message": "different private text"}, "UnbanRequestApproved", "Twitch")
 
 def test_twitch_unban_request_approved_is_exact_source_and_event_scoped():
-    payload = {"user": {"id": "must-not-leak"}, "approved": True}
+    payload = {
+        "user": {"id": "request-subject"},
+        "moderator": {"id": "approval-moderator"},
+        "broadcaster": {"id": "receiving-channel"},
+    }
     result = event_context_from_data(payload, "UnbanRequestApproved", "Twitch")
-    assert "payload=opaque" in result and "must-not-leak" not in result
+    assert "request-subject" in result
+    assert "approval-moderator" in result
+    assert "receiving-channel" in result
     assert "TWITCH UNBAN REQUEST APPROVED" not in event_context_from_data(
         payload, "UnbanRequestApproved", "YouTube"
     )
-    assert "TWITCH UNBAN REQUEST APPROVED" not in event_context_from_data(
-        payload, "UnbanRequestCreated", "Twitch"
-    )
+    sibling = event_context_from_data(payload, "UnbanRequestCreated", "Twitch")
+    assert "TWITCH UNBAN REQUEST APPROVED" not in sibling
+    assert "request-subject" not in sibling
 
 
 
