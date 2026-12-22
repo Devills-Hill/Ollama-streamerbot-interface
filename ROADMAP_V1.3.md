@@ -7567,3 +7567,6 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 - Follow-up deployment check on 2026-12-22 found a second syntax defect: an empty duplicate `Kick.Subscription` dispatch conditional in `headless_event_policy.py`. Removed the orphan conditional in commit `034cbaa3e7cd83df252610c15aa99fad2c1b486b`; the actual Kick subscription handler and dispatch earlier in the module were retained. Runtime acceptance remains blocked pending a clean compile and successful chatbot startup.
+
+
+- Follow-up deployment check on 2026-12-22 found another malformed block in the Elgato event-policy catalogue: three Wave Link microphone event branches had no bodies, their opaque/silent policy returns were detached below a different branch, and CameraHub.SelectedWebcamChanged had the same orphaned-return pattern. Repaired the exact event-to-policy associations in `headless_event_policy.py` in commit `45c4ad3507d0a4d06c3dc93faa4acf61a0427f05`. The repaired cases remain safely opaque because the documented WebSocket payload schemas are unavailable; no event payload interpretation or public reaction was added. Runtime acceptance remains blocked pending clean compilation of all runtime modules and successful automatic chatbot startup. No GitHub Actions were used.
