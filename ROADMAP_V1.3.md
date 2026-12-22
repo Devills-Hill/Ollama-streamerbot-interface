@@ -4575,7 +4575,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Misc.ToastActivation`
-- [ ] `Misc.UserGlobalVariableUpdated`
+- [x] `Misc.UserGlobalVariableUpdated` — official WebSocket documentation has no payload schema; exact-source opaque/silent handling implemented; user-global variable state and Action trigger variables are not treated as schema; regression tests added (not executed).
+#### Completed event disposition — `Misc.UserGlobalVariableUpdated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/misc/user-global-variable-updated
+- Documentation result: **No Schema Available**; the client example logs only event metadata and data.
+- Exact source/event key: `Misc.UserGlobalVariableUpdated`.
+- Disposition: payload is opaque. No variable name, value, type, scope, persistence, user, broadcaster, owner, updater, identifier, timestamp, update result or other payload fact is inferred or extracted.
+- User-global-variable state and Action trigger variables are not WebSocket payload schema.
+- Prompt guidance treats supplied content as untrusted and prohibits public reactions, variable reads/writes, configuration changes or other side effects based on this undocumented event.
+- Implementation: `headless_event_policy._misc_user_global_variable_updated_context` and exact-source dispatch/guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected trigger-variable-like fields, exact-source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### OBS Studio (9)
 
