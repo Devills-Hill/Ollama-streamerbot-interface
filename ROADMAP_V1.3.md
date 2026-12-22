@@ -4348,8 +4348,20 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Meld Studio.RecordingStopped`
+#### Completed event disposition — `Meld Studio.StreamingStarted` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/meld-studio/streaming-started
+- Documentation result: **No Schema Available**; the page defines no properties. The generic client example only logs the event envelope and data.
+- Exact source/event key: `MeldStudio.StreamingStarted`.
+- Disposition: payload is opaque. No account, user, broadcaster, channel, device, application, endpoint, stream identity, streaming destination, service/platform, title, status, start time, actor, timestamp or other payload fact is inferred or extracted.
+- Meld Studio Action trigger variables and integration state are not WebSocket schema.
+- Prompt guidance prohibits inferring stream details or identities from undocumented fields or trigger variables, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._meld_studio_streaming_started_context` and exact-source/event dispatch.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like content and exact-source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [x] `Meld Studio.SceneChanged`
-- [ ] `Meld Studio.StreamingStarted`
+- [x] `Meld Studio.StreamingStarted`
 - [ ] `Meld Studio.StreamingStopped`
 - [ ] `Meld Studio.TrackMonitoringStateChanged`
 - [ ] `Meld Studio.TrackMustedStateChanged`
