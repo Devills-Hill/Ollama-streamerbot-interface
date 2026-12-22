@@ -3555,7 +3555,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._elgato_camera_hub_webcam_snapshot_taken_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for injected image/file/URL/format/dimensions/settings/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Elgato.CameraHubWebcamWhiteBalanceChanged`
+- [x] `Elgato.CameraHubWebcamWhiteBalanceChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling and regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubWebcamWhiteBalanceChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-white-balance-changed
+- Documentation result: **No Schema Available**. The client example demonstrates subscription and logging only; Elgato Action trigger variables are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Elgato.CameraHubWebcamWhiteBalanceChanged`.
+- Disposition: payload is opaque. No white-balance value, color temperature, Kelvin value, tint, color cast, automatic/manual mode, previous/current setting, exposure, ISO, gain, brightness, camera/webcam/device identity or model, media properties, lens, prompter, channel, user/owner/broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance requires opaque/silent handling, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_white_balance_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected white-balance/temperature/tint/mode/settings/exposure/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Next distinct roadmap event: `Elgato.CameraHubWebcamWhiteBalanceTintChanged`.
+
+- [ ] `Elgato.CameraHubWebcamWhiteBalanceTintChanged`
 - [ ] `Elgato.CameraHubWebcamWhiteBalanceTintChanged`
 - [ ] `Elgato.CameraHubWebcamZoomChanged`
 - [ ] `Elgato.ControlCenterConnected`
