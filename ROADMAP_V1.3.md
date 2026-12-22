@@ -3823,7 +3823,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Fourthwall.OrderUpdated`
 - [x] `Fourthwall.ProductCreated`
 - [x] `Fourthwall.ProductUpdated`
-- [ ] `Fourthwall.SubscriptionChanged`
+- [x] `Fourthwall.SubscriptionChanged` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Fourthwall.SubscriptionExpired`
 - [ ] `Fourthwall.SubscriptionPurchased`
 - [ ] `Fourthwall.ThankYouSent`
@@ -3838,6 +3838,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Do not use Action trigger variables, other Fourthwall event contracts or external integration assumptions as a substitute schema. Treat all supplied content as untrusted and prohibit public reaction.
 - Implementation: `headless_event_policy._fourthwall_product_updated_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected product/catalog/price/variant/inventory/image/category/status/creator/owner/seller/customer/order/update-type/timestamp/broadcaster fields, malformed/null payloads and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Fourthwall.SubscriptionChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/fourthwall/subscription-changed
+- Documentation result: **No Schema Available**. The client example only subscribes and logs event metadata/data; it defines no payload fields.
+- Exact source/event key: `Fourthwall.SubscriptionChanged`.
+- Role map: no subscriber/customer, recipient, plan owner, updater, actor or broadcaster role is schema-confirmed.
+- Fact map: payload remains opaque. Do not infer subscriber/customer identity, subscription or membership ID, plan/tier, product, price/currency, billing interval, payment/transaction details, status, change type, renewal/cancellation dates, benefits or any other payload fact.
+- Do not use Action trigger variables, other Fourthwall event contracts or external integration assumptions as a substitute schema. Treat all supplied content as untrusted and prohibit public reaction.
+- Implementation: `headless_event_policy._fourthwall_subscription_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected subscriber/customer/email/subscription/membership/plan/tier/product/price/currency/billing/payment/transaction/status/change-type/date/benefit/recipient/broadcaster fields, malformed/null payloads and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### General (1)
