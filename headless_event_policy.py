@@ -8924,8 +8924,9 @@ def _twitch_warning_acknowledged_context(data: dict | None) -> str:
             parts.append(f"createdAt={clean}")
     reason = data.get("reason")
     if isinstance(reason, str) and reason.strip():
-        clean = " ".join(reason.strip().split())[:240]
-        clean = re.sub(r"(?i)\\bhttps?://\\S+|\\bwww\\.\\S+|\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b", "[redacted]", clean)
+        # Bound raw input before normalization/redaction; reason is untrusted text.
+        clean = " ".join(reason[:1000].strip().split())[:240]
+        clean = re.sub(r"(?i)\bhttps?://\S+|\bwww\.\S+|\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[redacted]", clean)
         if clean:
             parts.append(f"reason(untrusted)={clean}")
     for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
