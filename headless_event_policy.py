@@ -9677,7 +9677,8 @@ def _twitch_shared_chat_user_timedout_context(data: dict | None) -> str:
         parts.append(f"timeout_duration_seconds={duration}")
     reason = data.get("reason")
     if isinstance(reason, str) and reason.strip():
-        clean = " ".join(reason.split())
+        # Bound work before normalization and redaction; the result remains untrusted data.
+        clean = " ".join(reason[:1000].split())
         clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
         clean = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[email]", clean)
         if clean and not any(ord(ch) < 32 for ch in clean):
