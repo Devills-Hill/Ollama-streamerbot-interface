@@ -4286,3 +4286,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `Kick.BroadcasterAuthenticated`. Official WebSocket documentation explicitly has no payload schema; added exact-source opaque/silent handling and event guidance without inferring broadcaster/account identity, authentication result, credentials, permissions or connection state from packet fields, Action trigger variables or integration state. Added three adversarial regression tests for opaque/malformed payloads, injected identity/credential fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.BroadcasterChatConnected`.
+
+
+## December 22, 2026
+- V1.3: completed `Kick.BroadcasterChatConnected`. Official WebSocket documentation explicitly has no payload schema; added exact-source opaque/silent handling and event guidance without inferring broadcaster/account identity, chat connection state, connection/session identifiers, credentials, permissions or status from packet fields, Action trigger variables or integration state. Added three adversarial regression tests for opaque/malformed payloads, injected identity/credential/connection fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.BroadcasterChatDisconnected`.
