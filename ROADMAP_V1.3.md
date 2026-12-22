@@ -5330,8 +5330,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for conflicting account/user/broadcaster identities, injected disconnection/connection/authentication/token fields, malformed/empty payloads, integration/trigger-like fields, exact source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Streamlabs.Donation`
+- [x] `Streamlabs.Donation` — official WebSocket page has no payload schema; exact-source opaque/silent disposition implemented; donor and financial facts withheld; regression tests added (not executed).
 - [ ] `Streamlabs.Merchandise`
+
+#### Completed event disposition — `Streamlabs.Donation` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/streamlabs/donation
+- Documentation result: **No Schema Available**. The client example only logs the event envelope and data. The separate Streamlabs Donation Action trigger lists donation amount/currency/formatted amount/from/message variables, but Action trigger variables are not a WebSocket payload schema; integration configuration and the external Streamlabs Socket API protocol are not schema evidence.
+- Exact source/event key: `Streamlabs.Donation`.
+- Disposition: payload is opaque; no donor/tipper identity, username, avatar, donation amount, currency, formatted amount, message, payment, transaction, account/channel identity, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- Prompt guidance prohibits donation processing, payment/refund, financial or account actions, credential access, configuration mutation and public reactions.
+- Implementation: `headless_event_policy._streamlabs_donation_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting donor/user/broadcaster identities, injected financial/payment/message fields, malformed/empty payloads, Action-trigger/integration-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Streamlabs Desktop (7)
 
