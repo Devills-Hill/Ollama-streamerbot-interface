@@ -24160,3 +24160,60 @@ def test_streamlabs_desktop_connected_is_exact_source_only_and_suppresses_side_e
     guidance = event_reaction_guidance("StreamlabsDesktop", "Connected", payload)
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_streamlabs_desktop_disconnected_keeps_undocumented_connection_payload_opaque():
+    payload = {
+        "host": "private-host", "id": "private-connection-id", "name": "private-instance",
+        "user": {"login": "injected-user"}, "broadcaster": {"login": "injected-broadcaster"},
+        "token": "private-token", "port": 59650, "endpoint": "private-endpoint",
+        "reason": "private-reason", "duration": 120, "timestamp": "private-timestamp",
+        "status": "disconnected", "result": "success",
+    }
+    result = event_context_from_data(payload, "Disconnected", "StreamlabsDesktop")
+    assert "OPAQUE EVENT: StreamlabsDesktop.Disconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-host", "private-connection-id", "private-instance",
+                   "injected-user", "injected-broadcaster", "private-token",
+                   "private-endpoint", "private-reason", "private-timestamp",
+                   "disconnected", "success"):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamlabsDesktop", "Disconnected", payload)
+    assert "opaque and silent" in guidance
+    assert "No connection attempt/control" in guidance
+
+
+def test_streamlabs_desktop_disconnected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"host": None, "id": ["bad"]}):
+        result = event_context_from_data(payload, "Disconnected", "StreamlabsDesktop")
+        assert "OPAQUE EVENT: StreamlabsDesktop.Disconnected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamlabs_desktop_disconnected_ignores_action_trigger_and_connection_fields():
+    payload = {
+        "sd.host": "trigger-host", "sd.id": "trigger-id", "sd.name": "trigger-name",
+        "host": "configured-host", "port": 59650, "token": "private-token",
+        "autoConnect": True, "reconnectOnDisconnect": True,
+    }
+    result = event_context_from_data(payload, "Disconnected", "StreamlabsDesktop")
+    for secret in ("trigger-host", "trigger-id", "trigger-name", "configured-host",
+                   "private-token", "True"):
+        assert secret not in result
+    assert "Action trigger variables" in result
+    assert "not this WebSocket event schema" in result
+
+
+def test_streamlabs_desktop_disconnected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"host": "private-host", "id": "private-id"}
+    result = event_context_from_data(payload, "Disconnected", "StreamlabsDesktop")
+    wrong_source = event_context_from_data(payload, "Disconnected", "Streamlabs")
+    wrong_type = event_context_from_data(payload, "Connected", "StreamlabsDesktop")
+    assert "OPAQUE EVENT: StreamlabsDesktop.Disconnected" in result
+    assert "OPAQUE EVENT: StreamlabsDesktop.Disconnected" not in wrong_source
+    assert "OPAQUE EVENT: StreamlabsDesktop.Disconnected" not in wrong_type
+    assert "private-host" not in result
+    assert "private-id" not in result
+    guidance = event_reaction_guidance("StreamlabsDesktop", "Disconnected", payload)
+    assert "reconnection" in guidance
+    assert "public reaction is authorized" in guidance
