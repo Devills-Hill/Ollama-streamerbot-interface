@@ -3900,7 +3900,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Inputs.InputControllerAxis` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Inputs.InputControllerButton` — schema-backed controller/button metadata validation; no human identity or undocumented state semantics inferred; adversarial regression tests added (not executed).
 - [x] `Inputs.InputControllerHat` — official `InputControllerHatPayload` schema implemented; validates integer index/value, optional nullable direction, nullable controller metadata and strict nested types; no human identity or undocumented direction semantics inferred; adversarial regression tests added (not executed).
-- [ ] `Inputs.InputKeyPress`
+- [x] `Inputs.InputKeyPress` — official `InputKeyPressPayload` schema implemented; validates required integer keyCode/modifierMask and required boolean modifier flags; no key-name, typed-text, application, intent or human identity inferred; adversarial regression tests added (not executed).
 - [ ] `Inputs.InputMouseClick`
 
 #### Joystick Tv (26)
