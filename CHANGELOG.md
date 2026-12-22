@@ -4889,3 +4889,5 @@ This release is under development on `develop`. It is not a production release u
 - V1.3 field-level traceability refresh: re-audited YouTube.Message against current official `YouTubeMessageEvent` draft-04 schema. Corrected message URL/email sanitizer regex escaping; provider identity/resource strings, metadata, tags, emote labels and chat text now explicitly untrusted. Documented nullable fields, absent required arrays, unconstrained `parts` items, unformatted timestamp strings and unbounded integer emote indices. Added two adversarial regressions for prompt injection, redaction and strict types. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.MessageDeleted.
 
 - Follow-up review correction: expanded YouTube.Message reaction guidance to reflect the full root/nested schema and absent required arrays; updated the original regression expectations to the UNTRUSTED output labels.
+
+- Corrected the new Message regression's guidance assertion to match the explicit five-field timestamp wording.
