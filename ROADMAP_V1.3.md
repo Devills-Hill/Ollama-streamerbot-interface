@@ -3389,9 +3389,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for injected flash/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Elgato.CameraHubWebcamFlashEnabled`
-- [ ] `Elgato.CameraHubWebcamFlashDisabled`
-- [ ] `Elgato.CameraHubWebcamFlashEnabled`
+- [x] `Elgato.CameraHubWebcamFlashEnabled` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubWebcamFlashEnabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-flash-enabled
+- Documentation result: **No Schema Available**. No payload properties are published; the client example only subscribes and logs. Elgato Action trigger variables are not WebSocket schema.
+- Exact source/event key: `Elgato.CameraHubWebcamFlashEnabled`.
+- Disposition: payload is opaque. Flash state/enablement result, mode, intensity, brightness, strobe/frequency, previous/current setting, camera/webcam/device identity/model, media properties, lens, prompter, channel, user/owner/broadcaster, identifiers, content and timestamp remain unknown.
+- Prompt guidance prohibits inferring flash/device details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_flash_enabled_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected flash/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Elgato.CameraHubWebcamFlipped`
 - [ ] `Elgato.CameraHubWebcamFocusChanged`
 - [ ] `Elgato.CameraHubWebcamISOChanged`
