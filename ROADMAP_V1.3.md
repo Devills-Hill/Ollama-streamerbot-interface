@@ -4104,8 +4104,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added four adversarial regression tests for schema fields, strict types, null/missing/invalid values, injected identities/credentials, malformed payloads and source isolation. Tests not run.
 
 - [x] `Kick.ChannelUpdate`
-- [x] `Kick.ChannelUpdate`
-- [ ] `Kick.ChatMessage`
+\n#### Completed event disposition — `Kick.ChatMessage`\n\n- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/kick/chat-message publishes a schema-backed object with `additionalProperties:false`; the generated JSON example is not treated as live packet proof.\n- Implemented exact-source handling: `user` is the message sender and `reply.sender` is the distinct replied-to author. `isAnonymous=true` suppresses sender identity. Missing/null/invalid identities remain unknown; no broadcaster or moderator is inferred.\n- Text, reply content, message identifiers and untyped `parts` items are withheld as untrusted; undocumented properties are ignored. Internal/test flags suppress public reactions.\n- Added four adversarial regression tests for role separation, anonymity/internal/test handling, malformed/null/wrong-type fields, injected identities/content and source isolation. Tests not run; no live packet acceptance is claimed.\n\n- [x] `Kick.ChatMessage`
 - [ ] `Kick.FirstWords`
 - [ ] `Kick.Follow`
 - [ ] `Kick.GiftSubscription`
