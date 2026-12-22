@@ -9306,3 +9306,50 @@ def test_elgato_camera_hub_webcam_auto_exposure_disabled_is_opaque_for_null_and_
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoExposureDisabled" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_webcam_auto_white_balance_disabled_is_opaque_and_source_isolated():
+    payload = {
+        "autoWhiteBalance": True, "autoWhiteBalanceEnabled": True, "enabled": True,
+        "whiteBalance": "automatic", "whiteBalanceMode": "continuous",
+        "temperature": 5600, "temperatureKelvin": 5600, "tint": 12,
+        "previousWhiteBalance": "manual",
+        "lens": {"name": "Private lens", "id": "private-lens-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "camera": {"model": "Private camera", "id": "private-camera-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamAutoWhiteBalanceDisabled", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoWhiteBalanceDisabled" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "True", "automatic", "continuous", "5600", "12", "manual",
+        "Private lens", "private-lens-id", "Private webcam", "private-webcam-id",
+        "Private camera", "private-camera-id", "Private device", "private-device-id",
+        "Private prompter", "Private channel", "injected_owner",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamAutoWhiteBalanceDisabled", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamAutoWhiteBalanceDisabled"
+    )
+
+
+def test_elgato_camera_hub_webcam_auto_white_balance_disabled_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"whiteBalance": None, "temperature": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamAutoWhiteBalanceDisabled", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoWhiteBalanceDisabled" in result
+        assert "no published WebSocket payload schema" in result
