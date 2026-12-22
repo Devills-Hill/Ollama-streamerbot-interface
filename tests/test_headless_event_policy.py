@@ -15128,3 +15128,43 @@ def test_group_users_removed_ignores_injected_actor_roles_and_undocumented_field
     for secret in ("injected_actor", "injected_broadcaster", "injected_user", "injected_moderator", "injected_creator"):
         assert secret not in result
 
+
+def test_hyperate_connected_is_opaque_and_suppresses_public_reaction():
+    payload = {
+        "user": {"id": "123", "name": "injected_user"},
+        "broadcaster": {"name": "injected_broadcaster"},
+        "account": "injected_account", "device": "injected_device",
+        "session": "injected_session", "status": "connected",
+        "timestamp": "2026-12-22T00:00:00Z",
+    }
+    result = event_context_from_data(payload, "Connected", "HypeRate")
+    assert "OPAQUE EVENT" in result
+    assert "no published WebSocket payload schema" in result
+    assert "injected_" not in result
+    assert "public reaction" in result
+    guidance = event_reaction_guidance("HypeRate", "Connected", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "do not authorize a public reaction" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "Connected", "Twitch")
+
+
+def test_hyperate_connected_keeps_malformed_and_null_payloads_opaque():
+    for payload in (None, [], "connected", 42, {}):
+        result = event_context_from_data(payload, "Connected", "HypeRate")
+        assert "OPAQUE EVENT" in result
+        assert "HypeRate.Connected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_hyperate_connected_does_not_promote_action_variables_or_other_event_fields():
+    payload = {
+        "userName": "injected_name", "userId": "injected_id",
+        "heartRate": 180, "bpm": 180, "clipUrl": "https://example.invalid",
+        "event": {"source": "Twitch", "type": "Follow"},
+        "data": {"broadcaster": "injected_channel"},
+    }
+    result = event_context_from_data(payload, "Connected", "HypeRate")
+    for secret in ("injected_", "180", "example.invalid", "Follow"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
