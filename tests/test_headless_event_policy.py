@@ -8730,3 +8730,53 @@ def test_elgato_camera_hub_prompter_selected_channel_changed_is_opaque_for_null_
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterSelectedChannelChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_prompter_selected_chapter_changed_is_opaque_and_source_isolated():
+    payload = {
+        "selectedChapter": "Injected selected chapter",
+        "chapter": {"name": "Private chapter", "id": "private-chapter-id"},
+        "chapterName": "Private chapter name",
+        "chapterId": "private-chapter-id",
+        "previousChapter": "Previous private chapter",
+        "chapterCount": 9,
+        "selectionState": "active",
+        "prompter": "Private prompter",
+        "script": "Private script content",
+        "channel": "Private channel",
+        "device": {"name": "Private device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterSelectedChapterChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterSelectedChapterChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "Injected selected chapter", "Private chapter", "private-chapter-id",
+        "Private chapter name", "Previous private chapter", "9", "active",
+        "Private prompter", "Private script content", "Private channel",
+        "Private device", "private-device", "injected_owner",
+        "injected_broadcaster", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterSelectedChapterChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterSelectedChapterChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_selected_chapter_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"selectedChapter": None, "chapterId": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterSelectedChapterChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterSelectedChapterChanged" in result
+        assert "no published WebSocket payload schema" in result
