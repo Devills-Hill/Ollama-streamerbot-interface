@@ -9438,3 +9438,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._elgato_camera_hub_prompter_auto_scroll_chapter_enabled_context`, exact-source/event dispatch and dedicated reaction guidance.
 - Regression coverage expanded to assert documentation traceability, payload secrecy, malformed/null handling, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
+
+
+### Field-level traceability refresh — `Elgato.CameraHubPrompterChannelsChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-channels-changed
+- Documentation result: **No Schema Available**. The page supplies only a generic client subscription/logging example; it defines no payload properties, required fields, primitive types, nullability or identity roles.
+- Exact source/event key: `Elgato.CameraHubPrompterChannelsChanged`.
+- Disposition: ignore the entire `data` object and remain opaque/silent. Channel names/identifiers/count, selected/active/previous channel, prompter, chapter, script, device, user, owner, broadcaster, identifiers, content, timestamp and all other payload facts remain unknown.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schemas and cannot fill the gap. All identities and facts remain unknown; public reaction is prohibited.
+- Implementation: strengthened `headless_event_policy._elgato_camera_hub_prompter_channels_changed_context` and exact-source reaction guidance with the official documentation disposition and whole-payload suppression.
+- Regression coverage asserts documentation traceability, ignored payload, adversarial channel/propmter/device/identity/timestamp secrecy, malformed/null handling, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque field-level traceability disposition only.
+- **Next sequential field-level event:** `Elgato.CameraHubPrompterConnected`.
