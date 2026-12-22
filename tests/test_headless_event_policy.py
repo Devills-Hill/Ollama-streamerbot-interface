@@ -15808,6 +15808,58 @@ def test_joystick_tv_connected_is_source_isolated_and_guidance_stays_silent():
 
 
 
+
+def test_joystick_tv_present_viewers_keeps_undocumented_payload_opaque_and_silent():
+    payload = {
+        "viewer-account": "injected-viewer-account", "viewer-channel": {"id": "injected-viewer-channel"},
+        "channel": "injected-channel", "user": {"name": "injected-user"},
+        "viewer-device": "injected-viewer-device", "viewer-session": "injected-viewer-session",
+        "status": "present viewers", "permissions": ["admin"],
+        "endpoint": "wss://example.invalid", "credentials": "secret",
+        "timestamp": "2026-12-22T12:00:00Z",
+    }
+    result = event_context_from_data(payload, "PresentViewers", "JoystickTv")
+    assert "JOYSTICK TV PRESENT VIEWERS" in result
+    assert "no payload schema" in result
+    for secret in ("injected-viewer-account", "injected-viewer-channel", "injected-channel",
+                   "injected-user", "injected-viewer-device", "injected-viewer-session",
+                   "example.invalid", "secret"):
+        assert secret not in result
+    assert "no public reaction is authorized" in result
+
+
+def test_joystick_tv_present_viewers_handles_malformed_and_null_payloads_as_opaque():
+    for payload in (None, [], "present viewers", 42, {"unexpected": None}):
+        result = event_context_from_data(payload, "PresentViewers", "JoystickTv")
+        assert "JOYSTICK TV PRESENT VIEWERS" in result
+        assert "no payload schema" in result
+        assert "no public reaction is authorized" in result
+
+
+def test_joystick_tv_present_viewers_does_not_promote_action_variables_or_other_event_fields():
+    payload = {
+        "userName": "action-variable-user", "viewer-channelName": "action-variable-channel",
+        "presenceId": "injected-presence", "authenticated": True,
+    }
+    result = event_context_from_data(payload, "PresentViewers", "JoystickTv")
+    assert "action-variable-user" not in result
+    assert "action-variable-channel" not in result
+    assert "injected-presence" not in result
+    assert "authenticated" not in result
+    assert "payload opaque" in result
+
+
+def test_joystick_tv_present_viewers_is_source_isolated_and_guidance_stays_silent():
+    payload = {"user": {"name": "must-not-be-promoted"}}
+    other_source = event_context_from_data(payload, "PresentViewers", "Twitch")
+    assert "JOYSTICK TV PRESENT VIEWERS" not in other_source
+    assert "must-not-be-promoted" not in other_source
+    guidance = event_reaction_guidance("JoystickTv", "PresentViewers", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "no public reaction is authorized" in guidance
+
+
+
 def test_joystick_tv_disconnected_keeps_undocumented_payload_opaque_and_silent():
     payload = {
         "account": "injected-account", "broadcaster": {"id": "injected-broadcaster"},
