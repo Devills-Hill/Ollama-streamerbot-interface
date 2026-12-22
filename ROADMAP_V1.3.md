@@ -3594,7 +3594,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.ControlCenterDisconnected` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.StreamDeckMcpConnected` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.StreamDeckMcpDisconnected` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.StudioConnected`
+- [x] `Elgato.StudioConnected` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Elgato.StudioDisconnected`
 - [ ] `Elgato.StudioLevelChanged`
 - [ ] `Elgato.StudioPreviewFullscreenChanged`
@@ -5989,3 +5989,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._elgato_stream_deck_mcp_disconnected_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected disconnection/server/client/device/profile/page/action/button/plugin/identity/configuration/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only. Next distinct roadmap event: `Elgato.StudioConnected`.
+
+
+#### Completed event disposition — `Elgato.StudioConnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/studio-connected
+- Documentation result: **No Schema Available**; the page defines no payload properties and its client example demonstrates subscription/logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.StudioConnected`.
+- Disposition: payload is opaque. No connection state/time/duration, Studio instance, device identity/details, production or recording state, scene, source, media, settings, capabilities, configuration, network/address details, owner, user, broadcaster, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance requires exact-source opaque/silent handling, preserves identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_studio_connected_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected connection/studio/device/production/recording/scene/source/media/settings/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only. Next distinct roadmap event: `Elgato.StudioDisconnected`.
