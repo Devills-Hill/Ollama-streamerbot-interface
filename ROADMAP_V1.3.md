@@ -8937,3 +8937,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Regression coverage: existing documented-role, null moderator, malformed timestamp/flag, withheld-field, and source-isolation tests were supplemented with nullable nested identity/type validation and injected-role/trigger-field rejection tests. Tests added but not executed.
 - Twelve-step audit disposition: schema and role map verified; implementation reviewed; adversarial fixtures and prompt/safety coverage documented; roadmap and changelog updated. No live packet acceptance is claimed.
 - **Next sequential event:** `Twitch.ShoutoutCreated`.
+
+
+#### Field-level schema traceability — `Twitch.ShoutoutCreated` (schema-backed)
+
+- Official WebSocket reference: https://docs.streamer.bot/api/websocket/events/twitch/shoutout-created. Schema title `TwitchShoutoutCreatedEvent`, JSON Schema draft-04; top-level object sets `additionalProperties: false`.
+- Exact top-level paths: nullable `broadcaster` and `user` references to `$defs/TwitchBaseUser`; booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest`; strings `createdAt`, `startedAt`, `cooldownEndsAt`, `targetCooldownEndsAt`; integer `viewerCount`.
+- The rendered Properties table labels fields required, but the JSON Schema has no top-level `required` array. The implementation therefore treats absent/null identities and absent facts as unknown rather than assuming the rendered labels prove runtime non-null values.
+- Nested `TwitchBaseUser` sets `additionalProperties: false`; `id`, `login`, and `name` each accept null or string; `type` is a string. The formatter emits bounded valid strings and does not infer a semantic role from `type`.
+- Role map: `data.user` is only an event-associated identity; the WebSocket schema does not state whether it is the shoutout creator or recipient. `data.broadcaster` is channel context only. There is no documented target/recipient or moderator field. Separate Action-trigger variables that label creator/target are not WebSocket payload schema and are not imported.
+- Fact map: `viewerCount` is an integer with no JSON Schema minimum/maximum; booleans are excluded as Python integer subclasses and a defensive signed 32-bit serialization bound is applied. The official generated JSONSchemaFaker example uses `-581`, demonstrating that nonnegative-only validation would reject a schema-shaped example; formatter corrected to accept signed values. Timestamp/cooldown fields are strings without a published date-time format; shared-chat/test flags require actual booleans.
+- The generated JSONSchemaFaker payload is synthetic, not a live packet or installed-version acceptance. Its timestamps are arbitrary strings and its negative viewer count is not evidence of live service semantics beyond the schema's unconstrained integer type.
+- Existing exact-source dispatch, event context and reaction guidance reviewed. Added a dedicated regression for negative integer acceptance and rejection of booleans, floats, strings and null; existing tests cover role separation, null/malformed identities, unsupported injected fields and source isolation. Tests added but not executed.
+- Twelve-step audit disposition: schema, role/fact map and ambiguity review recorded; formatter corrected; adversarial regression added; roadmap/changelog updated. No live packet acceptance is claimed.
+- **Next sequential event:** `Twitch.ShoutoutReceived` (already has an event-level contract; field-level traceability remains to be reconciled against the official schema).
