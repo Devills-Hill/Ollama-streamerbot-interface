@@ -4907,7 +4907,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Raw (3)
 
-- [ ] `Raw.Action`
+- [x] `Raw.Action` — documented `ActionEvent` schema implemented with strict field validation, opaque arguments, separate nullable action-associated user, and adversarial regression coverage (tests not executed).
+#### Completed event disposition — `Raw.Action` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/raw/action
+- Schema: `ActionEvent`; top-level `id` and `actionId` are required strings; `name` and `arguments` are nullable; `user` is nullable and, when present, follows `BaseViewer`. Viewer role is the documented integer enum 0–4; `subscribed` is boolean. The schema disallows additional top-level and nested user properties.
+- Exact source/event key: `Raw.Action`.
+- Implementation: `headless_event_policy._raw_action_context`, dispatched only for the exact Raw source and Action event.
+- Action id, actionId and bounded name are treated as resource metadata. Arguments are always opaque and withheld; arbitrary argument values are untrusted and never treated as instructions.
+- The nullable user is labelled only as the action-associated user; it is not assumed to be the executor, requester, trigger actor or broadcaster. Missing, null and invalid identity/role/subscription fields remain distinct.
+- No execution success, completion, trigger source or downstream effects are inferred. No action invocation/modification, credential access or public reaction is authorized.
+- Four adversarial regression tests cover documented fields, argument secrecy, malformed/invalid values, nullable/missing fields, exact source isolation and side-effect suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Raw.ActionCompleted`
 - [ ] `Raw.SubAction`
 
