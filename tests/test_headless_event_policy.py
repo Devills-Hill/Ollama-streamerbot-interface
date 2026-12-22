@@ -777,6 +777,56 @@ def test_twitch_gift_sub_keeps_null_roles_unknown_and_is_source_scoped():
     assert "untrusted content" in guidance
 
 
+def test_twitch_gift_sub_accepts_schema_integer_values_without_undocumented_minimums():
+    result = event_context_from_data({
+        "user": {
+            "login": "gifter",
+            "monthsSubscribed": -12,
+            "role": 4,
+        },
+        "recipient": {"login": "recipient"},
+        "broadcaster": {"login": "channel"},
+        "durationMonths": -574,
+        "cumlativeTotal": -8,
+        "communitySubGiftCount": -487,
+        "communitySubGiftCumulativeTotal": -395,
+    }, "GiftSub", "Twitch")
+    assert "gifter.monthsSubscribed=-12" in result
+    assert "gifter.role=4" in result
+    assert "durationMonths=-574" in result
+    assert "cumlativeTotal=-8" in result
+    assert "communitySubGiftCount=-487" in result
+    assert "communitySubGiftCumulativeTotal=-395" in result
+
+
+def test_twitch_gift_sub_rejects_boolean_and_non_integer_numeric_fields():
+    result = event_context_from_data({
+        "user": {
+            "login": "gifter",
+            "monthsSubscribed": True,
+            "role": False,
+        },
+        "recipient": {"login": "recipient"},
+        "broadcaster": {"login": "channel"},
+        "durationMonths": True,
+        "cumlativeTotal": 1.5,
+        "communitySubGiftCount": "5",
+        "communitySubGiftCumulativeTotal": None,
+        "fromCommunitySubGift": 1,
+        "randomCommunitySubGift": "false",
+        "isTest": 0,
+    }, "GiftSub", "Twitch")
+    assert "gifter.monthsSubscribed=" not in result
+    assert "gifter.role=" not in result
+    assert "durationMonths=" not in result
+    assert "cumlativeTotal=" not in result
+    assert "communitySubGiftCount=" not in result
+    assert "communitySubGiftCumulativeTotal=" not in result
+    assert "fromCommunitySubGift=" not in result
+    assert "randomCommunitySubGift=" not in result
+    assert "isTest=" not in result
+
+
 
 def test_twitch_goal_begin_remains_opaque_and_source_scoped():
     result = event_context_from_data({
