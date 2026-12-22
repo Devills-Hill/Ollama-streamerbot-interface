@@ -15621,3 +15621,61 @@ def test_inputs_mouse_click_is_source_isolated_and_never_authorizes_public_react
     guidance = event_reaction_guidance("Inputs", "InputMouseClick", payload)
     assert "Do not invent button mappings" in guidance
     assert "does not authorize a public reaction" in guidance
+
+
+
+def test_joystick_tv_broadcaster_authenticated_keeps_undocumented_payload_opaque():
+    payload = {
+        "broadcaster": {"id": "123", "name": "injected_channel"},
+        "user": {"id": "456", "name": "injected_user"},
+        "authenticated": True, "token": "secret-token",
+        "scope": ["chat:write"], "connected": True,
+        "timestamp": "2026-12-22T00:00:00Z",
+    }
+    result = event_context_from_data(
+        payload, "BroadcasterAuthenticated", "JoystickTv"
+    )
+    assert "JOYSTICK TV BROADCASTER AUTHENTICATED" in result
+    for secret in ("injected_channel", "injected_user", "secret-token",
+                   "chat:write", "2026-12-22"):
+        assert secret not in result
+    assert "opaque" in result
+    assert "no public reaction is authorized" in result
+
+
+def test_joystick_tv_broadcaster_authenticated_handles_malformed_and_null_payloads():
+    for malformed in (None, [], "authenticated", 7):
+        result = event_context_from_data(
+            malformed, "BroadcasterAuthenticated", "JoystickTv"
+        )
+        assert "JOYSTICK TV BROADCASTER AUTHENTICATED" in result
+        assert "opaque" in result
+
+
+def test_joystick_tv_broadcaster_authenticated_does_not_promote_action_variables():
+    payload = {
+        "broadcasterName": "action_trigger_channel",
+        "broadcasterId": "action_trigger_id",
+        "userName": "action_trigger_user",
+        "accessToken": "action_trigger_token",
+        "authMethod": "action_trigger_method",
+    }
+    result = event_context_from_data(
+        payload, "BroadcasterAuthenticated", "JoystickTv"
+    )
+    for secret in ("action_trigger_", "action_trigger_channel",
+                   "action_trigger_token", "action_trigger_method"):
+        assert secret not in result
+
+
+def test_joystick_tv_broadcaster_authenticated_is_source_isolated_and_silent():
+    payload = {"authenticated": True, "broadcaster": {"name": "injected"}}
+    assert "JOYSTICK TV BROADCASTER AUTHENTICATED" not in event_context_from_data(
+        payload, "BroadcasterAuthenticated", "Twitch"
+    )
+    guidance = event_reaction_guidance(
+        "JoystickTv", "BroadcasterAuthenticated", payload
+    )
+    assert "no published WebSocket payload schema" in guidance
+    assert "do not infer broadcaster/account/channel identity" in guidance
+    assert "no public reaction is authorized" in guidance
