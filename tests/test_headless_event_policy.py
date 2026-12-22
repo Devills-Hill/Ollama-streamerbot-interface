@@ -17732,3 +17732,58 @@ def test_kick_gift_subscription_test_events_and_injected_properties_are_silent()
     assert "undocumented top-level properties ignored" in result
     assert "Test events must not cause public reactions" in result
     assert "KICK GIFT SUBSCRIPTION" not in event_context_from_data(payload, "GiftSubscription", "Twitch")
+
+
+def test_kick_kicks_gifted_is_opaque_and_suppresses_public_reaction():
+    payload = {
+        "user": {"id": "gifter-1", "name": "gifter"},
+        "recipient": {"id": "recipient-1", "name": "recipient"},
+        "broadcaster": {"id": "channel-1"},
+        "amount": 500, "currency": "KICK", "giftCount": 10,
+        "message": "injected gift message", "status": "completed",
+    }
+    result = event_context_from_data(payload, "KicksGifted", "Kick")
+    assert "Kick.KicksGifted" in result
+    assert "no published WebSocket payload schema" in result
+    assert "all identities and facts as unknown" in result
+    assert "No public reaction" in result
+    for secret in ("gifter-1", "gifter", "recipient-1", "recipient",
+                   "channel-1", "500", "KICK", "10", "injected gift message",
+                   "completed"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Kick", "KicksGifted", payload)
+    assert "Keep it opaque and silent" in guidance
+    assert "Kicks amount" in guidance and "no public reaction is authorized" in guidance
+
+
+def test_kick_kicks_gifted_keeps_malformed_and_empty_payloads_opaque():
+    for payload in (None, [], "gifted", 7, {}):
+        result = event_context_from_data(payload, "KicksGifted", "Kick")
+        assert "no published WebSocket payload schema" in result
+        assert "No public reaction" in result
+        assert "all identities and facts as unknown" in result
+
+
+def test_kick_kicks_gifted_does_not_promote_action_variables_or_other_event_fields():
+    payload = {
+        "gifterUserId": "injected-gifter",
+        "recipientUserId": "injected-recipient",
+        "broadcasterUserId": "injected-channel",
+        "kicks": 1234, "amount": 999, "giftedAt": "injected-time",
+        "actor": {"name": "injected-actor"},
+        "message": "injected-content",
+    }
+    result = event_context_from_data(payload, "KicksGifted", "Kick")
+    for secret in ("injected-gifter", "injected-recipient", "injected-channel",
+                   "1234", "999", "injected-time", "injected-actor",
+                   "injected-content"):
+        assert secret not in result
+    assert "no published WebSocket payload schema" in result
+    assert "No public reaction" in result
+
+
+def test_kick_kicks_gifted_is_exact_source_only():
+    payload = {"user": {"id": "must-not-leak"}, "amount": 999}
+    assert "Kick.KicksGifted" in event_context_from_data(payload, "KicksGifted", "Kick")
+    assert "Kick.KicksGifted" not in event_context_from_data(payload, "KicksGifted", "Twitch")
+    assert "must-not-leak" not in event_context_from_data(payload, "KicksGifted", "Kick")
