@@ -1379,6 +1379,17 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - [x] `Crowd Control.GameSessionStart` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and game/session/start details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Crowd Control.TimedEffectEnded` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor/effect/game/price/request/status/duration details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Crowd Control.TimedEffectStarted` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor/effect/game/price/request/status/duration details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Field-level traceability refresh — `Crowd Control.TimedEffectStarted` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/crowd-control/timed-effect-started
+- Documentation explicitly says **No Schema Available** and supplies only a generic client subscription/logging example. It defines no payload properties, required fields, primitive types, nullability or identity roles.
+- Exact source/event key: `Crowd Control.TimedEffectStarted`.
+- The exact-source contract ignores the entire `data` object. Requester, target, broadcaster, actor, moderator, recipient, effect, game, game pack, price, currency, request identifier, status, duration, result, timestamp, message and all other payload facts remain unknown.
+- Crowd Control Action trigger variables, generated examples and sibling event contracts are not evidence for this WebSocket payload.
+- Added adversarial field-level regression coverage for conflicting identities, nested/array payloads, malformed values, payload invariance and source isolation. Existing opaque/null/malformed coverage remains in place.
+- Safe opaque disposition only; tests added but not executed, and no live packet acceptance is claimed.
+
 - [x] `Crowd Control.TimedEffectUpdated` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor/effect/game/price/request/status/timing details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
 #### Custom (2)
