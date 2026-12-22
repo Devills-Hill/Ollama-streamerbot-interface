@@ -15344,6 +15344,69 @@ def test_inputs_controller_axis_does_not_promote_trigger_variables_or_other_even
     assert "OPAQUE EVENT" not in event_context_from_data(payload, "InputControllerAxis", "Twitch")
 
 
+def test_inputs_key_press_retains_documented_integer_and_modifier_fields():
+    payload = {
+        "keyCode": 65, "modifierMask": 3,
+        "hasCtrl": True, "hasAlt": False, "hasShift": True, "hasWin": False,
+    }
+    result = event_context_from_data(payload, "InputKeyPress", "Inputs")
+    for fact in ("keyCode=65", "modifierMask=3", "hasCtrl=true",
+                 "hasAlt=false", "hasShift=true", "hasWin=false"):
+        assert fact in result
+    assert "Do not infer a key name" in result
+    assert "No actor" in result
+    assert "public reaction" in result
+
+
+def test_inputs_key_press_requires_all_fields_and_rejects_wrong_types():
+    result = event_context_from_data(
+        {"keyCode": 65, "hasCtrl": True}, "InputKeyPress", "Inputs"
+    )
+    for field in ("modifierMask=unknown (missing)", "hasAlt=unknown (missing)",
+                  "hasShift=unknown (missing)", "hasWin=unknown (missing)"):
+        assert field in result
+    invalid = event_context_from_data(
+        {"keyCode": True, "modifierMask": 1.5, "hasCtrl": 1,
+         "hasAlt": "false", "hasShift": None, "hasWin": []},
+        "InputKeyPress", "Inputs",
+    )
+    for field in ("keyCode=unknown (invalid)", "modifierMask=unknown (invalid)",
+                  "hasCtrl=unknown (invalid)", "hasAlt=unknown (invalid)",
+                  "hasShift=unknown (invalid)", "hasWin=unknown (invalid)"):
+        assert field in invalid
+
+
+def test_inputs_key_press_handles_malformed_payloads_and_ignores_injected_fields():
+    for malformed in (None, [], "key", 7):
+        assert "payload malformed" in event_context_from_data(
+            malformed, "InputKeyPress", "Inputs"
+        )
+    payload = {
+        "keyCode": 65, "modifierMask": 0, "hasCtrl": False,
+        "hasAlt": False, "hasShift": False, "hasWin": False,
+        "typedText": "secret", "user": {"name": "injected_user"},
+        "broadcaster": {"name": "injected_channel"},
+        "application": "injected_app", "command": "injected_command",
+    }
+    result = event_context_from_data(payload, "InputKeyPress", "Inputs")
+    for secret in ("secret", "injected_", "injected_app", "injected_command"):
+        assert secret not in result
+    assert "undocumented properties ignored" in result
+
+
+def test_inputs_key_press_is_source_isolated_and_never_authorizes_public_reaction():
+    payload = {
+        "keyCode": 65, "modifierMask": 0, "hasCtrl": False,
+        "hasAlt": False, "hasShift": False, "hasWin": False,
+    }
+    assert "INPUTS KEY PRESS" not in event_context_from_data(
+        payload, "InputKeyPress", "Twitch"
+    )
+    guidance = event_reaction_guidance("Inputs", "InputKeyPress", payload)
+    assert "Do not infer a key name" in guidance
+    assert "does not authorize a public reaction" in guidance
+
+
 def test_inputs_controller_hat_retains_only_documented_fields_without_inventing_roles():
     payload = {
         "direction": "UP", "index": 2, "value": 1,
