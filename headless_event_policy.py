@@ -8816,13 +8816,41 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
 
 
 def _twitch_unban_request_created_context(data: dict | None) -> str:
-    """Keep the undocumented UnbanRequestCreated WebSocket payload opaque and non-reactive."""
-    return (
-        "TWITCH UNBAN REQUEST CREATED; payload=opaque; "
-        "official WebSocket documentation publishes no payload schema; "
-        "do not infer request subject, moderator, broadcaster, target, request text, "
-        "approval state, timestamp, shared-chat flags or any other payload facts."
-    )
+    """Keep request subject separate from broadcaster channel context; withhold request text."""
+    if not isinstance(data, dict):
+        return (
+            "TWITCH UNBAN REQUEST CREATED; REQUEST SUBJECT (user)=unknown; "
+            "BROADCASTER (channel context only)=unknown."
+        )
+
+    def identity(label: str, value: object) -> str:
+        if not isinstance(value, dict):
+            return f"{label}=unknown"
+        fields = []
+        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+            raw = value.get(field)
+            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
+                clean = " ".join(raw.strip().split())
+                if clean and not any(ord(ch) < 32 for ch in clean):
+                    fields.append(f"{output}={clean}")
+        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
+
+    parts = [
+        "TWITCH UNBAN REQUEST CREATED",
+        identity("REQUEST SUBJECT (user; not the broadcaster)", data.get("user")),
+        identity("BROADCASTER (channel context only)", data.get("broadcaster")),
+    ]
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if clean and not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    # The schema's nullable text is the unban-request message; keep it private.
+    return "; ".join(parts)[:1200]
 
 
 def _twitch_upcoming_ad_context(data: dict | None) -> str:
@@ -15519,7 +15547,7 @@ def event_reaction_guidance(
         return "Twitch.UnbanRequestApproved is schema-backed (TwitchChannelModerateUnbanRequestEvent). data.user is the unban-request subject, data.moderator is the moderator/approval actor, and data.broadcaster is channel context only. Keep all three identities distinct; null/malformed identities remain unknown. Use createdAt and strict Shared Chat/test booleans only. The optional message is private request text and must be withheld; do not infer a target, reason, approval metadata or other undocumented facts."
 
     if str(source or "").strip().casefold() == "twitch" and name == "unbanrequestcreated":
-        return "Twitch.UnbanRequestCreated is listed in the official WebSocket catalogue, but its current event page explicitly says No Schema Available. Treat the entire payload as opaque and non-reactive. Do not infer request subject, moderator, broadcaster, target, request text, approval state, timestamp, shared-chat flags or any other payload fact from field names, Action trigger variables, sibling events or synthetic examples."
+        return "Twitch.UnbanRequestCreated is schema-backed (TwitchUnbanRequestCreatedEvent). data.user is the person who created the unban request; data.broadcaster is channel context only. Keep these identities distinct; null/malformed identities remain unknown. Use createdAt as an uninterpreted string and only strict isInSharedChat, isSharedChatHost, isFromSharedChatGuest and isTest booleans. The nullable text field is the private unban-request message and must be withheld; do not infer a moderator, target, approval state or other undocumented facts, and do not generate a public reaction from request text."
 
     if str(source or "").strip().casefold() == "twitch" and name == "unbanrequestdenied":
         return "Twitch.UnbanRequestDenied is listed in the official WebSocket event catalogue, but its event page explicitly says No Schema Available. Treat the entire payload as opaque. Do not infer request subject, moderator, broadcaster, target, reason, message, denial status details or timestamps from payload fields or separate Action trigger variables. Do not produce a public reaction from guessed details."
