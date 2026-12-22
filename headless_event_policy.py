@@ -9281,16 +9281,33 @@ def _twitch_suspicious_user_update_context(data: dict | None) -> str:
 
 
 def _twitch_suspicious_user_message_context(data: dict | None) -> str:
-    """Keep SuspiciousUserMessage opaque because no WebSocket payload schema is published."""
-    return (
-        "OPAQUE EVENT: Twitch.SuspiciousUserMessage has no published WebSocket payload "
-        "schema. Do not extract or infer a suspicious user, message author, message "
-        "content, broadcaster, moderator, actor, target, reason, suspicious status, "
-        "timestamp or any other payload fact from undocumented fields, generated "
-        "examples or separate Action trigger variables. Keep the payload opaque; do "
-        "not expose potentially sensitive message content or create a public reaction "
-        "from guessed details."
-    )
+    """Expose only non-sensitive, documented event context; withhold identities and content."""
+    if not isinstance(data, dict):
+        return (
+            "TWITCH SUSPICIOUS USER MESSAGE; EVENT USER (identity withheld)=unknown; "
+            "BROADCASTER (channel context; identity withheld)=unknown."
+        )
+
+    def role_presence(value: object, label: str) -> str:
+        if value is None or not isinstance(value, dict):
+            return f"{label}=unknown"
+        return f"{label}=present (identity withheld)"
+
+    parts = [
+        "TWITCH SUSPICIOUS USER MESSAGE",
+        role_presence(data.get("user"), "EVENT USER (user field; do not assume message authorship)"),
+        role_presence(data.get("broadcaster"), "BROADCASTER (channel context only)"),
+    ]
+    created_at = data.get("createdAt")
+    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
+        clean = " ".join(created_at.strip().split())
+        if clean and not any(ord(ch) < 32 for ch in clean):
+            parts.append(f"createdAt={clean}")
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        value = data.get(field)
+        if isinstance(value, bool):
+            parts.append(f"{field}={str(value).lower()}")
+    return "; ".join(parts)[:1200]
 
 def _twitch_sub_counter_rollover_context(data: dict | None) -> str:
     """Keep SubCounterRollover opaque because no WebSocket payload schema is published."""
