@@ -7329,7 +7329,7 @@ def test_youtube_message_schema_traceability_marks_provider_strings_untrusted():
     assert "YouTubeMessageEvent" in guidance
     assert "no JSON Schema required arrays" in guidance
     assert "parts.items is an unconstrained schema" in guidance
-    assert "timestamps are strings without a declared date-time format" in guidance
+    assert "five timestamp-like strings without a declared date-time format" in guidance
 
 
 def test_youtube_message_redaction_regex_and_strict_types():
