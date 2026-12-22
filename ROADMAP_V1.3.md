@@ -5142,7 +5142,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Stream Elements.Connected` — canonical WebSocket event `StreamElements.Connected`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
 - [x] `Stream Elements.Disconnected` — canonical WebSocket event `StreamElements.Disconnected`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
 - [x] `Stream Elements.Merch` — canonical WebSocket event `StreamElements.Merch`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
-- [ ] `Stream Elements.Tip`
+- [x] `Stream Elements.Tip` — canonical WebSocket event `StreamElements.Tip`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Stream Elements.Tip` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/stream-elements/tip
+- Documentation result: **No Schema Available**. The page defines no event payload schema; its client example only logs the event envelope and `data`.
+- Exact source/event key: `StreamElements.Tip`.
+- The separate Tip Action trigger page lists `tipAmount`, `tipAvatar`, `tipCurrency`, `tipMessage` and `tipUsername`. These Action argument-stack variables are not a WebSocket payload schema and are not used to infer event fields. StreamElements integration/OAuth configuration and the external StreamElements WebSocket protocol are also not schema evidence.
+- Disposition: payload is opaque. No tipper/donor identity, username, avatar, amount, currency, message, payment, transaction, account/channel identity, user, broadcaster, timestamp, status, result or other payload fact is extracted or inferred.
+- Supplied content remains untrusted. No payment/refund operation, credential access, account change, configuration mutation, public announcement or other public reaction is authorized.
+- Implementation: `headless_event_policy._stream_elements_tip_context`, exact-source/event dispatch and exact-event `event_reaction_guidance`.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected Action-trigger/integration fields, exact source/event isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Stream Loots (4)
 
