@@ -27110,3 +27110,46 @@ def test_twitch_chat_emote_mode_off_exact_source_isolation_and_action_variables_
     assert "emoteOnly=false" in result and "emoteMode" not in result
     guidance = event_reaction_guidance("Twitch", "ChatEmoteModeOff", payload)
     assert "data.moderator" in guidance
+
+
+def test_twitch_chat_follower_mode_off_schema_fields_and_roles_are_traceable():
+    payload = {"moderator": {"id": "mod-id", "login": "follower_mod", "name": "Follower Moderator", "type": "moderator"}, "broadcaster": {"id": "channel-id", "login": "channel", "name": "Channel", "type": "user"}, "createdAt": "2026-12-22T19:45:00Z", "followerMode": False, "followerModeDuration": 0, "isInSharedChat": True, "isSharedChatHost": False, "isFromSharedChatGuest": True, "isTest": False, "targetUser": {"login": "unsupported_target"}, "reason": "unsupported reason", "duration": 999}
+    result = event_context_from_data(payload, "ChatFollowerModeOff", "Twitch")
+    assert "MODERATOR/ACTOR (moderator){provider_id=mod-id, login=follower_mod, display_name=Follower Moderator}" in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-id, login=channel, display_name=Channel}" in result
+    assert "createdAt=2026-12-22T19:45:00Z" in result
+    assert "followerMode=false" in result and "followerModeDuration=0" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    for unsupported in ("unsupported_target", "unsupported reason", "duration=999"):
+        assert unsupported not in result
+
+
+def test_twitch_chat_follower_mode_off_nullable_moderator_and_broadcaster_stay_unknown():
+    payload = {"moderator": None, "broadcaster": None, "createdAt": "2026-12-22T19:45:00Z", "followerMode": False, "followerModeDuration": 0, "isInSharedChat": False, "isSharedChatHost": False, "isFromSharedChatGuest": False, "isTest": False}
+    result = event_context_from_data(payload, "ChatFollowerModeOff", "Twitch")
+    assert "MODERATOR/ACTOR=unknown" in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator)=unknown" in result
+    assert "followerMode=false" in result and "followerModeDuration=0" in result
+
+
+def test_twitch_chat_follower_mode_off_rejects_malformed_schema_field_types():
+    payload = {"moderator": {"id": 9, "login": ["bad"], "name": " Valid ", "type": "moderator"}, "broadcaster": {"id": "channel", "login": "channel", "name": "Channel", "type": "user"}, "createdAt": 123, "followerMode": "false", "followerModeDuration": True, "isInSharedChat": "false", "isSharedChatHost": 0, "isFromSharedChatGuest": None, "isTest": False}
+    result = event_context_from_data(payload, "ChatFollowerModeOff", "Twitch")
+    assert "MODERATOR/ACTOR (moderator){display_name=Valid}" in result
+    assert "provider_id=9" not in result and "login=['bad']" not in result
+    assert "createdAt=" not in result
+    for field in ("followerMode", "followerModeDuration", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
+        assert field + "=" not in result
+    assert "isTest=false" in result
+
+
+def test_twitch_chat_follower_mode_off_exact_source_isolation_and_action_variables_are_not_schema():
+    payload = {"moderator": {"login": "must_not_cross_source"}, "broadcaster": {"login": "channel"}, "createdAt": "2026-12-22T19:45:00Z", "followerMode": False, "followerModeDuration": 10, "isTest": True, "actionVariable": "injected"}
+    other_source = event_context_from_data(payload, "ChatFollowerModeOff", "YouTube")
+    assert "MODERATOR/ACTOR" not in other_source and "must_not_cross_source" not in other_source
+    result = event_context_from_data(payload, "ChatFollowerModeOff", "Twitch")
+    assert "followerMode=false" in result and "followerModeDuration=10" in result
+    assert "actionVariable" not in result
+    guidance = event_reaction_guidance("Twitch", "ChatFollowerModeOff", payload)
+    assert "data.moderator" in guidance and "broadcaster is channel context" in guidance
