@@ -24845,3 +24845,54 @@ def test_tipeee_stream_donation_is_exact_source_only_and_suppresses_side_effects
     guidance = event_reaction_guidance("TipeeeStream", "Donation", payload)
     assert "financial/account action" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_tits_connected_keeps_undocumented_connection_payload_opaque():
+    payload = {
+        "connected": True, "websocketConnected": True, "eventsConnected": True,
+        "host": "private-host", "port": 4455, "endpoint": "wss://private.example/socket",
+        "username": "private-user", "token": "private-token", "sessionId": "private-session",
+    }
+    result = event_context_from_data(payload, "Connected", "ThrowingSystem")
+    assert "OPAQUE EVENT: ThrowingSystem.Connected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-host", "4455", "private.example", "private-user", "private-token", "private-session"):
+        assert secret not in result
+    guidance = event_reaction_guidance("ThrowingSystem", "Connected", payload)
+    assert "opaque and silent" in guidance
+    assert "No connection control" in guidance
+
+
+def test_tits_connected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"connected": "yes", "events": [True]}):
+        result = event_context_from_data(payload, "Connected", "ThrowingSystem")
+        assert "OPAQUE EVENT: ThrowingSystem.Connected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_tits_connected_ignores_injected_integration_and_trigger_fields():
+    payload = {
+        "connected": True, "host": "private-host", "port": 4455,
+        "websocketUrl": "wss://private.example/socket", "apiKey": "private-api-key",
+        "eventsConnected": True, "websocketConnected": True,
+        "actionName": "private-action", "triggerName": "private-trigger",
+    }
+    result = event_context_from_data(payload, "Connected", "ThrowingSystem")
+    for secret in ("private-host", "4455", "private.example", "private-api-key", "private-action", "private-trigger"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_tits_connected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"connected": True, "host": "private-host", "token": "private-token"}
+    result = event_context_from_data(payload, "Connected", "ThrowingSystem")
+    wrong_source = event_context_from_data(payload, "Connected", "T.I.T.S.")
+    wrong_type = event_context_from_data(payload, "EventsConnected", "ThrowingSystem")
+    assert "OPAQUE EVENT: ThrowingSystem.Connected" in result
+    assert "OPAQUE EVENT: ThrowingSystem.Connected" not in wrong_source
+    assert "OPAQUE EVENT: ThrowingSystem.Connected" not in wrong_type
+    assert "private-host" not in result
+    guidance = event_reaction_guidance("ThrowingSystem", "Connected", payload)
+    assert "remote command" in guidance
+    assert "public reaction is authorized" in guidance
