@@ -7687,6 +7687,64 @@ def test_youtube_user_timedout_keeps_null_roles_unknown_and_rejects_malformed_fi
     for value in (None, [], "bad", 0, {"moderator": None, "targetUser": None, "broadcast": None}):
         assert "YOUTUBE USER TIMED OUT" in event_context_from_data(value, "UserTimedout", "YouTube")
 
+
+def test_youtube_user_timedout_field_traceability_marks_provider_values_untrusted_and_redacts_links():
+    payload = {
+        "moderator": {"id": "mod https://mod.invalid", "login": "mod@example.invalid",
+                      "name": "Moderator", "type": "youtube", "isModerator": True,
+                      "isOwner": False, "isSponsor": False, "isVerified": True,
+                      "url": "https://profile.invalid", "profileImageUrl": "https://image.invalid"},
+        "targetUser": {"id": "target", "login": "viewer", "name": "Viewer", "type": "youtube",
+                       "isModerator": False, "isOwner": False, "isSponsor": True, "isVerified": False},
+        "broadcast": {"id": "broadcast", "channelId": "channel", "liveChatId": "chat",
+                      "categoryId": "gaming", "privacy": "public", "defaultLanguage": "en",
+                      "defaultAudioLanguage": "en", "status": "live",
+                      "publishedAt": "raw-published", "scheduledStartTime": "raw-start",
+                      "scheduledEndTime": "raw-end", "actualStartTime": "raw-actual-start",
+                      "actualEndTime": "raw-actual-end", "title": "Title www.title.invalid",
+                      "description": "Mail owner@example.invalid", "tags": ["tag https://tag.invalid"]},
+        "duration": -600, "eventId": "event https://id.invalid",
+        "publishedAt": "published", "isTest": True,
+    }
+    result = event_context_from_data(payload, "UserTimedout", "YouTube")
+    for marker in ("UNTRUSTED MODERATOR{provider_id=mod [link], login=mod [email], display_name=Moderator, type=youtube}",
+                   "UNTRUSTED moderator.isModerator=true", "UNTRUSTED targetUser.isSponsor=true",
+                   "UNTRUSTED broadcast.id=broadcast", "UNTRUSTED broadcast.title=Title [link]",
+                   "UNTRUSTED broadcast.description=Mail [email]", "UNTRUSTED broadcast.tags=tag [link]",
+                   "UNTRUSTED timeout.duration=-600", "UNTRUSTED eventId=event [link]",
+                   "UNTRUSTED publishedAt=published", "UNTRUSTED isTest=true"):
+        assert marker in result
+    for secret in ("mod.invalid", "example.invalid", "profile.invalid", "image.invalid",
+                   "title.invalid", "owner@example.invalid", "tag.invalid", "id.invalid"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "UserTimedout", payload)
+    for phrase in ("no JSON Schema required array", "five timestamp-like strings without a date-time format",
+                   "signed integers", "Timeout User Action trigger variables are not WebSocket schema",
+                   "JSONSchemaFaker example is synthetic"):
+        assert phrase in guidance
+
+
+def test_youtube_user_timedout_schema_nullability_strict_types_and_undeclared_role_isolation():
+    payload = {
+        "moderator": {"id": None, "login": 9, "name": [], "type": "youtube",
+                      "isModerator": "true", "isOwner": 0, "isSponsor": False, "isVerified": 1},
+        "targetUser": None, "broadcast": None, "duration": True,
+        "eventId": [], "publishedAt": 5, "isTest": "false",
+        "user": {"id": "injected-user"}, "actor": {"id": "injected-actor"},
+        "recipient": {"id": "injected-recipient"}, "broadcaster": {"id": "injected-broadcaster"},
+    }
+    result = event_context_from_data(payload, "UserTimedout", "YouTube")
+    assert "MODERATOR=unknown" in result and "TARGET USER=unknown" in result
+    assert "broadcast=unknown" in result and "timeout.duration=" not in result
+    assert "eventId=" not in result and "publishedAt=" not in result and "isTest=" not in result
+    assert "UNTRUSTED moderator.isSponsor=false" in result
+    for secret in ("injected-user", "injected-actor", "injected-recipient", "injected-broadcaster"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "UserTimedout", payload)
+    assert "nullable moderator, eventId, broadcast and targetUser" in guidance
+    assert "No separate broadcaster-person, actor alias, recipient or user role is defined" in guidance
+
+
 def test_youtube_user_banned_keeps_moderator_target_and_broadcast_distinct():
     payload = {
         "moderator": {"id": "moderator-101", "login": "channel_mod", "name": "Channel Mod",
