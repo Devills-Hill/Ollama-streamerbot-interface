@@ -12587,3 +12587,53 @@ def test_elgato_wave_link_microphone_gain_changed_is_opaque_for_null_and_malform
         )
         assert "OPAQUE EVENT: Elgato.WaveLinkMicrophoneGainChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_wave_link_microphone_mute_changed_is_opaque_and_source_isolated():
+    payload = {
+        "muted": True, "isMuted": True, "mute": "on", "state": "muted",
+        "previousState": "unmuted", "currentState": "muted",
+        "enabled": False, "toggle": "mute",
+        "microphone": {"id": "private-mic-id", "name": "Private microphone"},
+        "input": {"id": "private-input-id", "name": "Private input"},
+        "device": {"id": "private-device-id", "name": "Private device"},
+        "routing": "private-routing", "mix": "private-mix",
+        "profile": "private-profile", "volume": 87, "gain": 18,
+        "balance": -0.5, "channelLayout": "stereo",
+        "timestamp": "private-timestamp", "timing": "private-timing",
+        "waveLink": {"id": "private-instance", "version": "private-version"},
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+    }
+    result = event_context_from_data(payload, "WaveLinkMicrophoneMuteChanged", "Elgato")
+    assert "OPAQUE EVENT: Elgato.WaveLinkMicrophoneMuteChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "True", "on", "muted", "unmuted", "False", "mute",
+        "Private microphone", "private-mic-id", "Private input",
+        "private-input-id", "Private device", "private-device-id",
+        "private-routing", "private-mix", "private-profile", "87", "18",
+        "-0.5", "stereo", "private-timestamp", "private-timing",
+        "private-instance", "private-version", "injected_owner",
+        "injected_user", "injected_broadcaster", "private content",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "WaveLinkMicrophoneMuteChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "WaveLinkMicrophoneMuteChanged"
+    )
+
+
+def test_elgato_wave_link_microphone_mute_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"muted": None, "microphone": ["bad"]}):
+        result = event_context_from_data(
+            payload, "WaveLinkMicrophoneMuteChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.WaveLinkMicrophoneMuteChanged" in result
+        assert "no published WebSocket payload schema" in result
