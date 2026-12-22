@@ -4550,7 +4550,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Misc.Test`
-- [ ] `Misc.TimedAction`
+#### Completed event disposition — `Misc.TimedAction` (schema-backed resource event)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/misc/timed-action
+- Official schema: `TimedActionEvent`, object with `additionalProperties: false`; required string `id`, nullable string `name`, and integer `counter`.
+- Exact source/event key: `Misc.TimedAction`.
+- Disposition: retain only bounded, correctly typed `id`, `name` and `counter`. Resource name is untrusted metadata. Reject booleans as integer counters and do not accept undeclared properties.
+- This event does not define a human actor/requester or prove action execution/success. Do not infer schedule, timing, trigger, result or action effects.
+- Implementation: `headless_event_policy._misc_timed_action_context`, exact-source/event dispatch and guidance.
+- Four adversarial regression tests cover schema extraction, malformed types/nullability, bounded/untrusted metadata and exact-source isolation.
+- Complete as a schema-backed static contract only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Misc.TimedAction`
 - [ ] `Misc.ToastActivation`
 - [ ] `Misc.UserGlobalVariableUpdated`
 
