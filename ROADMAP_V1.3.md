@@ -4253,7 +4253,20 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for injected account/user/device/session/endpoint fields, authentication/status fields, malformed payloads, trigger-variable-like fields and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Meld Studio.Disconnected`
+- [x] `Meld Studio.Disconnected` — official WebSocket page has no payload schema; canonical source/event is `MeldStudio.Disconnected`; exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `MeldStudio.Disconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/meld-studio/disconnected
+- Documentation result: **No Schema Available**. The official page names the event `MeldStudio.Disconnected`; its client example subscribes and logs the generic envelope/data only, defining no payload fields.
+- Exact source/event key: `MeldStudio.Disconnected` (roadmap display label: `Meld Studio.Disconnected`).
+- Disposition: payload is opaque; no account/user/broadcaster/channel/device/application/endpoint identity, connection/session identifier, authentication state, disconnection reason, connection status or timestamp is inferred or extracted.
+- Meld Studio Action trigger variables and integration state are not WebSocket schema.
+- Prompt guidance prohibits inferring disconnect details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._meld_studio_disconnected_context`, exact-source/event dispatch and guidance.
+- Regression coverage added for injected account/user/device/session/endpoint/reason fields, authentication/status fields, malformed payloads, trigger-variable-like fields and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Meld Studio.Event`
 - [ ] `Meld Studio.LayerVisbilityChanged`
 - [ ] `Meld Studio.LEffectEnabledStateChanged`
