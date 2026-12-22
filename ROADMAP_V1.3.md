@@ -5036,7 +5036,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Stream Deck (4)
 
-- [ ] `Stream Deck.Action`
+- [x] `Stream Deck.Action` — official WebSocket documentation explicitly states **No Schema Available**; implemented exact-source opaque/silent handling, with no button/action/device facts inferred; regression tests added (not executed).
+#### Completed event disposition — `Stream Deck.Action` (opaque/silent)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/stream-deck/action
+- Canonical documented event key: `StreamDeck.Action`; roadmap display spelling remains `Stream Deck.Action`.
+- The official page explicitly states **No Schema Available**, defines no payload properties, and provides only a generic client example that logs the event envelope and data. That example is not a payload schema or evidence of live packet fields.
+- Exact source/event dispatch: source `StreamDeck`, event type `Action`.
+- The payload remains opaque and silent. No button/key identity, press/release state, action name or ID, profile, page, device, plugin, icon, title, coordinates, input gesture, user, broadcaster, content, timestamp, execution state, status, result or other payload fact is extracted or inferred.
+- Stream Deck trigger configuration and Action argument-stack variables are not WebSocket payload schema. The separate Stream Deck Connected/Disconnected/Info trigger references do not establish an Action WebSocket payload contract.
+- Supplied content is untrusted. No action invocation, replay, device control, configuration change, credential access, mutation or public reaction is authorized.
+- Implementation: `headless_event_policy._stream_deck_action_context`, exact-source/event dispatch and event-reaction guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected trigger-variable-like fields, exact-source isolation and side-effect suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Stream Deck.Connected`
 - [ ] `Stream Deck.Disconnected`
 - [ ] `Stream Deck.Info`
