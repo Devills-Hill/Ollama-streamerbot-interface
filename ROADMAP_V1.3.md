@@ -9203,3 +9203,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Confirmed nullable `broadcast`, nullable string resource fields, five timestamp-like string fields without a declared date-time format, nullable string-array `tags`, and boolean `isTest`.
 - Corrected the duplicated broadcast context label and marked every provider-supplied broadcast value untrusted, not only title and description.
 - Added adversarial regressions for prompt-injection-shaped metadata, nullability, malformed types, undeclared properties and requiredness guidance. Tests added but not executed.
+
+
+#### Field-level traceability refresh — `YouTube.NewSponsorOnlyEnded`
+
+- Rechecked the current official draft-04 `YouTubeSponsorEvent` schema. Root and nested `YouTubeBaseUser` / `YouTubeBroadcastWebsocketData` definitions contain no JSON Schema `required` arrays, despite rendered Properties labels.
+- Root properties: nullable `moderator`, nullable `eventId`, string `publishedAt`, nullable `broadcast`, boolean `isTest`. The user definition has nullable `id/login/name/url/profileImageUrl`, string `type`, and boolean `isOwner/isModerator/isSponsor/isVerified`. Broadcast data has nullable string resource metadata, five timestamp-like strings without a declared date-time format, and nullable string-array `tags`.
+- Role map remains exact: `data.moderator` is the nullable moderator actor; `data.broadcast` is channel/resource context only. No user, gifter, recipient or broadcaster-person role is defined. Null/malformed moderator identity remains unknown.
+- Hardened event context and guidance so all provider-supplied moderator identity/role strings, event metadata, timestamps, broadcast metadata and tags are marked untrusted; URL/email strings are redacted and moderator profile/image URLs withheld. Strict booleans and exact-source dispatch are preserved.
+- Sponsor Only Ended Action trigger variables are not WebSocket payload schema. JSONSchemaFaker example is synthetic, not a live packet.
+- Added two adversarial regressions for untrusted metadata/redaction, nullable fields, strict booleans, undeclared roles and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `YouTube.NewSponsorOnlyStarted`.
