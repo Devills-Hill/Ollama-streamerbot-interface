@@ -5690,7 +5690,7 @@ If documentation is absent, incomplete or conflicts with the installed version, 
 - [x] Subscribe and GetEvents request/response handling has documentation-backed protocol fixtures: Subscribe acknowledgement is validated against the exact requested category/event map; GetEvents response fixture follows the documented `status`/`id`/`events` shape; connection fixtures verify subscription resends after reconnect.
 - [ ] Every event in the manifest has an event-specific documentation/schema conformance record or explicit opaque disposition.
 - [ ] Every field used for an identity or fact is traceable to an exact documented schema path or explicitly recorded live evidence for a version-specific extension.
-- [ ] Trigger variables, Action arguments, UI labels and WebSocket payload fields are tracked as separate contracts.
+- [x] Contract domains are explicitly separated in `docs/STREAMERBOT_EVENT_SUPPORT_V1.3.md`: transport envelope, exact WebSocket event payload schema/opaque result, Action/trigger variables, integration/configuration/UI state and repository fixture provenance are distinct evidence sources. Per-event records continue to cite trigger docs only as separate contracts and never use them to fill a missing WebSocket schema.
 - [ ] Documentation and installed-version differences are recorded rather than silently normalized.
 
 
