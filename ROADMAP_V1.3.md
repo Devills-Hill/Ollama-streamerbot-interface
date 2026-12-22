@@ -9312,3 +9312,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Separate Statistics Updated Action trigger variables are not WebSocket schema. JSONSchemaFaker's negative integer examples are synthetic, but are consistent with the schema's unconstrained integer types; they are not live packet evidence.
 - Added adversarial regression coverage for metadata redaction, all-field untrusted labelling, signed integer handling, malformed types and identity isolation. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level event:** `YouTube.SuperChat`.
+
+
+#### Field-level traceability refresh — `YouTube.SuperChat`
+
+- Re-opened the current official `YouTubeSuperChatEvent` draft-04 schema. Root, `YouTubeBaseUser` and `YouTubeBroadcastWebsocketData` objects all set `additionalProperties:false`; none contains a JSON Schema `required` array despite the rendered Properties labels.
+- Root fields: nullable `user`, `eventId`, `broadcast`, `message`, `currencyCode`, `amount`; string `publishedAt`; boolean `isTest`; integer `microAmount` and `tier`; numeric `decimalAmount`. The user definition has nullable string `id/login/name/url/profileImageUrl`, string `type`, and boolean `isOwner/isModerator/isSponsor/isVerified`. Broadcast contains nullable string resource metadata, five timestamp-like strings without a date-time format, and nullable string-array `tags`.
+- Role map: `data.user` is the nullable event-associated user; `data.broadcast` is separate channel/resource context only. No gifter, recipient, moderator actor or broadcaster-person role is defined. Null/malformed identity remains unknown; no participant substitution.
+- Hardened context construction so every retained provider-controlled user identity/role flag, broadcast field/tag, event/payment string, amount, message and `isTest` is marked untrusted. URL/email-shaped values are redacted; user profile/image URLs and undeclared fields are withheld.
+- Integer fields accept signed values and reject booleans; `decimalAmount` accepts numeric values but not booleans; boolean fields require actual booleans. Timestamps remain strings without schema date-time validation.
+- Separate Super Chat Action trigger variables are not WebSocket schema. JSONSchemaFaker example is synthetic, not live packet evidence.
+- Added adversarial regressions for metadata redaction/trust labels, nullable/malformed identity, strict primitive types, signed numbers, undeclared role injection and exact source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `YouTube.SuperSticker`.
