@@ -17916,3 +17916,67 @@ def test_kick_present_viewers_is_exact_source_only():
     assert "Kick.PresentViewers" not in other
     assert "must-not-leak" not in kick
     assert "must-not-leak" not in other
+
+
+def test_kick_resubscription_maps_subscriber_and_documented_subscription_facts():
+    payload = {
+        "user": {"id": "subscriber-1", "login": "sub_login", "name": "Subscriber",
+                 "type": "user", "role": 1, "isSubscribed": True,
+                 "profilePicture": "https://example.invalid/avatar"},
+        "duration": 12, "subscribedAt": "start-time", "expiresAt": "end-time",
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "Resubscription", "Kick")
+    assert "SUBSCRIBER{" in result and "subscriber-1" in result
+    assert "duration=12" in result
+    assert "subscribedAt=present (unparsed)" in result
+    assert "expiresAt=present (unparsed)" in result
+    assert "profilePicture=present (URL withheld)" in result
+    assert "no gifter, broadcaster, moderator or requester is defined" in result
+    guidance = event_reaction_guidance("Kick", "Resubscription", payload)
+    assert "renewing subscriber only" in guidance and "isTest=true" in guidance
+
+
+def test_kick_resubscription_preserves_missing_null_and_invalid_values():
+    payload = {
+        "user": {"id": None, "login": 7, "name": "Valid", "type": None,
+                 "role": True, "isSubscribed": "yes", "profilePicture": 9},
+        "duration": True, "subscribedAt": None, "expiresAt": 42, "isTest": "false",
+        "broadcaster": {"id": "injected-channel"}, "gifter": {"id": "injected-gifter"},
+    }
+    result = event_context_from_data(payload, "Resubscription", "Kick")
+    assert "id=null" in result and "login=unknown (invalid)" in result
+    assert "role=unknown (invalid)" in result and "isSubscribed=unknown (invalid)" in result
+    assert "duration=unknown (invalid)" in result
+    assert "subscribedAt=null" in result and "expiresAt=unknown (invalid)" in result
+    assert "isTest=unknown (invalid)" in result
+    assert "injected-channel" not in result and "injected-gifter" not in result
+    assert "undocumented top-level properties ignored" in result
+    assert "URL withheld" not in result
+
+
+def test_kick_resubscription_malformed_and_test_payloads_do_not_authorize_public_output():
+    for payload in (None, [], "resub", 5):
+        result = event_context_from_data(payload, "Resubscription", "Kick")
+        assert "malformed payload" in result
+        assert "No public reaction is authorized" in result
+    payload = {"user": {"id": "test-subscriber"}, "duration": 1, "isTest": True}
+    result = event_context_from_data(payload, "Resubscription", "Kick")
+    assert "test-subscriber" in result and "isTest=true" in result
+    assert "isTest=true suppresses public reactions" in result
+
+
+def test_kick_resubscription_is_exact_source_only_and_ignores_injected_roles():
+    payload = {
+        "user": {"id": "kick-subscriber"}, "duration": 3,
+        "broadcaster": {"id": "channel-secret"}, "moderator": {"id": "mod-secret"},
+        "gifter": {"id": "gifter-secret"}, "message": "injected-content",
+    }
+    kick = event_context_from_data(payload, "Resubscription", "Kick")
+    other = event_context_from_data(payload, "Resubscription", "Twitch")
+    assert "KICK RESUBSCRIPTION" in kick
+    assert "kick-subscriber" in kick
+    assert "KICK RESUBSCRIPTION" not in other
+    for secret in ("channel-secret", "mod-secret", "gifter-secret", "injected-content"):
+        assert secret not in kick
+    assert "kick-subscriber" not in other
