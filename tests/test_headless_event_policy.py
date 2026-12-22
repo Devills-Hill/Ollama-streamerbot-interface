@@ -15567,3 +15567,57 @@ def test_inputs_controller_button_ignores_undocumented_fields_and_is_source_isol
     guidance = event_reaction_guidance("Inputs", "InputControllerButton", payload)
     assert "no documented semantic mapping" in guidance
     assert "does not authorize a public reaction" in guidance
+
+
+
+def test_inputs_mouse_click_retains_documented_integer_metadata_without_inventing_roles():
+    payload = {"button": 1, "clicks": 2, "x": 640, "y": 360}
+    result = event_context_from_data(payload, "InputMouseClick", "Inputs")
+    for fact in ("button=1", "clicks=2", "x=640", "y=360"):
+        assert fact in result
+    assert "Do not infer a button-name mapping" in result
+    assert "No actor" in result
+    assert "public reaction" in result
+
+
+def test_inputs_mouse_click_preserves_missing_fields_and_rejects_wrong_types():
+    result = event_context_from_data(
+        {"button": 1, "x": 10}, "InputMouseClick", "Inputs"
+    )
+    assert "clicks=unknown (missing)" in result
+    assert "y=unknown (missing)" in result
+    invalid = event_context_from_data(
+        {"button": True, "clicks": 1.5, "x": "10", "y": None},
+        "InputMouseClick", "Inputs",
+    )
+    for field in ("button=unknown (invalid)", "clicks=unknown (invalid)",
+                  "x=unknown (invalid)", "y=unknown (invalid)"):
+        assert field in invalid
+
+
+def test_inputs_mouse_click_handles_malformed_payloads_and_ignores_injected_fields():
+    for malformed in (None, [], "click", 7):
+        assert "payload malformed" in event_context_from_data(
+            malformed, "InputMouseClick", "Inputs"
+        )
+    payload = {
+        "button": 1, "clicks": 1, "x": 10, "y": 20,
+        "user": {"name": "injected_user"},
+        "broadcaster": {"name": "injected_channel"},
+        "application": "injected_app", "typedText": "secret",
+        "command": "injected_command",
+    }
+    result = event_context_from_data(payload, "InputMouseClick", "Inputs")
+    for secret in ("injected_", "injected_app", "secret", "injected_command"):
+        assert secret not in result
+    assert "undocumented properties ignored" in result
+
+
+def test_inputs_mouse_click_is_source_isolated_and_never_authorizes_public_reaction():
+    payload = {"button": 1, "clicks": 1, "x": 10, "y": 20}
+    assert "INPUTS MOUSE CLICK" not in event_context_from_data(
+        payload, "InputMouseClick", "Twitch"
+    )
+    guidance = event_reaction_guidance("Inputs", "InputMouseClick", payload)
+    assert "Do not invent button mappings" in guidance
+    assert "does not authorize a public reaction" in guidance
