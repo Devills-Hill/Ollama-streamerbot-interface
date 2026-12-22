@@ -3608,7 +3608,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.WaveLinkFilterAdded` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; filter, plugin, audio and identity facts remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkFilterBypassStateChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; bypass, filter, audio and identity facts remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkFilterChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; filter, plugin, audio and identity facts remain unknown; adversarial regression tests added (not executed).
-- [ ] `Elgato.WaveLinkFilterDeleted`
+- [x] `Elgato.WaveLinkFilterDeleted` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; filter, plugin, audio and identity facts remain unknown; adversarial regression tests added (not executed).
 - [ ] `Elgato.WaveLinkInputLevelMeterChanged`
 - [ ] `Elgato.WaveLinkInputMuteChanged`
 - [ ] `Elgato.WaveLinkInputNameChanged`
@@ -6156,4 +6156,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Prompt guidance prohibits inferring filter/audio details from undocumented fields or Action trigger variables and prohibits public reaction.
 - Implementation: `headless_event_policy._elgato_wave_link_filter_changed_context` with exact source/event dispatch and guidance.
 - Regression coverage added for injected change/filter/plugin/effect/device/audio/routing/configuration/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+
+#### Completed event disposition — `Elgato.WaveLinkFilterDeleted` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/wave-link-filter-deleted
+- Documentation result: **No Schema Available**; no properties are defined; schema and generated example are empty objects; client example only subscribes/logs. Elgato Action trigger variables are not WebSocket schema.
+- Exact source/event key: `Elgato.WaveLinkFilterDeleted`.
+- Disposition: payload is opaque. No deletion state/time/reason, filter identity/name/type, plugin/effect identity or configuration, input/output/device identity, audio routing, channel, mix, profile, bypass/enabled state, parameter values, ordering, timestamps, Wave Link instance identity/version, owner, user, broadcaster or content is inferred or extracted.
+- Prompt guidance prohibits inferring deletion/filter/audio details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_wave_link_filter_deleted_context` with exact source/event dispatch and guidance.
+- Regression coverage added for injected deletion/filter/plugin/effect/device/audio/routing/configuration/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
