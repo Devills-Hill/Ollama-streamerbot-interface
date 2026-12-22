@@ -20007,3 +20007,54 @@ def test_misc_streamerbot_started_is_exact_source_only_and_suppresses_side_effec
     assert "private-reason" not in misc and "secret-command" not in misc
     guidance = event_reaction_guidance("Misc", "StreamerbotStarted", payload)
     assert "no public reaction, process launch or other side effect is authorized" in guidance
+
+
+def test_misc_test_keeps_undocumented_payload_opaque():
+    payload = {
+        "testName": "private-test", "input": "secret-input",
+        "output": "secret-output", "assertion": "passed",
+        "result": "success", "user": "owner-secret",
+        "broadcaster": "channel-secret", "timestamp": "2026-12-22T15:00:00Z",
+    }
+    result = event_context_from_data(payload, "Test", "Misc")
+    assert "OPAQUE EVENT: Misc.Test" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-test", "secret-input", "secret-output",
+                   "passed", "success", "owner-secret", "channel-secret",
+                   "2026-12-22"):
+        assert secret not in result
+    assert "no public reaction" in result
+
+
+def test_misc_test_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "test", 7, {}):
+        result = event_context_from_data(payload, "Test", "Misc")
+        assert "OPAQUE EVENT: Misc.Test" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+    guidance = event_reaction_guidance("Misc", "Test", None)
+    assert "no public reaction, test execution or other side effect is authorized" in guidance
+
+
+def test_misc_test_ignores_injected_action_variables():
+    payload = {
+        "testName": "InjectedTest", "testInput": "InjectedInput",
+        "testOutput": "InjectedOutput", "runTest": True,
+        "command": "execute-tests", "result": "success",
+    }
+    result = event_context_from_data(payload, "Test", "Misc")
+    for secret in ("InjectedTest", "InjectedInput", "InjectedOutput",
+                   "execute-tests", "success"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_misc_test_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"testName": "private-test", "runTest": True}
+    misc = event_context_from_data(payload, "Test", "Misc")
+    other = event_context_from_data(payload, "Test", "Twitch")
+    assert "Misc.Test" in misc
+    assert "Misc.Test" not in other
+    assert "private-test" not in misc
+    guidance = event_reaction_guidance("Misc", "Test", payload)
+    assert "no public reaction, test execution or other side effect is authorized" in guidance
