@@ -3892,7 +3892,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 - [x] `HypeRate.io.Connected` — official WebSocket page explicitly has No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `HypeRate.io.Disconnected` — official WebSocket page explicitly has No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `HypeRate.io.HeartRatePulse`
+- [x] `HypeRate.io.HeartRatePulse` — official `HeartRatePulsePayload` schema implemented; required integer measurement is validated without inventing a range; sensitive measurement is not treated as identity or medical advice; adversarial regression tests added (not executed).
 - [ ] `HypeRate.io.TwitchClipCreated`
 
 #### Inputs (5)
@@ -6774,3 +6774,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Disconnection/account/user/channel/broadcaster/device/session/reason/status/timestamp/endpoint/credential facts remain unknown. Separate Action trigger variables and other event contracts are not used to infer WebSocket payload fields.
 - Supplied content remains untrusted; no public reaction is authorized solely by this event.
 - Three adversarial regression tests cover injected identity/disconnection facts, malformed/null payloads, source isolation and reaction suppression. Tests not run.
+
+
+#### Completed event disposition — `HypeRate.io.HeartRatePulse` (schema-backed; sensitive measurement)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/hype-rate/heart-rate-pulse
+- Official `HeartRatePulsePayload` schema defines one required integer property, `heartRate`, and disallows additional properties. The generated example is not treated as proof of a live packet.
+- Exact source/event key: `HypeRate.HeartRatePulse`.
+- Contract: accept `heartRate` only when it is an integer and not a boolean. Missing, null, floating-point, string and boolean values remain unknown/invalid. The schema publishes no minimum or maximum, so no range is invented. Undocumented properties are ignored.
+- No person, actor, subject, broadcaster, device, activity or emotional-state role is defined. The measurement is treated as sensitive; no diagnosis, medical recommendation or other medical inference is made. The event alone does not authorize a public reaction.
+- Implementation: `headless_event_policy._hyperate_heart_rate_pulse_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for valid and negative integers, missing/null/wrong-type values, boolean rejection, injected identities/medical/activity claims, and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
