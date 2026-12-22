@@ -3885,7 +3885,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Group.Added` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
 - [x] `Group.Cleared` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
 - [x] `Group.Removed` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
-- [ ] `Group.UsersAdded`
+- [x] `Group.UsersAdded` — official `UsersGroupEvent` schema implemented with validated member subjects, strict role separation and bounded untrusted metadata; regression tests added (not executed).
 - [ ] `Group.UsersRemoved`
 
 #### HypeRate.io (4)
@@ -6738,3 +6738,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - `groupName` is bounded untrusted resource metadata. Missing, null and invalid values remain distinct/unknown; required `groupBots` must be a boolean. Undocumented fields and injected roles are ignored.
 - Implementation: `headless_event_policy._group_removed_context`, exact-source/event dispatch and exact-event reaction guidance.
 - Regression coverage added for valid/null/missing/invalid fields, malformed payloads, injected roles, extra properties and source isolation. Tests not run; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Group.UsersAdded` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/group/users-added
+- Official schema: nullable string `groupId`/`groupName`, required boolean `groupBots`, integer `count`, nullable `users` array of `BaseViewer`; each viewer has nullable string `display`/`id`/`name`/`type`, required enum integer `role` (0–4), and required boolean `subscribed`. Additional properties are disallowed.
+- Exact source/event key: `Group.UsersAdded`. The users are the added-member subjects; the payload does not identify who added them. No human actor, requester or broadcaster is inferred.
+- Group/member strings are bounded and untrusted. Count and role values are type-checked; invalid member records and undocumented fields are not promoted to facts.
+- Implementation: `headless_event_policy._group_users_added_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Regression coverage added for valid member mapping, nullable/missing/invalid fields, malformed payloads, injected roles, extra properties and source isolation. Tests not run; generated example is not treated as live packet proof.
