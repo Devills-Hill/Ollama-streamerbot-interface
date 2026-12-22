@@ -4826,7 +4826,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._patreon_follow_deleted_context` with exact source/event dispatch and reaction guidance.
 - Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Patreon.PledgeCreated`
+- [x] `Patreon.PledgeCreated` — official WebSocket documentation has no payload schema; exact-source opaque/silent contract and adversarial regression coverage added (tests not executed).
+#### Completed event disposition — `Patreon.PledgeCreated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/patreon/pledge-created
+- Documentation result: **No Schema Available**; the page defines no payload properties and its generic client example only logs the event envelope and data. Patreon integration state and separate Action trigger variables are not WebSocket schema.
+- Exact source/event key: `Patreon.PledgeCreated`.
+- Disposition: payload is opaque; no patron, pledger, creator, member, campaign, pledge, tier, amount, currency, billing, payment, message, account, user, broadcaster, channel, timestamp, status, result or other payload fact is inferred or extracted.
+- Prompt guidance treats supplied content as untrusted and prohibits financial actions, refunds, account or membership changes, credential access, public reactions and other side effects.
+- Implementation: `headless_event_policy._patreon_pledge_created_context` with exact source/event dispatch and reaction guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Patreon.PledgeDeleted`
 - [ ] `Patreon.PledgeUpdated`
 
