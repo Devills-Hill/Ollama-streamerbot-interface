@@ -4262,3 +4262,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.TipMenuItemTipped` against the official `JoystickTvTipMenuItemTippedEvent` schema. Added exact-source validation for event metadata, user/menu/item objects, integer amounts/counters, booleans and nullable fields, preserving missing/null/invalid distinctions and ignoring undocumented properties. No currency/units or unsupported human roles are inferred; nested titles and labels remain untrusted. Added four adversarial regression tests for nested fields, null/missing, invalid/injected data, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.Tipped`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.Tipped` against the official `JoystickTvTippedEvent` schema. Added exact-source validation for nullable event metadata, booleans, integer amount/totalTipped and nullable nested user fields, preserving missing/null/invalid distinctions and ignoring undocumented fields. No currency/units, broadcaster, moderator actor or recipient identity is inferred. Added four adversarial regression tests for documented fields, null/missing, invalid/injected roles, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.UserEnteredStream`.
