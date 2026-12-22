@@ -9063,3 +9063,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing exact-source implementation was retained: bounded documented identity strings, uninterpreted `createdAt`, strict booleans and no extraction of undeclared fields. Added two further adversarial regressions for nullable nested identity members, ignored extra fields, malformed nested types, unformatted timestamp strings and strict boolean rejection; four dedicated VipAdded tests now cover the contract.
 - Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next sequential field-level event:** `Twitch.VipRemoved`.
+
+
+### Field-level schema traceability — `Twitch.VipRemoved` (corrected to opaque)
+
+- Re-opened the exact current official WebSocket page: https://docs.streamer.bot/api/websocket/events/twitch/vip-removed. It explicitly states **No Schema Available**; Properties says no properties are defined and the schema/example render as empty objects. The client example only logs the event envelope and opaque `data`.
+- Therefore there are no documented WebSocket payload properties, types, nullability rules, required fields, nested definitions or additional-property policy. Do not infer any moderator, removed VIP/target, broadcaster, timestamp, Shared Chat/test flags, reason, duration or other fact.
+- Separate Action trigger variables and sibling moderation-event schemas are not evidence for this event's WebSocket payload contract. Generated empty JSON examples do not establish a live packet schema.
+- Corrected the prior schema-backed implementation: `_twitch_vip_removed_context` now returns fixed opaque/non-reactive guidance independent of payload contents. Exact Twitch + VipRemoved dispatch remains isolated; other sources/events cannot inherit it.
+- Replaced schema-assuming regression coverage with three adversarial tests for plausible identity/Action-field injection, null/malformed/nested payload invariance, and exact source/event isolation.
+- Tests added but not executed. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next sequential field-level event:** `Twitch.WarnedUser`.
