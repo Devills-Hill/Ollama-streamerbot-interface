@@ -16592,6 +16592,51 @@ def test_joystick_tv_subscriber_count_update_preserves_nullable_and_missing_fiel
     assert "eventId=" not in missing and "isTest=" not in missing
 
 
+
+def test_joystick_tv_subscriber_count_update_rejects_wrong_types_without_range_guessing():
+    payload = {
+        "count": True, "previous": 2.5, "change": "5", "isTest": 1,
+        "eventId": 4, "occurredAt": [],
+    }
+    result = event_context_from_data(
+        payload, "SubscriberCountUpdate", "JoystickTv"
+    )
+    for marker in ("count=unknown (invalid)", "previous=unknown (invalid)",
+                   "change=unknown (invalid)", "isTest=unknown (invalid)",
+                   "eventId=unknown (invalid)", "occurredAt=unknown (invalid)"):
+        assert marker in result
+    negative = event_context_from_data(
+        {"count": -10, "previous": -12, "change": -2},
+        "SubscriberCountUpdate", "JoystickTv",
+    )
+    assert "count=-10" in negative and "previous=-12" in negative
+    assert "change=-2" in negative
+
+
+
+def test_joystick_tv_subscriber_count_update_ignores_injected_roles_and_is_source_isolated():
+    payload = {
+        "count": 12, "broadcaster": {"name": "injected_channel"},
+        "user": {"name": "injected_user"}, "moderator": {"name": "injected_mod"},
+        "actor": {"name": "injected_actor"}, "targetUser": {"name": "injected_target"},
+    }
+    result = event_context_from_data(
+        payload, "SubscriberCountUpdate", "JoystickTv"
+    )
+    for secret in ("injected_channel", "injected_user", "injected_mod",
+                   "injected_actor", "injected_target"):
+        assert secret not in result
+    assert "undocumented properties ignored" in result
+    assert "JOYSTICK TV SUBSCRIBER COUNT UPDATE" not in event_context_from_data(
+        payload, "SubscriberCountUpdate", "Twitch"
+    )
+    guidance = event_reaction_guidance(
+        "JoystickTv", "SubscriberCountUpdate", payload
+    )
+    assert "JoystickTvCountEvent" in guidance
+    assert "aggregate counts" in guidance
+
+
 def test_joystick_tv_follower_count_update_preserves_nullable_and_missing_fields():
     result = event_context_from_data(
         {"eventId": None, "occurredAt": None, "isTest": True},
