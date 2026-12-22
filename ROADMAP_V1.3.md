@@ -3672,7 +3672,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._file_watcher_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for valid metadata, path/content/nested-data injection, nulls, malformed shapes, oversized line arrays and source isolation.
 - Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `File Watcher.Created`
+- [x] `FileWatcher.Created` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+#### Completed event disposition — `FileWatcher.Created` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/file-watcher/created
+- Documentation result: **No Schema Available**. The client example only subscribes and logs event metadata/data. Separate File Watcher Action trigger variables are not a WebSocket payload schema.
+- Exact source/event key: `FileWatcher.Created`.
+- Role map: no human actor, subject, target, moderator, owner or broadcaster role is documented.
+- Fact map: payload remains opaque. Do not infer file name/path, contents, file identity, watcher identity/configuration, creation time, file type, size, permissions or any other payload fact.
+- Prompt guidance treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._file_watcher_created_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected file/path/content/metadata/identity fields, null/malformed payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `File Watcher.Deleted`
 - [ ] `File Watcher.Renamed`
 
