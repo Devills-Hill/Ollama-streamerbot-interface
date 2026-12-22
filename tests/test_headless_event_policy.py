@@ -4535,6 +4535,49 @@ def test_twitch_stream_offline_null_broadcaster_and_strict_metadata():
     assert "TWITCH STREAM OFFLINE" not in other_source
 
 
+def test_twitch_stream_offline_enforces_documented_nullable_base_user_fields():
+    payload = {
+        "broadcaster": {
+            "id": None, "login": "  ", "name": "Offline Channel", "type": "broadcaster",
+            "role": "injected-role", "moderator": {"login": "injected-moderator"},
+        },
+        "createdAt": "not-validated-as-iso8601", "endedAt": "ended",
+        "isInSharedChat": False, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": True,
+    }
+    result = event_context_from_data(payload, "StreamOffline", "Twitch")
+    assert "BROADCASTER (channel whose stream ended){display_name=Offline Channel, type=broadcaster}" in result
+    assert "provider_id=" not in result and "login=" not in result
+    assert "createdAt=not-validated-as-iso8601" in result
+    assert "endedAt=ended" in result
+    assert "isInSharedChat=false" in result and "isSharedChatHost=true" in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    for secret in ("injected-role", "injected-moderator"):
+        assert secret not in result
+
+
+def test_twitch_stream_offline_rejects_non_schema_types_and_preserves_channel_only_role():
+    payload = {
+        "broadcaster": {
+            "id": 42, "login": ["invalid"], "name": False, "type": 7,
+        },
+        "createdAt": ["invalid"], "endedAt": 99,
+        "isInSharedChat": 1, "isSharedChatHost": "true",
+        "isFromSharedChatGuest": None, "isTest": False,
+        "user": {"login": "injected-user"}, "moderator": {"login": "injected-mod"},
+        "targetUser": {"login": "injected-target"}, "streamId": "injected-stream",
+    }
+    result = event_context_from_data(payload, "StreamOffline", "Twitch")
+    assert "BROADCASTER (channel whose stream ended)=unknown" in result
+    for invalid in ("createdAt=", "endedAt=", "isInSharedChat=", "isSharedChatHost="):
+        assert invalid not in result
+    assert "isTest=false" in result
+    for secret in ("injected-user", "injected-mod", "injected-target", "injected-stream"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Twitch", "StreamOffline", payload)
+    assert "channel context" in guidance and "no separate actor" in guidance
+
+
 def test_twitch_stream_online_keeps_channel_and_stream_metadata_separate():
     payload = {
         "broadcaster": {"id": "channel-77", "login": "live_owner", "name": "Live Owner", "type": "broadcaster"},
