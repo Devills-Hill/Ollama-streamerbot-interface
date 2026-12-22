@@ -22982,3 +22982,71 @@ def test_stream_elements_disconnected_is_exact_source_only_and_suppresses_side_e
     guidance = event_reaction_guidance("StreamElements", "Disconnected", payload)
     assert "No connection attempt/control" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_stream_elements_merch_keeps_undocumented_purchase_payload_opaque():
+    payload = {
+        "username": "private-purchaser", "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "merchUsername": "private-merch-user", "merchAvatar": "private-avatar-url",
+        "merchAmount": 45, "merchCurrency": "EUR", "merchItems": 2,
+        "merchQuantity": 3,
+        "merchItem1": {"name": "private-item", "price": 15, "quantity": 2},
+        "merchMessage": "private-purchase-message",
+        "orderId": "private-order", "transactionId": "private-transaction",
+        "paymentStatus": "paid", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "Merch", "StreamElements")
+    assert "OPAQUE EVENT: StreamElements.Merch" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-purchaser", "injected_user", "injected_broadcaster",
+        "private-merch-user", "private-avatar-url", "45", "EUR", "private-item",
+        "15", "private-purchase-message", "private-order", "private-transaction",
+        "paid", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamElements", "Merch", payload)
+    assert "opaque and silent" in guidance
+    assert "No purchase/order/payment operation" in guidance
+
+
+def test_stream_elements_merch_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"merchAmount": None, "merchItem1": ["bad"]}):
+        result = event_context_from_data(payload, "Merch", "StreamElements")
+        assert "OPAQUE EVENT: StreamElements.Merch" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_stream_elements_merch_ignores_action_trigger_and_integration_fields():
+    payload = {
+        "merchAmount": 999, "merchAvatar": "private-avatar",
+        "merchCurrency": "USD", "merchItem1.name": "private-item",
+        "merchItem1.price": 999, "merchItem1.quantity": 8,
+        "merchItems": 4, "merchMessage": "private-message",
+        "merchQuantity": 12, "merchUsername": "private-user",
+        "autoConnect": True, "autoReconnect": True,
+        "accessToken": "private-token", "eventSource": "StreamElements",
+    }
+    result = event_context_from_data(payload, "Merch", "StreamElements")
+    for secret in ("999", "private-avatar", "USD", "private-item",
+                   "private-message", "private-user", "True", "private-token",
+                   "StreamElements"):
+        assert secret not in result
+    assert "Merch Action trigger variables" in result
+    assert "not this Streamer.bot WebSocket event schema" in result
+
+
+def test_stream_elements_merch_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"merchUsername": "private-user", "merchAmount": 12, "merchMessage": "buy"}
+    result = event_context_from_data(payload, "Merch", "StreamElements")
+    wrong_source = event_context_from_data(payload, "Merch", "Streamlabs")
+    wrong_type = event_context_from_data(payload, "Tip", "StreamElements")
+    assert "OPAQUE EVENT: StreamElements.Merch" in result
+    assert "OPAQUE EVENT: StreamElements.Merch" not in wrong_source
+    assert "OPAQUE EVENT: StreamElements.Merch" not in wrong_type
+    assert "private-user" not in result
+    guidance = event_reaction_guidance("StreamElements", "Merch", payload)
+    assert "No purchase/order/payment operation" in guidance
+    assert "public reaction is authorized" in guidance
+
