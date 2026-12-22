@@ -457,6 +457,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage: deliberately conflicting/injected user, broadcaster, recipient, amount, currency, message, timestamp and transaction fields remain undisclosed; event-specific silence guidance and source isolation covered. Tests added, not executed.
 - Audit: exact official CoinCheer page inspected and confirmed schema absence; no live packet evidence claimed.
 
+#### Field-level schema traceability — `Twitch.CoinCheer` (opaque; no payload schema)
+
+- Official WebSocket page inspected directly: https://docs.streamer.bot/api/websocket/events/twitch/coin-cheer. It explicitly renders **No Schema Available** and states that auto-generated event documentation is still being rolled out. No JSON Schema title/draft, `properties`, `required` array, nested definitions, field types, nullability rules, numeric bounds or payload roles are published for this event.
+- The client example only subscribes to `Twitch.CoinCheer` and logs `event.source`, `event.type` and `data`. This is a generic event-envelope example, not a payload contract. It supplies no evidence for any `data.*` path.
+- Exact event identity is the documented envelope pair `event.source = "Twitch"` and `event.type = "CoinCheer"`; that does not establish any identity or fact inside `data`. There are therefore no schema-backed actor, subject, target, recipient, broadcaster, amount, coin-value, currency, message, timestamp, transaction or account paths to map.
+- Payload disposition: preserve all `data` content as opaque. Null, missing, malformed, empty, plausible-looking or richly populated payloads do not change the disposition. Do not extract identities, values, text, timestamps, IDs, nested objects or inferred facts. Do not borrow the separate `Twitch.Cheer` contract, another event's schema, Action trigger variables or integration/configuration state.
+- Implementation audit: `_twitch_coin_cheer_context` returns a fixed opaque/silent statement without inspecting payload fields; dispatch is scoped to the exact Twitch/CoinCheer pair; event-specific reaction guidance prohibits Cheer-schema/trigger-variable inference and public reactions.
+- Regression coverage added in this audit: adversarial identity/value/text/transaction injection, null/malformed/non-object data, explicit rejection of ordinary Cheer/trigger inference, and exact source/event isolation. Tests added but not executed.
+- Evidence boundary: no generated payload sample or live packet is available on the official page. No installed-version comparison, live packet capture, or event-delivery claim is made. Re-audit if the official page publishes a schema.
+
 - [x] `Twitch.CoinCheer` — opaque by official documentation; exact-source silent handler and regression coverage added.
 - [x] `Twitch.CommunityGoalContribution` — official WebSocket page explicitly reports **No Schema Available**; exact-source opaque/silent handling and regression coverage added (not executed).
 #### Completed event disposition — `Twitch.CommunityGoalContribution` (opaque; no published schema)
