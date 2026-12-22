@@ -3602,7 +3602,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.StudioPreviewVolumeMuteChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.StudioRecordingChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.StudioRecordingFinished` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.StudioSnapshotTaken`
+- [x] `Elgato.StudioSnapshotTaken` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; snapshot/image/file/device/identity facts remain unknown; adversarial regression tests added (not executed).
 - [ ] `Elgato.WaveLinkConnected`
 - [ ] `Elgato.WaveLinkDisconnected`
 - [ ] `Elgato.WaveLinkFilterAdded`
@@ -6085,3 +6085,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._elgato_studio_recording_finished_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected completion/file/media/device/scene/source/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Elgato.StudioSnapshotTaken` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/studio-snapshot-taken
+- Documentation result: **No Schema Available**; the client example demonstrates subscription/logging only. Elgato Action trigger variables are not WebSocket schema.
+- Exact source/event key: `Elgato.StudioSnapshotTaken`.
+- Disposition: payload is opaque. No snapshot/capture completion, image/file contents, path/name, format, dimensions, resolution, quality, destination, storage, media, Studio/device identity, scene/source, production/recording state, owner, user, broadcaster, content or timestamp is inferred or extracted.
+- Prompt guidance prohibits inferring snapshot details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_studio_snapshot_taken_context` with exact source/event dispatch and guidance.
+- Regression coverage added for injected snapshot/image/file/dimensions/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
