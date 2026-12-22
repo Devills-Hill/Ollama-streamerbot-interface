@@ -4045,7 +4045,14 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added four adversarial regression tests for entrant mapping, nullable/missing fields, invalid/injected roles, malformed payloads and source isolation. Tests not run; generated JSONSchemaFaker example is not treated as live packet evidence.
 
 - [x] `Joystick Tv.UserEnteredStream`
-- [ ] `Joystick Tv.UserLeftStream`
+#### Completed event disposition — `JoystickTv.UserLeftStream`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/user-left-stream; schema `JoystickTvUserEvent` defines nullable string `eventId` and `occurredAt`, boolean `isTest`, and nullable `user` object. Nested user properties are nullable strings `id/login/name`, string `type`, role integer enum 0..4 and booleans `isSubscribed/isModerator`. Top-level and nested objects disallow additional properties; the JSON Schema contains no `required` arrays, so missing values remain unknown.
+- Added exact-source event handling, reusing the shared documented Joystick TV user validator with event-specific label and guidance. Strict types, missing/null/invalid distinctions and undocumented-field isolation are preserved.
+- The user is the stream-leaver/event-associated subject only. No broadcaster, moderator actor or other participant is inferred; no public reaction is authorized solely by this event.
+- Added four adversarial regression tests for leaver mapping, nullable/missing fields, invalid/injected roles, malformed payloads and source isolation. Tests not run; generated JSONSchemaFaker example is not treated as live packet evidence.
+
+- [x] `Joystick Tv.UserLeftStream`
 - [ ] `Joystick Tv.ViewerCountUpdate`
 - [ ] `Joystick Tv.WheelSpinClaimed`
 
