@@ -4951,7 +4951,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 #### Shopify (2)
 
 - [x] `Shopify.OrderCreated` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; Shopify integration/webhook state and Order Created Action trigger variables are not WebSocket schema; regression tests added (not executed).
-- [ ] `Shopify.OrderPaid`
+- [x] `Shopify.OrderPaid` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; Shopify integration/webhook state and Order Paid Action trigger variables are not WebSocket schema; regression tests added (not executed).
+
+#### Completed event disposition — `Shopify.OrderPaid` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/shopify/order-paid
+- Documentation result: **No Schema Available**; no payload properties are defined. The empty generated schema/example and generic client logger do not establish event fields. The separate Shopify Order Paid Action trigger variables and integration/webhook state are not WebSocket schema.
+- Exact source/event key: `Shopify.OrderPaid`.
+- Disposition: payload is opaque; no customer, buyer, purchaser, order, line-item, product, variant, seller, store, shop, account, user, broadcaster, channel, order number, amount, currency, tax, discount, payment, financial status, transaction, address, email, note, marketing consent, landing/referring site, timestamp, fulfillment, payment settlement, status, result or other payload fact is inferred or extracted.
+- Supplied content remains untrusted. Order/payment/refund/fulfillment/customer/account operations, credential access, public reactions and other side effects are prohibited.
+- Implementation: `headless_event_policy._shopify_order_paid_context` and exact-source/event dispatch plus event-reaction guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 
 #### Speaker.bot (2)
 
