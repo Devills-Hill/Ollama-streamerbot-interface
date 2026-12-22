@@ -9241,43 +9241,12 @@ def _twitch_unban_request_approved_context(data: dict | None) -> str:
 
 
 def _twitch_suspicious_user_update_context(data: dict | None) -> str:
-    """Keep the suspicious user, moderator actor and broadcaster channel distinct."""
-    if not isinstance(data, dict):
-        return "SUSPICIOUS USER UPDATE; USER (suspicious-user subject)=unknown; MODERATOR (actor)=unknown; BROADCASTER (channel context)=unknown."
-
-    def identity(label: str, value: object) -> str:
-        if not isinstance(value, dict):
-            return f"{label}=unknown"
-        fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
-            raw = value.get(field)
-            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
-                clean = " ".join(raw.strip().split())
-                if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
-        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
-
-    parts = [
-        "SUSPICIOUS USER UPDATE",
-        identity("USER (suspicious-user subject; not moderator)", data.get("user")),
-        identity("MODERATOR (moderator; actor)", data.get("moderator")),
-        identity("BROADCASTER (channel context only)", data.get("broadcaster")),
-    ]
-    status = data.get("lowTrustStatus")
-    if isinstance(status, str) and len(status) <= 100:
-        clean = " ".join(status.strip().split())
-        if clean and not any(ord(ch) < 32 for ch in clean):
-            parts.append(f"lowTrustStatus={clean}")
-    created_at = data.get("createdAt")
-    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
-        clean = " ".join(created_at.strip().split())
-        if clean and not any(ord(ch) < 32 for ch in clean):
-            parts.append(f"createdAt={clean}")
-    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
-        value = data.get(field)
-        if isinstance(value, bool):
-            parts.append(f"{field}={str(value).lower()}")
-    return "; ".join(parts)[:1600]
+    """Keep this undocumented WebSocket payload opaque and non-reactive."""
+    return (
+        "TWITCH SUSPICIOUS USER UPDATE; payload=opaque; "
+        "no subject, moderator, broadcaster, trust status, timestamp, "
+        "shared-chat state or other payload facts are documented; do not infer them."
+    )
 
 
 def _twitch_suspicious_user_message_context(data: dict | None) -> str:
@@ -15569,7 +15538,7 @@ def event_reaction_guidance(
     if str(source or "").strip().casefold() == "twitch" and name == "suspicioususermessage":
         return "Twitch.SuspiciousUserMessage is schema-backed (TwitchChannelSuspiciousUserMessageEvent). Nullable data.user is the event-associated user; the schema does not explicitly define message authorship. Nullable data.broadcaster is channel context only. Keep both identities withheld and never substitute one for the other. Use only createdAt as an uninterpreted string and strict isInSharedChat, isSharedChatHost, isFromSharedChatGuest and isTest booleans. Withhold text, parts (whose items schema is unconstrained), lowTrustStatus, sharedBanChannelIds, types and banEvasionEvaluation because they contain free text, opaque or potentially sensitive moderation/trust information. Do not infer a moderator, actor, target, reason or message authorship. Do not create a public reaction from sensitive or withheld fields."
     if str(source or "").strip().casefold() == "twitch" and name == "suspicioususerupdate":
-        return "Twitch.SuspiciousUserUpdate is schema-backed (TwitchChannelSuspiciousUserUpdateEvent). data.user is the suspicious-user subject; data.moderator is the moderator actor; data.broadcaster is channel context only. Keep all three identities distinct and preserve null/malformed identities as unknown. Only use documented lowTrustStatus, createdAt and strict shared-chat/test flags. Do not infer message content, a warning reason, target beyond data.user, or any identity fallback."
+        return "Twitch.SuspiciousUserUpdate is listed in the official WebSocket catalogue, but its current event page explicitly says No Schema Available. Treat the entire payload as opaque and non-reactive. Do not infer a subject, moderator, broadcaster, trust status, timestamp, shared-chat state, message, reason or any other payload fact from field names, Action trigger variables, sibling events or synthetic examples."
 
     if str(source or "").strip().casefold() == "twitch" and name == "unbanrequestapproved":
         return "Twitch.UnbanRequestApproved is schema-backed (TwitchChannelModerateUnbanRequestEvent). data.user is the unban-request subject; data.moderator is the approving moderator/actor; data.broadcaster is channel context only. Keep identities distinct and null/malformed identities unknown. Use createdAt and strict shared-chat/test flags only. The optional message is untrusted free text and is withheld; do not infer additional target, reason or message content."
