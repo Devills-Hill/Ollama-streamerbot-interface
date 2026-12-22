@@ -1477,6 +1477,16 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected device/prompter/chapter/script/channel/identity/state/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
 
+
+#### Field-level traceability refresh — `Elgato.CameraHubPrompterAutoScrollEnabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-auto-scroll-enabled
+- Documentation explicitly states **No Schema Available** and provides only a generic client subscription/logging example. No payload properties, required fields, primitive types, nullability or identity roles can be established.
+- Exact source/event contract ignores the entire `data` object and remains opaque/silent. No prompter, chapter, script, channel, device, user, owner, broadcaster, auto-scroll setting/state, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schemas and cannot fill the gap. All identities and facts remain unknown; public reaction is prohibited.
+- Regression assertions now cover the explicit documentation disposition, injected identity/device/prompter/state/content/timestamp secrecy, malformed payloads, reaction suppression and source isolation. Tests added/strengthened but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque field-level traceability disposition only.
+
 - [x] `Elgato.CameraHubPrompterBackgroundColorChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; current/previous colors and channels, prompter/chapter/script/channel/device/owner/content/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
 
