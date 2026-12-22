@@ -20111,6 +20111,63 @@ def test_misc_timed_action_is_exact_source_only():
 
 
 
+
+def test_obs_disconnected_keeps_undocumented_payload_opaque():
+    payload = {
+        "name": "Private OBS", "host": "192.0.2.10", "port": 4455,
+        "studioVersion": "31.0.0", "websocketVersion": "5.5.0",
+        "password": "secret-password", "reason": "network failure",
+        "user": "InjectedUser", "broadcaster": "InjectedBroadcaster",
+        "status": "disconnected",
+    }
+    result = event_context_from_data(payload, "Disconnected", "Obs")
+    assert "OPAQUE EVENT: Obs.Disconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Private OBS", "192.0.2.10", "4455", "31.0.0",
+                   "5.5.0", "secret-password", "network failure",
+                   "InjectedUser", "InjectedBroadcaster", "disconnected"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_obs_disconnected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "connection", 7, {}):
+        result = event_context_from_data(payload, "Disconnected", "Obs")
+        assert "OPAQUE EVENT: Obs.Disconnected" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+    guidance = event_reaction_guidance("Obs", "Disconnected", None)
+    assert "no connection changes, credential access, reconnection attempts, public reactions or other side effects are authorized" in guidance
+
+
+def test_obs_disconnected_ignores_injected_action_variables():
+    payload = {
+        "obsHost": "InjectedHost", "obsName": "InjectedName",
+        "obsStudioVersion": "InjectedVersion",
+        "obsWebsocketVersion": "InjectedWsVersion",
+        "obsPassword": "InjectedPassword", "disconnectReason": "InjectedReason",
+        "reconnect": True,
+    }
+    result = event_context_from_data(payload, "Disconnected", "Obs")
+    for secret in ("InjectedHost", "InjectedName", "InjectedVersion",
+                   "InjectedWsVersion", "InjectedPassword", "InjectedReason"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_obs_disconnected_is_exact_wire_source_only_and_suppresses_side_effects():
+    payload = {"name": "Private OBS", "reason": "network failure"}
+    obs = event_context_from_data(payload, "Disconnected", "Obs")
+    display_alias = event_context_from_data(payload, "Disconnected", "OBS Studio")
+    twitch = event_context_from_data(payload, "Disconnected", "Twitch")
+    assert "Obs.Disconnected" in obs
+    assert "Obs.Disconnected" not in display_alias
+    assert "Obs.Disconnected" not in twitch
+    assert "Private OBS" not in obs
+    guidance = event_reaction_guidance("Obs", "Disconnected", payload)
+    assert "no connection changes, credential access, reconnection attempts, public reactions or other side effects are authorized" in guidance
+
+
 def test_obs_connected_keeps_undocumented_payload_opaque():
     payload = {
         "name": "Private OBS", "host": "192.0.2.10", "port": 4455,
