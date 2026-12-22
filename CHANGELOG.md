@@ -4310,3 +4310,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `Kick.SevenTVEmoteRemoved`. Official WebSocket documentation explicitly has no payload schema and publishes an empty object; added exact-source opaque/silent handling without inferring emote metadata, image URLs, identifiers, creator/user/moderator/broadcaster/channel identities, timestamps, reasons or status from packet fields, Kick Action trigger variables or integration state. Added four adversarial regression tests for payload leakage, malformed data, injected fields, source isolation and reaction suppression. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.StreamOffline`.
+
+
+## December 22, 2026
+- V1.3: completed `Kick.StreamOffline`. Official WebSocket documentation explicitly states No Schema Available; added exact-source opaque/silent handling without inferring broadcaster/channel/streamer/viewer/moderator identities, stream metadata, offline time, duration, reason or status from packet fields, Kick Action trigger variables, integration state or other event contracts. Added four adversarial regression tests for stream-like payload leakage, malformed data, injected fields, exact-source isolation and reaction suppression. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.StreamOnline`.
