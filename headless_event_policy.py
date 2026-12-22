@@ -2836,7 +2836,7 @@ def _elgato_camera_hub_webcam_zoom_changed_context(data: dict | None) -> str:
     return (
         "OPAQUE EVENT: Elgato.CameraHubWebcamZoomChanged has no published "
         "WebSocket payload schema. Do not infer or expose zoom value, level, "
-        "倍率, magnification, focal length, field of view, crop, framing, "
+        "magnification, focal length, field of view, crop, framing, "
         "digital/optical zoom mode, scale, percentage, units, previous/current "
         "setting, camera/webcam/device identity or model, media properties, "
         "lens, prompter, channel, user, owner, broadcaster, identifiers, "
