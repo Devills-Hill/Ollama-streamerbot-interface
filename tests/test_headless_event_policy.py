@@ -19786,3 +19786,57 @@ def test_misc_global_variable_updated_is_exact_source_only_and_suppresses_side_e
     assert "private" not in misc and "secret" not in misc
     guidance = event_reaction_guidance("Misc", "GlobalVariableUpdated", payload)
     assert "no public reaction, variable read/write or configuration change is authorized" in guidance
+
+
+
+def test_misc_process_started_keeps_undocumented_payload_opaque():
+    payload = {
+        "processName": "secret-worker", "name": "admin-tool",
+        "executable": "/private/bin/worker", "path": "/private/path",
+        "commandLine": "--token hidden", "arguments": ["private-arg"],
+        "processId": 4242, "user": "operator-secret",
+        "broadcaster": "channel-secret", "startedAt": "2026-12-22T15:00:00Z",
+        "status": "started", "result": "success",
+    }
+    result = event_context_from_data(payload, "ProcessStarted", "Misc")
+    assert "OPAQUE EVENT: Misc.ProcessStarted" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("secret-worker", "admin-tool", "/private", "hidden",
+                   "private-arg", "4242", "operator-secret", "channel-secret",
+                   "2026-12-22", "success"):
+        assert secret not in result
+    assert "no public reaction or process execution" in result
+
+
+def test_misc_process_started_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "process", 7, {}):
+        result = event_context_from_data(payload, "ProcessStarted", "Misc")
+        assert "OPAQUE EVENT: Misc.ProcessStarted" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+    guidance = event_reaction_guidance("Misc", "ProcessStarted", None)
+    assert "no public reaction or process execution is authorized" in guidance
+
+
+def test_misc_process_started_ignores_injected_action_variables():
+    payload = {
+        "processName": "InjectedProcess", "commandLine": "InjectedCommand",
+        "processId": 9876, "userName": "InjectedOwner",
+        "command": "launch-process", "result": "success",
+    }
+    result = event_context_from_data(payload, "ProcessStarted", "Misc")
+    for secret in ("InjectedProcess", "InjectedCommand", "9876",
+                   "InjectedOwner", "launch-process", "success"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_misc_process_started_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"processName": "private-worker", "commandLine": "secret"}
+    misc = event_context_from_data(payload, "ProcessStarted", "Misc")
+    other = event_context_from_data(payload, "ProcessStarted", "Twitch")
+    assert "Misc.ProcessStarted" in misc
+    assert "Misc.ProcessStarted" not in other
+    assert "private-worker" not in misc and "secret" not in misc
+    guidance = event_reaction_guidance("Misc", "ProcessStarted", payload)
+    assert "no public reaction or process execution is authorized" in guidance
