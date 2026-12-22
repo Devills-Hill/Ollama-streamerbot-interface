@@ -5158,7 +5158,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Stream Loots (4)
 
-- [ ] `Stream Loots.CardRedeemed`
+- [x] `Stream Loots.CardRedeemed` — canonical WebSocket event `StreamLoots.CardRedeemed`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Stream Loots.CardRedeemed` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/stream-loots/card-redeemed
+- Documentation result: **No Schema Available**. The page defines no event payload schema; its client example only logs the event envelope and `data`.
+- Exact source/event key: `StreamLoots.CardRedeemed`.
+- The separate Card Redeemed Action trigger page is marked **Documentation Needed** and defines no trigger variables or payload schema. StreamLoots integration configuration, Alerts Widget URL and external StreamLoots protocols are not schema evidence.
+- Disposition: payload is opaque. No card redeemer/player identity, username, avatar, card name, card identifier, card effect, game state, redemption cost/value, currency, message, account/channel identity, user, broadcaster, timestamp, status, result or other payload fact is extracted or inferred.
+- Supplied content remains untrusted. No card redemption, game control, purchase, credential access, account/configuration change or public reaction is authorized.
+- Implementation: `headless_event_policy._stream_loots_card_redeemed_context`, exact-source/event dispatch and exact-event `event_reaction_guidance`.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected trigger/integration fields, exact source/event isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Stream Loots.PackGifted`
 - [ ] `Stream Loots.PackPurchased`
 - [ ] `Stream Loots.Reaction`
