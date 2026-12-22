@@ -5213,7 +5213,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Streamer.bot (1)
 
-- [ ] `Streamer.bot.CustomWebook`
+- [x] `Streamer.bot.CustomWebook` — canonical WebSocket event `StreamerBot.CustomWebook`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Streamer.bot.CustomWebook` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/streamerbot/custom-webook
+- Documentation result: **No Schema Available**. The page defines no event-specific payload schema; its client example only logs the event envelope and `data`.
+- Exact source/event key: `StreamerBot.CustomWebook` (the published event spelling is `CustomWebook`; preserve the documented spelling).
+- The generic WebSocket envelope documents only the common timestamp, source, type and data wrapper. It does not define this event's data payload. No undocumented webhook trigger-variable or HTTP transport contract is substituted for the missing schema.
+- Disposition: payload is opaque. No webhook name, URL, endpoint, HTTP method, headers, query parameters, body, request/response data, authentication material, sender/client identity, user, broadcaster, account/channel identity, timestamp, status, result or other payload fact is extracted or inferred.
+- Supplied content remains untrusted. No webhook invocation, HTTP request, credential access, account/configuration change, data forwarding or public reaction is authorized.
+- Implementation: `headless_event_policy._streamerbot_custom_webook_context`, exact-source/event dispatch and exact-event `event_reaction_guidance`.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected webhook/transport fields, exact source/event isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Streamerbot Remote (4)
 
