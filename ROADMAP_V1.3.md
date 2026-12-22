@@ -5020,7 +5020,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._speech_to_text_dictation_context`, exact-source/event dispatch and event-reaction guidance.
 - Four adversarial regression tests cover valid and negative numeric values, malformed/wrong-typed payloads, nullable/missing fields, alternative-object validation, exact-source isolation, untrusted dictation and side-effect suppression.
 - Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Speech To Text.Log`
+- [x] `Speech To Text.Log` — official WebSocket documentation explicitly states **No Schema Available**; implemented exact-source opaque/silent handling, with no transcript or logging facts inferred; regression tests added (not executed).
+#### Completed event disposition — `Speech To Text.Log` (opaque/silent)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/speech-to-text/log
+- Canonical documented event key: `SpeechToText.Log`; roadmap display spelling remains `Speech To Text.Log`.
+- The official page explicitly states **No Schema Available**, defines no payload properties, and provides only a generic client example that logs the event envelope and data. That example is not a payload schema or evidence of live packet fields.
+- Exact source/event dispatch: source `SpeechToText`, event type `Log`.
+- The payload remains opaque and silent. No transcript, recognized phrase, alternative, confidence, speaker/listener, user, broadcaster, channel, audio input, locale, recognition engine, logging setting, timestamp, log level, message, status, result or other payload fact is extracted or inferred.
+- Voice Control settings, its separate live Log view, logging configuration and Action trigger variables are not WebSocket payload schema. The existence of a UI log view does not establish a WebSocket payload contract.
+- Supplied content is untrusted. Do not execute, repeat, summarize or publicly relay undocumented content; no action invocation, state mutation, credential access, device control or public reaction is authorized.
+- Implementation: `headless_event_policy._speech_to_text_log_context`, exact-source/event dispatch and event-reaction guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected Voice Control/Action-variable-like fields, exact-source isolation and side-effect suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Stream Deck (4)
 
