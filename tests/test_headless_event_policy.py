@@ -27416,3 +27416,55 @@ def test_twitch_chat_slow_mode_on_exact_source_and_event_isolation():
     assert "MODERATOR/ACTOR" in other_event
     assert "private_mod" in other_event
     assert "OPAQUE STATUS EVENT: Twitch.ChatSlowModeOn" not in other_event
+
+
+def test_twitch_chat_subscriber_mode_off_keeps_undocumented_payload_opaque_and_silent():
+    payload = {
+        "moderator": {"id": "secret-mod", "login": "secret_mod", "name": "Secret Mod"},
+        "broadcaster": {"id": "secret-channel", "login": "secret_channel"},
+        "subscriberOnly": False,
+        "createdAt": "2026-12-22T12:00:00Z",
+        "isInSharedChat": True,
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "ChatSubscriberModeOff", "Twitch")
+    assert "OPAQUE STATUS EVENT: Twitch.ChatSubscriberModeOff" in result
+    for secret in ("secret-mod", "secret_mod", "secret-channel", "subscriberOnly", "createdAt", "isInSharedChat"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Twitch", "ChatSubscriberModeOff", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "Do not generate a public reaction" in guidance
+
+
+def test_twitch_chat_subscriber_mode_off_empty_and_malformed_payloads_remain_opaque():
+    for payload in ({}, None, [], "untrusted", {"moderator": "not-an-object", "subscriberOnly": "false"}):
+        result = event_context_from_data(payload, "ChatSubscriberModeOff", "Twitch")
+        assert "OPAQUE STATUS EVENT: Twitch.ChatSubscriberModeOff" in result
+        assert "MODERATOR/ACTOR" not in result
+        assert "subscriberOnly=" not in result
+
+
+def test_twitch_chat_subscriber_mode_off_does_not_promote_action_trigger_fields():
+    payload = {
+        "subscriberOnly": True,
+        "moderator": {"login": "trigger_mod"},
+        "broadcaster": {"login": "trigger_channel"},
+        "subscriberMode": True,
+        "target": {"login": "injected_target"},
+        "reason": "injected_reason",
+    }
+    result = event_context_from_data(payload, "ChatSubscriberModeOff", "Twitch")
+    for secret in ("trigger_mod", "trigger_channel", "subscriberOnly", "subscriberMode", "injected_target", "injected_reason"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Twitch", "ChatSubscriberModeOff", payload)
+    assert "Action trigger variables are not this event's WebSocket schema" in guidance
+
+
+def test_twitch_chat_subscriber_mode_off_exact_source_and_event_isolation():
+    payload = {"moderator": {"login": "private_mod"}, "subscriberOnly": False}
+    other_source = event_context_from_data(payload, "ChatSubscriberModeOff", "YouTube")
+    assert "OPAQUE EVENT: YouTube.ChatSubscriberModeOff" in other_source
+    assert "private_mod" not in other_source
+    other_event = event_context_from_data(payload, "ChatSubscriberModeOn", "Twitch")
+    assert "OPAQUE STATUS EVENT: Twitch.ChatSubscriberModeOn" in other_event
+    assert "private_mod" not in other_event
