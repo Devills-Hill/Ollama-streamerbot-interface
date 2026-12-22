@@ -3580,7 +3580,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 - [x] `Elgato.CameraHubWebcamWhiteBalanceTintChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling and regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamWhiteBalanceTintChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling and regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamZoomChanged`
+- [x] `Elgato.CameraHubWebcamZoomChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and dedicated guidance implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [ ] `Elgato.ControlCenterConnected`
 - [ ] `Elgato.ControlCenterDeviceAdded`
 - [ ] `Elgato.ControlCenterDeviceBrightnessChanged`
@@ -5819,3 +5819,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._elgato_camera_hub_webcam_overscan_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected overscan/value/crop/framing/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - Next distinct roadmap event: `Elgato.CameraHubWebcamPanChanged`.
+
+
+#### Completed event disposition — `Elgato.CameraHubWebcamZoomChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-zoom-changed
+- Documentation result: **No Schema Available**; the client example demonstrates subscription and logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubWebcamZoomChanged`.
+- Disposition: payload is opaque. No zoom value, level, magnification, focal length, field of view, crop, framing, digital/optical zoom mode, scale, percentage, units, previous/current setting, camera/webcam/device identity or model, media properties, lens, prompter, channel, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance preserves all identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_zoom_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected zoom/optics/framing/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+- Next distinct roadmap event: `Elgato.ControlCenterConnected`.
