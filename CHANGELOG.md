@@ -4334,3 +4334,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `Kick.ViewerCountUpdate` using the official `KickViewerCountEvent` schema. Added exact-source aggregate-count context, broadcaster channel-only identity mapping, strict nested identity/enum and count/test validation, missing/null/invalid distinctions, profile-picture URL withholding and ignored undocumented properties. The schema contains no required arrays and specifies no viewer-count range; negative integers are therefore retained. Added four adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Kick event inventory complete; next source group: `Ko-Fi`.
+
+
+## December 22, 2026
+- V1.3: completed `Kofi.Commission`. Official WebSocket documentation explicitly states No Schema Available; implemented exact-source opaque/silent handling. Ko-Fi Commission Action trigger variables (sender, amount, currency, message and message ID) are not WebSocket schema and are not used to infer payload facts. No customer/creator/broadcaster identity, commission detail, financial value, message, timestamp or public/private status is exposed; no public reaction is authorized. Added four adversarial regression tests for payload leakage, malformed data, injected trigger-variable fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Ko-Fi.Donation`.
