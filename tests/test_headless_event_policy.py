@@ -5646,54 +5646,64 @@ def test_twitch_user_timedout_bounds_untrusted_reason_before_redaction():
     assert "https://" not in result
 
 
-def test_twitch_user_unbanned_keeps_moderator_target_and_broadcaster_distinct():
+def test_twitch_user_unbanned_keeps_moderator_and_target_distinct_and_ignores_unsupported_fields():
     payload = {
         "moderator": {"id": "mod-1", "login": "moderator", "name": "Mod", "type": "moderator"},
         "targetUser": {"id": "target-2", "login": "unbanneduser", "name": "Unbanned User", "type": "user"},
-        "broadcaster": {"id": "channel-3", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
-        "createdAt": "2026-12-21T22:45:00Z",
         "isInSharedChat": False, "isSharedChatHost": False,
         "isFromSharedChatGuest": False, "isTest": True,
+        "broadcaster": {"id": "unsupported-channel"}, "createdAt": "unsupported-time",
         "user": {"id": "injected-user"}, "actor": {"id": "injected-actor"},
         "reason": "injected reason", "message": "injected message",
     }
     result = event_context_from_data(payload, "UserUnbanned", "Twitch")
     assert "MODERATOR/ACTOR (moderator; not the unbanned user){provider_id=mod-1" in result
     assert "UNBANNED USER/TARGET (targetUser; not the moderator){provider_id=target-2" in result
-    assert "BROADCASTER (channel context only){provider_id=channel-3" in result
-    assert "createdAt=2026-12-21T22:45:00Z" in result
-    for value in ("injected-user", "injected-actor", "injected reason", "injected message"):
+    for value in ("unsupported-channel", "unsupported-time", "injected-user",
+                  "injected-actor", "injected reason", "injected message"):
         assert value not in result
+    assert "isInSharedChat=false" in result and "isTest=true" in result
     guidance = event_reaction_guidance("Twitch", "UserUnbanned", payload)
     assert "data.moderator is the moderator/actor" in guidance
     assert "data.targetUser is the unbanned user/target" in guidance
-    assert "data.broadcaster is channel context only" in guidance
-    assert "schema defines no reason, message or additional target" in guidance
+    assert "no broadcaster, timestamp, reason, message or additional target" in guidance
     other_source = event_context_from_data(payload, "UserUnbanned", "YouTube")
     assert "TWITCH USER UNBANNED" not in other_source
 
 
-def test_twitch_user_unbanned_preserves_unknown_roles_and_strict_types():
+def test_twitch_user_unbanned_matches_nullable_base_user_schema_and_ignores_extra_properties():
     payload = {
-        "moderator": None,
-        "targetUser": {"id": "bad\nidentity", "login": 9},
-        "broadcaster": None,
-        "createdAt": 17,
+        "moderator": {"id": None, "login": "mod_login", "name": None, "type": None,
+                      "unexpected": "must-not-leak"},
+        "targetUser": {"id": "target-1", "login": None, "name": "Target", "type": "user",
+                       "extraRole": "administrator"},
+        "isInSharedChat": False, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": False,
+    }
+    result = event_context_from_data(payload, "UserUnbanned", "Twitch")
+    assert "MODERATOR/ACTOR (moderator; not the unbanned user){login=mod_login}" in result
+    assert "UNBANNED USER/TARGET (targetUser; not the moderator){provider_id=target-1, display_name=Target, type=user}" in result
+    assert "must-not-leak" not in result and "administrator" not in result
+    assert "isSharedChatHost=true" in result
+
+
+def test_twitch_user_unbanned_omits_nullable_identities_and_rejects_malformed_flags():
+    payload = {
+        "moderator": None, "targetUser": {"id": 7, "login": "bad\\nlogin", "name": None, "type": False},
         "isInSharedChat": "false", "isSharedChatHost": 1,
         "isFromSharedChatGuest": False, "isTest": True,
+        "createdAt": "must-not-leak", "broadcaster": {"id": "must-not-leak-too"},
     }
     result = event_context_from_data(payload, "UserUnbanned", "Twitch")
     assert "MODERATOR/ACTOR (moderator; not the unbanned user)=unknown" in result
     assert "UNBANNED USER/TARGET (targetUser; not the moderator)=unknown" in result
-    assert "BROADCASTER (channel context only)=unknown" in result
-    assert "createdAt=" not in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
     assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
-    for payload_value in (None, [], "bad", 0):
-        result = event_context_from_data(payload_value, "UserUnbanned", "Twitch")
-        assert "TWITCH USER UNBANNED" in result
-        assert "MODERATOR/ACTOR=unknown" in result
-
+    assert "must-not-leak" not in result and "must-not-leak-too" not in result
+    for value in (None, [], "bad", 0):
+        malformed = event_context_from_data(value, "UserUnbanned", "Twitch")
+        assert "TWITCH USER UNBANNED" in malformed
+        assert "MODERATOR/ACTOR=unknown" in malformed
 
 
 def test_twitch_user_untimedout_keeps_moderator_target_and_broadcaster_distinct():
