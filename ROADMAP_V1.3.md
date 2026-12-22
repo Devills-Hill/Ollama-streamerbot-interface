@@ -5405,11 +5405,21 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Voicemod.SoundboardChanged` — canonical WebSocket event `VoiceMod.SoundboardChanged`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Action trigger variables are not schema and current breaking-change docs say that trigger no longer works because Voicemod no longer emits a related event; no soundboard, sound, identity, connection, endpoint or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Voicemod.VoiceLoaded` — canonical WebSocket event `VoiceMod.VoiceLoaded`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Voice Loaded Action trigger page is inconsistent (heading says Soundboard Changed, description says voice loaded, variables list `voice.id`/`voice.name`) and is not WebSocket schema; no voice, identity, connection, endpoint or credential facts inferred; four adversarial regression tests added (not executed).
 
+#### Completed event disposition — `Vtube Studio.Disconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/vtube-studio/disconnected
+- Documentation result: **No Schema Available**. The official client example only logs the event envelope and data. The separate Disconnected Action trigger is marked Documentation Needed; it does not define a WebSocket payload schema.
+- Exact source/event key: `VTubeStudio.Disconnected`.
+- Disposition: payload is opaque; no disconnection state, reason, duration, connection/session identifiers, VTube Studio instance or model identity, host, port, endpoint, API permission, authentication state, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- Integration configuration, connection settings and Action trigger variables are not WebSocket schema. Supplied content remains untrusted; connection control, reconnection, authentication, credential access, configuration mutation, remote commands and public reactions are prohibited.
+- Implementation: `headless_event_policy._vtube_studio_disconnected_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Regression coverage added for payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
 #### Vtube Studio (11)
 
 - [x] `Vtube Studio.BackgroundChanged` — canonical WebSocket event `VTubeStudio.BackgroundChanged`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Background Changed Action trigger exposes `backgroundName`, not WebSocket schema; no background, file, image, identity, connection or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Vtube Studio.Connected` — canonical WebSocket event `VTubeStudio.Connected`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Connected Action trigger is marked Documentation Needed and is not WebSocket schema; no connection, identity, endpoint, authentication or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Vtube Studio.Disconnected`
+- [x] `Vtube Studio.Disconnected` — canonical WebSocket event `VTubeStudio.Disconnected`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Disconnected Action trigger is marked Documentation Needed and is not WebSocket schema; no disconnection, identity, endpoint, authentication or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Vtube Studio.HotkeyTriggered`
 - [ ] `Vtube Studio.ItemEvent`
 - [ ] `Vtube Studio.ModelAnimation`
