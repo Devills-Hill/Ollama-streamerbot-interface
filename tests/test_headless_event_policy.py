@@ -26467,3 +26467,54 @@ def test_websocket_client_message_is_exact_source_only_and_suppresses_side_effec
     assert "message execution/forwarding" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_websocket_client_open_keeps_undocumented_payload_opaque():
+    payload = {"client": "private-client", "clientName": "private-name",
+               "url": "wss://private", "host": "private-host",
+               "connected": True, "user": "private-user"}
+    result = event_context_from_data(payload, "Open", "WebsocketClient")
+    assert "OPAQUE EVENT: WebsocketClient.Open" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-client", "private-name", "wss://private",
+                   "private-host", "private-user"):
+        assert secret not in result
+    guidance = event_reaction_guidance("WebsocketClient", "Open", payload)
+    assert "opaque and silent" in guidance
+    assert "configured client" in guidance
+    assert "No connection control/reconnection" in guidance
+
+
+def test_websocket_client_open_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {},
+                    {"client": None, "host": [], "connected": {}}):
+        result = event_context_from_data(payload, "Open", "WebsocketClient")
+        assert "OPAQUE EVENT: WebsocketClient.Open" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_websocket_client_open_ignores_injected_configuration_and_action_fields():
+    payload = {"client": "private-client", "host": "private-host",
+               "port": 9001, "url": "wss://private", "apiKey": "private-key",
+               "accessToken": "private-token", "command": "reconnect",
+               "clientId": "private-id"}
+    result = event_context_from_data(payload, "Open", "WebsocketClient")
+    for secret in ("private-client", "private-host", "9001", "wss://private",
+                   "private-key", "private-token", "reconnect", "private-id"):
+        assert secret not in result
+    assert "client configuration" in result
+    assert "Action trigger parameters/variables" in result
+
+
+def test_websocket_client_open_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"client": "untrusted-client", "connected": True}
+    result = event_context_from_data(payload, "Open", "WebsocketClient")
+    wrong_source = event_context_from_data(payload, "Open", "WebsocketCustomServer")
+    wrong_type = event_context_from_data(payload, "Close", "WebsocketClient")
+    assert "OPAQUE EVENT: WebsocketClient.Open" in result
+    assert "OPAQUE EVENT: WebsocketClient.Open" not in wrong_source
+    assert "OPAQUE EVENT: WebsocketClient.Open" not in wrong_type
+    guidance = event_reaction_guidance("WebsocketClient", "Open", payload)
+    assert "connection control/reconnection" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
