@@ -4831,3 +4831,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3 field-level traceability: refreshed YouTube.BroadcastAdded against current draft-04 YouTubeGenericBroadcastEvent schema. Confirmed nullable broadcast resource, strict isTest, exact nested broadcast field inventory, no JSON Schema required arrays and no human identity roles. Hardened guidance so all provider broadcast metadata is treated as untrusted content; added two adversarial regressions for field/tag bounds, malformed nested values and strict flags. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: YouTube.BroadcastEnded.
+
+
+## December 22, 2026
+- V1.3 field-level traceability: refreshed YouTube.BroadcastEnded against current draft-04 YouTubeGenericBroadcastEvent schema. Confirmed nullable broadcast resource, string-typed broadcast fields, strict isTest, no root or nested JSON Schema required arrays, and no human identity roles. Corrected stale guidance claiming requiredness; all provider metadata is untrusted content. Added two adversarial regressions for bounds, malformed nested values, strict flags and injection isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: YouTube.BroadcastMonitoringEnded.
