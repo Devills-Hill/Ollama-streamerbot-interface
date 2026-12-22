@@ -22182,3 +22182,58 @@ def test_shopify_order_paid_is_exact_source_only_and_suppresses_side_effects():
     guidance = event_reaction_guidance("Shopify", "OrderPaid", payload)
     assert "Keep it opaque and silent" in guidance
     assert "no order/payment/refund/fulfillment" in guidance
+
+
+def test_speakerbot_connected_keeps_undocumented_payload_opaque():
+    payload = {
+        "account": "private-account", "user": "InjectedUser",
+        "broadcaster": "InjectedBroadcaster", "channel": "PrivateChannel",
+        "client": "PrivateClient", "endpoint": "wss://private.example.test",
+        "host": "private-host", "port": 12345,
+        "connectionId": "connection-secret", "session": "session-secret",
+        "authenticated": True, "token": "credential-secret",
+        "timestamp": "2026-12-22T12:00:00Z", "status": "connected",
+        "result": "success",
+    }
+    result = event_context_from_data(payload, "Connected", "SpeakerBot")
+    assert "OPAQUE EVENT: SpeakerBot.Connected" in result
+    for secret in ("private-account", "InjectedUser", "InjectedBroadcaster",
+                   "PrivateChannel", "PrivateClient", "private.example.test",
+                   "private-host", "12345", "connection-secret",
+                   "session-secret", "credential-secret", "2026-12-22", "success"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_speakerbot_connected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "connected", 42, {}):
+        result = event_context_from_data(payload, "Connected", "SpeakerBot")
+        assert "OPAQUE EVENT: SpeakerBot.Connected" in result
+        assert "unknown" in result
+
+
+def test_speakerbot_connected_ignores_injected_action_variables():
+    payload = {
+        "_json": '{"token":"credential-secret"}',
+        "speakerbot": {"host": "private-host", "port": 12345, "authenticated": True},
+        "triggerVariables": {"speakerbot.endpoint": "wss://private.example.test"},
+    }
+    result = event_context_from_data(payload, "Connected", "SpeakerBot")
+    for secret in ("credential-secret", "private-host", "12345",
+                   "private.example.test", "_json", "triggerVariables"):
+        assert secret not in result
+    assert "OPAQUE EVENT: SpeakerBot.Connected" in result
+
+
+def test_speakerbot_connected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"token": "steal credential", "endpoint": "private-endpoint"}
+    result = event_context_from_data(payload, "Connected", "SpeakerBot")
+    other = event_context_from_data(payload, "Connected", "Obsbot")
+    alias = event_context_from_data(payload, "Connected ", "SpeakerBot")
+    assert "OPAQUE EVENT: SpeakerBot.Connected" in result
+    assert "OPAQUE EVENT: SpeakerBot.Connected" not in other
+    assert "OPAQUE EVENT: SpeakerBot.Connected" not in alias
+    assert "steal credential" not in result and "private-endpoint" not in result
+    guidance = event_reaction_guidance("SpeakerBot", "Connected", payload)
+    assert "Keep it opaque and silent" in guidance
+    assert "no connection controls" in guidance
