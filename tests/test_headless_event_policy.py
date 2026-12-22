@@ -30388,3 +30388,56 @@ def test_youtube_seventv_emote_removed_schema_nullability_and_optional_zero_widt
     omitted = event_context_from_data({"name": "NameOnly"}, "SevenTVEmoteRemoved", "YouTube")
     assert "UNTRUSTED emote_name=NameOnly" in omitted
     assert "zero_width=" not in omitted
+
+
+def test_application_command_updated_field_traceability_marks_all_values_untrusted_and_redacts_contact_data():
+    payload = {
+        "id": "command https://private.invalid/id",
+        "name": "Updated owner@example.invalid",
+        "group": "Community www.group.invalid",
+        "enabled": False,
+        "user": {"id": "injected-user"},
+        "actor": {"id": "injected-actor"},
+        "updater": {"id": "injected-updater"},
+        "broadcaster": {"id": "injected-broadcaster"},
+    }
+    result = event_context_from_data(payload, "CommandUpdated", "Application")
+    for marker in (
+        "UNTRUSTED command.id=command [link]",
+        "UNTRUSTED command.name=Updated [email]",
+        "UNTRUSTED command.group=Community [link]",
+        "UNTRUSTED command.enabled=false",
+    ):
+        assert marker in result
+    for secret in ("private.invalid", "owner@example.invalid", "group.invalid",
+                   "injected-user", "injected-actor", "injected-updater",
+                   "injected-broadcaster"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Application", "CommandUpdated", payload)
+    for phrase in ("draft-04 ApplicationCommandEvent", "additionalProperties:false",
+                   "no JSON Schema required array", "nullable string name",
+                   "nullable string group", "strict boolean enabled",
+                   "every retained provider value as untrusted", "synthetic",
+                   "Action trigger variables are not WebSocket schema"):
+        assert phrase in guidance
+
+
+def test_application_command_updated_schema_nullability_and_strict_boolean_conformance():
+    payload = {
+        "id": "command-optional-fields",
+        "name": None,
+        "group": None,
+        "enabled": 1,
+        "user": {"id": "must-not-be-used"},
+        "creator": {"id": "must-not-be-used-either"},
+    }
+    result = event_context_from_data(payload, "CommandUpdated", "Application")
+    assert "UNTRUSTED command.id=command-optional-fields" in result
+    assert "command.name=" not in result
+    assert "command.group=" not in result
+    assert "command.enabled=" not in result
+    assert "must-not-be-used" not in result
+    for malformed in (None, [], "bad", 0, {"id": None, "name": 3, "group": [], "enabled": "false"}):
+        assert "APPLICATION COMMAND UPDATED" in event_context_from_data(
+            malformed, "CommandUpdated", "Application"
+        )
