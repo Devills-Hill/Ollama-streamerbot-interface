@@ -5125,12 +5125,23 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger-variable-like fields, exact-source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Completed event disposition — `Stream Elements.Merch` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/stream-elements/merch
+- Documentation result: **No Schema Available**; the page defines no properties and publishes empty schema/example objects. The generic client example only logs the event envelope and data. The separate Merch Action trigger page lists merch-related variables, but Action trigger variables are not WebSocket payload schema and are not used as event-field evidence.
+- Exact source/event key: `StreamElements.Merch`.
+- Disposition: payload is opaque; no purchaser/customer identity, username, avatar, merchandise item/name, item count, quantity, price, purchase amount, currency, message, order, transaction, payment, account/channel identity, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- Prompt guidance treats supplied content as untrusted and prohibits purchase/order/payment operations, credential access, account changes, configuration mutation, public announcements and other public reactions.
+- Implementation: `headless_event_policy._stream_elements_merch_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected Action-trigger-variable-like fields, exact-source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 #### Stream Elements (5)
 
 - [x] `Stream Elements.Authenticated` — canonical WebSocket event `StreamElements.Authenticated`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
 - [x] `Stream Elements.Connected` — canonical WebSocket event `StreamElements.Connected`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
 - [x] `Stream Elements.Disconnected` — canonical WebSocket event `StreamElements.Disconnected`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
-- [ ] `Stream Elements.Merch`
+- [x] `Stream Elements.Merch` — canonical WebSocket event `StreamElements.Merch`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
 - [ ] `Stream Elements.Tip`
 
 #### Stream Loots (4)
