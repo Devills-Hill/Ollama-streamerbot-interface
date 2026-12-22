@@ -4005,7 +4005,14 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added four adversarial regression tests for user mapping, nullable/missing fields, invalid/injected values, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
 
 - [x] `Joystick Tv.Subscription`
-- [ ] `Joystick Tv.TipGoalIncreased`
+#### Completed event disposition — `JoystickTv.TipGoalIncreased`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/tip-goal-increased; schema `JoystickTvTipGoalIncreasedEvent` defines nullable string `eventId`/`occurredAt`, boolean `isTest`, and integer `current`. `additionalProperties:false`; there is no top-level `required` array, so absent values remain unknown.
+- Added exact-source handling with strict string/boolean/integer validation, excluding booleans from integers; preserved missing/null/invalid distinctions and ignored undocumented fields. Negative integers remain valid because the schema defines no range.
+- `current` is retained only as a goal measurement. No currency, unit, increment, target, previous value, goal owner, tipper, broadcaster or actor is inferred.
+- Added four adversarial regression tests for documented values, nullable/missing fields, invalid/injected values, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
+
+- [x] `Joystick Tv.TipGoalIncreased`
 - [ ] `Joystick Tv.TipGoalMet`
 - [ ] `Joystick Tv.TipMenuItemTipped`
 - [ ] `Joystick Tv.Tipped`
