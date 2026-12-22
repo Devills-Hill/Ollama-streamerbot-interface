@@ -3505,7 +3505,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.CameraHubWebcamNoiseReductionDisabled` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamNoiseReductionEnabled` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamOverscanChanged` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamPanChanged`
+- [x] `Elgato.CameraHubWebcamPanChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and dedicated guidance implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [ ] `Elgato.CameraHubWebcamrDisconnected`
 - [ ] `Elgato.CameraHubWebcamSaturationChanged`
 - [ ] `Elgato.CameraHubWebcamSharpnessChanged`
