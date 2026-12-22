@@ -23972,3 +23972,67 @@ def test_streamlabs_disconnected_is_exact_source_only_and_suppresses_side_effect
     guidance = event_reaction_guidance("Streamlabs", "Disconnected", payload)
     assert "No connection control/attempt" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_streamlabs_donation_keeps_undocumented_identity_and_financial_payload_opaque():
+    payload = {
+        "donationFrom": "private-donor", "user": {"login": "injected-user"},
+        "broadcaster": {"login": "injected-broadcaster"},
+        "donationAmount": 500, "donationCurrency": "EUR",
+        "donationFormattedAmount": "€500", "donationMessage": "private-message",
+        "payment": {"id": "private-payment"}, "transactionId": "private-transaction",
+        "avatar": "private-avatar", "timestamp": "private-timestamp",
+        "status": "paid", "result": "success",
+    }
+    result = event_context_from_data(payload, "Donation", "Streamlabs")
+    assert "OPAQUE EVENT: Streamlabs.Donation" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-donor", "injected-user", "injected-broadcaster", "500",
+        "EUR", "€500", "private-message", "private-payment",
+        "private-transaction", "private-avatar", "private-timestamp", "paid", "success",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Streamlabs", "Donation", payload)
+    assert "opaque and silent" in guidance
+    assert "No donation processing" in guidance
+
+
+def test_streamlabs_donation_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"donationAmount": None, "donationFrom": ["bad"]}):
+        result = event_context_from_data(payload, "Donation", "Streamlabs")
+        assert "OPAQUE EVENT: Streamlabs.Donation" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamlabs_donation_ignores_action_trigger_and_integration_fields():
+    payload = {
+        "donationAmount": 12.5, "donationCurrency": "USD",
+        "donationFormattedAmount": "$12.50", "donationFrom": "trigger-donor",
+        "donationMessage": "trigger-message", "socketApiToken": "private-token",
+        "autoConnect": True, "autoReconnect": True, "accountId": "private-account",
+        "channelId": "private-channel",
+    }
+    result = event_context_from_data(payload, "Donation", "Streamlabs")
+    for secret in (
+        "12.5", "USD", "$12.50", "trigger-donor", "trigger-message",
+        "private-token", "True", "private-account", "private-channel",
+    ):
+        assert secret not in result
+    assert "Action trigger variables" in result
+    assert "not this Streamer.bot WebSocket event schema" in result
+
+
+def test_streamlabs_donation_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"donationFrom": "private-donor", "donationAmount": 50, "donationCurrency": "EUR"}
+    result = event_context_from_data(payload, "Donation", "Streamlabs")
+    wrong_source = event_context_from_data(payload, "Donation", "StreamElements")
+    wrong_type = event_context_from_data(payload, "Merchandise", "Streamlabs")
+    assert "OPAQUE EVENT: Streamlabs.Donation" in result
+    assert "OPAQUE EVENT: Streamlabs.Donation" not in wrong_source
+    assert "OPAQUE EVENT: Streamlabs.Donation" not in wrong_type
+    assert "private-donor" not in result
+    assert "50" not in result
+    guidance = event_reaction_guidance("Streamlabs", "Donation", payload)
+    assert "No donation processing" in guidance
+    assert "public reaction is authorized" in guidance
