@@ -9082,6 +9082,52 @@ def test_elgato_camera_hub_webcam_anti_flicker_changed_is_opaque_for_null_and_ma
 
 
 
+
+def test_elgato_camera_hub_webcam_auto_focus_disabled_is_opaque_and_source_isolated():
+    payload = {
+        "autofocus": False, "autoFocus": False, "autoFocusEnabled": False,
+        "focus": "manual", "focusMode": "manual", "focusDistance": 1.25,
+        "focusLock": True, "lens": {"name": "Private lens", "id": "private-lens-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "camera": {"model": "Private camera", "id": "private-camera-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamAutoFocusDisabled", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoFocusDisabled" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "False", "manual", "1.25", "True", "Private lens", "private-lens-id",
+        "Private webcam", "private-webcam-id", "Private camera",
+        "private-camera-id", "Private device", "private-device-id",
+        "Private prompter", "Private channel", "injected_owner",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamAutoFocusDisabled", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamAutoFocusDisabled"
+    )
+
+
+def test_elgato_camera_hub_webcam_auto_focus_disabled_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"autofocus": None, "focus": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamAutoFocusDisabled", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoFocusDisabled" in result
+        assert "no published WebSocket payload schema" in result
+
+
 def test_elgato_camera_hub_webcam_auto_exposure_enabled_is_opaque_and_source_isolated():
     payload = {
         "autoExposure": True, "autoExposureEnabled": True, "enabled": True,
