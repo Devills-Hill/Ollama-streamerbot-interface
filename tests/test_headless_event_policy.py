@@ -5389,33 +5389,73 @@ def test_twitch_unban_request_denied_ignores_null_and_non_object_payloads():
 
 
 
-def test_twitch_upcoming_ad_remains_opaque_and_does_not_import_action_variables():
+def test_twitch_upcoming_ad_is_opaque_and_suppresses_plausible_payload_facts():
     payload = {
         "adLength": 150, "minutes": 5, "nextAdAt": "2026-12-21T22:00:00Z",
         "snoozesLeft": 3, "broadcaster": {"id": "fake-channel"},
         "user": {"id": "fake-user"}, "createdAt": "2026-12-21T21:55:00Z",
-        "isTest": True, "message": "injected message",
+        "isTest": True, "message": "injected message", "duration": 30,
+        "schedule": {"start": "soon"}, "countdown": 12,
     }
     result = event_context_from_data(payload, "UpcomingAd", "Twitch")
     assert "Twitch.UpcomingAd received" in result
     assert "no payload schema" in result
     for value in ("150", "minutes", "nextAdAt", "snoozesLeft", "fake-channel",
-                  "fake-user", "2026-12-21T21:55:00Z", "injected message"):
+                  "fake-user", "2026-12-21", "injected message", "duration",
+                  "schedule", "countdown"):
         assert value not in result
     guidance = event_reaction_guidance("Twitch", "UpcomingAd", payload)
     assert "explicitly says No Schema Available" in guidance
     assert "Action variables; these are not WebSocket payload schema" in guidance
     assert "do not produce a public reaction from guessed details" in guidance
-    other_source = event_context_from_data(payload, "UpcomingAd", "YouTube")
-    assert "Twitch.UpcomingAd received" not in other_source
 
 
-def test_twitch_upcoming_ad_ignores_null_and_non_object_payloads():
-    for payload in (None, [], "untrusted", 0):
+def test_twitch_upcoming_ad_keeps_null_malformed_and_non_object_payloads_opaque():
+    expected = event_context_from_data({}, "UpcomingAd", "Twitch")
+    for payload in (None, [], "untrusted", 0, {
+        "broadcaster": None, "adLength": "150", "minutes": True,
+        "nextAdAt": None, "snoozesLeft": {"count": 3},
+    }):
         result = event_context_from_data(payload, "UpcomingAd", "Twitch")
-        assert "Twitch.UpcomingAd received" in result
+        assert result == expected
         assert "no payload schema" in result
 
+
+def test_twitch_upcoming_ad_rejects_nested_and_action_trigger_shaped_injection():
+    payload = {
+        "event": {"source": "Twitch", "type": "UpcomingAd"},
+        "data": {
+            "adLength": 120, "minutes": 2, "nextAdAt": "soon",
+            "snoozesLeft": 1, "broadcaster": {"id": "nested-channel"},
+            "user": {"id": "nested-user"},
+        },
+        "trigger": {
+            "adLength": 120, "minutes": 2,
+            "nextAdAt": "trigger-time", "snoozesLeft": 1,
+        },
+        "userName": "trigger-user", "broadcasterName": "trigger-channel",
+        "message": "nested private message",
+    }
+    result = event_context_from_data(payload, "UpcomingAd", "Twitch")
+    assert result == event_context_from_data({}, "UpcomingAd", "Twitch")
+    for injected in ("nested-channel", "nested-user", "trigger-time",
+                     "trigger-user", "trigger-channel", "nested private message"):
+        assert injected not in result
+
+
+def test_twitch_upcoming_ad_is_exact_source_and_event_scoped():
+    payload = {
+        "adLength": 99, "nextAdAt": "must-not-leak",
+        "broadcaster": {"id": "must-not-leak-either"},
+    }
+    result = event_context_from_data(payload, "UpcomingAd", "Twitch")
+    assert "Twitch.UpcomingAd received" in result
+    other_source = event_context_from_data(payload, "UpcomingAd", "YouTube")
+    assert "Twitch.UpcomingAd received" not in other_source
+    assert "must-not-leak" not in other_source
+    sibling = event_context_from_data(payload, "AdRun", "Twitch")
+    assert "Twitch.UpcomingAd received" not in sibling
+    assert "must-not-leak" not in sibling
 
 
 def test_twitch_user_banned_keeps_moderator_target_and_broadcaster_distinct():
