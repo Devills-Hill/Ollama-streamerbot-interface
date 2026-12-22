@@ -18454,3 +18454,82 @@ def test_kick_user_timed_out_is_exact_source_only_and_never_authorizes_reaction(
     assert "kick-timed-out-user" not in other
     guidance = event_reaction_guidance("Kick", "UserTimedOut", payload)
     assert "no public reaction is authorized" in guidance
+
+
+
+def test_kick_viewer_count_update_maps_channel_context_and_aggregate_count():
+    payload = {
+        "broadcaster": {
+            "id": "channel-123", "login": "channel_login", "name": "Channel Name",
+            "type": "user", "role": 1, "isSubscribed": True,
+            "profilePicture": "https://example.invalid/channel.png",
+        },
+        "viewerCount": 4321,
+        "isTest": False,
+        "viewer": {"id": "must-not-be-used"},
+        "actor": {"id": "must-not-be-used-either"},
+    }
+    result = event_context_from_data(payload, "ViewerCountUpdate", "Kick")
+    assert "KICK VIEWER COUNT UPDATE" in result
+    assert "BROADCASTER (channel context only)" in result
+    assert "channel-123" in result and "channel_login" in result
+    assert "viewerCount=4321" in result
+    assert "isTest=false" in result
+    assert "URL withheld" in result
+    assert "must-not-be-used" not in result
+    assert "aggregate integer" in result
+    assert "no numeric range" in result
+
+
+def test_kick_viewer_count_update_preserves_nullable_and_invalid_values():
+    null_result = event_context_from_data({
+        "broadcaster": None, "viewerCount": None, "isTest": None,
+    }, "ViewerCountUpdate", "Kick")
+    assert "BROADCASTER (channel context only)=null" in null_result
+    assert "viewerCount=null" in null_result
+    assert "isTest=unknown (invalid)" in null_result
+    missing = event_context_from_data({}, "ViewerCountUpdate", "Kick")
+    assert "BROADCASTER (channel context only)=unknown (missing)" in missing
+    assert "viewerCount=unknown (missing)" in missing
+    assert "isTest=unknown (missing)" in missing
+    invalid = event_context_from_data({
+        "broadcaster": "channel", "viewerCount": True, "isTest": "false",
+    }, "ViewerCountUpdate", "Kick")
+    assert "BROADCASTER (channel context only)=unknown (invalid)" in invalid
+    assert "viewerCount=unknown (invalid)" in invalid
+    assert "isTest=unknown (invalid)" in invalid
+
+
+def test_kick_viewer_count_update_validates_nested_fields_and_test_suppression():
+    result = event_context_from_data({
+        "broadcaster": {
+            "id": {"injected": "secret"}, "login": None, "name": "Channel",
+            "type": 7, "role": True, "isSubscribed": "yes",
+            "profilePicture": "https://example.invalid/avatar.png",
+            "actor": {"id": "attacker"},
+        },
+        "viewerCount": -29, "isTest": True,
+        "viewers": [{"id": "viewer-secret"}],
+    }, "ViewerCountUpdate", "Kick")
+    assert "id=unknown (invalid)" in result
+    assert "login=null" in result
+    assert "type=unknown (invalid)" in result
+    assert "role=unknown (invalid)" in result
+    assert "isSubscribed=unknown (invalid)" in result
+    assert "viewerCount=-29" in result
+    assert "viewer-secret" not in result and "attacker" not in result
+    assert "URL withheld" in result
+    assert "isTest=true suppresses public reactions" in result
+    assert "undocumented top-level properties ignored" in result
+    assert "undocumented broadcaster properties ignored" in result
+
+
+def test_kick_viewer_count_update_is_exact_source_only_and_never_authorizes_reaction():
+    payload = {"broadcaster": {"id": "kick-channel"}, "viewerCount": 12, "isTest": False}
+    kick = event_context_from_data(payload, "ViewerCountUpdate", "Kick")
+    other = event_context_from_data(payload, "ViewerCountUpdate", "Twitch")
+    assert "KICK VIEWER COUNT UPDATE" in kick
+    assert "KICK VIEWER COUNT UPDATE" not in other
+    assert "kick-channel" not in other
+    guidance = event_reaction_guidance("Kick", "ViewerCountUpdate", payload)
+    assert "this event alone does not authorize public output" in guidance
