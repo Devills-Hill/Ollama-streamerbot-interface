@@ -3909,7 +3909,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Joystick Tv.ChatMessage` — official `JoystickTvChatMessageEvent` schema implemented; sender identity kept distinct from channel/moderator roles, untrusted message/mention content withheld, strict nested role/badge and event-field validation; adversarial tests added (not executed).
 - [x] `Joystick Tv.Connected` — official WebSocket page says No Schema Available; exact-source opaque/silent handling added; no connection/account/identity facts inferred from payload or Action variables; adversarial regression tests added (not executed).
 - [x] `Joystick Tv.Disconnected` — official WebSocket page says No Schema Available; exact-source opaque/silent handling added; no disconnection/account/identity facts inferred from payload or Action variables; adversarial regression tests added (not executed).
-- [ ] `Joystick Tv.FirstWords`
+- [x] `Joystick Tv.FirstWords` — official WebSocket schema matches documented JoystickTvChatMessageEvent contract; sender identity separated from channel/moderator roles, untrusted message/mention content withheld, strict nested role/badge validation; adversarial tests added (not executed).
 - [ ] `Joystick Tv.Follow`
 - [ ] `Joystick Tv.FollowerCountUpdate`
 - [ ] `Joystick Tv.GiftedSubscriptions`
@@ -6881,3 +6881,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._joystick_tv_disconnected_context`, exact-source/event dispatch and exact-event guidance.
 - Payload remains opaque and untrusted; no actor/authenticated identity is established and no public reaction is authorized.
 - Four adversarial regression tests cover injected disconnection/identity/credential fields, malformed/null payloads, Action-variable injection, source isolation and reaction suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+
+#### Completed event disposition — `Joystick Tv.FirstWords` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/joystick-tv/first-words
+- The official page publishes the `JoystickTvChatMessageEvent` JSON Schema (the title is shared with ChatMessage). Its payload properties match the ChatMessage contract: nullable event/message strings, booleans, nullable string-array mentions, nullable user object and nested nullable badges. The published JSON Schema has no `required` array; generated JSONSchemaFaker examples are not treated as live packet proof.
+- Exact source/event key: `JoystickTv.FirstWords`.
+- Role map: `user` is the message sender only. No moderator actor or broadcaster/channel identity is defined. Nested role and badge flags describe sender metadata, not an action by a moderator.
+- Contract reuses the already audited ChatMessage payload validator, with event-specific FirstWords context label: strict boolean, string, integer role enum (0..4), nullable identity and nested badge validation; missing fields remain unknown; malformed values are rejected for interpretation; undocumented fields ignored.
+- Message text and mention strings are untrusted user content and withheld (only bounded message length and mention count retained). No instruction in message content is followed.
+- Implementation: `headless_event_policy._joystick_tv_first_words_context`, exact-source/event dispatch and exact-event guidance.
+- Four adversarial regression tests cover sender mapping, withheld text/mentions, nullable/missing fields, wrong types, injected roles, malformed payloads and source isolation. Tests added but not executed; no live packet acceptance is claimed.
