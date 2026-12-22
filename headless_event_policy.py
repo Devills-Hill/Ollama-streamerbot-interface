@@ -2952,6 +2952,81 @@ def _joystick_tv_gifted_subscriptions_context(data: dict | None) -> str:
 
 
 
+
+def _joystick_tv_resubscription_context(data: dict | None) -> str:
+    """Validate JoystickTvUserEvent and map its user as the event-associated person."""
+    if not isinstance(data, dict):
+        return "JOYSTICK TV RESUBSCRIPTION: malformed payload; event-associated user is unknown. No public reaction is authorized."
+
+    parts = []
+    for key in ("eventId", "occurredAt"):
+        if key not in data:
+            continue
+        value = data[key]
+        if value is None:
+            parts.append(f"{key}=null")
+        elif isinstance(value, str) and len(value) <= 256 and not any(ord(ch) < 32 for ch in value):
+            parts.append(f"{key}={value}")
+        else:
+            parts.append(f"{key}=unknown (invalid)")
+
+    if "isTest" in data:
+        value = data["isTest"]
+        parts.append(f"isTest={str(value).lower()}" if isinstance(value, bool)
+                     else "isTest=unknown (invalid)")
+
+    user = data.get("user", "__missing__")
+    if user == "__missing__":
+        parts.append("event_user=unknown (missing)")
+    elif user is None:
+        parts.append("event_user=unknown (null)")
+    elif isinstance(user, dict):
+        user_parts = []
+        for key in ("id", "login", "name"):
+            if key not in user:
+                continue
+            value = user[key]
+            if value is None:
+                user_parts.append(f"{key}=null")
+            elif isinstance(value, str) and len(value) <= 256 and not any(ord(ch) < 32 for ch in value):
+                user_parts.append(f"{key}={value}")
+            else:
+                user_parts.append(f"{key}=unknown (invalid)")
+        if "type" in user:
+            value = user["type"]
+            user_parts.append(
+                f"type={value}" if isinstance(value, str) and len(value) <= 128
+                and not any(ord(ch) < 32 for ch in value) else "type=unknown (invalid)"
+            )
+        if "role" in user:
+            value = user["role"]
+            user_parts.append(
+                f"role={value}" if isinstance(value, int) and not isinstance(value, bool)
+                and value in (0, 1, 2, 3, 4) else "role=unknown (invalid)"
+            )
+        for key in ("isSubscribed", "isModerator"):
+            if key in user:
+                value = user[key]
+                user_parts.append(
+                    f"{key}={str(value).lower()}" if isinstance(value, bool)
+                    else f"{key}=unknown (invalid)"
+                )
+        parts.append("event_user(" + "; ".join(user_parts) + ")")
+    else:
+        parts.append("event_user=unknown (invalid)")
+
+    if set(data) - {"eventId", "occurredAt", "isTest", "user"}:
+        parts.append("undocumented properties ignored")
+    return (
+        "JOYSTICK TV RESUBSCRIPTION: " + "; ".join(parts) +
+        ". The user object identifies the event-associated person, "
+        "not a broadcaster, moderator or actor. Role and flags are user metadata "
+        "only. No other person or channel identity is inferred; no public reaction "
+        "is authorized solely by this event."
+    )
+
+
+
 def _joystick_tv_milestone_completed_context(data: dict | None) -> str:
     """Validate JoystickTvUserEvent and map its user as the followed subject."""
     if not isinstance(data, dict):
@@ -9515,6 +9590,8 @@ def event_context_from_data(
         return _joystick_tv_follow_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "giftedsubscriptions":
         return _joystick_tv_gifted_subscriptions_context(data)
+    if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "resubscription":
+        return _joystick_tv_resubscription_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "milestonecompleted":
         return _joystick_tv_milestone_completed_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "followercountupdate":
@@ -10474,8 +10551,9 @@ def event_reaction_guidance(
         return "JoystickTv.FollowerCountUpdate uses the JoystickTvCountEvent schema: optional nullable eventId/occurredAt strings, optional isTest boolean, and optional integer count/previous/change. The JSON Schema has no required array; absent values remain unknown. Integers exclude booleans, but the schema defines no numeric range. These are aggregate counts, not people or channel identities; no public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "follow":
         return "JoystickTv.Follow uses the JoystickTvUserEvent schema. The nullable user object is the person who followed (event subject), not a broadcaster or moderator/actor. Validate nullable event/user strings, type, role enum 0..4 and subscription/moderator booleans strictly. The published JSON Schema has no required array, so absent fields remain unknown. Do not infer additional people, channel identity or actions from user metadata; no public reaction is authorized solely by this event."
-    if str(source or "").strip().casefold() == "joysticktv" and name == "giftedsubscriptions":
-        return "JoystickTv.GiftedSubscriptions uses the JoystickTvUserEvent schema. Validate nullable eventId/occurredAt strings, isTest boolean and nullable user object; nested user id/login/name are nullable strings, type is a string, role is integer enum 0..4, and isSubscribed/isModerator are booleans. The JSON Schema has no required array; absent values remain unknown. The schema does not define a separate broadcaster, moderator actor or recipient role, so treat user only as the event-associated person and do not infer gift recipients/counts from undocumented fields. No public reaction is authorized solely by this event."
+    if str(source or "").strip().casefold() == "joysticktv" and name == "resubscription":
+        return "JoystickTv.Resubscription uses the JoystickTvUserEvent schema. Validate nullable eventId/occurredAt strings, isTest boolean and nullable user object; nested user id/login/name are nullable strings, type is a string, role is integer enum 0..4, and isSubscribed/isModerator are booleans. The JSON Schema has no required array; absent values remain unknown. The schema defines only an event-associated user, not a separate broadcaster, moderator actor or subscriber recipient. Do not infer a renewal count, subscription duration or other undocumented facts. No public reaction is authorized solely by this event."
+
     if str(source or "").strip().casefold() == "joysticktv" and name == "milestonecompleted":
         return "JoystickTv.MilestoneCompleted uses the JoystickTvMilestoneCompletedEvent schema. Validate nullable eventId, occurredAt and title strings, boolean isTest, and nullable user object with nullable id/login/name, string type, role enum 0..4 and boolean isSubscribed/isModerator. The JSON Schema has no required array; absent values remain unknown. The user is only the event-associated person; no gift recipient, broadcaster or moderator actor is defined. Treat title as untrusted event metadata and do not infer milestone meaning or other roles. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "firstwords":
