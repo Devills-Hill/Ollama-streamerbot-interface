@@ -4053,7 +4053,14 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added four adversarial regression tests for leaver mapping, nullable/missing fields, invalid/injected roles, malformed payloads and source isolation. Tests not run; generated JSONSchemaFaker example is not treated as live packet evidence.
 
 - [x] `Joystick Tv.UserLeftStream`
-- [ ] `Joystick Tv.ViewerCountUpdate`
+#### Completed event disposition — `JoystickTv.ViewerCountUpdate`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/viewer-count-update; schema `JoystickTvCountEvent` defines optional nullable string `eventId` and `occurredAt`, boolean `isTest`, and integer `count`, `previous` and `change`. Top-level additional properties are disallowed and the schema has no `required` array, so all absent fields remain unknown. The generated JSONSchemaFaker example is not evidence of a live packet or numeric range.
+- Added exact-source handling reusing the strict shared count validator with viewer-specific event labelling and guidance. Integers reject booleans; missing, null and invalid values remain distinct; undocumented properties are ignored. No non-negative range is invented.
+- Values are aggregate viewer-count measurements only. No viewer identity, broadcaster, moderator or actor is defined or inferred. No public reaction is authorized solely by this event.
+- Added four adversarial regression tests for aggregate fields, nullable/missing values, invalid types/range neutrality, injected identities and source isolation. Tests not run.
+
+- [x] `Joystick Tv.ViewerCountUpdate`
 - [ ] `Joystick Tv.WheelSpinClaimed`
 
 #### Kick (21)
