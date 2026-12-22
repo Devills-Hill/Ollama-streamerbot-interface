@@ -10645,6 +10645,61 @@ def test_elgato_camera_hub_webcam_saturation_changed_is_opaque_for_null_and_malf
 
 
 
+
+
+def test_elgato_camera_hub_webcam_snapshot_taken_is_opaque_and_source_isolated():
+    payload = {
+        "image": "private-image-bytes", "photo": "private-photo",
+        "url": "https://private.example/snapshot.jpg",
+        "file": "/private/snapshot.jpg", "filePath": "/private/snapshot.jpg",
+        "filename": "snapshot.jpg", "format": "jpeg", "mimeType": "image/jpeg",
+        "width": 3840, "height": 2160, "resolution": "4K",
+        "timestamp": "private-timestamp", "capturedAt": "private-capture-time",
+        "settings": {"exposure": 0.008, "iso": 800},
+        "camera": {"name": "Private camera", "id": "private-camera-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "model": "Private model", "lens": "Private lens",
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamSnapshotTaken", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamSnapshotTaken" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-image-bytes", "private-photo", "private.example",
+        "/private/snapshot.jpg", "snapshot.jpg", "jpeg", "image/jpeg",
+        "3840", "2160", "4K", "private-timestamp", "private-capture-time",
+        "0.008", "800", "Private camera", "private-camera-id",
+        "Private webcam", "private-webcam-id", "Private device",
+        "private-device-id", "Private model", "Private lens",
+        "Private prompter", "Private channel", "injected_owner",
+        "injected_broadcaster", "private content",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamSnapshotTaken", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamSnapshotTaken"
+    )
+
+
+def test_elgato_camera_hub_webcam_snapshot_taken_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"image": None, "camera": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamSnapshotTaken", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamSnapshotTaken" in result
+        assert "no published WebSocket payload schema" in result
+
 def test_elgato_camera_hub_webcam_shutter_speed_changed_is_opaque_and_source_isolated():
     payload = {
         "shutterSpeed": "1/120", "value": 120, "exposureDuration": 0.0083,
