@@ -17274,6 +17274,76 @@ def test_joystick_tv_wheel_spin_claimed_handles_malformed_payloads_and_source_is
 
 
 
+
+def test_kick_channel_update_retains_only_documented_metadata_and_strict_types():
+    payload = {
+        "channelId": "channel-42", "channel": "streamer",
+        "title": "New title", "categoryId": 17, "categoryName": "Games",
+        "categoryThumbnail": "https://example.invalid/category.png",
+        "oldTitle": "Old title", "oldCategoryId": 8,
+        "oldCategoryName": None, "oldCategoryThumbnail": None, "is_test": False,
+    }
+    result = event_context_from_data(payload, "ChannelUpdate", "Kick")
+    assert "KICK CHANNEL UPDATE" in result
+    assert "channelId=present" in result and "categoryId=17" in result
+    assert "oldCategoryId=8" in result and "is_test=false" in result
+    assert "categoryThumbnail=present (URL withheld)" in result
+    for secret in ("streamer", "New title", "Games", "example.invalid", "Old title"):
+        assert secret not in result
+    assert "No human actor" in result
+    assert "No public reaction" in result
+
+
+def test_kick_channel_update_preserves_missing_null_and_invalid_distinctions():
+    payload = {
+        "channelId": None, "channel": 42, "title": "ok",
+        "categoryId": True, "categoryName": None,
+        "categoryThumbnail": 3, "oldTitle": None,
+        "oldCategoryId": -4, "oldCategoryName": "old",
+        "oldCategoryThumbnail": None, "is_test": "false",
+    }
+    result = event_context_from_data(payload, "ChannelUpdate", "Kick")
+    assert "channelId=null" in result
+    assert "channel=unknown (invalid)" in result
+    assert "categoryId=unknown (invalid)" in result
+    assert "categoryName=null" in result
+    assert "categoryThumbnail=unknown (invalid)" in result
+    assert "oldTitle=null" in result
+    assert "oldCategoryId=-4" in result
+    assert "is_test=unknown (invalid)" in result
+    assert "No public reaction" in result
+
+
+def test_kick_channel_update_handles_malformed_payloads_and_ignores_undocumented_fields():
+    for payload in (None, [], "update", 7):
+        result = event_context_from_data(payload, "ChannelUpdate", "Kick")
+        assert "malformed payload" in result
+        assert "No public reaction" in result
+    payload = {
+        "channelId": "known", "categoryId": 1, "oldCategoryId": 0,
+        "is_test": True, "broadcaster": {"name": "injected"},
+        "moderator": {"name": "injected"}, "actor": "injected",
+        "timestamp": "injected", "accessToken": "secret",
+    }
+    result = event_context_from_data(payload, "ChannelUpdate", "Kick")
+    for secret in ("injected", "timestamp", "secret"):
+        assert secret not in result
+    assert "undocumented properties ignored" in result
+    assert "No human actor" in result
+
+
+def test_kick_channel_update_is_source_isolated_and_guidance_withholds_thumbnail_urls():
+    payload = {"categoryId": 1, "oldCategoryId": 0, "is_test": False}
+    assert "KICK CHANNEL UPDATE" not in event_context_from_data(
+        payload, "ChannelUpdate", "Twitch"
+    )
+    guidance = event_reaction_guidance("Kick", "ChannelUpdate", payload)
+    assert "KickChannelUpdateEvent" in guidance
+    assert "thumbnail URLs" in guidance
+    assert "No public reaction is authorized" in guidance
+
+
+
 def test_kick_broadcaster_chat_disconnected_is_opaque_and_suppresses_public_reaction():
     payload = {
         "broadcaster": {"id": "channel-1", "name": "streamer"},
