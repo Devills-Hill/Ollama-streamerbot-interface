@@ -1553,7 +1553,7 @@ def _youtube_membership_gift_context(data: dict | None) -> str:
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
             return None
-        clean = re.sub(r"(?i)\\bhttps?://\\S+|\\bwww\\.\\S+|\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b", "[redacted]", clean)
+        clean = re.sub(r"(?i)\bhttps?://\S+|\bwww\.\S+|\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[redacted]", clean)
         return clean
 
     parts = ["YOUTUBE MEMBERSHIP GIFT; data.user is the event-associated user; the schema does not establish a more specific actor role. broadcast is channel/resource context only."]
