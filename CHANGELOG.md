@@ -4210,3 +4210,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.FollowerCountUpdate` against the official `JoystickTvCountEvent` schema. Added exact-source handler and guidance for optional nullable event metadata, test flag and aggregate integer count/previous/change values. No person/channel roles inferred; injected identity fields ignored. Strict type checks reject bool-as-int and preserve missing/null/invalid distinctions. No undocumented numeric range was invented. Added four adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.GiftedSubscriptions`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.GiftedSubscriptions` audit against the official `JoystickTvUserEvent` WebSocket schema. Added exact-source handling for nullable event metadata, required test flag and nullable user object with strict nested string, role-enum and boolean validation. The schema does not establish a separate gift recipient, recipient count, broadcaster or moderator actor; the user is retained only as the event-associated person. Missing/null/invalid distinctions are preserved and undocumented/injected fields ignored. Added four adversarial regression tests for user mapping, null/missing/wrong types, injected identities, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.MilestoneCompleted`.
