@@ -1102,8 +1102,8 @@ def _youtube_new_sponsor_only_started_context(data: dict | None) -> str:
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
             return None
-        clean = re.sub(r"(?i)\\bhttps?://\\S+|\\bwww\\.\\S+", "[link]", clean)
-        clean = re.sub(r"(?i)\\b[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}\\b", "[email]", clean)
+        clean = re.sub(r"(?i)\bhttps?://\S+|\bwww\.\S+", "[link]", clean)
+        clean = re.sub(r"(?i)\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b", "[email]", clean)
         return clean
 
     parts = ["YOUTUBE SPONSOR-ONLY MODE STARTED; moderator is the nullable documented moderator actor; broadcast is separate nullable channel/resource context only."]
