@@ -23049,3 +23049,63 @@ def test_stream_elements_merch_is_exact_source_only_and_suppresses_side_effects(
     assert "No purchase/order/payment operation" in guidance
     assert "public reaction is authorized" in guidance
 
+
+
+def test_stream_elements_tip_keeps_undocumented_payment_payload_opaque():
+    payload = {
+        "username": "private-tipper", "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "tipUsername": "private-tip-user", "tipAvatar": "private-avatar-url",
+        "tipAmount": 123.45, "tipCurrency": "EUR",
+        "tipMessage": "private-tip-message", "transactionId": "private-transaction",
+        "paymentStatus": "paid", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "Tip", "StreamElements")
+    assert "OPAQUE EVENT: StreamElements.Tip" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-tipper", "injected_user", "injected_broadcaster",
+        "private-tip-user", "private-avatar-url", "123.45", "EUR",
+        "private-tip-message", "private-transaction", "paid", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamElements", "Tip", payload)
+    assert "opaque and silent" in guidance
+    assert "No payment/refund operation" in guidance
+
+
+def test_stream_elements_tip_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"tipAmount": None, "tipMessage": ["bad"]}):
+        result = event_context_from_data(payload, "Tip", "StreamElements")
+        assert "OPAQUE EVENT: StreamElements.Tip" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_stream_elements_tip_ignores_action_trigger_and_integration_fields():
+    payload = {
+        "tipAmount": 999, "tipAvatar": "private-avatar",
+        "tipCurrency": "USD", "tipMessage": "private-message",
+        "tipUsername": "private-user", "autoConnect": True,
+        "autoReconnect": True, "accessToken": "private-token",
+        "eventSource": "StreamElements",
+    }
+    result = event_context_from_data(payload, "Tip", "StreamElements")
+    for secret in ("999", "private-avatar", "USD", "private-message",
+                   "private-user", "True", "private-token"):
+        assert secret not in result
+    assert "Tip Action trigger variables" in result
+    assert "not this Streamer.bot WebSocket event schema" in result
+
+
+def test_stream_elements_tip_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"tipUsername": "private-user", "tipAmount": 12, "tipMessage": "donate"}
+    result = event_context_from_data(payload, "Tip", "StreamElements")
+    wrong_source = event_context_from_data(payload, "Tip", "Streamlabs")
+    wrong_type = event_context_from_data(payload, "Merch", "StreamElements")
+    assert "OPAQUE EVENT: StreamElements.Tip" in result
+    assert "OPAQUE EVENT: StreamElements.Tip" not in wrong_source
+    assert "OPAQUE EVENT: StreamElements.Tip" not in wrong_type
+    assert "private-user" not in result
+    guidance = event_reaction_guidance("StreamElements", "Tip", payload)
+    assert "No payment/refund operation" in guidance
+    assert "public reaction is authorized" in guidance
