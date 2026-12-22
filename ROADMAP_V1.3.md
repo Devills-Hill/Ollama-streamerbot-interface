@@ -3901,7 +3901,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Inputs.InputControllerButton` — schema-backed controller/button metadata validation; no human identity or undocumented state semantics inferred; adversarial regression tests added (not executed).
 - [x] `Inputs.InputControllerHat` — official `InputControllerHatPayload` schema implemented; validates integer index/value, optional nullable direction, nullable controller metadata and strict nested types; no human identity or undocumented direction semantics inferred; adversarial regression tests added (not executed).
 - [x] `Inputs.InputKeyPress` — official `InputKeyPressPayload` schema implemented; validates required integer keyCode/modifierMask and required boolean modifier flags; no key-name, typed-text, application, intent or human identity inferred; adversarial regression tests added (not executed).
-- [ ] `Inputs.InputMouseClick`
+- [x] `Inputs.InputMouseClick` — official `InputMouseClickPayload` schema implemented for integer button/clicks/x/y metadata; missing values remain unknown, booleans and other wrong types rejected, no button mapping or human identity inferred; adversarial regression tests added (not executed).
 
 #### Joystick Tv (26)
 
@@ -6818,3 +6818,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Facts: retain documented integer `index` and `state`; no state-value mapping is published, so pressed/released semantics are not inferred. Button/device names and types are bounded untrusted resource metadata. Strictly reject wrong types (including booleans as integers); ignore undocumented fields.
 - Implementation: `headless_event_policy._inputs_controller_button_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for documented valid fields, missing/null distinctions, malformed/wrong-type fields, nested/top-level undocumented properties, injected identity claims, source isolation and public-reaction suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+
+#### Completed event disposition — `Inputs.InputMouseClick` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/inputs/input-mouse-click
+- Official `InputMouseClickPayload` JSON Schema defines integer properties `button`, `clicks`, `x` and `y`, and disallows additional properties. The published schema does not include a `required` array; preserve missing values as unknown rather than promoting the generated example into a required-field contract.
+- Exact source/event key: `Inputs.InputMouseClick`.
+- Contract: accept each documented property only as an integer (excluding booleans); missing and invalid values remain unknown. No numeric ranges or button-name mapping are invented. Undocumented properties are ignored.
+- The fields are input metadata only. No physical person, actor, user, broadcaster, target, screen/application identity, typed content, command or user intent is inferred. The event alone does not authorize a public reaction.
+- Implementation: `headless_event_policy._inputs_mouse_click_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Four adversarial regression tests cover documented integers, missing/wrong-type values, malformed payloads, injected identity/content fields, source isolation and public-reaction suppression. Tests were added but not executed; no live packet acceptance is claimed.
