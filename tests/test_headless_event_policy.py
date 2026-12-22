@@ -10514,7 +10514,14 @@ def test_elgato_camera_hub_prompter_font_color_changed_is_opaque_and_source_isol
         payload, "CameraHubPrompterFontColorChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontColorChanged" in result
-    assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "ignore the entire data object",
+        "opaque and silent", "generated examples", "sibling event contracts",
+        "No public reaction is authorized",
+    ):
+        assert phrase in result
     for secret in (
         "#FF0C22", "#000000", "Injected color", "new-color",
         "Private prompter", "Private chapter", "private-chapter",
@@ -10526,8 +10533,8 @@ def test_elgato_camera_hub_prompter_font_color_changed_is_opaque_and_source_isol
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterFontColorChanged", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in ("opaque and silent", "Action variables"):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterFontColorChanged"
     )
@@ -10539,7 +10546,13 @@ def test_elgato_camera_hub_prompter_font_color_changed_is_opaque_for_null_and_ma
             payload, "CameraHubPrompterFontColorChanged", "Elgato"
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontColorChanged" in result
-        assert "no published WebSocket payload schema" in result
+        for phrase in (
+            "No Schema Available", "generic client subscription/logging example",
+            "no payload properties", "required fields", "primitive types",
+            "nullability", "ignore the entire data object", "opaque and silent",
+            "No public reaction is authorized",
+        ):
+            assert phrase in result
 
 
 
