@@ -23291,3 +23291,62 @@ def test_stream_loots_pack_purchased_is_exact_source_only_and_suppresses_side_ef
     guidance = event_reaction_guidance("StreamLoots", "PackPurchased", payload)
     assert "no purchase/order/payment/refund operation" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_stream_loots_reaction_keeps_undocumented_reaction_payload_opaque():
+    payload = {
+        "username": "private-reactor", "user": {"login": "injected_reactor"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "reaction": "private-reaction", "reactionType": "private-type",
+        "content": "private-content", "cardName": "private-card",
+        "packId": "private-pack", "value": 99, "count": 7,
+        "message": "private-message", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "Reaction", "StreamLoots")
+    assert "OPAQUE EVENT: StreamLoots.Reaction" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-reactor", "injected_reactor", "injected_broadcaster",
+        "private-reaction", "private-type", "private-content", "private-card",
+        "private-pack", "99", "7", "private-message", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamLoots", "Reaction", payload)
+    assert "opaque and silent" in guidance
+    assert "no game/control interaction" in guidance
+
+
+def test_stream_loots_reaction_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"reaction": None, "user": ["bad"]}):
+        result = event_context_from_data(payload, "Reaction", "StreamLoots")
+        assert "OPAQUE EVENT: StreamLoots.Reaction" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_stream_loots_reaction_ignores_trigger_and_integration_fields():
+    payload = {
+        "reaction": "private-reaction", "reactionType": "private-type",
+        "cardId": "private-card-id", "value": 5, "count": 8,
+        "alertsWidgetUrl": "private-widget-url", "accessToken": "private-token",
+        "eventSource": "StreamLoots", "reactionStatus": "accepted",
+    }
+    result = event_context_from_data(payload, "Reaction", "StreamLoots")
+    for secret in ("private-reaction", "private-type", "private-card-id",
+                   "5", "8", "private-widget-url", "private-token", "accepted"):
+        assert secret not in result
+    assert "Reaction Action trigger" in result
+    assert "Documentation Needed" in result
+
+
+def test_stream_loots_reaction_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"reaction": "private-reaction", "user": "private-reactor"}
+    result = event_context_from_data(payload, "Reaction", "StreamLoots")
+    wrong_source = event_context_from_data(payload, "Reaction", "StreamElements")
+    wrong_type = event_context_from_data(payload, "PackGifted", "StreamLoots")
+    assert "OPAQUE EVENT: StreamLoots.Reaction" in result
+    assert "OPAQUE EVENT: StreamLoots.Reaction" not in wrong_source
+    assert "OPAQUE EVENT: StreamLoots.Reaction" not in wrong_type
+    assert "private-reaction" not in result
+    guidance = event_reaction_guidance("StreamLoots", "Reaction", payload)
+    assert "no game/control interaction" in guidance
+    assert "public reaction is authorized" in guidance
