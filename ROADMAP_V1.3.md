@@ -4920,7 +4920,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Four adversarial regression tests cover documented fields, argument secrecy, malformed/invalid values, nullable/missing fields, exact source isolation and side-effect suppression.
 - Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Raw.ActionCompleted`
+- [x] `Raw.ActionCompleted` — documented `ActionCompletedEvent` schema implemented with strict validation, opaque arguments, separate action-associated user, and adversarial regression coverage (tests not executed).
+#### Completed event disposition — `Raw.ActionCompleted` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/raw/action-completed
+- Schema: `ActionCompletedEvent`. Required fields: string `id`, string `actionId`, numeric `duration`, string `queuedAt`, `startedAt`, and `completedAt`, boolean `success`, boolean `excludeFromHistory`, and `user` object. Optional `name` and `arguments` are nullable string/object respectively. The nested `BaseViewer` documents nullable string identity/display/type fields, integer role enum 0–4, and boolean `subscribed`.
+- Exact source/event key: `Raw.ActionCompleted`.
+- Implementation: `headless_event_policy._raw_action_completed_context`, dispatched only for the exact Raw source and ActionCompleted event.
+- Duration is validated as a finite JSON number (booleans excluded); no unit or range is inferred. Timestamp values are bounded strings; no additional format/timezone interpretation is asserted.
+- `success` and `excludeFromHistory` are separate strict booleans. The associated user is not assumed to be the executor, requester, trigger actor or broadcaster.
+- Action arguments remain opaque and withheld as untrusted data. Completion success is not permission to replay or repeat an action; no invocation, mutation, credential access or public reaction is authorized.
+- Four adversarial regression tests cover documented fields, argument secrecy, malformed/invalid values, missing/nullable metadata, exact source isolation and side-effect suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Raw.SubAction`
 
 #### Shopify (2)
