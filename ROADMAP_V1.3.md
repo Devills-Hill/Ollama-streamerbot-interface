@@ -6813,7 +6813,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Exact source/event key: `YouTube.BroadcastMonitoringStarted`.
 - Nullable `broadcast` resource contains documented fields: `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime`, `tags`, `defaultLanguage`, `defaultAudioLanguage`, and `status`. The five timestamp-like fields are strings; `tags` is nullable array of strings; other listed resource fields are nullable strings. Top-level `isTest` is boolean. Neither root nor nested JSON Schema has a `required` array, despite rendered Properties labels. No date-time format is declared.
 - No person/actor/creator/moderator/broadcaster identity is defined. `channelId` is a broadcast resource field, not proof of a person identity.
-- Implementation: `headless_event_policy._youtube_broadcast_monitoring_started_context`, exact YouTube/BroadcastMonitoringStarted dispatch and dedicated guidance. Bounded documented metadata only; title/description marked untrusted; tags bounded; malformed/null fields ignored; strict boolean `isTest`.
+- Implementation: `headless_event_policy._youtube_broadcast_monitoring_started_context`, exact YouTube/BroadcastMonitoringStarted dispatch and dedicated guidance. Bounded documented metadata only; every provider-supplied resource value (including identifiers, timestamps, status, title, description and tags) is marked untrusted; tags bounded; malformed/null fields ignored; strict boolean `isTest`.
 - Regression tests cover resource/identity separation, conflicting injected identities, untrusted title/description, timestamp/type handling, null/malformed metadata, strict booleans and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
 
@@ -6823,7 +6823,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-removed
 - Schema title: `YouTubeGenericBroadcastEvent`; `additionalProperties: false`.
 - Exact source/event key: `YouTube.BroadcastRemoved`.
-- Nullable `broadcast` resource contains documented fields: `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime`, `tags`, `defaultLanguage`, `defaultAudioLanguage`, and `status`. Five timestamp fields are required strings; top-level `isTest` is a required boolean.
+- Nullable `broadcast` resource contains documented fields: `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime`, `tags`, `defaultLanguage`, `defaultAudioLanguage`, and `status`. The five timestamp-like fields are strings; `tags` is nullable array of strings; other listed resource fields are nullable strings. Top-level `isTest` is boolean. Neither root nor nested JSON Schema has a `required` array, despite rendered Properties labels. No date-time format is declared.
 - No person/actor/creator/moderator/broadcaster identity is defined. `channelId` is a broadcast resource field, not proof of a person identity.
 - Implementation: `headless_event_policy._youtube_broadcast_removed_context`, exact YouTube/BroadcastRemoved dispatch and dedicated guidance. Bounded documented metadata only; title/description marked untrusted; tags bounded; malformed/null fields ignored; strict boolean `isTest`.
 - Regression tests cover resource/identity separation, conflicting injected identities, untrusted title/description, timestamp/type handling, null/malformed metadata, strict booleans and source isolation.
@@ -9184,4 +9184,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Rechecked the current official draft-04 WebSocket schema. Root and nested broadcast definitions contain no `required` arrays; rendered required labels are not JSON Schema requiredness.
 - Confirmed nullable `broadcast`, nullable string resource fields, five timestamp-like string fields without a declared date-time format, nullable string-array `tags`, and boolean `isTest`.
 - Corrected the event context label and marked every provider-supplied broadcast value untrusted, not only title and description.
+- Added adversarial regressions for prompt-injection-shaped metadata, nullability, malformed types, undeclared properties and requiredness guidance. Tests added but not executed.
+
+
+#### Field-level traceability refresh — `YouTube.BroadcastStarted`
+
+- Rechecked the current official draft-04 WebSocket schema. Root and nested broadcast definitions contain no `required` arrays; rendered required labels are not JSON Schema requiredness.
+- Confirmed nullable `broadcast`, nullable string resource fields, five timestamp-like string fields without a declared date-time format, nullable string-array `tags`, and boolean `isTest`.
+- Corrected the duplicated broadcast context label and marked every provider-supplied broadcast value untrusted, not only title and description.
 - Added adversarial regressions for prompt-injection-shaped metadata, nullability, malformed types, undeclared properties and requiredness guidance. Tests added but not executed.
