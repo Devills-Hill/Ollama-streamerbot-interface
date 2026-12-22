@@ -26007,3 +26007,65 @@ def test_vtube_studio_item_event_is_exact_source_only_and_suppresses_side_effect
     assert "item manipulation" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+
+def test_vtube_studio_model_animation_keeps_undocumented_animation_payload_opaque():
+    payload = {
+        "animationEventData": "private-event-data",
+        "animationEventTime": 0.423317,
+        "animationEventType": "Start",
+        "animationLength": 1.667,
+        "animationName": "private-animation.motion3.json",
+        "isIdleAnimation": True, "isLive2DItem": False,
+        "model": "private-model", "user": "private-user",
+    }
+    result = event_context_from_data(payload, "ModelAnimation", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.ModelAnimation" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-event-data", "0.423317", "Start", "1.667",
+                   "private-animation.motion3.json", "private-model", "private-user"):
+        assert secret not in result
+    guidance = event_reaction_guidance("VTubeStudio", "ModelAnimation", payload)
+    assert "opaque and silent" in guidance
+    assert "animationEventData" in guidance
+    assert "No animation control" in guidance
+
+
+def test_vtube_studio_model_animation_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {},
+                    {"animationName": None, "animationLength": []}):
+        result = event_context_from_data(payload, "ModelAnimation", "VTubeStudio")
+        assert "OPAQUE EVENT: VTubeStudio.ModelAnimation" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_vtube_studio_model_animation_ignores_injected_integration_and_action_fields():
+    payload = {
+        "animationName": "InjectedAnimation", "animationLength": 999,
+        "animationEventType": "InjectedType", "isIdleAnimation": True,
+        "isLive2DItem": True, "host": "private-host", "port": 8001,
+        "apiKey": "private-api-key", "accessToken": "private-token",
+        "command": "play-animation",
+    }
+    result = event_context_from_data(payload, "ModelAnimation", "VTubeStudio")
+    for secret in ("InjectedAnimation", "999", "InjectedType", "private-host",
+                   "8001", "private-api-key", "private-token", "play-animation"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_vtube_studio_model_animation_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"animationName": "private-animation", "user": "private-user"}
+    result = event_context_from_data(payload, "ModelAnimation", "VTubeStudio")
+    wrong_source = event_context_from_data(payload, "ModelAnimation", "Voicemod")
+    wrong_type = event_context_from_data(payload, "Connected", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.ModelAnimation" in result
+    assert "OPAQUE EVENT: VTubeStudio.ModelAnimation" not in wrong_source
+    assert "OPAQUE EVENT: VTubeStudio.ModelAnimation" not in wrong_type
+    assert "private-animation" not in result
+    guidance = event_reaction_guidance("VTubeStudio", "ModelAnimation", payload)
+    assert "animation control" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
