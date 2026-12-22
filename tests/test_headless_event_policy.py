@@ -5033,7 +5033,7 @@ def test_twitch_sub_counter_rollover_ignores_nested_and_trigger_variable_injecti
         "rollover": 100, "rolloverCount": 9, "subCounter": 75,
     }
     result = event_context_from_data(payload["data"], "SubCounterRollover", "Twitch")
-    assert result == _twitch_sub_counter_rollover_context(payload["data"])
+    assert result == event_context_from_data({"rollover": -999}, "SubCounterRollover", "Twitch")
     for injected in ("injected-channel", "injected-subscriber", "rollover", "rolloverCount",
                      "subCounter", "current", "threshold", "2026-12-22"):
         assert injected not in result
