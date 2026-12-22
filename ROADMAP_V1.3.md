@@ -3897,7 +3897,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Inputs (5)
 
-- [ ] `Inputs.InputControllerAxis`
+- [x] `Inputs.InputControllerAxis` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Inputs.InputControllerButton`
 - [ ] `Inputs.InputControllerHat`
 - [ ] `Inputs.InputKeyPress`
@@ -6796,3 +6796,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Slug and URL are untrusted clip-resource metadata. The schema defines no creator, viewer, broadcaster, actor or target identity; none is inferred. The event alone does not authorize a public reaction.
 - Implementation: `headless_event_policy._hyperate_twitch_clip_created_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for valid resource fields, missing/null/wrong-type/malformed values, oversized/control-character data, injected identities, ignored properties and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Inputs.InputControllerAxis` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/inputs/input-controller-axis
+- Documentation result: **No Schema Available**. The client example only subscribes to `Inputs.InputControllerAxis` and logs the event source, type and data. Separate Input Action trigger variables are not WebSocket payload schema and are not used as evidence.
+- Exact source/event key: `Inputs.InputControllerAxis`.
+- Disposition: payload remains opaque. No controller/device identity, axis number/name/value/direction, threshold, calibration, input device, connected state, player/user identity, timestamp, broadcaster or other payload fact is inferred or extracted.
+- Prompt guidance preserves all identities/facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._inputs_controller_axis_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected controller/axis/value/direction/user/broadcaster facts, malformed/null payloads, trigger-variable/other-event injection, source isolation and public-reaction suppression. Tests were added but not executed; no live packet acceptance is claimed.
