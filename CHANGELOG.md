@@ -1,4 +1,7 @@
 ## December 22, 2026
+- V1.3: completed `Elgato.CameraHubWebcamAutoFocusEnabled` audit. The official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling. Autofocus state/mode, focus distance, focus lock, lens/camera/webcam/device identity or model, media properties, identities, content and timestamp remain unknown. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected focus/lens/device/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubWebcamAutoWhiteBalanceDisabled`.
+
+## December 22, 2026
 - V1.3: completed `Elgato.CameraHubWebcamAutoFocusDisabled` audit. The official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling. Autofocus state/mode, focus distance, focus lock, lens/camera/webcam/device identity or model, media properties, identities, content and timestamp remain unknown. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected focus/lens/device/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubWebcamAutoFocusEnabled`.
 
 ## December 22, 2026
