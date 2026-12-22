@@ -26723,3 +26723,86 @@ def test_twitch_broadcaster_eventsub_disconnected_is_source_specific_and_non_rea
     assert "private-account" not in other_source
     guidance = event_reaction_guidance("Twitch", "BroadcasterEventSubDisconnected", payload)
     assert "do not generate a public reaction" in guidance
+
+
+def test_twitch_watch_streak_uses_schema_user_and_broadcaster_as_distinct_roles():
+    payload = {
+        "user": {"id": "viewer-17", "login": "streak_owner", "name": "Streak Owner",
+                 "type": "viewer", "role": 0, "subscribed": False,
+                 "subscriptionTier": None, "monthsSubscribed": 0},
+        "broadcaster": {"id": "channel-9", "login": "channel_owner",
+                        "name": "Channel Owner", "type": "broadcaster"},
+        "streakCount": 5,
+        "channelPointsAwarded": 450,
+        "isTest": False,
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": True,
+        "createdAt": "2026-12-22T10:00:00Z",
+        "messageId": "private-message-id",
+        "systemMessage": "untrusted system text",
+        "text": "untrusted text",
+        "parts": [{"text": "untrusted part"}],
+    }
+    result = event_context_from_data(payload, "WatchStreak", "Twitch")
+    assert "EVENT SUBJECT / STREAK OWNER{provider_id=viewer-17, login=streak_owner, display_name=Streak Owner}" in result
+    assert "CHANNEL BROADCASTER (context only; NOT the streak owner){provider_id=channel-9, login=channel_owner, display_name=Channel Owner}" in result
+    assert "streak_count=5" in result
+    assert "channel_points_awarded=450" in result
+    assert "is_test=false" in result
+    assert "is_in_shared_chat=true" in result
+    assert "is_shared_chat_host=false" in result
+    assert "is_from_shared_chat_guest=true" in result
+    for secret in ("private-message-id", "untrusted system text", "untrusted text", "untrusted part"):
+        assert secret not in result
+
+
+def test_twitch_watch_streak_null_user_never_substitutes_broadcaster():
+    payload = {
+        "user": None,
+        "broadcaster": {"id": "channel-9", "login": "channel_owner", "name": "Channel Owner"},
+        "streakCount": 3,
+        "channelPointsAwarded": 100,
+    }
+    result = event_context_from_data(payload, "WatchStreak", "Twitch")
+    assert "EVENT SUBJECT / STREAK OWNER=unknown" in result
+    assert "STREAK OWNER IS UNKNOWN" in result
+    assert "channel_owner" in result
+    assert "channel_owner" not in result.split("STREAK OWNER IS UNKNOWN")[0].split("CHANNEL BROADCASTER")[0]
+
+
+def test_twitch_watch_streak_rejects_malformed_identities_and_non_boolean_flags():
+    payload = {
+        "user": {"id": 123, "login": "  ", "name": ["not", "a", "name"]},
+        "broadcaster": [],
+        "streakCount": True,
+        "channelPointsAwarded": 1.5,
+        "isTest": 1,
+        "isInSharedChat": "true",
+        "isSharedChatHost": None,
+        "isFromSharedChatGuest": [],
+    }
+    result = event_context_from_data(payload, "WatchStreak", "Twitch")
+    assert "EVENT SUBJECT / STREAK OWNER=unknown" in result
+    assert "CHANNEL BROADCASTER (context only; NOT the streak owner)=unknown" in result
+    for fact in ("streak_count=", "channel_points_awarded=", "is_test=", "is_in_shared_chat=",
+                 "is_shared_chat_host=", "is_from_shared_chat_guest="):
+        assert fact not in result
+
+
+def test_twitch_watch_streak_contract_is_exact_source_and_ignores_action_variables():
+    payload = {
+        "user": {"id": "private-user", "login": "private-login", "name": "Private Name"},
+        "broadcaster": {"id": "private-channel", "login": "private-channel-login"},
+        "watchStreak": 99,
+        "watchStreakId": "private-trigger-id",
+        "systemMessage": "private trigger text",
+    }
+    wrong_source = event_context_from_data(payload, "WatchStreak", "YouTube")
+    assert "OPAQUE EVENT: YouTube.WatchStreak" in wrong_source
+    for secret in ("private-user", "private-login", "Private Name", "private-channel",
+                   "private-trigger-id", "private trigger text", "99"):
+        assert secret not in wrong_source
+    guidance = event_reaction_guidance("Twitch", "WatchStreak", payload)
+    assert "watchStreak" in guidance or "WatchStreak" in guidance
+    assert "Action trigger" not in event_context_from_data(payload, "WatchStreak", "Twitch")
