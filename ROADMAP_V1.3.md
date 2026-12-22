@@ -3891,7 +3891,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 #### HypeRate.io (4)
 
 - [x] `HypeRate.io.Connected` — official WebSocket page explicitly has No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `HypeRate.io.Disconnected`
+- [x] `HypeRate.io.Disconnected` — official WebSocket page explicitly has No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `HypeRate.io.HeartRatePulse`
 - [ ] `HypeRate.io.TwitchClipCreated`
 
@@ -6765,3 +6765,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Connection/account/user/channel/broadcaster/device/session/status/timestamp/endpoint/credential facts remain unknown. Separate Action trigger variables and other event contracts are not used to infer WebSocket payload fields.
 - Supplied content remains untrusted; no public reaction is authorized solely by this event.
 - Three adversarial regression tests cover injected identity/status/connection facts, malformed/null payloads, source isolation and reaction suppression. Tests not run.
+
+#### Completed event disposition — `HypeRate.io.Disconnected` (opaque/silent)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/hype-rate/disconnected
+- The page explicitly states **No Schema Available**; its client example only subscribes and logs event metadata/data. No payload properties are documented.
+- Exact source/event key: `HypeRate.Disconnected`. Implemented `_hyperate_disconnected_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Disconnection/account/user/channel/broadcaster/device/session/reason/status/timestamp/endpoint/credential facts remain unknown. Separate Action trigger variables and other event contracts are not used to infer WebSocket payload fields.
+- Supplied content remains untrusted; no public reaction is authorized solely by this event.
+- Three adversarial regression tests cover injected identity/disconnection facts, malformed/null payloads, source isolation and reaction suppression. Tests not run.
