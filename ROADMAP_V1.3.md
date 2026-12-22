@@ -5197,7 +5197,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._stream_loots_pack_purchased_context`, exact-source/event dispatch and exact-event `event_reaction_guidance`.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected trigger/integration fields, exact source/event isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Stream Loots.Reaction`
+- [x] `Stream Loots.Reaction` — canonical WebSocket event `StreamLoots.Reaction`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Stream Loots.Reaction` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/stream-loots/reaction
+- Documentation result: **No Schema Available**. The page defines no event payload schema; its client example only logs the event envelope and `data`.
+- Exact source/event key: `StreamLoots.Reaction`.
+- The separate Reaction Action trigger page is marked **Documentation Needed** and supplies no trigger-variable contract or payload schema. StreamLoots integration configuration, Alerts Widget URL and external StreamLoots protocols are not schema evidence.
+- Disposition: payload is opaque. No reactor/participant identity, username, avatar, reaction name/type/content, card or pack identity, reaction value/count, message, account/channel identity, user, broadcaster, timestamp, status, result or other payload fact is extracted or inferred.
+- Supplied content remains untrusted. No game/control interaction, purchase/payment operation, credential access, account/configuration change or public reaction is authorized.
+- Implementation: `headless_event_policy._stream_loots_reaction_context`, exact-source/event dispatch and exact-event `event_reaction_guidance`.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected trigger/integration fields, exact source/event isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Streamer.bot (1)
 
