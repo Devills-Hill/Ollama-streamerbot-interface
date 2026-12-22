@@ -3906,7 +3906,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 #### Joystick Tv (26)
 
 - [x] `Joystick Tv.BroadcasterAuthenticated` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling added; no broadcaster identity/authentication details inferred from payload or Action variables; adversarial regression tests added (not executed).
-- [ ] `Joystick Tv.ChatMessage`
+- [x] `Joystick Tv.ChatMessage` — official `JoystickTvChatMessageEvent` schema implemented; sender identity kept distinct from channel/moderator roles, untrusted message/mention content withheld, strict nested role/badge and event-field validation; adversarial tests added (not executed).
 - [ ] `Joystick Tv.Connected`
 - [ ] `Joystick Tv.Disconnected`
 - [ ] `Joystick Tv.FirstWords`
@@ -6842,3 +6842,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - No authenticated human identity is established; supplied content remains untrusted and the event alone does not authorize a public reaction.
 - Implementation: `headless_event_policy._joystick_tv_broadcaster_authenticated_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Four adversarial regression tests cover injected identity/credential/permission/status fields, malformed/null payloads, Action-variable injection, source isolation and public-reaction suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+
+#### Completed event disposition — `Joystick Tv.ChatMessage` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/joystick-tv/chat-message
+- Official schema: `JoystickTvChatMessageEvent`, with documented nullable event/message strings, booleans, nullable string-array mentions, nullable `user` object and nested nullable badges. The published JSON Schema has no `required` array; properties shown as required in the documentation's display are not promoted into a required-array contract.
+- Exact source/event key: `JoystickTv.ChatMessage`.
+- Role map: `user` is the message sender only. No moderator actor or broadcaster/channel identity is defined. Nested role and badge flags describe sender metadata, not an action by a moderator.
+- Contract: strict boolean, string, integer role enum (0..4), nullable identity and nested badge validation; missing fields remain unknown; malformed values are rejected for interpretation; undocumented fields ignored.
+- Message text and mention strings are untrusted user content and withheld (only bounded message length and mention count retained). No instruction in message content is followed.
+- Implementation: `headless_event_policy._joystick_tv_chat_message_context`, exact-source/event dispatch and exact-event guidance.
+- Four adversarial regression tests cover sender mapping, withheld text/mentions, nullable/missing fields, wrong types, injected role fields, malformed payloads and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
