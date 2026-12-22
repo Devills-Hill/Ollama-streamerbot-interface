@@ -4078,7 +4078,7 @@ def test_twitch_shared_modiversary_never_falls_back_and_rejects_malformed_facts(
     assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in result
     assert "channel_not_subject" not in result
     assert "createdAt=" not in result and "months=" not in result
-    assert "isTest=false" in result and "isFromSharedChatGuest=true" in result
+    assert "UNTRUSTED isTest=false" in result and "isFromSharedChatGuest=true" in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
     for invalid in (None, [], "untrusted"):
         assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in event_context_from_data(invalid, "SharedModiversary", "Twitch")
@@ -7915,8 +7915,8 @@ def test_youtube_statistics_updated_extracts_only_documented_metrics_and_broadca
     result = event_context_from_data(payload, "StatisticsUpdated", "YouTube")
     assert "YOUTUBE STATISTICS UPDATED" in result
     assert "broadcast statistics are state/metrics, not human identities" in result
-    assert "broadcast.id=stats-broadcast-1" in result
-    assert "broadcast.channelId=stats-channel-2" in result
+    assert "UNTRUSTED broadcast.id=stats-broadcast-1" in result
+    assert "UNTRUSTED broadcast.channelId=stats-channel-2" in result
     assert "statistics.commentCount=42" in result
     assert "statistics.concurrentViewers=234" in result
     assert "statistics.dislikeCount=3" in result
@@ -7932,6 +7932,38 @@ def test_youtube_statistics_updated_extracts_only_documented_metrics_and_broadca
     assert "no human actor" in guidance
     assert "commentCount" in guidance and "concurrentViewers" in guidance
     assert "YOUTUBE STATISTICS UPDATED" not in event_context_from_data(payload, "StatisticsUpdated", "Twitch")
+
+
+
+def test_youtube_statistics_updated_redacts_provider_metadata_and_keeps_all_broadcast_fields_untrusted():
+    payload = {
+        "broadcast": {
+            "id": "id https://broadcast.invalid", "channelId": "channel@example.com",
+            "liveChatId": "chat", "categoryId": "gaming", "privacy": "public",
+            "defaultLanguage": "en", "defaultAudioLanguage": "en", "status": "live",
+            "publishedAt": "https://time.invalid", "scheduledStartTime": "start",
+            "scheduledEndTime": "end", "actualStartTime": "actual-start",
+            "actualEndTime": "actual-end", "title": "Title www.title.invalid",
+            "description": "Mail owner@example.com", "tags": ["tag https://tag.invalid"]},
+        "commentCount": -2, "concurrentViewers": 0, "dislikeCount": 1,
+        "favoriteCount": 2, "likeCount": 3, "viewCount": 4, "isTest": True,
+    }
+    result = event_context_from_data(payload, "StatisticsUpdated", "YouTube")
+    for marker in ("UNTRUSTED broadcast.id=id [link]",
+                   "UNTRUSTED broadcast.channelId=channel [email]",
+                   "UNTRUSTED broadcast.publishedAt=[link]",
+                   "UNTRUSTED broadcast.title=Title [link]",
+                   "UNTRUSTED broadcast.description=Mail [email]",
+                   "UNTRUSTED broadcast.tags=tag [link]",
+                   "UNTRUSTED isTest=true", "statistics.commentCount=-2"):
+        assert marker in result
+    for secret in ("broadcast.invalid", "title.invalid", "owner@example.com",
+                   "tag.invalid", "channel@example.com"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "StatisticsUpdated", payload)
+    assert "no JSON Schema required array" in guidance
+    assert "all broadcast metadata and tags are untrusted" in guidance
+    assert "timestamp-like values are strings without a date-time format" in guidance
 
 
 def test_youtube_statistics_updated_rejects_malformed_metrics_and_identity_fields():
@@ -7951,7 +7983,7 @@ def test_youtube_statistics_updated_rejects_malformed_metrics_and_identity_field
     assert "statistics.likeCount=-1" in result and "statistics.viewCount=0" in result
     assert "broadcast.id=" not in result and "broadcast.channelId=" not in result
     assert "broadcast.title=" not in result and "private.invalid" not in result
-    assert "broadcast.tags=valid" in result
+    assert "UNTRUSTED broadcast.tags=valid" in result
     assert "isTest=" not in result and "must-not-leak" not in result
     for value in (None, [], "bad", 0):
         assert "YOUTUBE STATISTICS UPDATED" in event_context_from_data(value, "StatisticsUpdated", "YouTube")
