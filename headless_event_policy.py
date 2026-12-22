@@ -545,7 +545,7 @@ def _twitch_shared_chat_raid_context(data: dict | None) -> str:
             if isinstance(value, str) and value.strip() and len(value.strip()) <= 40 and not any(ord(ch) < 32 for ch in value):
                 parts.append(f"user_{field}={' '.join(value.split())}")
     viewer_count = data.get("viewerCount")
-    if isinstance(viewer_count, int) and not isinstance(viewer_count, bool) and 0 <= viewer_count <= 2_147_483_647:
+    if isinstance(viewer_count, int) and not isinstance(viewer_count, bool) and -2_147_483_648 <= viewer_count <= 2_147_483_647:
         parts.append(f"viewerCount={viewer_count}")
     created = data.get("createdAt")
     if isinstance(created, str) and created.strip() and len(created.strip()) <= 100 and not any(ord(ch) < 32 for ch in created):
