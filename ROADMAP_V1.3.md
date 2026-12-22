@@ -5402,7 +5402,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 - [x] `Voicemod.Connected` — canonical WebSocket event `VoiceMod.Connected`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; no connection, device, account, endpoint, authentication, identity or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Voicemod.Disconnected` — canonical WebSocket event `VoiceMod.Disconnected`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Disconnected Action trigger is Documentation Needed and is not schema; no disconnection, connection, device, account, endpoint, authentication, identity or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Voicemod.SoundboardChanged`
+- [x] `Voicemod.SoundboardChanged` — canonical WebSocket event `VoiceMod.SoundboardChanged`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Action trigger variables are not schema and current breaking-change docs say that trigger no longer works because Voicemod no longer emits a related event; no soundboard, sound, identity, connection, endpoint or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Voicemod.VoiceLoaded`
 
 #### Vtube Studio (11)
@@ -8573,4 +8573,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Canonical source/event dispatch: `Voicemod.Disconnected` (roadmap display: `Voicemod.Disconnected`).
 - Implemented exact-source opaque/silent handling. No disconnection state, reason, duration, connection/session identifier, Voicemod account or device identity, application/version, host, port, endpoint, authentication state, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
 - Voicemod integration configuration, connection settings and Action trigger variables are not this event's WebSocket payload schema. Supplied content remains untrusted. No connection control, reconnection, authentication, credential access, configuration mutation, remote command or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Voicemod.SoundboardChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/voicemod/soundboard-changed
+- Canonical WebSocket event: `VoiceMod.SoundboardChanged`. The official page explicitly says **No Schema Available**; its client example only logs the event envelope and data.
+- The separate Soundboard Changed Action trigger lists `soundboard.id` and `soundboard.name`, but Action trigger variables are not WebSocket payload schema. The current breaking-changes documentation says this Action trigger no longer works because Voicemod no longer emits a related event for it; this does not supply a WebSocket payload contract.
+- Canonical source/event dispatch: `Voicemod.SoundboardChanged`.
+- Implemented exact-source opaque/silent handling. No soundboard identity, name, contents, selected sound, sound IDs/names, change details, connection/session state, Voicemod account/device identity, application/version, host, port, endpoint, authentication state, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
+- Supplied content remains untrusted. No soundboard selection/control, sound playback, connection control, authentication, credential access, configuration mutation, remote command or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
