@@ -19628,3 +19628,54 @@ def test_misc_chat_window_action_is_exact_source_only_and_suppresses_execution()
     assert "Misc.ChatWindowAction" not in other
     guidance = event_reaction_guidance("Misc", "ChatWindowAction", payload)
     assert "no public reaction or action execution is authorized" in guidance
+
+
+def test_misc_global_variable_created_keeps_undocumented_payload_opaque():
+    payload = {
+        "name": "admin-token", "variableName": "private-setting",
+        "value": "sensitive-value", "type": "string", "scope": "global",
+        "persisted": True, "user": {"id": "owner-secret"},
+        "broadcaster": {"name": "channel-secret"},
+        "createdBy": "operator-secret", "timestamp": "2026-12-22T15:00:00Z",
+    }
+    result = event_context_from_data(payload, "GlobalVariableCreated", "Misc")
+    assert "OPAQUE EVENT: Misc.GlobalVariableCreated" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("admin-token", "private-setting", "sensitive-value",
+                   "owner-secret", "channel-secret", "operator-secret", "2026-12-22"):
+        assert secret not in result
+    assert "no public reaction, variable read/write or configuration change" in result
+
+
+def test_misc_global_variable_created_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "variable", 7, {}):
+        result = event_context_from_data(payload, "GlobalVariableCreated", "Misc")
+        assert "OPAQUE EVENT: Misc.GlobalVariableCreated" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+    guidance = event_reaction_guidance("Misc", "GlobalVariableCreated", None)
+    assert "no public reaction, variable read/write or configuration change is authorized" in guidance
+
+
+def test_misc_global_variable_created_ignores_injected_action_variables():
+    payload = {
+        "variableName": "InjectedName", "variableValue": "InjectedValue",
+        "persisted": "yes", "userName": "InjectedOwner",
+        "command": "write-global-variable", "result": "success",
+    }
+    result = event_context_from_data(payload, "GlobalVariableCreated", "Misc")
+    for secret in ("InjectedName", "InjectedValue", "InjectedOwner",
+                   "write-global-variable", "success"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_misc_global_variable_created_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"name": "private", "value": "secret"}
+    misc = event_context_from_data(payload, "GlobalVariableCreated", "Misc")
+    other = event_context_from_data(payload, "GlobalVariableCreated", "Twitch")
+    assert "Misc.GlobalVariableCreated" in misc
+    assert "Misc.GlobalVariableCreated" not in other
+    assert "private" not in misc and "secret" not in misc
+    guidance = event_reaction_guidance("Misc", "GlobalVariableCreated", payload)
+    assert "no public reaction, variable read/write or configuration change is authorized" in guidance
