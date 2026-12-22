@@ -3612,7 +3612,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.WaveLinkInputLevelMeterChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; audio levels, input/device identities and related facts remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkInputMuteChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; mute state and input/device identities remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkInputNameChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; input names and input/device identities remain unknown; adversarial regression tests added (not executed).
-- [ ] `Elgato.WaveLinkInputVolumeChanged`
+- [x] `Elgato.WaveLinkInputVolumeChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; volume values and input/device identities remain unknown; adversarial regression tests added (not executed).
 - [ ] `Elgato.WaveLinkMicrophoneBalanceChanged`
 - [ ] `Elgato.WaveLinkMicrophoneGainChanged`
 - [ ] `Elgato.WaveLinkMicrophoneMuteChanged`
@@ -6204,4 +6204,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Prompt guidance prohibits inferring input-name/identity details from undocumented fields or Action trigger variables and prohibits public reaction.
 - Implementation: `headless_event_policy._elgato_wave_link_input_name_changed_context` with exact source/event dispatch and guidance.
 - Regression coverage added for injected name/input/device/routing/configuration/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+
+#### Completed event disposition — `Elgato.WaveLinkInputVolumeChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/wave-link-input-volume-changed
+- Documentation result: **No Schema Available**. No payload properties are documented; the client example only subscribes and logs event metadata/data. Elgato Action trigger variables are not WebSocket schema.
+- Exact source/event key: `Elgato.WaveLinkInputVolumeChanged`.
+- Disposition: payload is opaque. No volume value, level, percentage, scale, units, previous/current volume, mute state, input/device identity, routing, mix, profile, channel, timing, timestamp, Wave Link instance identity/version, owner, user, broadcaster or content is inferred or extracted.
+- Prompt guidance prohibits inferring volume/input details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_wave_link_input_volume_changed_context` with exact source/event dispatch and guidance.
+- Regression coverage added for injected volume, state, input/device, routing/configuration, identity and content fields; malformed/null payloads; public-reaction suppression; and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
