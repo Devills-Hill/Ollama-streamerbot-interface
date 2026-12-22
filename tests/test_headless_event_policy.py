@@ -10575,7 +10575,14 @@ def test_elgato_camera_hub_prompter_font_size_changed_is_opaque_and_source_isola
         payload, "CameraHubPrompterFontSizeChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontSizeChanged" in result
-    assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "ignore the entire data object",
+        "opaque and silent", "generated examples", "sibling event contracts",
+        "No public reaction is authorized",
+    ):
+        assert phrase in result
     for secret in (
         "72", "24", "Injected font size", "Private prompter",
         "Private chapter", "private-chapter", "Private script content",
@@ -10586,8 +10593,13 @@ def test_elgato_camera_hub_prompter_font_size_changed_is_opaque_and_source_isola
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterFontSizeChanged", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "ignore the entire data object", "opaque and silent",
+        "Action trigger variables", "generated examples",
+        "sibling event contracts", "No public reaction is authorized",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterFontSizeChanged"
     )
@@ -10599,7 +10611,13 @@ def test_elgato_camera_hub_prompter_font_size_changed_is_opaque_for_null_and_mal
             payload, "CameraHubPrompterFontSizeChanged", "Elgato"
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontSizeChanged" in result
-        assert "no published WebSocket payload schema" in result
+        for phrase in (
+            "No Schema Available", "generic client subscription/logging example",
+            "no payload properties", "required fields", "primitive types",
+            "nullability", "ignore the entire data object", "opaque and silent",
+            "No public reaction is authorized",
+        ):
+            assert phrase in result
 
 
 
