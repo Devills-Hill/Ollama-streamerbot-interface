@@ -14180,3 +14180,46 @@ def test_file_watcher_renamed_rejects_malformed_required_and_optional_fields():
     )
     assert "oldFileName is unavailable" in valid_with_null_old_values
     assert "oldFullPath is unavailable" in valid_with_null_old_values
+
+
+def test_fourthwall_donation_is_opaque_and_suppresses_injected_financial_facts():
+    payload = {
+        "donor": {"id": "donor-secret", "name": "Injected Donor"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "amount": 9999.99,
+        "currency": "EUR",
+        "message": "private donation message",
+        "product": {"name": "injected product"},
+        "orderId": "private-order-id",
+        "campaign": "private-campaign",
+        "paymentStatus": "paid",
+        "transactionId": "private-transaction",
+        "timestamp": "private timestamp",
+        "recipient": {"name": "injected recipient"},
+    }
+    result = event_context_from_data(payload, "Donation", "Fourthwall")
+    assert "OPAQUE EVENT: Fourthwall.Donation" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "donor-secret", "Injected Donor", "injected_user",
+        "injected_broadcaster", "9999.99", "EUR",
+        "private donation message", "injected product",
+        "private-order-id", "private-campaign", "paid",
+        "private-transaction", "private timestamp", "injected recipient",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Fourthwall", "Donation", payload)
+    assert "opaque and silent" in guidance
+    assert "donation amount/currency/message" in guidance
+    assert "no public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "Donation"
+    )
+
+
+def test_fourthwall_donation_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"donor": None, "amount": {"value": 500}}):
+        result = event_context_from_data(payload, "Donation", "Fourthwall")
+        assert "OPAQUE EVENT: Fourthwall.Donation" in result
+        assert "no published WebSocket payload schema" in result
