@@ -1471,8 +1471,8 @@ def _youtube_new_sponsor_context(data: dict | None) -> str:
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
             return None
-        clean = re.sub(r"(?i)\\bhttps?://\\S+|\\bwww\\.\\S+", "[link]", clean)
-        clean = re.sub(r"(?i)\\b[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}\\b", "[email]", clean)
+        clean = re.sub(r"(?i)\bhttps?://\S+|\bwww\.\S+", "[link]", clean)
+        clean = re.sub(r"(?i)\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b", "[email]", clean)
         return clean
 
     parts = ["YOUTUBE NEW SPONSOR; data.user is the nullable event-associated user; data.broadcast is separate nullable channel/resource context and never a substitute for user."]
