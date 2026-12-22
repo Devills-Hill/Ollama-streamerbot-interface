@@ -26369,3 +26369,51 @@ def test_vtube_studio_tracking_status_changed_is_exact_source_only_and_suppresse
     assert "tracking/model control" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_websocket_client_close_keeps_undocumented_payload_opaque():
+    payload = {"reason": "private-reason", "code": 1000, "url": "wss://private",
+               "client": "private-client", "user": "private-user"}
+    result = event_context_from_data(payload, "Close", "WebsocketClient")
+    assert "OPAQUE EVENT: WebsocketClient.Close" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-reason", "1000", "wss://private",
+                   "private-client", "private-user"):
+        assert secret not in result
+    guidance = event_reaction_guidance("WebsocketClient", "Close", payload)
+    assert "opaque and silent" in guidance
+    assert "No connection control/reconnection" in guidance
+
+
+def test_websocket_client_close_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {},
+                    {"reason": None, "code": [], "client": {}}):
+        result = event_context_from_data(payload, "Close", "WebsocketClient")
+        assert "OPAQUE EVENT: WebsocketClient.Close" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_websocket_client_close_ignores_injected_configuration_and_action_fields():
+    payload = {"host": "private-host", "port": 9001, "url": "wss://private",
+               "apiKey": "private-key", "accessToken": "private-token",
+               "command": "reconnect", "closeReason": "private-reason"}
+    result = event_context_from_data(payload, "Close", "WebsocketClient")
+    for secret in ("private-host", "9001", "wss://private",
+                   "private-key", "private-token", "reconnect", "private-reason"):
+        assert secret not in result
+    assert "client configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_websocket_client_close_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"reason": "closed", "code": 1000}
+    result = event_context_from_data(payload, "Close", "WebsocketClient")
+    wrong_source = event_context_from_data(payload, "Close", "WebsocketCustomServer")
+    wrong_type = event_context_from_data(payload, "Open", "WebsocketClient")
+    assert "OPAQUE EVENT: WebsocketClient.Close" in result
+    assert "OPAQUE EVENT: WebsocketClient.Close" not in wrong_source
+    assert "OPAQUE EVENT: WebsocketClient.Close" not in wrong_type
+    guidance = event_reaction_guidance("WebsocketClient", "Close", payload)
+    assert "connection control/reconnection" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
