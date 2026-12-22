@@ -4823,3 +4823,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3 field-level traceability: audited current `YouTube.BetterTTVEmoteAdded` draft-04 `EmoteHandlerEmoteData` schema. Confirmed nullable name/type/imageUrl strings, boolean zeroWidth, no JSON Schema required array despite the rendered required label, and no human actor/subject. Retained bounded name/type, strict boolean and complete imageUrl withholding; added two adversarial regressions for bounds, nulls and injected identities/URLs. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `YouTube.BetterTTVEmoteRemoved`.
+
+
+## December 22, 2026
+- V1.3 field-level traceability: refreshed current YouTube.BetterTTVEmoteRemoved official docs and corrected its stale opaque classification. The current draft-04 EmoteHandlerEmoteData schema defines nullable name/type/imageUrl strings and boolean zeroWidth, with no JSON Schema required array despite the rendered label. Added exact-source resource formatting with bounded name/type, strict boolean and imageUrl withholding; no human actor is defined. Added three adversarial regressions. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: YouTube.BroadcastAdded.
