@@ -9552,16 +9552,23 @@ def test_elgato_camera_hub_connected_without_schema_is_opaque_and_silent():
     }
     result = event_context_from_data(payload, "CameraHubConnected", "Elgato")
     assert "OPAQUE EVENT: Elgato.CameraHubConnected" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    assert "no payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "ignore the entire data object" in result
     for secret in ("Injected Device", "private-device", "Injected Camera",
                    "private-camera", "Injected Owner", "private-owner",
                    "private-broadcaster", "connected", "private-model",
                    "private-address", "private-settings"):
         assert secret not in result
     guidance = event_reaction_guidance("Elgato", "CameraHubConnected", payload)
-    assert "no published WebSocket payload schema" in guidance
-    assert "opaque and silent" in guidance
-    assert "Elgato trigger variables" in guidance
+    for phrase in ("No Schema Available", "generic client subscription/logging example",
+                   "no payload properties", "required fields", "primitive types", "nullability",
+                   "opaque and silent", "Elgato trigger variables", "generated examples"):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(payload, "CameraHubConnected", "Twitch")
 
 
