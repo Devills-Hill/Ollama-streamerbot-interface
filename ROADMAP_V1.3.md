@@ -5331,7 +5331,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Streamlabs.Donation` — official WebSocket page has no payload schema; exact-source opaque/silent disposition implemented; donor and financial facts withheld; regression tests added (not executed).
-- [ ] `Streamlabs.Merchandise`
+- [x] `Streamlabs.Merchandise` — official WebSocket page has no payload schema; exact-source opaque/silent disposition implemented; purchaser, product, order and financial facts withheld; regression tests added (not executed).
+
+#### Completed event disposition — `Streamlabs.Merchandise` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/streamlabs/merchandise
+- Documentation result: **No Schema Available**. The client example only logs the event envelope and data. The separate Streamlabs Merchandise Action trigger documents merchandiseFrom, merchandiseImageEscaped, merchandiseImageUrl, merchandiseMessage and merchandiseProduct variables, but Action trigger variables are not a WebSocket payload schema; integration configuration and the external Streamlabs Socket API protocol are not schema evidence.
+- Exact source/event key: `Streamlabs.Merchandise`.
+- Disposition: payload is opaque; no purchaser/buyer identity, username, avatar, merchandise product/item identity, product image or URL, merchandise message, order, purchase, payment, transaction, price, amount, currency, account/channel identity, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- Prompt guidance prohibits order/purchase processing, payment/refund, financial or account actions, credential access, configuration mutation, URL fetching and public reactions.
+- Implementation: `headless_event_policy._streamlabs_merchandise_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting buyer/user/broadcaster identities, injected product/image/order/payment fields, malformed/empty payloads, Action-trigger/integration-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Completed event disposition — `Streamlabs.Donation` (safely opaque)
 
