@@ -17272,6 +17272,56 @@ def test_joystick_tv_wheel_spin_claimed_handles_malformed_payloads_and_source_is
     assert "opaque" in guidance and "claimant" in guidance
 
 
+
+def test_kick_broadcaster_chat_connected_is_opaque_and_suppresses_public_reaction():
+    payload = {
+        "broadcaster": {"id": "channel-1", "name": "streamer"},
+        "user": {"id": "user-1", "name": "viewer"},
+        "chatConnected": True, "status": "connected",
+        "connectionId": "session-123",
+    }
+    result = event_context_from_data(payload, "BroadcasterChatConnected", "Kick")
+    assert "Kick.BroadcasterChatConnected" in result
+    assert "no published WebSocket payload schema" in result
+    assert "all identities and facts as unknown" in result
+    assert "No public reaction" in result
+    for secret in ("channel-1", "streamer", "user-1", "viewer", "connected", "session-123"):
+        assert secret not in result
+
+
+def test_kick_broadcaster_chat_connected_keeps_malformed_and_null_payloads_opaque():
+    for payload in (None, [], "connected", 7, {}):
+        result = event_context_from_data(payload, "BroadcasterChatConnected", "Kick")
+        assert "no published WebSocket payload schema" in result
+        assert "No public reaction" in result
+
+
+def test_kick_broadcaster_chat_connected_does_not_promote_action_variables_or_other_event_fields():
+    payload = {
+        "broadcasterUserId": "injected-account",
+        "accessToken": "secret-token",
+        "chatRoomId": "room-123",
+        "permissions": ["chat:write"],
+        "authentication": {"success": True},
+        "timestamp": "injected-time",
+        "actor": {"name": "injected-actor"},
+    }
+    result = event_context_from_data(payload, "BroadcasterChatConnected", "Kick")
+    for secret in ("injected-account", "secret-token", "room-123",
+                   "chat:write", "injected-time", "injected-actor"):
+        assert secret not in result
+    assert "no published WebSocket payload schema" in result
+    assert "No public reaction" in result
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "BroadcasterChatConnected", "Twitch"
+    )
+    guidance = event_reaction_guidance("Kick", "BroadcasterChatConnected", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "chat connection state" in guidance
+    assert "No public reaction is authorized" in guidance
+
+
+
 def test_kick_broadcaster_authenticated_is_opaque_and_suppresses_public_reaction():
     payload = {
         "broadcaster": {"id": "channel-1", "name": "streamer"},
