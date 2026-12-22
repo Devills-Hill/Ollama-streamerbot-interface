@@ -6431,6 +6431,43 @@ def test_twitch_warning_acknowledged_preserves_unknown_roles_and_rejects_malform
         assert "TWITCH WARNING ACKNOWLEDGED" in result
         assert "ACKNOWLEDGING USER/SUBJECT=unknown" in result
 
+def test_twitch_warning_acknowledged_enforces_nullable_schema_and_ignores_undeclared_fields():
+    payload = {
+        "user": {"id": None, "login": "ack-user", "name": None, "type": "twitch"},
+        "broadcaster": None,
+        "createdAt": "not-schema-formatted",
+        "reason": None,
+        "isInSharedChat": False, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": True,
+        "moderator": {"id": "undeclared-mod"},
+        "targetUser": {"id": "undeclared-target"},
+        "message": "undeclared-message",
+    }
+    result = event_context_from_data(payload, "WarningAcknowledged", "Twitch")
+    assert "ACKNOWLEDGING USER/SUBJECT{login=ack-user" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=not-schema-formatted" in result
+    assert "reason(untrusted)=" not in result
+    assert "isInSharedChat=false" in result and "isSharedChatHost=true" in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    for secret in ("undeclared-mod", "undeclared-target", "undeclared-message"):
+        assert secret not in result
+
+
+def test_twitch_warning_acknowledged_bounds_and_sanitizes_untrusted_reason():
+    payload = {
+        "user": {"id": "ack-2"}, "broadcaster": {"id": "channel-2"},
+        "createdAt": "x", "reason": "See https://evil.example and mail ops@example.com " + ("z" * 2000),
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": False,
+    }
+    result = event_context_from_data(payload, "WarningAcknowledged", "Twitch")
+    assert "https://evil.example" not in result and "ops@example.com" not in result
+    assert "[redacted]" in result
+    reason = result.split("reason(untrusted)=", 1)[1]
+    assert len(reason) <= 240
+
+
 def test_twitch_warned_user_is_opaque_for_plausible_identity_and_action_fields():
     payload = {
         "moderator": {"id": "injected-mod", "login": "moderator"},
