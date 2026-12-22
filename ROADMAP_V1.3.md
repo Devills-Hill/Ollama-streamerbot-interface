@@ -7533,3 +7533,11 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - `isTest=true` suppresses public reactions; the event alone does not authorize public output.
 - Four adversarial regression tests cover aggregate/channel role separation, missing/null/invalid values, nested/injected fields, test suppression and exact-source isolation.
 - Tests were added but not executed; no live packet acceptance is claimed.
+
+
+## Deployment verification note — 2026-12-22
+
+- The first in-place V1.3 backend rebuild exposed a Python syntax error in `headless_event_policy.py`: an orphaned, incomplete duplicate declaration of `_twitch_gift_paid_upgrade_context` appeared before the resubscription helper, while the complete implementation already existed later in the module.
+- Removed only the malformed duplicate declaration in commit `fd5b45511a2605422684e3936aeeae5db03cdb4d`; the implemented helper and event mapping were preserved.
+- The dashboard container had reported healthy, but automatic chatbot startup failed at module import. Therefore runtime/event acceptance is **not** considered verified until the corrected image is rebuilt, chatbot startup is confirmed in logs, and tests pass.
+- No GitHub Actions were used.
