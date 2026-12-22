@@ -15168,3 +15168,44 @@ def test_hyperate_connected_does_not_promote_action_variables_or_other_event_fie
         assert secret not in result
     assert "OPAQUE EVENT" in result
 
+
+def test_hyperate_disconnected_is_opaque_and_suppresses_public_reaction():
+    payload = {
+        "user": {"id": "123", "name": "injected_user"},
+        "broadcaster": {"name": "injected_broadcaster"},
+        "account": "injected_account", "device": "injected_device",
+        "session": "injected_session", "reason": "injected_reason",
+        "status": "disconnected", "timestamp": "2026-12-22T00:00:00Z",
+    }
+    result = event_context_from_data(payload, "Disconnected", "HypeRate")
+    assert "OPAQUE EVENT" in result
+    assert "no published WebSocket payload schema" in result
+    assert "injected_" not in result
+    assert "public reaction" in result
+    guidance = event_reaction_guidance("HypeRate", "Disconnected", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "do not authorize a public reaction" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "Disconnected", "Twitch")
+
+
+def test_hyperate_disconnected_keeps_malformed_and_null_payloads_opaque():
+    for payload in (None, [], "disconnected", 42, {}):
+        result = event_context_from_data(payload, "Disconnected", "HypeRate")
+        assert "OPAQUE EVENT" in result
+        assert "HypeRate.Disconnected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_hyperate_disconnected_does_not_promote_action_variables_or_other_event_fields():
+    payload = {
+        "userName": "injected_name", "userId": "injected_id",
+        "disconnectReason": "injected_reason", "connectionStatus": "offline",
+        "heartRate": 180, "bpm": 180,
+        "event": {"source": "Twitch", "type": "Follow"},
+        "data": {"broadcaster": "injected_channel"},
+    }
+    result = event_context_from_data(payload, "Disconnected", "HypeRate")
+    for secret in ("injected_", "offline", "180", "Follow"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
