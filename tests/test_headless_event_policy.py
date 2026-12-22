@@ -2034,7 +2034,8 @@ def test_twitch_poll_archived_opaque_contract_handles_null_and_non_object_data()
     for payload in (None, {}, [], "untrusted"):
         result = event_context_from_data(payload, "PollArchived", "Twitch")
         assert "OPAQUE EVENT" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
+        assert "ignore the entire data object" in result
         assert "Do not extract or infer a poll ID" in result
 
 
@@ -10342,7 +10343,13 @@ def test_elgato_camera_hub_prompter_crosshair_image_changed_is_opaque_and_source
         payload, "CameraHubPrompterCrosshairImageChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairImageChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    assert "no payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "ignore the entire data object" in result
     for secret in (
         "private.example", "/private/crosshair.png", "previous-image",
         "new-image", "Injected prompter", "Private chapter", "private-chapter",
@@ -10354,8 +10361,14 @@ def test_elgato_camera_hub_prompter_crosshair_image_changed_is_opaque_and_source
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterCrosshairImageChanged", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "ignore the entire data object",
+        "Action variables", "generated examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterCrosshairImageChanged"
     )
