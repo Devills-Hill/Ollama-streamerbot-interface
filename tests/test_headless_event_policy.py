@@ -20731,3 +20731,56 @@ def test_misc_toast_activation_is_exact_source_only_and_suppresses_side_effects(
     assert "private-toast" not in misc
     guidance = event_reaction_guidance("Misc", "ToastActivation", payload)
     assert "no public reaction, toast activation, UI interaction or other side effect is authorized" in guidance
+
+
+def test_obsbot_connected_keeps_undocumented_payload_opaque():
+    payload = {
+        "device": {"name": "Private Camera", "serial": "SECRET-SERIAL"},
+        "model": "Private Model", "host": "192.0.2.90", "port": 9000,
+        "firmware": "Private Firmware", "user": "InjectedUser",
+        "broadcaster": "InjectedBroadcaster", "timestamp": "2026-12-22",
+        "status": "connected", "result": "success",
+    }
+    result = event_context_from_data(payload, "Connected", "Obsbot")
+    assert "OPAQUE EVENT: Obsbot.Connected" in result
+    for secret in ("Private Camera", "SECRET-SERIAL", "Private Model",
+                   "192.0.2.90", "Private Firmware", "InjectedUser",
+                   "InjectedBroadcaster", "2026-12-22", "connected", "success"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_obsbot_connected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "connected", 7, {}):
+        result = event_context_from_data(payload, "Connected", "Obsbot")
+        assert "OPAQUE EVENT: Obsbot.Connected" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize device control" in result
+    guidance = event_reaction_guidance("Obsbot", "Connected", None)
+    assert "no device control, connection changes" in guidance
+
+
+def test_obsbot_connected_ignores_injected_action_variables():
+    payload = {
+        "obsbot.deviceName": "InjectedDevice",
+        "obsbot.serialNumber": "InjectedSerial",
+        "obsbot.firmwareVersion": "InjectedFirmware",
+        "obsbot.connected": True, "command": "reconnect",
+    }
+    result = event_context_from_data(payload, "Connected", "Obsbot")
+    for secret in ("InjectedDevice", "InjectedSerial", "InjectedFirmware", "reconnect"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_obsbot_connected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"deviceName": "Private Device", "serialNumber": "SECRET"}
+    obsbot = event_context_from_data(payload, "Connected", "Obsbot")
+    other = event_context_from_data(payload, "Connected", "Obs")
+    alias = event_context_from_data(payload, "Connected", "OBSbot Integration")
+    assert "Obsbot.Connected" in obsbot
+    assert "Obsbot.Connected" not in other
+    assert "Obsbot.Connected" not in alias
+    assert "Private Device" not in obsbot and "SECRET" not in obsbot
+    guidance = event_reaction_guidance("Obsbot", "Connected", payload)
+    assert "no device control, connection changes, credential access, public reactions or other side effects are authorized" in guidance
