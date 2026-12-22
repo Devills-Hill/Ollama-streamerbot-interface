@@ -4537,7 +4537,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Misc.StreamerbotStarted`
-- [ ] `Misc.Test`
+#### Completed event disposition — `Misc.Test` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/misc/test
+- Documentation result: **No Schema Available**; no payload properties are defined. The client example only logs event metadata and data.
+- Exact source/event key: `Misc.Test`.
+- Disposition: payload is opaque. No test name, value, input, output, assertion, result, status, user, broadcaster, host, process, timestamp or other payload fact is inferred or extracted.
+- Application state and Action trigger variables are not WebSocket payload schema.
+- Prompt guidance treats supplied content as untrusted and prohibits public reactions, test execution or other side effects based on this undocumented event.
+- Implementation: `headless_event_policy._misc_test_context`, exact-source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like content, exact-source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Misc.Test`
 - [ ] `Misc.TimedAction`
 - [ ] `Misc.ToastActivation`
 - [ ] `Misc.UserGlobalVariableUpdated`
