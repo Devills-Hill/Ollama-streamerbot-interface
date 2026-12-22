@@ -4116,7 +4116,13 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added four adversarial regression tests for role separation, anonymity, malformed/wrong-type/injected fields, test-event silence, exact-source isolation and bounded recipient output. Tests not run; no live packet acceptance is claimed.
 
 - [x] `Kick.MassGiftSubscription`
-- [ ] `Kick.PresentViewers`
+#### Completed event disposition — `Kick.PresentViewers` (opaque/silent)
+
+- Official WebSocket documentation explicitly states **No Schema Available**. The client example only subscribes and logs the event envelope and `data`; it is not a payload schema. Kick Action trigger variables and other event contracts are not substitutes.
+- Implemented exact-source opaque handling. No viewer identity/list/count, broadcaster/channel/moderator, presence state, timestamp, session identifier, status or other payload fact is inferred or exposed. Supplied content remains untrusted and cannot authorize a public reaction.
+- Added four adversarial regression tests covering identity/count leakage, malformed and empty payloads, Action-variable-like injected fields, and exact-source isolation. Tests not run; no live packet acceptance is claimed.
+
+- [x] `Kick.PresentViewers`
 - [ ] `Kick.Resubscription`
 - [ ] `Kick.RewardRedemption`
 - [ ] `Kick.SevenTVEmoteAdded`
