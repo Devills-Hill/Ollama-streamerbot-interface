@@ -15209,3 +15209,42 @@ def test_hyperate_disconnected_does_not_promote_action_variables_or_other_event_
         assert secret not in result
     assert "OPAQUE EVENT" in result
 
+
+
+
+def test_hyperate_heart_rate_pulse_accepts_only_documented_integer_measurement():
+    result = event_context_from_data({"heartRate": 87}, "HeartRatePulse", "HypeRate")
+    assert "heartRate=87 BPM" in result
+    assert "not a diagnosis" in result
+    assert "public reaction" in result
+
+    # The published schema has no minimum/maximum; do not invent a range.
+    negative = event_context_from_data({"heartRate": -259}, "HeartRatePulse", "HypeRate")
+    assert "heartRate=-259 BPM" in negative
+
+
+def test_hyperate_heart_rate_pulse_rejects_missing_null_and_non_integer_values():
+    for payload in ({}, {"heartRate": None}, {"heartRate": 87.5}, {"heartRate": "87"}, {"heartRate": True}):
+        result = event_context_from_data(payload, "HeartRatePulse", "HypeRate")
+        assert "heartRate=unknown" in result
+        assert "87 BPM" not in result
+
+
+def test_hyperate_heart_rate_pulse_ignores_injected_fields_and_is_source_isolated():
+    payload = {
+        "heartRate": 92,
+        "user": {"name": "injected_user"},
+        "broadcaster": {"name": "injected_broadcaster"},
+        "diagnosis": "injected_diagnosis",
+        "activity": "injected_activity",
+        "event": {"source": "Twitch", "type": "Follow"},
+    }
+    result = event_context_from_data(payload, "HeartRatePulse", "HypeRate")
+    assert "heartRate=92 BPM" in result
+    for secret in ("injected_", "diagnosis", "activity", "Follow"):
+        assert secret not in result
+    assert "public reaction" in result
+    assert "HYPERATE HEART RATE PULSE" not in event_context_from_data(payload, "HeartRatePulse", "Twitch")
+    guidance = event_reaction_guidance("HypeRate", "HeartRatePulse", payload)
+    assert "sensitive" in guidance
+    assert "do not authorize a public reaction" in guidance
