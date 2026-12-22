@@ -3910,7 +3910,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Joystick Tv.Connected` — official WebSocket page says No Schema Available; exact-source opaque/silent handling added; no connection/account/identity facts inferred from payload or Action variables; adversarial regression tests added (not executed).
 - [x] `Joystick Tv.Disconnected` — official WebSocket page says No Schema Available; exact-source opaque/silent handling added; no disconnection/account/identity facts inferred from payload or Action variables; adversarial regression tests added (not executed).
 - [x] `Joystick Tv.FirstWords` — official WebSocket schema matches documented JoystickTvChatMessageEvent contract; sender identity separated from channel/moderator roles, untrusted message/mention content withheld, strict nested role/badge validation; adversarial tests added (not executed).
-- [ ] `Joystick Tv.Follow`
+- [x] `Joystick Tv.Follow` — official JoystickTvUserEvent schema implemented; followed user mapped as event subject, not broadcaster/actor; strict nullable strings, role enum and booleans; adversarial tests added (not executed).
 - [ ] `Joystick Tv.FollowerCountUpdate`
 - [ ] `Joystick Tv.GiftedSubscriptions`
 - [ ] `Joystick Tv.MilestoneCompleted`
@@ -6894,3 +6894,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Message text and mention strings are untrusted user content and withheld (only bounded message length and mention count retained). No instruction in message content is followed.
 - Implementation: `headless_event_policy._joystick_tv_first_words_context`, exact-source/event dispatch and exact-event guidance.
 - Four adversarial regression tests cover sender mapping, withheld text/mentions, nullable/missing fields, wrong types, injected roles, malformed payloads and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+
+
+
+#### Completed event disposition — `Joystick Tv.Follow` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/joystick-tv/follow
+- Official schema: `JoystickTvUserEvent`, root object with `additionalProperties:false`; nullable `eventId` and `occurredAt`; boolean `isTest`; nullable `user` object. Nested user allows nullable string `id`, `login`, `name`, string `type`, integer `role` enum 0..4, and boolean `isSubscribed`/`isModerator`. The published schema has no `required` array; absent properties remain unknown.
+- Exact source/event key: `JoystickTv.Follow`.
+- Role map: `user` is the person who followed (event subject). No broadcaster, moderator, or separate actor identity is defined.
+- Implementation: `headless_event_policy._joystick_tv_follow_context`, exact-source/event dispatch and exact-event guidance.
+- Strict type validation; bool is not accepted as integer role; nullable/missing/invalid values remain distinct; undocumented root and nested fields ignored. No badge metadata is part of this event's user schema.
+- Four adversarial regression tests cover followed-subject mapping, nullable/missing fields, invalid types, injected actor/broadcaster/moderator fields, malformed payloads and source isolation. Tests added but not executed; no live packet acceptance is claimed.
