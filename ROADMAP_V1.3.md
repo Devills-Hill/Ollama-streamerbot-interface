@@ -7298,11 +7298,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 #### Completed event disposition — `Crowd Control.EffectSuccess` (opaque; no schema)
 
-- Official WebSocket documentation: `/api/websocket/events/crowd-control/effect-success` explicitly states No Schema Available and defines no payload properties. The empty schema and generated example are not evidence of a live packet contract.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/crowd-control/effect-success. It explicitly states **No Schema Available** and provides only a generic client subscription/logging example; there is no payload schema to establish properties, required fields, primitive types, nullability or identity roles.
 - Exact source/event key: `Crowd Control.EffectSuccess`.
-- Contract: opaque and silent. No requester, target, broadcaster, actor, effect, game, pack, success result, price, currency, request identifier, timestamp, message or other payload fact is inferred or exposed.
-- Crowd Control Effect Success Action trigger variables are a separate Action interface and are not WebSocket payload schema.
-- Added adversarial tests for conflicting injected identities/facts, withheld content, null/non-object/malformed payloads, public-reaction suppression and exact-source isolation. Tests not executed.
+- Contract: opaque and silent; the entire `data` object is ignored. No requester, target, broadcaster, actor, moderator, recipient, effect, game, pack, success result, result status, price, currency, request identifier, timestamp, message or other payload fact is inferred or exposed.
+- Crowd Control Effect Success Action trigger variables and generated examples are not WebSocket payload schema and are not evidence of a live packet.
+- Implementation: `headless_event_policy._crowd_control_effect_success_context`, exact Crowd Control/EffectSuccess dispatch and dedicated reaction guidance. No public reaction is authorized.
+- Adversarial regression coverage exercises conflicting identity/fact fields, nested and array payload shapes, malformed values, payload invariance and exact-source/event isolation. Tests added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `Crowd Control.GameSessionEnd` (opaque; no schema)
