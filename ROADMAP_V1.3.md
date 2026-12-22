@@ -1869,6 +1869,15 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Complete as a safe opaque disposition only.
 - [x] `Elgato.CameraHubPrompterScrollSpeedChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; scroll speed/value/units, previous speed, scrolling/auto-scroll settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
+#### Field-level traceability refresh — `Elgato.CameraHubPrompterScrollSpeedChanged`
+
+- Re-opened the official WebSocket event page: **No Schema Available**; its client example only demonstrates subscription and logging.
+- Confirmed no payload properties, required fields, primitive types, nullability or identity roles are documented.
+- Strengthened the exact-source contract to ignore the entire data object and remain opaque/silent. Scroll speed/value/units, previous speed, scrolling settings, prompter/chapter/script/channel/device/user/owner/broadcaster, identifiers, content, timestamp and all other facts remain unknown.
+- Explicitly excludes Elgato Action trigger variables, generated examples and sibling event contracts as WebSocket schema evidence.
+- Expanded regression assertions for documentation traceability, payload suppression, malformed inputs, reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+
+
 #### Completed event disposition — `Elgato.CameraHubPrompterScrollSpeedChanged` (safely opaque)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-scroll-speed-changed
