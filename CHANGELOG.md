@@ -4254,3 +4254,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.TipGoalIncreased` against the official `JoystickTvTipGoalIncreasedEvent` schema. Added exact-source handling for nullable event metadata, boolean test flag and integer current measurement, with strict type validation, missing/null/invalid distinctions and undocumented-field isolation. No currency, unit, increment, target, previous value, goal owner or human identity is inferred; negative integers remain schema-valid. Added four adversarial regression tests for values, null/missing, invalid/injected fields, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.TipGoalMet`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.TipGoalMet` against the official `JoystickTvTipGoalMetEvent` schema. Added exact-source handling for nullable eventId/occurredAt/title strings, boolean isTest and integer amount, with strict type validation, missing/null/invalid distinctions and undocumented-field isolation. No currency/units or human goal-owner/tipper/broadcaster/actor/target identity is inferred; negative integers remain schema-valid. Added four adversarial regression tests for documented fields, null/missing, invalid/injected values, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.TipMenuItemTipped`.
