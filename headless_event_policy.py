@@ -2711,6 +2711,46 @@ def _hyperate_heart_rate_pulse_context(data: dict | None) -> str:
     )
 
 
+def _inputs_key_press_context(data: dict | None) -> str:
+    """Validate the documented key-press payload without treating keys as user intent."""
+    if not isinstance(data, dict):
+        return (
+            "INPUTS KEY PRESS: payload malformed; keyCode, modifierMask and "
+            "modifier flags are unknown. No human actor is defined and no "
+            "public reaction is authorized."
+        )
+
+    parts = []
+    for key in ("keyCode", "modifierMask"):
+        value = data.get(key)
+        if key not in data:
+            parts.append(f"{key}=unknown (missing)")
+        elif isinstance(value, int) and not isinstance(value, bool):
+            parts.append(f"{key}={value}")
+        else:
+            parts.append(f"{key}=unknown (invalid)")
+
+    for key in ("hasCtrl", "hasAlt", "hasShift", "hasWin"):
+        value = data.get(key)
+        if key not in data:
+            parts.append(f"{key}=unknown (missing)")
+        elif isinstance(value, bool):
+            parts.append(f"{key}={str(value).lower()}")
+        else:
+            parts.append(f"{key}=unknown (invalid)")
+
+    if set(data) - {"keyCode", "modifierMask", "hasCtrl", "hasAlt", "hasShift", "hasWin"}:
+        parts.append("undocumented properties ignored")
+    return (
+        "INPUTS KEY PRESS: " + "; ".join(parts) + ". keyCode and modifierMask "
+        "are integer input metadata; modifier flags are strict booleans. Do not "
+        "infer a key name, typed text, application/window, command, user intent, "
+        "or human identity from these values. No actor, user, broadcaster or "
+        "target role is defined, and this event alone does not authorize a "
+        "public reaction."
+    )
+
+
 def _inputs_controller_hat_context(data: dict | None) -> str:
     """Validate documented controller-hat facts without inventing a person or direction semantics."""
     if not isinstance(data, dict):
@@ -9044,6 +9084,8 @@ def event_context_from_data(
         return _inputs_controller_button_context(data)
     if str(source or "").strip().casefold() == "inputs" and str(event_type or "").strip().casefold() == "inputcontrollerhat":
         return _inputs_controller_hat_context(data)
+    if str(source or "").strip().casefold() == "inputs" and str(event_type or "").strip().casefold() == "inputkeypress":
+        return _inputs_key_press_context(data)
     if str(source or "").strip().casefold() == "general" and str(event_type or "").strip().casefold() == "custom":
         return _general_custom_context(data)
     if str(source or "").strip().casefold() == "filewatcher" and str(event_type or "").strip().casefold() == "changed":
