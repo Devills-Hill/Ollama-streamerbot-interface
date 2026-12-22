@@ -5112,7 +5112,7 @@ def test_twitch_suspicious_user_message_null_and_malformed_fields_stay_unknown()
         {"user": None, "broadcaster": None, "createdAt": 17,
          "isInSharedChat": 1, "isSharedChatHost": "false",
          "isFromSharedChatGuest": None, "isTest": []},
-        {"user": "not-an-object", "broadcaster": [], "createdAt": "\\n"},
+        {"user": "not-an-object", "broadcaster": [], "createdAt": "\n"},
     ):
         result = event_context_from_data(payload, "SuspiciousUserMessage", "Twitch")
         assert "TWITCH SUSPICIOUS USER MESSAGE" in result
