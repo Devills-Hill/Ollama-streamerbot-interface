@@ -4855,3 +4855,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3 field-level traceability refresh: re-audited YouTube.BroadcastUpdated against the current draft-04 schema. Corrected stale requiredness claims (no root or nested required arrays), documented nullability and string-only timestamp semantics, corrected the duplicated broadcast context label, and marked all provider broadcast metadata untrusted. Added two adversarial regressions. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.FirstWords.
+
+
+## December 22, 2026
+- V1.3 field-level traceability correction: current official YouTube.FirstWords WebSocket page publishes `FirstWordsEvent`, not the previously assumed `YouTubeMessageEvent`. Replaced the stale chat-message/broadcast contract with nullable BaseViewer user, nullable message and boolean action; documented absent required arrays and opaque role/action semantics; ignored undeclared metadata and injected identities. Added three adversarial regressions. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.GiftMembershipReceived.
