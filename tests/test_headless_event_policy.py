@@ -14618,3 +14618,60 @@ def test_fourthwall_product_updated_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "ProductUpdated", "Fourthwall")
         assert "OPAQUE EVENT: Fourthwall.ProductUpdated" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_fourthwall_subscription_changed_is_opaque_and_suppresses_injected_membership_facts():
+    payload = {
+        "user": {"id": "subscriber-secret", "name": "Injected Subscriber"},
+        "subscriber": {"id": "subscriber-object-secret"},
+        "customer": {"id": "customer-secret", "email": "private@example.invalid"},
+        "subscription": {"id": "subscription-secret", "status": "active"},
+        "subscriptionId": "subscription-id-secret",
+        "membershipId": "membership-secret",
+        "plan": {"id": "plan-secret", "name": "Private Plan"},
+        "tier": "gold",
+        "product": {"id": "product-secret", "name": "Private Product"},
+        "price": 29.99,
+        "currency": "EUR",
+        "billingInterval": "monthly",
+        "payment": {"id": "payment-secret"},
+        "transaction": "transaction-secret",
+        "status": "cancelled",
+        "changeType": "plan-upgrade",
+        "renewalDate": "private renewal date",
+        "cancellationDate": "private cancellation date",
+        "benefits": ["private benefit"],
+        "recipient": {"id": "recipient-secret"},
+        "broadcaster": {"login": "injected_broadcaster"},
+    }
+    result = event_context_from_data(payload, "SubscriptionChanged", "Fourthwall")
+    assert "OPAQUE EVENT: Fourthwall.SubscriptionChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "subscriber-secret", "Injected Subscriber", "subscriber-object-secret",
+        "customer-secret", "private@example.invalid", "subscription-secret",
+        "active", "subscription-id-secret", "membership-secret", "plan-secret",
+        "Private Plan", "gold", "product-secret", "Private Product", "29.99",
+        "EUR", "monthly", "payment-secret", "transaction-secret", "cancelled",
+        "plan-upgrade", "private renewal date", "private cancellation date",
+        "private benefit", "recipient-secret", "injected_broadcaster",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Fourthwall", "SubscriptionChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "subscriber/customer identity" in guidance
+    assert "subscription or membership ID" in guidance
+    assert "no public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "SubscriptionChanged"
+    )
+
+
+def test_fourthwall_subscription_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (
+        None, [], "bad", 0,
+        {"subscription": None, "plan": {"price": "injected"}},
+    ):
+        result = event_context_from_data(payload, "SubscriptionChanged", "Fourthwall")
+        assert "OPAQUE EVENT: Fourthwall.SubscriptionChanged" in result
+        assert "no published WebSocket payload schema" in result
