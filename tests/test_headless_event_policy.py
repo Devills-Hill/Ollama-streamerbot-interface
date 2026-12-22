@@ -5509,6 +5509,48 @@ def test_twitch_user_banned_preserves_unknown_roles_and_strict_types():
 
 
 
+def test_twitch_user_banned_matches_nullable_base_user_schema_and_ignores_undeclared_fields():
+    payload = {
+        "moderator": {"id": None, "login": "mod_login", "name": None, "type": "moderator",
+                      "unexpected": "must-not-leak"},
+        "targetUser": {"id": "target-1", "login": None, "name": "Target", "type": "user",
+                       "extraRole": "administrator"},
+        "broadcaster": None,
+        "createdAt": "unformatted timestamp string",
+        "reason": None,
+        "isInSharedChat": False, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": False,
+        "user": {"id": "unsupported-user"}, "actor": {"id": "unsupported-actor"},
+        "target": {"id": "unsupported-target"}, "approved": True,
+    }
+    result = event_context_from_data(payload, "UserBanned", "Twitch")
+    assert "MODERATOR/ACTOR (moderator; not the banned user){login=mod_login, type=moderator}" in result
+    assert "BANNED USER/TARGET (targetUser; not the moderator){provider_id=target-1, display_name=Target, type=user}" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=unformatted timestamp string" in result
+    assert "isInSharedChat=false" in result and "isSharedChatHost=true" in result
+    assert "moderation_reason_untrusted=" not in result
+    for injected in ("must-not-leak", "administrator", "unsupported-user",
+                     "unsupported-actor", "unsupported-target", "approved"):
+        assert injected not in result
+
+
+def test_twitch_user_banned_bounds_untrusted_reason_before_redaction():
+    payload = {
+        "moderator": None, "targetUser": None, "broadcaster": None,
+        "createdAt": "not validated as a date",
+        "reason": ("A" * 1000) + " https://must-not-be-scanned.invalid/path",
+        "isInSharedChat": False, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": False,
+    }
+    result = event_context_from_data(payload, "UserBanned", "Twitch")
+    reason_field = next(part for part in result.split("; ")
+                        if part.startswith("moderation_reason_untrusted="))
+    assert len(reason_field.split("=", 1)[1]) <= 240
+    assert "must-not-be-scanned.invalid" not in result
+    assert "https://" not in result
+
+
 def test_twitch_user_timedout_keeps_moderator_target_and_broadcaster_distinct():
     payload = {
         "moderator": {"id": "mod-1", "login": "moderator", "name": "Mod", "type": "moderator"},
