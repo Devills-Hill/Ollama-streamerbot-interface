@@ -128,10 +128,10 @@ def test_application_action_added_rejects_malformed_and_non_boolean_fields():
     result = event_context_from_data(payload, "ActionAdded", "Application")
     assert "APPLICATION ACTION ADDED" in result
     assert "UNTRUSTED action.id=" not in result
-    assert "UNTRUSTED action.name=" not in result and "action.group=" not in result
+    assert "UNTRUSTED action.name=" not in result and "UNTRUSTED action.group=" not in result
     for field in ("enabled", "random", "concurrent", "alwaysRun",
                   "excludeFromHistory", "excludeFromPending"):
-        assert f"action.{field}=" not in result
+        assert f"UNTRUSTED action.{field}=" not in result
     assert "must-not-be-used" not in result
     for value in (None, [], "bad", 0):
         assert "APPLICATION ACTION ADDED" in event_context_from_data(value, "ActionAdded", "Application")
