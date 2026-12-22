@@ -14118,3 +14118,65 @@ def test_file_watcher_deleted_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "Deleted", "FileWatcher")
         assert "OPAQUE EVENT: FileWatcher.Deleted" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_file_watcher_renamed_preserves_only_bounded_schema_facts_and_withholds_paths():
+    payload = {
+        "fileName": "new-report.txt",
+        "fullPath": "/private/new-report.txt",
+        "oldFileName": "old-report.txt",
+        "oldFullPath": "/private/old-report.txt",
+        "user": {"login": "injected_user"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "actor": {"name": "Injected Actor"},
+        "contents": "private file contents",
+        "renamedAt": "private timestamp",
+    }
+    result = event_context_from_data(payload, "Renamed", "FileWatcher")
+    assert "FILE WATCHER RENAMED" in result
+    assert "UNTRUSTED fileName=new-report.txt" in result
+    assert "UNTRUSTED oldFileName=old-report.txt" in result
+    assert "fullPath is present and validated but withheld" in result
+    assert "oldFullPath is present and validated but withheld" in result
+    for secret in (
+        "/private/new-report.txt", "/private/old-report.txt",
+        "injected_user", "injected_owner", "injected_broadcaster",
+        "Injected Actor", "private file contents", "private timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("FileWatcher", "Renamed", payload)
+    assert "FileRenamedEvent schema" in guidance
+    assert "withhold both filesystem paths" in guidance
+    assert "No human actor is defined" in guidance
+    assert "no public reaction" in guidance
+    assert "FILE WATCHER RENAMED" not in event_context_from_data(
+        payload, "Twitch", "Renamed"
+    )
+
+
+def test_file_watcher_renamed_rejects_malformed_required_and_optional_fields():
+    malformed = (
+        None,
+        [],
+        "bad",
+        {"fileName": "valid.txt"},
+        {"fileName": 42, "fullPath": "/private/path"},
+        {"fileName": "valid.txt", "fullPath": None},
+        {"fileName": "valid.txt", "fullPath": "/private/path", "oldFileName": 7},
+        {"fileName": "valid.txt", "fullPath": "/private/path", "oldFullPath": {"path": "leak"}},
+        {"fileName": "x" * 181, "fullPath": "/private/path"},
+        {"fileName": "valid.txt", "fullPath": "/private/" + "x" * 1025},
+    )
+    for payload in malformed:
+        result = event_context_from_data(payload, "Renamed", "FileWatcher")
+        assert "required fileName/fullPath metadata is missing or malformed" in result or (
+            "FILE WATCHER RENAMED" in result and "oldFullPath is malformed and withheld" in result
+        )
+    valid_with_null_old_values = event_context_from_data(
+        {"fileName": "new.txt", "fullPath": "/private/new.txt",
+         "oldFileName": None, "oldFullPath": None},
+        "Renamed", "FileWatcher",
+    )
+    assert "oldFileName is unavailable" in valid_with_null_old_values
+    assert "oldFullPath is unavailable" in valid_with_null_old_values
