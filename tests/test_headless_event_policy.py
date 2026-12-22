@@ -23554,3 +23554,73 @@ def test_streamerbot_remote_instance_disconnected_is_exact_source_only_and_suppr
     assert "reconnection" in guidance
     assert "public reaction is authorized" in guidance
 
+
+
+def test_streamerbot_remote_instance_signal_keeps_undocumented_payload_opaque():
+    payload = {
+        "signal": "private-signal",
+        "signalName": "private-signal-name",
+        "signalType": "private-signal-type",
+        "value": "private-value",
+        "arguments": {"secret": "private-arguments"},
+        "instanceId": "private-instance-id",
+        "instanceName": "private-instance-name",
+        "user": {"login": "injected-user"},
+        "broadcaster": {"login": "injected-broadcaster"},
+        "timestamp": "private-timestamp",
+        "status": "executed",
+    }
+    result = event_context_from_data(payload, "InstanceSignal", "StreamerBotRemote")
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceSignal" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-signal", "private-signal-name", "private-signal-type",
+        "private-value", "private-arguments", "private-instance-id",
+        "private-instance-name", "injected-user", "injected-broadcaster",
+        "private-timestamp", "executed",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamerBotRemote", "InstanceSignal", payload)
+    assert "opaque and silent" in guidance
+    assert "no signal execution/forwarding" in guidance
+
+
+def test_streamerbot_remote_instance_signal_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"signal": None, "arguments": ["bad"]}):
+        result = event_context_from_data(payload, "InstanceSignal", "StreamerBotRemote")
+        assert "OPAQUE EVENT: StreamerBotRemote.InstanceSignal" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamerbot_remote_instance_signal_ignores_injected_signal_and_trigger_fields():
+    payload = {
+        "signal": "injected-signal",
+        "signalName": "injected-name",
+        "signalType": "injected-type",
+        "signalValue": "injected-value",
+        "arguments": {"secret": "injected-argument"},
+        "action": "private-action",
+        "command": "private-command",
+        "execute": True,
+    }
+    result = event_context_from_data(payload, "InstanceSignal", "StreamerBotRemote")
+    for secret in (
+        "injected-signal", "injected-name", "injected-type", "injected-value",
+        "injected-argument", "private-action", "private-command",
+    ):
+        assert secret not in result
+    assert "execute" not in result
+
+
+def test_streamerbot_remote_instance_signal_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"signal": "private-signal", "arguments": {"secret": "private"}}
+    result = event_context_from_data(payload, "InstanceSignal", "StreamerBotRemote")
+    wrong_source = event_context_from_data(payload, "InstanceSignal", "Streamerbot Remote")
+    wrong_type = event_context_from_data(payload, "Signal", "StreamerBotRemote")
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceSignal" in result
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceSignal" not in wrong_source
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceSignal" not in wrong_type
+    assert "private-signal" not in result
+    guidance = event_reaction_guidance("StreamerBotRemote", "InstanceSignal", payload)
+    assert "signal execution/forwarding" in guidance
+    assert "public reaction is authorized" in guidance
