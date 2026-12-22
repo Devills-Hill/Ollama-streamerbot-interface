@@ -7774,6 +7774,8 @@ def _youtube_statistics_updated_context(data: dict | None) -> str:
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
             return None
+        clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b", "[email]", clean)
         return clean
 
     def integer(value: object) -> bool:
@@ -7783,16 +7785,9 @@ def _youtube_statistics_updated_context(data: dict | None) -> str:
     broadcast = data.get("broadcast")
     if isinstance(broadcast, dict):
         for field in ("id", "channelId", "liveChatId", "categoryId", "privacy",
-                      "defaultLanguage", "defaultAudioLanguage", "status"):
-            value = bounded(broadcast.get(field))
-            if value is not None:
-                parts.append(f"broadcast.{field}={value}")
-        for field in ("publishedAt", "scheduledStartTime", "scheduledEndTime",
-                      "actualStartTime", "actualEndTime"):
-            value = bounded(broadcast.get(field))
-            if value is not None:
-                parts.append(f"broadcast.{field}={value}")
-        for field in ("title", "description"):
+                      "defaultLanguage", "defaultAudioLanguage", "status",
+                      "publishedAt", "scheduledStartTime", "scheduledEndTime",
+                      "actualStartTime", "actualEndTime", "title", "description"):
             value = bounded(broadcast.get(field), 300)
             if value is not None:
                 parts.append(f"UNTRUSTED broadcast.{field}={value}")
@@ -7800,9 +7795,7 @@ def _youtube_statistics_updated_context(data: dict | None) -> str:
         if isinstance(tags, list):
             safe_tags = [value for item in tags[:20] if (value := bounded(item, 80)) is not None]
             if safe_tags:
-                parts.append("broadcast.tags=" + ", ".join(safe_tags))
-    elif broadcast is None:
-        parts.append("broadcast=unknown")
+                parts.append("UNTRUSTED broadcast.tags=" + ", ".join(safe_tags))
     else:
         parts.append("broadcast=unknown")
     for field in ("commentCount", "concurrentViewers", "dislikeCount",
