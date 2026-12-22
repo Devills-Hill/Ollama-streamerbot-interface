@@ -20118,6 +20118,65 @@ def test_misc_timed_action_is_exact_source_only():
 
 
 
+
+def test_obs_vendor_event_keeps_undocumented_payload_opaque():
+    payload = {
+        "vendor": "Private Vendor", "event": "Private Plugin Event",
+        "data": {"secret": "PRIVATE-PLUGIN-PAYLOAD", "command": "execute"},
+        "plugin": "Private Plugin", "host": "192.0.2.46", "port": 4455,
+        "user": "InjectedUser", "broadcaster": "InjectedBroadcaster",
+    }
+    result = event_context_from_data(payload, "VendorEvent", "Obs")
+    assert "OPAQUE EVENT: Obs.VendorEvent" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Private Vendor", "Private Plugin Event",
+                   "PRIVATE-PLUGIN-PAYLOAD", "execute", "Private Plugin",
+                   "192.0.2.46", "4455", "InjectedUser",
+                   "InjectedBroadcaster"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_obs_vendor_event_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "vendor event", 7, {}):
+        result = event_context_from_data(payload, "VendorEvent", "Obs")
+        assert "OPAQUE EVENT: Obs.VendorEvent" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize plugin execution" in result
+    guidance = event_reaction_guidance("Obs", "VendorEvent", None)
+    assert "no plugin execution, OBS commands" in guidance
+
+
+def test_obs_vendor_event_ignores_injected_action_variables():
+    payload = {
+        "obs.host": "InjectedHost", "obs.id": "InjectedId",
+        "obs.name": "InjectedName", "obsVendorEvent.vendor": "InjectedVendor",
+        "obsVendorEvent.event": "InjectedEvent",
+        "obsEvent.vendor": "InjectedObsVendor",
+        "obsEvent.event": "InjectedObsEvent",
+    }
+    result = event_context_from_data(payload, "VendorEvent", "Obs")
+    for secret in ("InjectedHost", "InjectedId", "InjectedName",
+                   "InjectedVendor", "InjectedEvent",
+                   "InjectedObsVendor", "InjectedObsEvent"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_obs_vendor_event_is_exact_wire_source_only_and_suppresses_side_effects():
+    payload = {"vendor": "Private Vendor", "event": "Private Plugin Event",
+               "data": {"secret": "PRIVATE-PLUGIN-PAYLOAD"}}
+    obs = event_context_from_data(payload, "VendorEvent", "Obs")
+    display_alias = event_context_from_data(payload, "VendorEvent", "OBS Studio")
+    twitch = event_context_from_data(payload, "VendorEvent", "Twitch")
+    assert "Obs.VendorEvent" in obs
+    assert "Obs.VendorEvent" not in display_alias
+    assert "Obs.VendorEvent" not in twitch
+    assert "PRIVATE-PLUGIN-PAYLOAD" not in obs
+    guidance = event_reaction_guidance("Obs", "VendorEvent", payload)
+    assert "no plugin execution, OBS commands" in guidance
+
+
 def test_obs_streaming_stopped_keeps_undocumented_payload_opaque():
     payload = {
         "streamService": "Private Service", "server": "rtmp://private.invalid",
