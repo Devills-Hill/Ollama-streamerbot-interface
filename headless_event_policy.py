@@ -11181,12 +11181,17 @@ def _twitch_cheer_event_context(data: dict | None) -> str:
                     fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
+    anonymous = data.get("anonymous")
+    cheerer = (
+        "CHEERER (user; never substitute broadcaster)=unknown (anonymous)"
+        if anonymous is True
+        else identity("CHEERER (user; never substitute broadcaster)", data.get("user"))
+    )
     parts = [
-        identity("CHEERER (user; never substitute broadcaster)", data.get("user")),
+        cheerer,
         identity("CHANNEL BROADCASTER (channel context only; not the cheerer)", data.get("broadcaster")),
         identity("SHARED CHAT SOURCE CHANNEL (context only; not the cheerer)", data.get("sharedChatSource")),
     ]
-    anonymous = data.get("anonymous")
     if isinstance(anonymous, bool):
         parts.append(f"anonymous={str(anonymous).lower()}")
     bits = data.get("bits")
