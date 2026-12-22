@@ -25665,3 +25665,62 @@ def test_voicemod_soundboard_changed_is_exact_source_only_and_suppresses_side_ef
     assert "sound playback" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_voicemod_voice_loaded_keeps_undocumented_voice_payload_opaque():
+    payload = {
+        "voice": {"id": "private-voice-id", "name": "private-voice-name"},
+        "voiceId": "private-id", "voiceName": "private-name",
+        "selectedVoice": "private-selected-voice",
+        "user": "private-user", "timestamp": "private-time",
+        "host": "private-host", "settings": {"pitch": 2},
+    }
+    result = event_context_from_data(payload, "VoiceLoaded", "Voicemod")
+    assert "OPAQUE EVENT: VoiceMod.VoiceLoaded" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-voice-id", "private-voice-name", "private-id",
+                   "private-name", "private-selected-voice", "private-user",
+                   "private-time", "private-host", "pitch"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Voicemod", "VoiceLoaded", payload)
+    assert "opaque and silent" in guidance
+    assert "heading says Soundboard Changed" in guidance
+    assert "No voice selection/change" in guidance
+
+
+def test_voicemod_voice_loaded_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"voice": None, "voice.id": []}):
+        result = event_context_from_data(payload, "VoiceLoaded", "Voicemod")
+        assert "OPAQUE EVENT: VoiceMod.VoiceLoaded" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_voicemod_voice_loaded_ignores_injected_integration_and_action_fields():
+    payload = {
+        "voice.id": "InjectedVoiceId", "voice.name": "InjectedVoiceName",
+        "voiceId": "injected-id", "voiceName": "injected-name",
+        "apiKey": "private-api-key", "accessToken": "private-token",
+        "command": "select-voice", "action": "play-sound",
+    }
+    result = event_context_from_data(payload, "VoiceLoaded", "Voicemod")
+    for secret in ("InjectedVoiceId", "InjectedVoiceName", "injected-id",
+                   "injected-name", "private-api-key", "private-token",
+                   "select-voice", "play-sound"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_voicemod_voice_loaded_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"voice": {"id": "private-id", "name": "private-name"}}
+    result = event_context_from_data(payload, "VoiceLoaded", "Voicemod")
+    wrong_source = event_context_from_data(payload, "VoiceLoaded", "Speaker.bot")
+    wrong_type = event_context_from_data(payload, "SoundboardChanged", "Voicemod")
+    assert "OPAQUE EVENT: VoiceMod.VoiceLoaded" in result
+    assert "OPAQUE EVENT: VoiceMod.VoiceLoaded" not in wrong_source
+    assert "OPAQUE EVENT: VoiceMod.VoiceLoaded" not in wrong_type
+    assert "private-name" not in result
+    guidance = event_reaction_guidance("Voicemod", "VoiceLoaded", payload)
+    assert "voice selection/change" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
