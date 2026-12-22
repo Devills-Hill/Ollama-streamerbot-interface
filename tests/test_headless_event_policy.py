@@ -11327,3 +11327,50 @@ def test_elgato_control_center_device_removed_is_opaque_for_null_and_malformed_p
         result = event_context_from_data(payload, "ControlCenterDeviceRemoved", "Elgato")
         assert "OPAQUE EVENT: Elgato.ControlCenterDeviceRemoved" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_control_center_device_renamed_is_opaque_and_source_isolated():
+    payload = {
+        "renamed": True, "oldName": "Private old name", "newName": "Private new name",
+        "previousName": "Private previous", "currentName": "Private current",
+        "name": "Private device", "deviceName": "Private device name",
+        "device": {"name": "Nested private name", "id": "private-device-id", "type": "light"},
+        "id": "private-id", "type": "private-type", "model": "Private model",
+        "manufacturer": "Private manufacturer", "serialNumber": "private-serial",
+        "firmware": "private-firmware", "capabilities": ["private-capability"],
+        "configuration": {"mode": "private"}, "connected": True, "powerState": "on",
+        "location": "private-location", "address": "private-address",
+        "owner": {"login": "injected_owner"}, "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "camera": "private-camera", "light": "private-light",
+        "accessory": "private-accessory", "content": "private content",
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "ControlCenterDeviceRenamed", "Elgato")
+    assert "OPAQUE EVENT: Elgato.ControlCenterDeviceRenamed" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "renamed", "True", "Private old name", "Private new name",
+        "Private previous", "Private current", "Private device",
+        "Private device name", "Nested private name", "private-device-id",
+        "private-id", "private-type", "Private model", "Private manufacturer",
+        "private-serial", "private-firmware", "private-capability",
+        "private-location", "private-address", "injected_owner", "injected_user",
+        "injected_broadcaster", "private-camera", "private-light",
+        "private-accessory", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceRenamed", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "ControlCenterDeviceRenamed"
+    )
+
+
+def test_elgato_control_center_device_renamed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"oldName": None, "newName": ["bad"]}):
+        result = event_context_from_data(payload, "ControlCenterDeviceRenamed", "Elgato")
+        assert "OPAQUE EVENT: Elgato.ControlCenterDeviceRenamed" in result
+        assert "no published WebSocket payload schema" in result
