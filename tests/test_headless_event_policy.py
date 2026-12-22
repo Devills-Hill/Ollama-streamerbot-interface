@@ -9400,3 +9400,52 @@ def test_elgato_camera_hub_webcam_auto_white_balance_enabled_is_opaque_for_null_
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoWhiteBalanceEnabled" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_webcam_bitrate_changed_is_opaque_and_source_isolated():
+    payload = {
+        "bitrate": 12000, "bitRate": 12000, "bandwidth": 15000000,
+        "units": "kbps", "previousBitrate": 6000, "frameRate": 60,
+        "fps": 60, "resolution": "4K", "encoding": "H264",
+        "streaming": True, "recording": True,
+        "lens": {"name": "Private lens", "id": "private-lens-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "camera": {"model": "Private camera", "id": "private-camera-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamBitrateChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamBitrateChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "12000", "15000000", "kbps", "6000", "60", "4K", "H264",
+        "True", "Private lens", "private-lens-id", "Private webcam",
+        "private-webcam-id", "Private camera", "private-camera-id",
+        "Private device", "private-device-id", "Private prompter",
+        "Private channel", "injected_owner", "injected_broadcaster",
+        "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamBitrateChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamBitrateChanged"
+    )
+
+
+def test_elgato_camera_hub_webcam_bitrate_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"bitrate": None, "resolution": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamBitrateChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamBitrateChanged" in result
+        assert "no published WebSocket payload schema" in result
