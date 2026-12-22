@@ -4163,7 +4163,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Kick.StreamOnline` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
 - [x] `Kick.Subscription` — schema-backed subscriber contract; strict nullable/type handling, anonymity not applicable; four adversarial tests added (not executed).
 - [x] `Kick.UserBanned` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
-- [ ] `Kick.UserTimedOut`
+- [x] `Kick.UserTimedOut` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
 - [ ] `Kick.ViewerCountUpdate`
 
 #### Ko-Fi (5)
@@ -7175,4 +7175,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Kick Action trigger variables, integration state, generic event envelopes and other event contracts are not substitutes for this event's missing WebSocket schema.
 - Implementation: `headless_event_policy._kick_user_banned_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Four adversarial regression tests cover ban-like payload leakage, malformed/empty payloads, injected Action-variable/identity/content fields, exact-source isolation and reaction suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Kick.UserTimedOut` (opaque/silent)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/kick/user-timed-out
+- The official page explicitly states **No Schema Available**. Its client example only subscribes to the event and logs the generic envelope; it does not define a payload contract.
+- No timed-out-user, moderator, broadcaster, channel, reason, duration, timestamp, actor, target or status facts are inferred or exposed.
+- Kick Action trigger variables, integration state, generic event envelopes and other event contracts are not substitutes for this event's missing WebSocket schema.
+- Implementation: `headless_event_policy._kick_user_timed_out_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Four adversarial regression tests cover timeout-like payload leakage, malformed/empty payloads, injected Action-variable/identity/content fields, exact-source isolation and reaction suppression.
 - Tests were added but not executed; no live packet acceptance is claimed.
