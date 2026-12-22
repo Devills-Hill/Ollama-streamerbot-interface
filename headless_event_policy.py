@@ -10169,8 +10169,14 @@ def _twitch_chat_slow_mode_off_context(data: dict | None) -> str:
 
 
 def _twitch_chat_slow_mode_on_context(data: dict | None) -> str:
-    """Attribute slow-mode activation using the documented moderator/channel schema."""
-    return _twitch_chat_slow_mode_off_context(data)
+    """Keep the undocumented Twitch slow-mode-on payload opaque."""
+    return (
+        "OPAQUE STATUS EVENT: Twitch.ChatSlowModeOn has no published WebSocket "
+        "payload schema. Do not infer or expose moderator, broadcaster, slow-mode state, "
+        "wait duration, timestamps, shared-chat flags or any other payload fact from "
+        "undocumented fields, Action trigger variables or other event contracts. This "
+        "event does not authorize a public reaction."
+    )
 
 
 def _twitch_chat_unique_mode_off_context(data: dict | None) -> str:
@@ -15727,7 +15733,7 @@ def event_reaction_guidance(
     if str(source or "").strip().casefold() == "twitch" and name == "chatsubscribermodeon":
         return "This Twitch subscriber-mode-on event has no documented WebSocket payload schema. Trigger variables such as subscriberOnly are not payload evidence. Do not infer moderator, broadcaster, subscriber-only state or other details from undocumented fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatslowmodeon":
-        return "A Twitch slow-mode-on event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented slowMode, slowModeWaitTime, createdAt and shared-chat/test flags; do not infer targets or reason."
+        return "Twitch.ChatSlowModeOn has no published WebSocket payload schema; the official event page only shows the generic envelope/data logging example. Keep the payload opaque and silent. Do not infer or expose moderator, broadcaster, slow-mode state, wait duration, timestamps, shared-chat flags or any other payload fact from packet fields, Action trigger variables or other event contracts. The separate Slow Mode On Action trigger variables are not this event's WebSocket schema. No public reaction is authorized."
     if str(source or "").strip().casefold() == "twitch" and name == "chatslowmodechanged":
         return "This Twitch slow-mode-changed event has no documented WebSocket payload schema. Trigger variables such as slowMode and slowModeWaitTime are not payload evidence. Do not infer moderator, broadcaster, mode state, wait duration or other details from undocumented fields; do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatmessagedeleted":
