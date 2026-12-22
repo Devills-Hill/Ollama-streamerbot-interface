@@ -3950,7 +3950,14 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implemented exact-source handling with strict type/enum checks, missing/null/invalid distinctions and undocumented-field isolation. The user is only the event-associated person; no broadcaster, moderator actor, recipient, renewal count or subscription duration is inferred.
 - Added four adversarial regression tests for role mapping, nullable/missing fields, invalid types/injected identities, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
 
-- [ ] `Joystick Tv.StreamEnding`
+- [x] `Joystick Tv.StreamEnding` — official `JoystickTvStreamEvent` schema; exact-source validation and adversarial tests added (not executed).
+#### Completed event disposition — `JoystickTv.StreamEnding`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/stream-ending; schema `JoystickTvStreamEvent` defines nullable string `eventId`, `occurredAt`, `channelId` and boolean `isTest`, `isLive`; additional properties are disallowed. The JSON Schema contains no top-level `required` array, so absent values remain unknown.
+- Implemented exact-source handling with strict string/boolean validation, missing/null/invalid distinctions and undocumented-field isolation.
+- `channelId` remains a channel identifier only; no human actor or broadcaster account is inferred. No stream-ending cause is inferred from this event.
+- Added four adversarial regression tests for documented metadata, missing/null/invalid values, injected identities/reasons, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
+
 - [ ] `Joystick Tv.StreamStarted`
 - [ ] `Joystick Tv.SubathonEnded`
 - [ ] `Joystick Tv.SubathonExtended`
