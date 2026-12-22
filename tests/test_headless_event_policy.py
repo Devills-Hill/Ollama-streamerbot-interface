@@ -8946,7 +8946,14 @@ def test_crowd_control_effect_failure_without_schema_is_opaque_and_silent():
     }
     result = event_context_from_data(payload, "EffectFailure", "Crowd Control")
     assert "OPAQUE EVENT: Crowd Control.EffectFailure" in result
-    assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "ignore the entire data object",
+        "opaque and silent", "generated examples", "sibling event contracts",
+        "No public reaction is authorized",
+    ):
+        assert phrase in result
     for secret in ("Injected Requester", "private-requester", "Injected Target",
                    "injected-broadcaster", "Injected Actor", "Injected Effect",
                    "private-effect", "Injected Game", "Injected Pack", "private failure",
@@ -10983,8 +10990,13 @@ def test_elgato_camera_hub_prompter_selected_channel_changed_is_opaque_and_sourc
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterSelectedChannelChanged", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "nullability",
+        "Action trigger variables", "generated examples", "opaque and silent",
+        "No public reaction is authorized",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterSelectedChannelChanged"
     )
