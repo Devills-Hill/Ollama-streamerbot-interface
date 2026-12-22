@@ -5660,8 +5660,10 @@ The official `Twitch.WatchStreak` WebSocket event schema defines distinct `user`
 - `data.user` is the viewer/streak participant and is the only allowed source for the streak-owner identity.
 - `data.broadcaster` is the channel identity and is context only.
 - If `data.user` is null, absent or unusable, the streak owner is unknown. The broadcaster must not be substituted.
-- The existing V1.2 WatchStreak branch reads `user.login/name` and `broadcaster.login/name` separately and validates the two numeric facts. This is directionally aligned with the documented schema, but still needs a fixture based on the exact WebSocket schema, including null identities, provider ID preservation, shared-chat flags and a deliberately conflicting broadcaster.
-- The separate Twitch Watch Streak trigger page documents trigger variables such as `watchStreak` and `systemMessage`. Those trigger variables are not the WebSocket event payload contract and must not be mixed into the `Twitch.WatchStreak` parser unless the WebSocket schema also defines the field.
+- The exact-source `Twitch.WatchStreak` contract reads `data.user` and `data.broadcaster` separately. It preserves schema-defined `id`, `login` and `name` values as distinct provider ID/login/display-name labels; a null, absent or malformed `user` remains an unknown streak owner and the broadcaster is never substituted.
+- The contract emits only strict integer `streakCount`/`channelPointsAwarded` facts (with a local bounded-integer guard) and strict boolean `isTest`, `isInSharedChat`, `isSharedChatHost` and `isFromSharedChatGuest` flags. Message text, parts, systemMessage, messageId and unrelated nested values are withheld.
+- Four regression fixtures now cover distinct conflicting identities/provider IDs and documented flags, null subject with a populated broadcaster, malformed identity/numeric/boolean fields, and source collision plus Action-variable injection. Tests were added but not executed.
+- The separate Twitch Watch Streak trigger page documents `watchStreak`, `watchStreakId` and `systemMessage` Action variables. They remain a separate Action contract and are not mixed into the WebSocket parser.
 
 The JSON example on an event documentation page is automatically generated from its schema. Treat it as a schema illustration, not proof of a real live packet or of the user's installed Streamer.bot version. Live acceptance requires sanitized packets captured from the connected instance.
 
