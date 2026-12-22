@@ -4239,7 +4239,20 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for injected subscriber/broadcaster identities, tier/duration/financial/message fields, malformed payloads, trigger-variable-like fields and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Meld Studio.Connected`
+- [x] `Meld Studio.Connected` — official WebSocket page has no payload schema; canonical source/event is `MeldStudio.Connected`; exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `MeldStudio.Connected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/meld-studio/connected
+- Documentation result: **No Schema Available**. The official page names the event `MeldStudio.Connected`; its client example subscribes and logs the generic envelope/data only, defining no payload fields.
+- Exact source/event key: `MeldStudio.Connected` (roadmap display label: `Meld Studio.Connected`).
+- Disposition: payload is opaque; no account/user/broadcaster/channel/device/application/endpoint identity, connection/session identifier, authentication state, connection status or timestamp is inferred or extracted.
+- Meld Studio Action trigger variables and integration state are not WebSocket schema.
+- Prompt guidance prohibits inferring connection details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._meld_studio_connected_context`, exact-source/event dispatch and guidance.
+- Regression coverage added for injected account/user/device/session/endpoint fields, authentication/status fields, malformed payloads, trigger-variable-like fields and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Meld Studio.Disconnected`
 - [ ] `Meld Studio.Event`
 - [ ] `Meld Studio.LayerVisbilityChanged`
