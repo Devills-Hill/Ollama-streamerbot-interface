@@ -4322,3 +4322,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `Kick.Subscription` using the official `KickUserSubEvent` schema. Added exact-source subscriber-only mapping, strict documented type/enum checks, missing/null/invalid distinctions, bounded unparsed timestamps, profile-picture URL withholding, ignored undocumented properties and test-event reaction suppression. The published JSON Schema has no required arrays, so absent properties remain unknown. Added four adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.UserBanned`.
+
+
+## December 22, 2026
+- V1.3: completed `Kick.UserBanned`. Official WebSocket documentation explicitly has no payload schema, so the event is exact-source opaque/silent; no banned-user, moderator, broadcaster, reason, duration, timestamp or other payload facts are inferred. Added four adversarial regression tests for leakage, malformed payloads, injected Action-variable fields, source isolation and reaction suppression. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.UserTimedOut`.
