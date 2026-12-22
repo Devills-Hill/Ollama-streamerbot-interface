@@ -1709,7 +1709,7 @@ def _youtube_jewels_gifted_context(data: dict | None) -> str:
         for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
             value = bounded(user.get(field), 100)
             if value is not None:
-                identity.append(f"{label}={value}")
+                identity.append(f"UNTRUSTED {label}={value}")
         parts.append("USER{" + ", ".join(identity) + "}" if identity else "USER=unknown")
         for field in ("isModerator", "isOwner", "isSponsor", "isVerified"):
             value = user.get(field)
@@ -1722,7 +1722,7 @@ def _youtube_jewels_gifted_context(data: dict | None) -> str:
                       "defaultLanguage", "defaultAudioLanguage", "status"):
             value = bounded(broadcast.get(field))
             if value is not None:
-                parts.append(f"broadcast.{field}={value}")
+                parts.append(f"UNTRUSTED broadcast.{field}={value}")
         for field in ("publishedAt", "scheduledStartTime", "scheduledEndTime",
                       "actualStartTime", "actualEndTime"):
             value = bounded(broadcast.get(field), 100)
@@ -1743,7 +1743,7 @@ def _youtube_jewels_gifted_context(data: dict | None) -> str:
     for field in ("eventId", "publishedAt"):
         value = bounded(data.get(field), 120 if field == "eventId" else 100)
         if value is not None:
-            parts.append(f"{field}={value}")
+            parts.append(f"UNTRUSTED {field}={value}")
     for field in ("jewelsAmount", "durationSeconds", "durationNanoSeconds", "comboCount"):
         value = data.get(field)
         if isinstance(value, int) and not isinstance(value, bool):
