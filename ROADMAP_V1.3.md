@@ -1448,19 +1448,18 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected device/prompter/chapter/script/channel/identity/state/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
 
-- [x] `Elgato.CameraHubPrompterAutoScrollDisabled` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; prompter/chapter/script/channel/device/owner/auto-scroll state/content/timestamp remain unknown; Elgato trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `Elgato.CameraHubPrompterAutoScrollDisabled` — field-level traceability refreshed against the official page: **No Schema Available**, generic client subscription/logging example only; no payload properties, required fields, primitive types, nullability or identity roles can be established; exact-source contract ignores the entire data object and remains opaque/silent; prompter/chapter/script/channel/device/user/owner/broadcaster/auto-scroll state/identifier/content/timestamp remain unknown; Action trigger variables, generated examples and sibling contracts are not WebSocket schema; adversarial regression coverage asserts payload secrecy and source isolation (not executed).
 
 
-#### Completed event disposition — `Elgato.CameraHubPrompterAutoScrollDisabled` (safely opaque)
+#### Completed field-level traceability — `Elgato.CameraHubPrompterAutoScrollDisabled` (safely opaque)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-auto-scroll-disabled
-- Documentation result: **No Schema Available**; no payload properties are defined. The subscription/logging example is not a payload contract.
+- Documentation result: **No Schema Available**; the page provides only a generic client subscription/logging example. No payload properties, required fields, primitive types, nullability or identity roles can be established.
 - Exact source/event key: `Elgato.CameraHubPrompterAutoScrollDisabled`.
-- Disposition: payload is opaque; no prompter, chapter, script, channel, device, user, owner, broadcaster, auto-scroll setting/state, identifier, content, timestamp or other payload fact is inferred or extracted.
-- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
-- Prompt guidance preserves all identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
-- Implementation: `headless_event_policy._elgato_camera_hub_prompter_auto_scroll_disabled_context`, exact-source/event dispatch and dedicated guidance.
-- Regression coverage added for injected device/prompter/chapter/script/channel/identity/state/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Disposition: ignore the entire data object and remain opaque/silent. No prompter, chapter, script, channel, device, user, owner, broadcaster, auto-scroll setting/state, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schemas and cannot fill the gap. All identities and facts remain unknown; public reaction is prohibited.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_auto_scroll_disabled_context`, exact-source/event dispatch and dedicated reaction guidance.
+- Regression coverage expanded to assert documentation traceability, payload secrecy, malformed/null handling, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
 
 - [x] `Elgato.CameraHubPrompterAutoScrollEnabled` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; prompter/chapter/script/channel/device/owner/auto-scroll state/content/timestamp remain unknown; Elgato trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
