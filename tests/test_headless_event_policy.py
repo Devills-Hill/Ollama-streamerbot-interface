@@ -17840,6 +17840,8 @@ def test_kick_mass_gift_subscription_rejects_malformed_and_injected_fields():
     assert "allowed-gifter" in result
     assert "isSubscribed=unknown (invalid)" in result and "role=unknown (invalid)" in result
     assert "RECIPIENTS=unknown (invalid)" in result
+    null_item = event_context_from_data({"recipients": [None]}, "MassGiftSubscription", "Kick")
+    assert "RECIPIENT[0]=unknown (invalid)" in null_item
     assert "private.example" not in result
     for secret in ("injected", "500", "injected content"):
         assert secret not in result
