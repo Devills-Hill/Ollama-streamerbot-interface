@@ -5382,7 +5382,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### T.I.T.S. (8)
 
-- [ ] `T.I.T.S..Connected`
+- [x] `T.I.T.S..Connected` — official WebSocket event is `ThrowingSystem.Connected`; page says No Schema Available; implemented exact-source opaque/silent handling; no connection, endpoint, account or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `T.I.T.S..EventsConnected`
 - [ ] `T.I.T.S..EventsDisconnected`
 - [ ] `T.I.T.S..ItemHit`
@@ -8431,3 +8431,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source opaque/silent handling. No donor/tipper identity, username, avatar, donation amount, currency, fees, message, timestamp, TipeeeStream ID, account, channel, user, broadcaster, payment, transaction, status, result or other payload fact is inferred or exposed.
 - The separate Donation Action trigger documents amount, avatar, currency, fees, message, timestamp, TipeeeStream ID and username variables. These Action trigger variables and integration configuration are not this WebSocket event's payload schema. Supplied content remains untrusted. No donation processing, payment/refund, financial/account action, credential access, configuration mutation, data forwarding or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty payloads, injected Action-trigger/integration fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `T.I.T.S..Connected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/tits/connected
+- The canonical WebSocket event is `ThrowingSystem.Connected`. The official page explicitly says **No Schema Available**; its client example only logs the event envelope and data.
+- Canonical source/event dispatch: `ThrowingSystem.Connected` (roadmap display: `T.I.T.S..Connected`).
+- Implemented exact-source opaque/silent handling. No connection state, WebSocket/Events service state, account, user, broadcaster, endpoint, host, port, address, credentials, tokens, session, device, throwing-system identity, timestamp, status, result or other payload fact is inferred or exposed.
+- Historical integration documentation describes separate WebSocket and Events services. The separate Connected Action trigger is marked Documentation Needed; neither integration descriptions nor Action trigger variables are this event's payload schema. Supplied content remains untrusted. No connection control, authentication, credential access, configuration mutation, remote command, item throw, trigger activation or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
