@@ -8921,3 +8921,19 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Supplied content remains untrusted. No background selection/change, file or image access, connection control, authentication, credential access, configuration mutation, remote command or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
 - Next sequential event: `Vtube Studio.Connected`.
+
+
+#### Field-level schema traceability — `Twitch.ShieldModeEnd` (schema-backed)
+
+- Official WebSocket reference: https://docs.streamer.bot/api/websocket/events/twitch/shield-mode-end
+- Schema title: `TwitchChannelShieldModeEndedEvent`, JSON Schema draft-04; top-level object sets `additionalProperties: false`.
+- Exact top-level paths: `createdAt` (string), `endedAt` (string), `isFromSharedChatGuest` (boolean), `isInSharedChat` (boolean), `isSharedChatHost` (boolean), `isTest` (boolean), and `moderator` (nullable object).
+- No top-level JSON Schema `required` array is published, despite the rendered Properties table labelling fields required. Missing and null values therefore remain unknown; no stronger requiredness is asserted from the table alone.
+- Nested `TwitchBaseUser` sets `additionalProperties: false`; `id`, `login`, and `name` each accept null or string; `type` is a string. The implementation emits only bounded valid strings and does not infer a semantic role from `type`.
+- Role map: `data.moderator` is the sole documented human identity and is the moderator/actor. The schema defines no broadcaster, user, target, reason, start time, or other participant role. Conflicting injected identities and Action-trigger-like fields are ignored.
+- Fact map: only the nullable moderator identity, `createdAt`, `endedAt`, and four strict boolean shared-chat/test flags are emitted. Timestamps are treated as bounded strings; the schema publishes no date-time format. Boolean-like integers/strings and malformed nested identity fields are rejected.
+- JSONSchemaFaker example is synthetic (including empty `createdAt` and opaque `endedAt` text); it is not a live packet or installed-version acceptance. Separate Action trigger variables are not WebSocket schema evidence.
+- Implementation already existed in `headless_event_policy._twitch_shield_mode_end_context`, exact-source/event dispatch, and event-specific reaction guidance. Static review confirmed the formatter preserves moderator/channel separation and unknown identities.
+- Regression coverage: existing documented-role, null moderator, malformed timestamp/flag, withheld-field, and source-isolation tests were supplemented with nullable nested identity/type validation and injected-role/trigger-field rejection tests. Tests added but not executed.
+- Twelve-step audit disposition: schema and role map verified; implementation reviewed; adversarial fixtures and prompt/safety coverage documented; roadmap and changelog updated. No live packet acceptance is claimed.
+- **Next sequential event:** `Twitch.ShoutoutCreated`.
