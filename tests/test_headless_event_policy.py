@@ -26615,3 +26615,51 @@ def test_websocket_custom_server_message_is_exact_source_only_and_suppresses_sid
     assert "message execution/forwarding" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_websocket_custom_server_open_keeps_undocumented_payload_opaque():
+    payload = {"client": "private-client", "url": "wss://private",
+               "host": "private-host", "user": "private-user",
+               "connected": True}
+    result = event_context_from_data(payload, "Open", "WebsocketCustomServer")
+    assert "OPAQUE EVENT: WebsocketCustomServer.Open" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-client", "wss://private", "private-host", "private-user"):
+        assert secret not in result
+    guidance = event_reaction_guidance("WebsocketCustomServer", "Open", payload)
+    assert "opaque and silent" in guidance
+    assert "No connection control/reconnection" in guidance
+
+
+def test_websocket_custom_server_open_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {},
+                    {"client": None, "url": [], "connected": {}}):
+        result = event_context_from_data(payload, "Open", "WebsocketCustomServer")
+        assert "OPAQUE EVENT: WebsocketCustomServer.Open" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_websocket_custom_server_open_ignores_injected_configuration_and_action_fields():
+    payload = {"host": "private-host", "port": 9001, "url": "wss://private",
+               "apiKey": "private-key", "accessToken": "private-token",
+               "command": "reconnect", "clientName": "private-client"}
+    result = event_context_from_data(payload, "Open", "WebsocketCustomServer")
+    for secret in ("private-host", "9001", "wss://private",
+                   "private-key", "private-token", "reconnect", "private-client"):
+        assert secret not in result
+    assert "custom-server configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_websocket_custom_server_open_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"connected": True, "client": "private-client"}
+    result = event_context_from_data(payload, "Open", "WebsocketCustomServer")
+    wrong_source = event_context_from_data(payload, "Open", "WebsocketClient")
+    wrong_type = event_context_from_data(payload, "Message", "WebsocketCustomServer")
+    assert "OPAQUE EVENT: WebsocketCustomServer.Open" in result
+    assert "OPAQUE EVENT: WebsocketCustomServer.Open" not in wrong_source
+    assert "OPAQUE EVENT: WebsocketCustomServer.Open" not in wrong_type
+    guidance = event_reaction_guidance("WebsocketCustomServer", "Open", payload)
+    assert "connection control/reconnection" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
