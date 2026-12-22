@@ -4807,3 +4807,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3 field-level correction: re-opened the current official `Twitch.VipRemoved` WebSocket page, which explicitly says **No Schema Available**, defines no properties and shows an empty schema/example. Corrected the prior unsupported schema-backed contract to exact-source opaque/silent handling; no moderator, removed VIP, broadcaster, timestamp, Shared Chat flags, reason or duration are inferred from Action trigger variables or sibling event schemas. Added three adversarial regressions for plausible identity/trigger injection, payload invariance and exact source/event isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level event: `Twitch.WarnedUser`.
+
+
+## December 22, 2026
+- V1.3 field-level correction: re-opened the current official `Twitch.WarnedUser` WebSocket page, which explicitly says **No Schema Available**, defines no properties and shows empty schema/example objects. Corrected the unsupported schema-backed contract to exact-source opaque/silent handling; no moderator, warned user, broadcaster, timestamp, Shared Chat/test flags or reason are inferred from Action trigger variables or sibling schemas. Added three adversarial regressions for plausible identity/trigger injection, payload invariance and exact source/event isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level event: `Twitch.WarningAcknowledged`.
