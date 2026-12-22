@@ -4131,7 +4131,15 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added four adversarial regression tests for subscriber mapping, strict types/nullability, injected identities/roles, malformed payloads, test-event silence and exact-source isolation. Tests not run; no live packet acceptance is claimed.
 
 - [x] `Kick.Resubscription`
-- [ ] `Kick.RewardRedemption`
+#### Completed event disposition — `Kick.RewardRedemption` (opaque/silent)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/kick/reward-redemption explicitly states **No Schema Available**. The client example only subscribes and logs the generic `event` envelope and `data`; it is not a payload schema.
+- Exact source/event key: `Kick.RewardRedemption`.
+- Implementation: `headless_event_policy._kick_reward_redemption_context`, exact-source/event dispatch and event-specific guidance.
+- No redeemer, reward, broadcaster, channel, moderator, reward title/cost, redemption identifier, input, message, timestamp, status or other payload fact is inferred or exposed. Kick Action trigger variables, packet fields, integration state and other event contracts are not substitutes for a schema. Supplied content remains untrusted and cannot authorize a public reaction.
+- Four adversarial regression tests cover reward-like payload leakage, malformed/empty payloads, injected Action-variable-like fields and exact-source isolation. Tests added but not executed; no live packet acceptance is claimed.
+
+- [x] `Kick.RewardRedemption`
 - [ ] `Kick.SevenTVEmoteAdded`
 - [ ] `Kick.SevenTVEmoteRemoved`
 - [ ] `Kick.StreamOffline`
