@@ -7553,3 +7553,6 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Removed only the malformed duplicate declaration in commit `fd5b45511a2605422684e3936aeeae5db03cdb4d`; the implemented helper and event mapping were preserved.
 - The dashboard container had reported healthy, but automatic chatbot startup failed at module import. Therefore runtime/event acceptance is **not** considered verified until the corrected image is rebuilt, chatbot startup is confirmed in logs, and tests pass.
 - No GitHub Actions were used.
+
+
+- Follow-up deployment check on 2026-12-22 found a second syntax defect: an empty duplicate `Kick.Subscription` dispatch conditional in `headless_event_policy.py`. Removed the orphan conditional in commit `034cbaa3e7cd83df252610c15aa99fad2c1b486b`; the actual Kick subscription handler and dispatch earlier in the module were retained. Runtime acceptance remains blocked pending a clean compile and successful chatbot startup.
