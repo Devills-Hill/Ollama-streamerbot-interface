@@ -7111,7 +7111,7 @@ def test_youtube_jewels_gifted_schema_traceability_and_untrusted_text():
     guidance = event_reaction_guidance("YouTube", "JewelsGifted", payload)
     assert "no JSON Schema required array" in guidance
     assert "timestamp-like values are strings without a declared date-time format" in guidance
-    assert "synthetic" in guidance
+    assert "synthetic, not live packet evidence" in guidance
 
 
 def test_youtube_jewels_gifted_rejects_boolean_integers_and_malformed_primitives():
