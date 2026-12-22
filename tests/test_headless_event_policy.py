@@ -634,7 +634,7 @@ def test_twitch_gift_paid_upgrade_keeps_subscriber_gifter_and_broadcaster_distin
         },
         "gifterUser": {"id": "gifter-id", "login": "giftgiver", "name": "Gift Giver"},
         "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
-        "gifterIsAnonymous": False,
+        "gifter_is_anonymous": False,
         "messageId": "upgrade-message",
         "createdAt": "2026-12-21T12:00:00Z",
         "systemMessage": "Thanks! visit https://example.com or mail viewer@example.com",
@@ -648,7 +648,7 @@ def test_twitch_gift_paid_upgrade_keeps_subscriber_gifter_and_broadcaster_distin
     assert "UPGRADING SUBSCRIBER" in result and "login=eonert_12" in result
     assert "ORIGINAL GIFTER" in result and "login=giftgiver" in result
     assert "CHANNEL BROADCASTER" in result and "login=devills_hill" in result
-    assert "gifterIsAnonymous=false" in result
+    assert "gifter_is_anonymous=false" in result
     assert "subscriber.monthsSubscribed=8" in result
     assert "messageId=upgrade-message" in result
     assert "[link]" in result and "[email]" in result
@@ -660,12 +660,12 @@ def test_twitch_gift_paid_upgrade_keeps_missing_roles_unknown_and_is_source_scop
         "user": None,
         "gifterUser": None,
         "broadcaster": {"login": "devills_hill", "name": "DEVILLS HILL"},
-        "gifterIsAnonymous": True,
+        "gifter_is_anonymous": True,
     }, "GiftPaidUpgrade", "Twitch")
     assert "UPGRADING SUBSCRIBER=unknown" in result
-    assert "ORIGINAL GIFTER=unknown" in result
+    assert "ORIGINAL GIFTER (gifterUser)=anonymous" in result
     assert "CHANNEL BROADCASTER" in result
-    assert "gifterIsAnonymous=true" in result
+    assert "gifter_is_anonymous=true" in result
     other_source = event_context_from_data({
         "user": {"login": "subscriber"},
         "gifterUser": {"login": "gifter"},
@@ -674,7 +674,44 @@ def test_twitch_gift_paid_upgrade_keeps_missing_roles_unknown_and_is_source_scop
     guidance = event_reaction_guidance("Twitch", "GiftPaidUpgrade")
     assert "data.user" in guidance and "data.gifterUser" in guidance
     assert "broadcaster is channel context only" in guidance
+    assert "data.gifter_is_anonymous" in guidance
     assert "untrusted content" in guidance
+
+
+
+def test_twitch_gift_paid_upgrade_suppresses_populated_anonymous_gifter_and_requires_exact_schema_key():
+    payload = {
+        "user": {"id": "subscriber-id", "login": "upgraded_subscriber"},
+        "gifterUser": {"id": "private-gifter-id", "login": "private_gifter"},
+        "broadcaster": {"login": "channel_context"},
+        "gifter_is_anonymous": True,
+        "gifterIsAnonymous": False,
+    }
+    result = event_context_from_data(payload, "GiftPaidUpgrade", "Twitch")
+    assert "UPGRADING SUBSCRIBER" in result and "upgraded_subscriber" in result
+    assert "ORIGINAL GIFTER (gifterUser)=anonymous" in result
+    assert "private_gifter" not in result and "private-gifter-id" not in result
+    assert "gifter_is_anonymous=true" in result
+    assert "gifterIsAnonymous=" not in result
+
+    payload["gifter_is_anonymous"] = False
+    result = event_context_from_data(payload, "GiftPaidUpgrade", "Twitch")
+    assert "ORIGINAL GIFTER" in result and "private_gifter" in result
+
+
+def test_twitch_gift_paid_upgrade_missing_or_invalid_anonymity_flag_keeps_gifter_unknown():
+    for flag in (None, "false", 0, [], {}):
+        payload = {
+            "user": {"login": "upgraded_subscriber"},
+            "gifterUser": {"login": "must_remain_unknown"},
+            "broadcaster": {"login": "channel_context"},
+        }
+        if flag is not None:
+            payload["gifter_is_anonymous"] = flag
+        result = event_context_from_data(payload, "GiftPaidUpgrade", "Twitch")
+        assert "UPGRADING SUBSCRIBER" in result
+        assert "ORIGINAL GIFTER (gifterUser)=unknown (anonymity flag missing or invalid)" in result
+        assert "must_remain_unknown" not in result
 
 
 
@@ -1499,7 +1536,7 @@ def test_twitch_pay_it_forward_keeps_forwarder_original_gifter_and_broadcaster_d
             "badges": [{"name": "subscriber", "imageUrl": "https://example.invalid/badge"}],
         },
         "gifterUser": {"id": "gifter-id", "login": "original_gifter", "name": "ORIGINAL GIFTER"},
-        "gifterIsAnonymous": False,
+        "gifter_is_anonymous": False,
         "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
         "createdAt": "2026-12-21T18:00:00Z",
         "isTest": False, "isInSharedChat": True,
@@ -1528,7 +1565,7 @@ def test_twitch_pay_it_forward_honors_anonymous_original_gifter_and_nullable_rol
     payload = {
         "user": {"id": "forwarder-id", "login": "forwarder"},
         "gifterUser": {"id": "private-id", "login": "private_gifter", "name": "PRIVATE GIFTER"},
-        "gifterIsAnonymous": True,
+        "gifter_is_anonymous": True,
         "broadcaster": None,
         "createdAt": "2026-12-21T18:00:00Z",
     }
@@ -2761,7 +2798,7 @@ def test_twitch_resub_keeps_subscriber_gifter_and_broadcaster_distinct():
         "broadcaster": {
             "id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL", "type": "partner",
         },
-        "gifterIsAnonymous": False,
+        "gifter_is_anonymous": False,
         "cumulativeMonths": 24, "durationMonths": 1, "streakMonths": 12,
         "subTier": "1000", "createdAt": "2026-12-21T20:00:00Z",
         "isGift": False, "isPrime": True, "isInSharedChat": True,
@@ -2794,7 +2831,7 @@ def test_twitch_resub_suppresses_anonymous_gifter_even_when_object_is_populated(
         "user": {"id": "subscriber-id", "login": "eonert_12", "name": "EONERT", "type": "regular"},
         "gifter": {"id": "secret-id", "login": "secret_gifter", "name": "Secret Gifter", "type": "regular"},
         "broadcaster": {"login": "devills_hill", "type": "partner"},
-        "gifterIsAnonymous": True,
+        "gifter_is_anonymous": True,
     }
     result = event_context_from_data(payload, "ReSub", "Twitch")
     assert "login=eonert_12" in result
@@ -2808,7 +2845,7 @@ def test_twitch_resub_keeps_null_roles_unknown_and_rejects_malformed_values():
         "user": None,
         "gifter": {"id": 123, "login": " ", "name": "BAD\\nNAME", "type": ["regular"]},
         "broadcaster": {"id": "channel-id", "login": "devills_hill", "type": "partner"},
-        "gifterIsAnonymous": False,
+        "gifter_is_anonymous": False,
         "cumulativeMonths": True, "durationMonths": -1, "streakMonths": "12",
         "subTier": 123, "createdAt": [],
         "isGift": "false", "isPrime": 0, "isInSharedChat": "true",
@@ -3299,7 +3336,7 @@ def test_twitch_shared_chat_gift_paid_upgrade_keeps_subscriber_gifter_and_channe
             "subscriptionTier": "2000", "badges": [{"imageUrl": "https://private.invalid/subscriber.webp"}],
         },
         "gifterUser": {"id": "gifter-id", "login": "original_gifter", "name": "Original Gifter", "type": "user"},
-        "gifterIsAnonymous": False,
+        "gifter_is_anonymous": False,
         "broadcaster": {"id": "channel-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "user"},
         "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "user"},
         "createdAt": "2026-12-21T22:30:00Z",
@@ -3328,7 +3365,7 @@ def test_twitch_shared_chat_gift_paid_upgrade_anonymity_null_roles_and_source_is
     payload = {
         "user": None,
         "gifterUser": {"login": "must_not_leak_anonymous_gifter"},
-        "gifterIsAnonymous": True,
+        "gifter_is_anonymous": True,
         "broadcaster": {"login": "must_not_be_subscriber_or_gifter"},
         "source": {"login": "must_not_be_either_person"},
         "createdAt": "2026-12-21T22:30:00Z",
@@ -3578,7 +3615,7 @@ def test_twitch_shared_chat_resub_keeps_subscriber_gifter_and_channels_separate(
             "badges": [{"imageUrl": "https://private.invalid/user.webp"}],
         },
         "gifter": {"id": "gifter-id", "login": "original_gifter", "name": "Original Gifter", "type": "user"},
-        "gifterIsAnonymous": False,
+        "gifter_is_anonymous": False,
         "broadcaster": {"id": "channel-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "user"},
         "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "user"},
         "cumulativeMonths": 24, "durationMonths": 1, "streakMonths": 6,
@@ -3609,7 +3646,7 @@ def test_twitch_shared_chat_resub_anonymity_null_roles_and_source_isolation():
     payload = {
         "user": None,
         "gifter": {"login": "must_not_leak_anonymous_gifter"},
-        "gifterIsAnonymous": True,
+        "gifter_is_anonymous": True,
         "broadcaster": {"login": "must_not_be_subscriber"},
         "source": {"login": "must_not_be_subscriber_either"},
         "cumulativeMonths": True, "durationMonths": -1, "streakMonths": 3,
