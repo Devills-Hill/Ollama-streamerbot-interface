@@ -20890,3 +20890,56 @@ def test_obsbot_device_disconnected_is_exact_source_only_and_suppresses_side_eff
     assert "Private Device" not in obsbot and "SECRET" not in obsbot
     guidance = event_reaction_guidance("Obsbot", "DeviceDisconnected", payload)
     assert "no device control, connection changes, credential access, public reactions or other side effects are authorized" in guidance
+
+
+def test_obsbot_device_sleep_state_changed_keeps_undocumented_payload_opaque():
+    payload = {
+        "device": {"name": "Private Camera", "serial": "SECRET-SERIAL"},
+        "model": "Private Model", "sleepState": "awake", "powerState": "on",
+        "transition": "waking", "settings": {"sleep": False},
+        "host": "192.0.2.93", "port": 9003, "firmware": "Private Firmware",
+        "user": "InjectedUser", "broadcaster": "InjectedBroadcaster",
+        "timestamp": "2026-12-22", "status": "success",
+    }
+    result = event_context_from_data(payload, "DeviceSleepStateChanged", "Obsbot")
+    assert "OPAQUE EVENT: Obsbot.DeviceSleepStateChanged" in result
+    for secret in ("Private Camera", "SECRET-SERIAL", "Private Model", "awake",
+                   "waking", "192.0.2.93", "Private Firmware", "InjectedUser",
+                   "InjectedBroadcaster", "2026-12-22", "success"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_obsbot_device_sleep_state_changed_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "device sleeping", 7, {}):
+        result = event_context_from_data(payload, "DeviceSleepStateChanged", "Obsbot")
+        assert "OPAQUE EVENT: Obsbot.DeviceSleepStateChanged" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize device control" in result
+    guidance = event_reaction_guidance("Obsbot", "DeviceSleepStateChanged", None)
+    assert "no device control, power or sleep-state changes" in guidance
+
+
+def test_obsbot_device_sleep_state_changed_ignores_injected_action_variables():
+    payload = {
+        "obsbot.deviceName": "InjectedDevice",
+        "obsbot.sleepState": "asleep", "obsbot.powerState": "off",
+        "obsbot.deviceSleepStateChanged": True, "command": "wake-device",
+    }
+    result = event_context_from_data(payload, "DeviceSleepStateChanged", "Obsbot")
+    for secret in ("InjectedDevice", "asleep", "wake-device"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_obsbot_device_sleep_state_changed_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"deviceName": "Private Device", "sleepState": "sleeping"}
+    obsbot = event_context_from_data(payload, "DeviceSleepStateChanged", "Obsbot")
+    other = event_context_from_data(payload, "DeviceSleepStateChanged", "Obs")
+    alias = event_context_from_data(payload, "DeviceSleepStateChanged", "Obsbot Integration")
+    assert "Obsbot.DeviceSleepStateChanged" in obsbot
+    assert "Obsbot.DeviceSleepStateChanged" not in other
+    assert "Obsbot.DeviceSleepStateChanged" not in alias
+    assert "Private Device" not in obsbot and "sleeping" not in obsbot
+    guidance = event_reaction_guidance("Obsbot", "DeviceSleepStateChanged", payload)
+    assert "no device control, power or sleep-state changes, credential access, public reactions or other side effects are authorized" in guidance
