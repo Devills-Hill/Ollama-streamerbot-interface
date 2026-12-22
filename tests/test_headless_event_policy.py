@@ -4945,6 +4945,44 @@ def test_twitch_sub_null_malformed_and_unsupported_fields_stay_unknown():
     assert "SUBSCRIBER (user; never substitute broadcaster)" not in other_source
 
 
+def test_twitch_sub_preserves_signed_schema_integers_and_rejects_booleans():
+    payload = {
+        "user": {
+            "id": "subscriber-id", "role": 4, "monthsSubscribed": -12,
+            "subscribed": False, "type": "regular",
+        },
+        "broadcaster": None,
+        "durationMonths": -3,
+        "isPrime": True, "isInSharedChat": False, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": False,
+    }
+    result = event_context_from_data(payload, "Sub", "Twitch")
+    assert "subscriber.role=4" in result
+    assert "subscriber.monthsSubscribed=-12" in result
+    assert "durationMonths=-3" in result
+    payload["user"]["monthsSubscribed"] = True
+    payload["durationMonths"] = False
+    result = event_context_from_data(payload, "Sub", "Twitch")
+    assert "subscriber.monthsSubscribed=" not in result
+    assert "durationMonths=" not in result
+
+
+def test_twitch_sub_accepts_signed_integer_boundaries_without_bool_coercion():
+    payload = {
+        "user": {"monthsSubscribed": -2_147_483_648, "role": 0, "subscribed": True},
+        "broadcaster": {"id": None, "login": None, "name": None, "type": "broadcaster"},
+        "durationMonths": 2_147_483_647,
+        "createdAt": "not-a-date-format",
+        "isPrime": False, "isInSharedChat": False, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": False,
+    }
+    result = event_context_from_data(payload, "Sub", "Twitch")
+    assert "subscriber.monthsSubscribed=-2147483648" in result
+    assert "durationMonths=2147483647" in result
+    assert "createdAt=not-a-date-format" in result
+    assert "BROADCASTER (receiving channel context only)=unknown" in result
+
+
 def test_twitch_sub_counter_rollover_stays_opaque_and_silent():
     payload = {
         "broadcaster": {"id": "invented-channel-id", "login": "invented_channel", "name": "INVENTED"},
