@@ -5373,7 +5373,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 #### Throne (3)
 
 - [x] `Throne.ContributionPurchased` — official WebSocket page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling. No contributor, recipient, campaign, contribution, amount, currency, payment, transaction, account or user facts are inferred; four adversarial regression tests added (not executed).
-- [ ] `Throne.GiftCrowdfunded`
+- [x] `Throne.GiftCrowdfunded` — official WebSocket page says No Schema Available; implemented exact-source opaque/silent handling; no gift-giver, recipient, campaign, quantity, amount, currency, payment or transaction facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Throne.GiftPurchased`
 
 #### Tipeee Stream (1)
@@ -8400,4 +8400,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Canonical source/event key: `Throne.ContributionPurchased`.
 - Implemented exact-source opaque/silent handling. No contributor/supporter/donor identity, recipient, campaign, contribution/item identity, amount, currency, payment, transaction, message, order, account, channel, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
 - Throne webhook configuration and integration state, Action trigger variables and other event contracts are not this WebSocket event's payload schema. Supplied content remains untrusted. No contribution processing, payment/refund, financial/account action, credential access, configuration mutation, data forwarding or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty payloads, injected webhook/Action-like fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Throne.GiftCrowdfunded` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/throne/gift-crowdfunded
+- Documentation explicitly says **No Schema Available**; its client example only logs the event envelope and data. No event-specific payload properties or schema are published.
+- Canonical source/event key: `Throne.GiftCrowdfunded`.
+- Implemented exact-source opaque/silent handling. No gift-giver, recipient, contributor, supporter, campaign, gift/item identity, quantity, amount, currency, payment, transaction, message, order, account, channel, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
+- Throne webhook configuration, integration state, Action trigger variables and other event contracts are not this WebSocket event's payload schema. Supplied content remains untrusted. No gift/crowdfunding processing, payment/refund, financial/account action, credential access, configuration mutation, data forwarding or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty payloads, injected webhook/Action-like fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
