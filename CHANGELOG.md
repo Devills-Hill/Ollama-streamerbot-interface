@@ -4877,3 +4877,7 @@ This release is under development on `develop`. It is not a production release u
 - V1.3 field-level traceability refresh: re-audited YouTube.MemberMileStone against the current official `YouTubeMemberMilestoneEvent` draft-04 schema. Documented nullable root/nested fields, absent required arrays, unformatted timestamp strings and unconstrained signed `months`; all provider identity/resource strings, tags and member text are now explicitly untrusted, with URL/email redaction and profile URL withholding. Added two adversarial regressions. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.MembershipGift.
 
 - Regex escaping correction: ensured MemberMileStone URL/email redaction patterns use active regex boundaries and whitespace classes rather than matching literal backslash sequences.
+
+
+## December 22, 2026
+- V1.3 field-level traceability refresh: re-audited YouTube.MembershipGift against current official `YouTubeMembershipGiftEvent` draft-04 schema. Corrected stale requiredness claims (no root or nested `required` arrays), documented nullable nested fields, unformatted timestamp strings and unconstrained signed count. Marked all provider identity/resource strings, event metadata, tier and tags untrusted; added URL/email redaction while withholding profile URLs. Added two adversarial regressions. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.Message.
