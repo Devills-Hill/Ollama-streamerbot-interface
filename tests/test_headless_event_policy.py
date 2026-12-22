@@ -10098,7 +10098,14 @@ def test_elgato_camera_hub_prompter_contrast_changed_is_opaque_and_source_isolat
         payload, "CameraHubPrompterContrastChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterContrastChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "official Elgato.CameraHubPrompterContrastChanged WebSocket" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    assert "no payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "ignore the entire data object" in result
     for secret in (
         "Injected prompter", "Private chapter", "private-chapter",
         "Private script content", "Private channel", "Injected device",
@@ -10111,8 +10118,14 @@ def test_elgato_camera_hub_prompter_contrast_changed_is_opaque_and_source_isolat
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterContrastChanged", payload
     )
-    assert "opaque and silent" in guidance
-    assert "contrast" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "ignore the entire data object", "generated examples",
+        "sibling event contracts", "public reaction",
+    ):
+        assert phrase in guidance
+    assert "Action trigger variables" in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterContrastChanged"
     )
@@ -10124,7 +10137,8 @@ def test_elgato_camera_hub_prompter_contrast_changed_is_opaque_for_null_and_malf
             payload, "CameraHubPrompterContrastChanged", "Elgato"
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterContrastChanged" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
+        assert "ignore the entire data object" in result
 
 
 
