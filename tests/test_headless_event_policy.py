@@ -10589,3 +10589,54 @@ def test_elgato_camera_hub_webcamr_disconnected_is_opaque_for_null_and_malformed
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamrDisconnected" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_webcam_saturation_changed_is_opaque_and_source_isolated():
+    payload = {
+        "saturation": 87, "value": 87, "colorIntensity": 0.87,
+        "percentage": 87, "scale": "0-100", "units": "percent",
+        "previous": 20, "current": 87, "previousSetting": "low",
+        "currentSetting": "high", "colorProfile": "private-profile",
+        "contrast": 44, "brightness": 55, "exposure": 66,
+        "camera": {"name": "Private camera", "id": "private-camera-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "model": "Private model", "lens": "Private lens",
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamSaturationChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamSaturationChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "87", "0.87", "percent", "0-100", "low", "high", "private-profile",
+        "44", "55", "66", "Private camera", "private-camera-id",
+        "Private webcam", "private-webcam-id", "Private device",
+        "private-device-id", "Private model", "Private lens", "Private prompter",
+        "Private channel", "injected_owner", "injected_broadcaster",
+        "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamSaturationChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamSaturationChanged"
+    )
+
+
+def test_elgato_camera_hub_webcam_saturation_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"saturation": None, "camera": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamSaturationChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamSaturationChanged" in result
+        assert "no published WebSocket payload schema" in result
