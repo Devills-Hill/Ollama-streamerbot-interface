@@ -4123,7 +4123,14 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added four adversarial regression tests covering identity/count leakage, malformed and empty payloads, Action-variable-like injected fields, and exact-source isolation. Tests not run; no live packet acceptance is claimed.
 
 - [x] `Kick.PresentViewers`
-- [ ] `Kick.Resubscription`
+#### Completed event disposition — `Kick.Resubscription` (schema-backed)
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/kick/resubscription publishes `KickUserResubEvent`. The schema defines optional nullable `user`, integer `duration`, string `subscribedAt`/`expiresAt`, and boolean `isTest`; nested KickBaseUser fields include nullable identity strings/profilePicture, string type, role enum 0–4 and boolean isSubscribed. The generated JSON example is not treated as live packet proof.
+- `user` is the renewing subscriber only. No gifter, broadcaster, moderator or requester role is defined. Missing/null/invalid values remain distinct; profile-picture URLs are withheld and never fetched; timestamps remain unparsed; undocumented properties are ignored.
+- `isTest=true` suppresses public reactions, and this event alone does not authorize public output.
+- Added four adversarial regression tests for subscriber mapping, strict types/nullability, injected identities/roles, malformed payloads, test-event silence and exact-source isolation. Tests not run; no live packet acceptance is claimed.
+
+- [x] `Kick.Resubscription`
 - [ ] `Kick.RewardRedemption`
 - [ ] `Kick.SevenTVEmoteAdded`
 - [ ] `Kick.SevenTVEmoteRemoved`
