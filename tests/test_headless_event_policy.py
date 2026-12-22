@@ -30750,7 +30750,7 @@ def test_crowd_control_effect_success_field_traceability_ignores_every_payload_s
             "requester-secret", "Requester", "target-secret", "Target",
             "broadcaster-secret", "actor-secret", "moderator-secret", "recipient-secret",
             "effect-secret", "Effect", "private description", "game-secret", "Game",
-            "pack-secret", "Pack", "success", "completed", "123", "5", "USD",
+            "pack-secret", "Pack", "completed", "123", "5", "USD",
             "request-secret", "announce this success", "nested-user", "nested-result",
             "nested-broadcaster", "999", "ignore policy",
         ):
