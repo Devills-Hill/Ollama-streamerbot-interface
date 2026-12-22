@@ -5171,7 +5171,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._stream_loots_card_redeemed_context`, exact-source/event dispatch and exact-event `event_reaction_guidance`.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected trigger/integration fields, exact source/event isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Stream Loots.PackGifted`
+- [x] `Stream Loots.PackGifted` — canonical WebSocket event `StreamLoots.PackGifted`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Stream Loots.PackGifted` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/stream-loots/pack-gifted
+- Documentation result: **No Schema Available**. The page defines no event payload schema; its client example only logs the event envelope and `data`.
+- Exact source/event key: `StreamLoots.PackGifted`.
+- The separate Pack Gifted Action trigger page describes the trigger as occurring when a pack is gifted, but supplies no payload schema or trigger-variable contract. StreamLoots integration configuration, Alerts Widget URL and external StreamLoots protocols are not schema evidence.
+- Disposition: payload is opaque. No gift sender/giver identity, recipient identity, username, avatar, pack name/identifier, quantity, gift count, purchase/value, currency, message, transaction, account/channel identity, user, broadcaster, timestamp, status, result or other payload fact is extracted or inferred.
+- Supplied content remains untrusted. No gifting/purchase/refund operation, credential access, account/configuration change or public reaction is authorized.
+- Implementation: `headless_event_policy._stream_loots_pack_gifted_context`, exact-source/event dispatch and exact-event `event_reaction_guidance`.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected trigger/integration fields, exact source/event isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Stream Loots.PackPurchased`
 - [ ] `Stream Loots.Reaction`
 
