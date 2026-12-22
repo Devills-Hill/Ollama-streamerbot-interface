@@ -4150,7 +4150,15 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Tests added but not executed; no live packet acceptance is claimed.
 
 - [x] `Kick.SevenTVEmoteAdded` — schema-backed resource-only context; nullable name/type and boolean zeroWidth validated; imageUrl withheld; no human actor inferred; regression tests added (not executed).
-- [ ] `Kick.SevenTVEmoteRemoved`
+#### Completed event disposition — `Kick.SevenTVEmoteRemoved` (opaque/silent)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/kick/seven-tv-emote-removed explicitly states **No Schema Available**; its schema and generated example are empty objects. The client example only logs the generic event envelope and data.
+- Exact source/event key: `Kick.SevenTVEmoteRemoved`.
+- Implementation: `headless_event_policy._kick_seven_tv_emote_removed_context`, exact-source/event dispatch and event-specific guidance.
+- No emote name/type/image URL/identifier, creator, user, moderator, broadcaster, channel, timestamp, removal reason, status or other payload fact is inferred. Kick Action trigger variables, packet fields, integration state and other event contracts are not substitutes for a schema. Supplied content remains untrusted and cannot authorize a public reaction.
+- Four adversarial regression tests cover emote-like payload leakage, malformed/empty payloads, injected Action-variable/identity fields, exact-source isolation and reaction suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+- [x] `Kick.SevenTVEmoteRemoved` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
 - [ ] `Kick.StreamOffline`
 - [ ] `Kick.StreamOnline`
 - [ ] `Kick.Subscription`
