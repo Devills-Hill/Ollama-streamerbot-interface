@@ -1,8 +1,9 @@
-# Streamer.bot event support matrix — V1.3 contract draft
+# Streamer.bot event support matrix — V1.3 evidence boundary
 
-**Contract version:** 1  
-**Status:** Source-reviewed inventory; provider-version-specific payload variants still require sanitized live/catalog evidence.  
-**Scope:** Current Twitch incoming-chat trigger and the Streamer.bot event shapes already represented in the repository. This is not a claim that every Streamer.bot event is supported.
+**Document version:** 2  
+**Normalized envelope contract:** 2 (see `streamerbot_protocol.NORMALIZED_EVENT_CONTRACT_VERSION`).  
+**Status:** Narrow compatibility matrix for the legacy chat/lifecycle routes and synthetic fixture corpus. It is not the complete 539-event manifest, a provider schema catalogue, or a claim of live compatibility.  
+**Scope:** Current Twitch incoming-chat route and the limited event shapes listed below. Per-event schema/opaque dispositions and implementation evidence are maintained individually in `ROADMAP_V1.3.md`.
 
 ## Subscription boundary
 
@@ -14,20 +15,36 @@ The headless runtime's fallback subscription set is exactly:
 
 The runtime requires all three Twitch events to remain subscribed. Additional source/category/event names are owner-configured through `stream_events_json`; the Streamer.bot event catalog is the authority for selectable names when the connected provider exposes `GetEvents`. The catalog is dynamic and depends on the installed Streamer.bot version and enabled integrations. The synthetic fixture corpus below is evidence for payload handling, not a complete subscription catalog.
 
-## Normalized event envelope — version 1
+## Normalized WebSocket event envelope — contract version 2
 
-The current immutable `NormalizedEvent` contract contains these fields in order:
+The immutable `NormalizedEvent` contract contains these fields in order:
 
 | Field | Type / semantics |
 | --- | --- |
-| `timestamp` | Original `timeStamp` value, falling back to `timestamp`; may be absent or retain an unparseable provider value. |
-| `parsed_timestamp` | UTC-aware `datetime` when an epoch number or supported ISO-8601 string parses; otherwise `None`. |
-| `source` | Trimmed `event.source`; bounded non-empty string for standard object metadata. Legacy string metadata is retained with an empty source. |
-| `event_type` | Trimmed `event.type`; bounded non-empty string. Legacy string metadata is accepted as the event type. |
-| `data` | Event data object; missing or null data normalizes to an empty object. Other shapes are rejected. |
-| `raw` | Original event packet object, retained for compatibility/provenance. Consumers must not expose it wholesale in prompts, logs or public output. |
+| `timestamp` | Original required `timeStamp` string from the standard envelope. |
+| `parsed_timestamp` | Parsed `datetime` from the required ISO 8601 date-time string. |
+| `source` | Trimmed, non-empty `event.source` string; maximum 160 characters. |
+| `event_type` | Trimmed, non-empty `event.type` string; maximum 160 characters. |
+| `data` | Object-valued event payload. The property may be omitted and then normalizes to an empty object; explicit null and non-object values are rejected. |
+| `raw` | Original event packet object retained for provenance. Consumers must not expose it wholesale in prompts, logs or public output. |
 
-Standard metadata requires an `event` object containing string `source` and `type`. A legacy string `event` value remains accepted for compatibility and has no source. Source/type values are trimmed, non-empty and at most 160 characters. The timestamp is read from `timeStamp` before `timestamp`; parsing failure does not reject the event, but leaves `parsed_timestamp` unset. The inbound WebSocket decoder separately bounds each message to 1 MiB and rejects non-standard JSON numeric constants.
+The standard envelope requires a `timeStamp` containing a valid ISO 8601 date-time string and an `event` object containing non-empty string `source` and `type`. Legacy string-valued `event`, timestamp aliases/numeric timestamps, missing or malformed timestamps, explicit null `data`, and non-object metadata/data are rejected. Unknown top-level envelope extensions remain in `raw`; they do not become event facts. The inbound WebSocket decoder separately bounds each message to 1 MiB and rejects non-standard JSON numeric constants.
+
+## Contract boundaries — do not merge these evidence domains
+
+The following are distinct contracts with different authorities. A field in one domain is never evidence that the same field exists in another.
+
+| Contract domain | Authority / evidence | Permitted use | Explicit non-equivalence |
+| --- | --- | --- | --- |
+| WebSocket transport envelope | Official WebSocket Receiving Events guide; normalized envelope contract v2 | Validate `timeStamp`, `event.source`, `event.type`, and object-valued `data`; route by exact source/type. | Does not define provider event payload fields or Action trigger variables. |
+| WebSocket event payload | Exact official `/api/websocket/events/...` page and its schema, or an explicit **No Schema Available** record; sanitized live packets may add version-specific evidence only when captured and version-labelled. | Define payload paths, types, nullability, roles, facts, bounds and privacy per exact source/event. | Generated examples are schema illustrations, not live packets. Missing schemas remain opaque. |
+| Action/trigger contract | Exact official `/api/triggers/...` page, including its trigger-specific variables and selectors. | Describe when an Action fires and what variables Streamer.bot makes available to that Action. | Trigger variables, `%...%` substitutions and Action arguments are not WebSocket `data` fields and must never be copied into an event parser without independent WebSocket evidence. |
+| Integration/configuration/UI contract | Exact integration setup, settings or UI documentation. | Describe configured connections, credentials, selectors, enabled integrations and UI state. | Configuration values and UI labels are not emitted event facts or authentication evidence in an event payload. |
+| Repository fixtures | Named fixture file, provenance and whether synthetic or sanitized-live. | Regression-test only the contract and provenance they actually represent. | A synthetic fixture or legacy compatibility parser does not prove official schema conformance or installed-version compatibility. |
+
+Example separation: `Twitch.WatchStreak` uses the WebSocket schema's `data.user` and `data.broadcaster` paths for distinct participant/channel roles. The separate Watch Streak Action trigger variables (such as `watchStreak` and `systemMessage`) belong to the Action contract; they are not added to the WebSocket payload contract unless the WebSocket schema independently defines them.
+
+No-schema example: when an event page says **No Schema Available**, the WebSocket payload domain records that absence and the event remains opaque. A populated Action trigger page, integration settings page or UI selector does not fill the schema gap.
 
 ## Supported and fixture-backed event shapes
 
@@ -46,14 +63,14 @@ The field examples below are only the fields present in the checked-in synthetic
 
 ## Unknown, partial and malformed events
 
-- **Unknown source/type:** A syntactically valid envelope can be normalized and dispatched as a generic event. It is not re-labelled as a known event family. A usable provider catalog rejects unknown subscription names; without a catalog, Streamer.bot's Subscribe response remains the final validation.
-- **Missing/null `data`:** Normalizes to an empty object. Event-specific consumers must treat absent fields as unknown, not invent values.
-- **Non-object `data`:** Rejected by the protocol normalizer; transport dispatch ignores malformed envelopes without disconnecting the connection.
-- **Missing source/type in object metadata, invalid metadata type, empty or overlong names:** Rejected.
-- **Legacy string metadata:** Accepted for compatibility, with an empty source; it does not gain a fabricated source identity.
-- **Malformed timestamp:** Preserved as the raw timestamp with `parsed_timestamp=None`; timestamp absence alone does not make an otherwise valid envelope malformed.
-- **Duplicate event:** Transport preserves delivery order and does not deduplicate. Runtime deduplication uses explicit provider/message IDs where available and a bounded fingerprint fallback when timestamp and payload permit; duplicate suppression is a runtime disposition, not a transport parse error.
-- **Test events:** Ignored in normal operation when marked `isTest`; offline test mode is the explicit isolated path for test lifecycle/reaction previews.
+- **Unknown source/type pair:** The envelope may be normalized, but the event-context policy returns an opaque result. It cannot inherit a same-named contract from another source and no recursive alias extraction is performed. Subscription availability is checked against the installed `GetEvents` catalogue when available; the Subscribe acknowledgement is validated against the requested event map.
+- **Missing `data`:** Normalizes to an empty object because the envelope documentation does not mark the property required. Event-specific consumers treat absent fields as unknown.
+- **Explicit null or non-object `data`:** Rejected by the protocol normalizer.
+- **Missing/invalid source or type, non-object `event`, empty/overlong names:** Rejected.
+- **Missing, aliased, numeric or malformed timestamp:** Rejected; only the required `timeStamp` ISO 8601 date-time string is accepted by contract v2.
+- **Legacy string metadata:** Rejected; source-less packets cannot enter source-specific event dispatch.
+- **Duplicate event:** Transport preserves delivery order and does not deduplicate. Runtime deduplication is a separate policy disposition, not a transport parse error.
+- **Test events:** Event-specific `isTest` handling is permitted only where the exact WebSocket event schema defines that field; do not infer test status from trigger variables or other event families.
 
 ## Disposition and reason vocabulary
 
@@ -93,7 +110,7 @@ These names define the V1.3 documentation contract; existing runtime logs and co
 
 ## Explicit non-claims and next evidence
 
-- This matrix does not claim support for YouTube, Kick or other incoming chat adapters. Complete event identity coverage is tracked in `ROADMAP_V1.3.md`; this document remains a V1.2-era fixture/payload inventory until every event has its own audited contract.
+- This matrix does not claim support for YouTube, Kick or other incoming chat adapters. The complete documentation-derived event manifest and each event's individual schema/opaque disposition are tracked in `ROADMAP_V1.3.md`. This document remains a deliberately narrow legacy-route/fixture inventory, not the source of truth for the 539-event manifest.
 - It does not claim every discovered Streamer.bot catalog event has a runtime-specific parser or safe response template.
 - It does not claim live provider payload compatibility; sanitized live/catalog samples and controlled test-channel acceptance remain required.
 - Before adding a new event family, capture a sanitized provider fixture, define actor/target and nullable-field semantics, add contract tests, and confirm the event cannot bypass opt-in and outbound safety gates.
