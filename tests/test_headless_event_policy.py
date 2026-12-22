@@ -26753,7 +26753,8 @@ def test_twitch_watch_streak_uses_schema_user_and_broadcaster_as_distinct_roles(
     assert "is_in_shared_chat=true" in result
     assert "is_shared_chat_host=false" in result
     assert "is_from_shared_chat_guest=true" in result
-    for secret in ("private-message-id", "untrusted system text", "untrusted text", "untrusted part"):
+    for secret in ("private-message-id", "untrusted system text", "untrusted text",
+                   "untrusted part", "2026-12-22T10:00:00Z"):
         assert secret not in result
 
 
