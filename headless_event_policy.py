@@ -69,6 +69,15 @@ def _watch_streak_event_context(data: dict | None) -> str:
         value = data.get(field)
         if isinstance(value, int) and not isinstance(value, bool) and -2_147_483_648 <= value <= 2_147_483_647:
             facts.append(f"{label}={value}")
+    for field, label in (
+        ("isTest", "is_test"),
+        ("isInSharedChat", "is_in_shared_chat"),
+        ("isSharedChatHost", "is_shared_chat_host"),
+        ("isFromSharedChatGuest", "is_from_shared_chat_guest"),
+    ):
+        value = data.get(field)
+        if isinstance(value, bool):
+            facts.append(f"{label}={str(value).lower()}")
     if user == "EVENT SUBJECT / STREAK OWNER=unknown":
         subject_rule = "STREAK OWNER IS UNKNOWN; do not substitute the broadcaster or any other participant."
     else:
