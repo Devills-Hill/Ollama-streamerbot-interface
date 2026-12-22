@@ -5019,6 +5019,50 @@ def test_twitch_sub_counter_rollover_opaque_for_null_and_non_object_payloads():
     assert "Do not infer broadcaster/channel/subscriber/actor identity" in guidance
 
 
+def test_twitch_sub_counter_rollover_ignores_nested_and_trigger_variable_injections():
+    payload = {
+        "event": {"source": "Twitch", "type": "SubCounterRollover"},
+        "data": {
+            "rollover": 50, "rolloverCount": 3, "subCounter": 20,
+            "broadcaster": {"id": "injected-channel"},
+            "user": {"id": "injected-subscriber"},
+            "counter": {"current": 20, "threshold": 50},
+            "timestamp": "2026-12-22T00:00:00Z",
+            "variables": {"rollover": 50, "rolloverCount": 3, "subCounter": 20},
+        },
+        "rollover": 100, "rolloverCount": 9, "subCounter": 75,
+    }
+    result = event_context_from_data(payload["data"], "SubCounterRollover", "Twitch")
+    assert result == _twitch_sub_counter_rollover_context(payload["data"])
+    for injected in ("injected-channel", "injected-subscriber", "rollover", "rolloverCount",
+                     "subCounter", "current", "threshold", "2026-12-22"):
+        assert injected not in result
+    assert "OPAQUE EVENT: Twitch.SubCounterRollover" in result
+
+
+def test_twitch_sub_counter_rollover_output_is_payload_invariant_and_exactly_scoped():
+    payloads = (
+        {},
+        {"rollover": 50, "rolloverCount": 3, "subCounter": 20},
+        {"broadcaster": {"login": "not-a-channel"}, "user": {"login": "not-a-user"},
+         "counter": 500, "threshold": 100},
+        {"arbitrary": ["nested", {"secret": "not-a-fact"}], "createdAt": "not-a-time"},
+    )
+    outputs = [
+        event_context_from_data(payload, "SubCounterRollover", "Twitch")
+        for payload in payloads
+    ]
+    assert len(set(outputs)) == 1
+    assert all("OPAQUE EVENT: Twitch.SubCounterRollover" in output for output in outputs)
+    for source in ("YouTube", "Kick", "", None):
+        result = event_context_from_data({"subCounter": 100},
+                                         "SubCounterRollover", source)
+        assert "OPAQUE EVENT: Twitch.SubCounterRollover" not in result
+    for event_type in ("Sub", "SubCounter", "SuspiciousUserMessage"):
+        result = event_context_from_data({"subCounter": 100}, event_type, "Twitch")
+        assert "OPAQUE EVENT: Twitch.SubCounterRollover" not in result
+
+
 def test_twitch_suspicious_user_message_stays_opaque_and_silent():
     payload = {
         "user": {"id": "invented-user-id", "login": "suspicious_viewer", "name": "Suspicious Viewer"},
