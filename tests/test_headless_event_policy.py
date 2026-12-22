@@ -14001,3 +14001,46 @@ def test_file_tail_changed_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "Changed", "FileTail")
         assert "OPAQUE EVENT: FileTail.Changed" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_file_watcher_changed_preserves_only_bounded_schema_facts():
+    payload = {
+        "fileName": "events.log", "fullPath": "/private/home/events.log",
+        "lines": ["private appended line", "another private line"],
+        "data": {"secret": "private nested data"},
+        "user": {"login": "injected_user"},
+    }
+    result = event_context_from_data(payload, "Changed", "FileWatcher")
+    assert "FILE WATCHER CHANGED" in result
+    assert "UNTRUSTED fileName=events.log" in result
+    assert "line_count=2" in result
+    assert "fullPath is present but withheld" in result
+    assert "undocumented object and remains opaque" in result
+    for secret in (
+        "/private/home/events.log", "private appended line",
+        "another private line", "private nested data", "injected_user",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("FileWatcher", "Changed", payload)
+    assert "never expose fullPath" in guidance
+    assert "No human actor is defined" in guidance
+    assert "FILE WATCHER CHANGED" not in event_context_from_data(
+        payload, "Twitch", "Changed"
+    )
+
+
+def test_file_watcher_changed_handles_null_malformed_and_oversized_fields():
+    for payload in (
+        None, [], "bad", {},
+        {"fileName": "events.log", "fullPath": None},
+        {"fileName": "events.log", "fullPath": "/tmp/events.log", "lines": [1]},
+        {"fileName": "events.log", "fullPath": "/tmp/events.log", "lines": ["x"] * 501},
+    ):
+        result = event_context_from_data(payload, "Changed", "FileWatcher")
+        assert "FILE WATCHER CHANGED" in result
+    nullable = event_context_from_data(
+        {"fileName": "events.log", "fullPath": "/tmp/events.log", "lines": None, "data": None},
+        "Changed", "FileWatcher",
+    )
+    assert "lines are unavailable" in nullable
