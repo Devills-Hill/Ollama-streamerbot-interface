@@ -2,6 +2,22 @@
 window.LocalCastDashboardLive = (() => {
  const dashboardGpuUtilHistory = new Map();
  const dashboardSystemHistory = {cpu: [], memory: []};
+ const animatedCharts = new Map();
+ let chartAnimationFrame = null;
+ function animateTelemetryCharts(){
+  const now=Date.now();
+  for(const [key,chart] of animatedCharts){
+   if(!chart.polyline.isConnected){animatedCharts.delete(key);continue;}
+   const coords=chart.points.filter(point=>point.time>=now-30000&&point.time<=now+1000)
+    .map(point=>(((point.time-(now-30000))/30000)*300).toFixed(1)+","+(66-(point.value/100)*56).toFixed(1));
+   chart.polyline.setAttribute("points",coords.join(" "));
+  }
+  chartAnimationFrame=animatedCharts.size?requestAnimationFrame(animateTelemetryCharts):null;
+ }
+ function registerAnimatedChart(key,polyline,points){
+  animatedCharts.set(key,{polyline,points});
+  if(chartAnimationFrame===null)chartAnimationFrame=requestAnimationFrame(animateTelemetryCharts);
+ }
  function chartAccessibleSummary(label,points,suffix="%"){
   if(!points.length)return label+" over the last 30 seconds. No live samples are available.";
   const values=points.map(point=>point.value),latest=values[values.length-1],minimum=Math.min(...values),maximum=Math.max(...values);
@@ -82,7 +98,7 @@ window.LocalCastDashboardLive = (() => {
    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("role","img");svg.setAttribute("aria-label",chartAccessibleSummary(label,recent,suffix));
    [10,38,66].forEach(y=>{const grid=document.createElementNS(svg.namespaceURI,"line");grid.setAttribute("x1","0");grid.setAttribute("x2","300");grid.setAttribute("y1",String(y));grid.setAttribute("y2",String(y));grid.setAttribute("class","live-dashboard-gpu-chart-grid");svg.appendChild(grid)});
    const coords=recent.map(point=>(((point.time-(windowTime-30000))/30000)*300).toFixed(1)+","+(66-(point.value/100)*56).toFixed(1));
-   if(coords.length){const poly=document.createElementNS(svg.namespaceURI,"polyline");poly.setAttribute("points",coords.join(" "));poly.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(poly)}
+   const poly=document.createElementNS(svg.namespaceURI,"polyline");poly.setAttribute("points",coords.join(" "));poly.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(poly);registerAnimatedChart("host-"+key,poly,recent);
    wrap.appendChild(svg);const axis=document.createElement("div");axis.className="live-dashboard-gpu-chart-axis";axis.textContent="30s ago · 0%–100%";const now=document.createElement("span");now.textContent="Now";axis.appendChild(now);wrap.appendChild(axis);systemCard.appendChild(wrap);
   }
   const metricLabel=key=>{const state=metricStates[key]&&metricStates[key].status;if(state==="warming_up")return "Sampling";if(state==="stale")return "Stale"+(Number.isFinite(metricStates[key].age_seconds)?" · "+metricStates[key].age_seconds+"s old":"");if(state==="unavailable")return "Unavailable";return state==="live"?"Live":""};
@@ -119,7 +135,7 @@ window.LocalCastDashboardLive = (() => {
    svg.setAttribute("preserveAspectRatio","none");
    [10,38,66].forEach(y=>{const grid=document.createElementNS(svg.namespaceURI,"line");grid.setAttribute("x1","0");grid.setAttribute("x2","300");grid.setAttribute("y1",String(y));grid.setAttribute("y2",String(y));grid.setAttribute("class","live-dashboard-gpu-chart-grid");svg.appendChild(grid)});
    const coords=recent.map(point=>{const x=recent.length<2?300:((point.time-(sampleTime-30000))/30000)*300;const y=66-(point.value/100)*56;return x.toFixed(1)+","+y.toFixed(1)});
-   if(coords.length){const polyline=document.createElementNS(svg.namespaceURI,"polyline");polyline.setAttribute("points",coords.join(" "));polyline.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(polyline)}
+   const polyline=document.createElementNS(svg.namespaceURI,"polyline");polyline.setAttribute("points",coords.join(" "));polyline.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(polyline);registerAnimatedChart("gpu-"+gpu.uuid,polyline,recent);
    graph.appendChild(svg);
    const axis=document.createElement("div");axis.className="live-dashboard-gpu-chart-axis";axis.textContent="30s ago · 0%–100%";const now=document.createElement("span");now.textContent="Now";axis.appendChild(now);graph.appendChild(axis);
    card.appendChild(graph);
