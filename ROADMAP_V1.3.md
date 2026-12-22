@@ -4164,7 +4164,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Kick.Subscription` — schema-backed subscriber contract; strict nullable/type handling, anonymity not applicable; four adversarial tests added (not executed).
 - [x] `Kick.UserBanned` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
 - [x] `Kick.UserTimedOut` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
-- [ ] `Kick.ViewerCountUpdate`
+- [x] `Kick.ViewerCountUpdate` — schema-backed aggregate viewer-count contract; broadcaster channel context only; strict validation and four adversarial tests added (not executed).
 
 #### Ko-Fi (5)
 
@@ -7186,4 +7186,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Kick Action trigger variables, integration state, generic event envelopes and other event contracts are not substitutes for this event's missing WebSocket schema.
 - Implementation: `headless_event_policy._kick_user_timed_out_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Four adversarial regression tests cover timeout-like payload leakage, malformed/empty payloads, injected Action-variable/identity/content fields, exact-source isolation and reaction suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Kick.ViewerCountUpdate` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/kick/viewer-count-update
+- Schema: `KickViewerCountEvent`, object with `additionalProperties:false`; properties are nullable `broadcaster` (null or `KickBaseUser`), integer `viewerCount`, and boolean `isTest`. The published JSON Schema contains no top-level or nested `required` arrays, notwithstanding the page's property summary labels; absent fields remain unknown.
+- `KickBaseUser` defines nullable string `id`, `login`, `name`, and `profilePicture`; string `type`; role enum 0–4; and boolean `isSubscribed`.
+- Role map: `broadcaster` is channel/account context only, not a human event actor or viewer. `viewerCount` is an aggregate measurement; no individual viewer identity, actor, moderator or target is defined.
+- Implementation: `headless_event_policy._kick_viewer_count_update_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Validation: strict nullable/object/string/integer/boolean/enum handling; booleans excluded from integer fields; missing/null/invalid states remain distinct; profile-picture URLs withheld and never fetched; undocumented properties ignored. Negative `viewerCount` is retained as a schema-valid integer because no numeric range is specified.
+- `isTest=true` suppresses public reactions; the event alone does not authorize public output.
+- Four adversarial regression tests cover aggregate/channel role separation, missing/null/invalid values, nested/injected fields, test suppression and exact-source isolation.
 - Tests were added but not executed; no live packet acceptance is claimed.
