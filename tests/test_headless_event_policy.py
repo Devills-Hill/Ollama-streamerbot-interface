@@ -11961,3 +11961,46 @@ def test_elgato_studio_recording_finished_is_opaque_for_null_and_malformed_paylo
         )
         assert "OPAQUE EVENT: Elgato.StudioRecordingFinished" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_studio_snapshot_taken_is_opaque_and_source_isolated():
+    payload = {
+        "snapshotTaken": True, "image": "private-image-data",
+        "file": "private-snapshot.png", "path": "/private/snapshot.png",
+        "format": "png", "width": 3840, "height": 2160,
+        "resolution": "4k", "quality": "high", "destination": "private-folder",
+        "storage": "private-storage", "media": "private media",
+        "studio": {"id": "private-studio", "name": "Private Studio"},
+        "device": {"id": "private-device", "name": "Private device"},
+        "scene": "Private scene", "source": "Private source",
+        "owner": {"login": "injected_owner"}, "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "StudioSnapshotTaken", "Elgato")
+    assert "OPAQUE EVENT: Elgato.StudioSnapshotTaken" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "True", "private-image-data", "private-snapshot.png",
+        "/private/snapshot.png", "png", "3840", "2160", "4k", "high",
+        "private-folder", "private-storage", "private media", "private-studio",
+        "Private Studio", "private-device", "Private device", "Private scene",
+        "Private source", "injected_owner", "injected_user",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "StudioSnapshotTaken", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "StudioSnapshotTaken"
+    )
+
+
+def test_elgato_studio_snapshot_taken_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"snapshot": None, "device": ["bad"]}):
+        result = event_context_from_data(payload, "StudioSnapshotTaken", "Elgato")
+        assert "OPAQUE EVENT: Elgato.StudioSnapshotTaken" in result
+        assert "no published WebSocket payload schema" in result
