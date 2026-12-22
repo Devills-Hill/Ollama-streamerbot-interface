@@ -3025,6 +3025,12 @@ def _joystick_tv_stream_started_context(data: dict | None) -> str:
 
 
 
+def _joystick_tv_subathon_started_context(data: dict | None) -> str:
+    """Apply the documented JoystickTvSubathonEvent contract to SubathonStarted."""
+    context = _joystick_tv_subathon_ended_context(data)
+    return context.replace("JOYSTICK TV SUBATHON ENDED", "JOYSTICK TV SUBATHON STARTED")
+
+
 def _joystick_tv_subathon_extended_context(data: dict | None) -> str:
     """Apply the documented JoystickTvSubathonEvent contract to SubathonExtended."""
     context = _joystick_tv_subathon_ended_context(data)
@@ -9709,6 +9715,8 @@ def event_context_from_data(
         return _joystick_tv_stream_started_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "subathonended":
         return _joystick_tv_subathon_ended_context(data)
+    if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "subathonstarted":
+        return _joystick_tv_subathon_started_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "subathonextended":
         return _joystick_tv_subathon_extended_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "resubscription":
@@ -10674,6 +10682,8 @@ def event_reaction_guidance(
         return "JoystickTv.Follow uses the JoystickTvUserEvent schema. The nullable user object is the person who followed (event subject), not a broadcaster or moderator/actor. Validate nullable event/user strings, type, role enum 0..4 and subscription/moderator booleans strictly. The published JSON Schema has no required array, so absent fields remain unknown. Do not infer additional people, channel identity or actions from user metadata; no public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "subathonextended":
         return "JoystickTv.SubathonExtended uses JoystickTvSubathonEvent: nullable eventId, occurredAt, expiresAt and expiresAtDate strings plus boolean isTest. Validate strict types, preserve missing/null/invalid distinctions and ignore undocumented fields. The schema defines no human actor, broadcaster, participant or recipient. Expiry metadata does not establish how much time was added or the reason for the extension. No public reaction is authorized solely by this event."
+    if str(source or "").strip().casefold() == "joysticktv" and name == "subathonstarted":
+        return "JoystickTv.SubathonStarted uses JoystickTvSubathonEvent: nullable eventId, occurredAt, expiresAt and expiresAtDate strings plus boolean isTest. Validate strict types, preserve missing/null/invalid distinctions and ignore undocumented fields. The schema defines no human actor, broadcaster, participant or recipient. Expiry metadata does not establish subathon duration, a target or other outcome. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "subathonended":
         return "JoystickTv.SubathonEnded uses JoystickTvSubathonEvent: nullable eventId, occurredAt, expiresAt and expiresAtDate strings plus boolean isTest. Validate strict types, preserve missing/null/invalid distinctions and ignore undocumented fields. The schema defines no human actor, broadcaster, participant or recipient. Do not infer duration, cause or outcome. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "streamstarted":
