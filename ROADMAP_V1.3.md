@@ -352,18 +352,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage added for payload secrecy/silence, empty and malformed payloads, injected Action-trigger-like and unsupported fields, and exact source/event isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - **Audit correction:** the previous roadmap entry incorrectly claimed this event published the `TwitchChannelModerateSlowModeChangedEvent` schema and reused the `ChatSlowModeOff` formatter. Reopening the event's own official page showed **No Schema Available**. The implementation and tests were corrected to opaque/silent handling; `ChatSlowModeOff` remains independently schema-backed.
 
-- [x] `Twitch.ChatSubscriberModeOff` — documented nullable moderator is the action actor; broadcaster is channel context only; subscriberOnly, createdAt and shared-chat/test flags are extracted; regression tests added (not executed).
-#### Completed event disposition — `Twitch.ChatSubscriberModeOff` (schema-backed)
+- [x] `Twitch.ChatSubscriberModeOff` — official WebSocket page explicitly says No Schema Available; exact-source opaque handling and silent prompt guidance added; regression coverage added (not executed).
+#### Completed event disposition — `Twitch.ChatSubscriberModeOff` (opaque; no published schema)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-subscriber-mode-off
-- Documentation publishes the `TwitchChannelModerateSubscriberOnlyChangedEvent` schema: nullable `moderator` and `broadcaster` base-user objects; `createdAt`; boolean `subscriberOnly`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- The opened official WebSocket page explicitly states **No Schema Available** and its client example only logs `event.source`, `event.type` and `data`; it establishes no payload fields.
+- The separate Subscriber Mode Off Action trigger documentation is a different contract. Its trigger variables are not WebSocket payload schema and are not used to infer fields.
 - Exact source/event key: `Twitch.ChatSubscriberModeOff`.
-- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
-- Missing/null/incomplete moderator identity remains unknown. No affected user, target or moderation reason is inferred; these fields are not part of this event schema.
-- Extracted facts are limited to documented identities, timestamp, subscriber-only state and shared-chat/test flags. Boolean values are accepted only as booleans.
-- Prompt guidance requires neutral wording, exact moderator attribution and no invented target or reason.
-- Implementation: `headless_event_policy._twitch_chat_subscriber_mode_off_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`. The activation handler reuses the schema-identical formatter.
-- Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Disposition: opaque and silent. Do not infer or expose moderator, broadcaster, subscriber-only state, timestamp, shared-chat/test flags or any other payload facts from undocumented fields.
+- Implementation: `headless_event_policy._twitch_chat_subscriber_mode_off_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance prohibiting payload inference and public reaction.
+- Four adversarial regression tests cover payload secrecy/silence, empty and malformed payloads, injected Action-trigger-like fields, and exact source/event isolation. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Twitch.ChatSubscriberModeOn` — official WebSocket page explicitly says No Schema Available; exact source/event opaque handling and silent prompt guidance added; regression coverage added (not executed).
 #### Completed event disposition — `Twitch.ChatSubscriberModeOn` (opaque; no published schema)
