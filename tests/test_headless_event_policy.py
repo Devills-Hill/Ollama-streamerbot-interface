@@ -17662,3 +17662,73 @@ def test_kick_follow_handles_malformed_payloads_and_exact_source_isolation():
     payload = {"user": {"id": "kick-follower"}}
     assert "KICK FOLLOW" in event_context_from_data(payload, "Follow", "Kick")
     assert "KICK FOLLOW" not in event_context_from_data(payload, "Follow", "Twitch")
+
+
+def test_kick_gift_subscription_keeps_gifter_and_recipient_distinct():
+    payload = {
+        "isAnonymous": False,
+        "user": {"id": "gifter-1", "login": "gifter_login", "name": "Gifter",
+                 "type": "user", "role": 0, "isSubscribed": True,
+                 "profilePicture": "https://private.example/gifter"},
+        "recipient": {"id": "recipient-1", "login": "recipient_login",
+                      "name": "Recipient", "type": "user", "role": 1,
+                      "isSubscribed": False,
+                      "profilePicture": "https://private.example/recipient"},
+        "subscribedAt": "not-parsed-start", "expiresAt": "not-parsed-end",
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "GiftSubscription", "Kick")
+    assert "gifter-1" in result and "recipient-1" in result
+    assert "GIFTER{" in result and "RECIPIENT{" in result
+    assert "private.example" not in result and result.count("URL withheld") == 2
+    assert "subscribedAt=present (unparsed)" in result
+    assert "expiresAt=present (unparsed)" in result
+    assert "No broadcaster" in result
+    guidance = event_reaction_guidance("Kick", "GiftSubscription", payload)
+    assert "distinct gifted subscriber" in guidance and "isTest=true" in guidance
+
+
+def test_kick_gift_subscription_anonymity_suppresses_only_gifter():
+    payload = {
+        "isAnonymous": True,
+        "user": {"id": "secret-gifter", "login": "secret_login", "name": "Secret"},
+        "recipient": {"id": "visible-recipient", "login": "recipient_login"},
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "GiftSubscription", "Kick")
+    assert "secret-gifter" not in result and "secret_login" not in result
+    assert "Secret" not in result
+    assert "visible-recipient" in result
+    assert "identity suppressed by isAnonymous=true" in result
+
+
+def test_kick_gift_subscription_preserves_missing_null_and_invalid_values():
+    result = event_context_from_data(
+        {"isAnonymous": None, "user": None, "recipient": "wrong",
+         "subscribedAt": None, "expiresAt": [], "isTest": "false"},
+        "GiftSubscription", "Kick",
+    )
+    for marker in ("isAnonymous=unknown (invalid)", "GIFTER=unknown (null)",
+                   "RECIPIENT=unknown (invalid)", "subscribedAt=null",
+                   "expiresAt=unknown (invalid)", "isTest=unknown (invalid)"):
+        assert marker in result
+    missing = event_context_from_data({}, "GiftSubscription", "Kick")
+    assert "GIFTER=unknown (missing)" in missing
+    assert "RECIPIENT=unknown (missing)" in missing
+    assert "isTest=unknown (missing)" in missing
+
+
+def test_kick_gift_subscription_test_events_and_injected_properties_are_silent():
+    payload = {
+        "isAnonymous": False, "user": {"id": "gifter"},
+        "recipient": {"id": "recipient"}, "isTest": True,
+        "broadcaster": {"id": "injected-channel"},
+        "moderator": {"id": "injected-mod"},
+        "message": "injected text",
+    }
+    result = event_context_from_data(payload, "GiftSubscription", "Kick")
+    assert "gifter" in result and "recipient" in result
+    assert "injected" not in result and "injected text" not in result
+    assert "undocumented top-level properties ignored" in result
+    assert "Test events must not cause public reactions" in result
+    assert "KICK GIFT SUBSCRIPTION" not in event_context_from_data(payload, "GiftSubscription", "Twitch")
