@@ -4168,7 +4168,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Ko-Fi (5)
 
-- [ ] `Ko-Fi.Commission`
+- [x] `Ko-Fi.Commission` — official WebSocket page has no payload schema; exact-source opaque/silent disposition implemented; Ko-Fi trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Ko-Fi.Commission` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/ko-fi/commission
+- Documentation result: **No Schema Available**. The separate Ko-Fi Commission trigger page lists trigger variables such as amount, currency, sender, message and message ID; those are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Kofi.Commission` (the documentation catalogue displays the source as Ko-Fi; the event's canonical subscription key is Kofi.Commission).
+- Disposition: payload is opaque; no commissioner/customer, creator, broadcaster/channel, commission details, amount, currency, message, message identifier, timestamp or public/private status is inferred or extracted.
+- Prompt guidance prohibits inferring commission details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._kofi_commission_context`, exact-source/event dispatch and guidance.
+- Regression coverage added for injected customer/broadcaster identities, amount/currency/message fields, malformed payloads, trigger-variable-like fields and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Ko-Fi.Donation`
 - [ ] `Ko-Fi.Resubscription`
 - [ ] `Ko-Fi.ShopOrder`
