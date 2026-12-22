@@ -1846,6 +1846,16 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 
 - [x] `Elgato.CameraHubPrompterOpacityChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; opacity/value/units, previous opacity, transparency/display settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
+#### Field-level traceability refresh — `Elgato.CameraHubPrompterOpacityChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-opacity-changed
+- Documentation explicitly says **No Schema Available** and provides only a generic client subscription/logging example. No payload properties, required fields, primitive types, nullability or identity roles can be established.
+- Exact source/event key: `Elgato.CameraHubPrompterOpacityChanged`; the contract ignores the entire `data` object.
+- Opacity, opacity value/units, previous opacity, transparency/display settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp and all other payload facts remain unknown.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not evidence for this WebSocket payload.
+- Expanded adversarial regression assertions for documentation traceability, payload secrecy, null/malformed values, payload suppression, reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Safe opaque disposition only.
+
 #### Completed event disposition — `Elgato.CameraHubPrompterOpacityChanged` (safely opaque)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-opacity-changed
