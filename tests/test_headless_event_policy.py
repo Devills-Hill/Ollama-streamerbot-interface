@@ -15344,6 +15344,86 @@ def test_inputs_controller_axis_does_not_promote_trigger_variables_or_other_even
     assert "OPAQUE EVENT" not in event_context_from_data(payload, "InputControllerAxis", "Twitch")
 
 
+def test_inputs_controller_hat_retains_only_documented_fields_without_inventing_roles():
+    payload = {
+        "direction": "UP", "index": 2, "value": 1,
+        "controller": {
+            "id": 17, "playerIndex": 0, "deviceName": "Gamepad",
+            "type": "XInput", "isRawJoystick": False,
+        },
+    }
+    result = event_context_from_data(payload, "InputControllerHat", "Inputs")
+    for fact in ("UNTRUSTED direction=UP", "index=2", "value=1",
+                 "id=17", "playerIndex=0", "UNTRUSTED deviceName=Gamepad",
+                 "UNTRUSTED type=XInput", "isRawJoystick=false"):
+        assert fact in result
+    assert "not human identities" in result
+    assert "public reaction" in result
+
+
+def test_inputs_controller_hat_preserves_nullable_and_missing_fields():
+    result = event_context_from_data(
+        {"direction": None, "controller": None}, "InputControllerHat", "Inputs"
+    )
+    assert "direction=null" in result
+    assert "controller=null" in result
+    assert "index=unknown (missing)" in result
+    assert "value=unknown (missing)" in result
+    nested = event_context_from_data(
+        {"index": 0, "value": 0, "controller": {"deviceName": None, "type": None}},
+        "InputControllerHat", "Inputs",
+    )
+    assert "deviceName=null" in nested
+    assert "type=null" in nested
+    assert "id=unknown (missing)" in nested
+    assert "playerIndex=unknown (missing)" in nested
+
+
+def test_inputs_controller_hat_rejects_wrong_types_and_malformed_payloads():
+    payload = {
+        "direction": 4, "index": True, "value": 1.5,
+        "controller": {
+            "id": False, "playerIndex": "0", "deviceName": 4,
+            "type": [], "isRawJoystick": 1,
+        },
+    }
+    result = event_context_from_data(payload, "InputControllerHat", "Inputs")
+    for field in ("direction=unknown (invalid)", "index=unknown (invalid)",
+                  "value=unknown (invalid)", "id=unknown (invalid)",
+                  "playerIndex=unknown (invalid)", "deviceName=unknown (invalid)",
+                  "type=unknown (invalid)", "isRawJoystick=unknown (invalid)"):
+        assert field in result
+    for malformed in (None, [], "hat", 5):
+        assert "payload malformed" in event_context_from_data(
+            malformed, "InputControllerHat", "Inputs"
+        )
+    assert "controller=unknown (invalid)" in event_context_from_data(
+        {"index": 0, "value": 0, "controller": "gamepad"},
+        "InputControllerHat", "Inputs",
+    )
+
+
+def test_inputs_controller_hat_ignores_undocumented_fields_and_is_source_isolated():
+    payload = {
+        "direction": "RIGHT", "index": 1, "value": 2,
+        "controller": {"id": 2, "playerIndex": 1, "isRawJoystick": True,
+                       "deviceName": "Pad", "type": "USB", "user": "injected_user"},
+        "user": {"name": "injected_user"},
+        "broadcaster": {"name": "injected_broadcaster"},
+        "pressed": True, "event": {"source": "Twitch", "type": "Follow"},
+    }
+    result = event_context_from_data(payload, "InputControllerHat", "Inputs")
+    for secret in ("injected_", "pressed=True", "Follow"):
+        assert secret not in result
+    assert "undocumented controller properties ignored" in result
+    assert "undocumented top-level properties ignored" in result
+    assert "INPUTS CONTROLLER HAT" not in event_context_from_data(
+        payload, "InputControllerHat", "Twitch"
+    )
+    guidance = event_reaction_guidance("Inputs", "InputControllerHat", payload)
+    assert "does not authorize a public reaction" in guidance
+
+
 def test_inputs_controller_button_retains_only_documented_fields_without_inventing_roles():
     payload = {
         "name": "A", "index": 3, "state": 1,
