@@ -22774,3 +22774,69 @@ def test_speakerbot_connected_is_exact_source_only_and_suppresses_side_effects()
     guidance = event_reaction_guidance("SpeakerBot", "Connected", payload)
     assert "Keep it opaque and silent" in guidance
     assert "no connection controls" in guidance
+
+
+def test_stream_elements_authenticated_keeps_undocumented_payload_opaque():
+    payload = {
+        "authenticated": True, "account": {"id": "private-account", "name": "private-channel"},
+        "channel": "private-channel", "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "accessToken": "private-access-token", "refreshToken": "private-refresh-token",
+        "scope": ["private-scope"], "session": "private-session",
+        "endpoint": "private-endpoint", "timestamp": "private-timestamp",
+        "status": "success", "result": "authenticated",
+    }
+    result = event_context_from_data(payload, "Authenticated", "StreamElements")
+    assert "OPAQUE EVENT: StreamElements.Authenticated" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "True", "private-account", "private-channel", "injected_user",
+        "injected_broadcaster", "private-access-token", "private-refresh-token",
+        "private-scope", "private-session", "private-endpoint",
+        "private-timestamp", "success", "authenticated",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamElements", "Authenticated", payload)
+    assert "opaque and silent" in guidance
+    assert "No authentication attempt" in guidance
+
+
+def test_stream_elements_authenticated_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"authenticated": None, "account": ["bad"]}):
+        result = event_context_from_data(payload, "Authenticated", "StreamElements")
+        assert "OPAQUE EVENT: StreamElements.Authenticated" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_stream_elements_authenticated_ignores_integration_and_trigger_fields():
+    payload = {
+        "streamElementsAuthenticated": True,
+        "channelId": "private-channel-id",
+        "accountId": "private-account-id",
+        "access_token": "private-token",
+        "oauthToken": "private-oauth-token",
+        "eventSource": "StreamElements",
+    }
+    result = event_context_from_data(payload, "Authenticated", "StreamElements")
+    for secret in (
+        "True", "private-channel-id", "private-account-id",
+        "private-token", "private-oauth-token", "StreamElements",
+    ):
+        assert secret not in result
+    assert "external StreamElements WebSocket protocol" in result
+    assert "not this Streamer.bot WebSocket event schema" in result
+
+
+def test_stream_elements_authenticated_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"authenticated": True, "accessToken": "secret", "account": "private"}
+    result = event_context_from_data(payload, "Authenticated", "StreamElements")
+    wrong_source = event_context_from_data(payload, "Authenticated", "Streamlabs")
+    wrong_type = event_context_from_data(payload, "Connected", "StreamElements")
+    assert "OPAQUE EVENT: StreamElements.Authenticated" in result
+    assert "OPAQUE EVENT: StreamElements.Authenticated" not in wrong_source
+    assert "OPAQUE EVENT: StreamElements.Authenticated" not in wrong_type
+    assert "secret" not in result
+    guidance = event_reaction_guidance("StreamElements", "Authenticated", payload)
+    assert "No authentication attempt" in guidance
+    assert "public reaction is authorized" in guidance
+
