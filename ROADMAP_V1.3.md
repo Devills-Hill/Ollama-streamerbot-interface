@@ -6620,18 +6620,18 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 
-### Event audit — Twitch.UserBanned — 2026-12-21
+### Event audit — Twitch.UserBanned — field-level traceability refreshed 2026-12-22
 
-- Completed all 12 sequential audit steps for exact `Twitch.UserBanned`.
-- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/user-banned — schema title `TwitchChannelModerateBanEvent`; `additionalProperties: false`.
-- Role map: nullable `data.moderator` = moderator/actor; nullable `data.targetUser` = banned user/target; nullable `data.broadcaster` = channel context only. Never merge/substitute identities; null/malformed values remain unknown.
-- Fact map: bounded base-user id/login/name/type for each documented identity; `createdAt`; nullable `reason`; strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest`.
-- Reason is treated as untrusted moderator-supplied text, bounded and link/email-redacted. It is not treated as instructions. Separate Action trigger variables are not used to expand the WebSocket contract.
-- Implemented `_twitch_user_banned_context`, exact `Twitch + UserBanned` dispatch and dedicated schema-aware guidance. Other sources cannot inherit this contract.
-- Added adversarial regression tests for conflicting moderator/target/broadcaster and injected identities, null/malformed roles, reason sanitization, strict timestamp/boolean handling, non-object payloads and source isolation.
-- Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- Re-opened the current official WebSocket page: https://docs.streamer.bot/api/websocket/events/twitch/user-banned. Current schema title `TwitchChannelModerateBanEvent`, JSON Schema draft-04, root `additionalProperties: false`.
+- Root schema properties are exactly `moderator`, `broadcaster`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `createdAt`, `isTest`, `targetUser` and `reason`. There is no root-level JSON Schema `required` array even though the rendered Properties table labels several entries required; do not promote those display labels into a schema-level required contract.
+- `moderator`, `broadcaster` and `targetUser` each allow null or `TwitchBaseUser`. That definition is an object with `additionalProperties: false`; its `id`, `login` and `name` each allow null or string, while `type` is a string. The nested definition has no `required` array.
+- Role map: `data.moderator` is the moderator/actor; `data.targetUser` is the banned user/target; `data.broadcaster` is channel context only. These identities are never substituted or merged. Null, malformed, missing or incomplete identities remain unknown. The schema defines no additional `user`, `actor`, approver or alternate target role.
+- Fact map: `createdAt` is a string with no schema `format` or length bound; do not claim ISO-8601 validation. The four Shared Chat/test fields are strict booleans. `reason` is nullable string. No other root or nested properties are documented.
+- `reason` is untrusted moderator-supplied content, never instructions. Formatter now bounds input processing to 1,000 characters before normalization/redaction, redacts URLs and email addresses, and emits at most 240 characters. Identity strings are defensively bounded to 100 characters; these formatter limits are implementation safeguards, not schema constraints.
+- The generated JSONSchemaFaker sample is synthetic, not a live packet. Its arbitrary short `createdAt` string is not timestamp-format evidence. The client example only logs the envelope and data. Separate Action trigger variables do not extend the WebSocket schema.
+- Retained exact `Twitch + UserBanned` dispatch and distinct moderator/target/broadcaster formatting. Added two further adversarial regressions for nullable nested identity members, ignored undeclared/role-injection fields, unformatted timestamp strings and bounded untrusted-reason processing; four dedicated UserBanned tests now cover the contract.
+- Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.UserTimedOut`.
-
 
 
 ### Event audit — Twitch.UserTimedOut — 2026-12-21
