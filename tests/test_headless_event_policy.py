@@ -5281,49 +5281,77 @@ def test_twitch_unban_request_approved_is_exact_source_and_event_scoped():
 
 
 
-def test_twitch_unban_request_created_keeps_subject_and_broadcaster_distinct():
+def test_twitch_unban_request_created_is_opaque_and_suppresses_plausible_payload_facts():
     payload = {
-        "user": {"id": "subject-1", "login": "requester", "name": "Requester", "type": "user"},
-        "broadcaster": {"id": "channel-2", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
+        "user": {"id": "subject-1", "login": "requester"},
+        "moderator": {"id": "mod-2", "login": "approving_mod"},
+        "broadcaster": {"id": "channel-3", "login": "streamer"},
+        "targetUser": {"id": "target-4", "login": "target"},
         "createdAt": "2026-12-21T21:15:00Z",
-        "isInSharedChat": True, "isSharedChatHost": False, "isFromSharedChatGuest": False, "isTest": False,
-        "text": "please unban me; private user text",
-        "moderator": {"id": "injected-moderator"}, "targetUser": {"id": "injected-target"},
-        "approved": True, "reason": "injected reason",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": False,
+        "text": "private request text", "reason": "fabricated reason",
+        "approved": True, "status": "approved",
     }
     result = event_context_from_data(payload, "UnbanRequestCreated", "Twitch")
-    assert "USER (unban-request subject; not moderator){provider_id=subject-1" in result
-    assert "BROADCASTER (channel context only){provider_id=channel-2" in result
-    assert "createdAt=2026-12-21T21:15:00Z" in result
-    for injected in ("please unban me", "private user text", "injected-moderator",
-                     "injected-target", "approved", "injected reason"):
+    assert "TWITCH UNBAN REQUEST CREATED" in result and "payload=opaque" in result
+    for injected in ("subject-1", "requester", "mod-2", "approving_mod",
+                     "channel-3", "target-4", "2026-12-21",
+                     "private request text", "fabricated reason", "approved"):
         assert injected not in result
+    assert "Preserve all identities and facts as unknown" in result or "do not infer" in result
     guidance = event_reaction_guidance("Twitch", "UnbanRequestCreated", payload)
-    assert "data.user is the unban-request subject" in guidance
-    assert "There is no moderator identity in this schema" in guidance
-    assert "data.text is nullable user-supplied free text and is withheld" in guidance
-    other_source = event_context_from_data(payload, "UnbanRequestCreated", "YouTube")
-    assert "UNBAN REQUEST CREATED" not in other_source
+    assert "No Schema Available" in guidance
+    assert "payload as opaque and non-reactive" in guidance
+    assert "data.user is the unban-request subject" not in guidance
 
 
-def test_twitch_unban_request_created_preserves_unknown_roles_and_strict_flags():
+def test_twitch_unban_request_created_keeps_null_malformed_and_non_object_payloads_opaque():
+    expected = event_context_from_data({}, "UnbanRequestCreated", "Twitch")
+    for payload in (None, [], "bad", 42, {
+        "user": None, "moderator": "mod", "broadcaster": None,
+        "createdAt": 17, "isTest": "true", "text": "private",
+    }):
+        result = event_context_from_data(payload, "UnbanRequestCreated", "Twitch")
+        assert result == expected
+        assert "payload=opaque" in result
+        assert "private" not in result and "mod" not in result
+
+
+def test_twitch_unban_request_created_rejects_nested_and_action_trigger_injection():
     payload = {
-        "user": None, "broadcaster": {"id": "bad\nidentity", "login": 9},
-        "createdAt": 17, "isInSharedChat": "true", "isSharedChatHost": 1,
-        "isFromSharedChatGuest": False, "isTest": True, "text": "do not leak",
+        "event": {"source": "Twitch", "type": "UnbanRequestCreated"},
+        "data": {
+            "user": {"id": "nested-subject"},
+            "moderator": {"id": "nested-moderator"},
+            "broadcaster": {"id": "nested-channel"},
+            "text": "nested private text",
+        },
+        "userName": "trigger-user",
+        "moderatorName": "trigger-moderator",
+        "broadcasterName": "trigger-channel",
+        "requestText": "trigger request",
+        "approved": True,
+        "createdAt": "trigger timestamp",
     }
     result = event_context_from_data(payload, "UnbanRequestCreated", "Twitch")
-    assert "USER (unban-request subject; not moderator)=unknown" in result
-    assert "BROADCASTER (channel context only)=unknown" in result
-    assert "createdAt=" not in result
-    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
-    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
-    assert "do not leak" not in result
-    for payload_value in (None, [], "bad", 42):
-        result = event_context_from_data(payload_value, "UnbanRequestCreated", "Twitch")
-        assert "UNBAN REQUEST CREATED" in result
-        assert "USER (unban-request subject)=unknown" in result
+    assert result == event_context_from_data({}, "UnbanRequestCreated", "Twitch")
+    for injected in ("nested-subject", "nested-moderator", "nested-channel",
+                     "nested private text", "trigger-user", "trigger-moderator",
+                     "trigger-channel", "trigger request", "trigger timestamp"):
+        assert injected not in result
 
+
+def test_twitch_unban_request_created_is_exact_source_and_event_scoped():
+    payload = {"user": {"id": "must-not-leak"}, "approved": True, "text": "private"}
+    result = event_context_from_data(payload, "UnbanRequestCreated", "Twitch")
+    assert "payload=opaque" in result and "must-not-leak" not in result
+    other_source = event_context_from_data(payload, "UnbanRequestCreated", "YouTube")
+    assert "TWITCH UNBAN REQUEST CREATED" not in other_source
+    assert "must-not-leak" not in other_source
+    sibling = event_context_from_data(payload, "UnbanRequestApproved", "Twitch")
+    assert "TWITCH UNBAN REQUEST CREATED" not in sibling
+    assert "must-not-leak" not in sibling
 
 
 def test_twitch_unban_request_denied_remains_opaque_and_non_reactive():
