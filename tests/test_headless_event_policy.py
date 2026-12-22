@@ -10540,3 +10540,52 @@ def test_elgato_camera_hub_webcam_pan_changed_is_opaque_for_null_and_malformed_p
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamPanChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_camera_hub_webcamr_disconnected_is_opaque_and_source_isolated():
+    payload = {
+        "connected": False, "disconnected": True, "state": "offline",
+        "status": "disconnected", "reason": "private disconnect reason",
+        "error": "private error", "previousState": "connected",
+        "currentState": "disconnected", "available": False,
+        "camera": {"name": "Private camera", "id": "private-camera-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "model": "Private model", "lens": "Private lens",
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamrDisconnected", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamrDisconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "False", "offline", "disconnected", "private disconnect reason",
+        "private error", "connected", "Private camera", "private-camera-id",
+        "Private webcam", "private-webcam-id", "Private device",
+        "private-device-id", "Private model", "Private lens",
+        "Private prompter", "Private channel", "injected_owner",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamrDisconnected", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamrDisconnected"
+    )
+
+
+def test_elgato_camera_hub_webcamr_disconnected_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"connected": None, "device": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamrDisconnected", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamrDisconnected" in result
+        assert "no published WebSocket payload schema" in result
