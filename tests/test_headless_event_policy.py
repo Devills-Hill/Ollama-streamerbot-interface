@@ -9977,7 +9977,15 @@ def test_elgato_camera_hub_prompter_channels_changed_is_opaque_and_source_isolat
         payload, "CameraHubPrompterChannelsChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterChannelsChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "generic client" in result
+    assert "subscription/logging example" in result
+    assert "No payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "identity roles" in result
+    assert "Ignore the entire data object" in result
     for secret in (
         "private-channel-1", "Injected channel one", "private-channel-2",
         "Injected channel two", "private-channel", "Injected current channel",
@@ -9992,7 +10000,10 @@ def test_elgato_camera_hub_prompter_channels_changed_is_opaque_and_source_isolat
         "Elgato", "CameraHubPrompterChannelsChanged", payload
     )
     assert "opaque and silent" in guidance
-    assert "channel identifiers" in guidance
+    assert "No Schema Available" in guidance
+    assert "generic client subscription/logging example" in guidance
+    assert "generated examples or sibling event contracts" in guidance
+    assert "No public reaction is authorized" in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterChannelsChanged"
     )
