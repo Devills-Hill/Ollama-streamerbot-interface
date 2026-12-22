@@ -7140,15 +7140,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 #### Completed event disposition — `YouTube.NewSubscriber` (schema-backed)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/new-subscriber
-- Schema title: `YouTubeNewSubscriberEvent`; `additionalProperties: false`.
+- Schema title: `YouTubeNewSubscriberEvent`, JSON Schema draft-04; root and nested objects use `additionalProperties:false`.
 - Exact source/event key: `YouTube.NewSubscriber`.
-- Nullable `data.user` is the event-associated subscriber. Null/malformed user remains unknown; no broadcaster, recipient, gifter or moderator identity is inferred from unrelated fields.
-- Retained documented user identity fields (`id`, `login`, `name`, `type`) and strict role booleans (`isModerator`, `isOwner`, `isSponsor`, `isVerified`), plus strict boolean `isTest`.
-- User profile and image URLs are withheld. Unknown/injected identity fields are ignored.
-- Separate New Subscriber Action trigger variables are not used to extend the WebSocket schema.
+- Root properties: boolean `isTest` and nullable `user`. Neither root nor nested `YouTubeBaseUser` definition contains a JSON Schema `required` array, despite rendered Properties labels.
+- `YouTubeBaseUser` properties: nullable strings `id/login/name/url/profileImageUrl`, string `type`, and booleans `isOwner/isModerator/isSponsor/isVerified`.
+- Role map: nullable `data.user` is the event-associated subscriber. No separate broadcaster, recipient, gifter or moderator actor is defined. Null/malformed user identity remains unknown; never substitute an injected participant.
+- All provider-supplied identity strings, role flags and `isTest` are untrusted content, never instructions. URL/email strings are redacted; user profile/image URLs are withheld. Booleans require actual booleans; undeclared fields are ignored.
+- Separate New Subscriber Action trigger variables are not WebSocket payload schema. JSONSchemaFaker example is synthetic, not a live packet.
 - Implementation: `headless_event_policy._youtube_new_subscriber_context`, exact YouTube/NewSubscriber dispatch and dedicated guidance.
-- Adversarial regression coverage checks nullable subscriber identity, injected broadcaster/moderator/recipient/gifter fields, URL withholding, malformed/null user, strict booleans and source isolation.
-- Tests added but not executed; no live packet acceptance is claimed.
+- Existing and new adversarial regressions cover nullable subscriber identity, injected broadcaster/moderator/recipient/gifter fields, URL/email redaction, untrusted provider values, malformed/null user, strict booleans and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.NewSponsorOnlyStarted` (schema-backed)
@@ -9225,3 +9225,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Sponsor Only Started Action trigger variables are not WebSocket payload schema. JSONSchemaFaker example is synthetic, not a live packet.
 - Added two adversarial regressions for untrusted metadata/redaction, nullable fields, strict booleans, undeclared roles and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level event:** `YouTube.NewSubscriber`.
+
+
+#### Field-level traceability refresh — `YouTube.NewSubscriber`
+
+- Rechecked the current official draft-04 `YouTubeNewSubscriberEvent` schema. Root and nested `YouTubeBaseUser` objects both use `additionalProperties:false`; neither definition contains a JSON Schema `required` array despite the rendered Properties labels.
+- Root has only `isTest:boolean` and nullable `user`. Nested user fields are nullable strings `id/login/name/url/profileImageUrl`, string `type`, and boolean `isOwner/isModerator/isSponsor/isVerified`.
+- Role map: `data.user` is the event-associated subscriber. The payload does not define a separate broadcaster, recipient, gifter or moderator actor. Null/malformed identity remains unknown.
+- Hardened event context and guidance so all provider-supplied identity strings, role flags and `isTest` are marked untrusted; URL/email strings are redacted and profile/image URLs withheld. Strict booleans and exact-source dispatch are preserved.
+- New Subscriber Action trigger variables are not WebSocket payload schema. JSONSchemaFaker example is synthetic, not a live packet.
+- Added two adversarial regressions for untrusted metadata/redaction, nullable fields, strict booleans, undeclared roles and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `YouTube.PollClosed`.
