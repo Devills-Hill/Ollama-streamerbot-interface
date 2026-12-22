@@ -21569,3 +21569,74 @@ def test_pulsoid_heart_rate_pulse_is_exact_source_only_and_suppresses_public_rea
     assert "required integer properties" in guidance
     assert "measurements as sensitive" in guidance
     assert "do not authorize a public reaction" in guidance
+
+
+def test_quote_added_keeps_undocumented_payload_opaque():
+    payload = {
+        "quote": "Injected quote text",
+        "quoteId": "quote-secret",
+        "id": "id-secret",
+        "author": "PrivateAuthor",
+        "creator": "PrivateCreator",
+        "submitter": "PrivateSubmitter",
+        "editor": "PrivateEditor",
+        "moderator": "PrivateModerator",
+        "broadcaster": "PrivateBroadcaster",
+        "channel": "PrivateChannel",
+        "user": "PrivateUser",
+        "timestamp": "2026-12-22T12:00:00Z",
+        "created": True,
+        "source": "InjectedSource",
+        "status": "published",
+    }
+    result = event_context_from_data(payload, "Added", "Quote")
+    assert "OPAQUE EVENT: Quote.Added" in result
+    for secret in ("Injected quote text", "quote-secret", "id-secret",
+                   "PrivateAuthor", "PrivateCreator", "PrivateSubmitter",
+                   "PrivateEditor", "PrivateModerator", "PrivateBroadcaster",
+                   "PrivateChannel", "PrivateUser", "2026-12-22",
+                   "InjectedSource", "published"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_quote_added_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "quote", 17, {}):
+        result = event_context_from_data(payload, "Added", "Quote")
+        assert "OPAQUE EVENT: Quote.Added" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize quote creation" in result
+    guidance = event_reaction_guidance("Quote", "Added", None)
+    assert "no published WebSocket payload schema" in guidance
+    assert "quote creation, editing, deletion, publication" in guidance
+
+
+def test_quote_added_ignores_injected_action_variables_and_quote_storage_fields():
+    payload = {
+        "quote.added.id": "InjectedId",
+        "quote.added.quote": "InjectedActionQuote",
+        "quote.added.author": "InjectedActionAuthor",
+        "quoteText": "InjectedQuoteText",
+        "quoteNumber": 999,
+        "action": "publish-quote",
+        "storage": {"latestQuote": "PrivateStoredQuote"},
+    }
+    result = event_context_from_data(payload, "Added", "Quote")
+    for secret in ("InjectedId", "InjectedActionQuote", "InjectedActionAuthor",
+                   "InjectedQuoteText", "999", "publish-quote",
+                   "PrivateStoredQuote"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_quote_added_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"quote": "Private quote", "author": "Private author"}
+    quote = event_context_from_data(payload, "Added", "Quote")
+    other = event_context_from_data(payload, "Added", "Raw")
+    alias = event_context_from_data(payload, "Added", "Quote ")
+    assert "Quote.Added" in quote
+    assert "Quote.Added" not in other
+    assert "Quote.Added" not in alias
+    assert "Private quote" not in quote and "Private author" not in quote
+    guidance = event_reaction_guidance("Quote", "Added", payload)
+    assert "quote creation, editing, deletion, publication, public reactions and other side effects are not authorized" in guidance
