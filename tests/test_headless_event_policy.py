@@ -14782,3 +14782,57 @@ def test_fourthwall_subscription_purchased_is_opaque_for_null_and_malformed_payl
         result = event_context_from_data(payload, "SubscriptionPurchased", "Fourthwall")
         assert "OPAQUE EVENT: Fourthwall.SubscriptionPurchased" in result
         assert "no published WebSocket payload schema" in result
+
+def test_fourthwall_thank_you_sent_is_opaque_and_suppresses_injected_identity_and_message_facts():
+    payload = {
+        "user": {"id": "sender-secret", "name": "Injected Sender"},
+        "sender": {"login": "sender-login-secret"},
+        "recipient": {"id": "recipient-secret", "name": "Private Recipient"},
+        "customer": {"email": "customer@example.invalid"},
+        "supporter": {"id": "supporter-secret"},
+        "subscriber": {"id": "subscriber-secret"},
+        "order": {"id": "order-secret"},
+        "product": {"name": "Private Product"},
+        "shop": {"id": "shop-secret"},
+        "message": "private thank-you message",
+        "thankYouMessage": "injected message body",
+        "deliveryStatus": "sent",
+        "reason": "injected reason",
+        "amount": 42,
+        "currency": "EUR",
+        "payment": {"id": "payment-secret"},
+        "transaction": "transaction-secret",
+        "createdAt": "private timestamp",
+        "broadcaster": {"login": "injected_broadcaster"},
+    }
+    result = event_context_from_data(payload, "ThankYouSent", "Fourthwall")
+    assert "OPAQUE EVENT: Fourthwall.ThankYouSent" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "sender-secret", "Injected Sender", "sender-login-secret",
+        "recipient-secret", "Private Recipient", "customer@example.invalid",
+        "supporter-secret", "subscriber-secret", "order-secret",
+        "Private Product", "shop-secret", "private thank-you message",
+        "injected message body", "sent", "injected reason", "42", "EUR",
+        "payment-secret", "transaction-secret", "private timestamp",
+        "injected_broadcaster",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Fourthwall", "ThankYouSent", payload)
+    assert "opaque and silent" in guidance
+    assert "sender, recipient" in guidance
+    assert "no public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "ThankYouSent"
+    )
+
+
+def test_fourthwall_thank_you_sent_is_opaque_for_null_and_malformed_payloads():
+    for payload in (
+        None, [], "bad", 0,
+        {"recipient": None, "message": "injected", "amount": "injected"},
+    ):
+        result = event_context_from_data(payload, "ThankYouSent", "Fourthwall")
+        assert "OPAQUE EVENT: Fourthwall.ThankYouSent" in result
+        assert "no published WebSocket payload schema" in result
+
