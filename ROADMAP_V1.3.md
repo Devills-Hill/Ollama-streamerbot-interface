@@ -1315,7 +1315,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.BroadcastRemoved` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastUpdated` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
-- [x] `YouTube.FirstWords` — schema-backed chat message; nullable user remains author, broadcast remains resource context; bounded untrusted text and documented metadata only; adversarial regression tests added (not executed).
+- [x] `YouTube.FirstWords` — current official `FirstWordsEvent` draft-04 schema; nullable BaseViewer user, nullable message and boolean action only; no broadcaster/moderator inference; prior stale YouTubeMessageEvent contract removed; adversarial regression tests added (not executed).
 - [x] `YouTube.GiftMembershipReceived` — official WebSocket page currently says No Schema Available; exact-source opaque/silent contract; Action trigger variables and cached generated schema-like search output are not payload evidence; adversarial opacity tests added (not executed).
 - [x] `YouTube.JewelsGifted` — official `YouTubeJewelsGiftedEvent` schema implemented; event-associated user kept distinct from broadcast resource; gift facts bounded and URLs withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.MemberMileStone` — official `YouTubeMemberMilestoneEvent` schema implemented; member identity kept distinct from broadcast resource; documented membership facts bounded and profile URLs withheld; adversarial regression tests added (not executed).
@@ -6854,17 +6854,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Tests added but not executed; no live packet acceptance is claimed.
 
 
-#### Completed event disposition — `YouTube.FirstWords` (schema-backed chat message)
+#### Completed event disposition — `YouTube.FirstWords` (schema-backed first-words event)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/first-words
-- Schema title: `YouTubeMessageEvent`; `additionalProperties: false`.
+- Current schema title: `FirstWordsEvent`, JSON Schema draft-04; root `additionalProperties: false`.
 - Exact source/event key: `YouTube.FirstWords`.
-- Nullable `data.user` is the chat-message author. It is separate from nullable `data.broadcast`, a broadcast/channel resource. Never substitute broadcast/channel identities or injected moderator/creator/broadcaster fields for a missing user.
-- Documented facts retained: bounded user id/login/name/type and strict `isModerator`, `isOwner`, `isSponsor`, `isVerified`; broadcast metadata and five timestamp strings; bounded untrusted `message`; `eventId`, top-level `publishedAt`, strict `isTest`; documented `meta.FirstMessage`, `meta.internal`, `meta.ReturningChatter`, nullable `meta.FirstMessageTimestamp`; bounded emote name/type/index facts.
-- `parts` is an untyped array and is not interpreted. User profile URLs, emote image URLs and broadcast resource URLs are withheld. Message, broadcast title/description and emote names are untrusted content, not instructions. Separate Action trigger variables are not WebSocket schema.
-- Implementation: `headless_event_policy._youtube_first_words_context`, exact YouTube/FirstWords dispatch and dedicated guidance. Null/malformed fields remain unknown; strict types and bounded collections.
-- Regression tests cover author/broadcast separation, injected identities, untrusted text/link/email redaction, withheld URLs/untyped parts, metadata, malformed/null fields, strict booleans and source isolation.
-- Tests added but not executed; no live packet acceptance is claimed.
+- Root properties: nullable `user` (`BaseViewer`), nullable string `message`, boolean `action`. Neither root nor nested `BaseViewer` definition has a JSON Schema `required` array, despite the rendered Properties table labelling fields required.
+- `BaseViewer` has nullable string `display`, `id`, `name`, `type`; integer `role` enum 0–4; boolean `subscribed`. Nested object rejects additional properties. No role enum descriptions are published; do not map numeric values to named roles.
+- `user` is the event-associated chatter. No broadcaster, moderator, login, owner/sponsor/verified flags, broadcast object, timestamp, event ID, meta, emotes or parts are defined by this event schema. `action` is a boolean whose semantics are not documented; retain only as an uninterpreted flag.
+- Implementation: dedicated `_youtube_first_words_context`, exact YouTube/FirstWords dispatch and guidance. Bounded identity/message strings, strict role enum and boolean validation, URL/email redaction for untrusted message text; null/malformed values remain unknown. Injected undeclared fields ignored.
+- Separate YouTube First Words Action trigger variables are not WebSocket payload schema. JSONSchemaFaker example is synthetic, not a live packet.
+- Regression tests cover schema-specific field handling, nullable/malformed values, enum/bool strictness, untrusted text, injected-field isolation and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.GiftMembershipReceived` (official WebSocket schema unavailable)
