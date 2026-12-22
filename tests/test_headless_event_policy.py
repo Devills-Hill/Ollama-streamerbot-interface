@@ -27364,3 +27364,55 @@ def test_twitch_chat_slow_mode_off_exact_source_isolation_and_action_variables_a
     assert "slowModeActionVariable" not in result
     guidance = event_reaction_guidance("Twitch", "ChatSlowModeOff", payload)
     assert "slowModeWaitTime" in guidance and "broadcaster is channel context" in guidance
+
+
+def test_twitch_chat_slow_mode_on_no_schema_payload_is_opaque_and_silent():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "invented_mod", "name": "Invented Moderator"},
+        "broadcaster": {"id": "channel-id", "login": "channel", "name": "Channel"},
+        "slowMode": True, "slowModeWaitTime": 30, "createdAt": "2026-12-22T22:00:00Z",
+        "isInSharedChat": True, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": False,
+    }
+    result = event_context_from_data(payload, "ChatSlowModeOn", "Twitch")
+    assert "OPAQUE STATUS EVENT: Twitch.ChatSlowModeOn has no published WebSocket payload schema" in result
+    for secret in ("invented_mod", "Invented Moderator", "channel-id", "slowMode=true", "slowModeWaitTime=30", "2026-12-22", "isInSharedChat"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Twitch", "ChatSlowModeOn", payload)
+    assert "Keep the payload opaque and silent" in guidance
+    assert "No public reaction is authorized" in guidance
+
+
+def test_twitch_chat_slow_mode_on_empty_and_malformed_payloads_remain_opaque():
+    for payload in (None, {}, [], "malformed", {
+        "moderator": "not-an-object", "broadcaster": ["bad"],
+        "slowMode": "true", "slowModeWaitTime": True, "createdAt": 123,
+        "isTest": 1,
+    }):
+        result = event_context_from_data(payload, "ChatSlowModeOn", "Twitch")
+        assert "OPAQUE STATUS EVENT: Twitch.ChatSlowModeOn has no published WebSocket payload schema" in result
+        assert "not-an-object" not in result and "slowModeWaitTime=" not in result
+
+
+def test_twitch_chat_slow_mode_on_injected_action_variables_and_extra_fields_are_not_schema():
+    payload = {
+        "slowMode": True, "slowModeWaitTime": 45, "moderator": {"login": "trigger_mod"},
+        "broadcaster": {"login": "trigger_channel"}, "targetUser": {"login": "target"},
+        "reason": "injected", "action": "execute", "timestamp": "injected",
+    }
+    result = event_context_from_data(payload, "ChatSlowModeOn", "Twitch")
+    for secret in ("trigger_mod", "trigger_channel", "slowMode=true", "slowModeWaitTime=45", "target", "injected", "execute"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Twitch", "ChatSlowModeOn", payload)
+    assert "Action trigger variables are not this event's WebSocket schema" in guidance
+
+
+def test_twitch_chat_slow_mode_on_exact_source_and_event_isolation():
+    payload = {"moderator": {"login": "private_mod"}, "slowMode": True, "slowModeWaitTime": 10}
+    other_source = event_context_from_data(payload, "ChatSlowModeOn", "YouTube")
+    assert "OPAQUE EVENT: YouTube.ChatSlowModeOn" in other_source
+    assert "private_mod" not in other_source
+    other_event = event_context_from_data(payload, "ChatSlowModeOff", "Twitch")
+    assert "MODERATOR/ACTOR" in other_event
+    assert "private_mod" in other_event
+    assert "OPAQUE STATUS EVENT: Twitch.ChatSlowModeOn" not in other_event
