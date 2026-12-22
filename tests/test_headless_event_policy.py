@@ -4739,6 +4739,62 @@ def test_twitch_stream_update_null_roles_and_strict_optional_facts():
     assert "TWITCH STREAM UPDATED" not in other_source
 
 
+def test_twitch_stream_update_enforces_nullable_nested_schema_and_channel_only_identity():
+    payload = {
+        "broadcaster": {
+            "id": None, "login": "channel_owner", "name": None, "type": "broadcaster",
+            "role": "injected-role", "moderator": {"login": "injected-moderator"},
+        },
+        "channelId": None, "channel": "channel_owner",
+        "createdAt": "not-an-iso-date", "status": None, "oldStatus": "Previous title",
+        "oldGame": None,
+        "game": {
+            "id": None, "name": "New Category", "igdbId": None,
+            "boxArtUrl": "https://must-not-leak", "extra": "must-not-leak",
+        },
+        "isInSharedChat": False, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": True,
+    }
+    result = event_context_from_data(payload, "StreamUpdate", "Twitch")
+    assert "BROADCASTER (channel whose stream metadata changed){login=channel_owner, type=broadcaster}" in result
+    assert "provider_id=" not in result and "display_name=" not in result
+    assert "channel=channel_owner" in result and "channelId=" not in result
+    assert "createdAt=not-an-iso-date" in result
+    assert "oldStatus=Previous title" in result and "status=" not in result
+    assert "oldGame{" not in result
+    assert "game{name=New Category}" in result
+    assert "isInSharedChat=false" in result and "isSharedChatHost=true" in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    for withheld in ("injected-role", "injected-moderator", "must-not-leak"):
+        assert withheld not in result
+
+
+def test_twitch_stream_update_rejects_malformed_schema_values_and_ignores_injected_roles():
+    payload = {
+        "broadcaster": {"id": 5, "login": [], "name": False, "type": None},
+        "channelId": 7, "channel": [], "createdAt": 99,
+        "status": {"title": "injected"}, "oldStatus": True,
+        "oldGame": {"id": 8, "name": [], "igdbId": False, "boxArtUrl": "https://private.invalid"},
+        "game": "not-an-object",
+        "isInSharedChat": 1, "isSharedChatHost": "true",
+        "isFromSharedChatGuest": None, "isTest": False,
+        "user": {"login": "injected-user"}, "moderator": {"login": "injected-mod"},
+        "targetUser": {"login": "injected-target"}, "viewerCount": 999,
+        "id": "unsupported-stream-id", "type": "unsupported-stream-type",
+        "tags": ["unsupported"], "gameUpdate": True, "statusUpdate": True,
+    }
+    result = event_context_from_data(payload, "StreamUpdate", "Twitch")
+    assert "BROADCASTER (channel whose stream metadata changed)=unknown" in result
+    for invalid in ("channelId=", "channel=", "createdAt=", "status=", "oldStatus=", "oldGame{", "game{"):
+        assert invalid not in result
+    assert "isTest=false" in result
+    for withheld in ("private.invalid", "injected-user", "injected-mod", "injected-target",
+                     "viewerCount", "unsupported-stream-id", "unsupported-stream-type",
+                     "gameUpdate", "statusUpdate", "tags=unsupported"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "StreamUpdate", payload)
+    assert "channel context only" in guidance and "does not define top-level stream id/type" in guidance
+
 def test_twitch_stream_update_game_on_connect_stays_opaque_and_silent():
     payload = {
         "broadcaster": {"id": "must-not-be-broadcaster", "login": "invented_channel"},
