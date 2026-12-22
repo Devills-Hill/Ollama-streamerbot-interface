@@ -19954,3 +19954,56 @@ def test_misc_streamerbot_exiting_is_exact_source_only_and_suppresses_side_effec
     assert "private-reason" not in misc and "secret-command" not in misc
     guidance = event_reaction_guidance("Misc", "StreamerbotExiting", payload)
     assert "no public reaction, shutdown operation or other side effect is authorized" in guidance
+
+
+
+def test_misc_streamerbot_started_keeps_undocumented_payload_opaque():
+    payload = {
+        "reason": "automatic-start", "startupReason": "operator-request",
+        "startedBy": "operator-secret", "user": "owner-secret",
+        "broadcaster": "channel-secret", "host": "host-secret",
+        "process": "worker-secret", "version": "9.9.9",
+        "configuration": "private-config", "timestamp": "2026-12-22T15:00:00Z",
+        "status": "started", "result": "success",
+    }
+    result = event_context_from_data(payload, "StreamerbotStarted", "Misc")
+    assert "OPAQUE EVENT: Misc.StreamerbotStarted" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("automatic-start", "operator-request", "operator-secret",
+                   "owner-secret", "channel-secret", "host-secret",
+                   "worker-secret", "9.9.9", "private-config",
+                   "2026-12-22", "success"):
+        assert secret not in result
+    assert "no public reaction" in result
+
+
+def test_misc_streamerbot_started_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "startup", 7, {}):
+        result = event_context_from_data(payload, "StreamerbotStarted", "Misc")
+        assert "OPAQUE EVENT: Misc.StreamerbotStarted" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+    guidance = event_reaction_guidance("Misc", "StreamerbotStarted", None)
+    assert "no public reaction, process launch or other side effect is authorized" in guidance
+
+
+def test_misc_streamerbot_started_ignores_injected_action_variables():
+    payload = {
+        "startupReason": "InjectedReason", "startedBy": "InjectedOwner",
+        "launchCommand": "InjectedLaunch", "result": "success",
+    }
+    result = event_context_from_data(payload, "StreamerbotStarted", "Misc")
+    for secret in ("InjectedReason", "InjectedOwner", "InjectedLaunch", "success"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_misc_streamerbot_started_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"reason": "private-reason", "launchCommand": "secret-command"}
+    misc = event_context_from_data(payload, "StreamerbotStarted", "Misc")
+    other = event_context_from_data(payload, "StreamerbotStarted", "Twitch")
+    assert "Misc.StreamerbotStarted" in misc
+    assert "Misc.StreamerbotStarted" not in other
+    assert "private-reason" not in misc and "secret-command" not in misc
+    guidance = event_reaction_guidance("Misc", "StreamerbotStarted", payload)
+    assert "no public reaction, process launch or other side effect is authorized" in guidance
