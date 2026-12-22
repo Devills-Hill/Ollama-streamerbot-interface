@@ -7667,3 +7667,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - In-place deployment follow-up on 2026-12-22: the rebuilt backend reports healthy, and `py_compile` completed successfully (exit code 0) for `headless_event_policy.py`, `headless_runtime.py`, and `streamerbot_protocol.py`.
 - Backend logs confirm Streamer.bot 1.0.7 connected, event subscriptions acknowledged, OBS stream state reconciled as live, capability discovery completed with 6/6 endpoints available, and an optional event reaction was sent.
 - This verifies clean imports/compilation and a live Streamer.bot connection. The explicit runtime snapshot (`/api/v1/runtime`, especially `running` and `connected`) has not yet been checked, and no comprehensive event-packet acceptance or V1.3 release gate is claimed. No GitHub Actions were used.
+
+## Host telemetry dashboard stability follow-up — 2026-12-22
+
+- User reported that Host system CPU/DRAM telemetry charts appeared to reset every few seconds while the GPU monitor continued producing valid live snapshots for both installed GPUs.
+- Inspection found that `web/assets/js/dashboard-live.js` used the envelope-level `captured_at` timestamp to identify CPU/DRAM samples, even though the monitor publishes independent per-metric timestamps. The dashboard also cleared each metric's entire browser-side history whenever its status was anything other than `live`.
+- Updated the host CPU/DRAM chart logic to identify measurements using each metric's own `captured_at`, prevent repeated dashboard snapshots from being counted as new samples, and retain recent history through transient stale/unavailable states. Points now age out naturally from the 30-second rolling window.
+- Implementation commit: `cef5a15957482cd1e5ef0187f20ca181d66ffe3e`.
+- This is a dashboard-only change; it does not alter GPU collection, GPU assignment, inference settings, or runtime event handling.
+- Deployment and browser verification are pending. No GitHub Actions were used.
