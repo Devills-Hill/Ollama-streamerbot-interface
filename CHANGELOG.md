@@ -4891,3 +4891,7 @@ This release is under development on `develop`. It is not a production release u
 - Follow-up review correction: expanded YouTube.Message reaction guidance to reflect the full root/nested schema and absent required arrays; updated the original regression expectations to the UNTRUSTED output labels.
 
 - Corrected the new Message regression's guidance assertion to match the explicit five-field timestamp wording.
+
+
+## December 22, 2026
+- V1.3 field-level traceability refresh: re-audited YouTube.NewSponsor against the current official YouTubeNewSponsorEvent draft-04 schema. Corrected stale requiredness claims (no root or nested required arrays), documented nullable user/broadcast fields, string-only timestamps without date-time format and the exact absence of gifter/recipient/moderator-actor roles. All provider-supplied identity/resource strings, role flags, event metadata, timestamps, levelName and tags are now marked untrusted; URL/email redaction and profile/image URL withholding are enforced. Added two adversarial regressions. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.NewSponsorOnlyEnded.
