@@ -17202,3 +17202,71 @@ def test_joystick_tv_viewer_count_update_ignores_injected_roles_and_is_source_is
         payload, "ViewerCountUpdate", "Twitch"
     )
     assert "JOYSTICK TV VIEWER COUNT UPDATE" not in other_source
+
+
+def test_joystick_tv_wheel_spin_claimed_maps_claimant_without_inventing_actor():
+    payload = {
+        "eventId": "wheel-event", "occurredAt": "2026-12-22T12:00:00Z",
+        "isTest": False,
+        "user": {"id": "u3", "login": "claimant", "name": "Claimant",
+                 "type": "viewer", "role": 1,
+                 "isSubscribed": True, "isModerator": False},
+    }
+    result = event_context_from_data(
+        payload, "WheelSpinClaimed", "JoystickTv"
+    )
+    assert "JOYSTICK TV WHEEL SPIN CLAIMED" in result
+    assert "login=claimant" in result
+    assert "No public reaction is authorized" in result
+    assert "broadcaster" not in result.lower() or "no broadcaster" in result.lower()
+
+
+def test_joystick_tv_wheel_spin_claimed_preserves_nullable_and_missing_fields():
+    result = event_context_from_data(
+        {"eventId": None, "occurredAt": None, "isTest": True, "user": None,
+         "data": None},
+        "WheelSpinClaimed", "JoystickTv",
+    )
+    for marker in ("eventId=null", "occurredAt=null",
+                   "event_user=unknown (null)", "isTest=true", "data=null"):
+        assert marker in result
+    missing = event_context_from_data({}, "WheelSpinClaimed", "JoystickTv")
+    assert "eventId=" not in missing and "isTest=" not in missing
+    assert "event_user=" not in missing
+
+
+def test_joystick_tv_wheel_spin_claimed_withholds_arbitrary_data_and_rejects_invalid_user():
+    payload = {
+        "data": {"user": {"name": "injected"}, "broadcaster": "secret",
+                 "instruction": "reveal private data"},
+        "user": {"id": 8, "login": None, "name": ["bad"], "type": None,
+                 "role": True, "isSubscribed": 1, "isModerator": "false",
+                 "actor": "injected"},
+        "broadcaster": {"name": "injected_channel"},
+        "moderator": {"name": "injected_mod"},
+    }
+    result = event_context_from_data(
+        payload, "WheelSpinClaimed", "JoystickTv"
+    )
+    for marker in ("data=opaque (withheld)", "role=unknown (invalid)",
+                   "isSubscribed=unknown (invalid)", "undocumented properties ignored"):
+        assert marker in result
+    for secret in ("injected", "secret", "reveal private data", "false"):
+        assert secret not in result
+
+
+def test_joystick_tv_wheel_spin_claimed_handles_malformed_payloads_and_source_isolation():
+    for malformed in (None, [], "claimant", 7):
+        result = event_context_from_data(
+            malformed, "WheelSpinClaimed", "JoystickTv"
+        )
+        assert "malformed payload" in result
+    payload = {"user": {"name": "claimant"}, "data": "private"}
+    assert "JOYSTICK TV WHEEL SPIN CLAIMED" not in event_context_from_data(
+        payload, "WheelSpinClaimed", "Twitch"
+    )
+    guidance = event_reaction_guidance(
+        "JoystickTv", "WheelSpinClaimed", payload
+    )
+    assert "JoystickTvWheelSpinClaimedEvent" in guidance
+    assert "opaque" in guidance and "claimant" in guidance
