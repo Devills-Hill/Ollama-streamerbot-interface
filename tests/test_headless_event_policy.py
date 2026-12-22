@@ -26996,3 +26996,79 @@ def test_twitch_chat_message_deleted_exact_source_isolation_and_action_field_sep
     assert "action-trigger-id" not in result
     guidance = event_reaction_guidance("Twitch", "ChatMessageDeleted", payload)
     assert "data.moderator" in guidance and "data.targetUser" in guidance
+
+
+def test_twitch_chat_cleared_schema_fields_and_moderator_role_are_traceable():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "clear_mod", "name": "Clear Moderator", "type": "moderator"},
+        "broadcaster": {"id": "channel-id", "login": "channel", "name": "Channel", "type": "user"},
+        "createdAt": "2026-12-22T19:00:00Z",
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": True,
+        "isTest": False,
+        "targetUser": {"login": "unsupported_target"},
+        "message": "unsupported message body",
+        "reason": "unsupported reason",
+    }
+    result = event_context_from_data(payload, "ChatCleared", "Twitch")
+    assert "MODERATOR/ACTOR (moderator){provider_id=mod-id, login=clear_mod, display_name=Clear Moderator}" in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-id, login=channel, display_name=Channel}" in result
+    assert "createdAt=2026-12-22T19:00:00Z" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    for withheld in ("unsupported_target", "unsupported message body", "unsupported reason"):
+        assert withheld not in result
+
+
+def test_twitch_chat_cleared_nullable_moderator_and_broadcaster_remain_unknown():
+    payload = {
+        "moderator": None,
+        "broadcaster": None,
+        "createdAt": "2026-12-22T19:00:00Z",
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": True,
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "ChatCleared", "Twitch")
+    assert "MODERATOR/ACTOR=unknown" in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator)=unknown" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+
+
+def test_twitch_chat_cleared_rejects_malformed_schema_field_types():
+    payload = {
+        "moderator": {"id": 7, "login": ["bad"], "name": " Valid ", "type": "moderator"},
+        "broadcaster": {"id": "channel", "login": "channel", "name": "Channel", "type": "user"},
+        "createdAt": 123,
+        "isInSharedChat": "true",
+        "isSharedChatHost": 0,
+        "isFromSharedChatGuest": None,
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "ChatCleared", "Twitch")
+    assert "MODERATOR/ACTOR (moderator){display_name=Valid}" in result
+    assert "provider_id=7" not in result and "login=['bad']" not in result
+    assert "createdAt=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=" not in result and "isTest=false" in result
+
+
+def test_twitch_chat_cleared_exact_source_isolation_and_action_variables_are_not_schema():
+    payload = {
+        "moderator": {"login": "must_not_cross_source"},
+        "broadcaster": {"login": "must_not_become_moderator"},
+        "createdAt": "2026-12-22T19:00:00Z",
+        "isInSharedChat": True,
+        "isTest": True,
+        "message": "Action trigger content is not WebSocket schema",
+    }
+    other_source = event_context_from_data(payload, "ChatCleared", "YouTube")
+    assert "MODERATOR/ACTOR" not in other_source
+    assert "must_not_cross_source" not in other_source
+    result = event_context_from_data(payload, "ChatCleared", "Twitch")
+    assert "Action trigger content is not WebSocket schema" not in result
+    guidance = event_reaction_guidance("Twitch", "ChatCleared", payload)
+    assert "data.moderator" in guidance
