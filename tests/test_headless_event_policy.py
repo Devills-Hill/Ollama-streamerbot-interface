@@ -24104,4 +24104,4 @@ def test_streamlabs_merchandise_is_exact_source_only_and_suppresses_side_effects
     assert "No order/purchase processing" in guidance
     assert "URL fetching" in guidance
     assert "public reaction is authorized" in guidance
-}
+
