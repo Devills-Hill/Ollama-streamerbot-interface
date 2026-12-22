@@ -3898,7 +3898,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 #### Inputs (5)
 
 - [x] `Inputs.InputControllerAxis` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Inputs.InputControllerButton`
+- [x] `Inputs.InputControllerButton` — schema-backed controller/button metadata validation; no human identity or undocumented state semantics inferred; adversarial regression tests added (not executed).
 - [ ] `Inputs.InputControllerHat`
 - [ ] `Inputs.InputKeyPress`
 - [ ] `Inputs.InputMouseClick`
@@ -6807,3 +6807,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Prompt guidance preserves all identities/facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
 - Implementation: `headless_event_policy._inputs_controller_axis_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected controller/axis/value/direction/user/broadcaster facts, malformed/null payloads, trigger-variable/other-event injection, source isolation and public-reaction suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Inputs.InputControllerButton` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/inputs/input-controller-button
+- Official `InputControllerButtonPayload` JSON Schema: top-level `name` (nullable string), `index` (integer), `state` (integer), and `controller` (nullable object). The nested controller object documents `id` and `playerIndex` integers, nullable `deviceName` and `type` strings, and `isRawJoystick` boolean. Both object schemas disallow additional properties. The published JSON Schema does not include a `required` array; fields are therefore handled as optional, preserving missing/null distinctions where nullable.
+- Exact source/event key: `Inputs.InputControllerButton`.
+- Role map: no human actor, user, broadcaster or target is defined. Controller `id` and `playerIndex` are device/controller metadata, not human identities.
+- Facts: retain documented integer `index` and `state`; no state-value mapping is published, so pressed/released semantics are not inferred. Button/device names and types are bounded untrusted resource metadata. Strictly reject wrong types (including booleans as integers); ignore undocumented fields.
+- Implementation: `headless_event_policy._inputs_controller_button_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for documented valid fields, missing/null distinctions, malformed/wrong-type fields, nested/top-level undocumented properties, injected identity claims, source isolation and public-reaction suppression. Tests were added but not executed; no live packet acceptance is claimed.
