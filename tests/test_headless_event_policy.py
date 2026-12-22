@@ -9702,6 +9702,54 @@ def test_elgato_camera_hub_webcam_focus_changed_is_opaque_for_null_and_malformed
         assert "no published WebSocket payload schema" in result
 
 
+def test_elgato_camera_hub_webcam_lens_changed_is_opaque_and_source_isolated():
+    payload = {
+        "lens": {"name": "Private lens", "id": "private-lens-id", "type": "wide"},
+        "lensName": "Injected lens", "lensType": "prime", "model": "Private model",
+        "focalLength": 24, "aperture": 1.8, "zoom": 2.0, "fieldOfView": 90,
+        "mount": "private-mount", "previousSetting": "standard",
+        "currentSetting": "wide", "camera": {"name": "Private camera", "id": "private-camera-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamLensChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamLensChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "Private lens", "private-lens-id", "wide", "Injected lens", "prime",
+        "Private model", "24", "1.8", "2.0", "90", "private-mount",
+        "standard", "Private camera", "private-camera-id", "Private webcam",
+        "private-webcam-id", "Private device", "private-device-id",
+        "Private prompter", "Private channel", "injected_owner",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamLensChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamLensChanged"
+    )
+
+
+def test_elgato_camera_hub_webcam_lens_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"lens": None, "camera": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamLensChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamLensChanged" in result
+        assert "no published WebSocket payload schema" in result
+
+
 def test_elgato_camera_hub_webcam_iso_changed_is_opaque_and_source_isolated():
     payload = {
         "iso": 800, "ISO": 1600, "isoValue": 400, "sensitivity": 3200,
