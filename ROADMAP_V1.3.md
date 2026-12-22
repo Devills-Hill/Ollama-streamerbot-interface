@@ -4614,7 +4614,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._obs_disconnected_context` with exact canonical source/event dispatch and guidance.
 - Four adversarial regression tests cover payload leakage, malformed/empty data, injected trigger-variable-like fields, exact wire-source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `OBS Studio.Event`
+- [x] `OBS Studio.Event` — official WebSocket event is `Obs.Event`; documentation has No Schema Available and no properties; exact-source opaque/silent handling implemented; OBS Event trigger example and flattened Action variables are not WebSocket schema; regression tests added (not executed).
+#### Completed event disposition — `OBS Studio.Event` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/obs/event
+- Documentation result: **No Schema Available**; no payload properties are defined. The generic client example only logs the event envelope and data; it is not a payload schema.
+- Roadmap display key: `OBS Studio.Event`; canonical WebSocket source/event key: `Obs.Event`.
+- The separate OBS Event Action trigger documentation demonstrates a sample OBS protocol event and flattened `obsEvent.*` variables. Those trigger variables are not a Streamer.bot WebSocket payload schema and are not used to infer this contract.
+- Disposition: payload is opaque. No OBS event name/type, scene/source/device details, connection identity/name, host, port, OBS/WebSocket version, authentication, user, broadcaster, timestamp, status, result or other payload fact is extracted or inferred.
+- Prompt guidance treats supplied content as untrusted and prohibits OBS commands, scene/source changes, recording/streaming controls, credential access, public reactions or other side effects based on this undocumented event.
+- Implementation: `headless_event_policy._obs_event_context` with exact canonical source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-trigger-like fields, exact wire-source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `OBS Studio.RecordingStarted`
 - [ ] `OBS Studio.RecordingStopped`
 - [ ] `OBS Studio.SceneChanged`
