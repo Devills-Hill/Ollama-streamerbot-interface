@@ -5086,7 +5086,7 @@ def test_twitch_suspicious_user_message_uses_only_safe_schema_context():
     assert "EVENT USER" in result and "identity withheld" in result
     assert "BROADCASTER" in result and "channel context only" in result
     assert "do not assume message authorship" in result
-    assert "createdAt=not-validated-as-date-time" in result
+    assert "createdAt (untrusted string; not date-validated)=not-validated-as-date-time" in result
     assert "isInSharedChat=true" in result
     assert "isSharedChatHost=false" in result
     assert "isFromSharedChatGuest=true" in result
