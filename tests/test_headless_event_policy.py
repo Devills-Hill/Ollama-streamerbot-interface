@@ -17860,3 +17860,59 @@ def test_kick_mass_gift_subscription_is_exact_source_only_and_bounded():
     assert "RECIPIENT_COUNT=60" in bounded
     assert "additional recipients omitted (bounded output)" in bounded
     assert "r-59" not in bounded
+
+
+def test_kick_present_viewers_keeps_all_viewer_and_channel_facts_opaque():
+    payload = {
+        "viewers": [{"id": "viewer-secret", "name": "Viewer Secret"}],
+        "viewerCount": 42, "count": 42,
+        "broadcaster": {"id": "channel-secret"},
+        "moderator": {"id": "moderator-secret"},
+        "timestamp": "injected-time", "sessionId": "injected-session",
+        "status": "present",
+    }
+    result = event_context_from_data(payload, "PresentViewers", "Kick")
+    assert "Kick.PresentViewers" in result
+    assert "no published WebSocket payload schema" in result
+    assert "all identities and facts as unknown" in result
+    assert "No public reaction" in result
+    for secret in ("viewer-secret", "Viewer Secret", "42", "channel-secret",
+                   "moderator-secret", "injected-time", "injected-session", "present"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Kick", "PresentViewers", payload)
+    assert "Keep it opaque and silent" in guidance
+    assert "viewer count" in guidance and "no public reaction is authorized" in guidance
+
+
+def test_kick_present_viewers_keeps_malformed_and_empty_payloads_opaque():
+    for payload in (None, [], "viewers", 7, {}):
+        result = event_context_from_data(payload, "PresentViewers", "Kick")
+        assert "no published WebSocket payload schema" in result
+        assert "No public reaction" in result
+        assert "all identities and facts as unknown" in result
+
+
+def test_kick_present_viewers_does_not_promote_action_variables_or_injected_facts():
+    payload = {
+        "userId": "injected-user", "viewerUsernames": ["injected-name"],
+        "presentViewers": 999, "totalViewers": 888,
+        "broadcasterUserId": "injected-channel",
+        "actor": {"name": "injected-actor"},
+        "message": "injected-content",
+    }
+    result = event_context_from_data(payload, "PresentViewers", "Kick")
+    for secret in ("injected-user", "injected-name", "999", "888",
+                   "injected-channel", "injected-actor", "injected-content"):
+        assert secret not in result
+    assert "no published WebSocket payload schema" in result
+    assert "No public reaction" in result
+
+
+def test_kick_present_viewers_is_exact_source_only():
+    payload = {"viewers": [{"id": "must-not-leak"}], "viewerCount": 123}
+    kick = event_context_from_data(payload, "PresentViewers", "Kick")
+    other = event_context_from_data(payload, "PresentViewers", "Twitch")
+    assert "Kick.PresentViewers" in kick
+    assert "Kick.PresentViewers" not in other
+    assert "must-not-leak" not in kick
+    assert "must-not-leak" not in other
