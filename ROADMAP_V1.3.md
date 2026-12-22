@@ -5357,7 +5357,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Streamlabs Desktop (7)
 
-- [ ] `Streamlabs Desktop.Connected`
+- [x] `Streamlabs Desktop.Connected` — official WebSocket page has No Schema Available, no properties and an empty schema/example; implemented exact-source opaque/silent handling. The separate Connected Action trigger's `sd.host`, `sd.id` and `sd.name` variables and configured Remote Control connection settings are not WebSocket payload schema. No connection, instance, host, port, credential, account or user facts are inferred; four adversarial regression tests added (not executed).
 - [ ] `Streamlabs Desktop.Disconnected`
 - [ ] `Streamlabs Desktop.RecordingStarted`
 - [ ] `Streamlabs Desktop.RecordingStopped`
@@ -8300,3 +8300,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._shopify_order_created_context` with exact source/event dispatch and dedicated silent reaction guidance.
 - Regression coverage added for payload leakage, malformed/empty payloads, injected Action-variable-like fields, source isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
 
+
+#### Completed event disposition — `StreamlabsDesktop.Connected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/streamlabs-desktop/connected
+- Documentation explicitly says **No Schema Available**, defines no properties, and publishes empty schema/example objects. The client example only logs the event envelope and data.
+- Canonical source/event key: `StreamlabsDesktop.Connected` (roadmap display: `Streamlabs Desktop.Connected`).
+- The separate Connected Action trigger exposes `sd.host`, `sd.id` and `sd.name`; these Action trigger variables, configured Streamlabs Desktop connection settings, Remote Control credentials and integration state are not this WebSocket event's payload schema.
+- Implemented exact-source opaque/silent handling. No connection state, connection ID, instance name, host, port, endpoint, authentication state, token, credential, session, account, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
+- Supplied content remains untrusted. Connection attempts/controls, authentication, credential access, account/configuration changes, remote commands and public reactions are prohibited.
+- Four adversarial regression tests cover payload secrecy, malformed/empty payloads, injected Action-trigger/configuration fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
