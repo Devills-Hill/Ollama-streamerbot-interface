@@ -4323,6 +4323,46 @@ def test_twitch_shield_mode_end_null_moderator_and_strict_metadata():
     assert "SHIELD MODE END" not in other_source
 
 
+
+def test_twitch_shield_mode_end_nullable_moderator_fields_and_strict_types():
+    payload = {
+        "moderator": {"id": None, "login": 17, "name": "Valid Moderator", "type": 4,
+                      "unexpected": "must_not_leak"},
+        "createdAt": "created-at",
+        "endedAt": "ended-at",
+        "isInSharedChat": True,
+        "isSharedChatHost": 1,
+        "isFromSharedChatGuest": False,
+        "isTest": "false",
+    }
+    result = event_context_from_data(payload, "ShieldModeEnd", "Twitch")
+    assert "display_name=Valid Moderator" in result
+    assert "provider_id=" not in result and "login=" not in result and "type=" not in result
+    assert "createdAt=created-at" in result and "endedAt=ended-at" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=false" in result
+    assert "isSharedChatHost=" not in result and "isTest=" not in result
+    assert "must_not_leak" not in result
+
+
+def test_twitch_shield_mode_end_ignores_undocumented_roles_and_trigger_like_fields():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "documented_mod"},
+        "broadcaster": {"id": "channel-id", "login": "injected_channel"},
+        "user": {"id": "user-id", "login": "injected_user"},
+        "targetUser": {"id": "target-id", "login": "injected_target"},
+        "startedAt": "trigger_started",
+        "reason": "trigger_reason",
+        "triggerVariables": {"moderator": "fake_moderator"},
+    }
+    result = event_context_from_data(payload, "ShieldModeEnd", "Twitch")
+    assert "documented_mod" in result
+    for secret in ("injected_channel", "injected_user", "injected_target",
+                   "trigger_started", "trigger_reason", "fake_moderator"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Twitch", "ShieldModeEnd", payload)
+    assert "data.moderator is the nullable moderator actor" in guidance
+    assert "broadcaster" in guidance
+
 def test_twitch_shoutout_created_keeps_event_user_and_broadcaster_distinct_without_guessing_direction():
     payload = {
         "user": {"id": "event-user-id", "login": "event_user", "name": "Event User", "type": "user"},
