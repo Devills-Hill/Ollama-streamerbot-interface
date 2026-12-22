@@ -23484,3 +23484,73 @@ def test_streamerbot_remote_instance_connected_is_exact_source_only_and_suppress
     assert "no remote connection control" in guidance
     assert "public reaction is authorized" in guidance
 
+def test_streamerbot_remote_instance_disconnected_keeps_undocumented_payload_opaque():
+    payload = {
+        "instanceId": "private-instance-id",
+        "instanceName": "private-instance-name",
+        "instanceOs": "private-os",
+        "instanceVersion": "private-version",
+        "reason": "private-reason",
+        "user": {"login": "injected-user"},
+        "broadcaster": {"login": "injected-broadcaster"},
+        "endpoint": "private-endpoint",
+        "host": "private-host",
+        "port": 8765,
+        "timestamp": "private-timestamp",
+        "status": "disconnected",
+    }
+    result = event_context_from_data(payload, "InstanceDisconnected", "StreamerBotRemote")
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceDisconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-instance-id", "private-instance-name", "private-os",
+        "private-version", "private-reason", "injected-user",
+        "injected-broadcaster", "private-endpoint", "private-host",
+        "8765", "private-timestamp", "disconnected",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamerBotRemote", "InstanceDisconnected", payload)
+    assert "opaque and silent" in guidance
+    assert "no remote connection control" in guidance
+
+
+def test_streamerbot_remote_instance_disconnected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"instanceId": None, "reason": ["bad"]}):
+        result = event_context_from_data(payload, "InstanceDisconnected", "StreamerBotRemote")
+        assert "OPAQUE EVENT: StreamerBotRemote.InstanceDisconnected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamerbot_remote_instance_disconnected_ignores_injected_trigger_and_connection_fields():
+    payload = {
+        "instanceId": "trigger-instance-id",
+        "instanceName": "trigger-instance-name",
+        "instanceOs": "trigger-os",
+        "instanceVersion": "trigger-version",
+        "reason": "injected-reason",
+        "reconnect": True,
+        "connected": False,
+        "action": "private-action",
+    }
+    result = event_context_from_data(payload, "InstanceDisconnected", "StreamerBotRemote")
+    for secret in (
+        "trigger-instance-id", "trigger-instance-name", "trigger-os",
+        "trigger-version", "injected-reason", "private-action",
+    ):
+        assert secret not in result
+    assert "reconnect" not in result
+
+
+def test_streamerbot_remote_instance_disconnected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"instanceId": "private-id", "reason": "private-reason"}
+    result = event_context_from_data(payload, "InstanceDisconnected", "StreamerBotRemote")
+    wrong_source = event_context_from_data(payload, "InstanceDisconnected", "Streamerbot Remote")
+    wrong_type = event_context_from_data(payload, "Disconnected", "StreamerBotRemote")
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceDisconnected" in result
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceDisconnected" not in wrong_source
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceDisconnected" not in wrong_type
+    assert "private-id" not in result
+    guidance = event_reaction_guidance("StreamerBotRemote", "InstanceDisconnected", payload)
+    assert "no reconnection" in guidance
+    assert "public reaction is authorized" in guidance
+
