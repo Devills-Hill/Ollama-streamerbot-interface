@@ -1502,6 +1502,16 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected color/channel values, device/prompter/chapter/script/channel/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
 
+
+#### Field-level traceability refresh — `Elgato.CameraHubPrompterBackgroundColorChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-background-color-changed
+- Documentation explicitly states **No Schema Available** and provides only a generic client subscription/logging example. No payload properties, required fields, primitive types, nullability or identity roles can be established.
+- The separate Action trigger reference lists color channel variables (including `color.r/g/b/a`, `colorHtml`, `oldColor.r/g/b/a` and `oldColorHtml`); these are not WebSocket payload schema and are not used to infer packet fields.
+- Exact source/event contract ignores the entire `data` object and remains opaque/silent. Current/previous colors, channel values, prompter/chapter/script/channel/device/user/owner/broadcaster, identifiers, content, timestamp and all other facts remain unknown; public reaction is prohibited.
+- Regression assertions cover the official documentation disposition, Action-variable/schema separation, injected color and identity/content/timestamp secrecy, malformed payloads, reaction suppression and source isolation. Tests strengthened but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque field-level traceability disposition only.
+
 - [x] `Elgato.CameraHubPrompterBrightnessChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; brightness values, previous values, prompter/chapter/script/channel/device/owner/content/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
 
