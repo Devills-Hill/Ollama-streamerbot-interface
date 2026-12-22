@@ -27241,3 +27241,63 @@ def test_twitch_chat_message_all_documented_metadata_booleans_are_strict():
     payload["meta"]["firstMessage"] = "true"
     malformed = event_context_from_data(payload, "ChatMessage", "Twitch")
     assert "meta.firstMessage=" not in malformed
+
+
+def test_twitch_chat_emote_mode_on_schema_fields_and_moderator_role_are_traceable():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "mode_mod", "name": "Mode Moderator", "type": "moderator"},
+        "broadcaster": {"id": "channel-id", "login": "channel", "name": "Channel", "type": "user"},
+        "createdAt": "2026-12-22T21:00:00Z", "emoteOnly": True,
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "targetUser": {"login": "unsupported_target"}, "reason": "unsupported",
+    }
+    result = event_context_from_data(payload, "ChatEmoteModeOn", "Twitch")
+    assert "MODERATOR/ACTOR (moderator){provider_id=mod-id, login=mode_mod, display_name=Mode Moderator}" in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-id, login=channel, display_name=Channel}" in result
+    assert "createdAt=2026-12-22T21:00:00Z" in result and "emoteOnly=true" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "unsupported_target" not in result and "unsupported" not in result
+
+
+def test_twitch_chat_emote_mode_on_nullable_identities_remain_unknown():
+    result = event_context_from_data(
+        {"moderator": None, "broadcaster": None, "createdAt": "2026-12-22T21:00:00Z", "emoteOnly": True},
+        "ChatEmoteModeOn", "Twitch",
+    )
+    assert "MODERATOR/ACTOR (moderator)=unknown" in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator)=unknown" in result
+    assert "emoteOnly=true" in result
+
+
+def test_twitch_chat_emote_mode_on_rejects_malformed_schema_field_types():
+    result = event_context_from_data(
+        {
+            "moderator": {"id": 7, "login": ["bad"], "name": "Valid", "type": "moderator"},
+            "broadcaster": [], "createdAt": 123, "emoteOnly": "true",
+            "isInSharedChat": 1, "isSharedChatHost": "false",
+            "isFromSharedChatGuest": None, "isTest": False,
+        },
+        "ChatEmoteModeOn", "Twitch",
+    )
+    assert "MODERATOR/ACTOR (moderator){display_name=Valid}" in result
+    assert "provider_id=7" not in result and "login=['bad']" not in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator)=unknown" in result
+    for field in ("createdAt=", "emoteOnly=", "isInSharedChat=", "isSharedChatHost=", "isFromSharedChatGuest="):
+        assert field not in result
+    assert "isTest=false" in result
+
+
+def test_twitch_chat_emote_mode_on_is_exact_source_and_does_not_use_action_variables():
+    payload = {
+        "moderator": {"login": "private_moderator"}, "broadcaster": {"login": "channel"},
+        "createdAt": "2026-12-22T21:00:00Z", "emoteOnly": True,
+        "isTest": True, "actionVariable": False, "emoteMode": False,
+    }
+    other_source = event_context_from_data(payload, "ChatEmoteModeOn", "YouTube")
+    assert "OPAQUE EVENT: YouTube.ChatEmoteModeOn" in other_source
+    assert "private_moderator" not in other_source
+    result = event_context_from_data(payload, "ChatEmoteModeOn", "Twitch")
+    assert "emoteOnly=true" in result
+    assert "actionVariable" not in result and "emoteMode" not in result
