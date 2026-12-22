@@ -9123,3 +9123,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 > December 22, 2026 progress checkpoint: reviewed the current `develop` branch and this roadmap. The event checklist contains 832 entries: 788 checked and 44 still open (94.7% checklist disposition coverage). This percentage is a count of event-level checklist marks only; it is **not** a V1.3 release-completion percentage and does not imply runtime acceptance. The latest field-level traceability entry is `YouTube.BetterTTVEmoteAdded`; the next sequential event is `YouTube.BetterTTVEmoteRemoved`. The roadmap continues to record regression tests as added but not executed. Python test execution, builds, browser/accessibility checks, API integration, live Streamer.bot acceptance and deployment validation remain outstanding wherever specified by their workstreams. No GitHub Actions were used. Current observed `develop` head: `a62d68e8e598a0b03556c5db3b4764a9d41d4c84` (2026-12-22 20:41:10 UTC).
+
+
+### Field-level schema traceability — YouTube.BetterTTVEmoteRemoved
+
+- Re-opened the current official WebSocket event reference: https://docs.streamer.bot/api/websocket/events/youtube/better-ttv-emote-removed. The current page publishes draft-04 schema EmoteHandlerEmoteData; root additionalProperties is false.
+- Root properties: nullable strings name, imageUrl and type; boolean zeroWidth. The rendered Properties table labels zeroWidth required, but the JSON Schema contains no root required array. Preserve that discrepancy; do not infer requiredness from the rendered label.
+- This is a resource removal event, not a human action. No actor, creator, user, moderator, broadcaster, target or recipient is defined. Null/missing/malformed values remain unknown; undeclared injected identity fields are ignored.
+- Corrected the stale opaque classification and supplied the missing exact-source YouTube formatter. It accepts only bounded non-empty name/type and strict boolean zeroWidth; completely withholds imageUrl. No URL fetch, image retrieval or public reaction is authorized.
+- JSONSchemaFaker payload is synthetic, not a live packet or installed-version guarantee. Added three adversarial regressions for role injection/source isolation, nullable and malformed fields, strict booleans, bounds and URL/nested-field withholding. Five dedicated tests now cover BetterTTVEmoteRemoved.
+- Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next sequential field-level event:** YouTube.BroadcastAdded.
