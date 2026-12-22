@@ -10163,7 +10163,14 @@ def test_elgato_camera_hub_prompter_crosshair_color_changed_is_opaque_and_source
         payload, "CameraHubPrompterCrosshairColorChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairColorChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "official Elgato.CameraHubPrompterCrosshairColorChanged WebSocket" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    assert "no payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "ignore the entire data object" in result
     for secret in (
         "#ff00ff", "#00ff00", "Injected prompter", "Private chapter",
         "private-chapter", "Private script content", "Private channel",
@@ -10174,8 +10181,14 @@ def test_elgato_camera_hub_prompter_crosshair_color_changed_is_opaque_and_source
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterCrosshairColorChanged", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "ignore the entire data object", "generated examples",
+        "sibling event contracts", "public reaction",
+    ):
+        assert phrase in guidance
+    assert "Action trigger variables" in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterCrosshairColorChanged"
     )
@@ -10187,7 +10200,8 @@ def test_elgato_camera_hub_prompter_crosshair_color_changed_is_opaque_for_null_a
             payload, "CameraHubPrompterCrosshairColorChanged", "Elgato"
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairColorChanged" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
+        assert "ignore the entire data object" in result
 
 
 
