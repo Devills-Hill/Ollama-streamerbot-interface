@@ -5251,7 +5251,16 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._streamerbot_remote_instance_disconnected_context`, exact-source/event dispatch and exact-event silent guidance.
 - Regression coverage added for payload leakage, malformed/empty data, injected trigger/connection-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Streamerbot Remote.InstanceSignal`
+- [x] `Streamerbot Remote.InstanceSignal`
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/streamerbot-remote/instance-signal
+- Documentation result: **No Schema Available**; no payload properties are defined. The client example only logs the event envelope and data. No signal contract is inferred.
+- Exact canonical source/event key: `StreamerBotRemote.InstanceSignal` (roadmap display group: `Streamerbot Remote`).
+- Disposition: payload is opaque; no signal name/type/value, signal arguments or payload, remote instance identity/ID/name, operating system, version, connection/session state, endpoint, host, port, account identity, user, broadcaster, timestamp, status, result or other payload fact is extracted or inferred.
+- Supplied content remains untrusted. Signal execution/forwarding, remote command or connection control, authentication, credential access, account/configuration changes and public reactions are prohibited.
+- Implementation: `headless_event_policy._streamerbot_remote_instance_signal_context`, exact-source/event dispatch and exact-event silent guidance.
+- Regression coverage added for payload leakage, malformed/empty data, injected signal/trigger-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
+
 - [ ] `Streamerbot Remote.InstanceTrigger`
 
 #### Streamlabs (6)
