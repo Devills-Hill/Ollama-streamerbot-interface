@@ -26251,3 +26251,64 @@ def test_vtube_studio_model_loaded_is_exact_source_only_and_suppresses_side_effe
     assert "model loading/selection/control" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+
+def test_vtube_studio_model_unloaded_keeps_undocumented_model_payload_opaque():
+    payload = {
+        "modelLoaded": False,
+        "modelId": "private-model-id", "modelName": "private-model",
+        "model": {"live2DModelName": "private-model-file", "loadTime": 1680},
+        "unloadReason": "user-requested", "user": "private-user",
+    }
+    result = event_context_from_data(payload, "ModelUnloaded", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.ModelUnloaded" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-model-id", "private-model", "private-model-file",
+                   "1680", "user-requested", "private-user"):
+        assert secret not in result
+    guidance = event_reaction_guidance("VTubeStudio", "ModelUnloaded", payload)
+    assert "opaque and silent" in guidance
+    assert "model-unloaded state" in guidance
+    assert "No model unloading/loading/selection/control" in guidance
+
+
+def test_vtube_studio_model_unloaded_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {},
+                    {"modelLoaded": None, "modelId": [], "modelName": {}}):
+        result = event_context_from_data(payload, "ModelUnloaded", "VTubeStudio")
+        assert "OPAQUE EVENT: VTubeStudio.ModelUnloaded" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_vtube_studio_model_unloaded_ignores_injected_integration_action_and_model_fields():
+    payload = {
+        "modelLoaded": False, "modelId": "InjectedId", "modelName": "InjectedModel",
+        "host": "private-host", "port": 8001, "apiKey": "private-api-key",
+        "accessToken": "private-token", "command": "unload-model",
+        "model": {"live2DModelName": "InjectedFile"},
+        "triggerName": "InjectedTrigger", "success": True,
+    }
+    result = event_context_from_data(payload, "ModelUnloaded", "VTubeStudio")
+    for secret in ("InjectedId", "InjectedModel", "private-host", "8001",
+                   "private-api-key", "private-token", "unload-model",
+                   "InjectedFile", "InjectedTrigger"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+    assert "VTube model variables" in result
+
+
+def test_vtube_studio_model_unloaded_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"modelLoaded": False, "modelName": "private-model"}
+    result = event_context_from_data(payload, "ModelUnloaded", "VTubeStudio")
+    wrong_source = event_context_from_data(payload, "ModelUnloaded", "Voicemod")
+    wrong_type = event_context_from_data(payload, "ModelLoaded", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.ModelUnloaded" in result
+    assert "OPAQUE EVENT: VTubeStudio.ModelUnloaded" not in wrong_source
+    assert "OPAQUE EVENT: VTubeStudio.ModelUnloaded" not in wrong_type
+    assert "private-model" not in result
+    guidance = event_reaction_guidance("VTubeStudio", "ModelUnloaded", payload)
+    assert "model unloading/loading/selection/control" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
