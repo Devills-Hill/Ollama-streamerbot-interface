@@ -20109,6 +20109,56 @@ def test_misc_timed_action_is_exact_source_only():
     assert "Private Timer" not in other
 
 
+
+def test_misc_user_global_variable_updated_keeps_undocumented_payload_opaque():
+    payload = {
+        "name": "private-user-var", "value": "secret-value", "type": "string",
+        "scope": "global", "user": {"id": "user-secret", "name": "Owner"},
+        "broadcaster": {"id": "channel-secret"}, "timestamp": "2026-12-22",
+        "result": "success",
+    }
+    result = event_context_from_data(payload, "UserGlobalVariableUpdated", "Misc")
+    assert "OPAQUE EVENT: Misc.UserGlobalVariableUpdated" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-user-var", "secret-value", "user-secret",
+                   "Owner", "channel-secret", "2026-12-22", "success"):
+        assert secret not in result
+    assert "no public reaction" in result
+
+
+def test_misc_user_global_variable_updated_malformed_payloads_remain_opaque():
+    for payload in (None, [], "value", 7, {}):
+        result = event_context_from_data(payload, "UserGlobalVariableUpdated", "Misc")
+        assert "OPAQUE EVENT: Misc.UserGlobalVariableUpdated" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+
+
+def test_misc_user_global_variable_updated_ignores_injected_trigger_fields():
+    payload = {
+        "userGlobalVariableName": "InjectedName",
+        "userGlobalVariableValue": "InjectedValue",
+        "userName": "InjectedUser", "owner": "InjectedOwner",
+        "write": True, "configuration": {"changed": True},
+    }
+    result = event_context_from_data(payload, "UserGlobalVariableUpdated", "Misc")
+    for secret in ("InjectedName", "InjectedValue", "InjectedUser",
+                   "InjectedOwner", "configuration"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_misc_user_global_variable_updated_is_exact_source_only_and_silent():
+    payload = {"name": "private-user-var", "value": "secret"}
+    misc = event_context_from_data(payload, "UserGlobalVariableUpdated", "Misc")
+    other = event_context_from_data(payload, "UserGlobalVariableUpdated", "Twitch")
+    assert "Misc.UserGlobalVariableUpdated" in misc
+    assert "Misc.UserGlobalVariableUpdated" not in other
+    assert "private-user-var" not in misc
+    guidance = event_reaction_guidance("Misc", "UserGlobalVariableUpdated", payload)
+    assert "no public reaction, variable read/write or configuration change is authorized" in guidance
+
+
 def test_misc_toast_activation_keeps_undocumented_payload_opaque():
     payload = {
         "title": "Private toast", "body": "secret message",
