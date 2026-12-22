@@ -20112,6 +20112,66 @@ def test_misc_timed_action_is_exact_source_only():
 
 
 
+
+def test_obs_event_keeps_undocumented_payload_opaque():
+    payload = {
+        "event": "SceneListChanged",
+        "scenes": [{"sceneIndex": 0, "sceneName": "Private Scene",
+                    "sceneUuid": "private-scene-id"}],
+        "host": "192.0.2.20", "port": 4455,
+        "obsEvent": {"event": "RecordingStarted"},
+        "user": "InjectedUser", "broadcaster": "InjectedBroadcaster",
+        "password": "secret-password",
+    }
+    result = event_context_from_data(payload, "Event", "Obs")
+    assert "OPAQUE EVENT: Obs.Event" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("SceneListChanged", "Private Scene", "private-scene-id",
+                   "192.0.2.20", "4455", "RecordingStarted",
+                   "InjectedUser", "InjectedBroadcaster", "secret-password"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_obs_event_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "event", 7, {}):
+        result = event_context_from_data(payload, "Event", "Obs")
+        assert "OPAQUE EVENT: Obs.Event" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize OBS" in result
+    guidance = event_reaction_guidance("Obs", "Event", None)
+    assert "no OBS commands, scene/source changes, recording/streaming controls" in guidance
+
+
+def test_obs_event_ignores_injected_action_trigger_fields():
+    payload = {
+        "obsEvent.event": "InjectedEvent",
+        "obsEvent.scenes[0].sceneName": "InjectedScene",
+        "obs.host": "InjectedHost", "obs.id": "InjectedId",
+        "obs.name": "InjectedName", "obs.studioVersion": "InjectedVersion",
+        "obs.websocketVersion": "InjectedWsVersion",
+    }
+    result = event_context_from_data(payload, "Event", "Obs")
+    for secret in ("InjectedEvent", "InjectedScene", "InjectedHost",
+                   "InjectedId", "InjectedName", "InjectedVersion",
+                   "InjectedWsVersion"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_obs_event_is_exact_wire_source_only_and_suppresses_side_effects():
+    payload = {"event": "SceneListChanged", "scenes": [{"sceneName": "Private Scene"}]}
+    obs = event_context_from_data(payload, "Event", "Obs")
+    display_alias = event_context_from_data(payload, "Event", "OBS Studio")
+    twitch = event_context_from_data(payload, "Event", "Twitch")
+    assert "Obs.Event" in obs
+    assert "Obs.Event" not in display_alias
+    assert "Obs.Event" not in twitch
+    assert "Private Scene" not in obs
+    guidance = event_reaction_guidance("Obs", "Event", payload)
+    assert "no OBS commands, scene/source changes, recording/streaming controls" in guidance
+
+
 def test_obs_disconnected_keeps_undocumented_payload_opaque():
     payload = {
         "name": "Private OBS", "host": "192.0.2.10", "port": 4455,
