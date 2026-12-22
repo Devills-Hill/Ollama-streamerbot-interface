@@ -4326,3 +4326,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `Kick.UserBanned`. Official WebSocket documentation explicitly has no payload schema, so the event is exact-source opaque/silent; no banned-user, moderator, broadcaster, reason, duration, timestamp or other payload facts are inferred. Added four adversarial regression tests for leakage, malformed payloads, injected Action-variable fields, source isolation and reaction suppression. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.UserTimedOut`.
+
+
+## December 22, 2026
+- V1.3: completed `Kick.UserTimedOut`. Official WebSocket documentation explicitly has no payload schema, so the event is exact-source opaque/silent; no timed-out-user, moderator, broadcaster, reason, duration, timestamp or other payload facts are inferred. Added four adversarial regression tests for leakage, malformed payloads, injected Action-variable fields, source isolation and reaction suppression. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.ViewerCountUpdate`.
