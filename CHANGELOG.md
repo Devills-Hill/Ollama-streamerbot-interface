@@ -1,4 +1,7 @@
 ## December 22, 2026
+- V1.3: completed `Elgato.CameraHubTiltChanged` audit. The official WebSocket page explicitly publishes No Schema Available and defines no payload properties; implemented exact-source opaque/silent handling. Tilt/value/units, previous tilt, camera orientation/position, device/model, adjustment state, prompter, webcam, channel, owner, identifiers and timestamp remain unknown. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected tilt/orientation/camera/device/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubWebcamActivated`.
+
+## December 22, 2026
 - V1.3: completed `Elgato.CameraHubSelectedWebcamChanged` audit. The official WebSocket page explicitly publishes No Schema Available and defines no payload properties; implemented exact-source opaque/silent handling. Selected/current/previous webcam, webcam name/identifier, camera/device model or state, selection state, prompter, channel, owner, identifiers and timestamp remain unknown. Elgato Action trigger variables are not WebSocket schema. Added adversarial regression tests for injected webcam/camera/device/selection/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Elgato.CameraHubTiltChanged`.
 
 ## December 22, 2026
