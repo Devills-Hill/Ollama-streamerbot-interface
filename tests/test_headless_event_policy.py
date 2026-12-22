@@ -30587,3 +30587,28 @@ def test_command_triggered_schema_conformance_preserves_unknowns_and_strict_prim
                    "reject booleans", "every retained provider value as untrusted",
                    "Action variables are not this WebSocket schema"):
         assert phrase in guidance
+
+
+def test_crowd_control_coin_exchange_schema_absence_never_promotes_any_payload_shape():
+    payloads = [
+        {"requester": {"id": "requester-secret"}, "recipient": {"id": "recipient-secret"},
+         "moderator": {"id": "moderator-secret"}, "broadcaster": {"id": "broadcaster-secret"},
+         "actor": {"id": "actor-secret"}, "exchange": {"amount": 123, "currency": "USD"},
+         "result": {"status": "success"}, "createdAt": "2026-12-22T12:00:00Z"},
+        {"data": {"user": {"name": "nested-secret"}, "coins": 999},
+         "payload": ["untrusted", {"reward": "nested-reward"}]},
+        {"user": None, "coins": None, "amount": False, "timestamp": []},
+    ]
+    for payload in payloads:
+        result = event_context_from_data(payload, "CoinExchange", "Crowd Control")
+        assert "OPAQUE EVENT: Crowd Control.CoinExchange" in result
+        for secret in ("requester-secret", "recipient-secret", "moderator-secret",
+                       "broadcaster-secret", "actor-secret", "123", "USD",
+                       "success", "nested-secret", "999", "nested-reward"):
+            assert secret not in result
+        guidance = event_reaction_guidance("Crowd Control", "CoinExchange", payload)
+        for phrase in ("No Schema Available", "generic client subscription/logging example",
+                       "no declared properties", "Action trigger variables",
+                       "generated examples", "every identity and fact as unknown"):
+            assert phrase in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payloads[0], "CoinExchange", "Kick")
