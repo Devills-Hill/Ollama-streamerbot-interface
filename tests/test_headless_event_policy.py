@@ -13317,3 +13317,57 @@ def test_elgato_wave_link_v3_connected_is_opaque_for_null_and_malformed_payloads
         result = event_context_from_data(payload, "WaveLinkV3Connected", "Elgato")
         assert "OPAQUE EVENT: Elgato.WaveLinkV3Connected" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_wave_link_v3_create_profile_requested_is_opaque_and_source_isolated():
+    payload = {
+        "request": "create-profile", "profile": {
+            "id": "private-profile", "name": "Private profile",
+            "type": "private-type", "settings": "private-settings",
+        },
+        "template": "private-template", "activeProfile": "private-active",
+        "device": {"id": "private-device"}, "input": {"id": "private-input"},
+        "output": {"id": "private-output"}, "channel": "private-channel",
+        "mix": "private-mix", "routing": "private-routing",
+        "filters": ["private-filter"], "effects": ["private-effect"],
+        "audioState": "private-audio", "status": "private-status",
+        "timestamp": "private-timestamp",
+        "waveLink": {"id": "private-instance", "version": "private-version"},
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+    }
+    result = event_context_from_data(
+        payload, "WaveLinkV3CreateProfileRequested", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.WaveLinkV3CreateProfileRequested" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "create-profile", "private-profile", "Private profile", "private-type",
+        "private-settings", "private-template", "private-active",
+        "private-device", "private-input", "private-output", "private-channel",
+        "private-mix", "private-routing", "private-filter", "private-effect",
+        "private-audio", "private-status", "private-timestamp",
+        "private-instance", "private-version", "injected_owner",
+        "injected_user", "injected_broadcaster", "private content",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "WaveLinkV3CreateProfileRequested", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "WaveLinkV3CreateProfileRequested"
+    )
+
+
+def test_elgato_wave_link_v3_create_profile_requested_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"profile": None, "settings": {"bad": True}}):
+        result = event_context_from_data(
+            payload, "WaveLinkV3CreateProfileRequested", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.WaveLinkV3CreateProfileRequested" in result
+        assert "no published WebSocket payload schema" in result
