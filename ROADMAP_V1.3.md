@@ -3883,7 +3883,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 #### Group (5)
 
 - [x] `Group.Added` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
-- [ ] `Group.Cleared`
+- [x] `Group.Cleared` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
 - [ ] `Group.Removed`
 - [ ] `Group.UsersAdded`
 - [ ] `Group.UsersRemoved`
@@ -6718,3 +6718,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._group_added_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for valid fields, nullable fields, missing/invalid required boolean, malformed payloads, injected role fields, ignored undocumented properties and source isolation.
 - Complete as a schema-backed interpretation contract. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Group.Cleared` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/group/cleared
+- Documentation provides the `GroupEvent` JSON Schema: nullable string `groupId` and `groupName`, required boolean `groupBots`, and no additional top-level properties.
+- Exact source/event key: `Group.Cleared`.
+- This is a group-resource lifecycle event. No human clearer, actor, requester or broadcaster role is defined; group metadata is not human identity.
+- `groupName` is bounded untrusted resource metadata. Missing, null and invalid values remain distinct/unknown; required `groupBots` must be a boolean. Undocumented fields and injected roles are ignored.
+- Implementation: `headless_event_policy._group_cleared_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Regression coverage added for valid/null/missing/invalid fields, malformed payloads, injected roles, extra properties and source isolation. Tests not run; no live packet acceptance is claimed.
