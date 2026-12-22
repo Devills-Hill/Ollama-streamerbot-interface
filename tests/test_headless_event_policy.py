@@ -26069,3 +26069,63 @@ def test_vtube_studio_model_animation_is_exact_source_only_and_suppresses_side_e
     assert "animation control" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+
+def test_vtube_studio_model_clicked_keeps_undocumented_click_payload_opaque():
+    payload = {
+        "clickedArtMeshCount": 17,
+        "clickPosition": {"X": 0.2760416567, "Y": 0.0166666675},
+        "modelLoaded": True, "modelWasClicked": False,
+        "mouseButtonId": 2, "windowSize": {"X": 1920, "Y": 1080},
+        "model": "private-model", "user": "private-user",
+    }
+    result = event_context_from_data(payload, "ModelClicked", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.ModelClicked" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("17", "0.2760416567", "0.0166666675", "1920", "1080",
+                   "private-model", "private-user"):
+        assert secret not in result
+    guidance = event_reaction_guidance("VTubeStudio", "ModelClicked", payload)
+    assert "opaque and silent" in guidance
+    assert "window-wide clicks" in guidance
+    assert "No click simulation" in guidance
+
+
+def test_vtube_studio_model_clicked_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {},
+                    {"clickPosition": None, "windowSize": []}):
+        result = event_context_from_data(payload, "ModelClicked", "VTubeStudio")
+        assert "OPAQUE EVENT: VTubeStudio.ModelClicked" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_vtube_studio_model_clicked_ignores_injected_integration_and_action_fields():
+    payload = {
+        "clickedArtMeshCount": 999, "clickPosition": {"X": 999, "Y": -999},
+        "modelLoaded": True, "modelWasClicked": True, "mouseButtonId": 0,
+        "windowSize": {"X": 9999, "Y": 9999},
+        "host": "private-host", "port": 8001, "apiKey": "private-api-key",
+        "accessToken": "private-token", "command": "click-model",
+    }
+    result = event_context_from_data(payload, "ModelClicked", "VTubeStudio")
+    for secret in ("999", "9999", "private-host", "8001", "private-api-key",
+                   "private-token", "click-model"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_vtube_studio_model_clicked_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"modelWasClicked": True, "user": "private-user"}
+    result = event_context_from_data(payload, "ModelClicked", "VTubeStudio")
+    wrong_source = event_context_from_data(payload, "ModelClicked", "Voicemod")
+    wrong_type = event_context_from_data(payload, "Connected", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.ModelClicked" in result
+    assert "OPAQUE EVENT: VTubeStudio.ModelClicked" not in wrong_source
+    assert "OPAQUE EVENT: VTubeStudio.ModelClicked" not in wrong_type
+    assert "private-user" not in result
+    guidance = event_reaction_guidance("VTubeStudio", "ModelClicked", payload)
+    assert "click simulation" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
