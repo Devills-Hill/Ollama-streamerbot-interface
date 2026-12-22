@@ -26674,3 +26674,52 @@ def test_websocket_custom_server_open_is_exact_source_only_and_suppresses_side_e
     assert "connection control/reconnection" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_twitch_broadcaster_eventsub_disconnected_keeps_undocumented_status_payload_opaque():
+    payload = {
+        "broadcaster": {"userName": "private-broadcaster", "userId": "private-id"},
+        "bot": {"userName": "private-bot"},
+        "session": "private-session",
+        "reason": "private-reason",
+        "subscription": {"type": "channel.follow"},
+    }
+    result = event_context_from_data(payload, "BroadcasterEventSubDisconnected", "Twitch")
+    assert "OPAQUE STATUS EVENT: Twitch.BroadcasterEventSubDisconnected" in result
+    for secret in ("private-broadcaster", "private-id", "private-bot",
+                   "private-session", "private-reason", "channel.follow"):
+        assert secret not in result
+
+
+def test_twitch_broadcaster_eventsub_disconnected_handles_empty_and_malformed_payloads():
+    for payload in (None, {}, [], "invalid", {"broadcaster": [], "session": {}}):
+        result = event_context_from_data(payload, "BroadcasterEventSubDisconnected", "Twitch")
+        assert "OPAQUE STATUS EVENT: Twitch.BroadcasterEventSubDisconnected" in result
+        assert "do not authorize a public reaction" in result
+
+
+def test_twitch_broadcaster_eventsub_disconnected_ignores_action_trigger_and_auth_fields():
+    payload = {
+        "broadcasterUserName": "private-account",
+        "broadcasterUserId": "private-id",
+        "connected": False,
+        "accessToken": "private-token",
+        "scopes": ["channel:read:subscriptions"],
+        "triggerName": "Broadcaster EventSub Disconnected",
+    }
+    result = event_context_from_data(payload, "BroadcasterEventSubDisconnected", "Twitch")
+    for secret in ("private-account", "private-id", "private-token",
+                   "channel:read:subscriptions", "Broadcaster EventSub Disconnected"):
+        assert secret not in result
+
+
+def test_twitch_broadcaster_eventsub_disconnected_is_source_specific_and_non_reactive():
+    payload = {"broadcaster": {"userName": "private-account"}, "reason": "private-reason"}
+    result = event_context_from_data(payload, "BroadcasterEventSubDisconnected", "Twitch")
+    other_source = event_context_from_data(payload, "BroadcasterEventSubDisconnected", "YouTube")
+    assert "OPAQUE STATUS EVENT: Twitch.BroadcasterEventSubDisconnected" in result
+    assert "private-account" not in result
+    assert "OPAQUE EVENT: YouTube.BroadcasterEventSubDisconnected" in other_source
+    assert "private-account" not in other_source
+    guidance = event_reaction_guidance("Twitch", "BroadcasterEventSubDisconnected", payload)
+    assert "do not generate a public reaction" in guidance
