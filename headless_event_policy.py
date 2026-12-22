@@ -2738,7 +2738,7 @@ def _kick_mass_gift_subscription_context(data: dict | None) -> str:
     else:
         parts.append(f"RECIPIENT_COUNT={len(data['recipients'])}")
         for index, recipient in enumerate(data["recipients"][:50]):
-            parts.append(person(recipient, f"RECIPIENT[{index}]"))
+            parts.append(person(recipient, f"RECIPIENT[{index}]") if isinstance(recipient, dict) else f"RECIPIENT[{index}]=unknown (invalid)")
         if len(data["recipients"]) > 50:
             parts.append("additional recipients omitted (bounded output)")
 
