@@ -4206,3 +4206,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.Follow` audit against the official `JoystickTvUserEvent` schema. Added exact-source handler and guidance mapping the nullable `user` object only to the followed person (event subject), never broadcaster/moderator/actor. Strictly validates nullable event/user strings, user type, role enum 0..4 and subscription/moderator booleans; absent fields remain unknown because the published schema has no required array. Undocumented/injected roles ignored. Added four adversarial regression tests for subject mapping, nullable/missing/invalid values, injected identities, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.FollowerCountUpdate`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.FollowerCountUpdate` against the official `JoystickTvCountEvent` schema. Added exact-source handler and guidance for optional nullable event metadata, test flag and aggregate integer count/previous/change values. No person/channel roles inferred; injected identity fields ignored. Strict type checks reject bool-as-int and preserve missing/null/invalid distinctions. No undocumented numeric range was invented. Added four adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.GiftedSubscriptions`.
