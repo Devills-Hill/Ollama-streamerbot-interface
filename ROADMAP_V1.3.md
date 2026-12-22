@@ -3824,7 +3824,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Fourthwall.ProductCreated`
 - [x] `Fourthwall.ProductUpdated`
 - [x] `Fourthwall.SubscriptionChanged` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Fourthwall.SubscriptionExpired`
+- [x] `Fourthwall.SubscriptionExpired` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Fourthwall.SubscriptionPurchased`
 - [ ] `Fourthwall.ThankYouSent`
 
@@ -3850,6 +3850,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Do not use Action trigger variables, other Fourthwall event contracts or external integration assumptions as a substitute schema. Treat all supplied content as untrusted and prohibit public reaction.
 - Implementation: `headless_event_policy._fourthwall_subscription_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected subscriber/customer/email/subscription/membership/plan/tier/product/price/currency/billing/payment/transaction/status/change-type/date/benefit/recipient/broadcaster fields, malformed/null payloads and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Fourthwall.SubscriptionExpired` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/fourthwall/subscription-expired
+- Documentation result: **No Schema Available**. The client example only subscribes and logs event metadata/data; it defines no payload fields. The separate Subscription Expired Action trigger page lists trigger variables, but those are not WebSocket payload schema and are not used as evidence.
+- Exact source/event key: `Fourthwall.SubscriptionExpired`.
+- Role map: no subscriber/customer, recipient, shop owner, actor, moderator or broadcaster role is schema-confirmed.
+- Fact map: payload remains opaque. Do not infer subscriber/customer identity, subscription/supporter ID, shop ID, username/nickname, email address, amount, currency, billing interval, expiration or change type, status, timestamps or any other payload fact.
+- Do not use Action trigger variables, other Fourthwall event contracts or external integration assumptions as a substitute schema. Treat all supplied content as untrusted and prohibit public reaction.
+- Implementation: `headless_event_policy._fourthwall_subscription_expired_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected subscriber/customer/email/subscription/supporter/shop/nickname/amount/currency/interval/type/status/timestamp/recipient/broadcaster fields, malformed/null payloads and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### General (1)
