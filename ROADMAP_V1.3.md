@@ -3912,7 +3912,17 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Joystick Tv.FirstWords` — official WebSocket schema matches documented JoystickTvChatMessageEvent contract; sender identity separated from channel/moderator roles, untrusted message/mention content withheld, strict nested role/badge validation; adversarial tests added (not executed).
 - [x] `Joystick Tv.Follow` — official JoystickTvUserEvent schema implemented; followed user mapped as event subject, not broadcaster/actor; strict nullable strings, role enum and booleans; adversarial tests added (not executed).
 - [x] `Joystick Tv.FollowerCountUpdate` — official JoystickTvCountEvent implemented; aggregate integer metrics only, no person/channel roles; strict optional-field validation; adversarial tests added (not executed).
-- [ ] `Joystick Tv.GiftedSubscriptions`
+- [x] `Joystick Tv.GiftedSubscriptions` — official JoystickTvUserEvent schema implemented; event-associated user retained without inventing gift recipient/count; strict nullable and enum/boolean validation; adversarial tests added (not executed).
+#### Completed event disposition — `JoystickTv.GiftedSubscriptions` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/joystick-tv/gifted-subscriptions
+- Schema: `JoystickTvUserEvent`, with optional nullable `eventId`/`occurredAt`, required boolean `isTest`, and nullable `user` object. Nested user fields: nullable `id`/`login`/`name`, required string `type`, role enum 0–4, and required boolean `isSubscribed`/`isModerator`. Additional properties are disallowed.
+- Exact source/event key: `JoystickTv.GiftedSubscriptions`.
+- The schema does not define a separate gift recipient, recipient count, broadcaster or moderator actor. The `user` object is retained only as the event-associated person; no more specific gift role is inferred.
+- Missing/null/invalid distinctions are preserved; strict types reject booleans as integers and ignore injected/undocumented roles and facts. No public reaction is authorized solely by this event.
+- Implementation: `_joystick_tv_gifted_subscriptions_context`, exact-source/event dispatch and event-specific guidance.
+- Four adversarial regression tests added for event-user mapping, nullable/missing fields, wrong types/injected identities, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
+
 - [ ] `Joystick Tv.MilestoneCompleted`
 - [ ] `Joystick Tv.PresentViewers`
 - [ ] `Joystick Tv.Resubscription`
