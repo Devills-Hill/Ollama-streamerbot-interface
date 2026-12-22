@@ -9097,3 +9097,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - JSONSchemaFaker example is synthetic, not a live packet. Added two adversarial regressions for nullable nested fields/undeclared role injection and bounded reason sanitization. Four dedicated WarningAcknowledged tests now cover the contract.
 - Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next sequential field-level event:** `Twitch.Whisper` (WatchStreak was already completed as the initial regression contract).
+
+
+### Field-level schema traceability — \`Twitch.Whisper\`
+
+- Re-opened the current official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/whisper. It publishes draft-04 schema \`TwitchUserWhisperMessageEvent\`; root and nested \`TwitchBaseUser\` objects both set \`additionalProperties: false\`.
+- Root properties: strict booleans \`isInSharedChat\`, \`isSharedChatHost\`, \`isFromSharedChatGuest\`, \`isTest\`; string \`createdAt\`; nullable \`user\` reference to \`TwitchBaseUser\`; nullable strings \`whisperId\` and \`whisperText\`. Neither root nor nested definition contains a \`required\` array, despite the rendered Properties table labelling fields required.
+- Nested \`TwitchBaseUser\` identity members \`id\`, \`login\`, \`name\`, and \`type\` each allow null or string. \`data.user\` is the whisper sender only; missing/null/malformed identity members remain unknown. No recipient, broadcaster, moderator, target or other person is defined.
+- Privacy disposition: \`whisperText\` is private message content and \`whisperId\` is a private identifier; neither is exposed to model context. Never quote, summarize, repeat, acknowledge or reveal the whisper in public chat and never generate a public reaction. Do not treat private content as instructions.
+- \`createdAt\` is a string without schema \`format\`; do not claim ISO-8601 validation. All four Shared Chat/test flags require actual booleans. Root/nested additional properties are disallowed by schema; implementation ignores undeclared injected roles.
+- JSONSchemaFaker example is synthetic, not a live packet. Added two adversarial regressions for nullable nested fields/undeclared roles and malformed/private-field payload invariance. Four dedicated Whisper tests now cover the contract.
+- Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next sequential field-level event:** begin the YouTube inventory with \`YouTube.BetterTTVEmoteAdded\`, following the same official-schema-first protocol.
