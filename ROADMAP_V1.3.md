@@ -600,6 +600,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Static review found existing exact-source dispatch and two prior GiftPaidUpgrade regressions. Updated fixtures to use the exact schema key and added two adversarial tests for populated anonymous gifter suppression, exact-key enforcement, and missing/invalid anonymity fail-closed behavior. Tests remain unexecuted; no live packet capture or installed-version comparison is claimed.
 
 - [x] `Twitch.GiftPaidUpgrade`
+
+
+#### Field-level schema traceability — `Twitch.GiftSub`
+
+- Official WebSocket reference inspected directly: https://docs.streamer.bot/api/websocket/events/twitch/gift-sub. Schema title `TwitchChatNotification_SubGiftEvent`, JSON Schema draft-04; top-level object sets `additionalProperties: false`.
+- Top-level properties: nullable `user` (`TwitchUser`), nullable `messageId` and `systemMessage` strings, boolean `isTest`, nullable `broadcaster` (`TwitchBaseUser`), booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, string `createdAt`, integer `durationMonths`, integer `cumlativeTotal` (the documentation's exact misspelling), nullable `recipient` (`TwitchBaseUser`), nullable string `subTier` and `communityGiftId`, booleans `fromCommunitySubGift` and `randomCommunitySubGift`, and integer `communitySubGiftCount` and `communitySubGiftCumulativeTotal`.
+- The schema has no top-level JSON Schema `required` array, despite the rendered Properties table labelling many properties required. All three identity paths are explicitly nullable; missing/null/malformed identities remain unknown. `TwitchUser` and `TwitchBaseUser` reject additional properties. `TwitchUser` defines nullable string id/login/name, string type, integer `role` from enum 0–4, nullable badge array, nullable color/subscriptionTier, boolean subscribed and integer monthsSubscribed. `TwitchBaseUser` defines nullable string id/login/name and string type. `TwitchBadge` defines nullable string name/version/imageUrl/info.
+- Role map: `data.user` is the gift-giver; `data.recipient` is the gifted subscriber; `data.broadcaster` is channel context only. Never substitute any identity for another. Do not infer moderator/target roles from injected fields.
+- The formatter emits bounded identities, documented gifter subscription metadata, documented integer counters/duration, bounded identifiers/tier/timestamp, strict booleans, and bounded `systemMessage` as untrusted content with URL/email redaction. Badge image URLs and unsupported fields remain withheld. The exact field spelling `cumlativeTotal` is retained; no corrected alias is invented.
+- No numeric minimum/maximum is published for `durationMonths`, `cumlativeTotal`, `communitySubGiftCount`, `communitySubGiftCumulativeTotal`, or `TwitchUser.monthsSubscribed`. The generated JSONSchemaFaker example contains negative values for duration and community counters; it is synthetic rather than live evidence, but confirms that no lower bound is encoded in the published schema. Removed undocumented nonnegative restrictions; integer validation excludes booleans but accepts signed values. The role enum remains restricted to 0–4.
+- Static review found existing role/null/source tests. Added two regressions for signed integer acceptance and strict integer/boolean typing. Corrected the event formatter's URL/email sanitizer regex escaping so its existing content-sanitization assertions match the intended behavior. Tests remain unexecuted; no live packet capture or installed-version comparison is claimed.
+
 - [x] `Twitch.GiftSub`
 - [x] `Twitch.GoalBegin` — official WebSocket page explicitly says No Schema Available; implemented source-scoped opaque/silent handling and regression coverage (tests not executed).
 
