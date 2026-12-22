@@ -6557,18 +6557,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 
-### Event audit — Twitch.SuspiciousUserUpdate — 2026-12-21
+### Corrective audit — Twitch.SuspiciousUserUpdate — 2026-12-22
 
-- Completed all 12 sequential audit steps for exact `Twitch.SuspiciousUserUpdate`.
-- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/suspicious-user-update — schema title `TwitchChannelSuspiciousUserUpdateEvent`; `additionalProperties: false`.
-- Role map: nullable `data.user` is the suspicious-user subject; nullable `data.moderator` is the moderator actor; nullable `data.broadcaster` is channel context only. These identities are never merged or substituted. Missing/null/malformed identity remains unknown.
-- Fact map: bounded base-user id/login/name/type for each documented identity; nullable string `lowTrustStatus`; `createdAt`; strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest`.
-- Separate Action trigger documentation describes the status update and moderator variables; it corroborates meaning only and is not used to expand the WebSocket schema. No message content, warning reason or undocumented target is inferred.
-- Implemented `_twitch_suspicious_user_update_context`, exact `Twitch + SuspiciousUserUpdate` dispatch and dedicated schema-aware reaction guidance. Other sources cannot inherit this contract.
-- Added adversarial regression tests for conflicting subject/moderator/broadcaster identities, null/malformed roles, unsupported message/reason/target fields, strict status/timestamp/boolean handling and source isolation. Tests added but not run.
-- Static source and official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next event:** `Twitch.UnbanRequestApproved`.
-
+- Re-opened the exact current official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/suspicious-user-update.
+- Current page explicitly states **No Schema Available** and its client example only logs the event envelope and payload data. The previously recorded `TwitchChannelSuspiciousUserUpdateEvent` schema was stale documentation and is not valid evidence for this WebSocket contract.
+- The separate Action trigger documentation and its variables do not define WebSocket payload fields. Sibling Twitch moderation schemas and synthetic examples are not substitutes.
+- Corrected disposition: the entire `Twitch.SuspiciousUserUpdate` payload is opaque/silent. No user/subject, moderator/actor, broadcaster, trust status, timestamp, shared-chat/test flags, message, reason, target or other payload fact is extracted or inferred.
+- Replaced the prior schema-backed formatter and reaction guidance with exact-source/event opaque handling. Arbitrary, null, malformed, nested and trigger-shaped payloads produce the same fixed non-reactive context.
+- Added four dedicated adversarial regressions covering plausible identity/trust-field injection, null/malformed payloads, nested/envelope/Action-variable injection, payload invariance and exact source/event isolation.
+- Tests added but not executed. Static source and current official documentation review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next field-level event:** `Twitch.UnbanRequestApproved`.
 
 
 ### Event audit — Twitch.UnbanRequestApproved — 2026-12-21
@@ -9026,4 +9024,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Exact-source/event handling returns fixed opaque/silent guidance independent of payload content. No identity or counter facts are emitted, and no public reaction is created from guessed details. Null, malformed, empty and arbitrary object payloads remain equally opaque.
 - Added two further adversarial regressions covering nested/envelope-shaped and trigger-variable-shaped injection, payload-invariant output and exact source/event isolation. Together with the existing tests this gives four dedicated regression tests. Tests added but not executed.
 - Static source and current official documentation review only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next sequential event for field-level traceability:** `Twitch.SuspiciousUserUpdate`.
+- **Next sequential event for field-level traceability:** `Twitch.UnbanRequestApproved` (the previous SuspiciousUserUpdate audit was corrected above after checking the current official page).
