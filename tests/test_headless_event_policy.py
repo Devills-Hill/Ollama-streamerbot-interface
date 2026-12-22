@@ -26312,3 +26312,60 @@ def test_vtube_studio_model_unloaded_is_exact_source_only_and_suppresses_side_ef
     assert "model unloading/loading/selection/control" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+
+def test_vtube_studio_tracking_status_changed_keeps_undocumented_tracking_payload_opaque():
+    payload = {
+        "faceFound": True, "leftHandFound": False, "rightHandFound": True,
+        "trackingStatus": "tracking", "confidence": 0.98,
+        "position": {"x": 0.25, "y": 0.75},
+        "modelName": "private-model", "user": "private-user",
+    }
+    result = event_context_from_data(payload, "TrackingStatusChanged", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.TrackingStatusChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("0.98", "0.25", "0.75", "private-model", "private-user"):
+        assert secret not in result
+    guidance = event_reaction_guidance("VTubeStudio", "TrackingStatusChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "faceFound" in guidance
+    assert "No tracking/model control" in guidance
+
+
+def test_vtube_studio_tracking_status_changed_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {},
+                    {"faceFound": None, "leftHandFound": [], "rightHandFound": {}}):
+        result = event_context_from_data(payload, "TrackingStatusChanged", "VTubeStudio")
+        assert "OPAQUE EVENT: VTubeStudio.TrackingStatusChanged" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_vtube_studio_tracking_status_changed_ignores_injected_integration_and_action_fields():
+    payload = {
+        "faceFound": True, "leftHandFound": True, "rightHandFound": True,
+        "host": "private-host", "port": 8001, "apiKey": "private-api-key",
+        "accessToken": "private-token", "command": "enable-tracking",
+        "camera": "private-camera", "deviceId": "private-device",
+        "confidence": 1.0, "coordinates": [1, 2, 3],
+    }
+    result = event_context_from_data(payload, "TrackingStatusChanged", "VTubeStudio")
+    for secret in ("private-host", "8001", "private-api-key", "private-token",
+                   "enable-tracking", "private-camera", "private-device", "1.0"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_vtube_studio_tracking_status_changed_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"faceFound": True, "leftHandFound": True, "rightHandFound": False}
+    result = event_context_from_data(payload, "TrackingStatusChanged", "VTubeStudio")
+    wrong_source = event_context_from_data(payload, "TrackingStatusChanged", "Voicemod")
+    wrong_type = event_context_from_data(payload, "ModelLoaded", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.TrackingStatusChanged" in result
+    assert "OPAQUE EVENT: VTubeStudio.TrackingStatusChanged" not in wrong_source
+    assert "OPAQUE EVENT: VTubeStudio.TrackingStatusChanged" not in wrong_type
+    guidance = event_reaction_guidance("VTubeStudio", "TrackingStatusChanged", payload)
+    assert "tracking/model control" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
