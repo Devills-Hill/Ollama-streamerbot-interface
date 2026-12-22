@@ -122,11 +122,19 @@ class StreamerBotProtocolTests(unittest.TestCase):
             )["info"]["name"],
             "Streamer.bot",
         )
+        documented_catalog = {
+            "status": "ok",
+            "id": "my-get-events-id",
+            "events": {
+                "general": ["Custom"],
+                "twitch": ["Follow", "Cheer", "Sub"],
+                "patreon": ["FollowCreated", "PledgeUpdated"],
+                "application": ["ActionAdded", "ActionUpdated", "ActionDeleted"],
+            },
+        }
         self.assertEqual(
-            StreamerBotProtocol.validate_discovery_response(
-                "GetEvents", {"status": "ok", "events": {"Twitch": ["ChatMessage"]}},
-            )["events"]["Twitch"],
-            ["ChatMessage"],
+            StreamerBotProtocol.validate_discovery_response("GetEvents", documented_catalog)["events"],
+            documented_catalog["events"],
         )
         for name, field in (("GetActions", "actions"), ("GetCommands", "commands"),
                             ("GetCodeTriggers", "triggers")):
@@ -138,6 +146,32 @@ class StreamerBotProtocolTests(unittest.TestCase):
                     )["status"],
                     "ok",
                 )
+
+    def test_subscribe_acknowledgement_matches_documented_request_response_fixture(self):
+        requested = {"Twitch": ["Follow", "Cheer"], "YouTube": ["Message"]}
+        response = {
+            "status": "ok",
+            "id": "my-subscribe-id",
+            "events": {"Twitch": ["Follow", "Cheer"], "YouTube": ["Message"]},
+        }
+        self.assertIs(
+            StreamerBotProtocol.validate_subscription_response(response, requested),
+            response,
+        )
+
+    def test_subscribe_acknowledgement_rejects_missing_malformed_or_different_events(self):
+        requested = {"Twitch": ["Follow", "Cheer"]}
+        invalid = (
+            {"status": "ok", "id": "id"},
+            {"status": "ok", "id": "id", "events": []},
+            {"status": "ok", "id": "id", "events": {"Twitch": "Follow"}},
+            {"status": "ok", "id": "id", "events": {"Twitch": ["Follow"]}},
+            {"status": "ok", "id": "id", "events": {"YouTube": ["Follow", "Cheer"]}},
+            {"status": "error", "id": "id", "events": requested},
+        )
+        for response in invalid:
+            with self.subTest(response=response), self.assertRaises(ValueError):
+                StreamerBotProtocol.validate_subscription_response(response, requested)
 
     def test_discovery_response_validation_rejects_malformed_and_oversized_data(self):
         with self.assertRaises(ValueError):
