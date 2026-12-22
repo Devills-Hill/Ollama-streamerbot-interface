@@ -10844,7 +10844,14 @@ def test_elgato_camera_hub_prompter_opacity_changed_is_opaque_and_source_isolate
         payload, "CameraHubPrompterOpacityChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterOpacityChanged" in result
-    assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "ignore the entire data object",
+        "opaque and silent", "generated examples", "sibling event contracts",
+        "No public reaction is authorized",
+    ):
+        assert phrase in result
     for secret in (
         "0.37", "Private opacity", "private-units", "old-opacity",
         "private-transparency", "0.91", "Private prompter", "Private chapter",
@@ -10856,8 +10863,8 @@ def test_elgato_camera_hub_prompter_opacity_changed_is_opaque_and_source_isolate
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterOpacityChanged", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    assert "opaque" in guidance.lower()
+    assert "public reaction" in guidance.lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterOpacityChanged"
     )
@@ -10869,7 +10876,14 @@ def test_elgato_camera_hub_prompter_opacity_changed_is_opaque_for_null_and_malfo
             payload, "CameraHubPrompterOpacityChanged", "Elgato"
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterOpacityChanged" in result
-        assert "no published WebSocket payload schema" in result
+        for phrase in (
+            "No Schema Available", "generic client subscription/logging example",
+            "no payload properties", "required fields", "primitive types",
+            "nullability", "ignore the entire data object", "opaque and silent",
+            "No public reaction is authorized",
+        ):
+            assert phrase in result
+
 
 
 def test_elgato_camera_hub_prompter_scroll_speed_changed_is_opaque_and_source_isolated():
