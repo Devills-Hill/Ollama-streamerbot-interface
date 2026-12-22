@@ -10496,6 +10496,51 @@ def test_elgato_camera_hub_webcam_live_white_balance_changed_is_opaque_for_null_
         assert "no published WebSocket payload schema" in result
 
 
+def test_elgato_control_center_connected_is_opaque_and_source_isolated():
+    payload = {
+        "connected": True, "state": "connected", "status": "online",
+        "connectionTime": "private-connection-time",
+        "controlCenter": {"name": "Private Control Center", "id": "private-cc-id"},
+        "devices": [
+            {"name": "Private Light", "id": "private-light-id", "type": "light"},
+            {"name": "Private Camera", "id": "private-camera-id", "type": "camera"},
+        ],
+        "model": "Private model", "firmware": "private-firmware",
+        "address": "private-address", "ip": "private-ip",
+        "settings": {"brightness": 80},
+        "camera": {"name": "Private camera"}, "webcam": {"name": "Private webcam"},
+        "light": {"name": "Private light"}, "accessory": {"name": "Private accessory"},
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "ControlCenterConnected", "Elgato")
+    assert "OPAQUE EVENT: Elgato.ControlCenterConnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-connection-time", "Private Control Center", "private-cc-id",
+        "Private Light", "private-light-id", "Private Camera", "private-camera-id",
+        "light", "camera", "private-firmware", "private-address", "private-ip",
+        "80", "Private webcam", "Private accessory", "injected_owner",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "ControlCenterConnected", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "ControlCenterConnected"
+    )
+
+
+def test_elgato_control_center_connected_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"connected": None, "devices": ["bad"]}):
+        result = event_context_from_data(payload, "ControlCenterConnected", "Elgato")
+        assert "OPAQUE EVENT: Elgato.ControlCenterConnected" in result
+        assert "no published WebSocket payload schema" in result
+
+
 def test_elgato_camera_hub_webcam_zoom_changed_is_opaque_and_source_isolated():
     payload = {
         "zoom": 4.5, "zoomValue": 4.5, "level": 3, "magnification": 2.0,
