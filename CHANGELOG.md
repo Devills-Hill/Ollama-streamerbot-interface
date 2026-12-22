@@ -4815,3 +4815,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3 field-level traceability refresh: re-opened current official \`Twitch.WarningAcknowledged\` schema and confirmed nullable user/broadcaster identities, no root or nested required arrays, strict Shared Chat/test booleans, string timestamp without format, nullable untrusted reason, and no moderator/actor role. Hardened reason handling by bounding raw input before normalization and correcting URL/email redaction; added two adversarial regressions. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next sequential field-level event: `Twitch.Whisper` (WatchStreak was already completed as the initial regression contract).
+
+
+## December 22, 2026
+- V1.3 field-level traceability: verified current \`Twitch.Whisper\` draft-04 schema. Kept sender identity distinct and nullable; confirmed no root/nested required arrays, strict Shared Chat/test booleans, unformatted timestamp string and nullable private message/identifier fields. Preserved withholding of \`whisperText\` and \`whisperId\`, prohibited public reactions, and added two adversarial schema/privacy regressions. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level event: \`YouTube.BetterTTVEmoteAdded\`.
