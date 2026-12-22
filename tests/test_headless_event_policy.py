@@ -10708,7 +10708,14 @@ def test_elgato_camera_hub_prompter_line_spacing_changed_is_opaque_and_source_is
         payload, "CameraHubPrompterLineSpacingChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterLineSpacingChanged" in result
-    assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "ignore the entire data object",
+        "opaque and silent", "generated examples", "sibling event contracts",
+        "No public reaction is authorized",
+    ):
+        assert phrase in result
     for secret in (
         "1.8", "2.4", "1.1", "Injected spacing", "em", "Private prompter",
         "Private chapter", "private-chapter", "Private script content",
@@ -10719,8 +10726,13 @@ def test_elgato_camera_hub_prompter_line_spacing_changed_is_opaque_and_source_is
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterLineSpacingChanged", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "ignore the entire data object", "opaque and silent",
+        "Action trigger variables", "generated examples",
+        "sibling event contracts", "No public reaction is authorized",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterLineSpacingChanged"
     )
@@ -10732,7 +10744,13 @@ def test_elgato_camera_hub_prompter_line_spacing_changed_is_opaque_for_null_and_
             payload, "CameraHubPrompterLineSpacingChanged", "Elgato"
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterLineSpacingChanged" in result
-        assert "no published WebSocket payload schema" in result
+        for phrase in (
+            "No Schema Available", "generic client subscription/logging example",
+            "no payload properties", "required fields", "primitive types",
+            "nullability", "ignore the entire data object", "opaque and silent",
+            "No public reaction is authorized",
+        ):
+            assert phrase in result
 
 
 def test_elgato_camera_hub_prompter_mode_changed_is_opaque_and_source_isolated():
