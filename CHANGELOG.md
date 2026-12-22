@@ -4194,3 +4194,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.Connected` audit. The official WebSocket page says No Schema Available, so added exact-source opaque/silent handling and event guidance; no account, broadcaster, channel, user, device, session, connection, status, permission, endpoint, credential or timestamp facts are inferred from payload fields or Action variables. Added four adversarial regression tests for injected fields, malformed/null payloads, Action-variable promotion, source isolation and reaction suppression. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.Disconnected`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.Disconnected` audit. The official WebSocket page says No Schema Available, so added exact-source opaque/silent handling and event guidance; no account, broadcaster, channel, user, device, session, disconnection reason, connection, status, permission, endpoint, credential or timestamp facts are inferred from payload fields or Action variables. Added four adversarial regression tests for injected fields, malformed/null payloads, Action-variable promotion, source isolation and reaction suppression. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.FirstWords`.
