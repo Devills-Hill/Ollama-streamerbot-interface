@@ -11229,3 +11229,55 @@ def test_elgato_control_center_device_on_is_opaque_for_null_and_malformed_payloa
         result = event_context_from_data(payload, "ControlCenterDeviceOn", "Elgato")
         assert "OPAQUE EVENT: Elgato.ControlCenterDeviceOn" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_control_center_device_power_state_changed_is_opaque_and_source_isolated():
+    payload = {
+        "state": "on", "powerState": True, "value": "powered",
+        "previous": "off", "current": "on", "previousState": False,
+        "currentState": True, "isOn": True, "transition": "powered-up",
+        "device": {"name": "Private Light", "id": "private-device-id", "type": "light"},
+        "name": "Private device", "id": "private-id", "type": "private-type",
+        "model": "Private model", "manufacturer": "Private manufacturer",
+        "serialNumber": "private-serial", "firmware": "private-firmware",
+        "capabilities": ["private-capability"], "configuration": {"mode": "private"},
+        "connected": True, "location": "private-location", "address": "private-address",
+        "owner": {"login": "injected_owner"}, "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "camera": "private-camera", "light": "private-light",
+        "accessory": "private-accessory", "content": "private content",
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "ControlCenterDevicePowerStateChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.ControlCenterDevicePowerStateChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "powered", "off", "on", "True", "Private Light", "private-device-id",
+        "Private device", "private-id", "private-type", "Private model",
+        "Private manufacturer", "private-serial", "private-firmware",
+        "private-capability", "private-location", "private-address",
+        "injected_owner", "injected_user", "injected_broadcaster",
+        "private-camera", "private-light", "private-accessory",
+        "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "ControlCenterDevicePowerStateChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "ControlCenterDevicePowerStateChanged"
+    )
+
+
+def test_elgato_control_center_device_power_state_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"state": None, "device": ["bad"]}):
+        result = event_context_from_data(
+            payload, "ControlCenterDevicePowerStateChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.ControlCenterDevicePowerStateChanged" in result
+        assert "no published WebSocket payload schema" in result
