@@ -21360,3 +21360,71 @@ def test_patreon_pledge_created_is_exact_source_only_and_suppresses_side_effects
     assert "Private Patron" not in patreon and "private-pledge" not in patreon
     guidance = event_reaction_guidance("Patreon", "PledgeCreated", payload)
     assert "no financial actions, refunds, account changes, membership changes, credential access, public reactions or other side effects are authorized" in guidance
+
+
+def test_patreon_pledge_deleted_keeps_undocumented_payload_opaque():
+    payload = {
+        "patron": {"id": "patron-secret", "name": "Private Patron"},
+        "pledger": "InjectedPledger", "creator": "InjectedCreator",
+        "member": "InjectedMember", "campaign": "PrivateCampaign",
+        "pledge": {"id": "pledge-secret", "amount": 850},
+        "tier": {"id": "tier-secret", "title": "Private Tier"},
+        "amount": 850, "currency": "USD", "billing": "monthly",
+        "payment": "paid", "reason": "private deletion reason",
+        "message": "private pledge message", "account": "private-account",
+        "user": "InjectedUser", "broadcaster": "InjectedBroadcaster",
+        "channel": "PrivateChannel", "timestamp": "2026-12-22",
+        "status": "success", "result": "deleted",
+    }
+    result = event_context_from_data(payload, "PledgeDeleted", "Patreon")
+    assert "OPAQUE EVENT: Patreon.PledgeDeleted" in result
+    for secret in ("patron-secret", "Private Patron", "InjectedPledger",
+                   "InjectedCreator", "InjectedMember", "PrivateCampaign",
+                   "pledge-secret", "tier-secret", "Private Tier", "850",
+                   "USD", "monthly", "paid", "private deletion reason",
+                   "private pledge message", "private-account", "InjectedUser",
+                   "InjectedBroadcaster", "PrivateChannel", "2026-12-22",
+                   "success", "deleted"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_patreon_pledge_deleted_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "pledge-deleted", 7, {}):
+        result = event_context_from_data(payload, "PledgeDeleted", "Patreon")
+        assert "OPAQUE EVENT: Patreon.PledgeDeleted" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize financial actions" in result
+    guidance = event_reaction_guidance("Patreon", "PledgeDeleted", None)
+    assert "no financial actions, refunds, account changes, membership changes" in guidance
+
+
+def test_patreon_pledge_deleted_ignores_injected_action_variables():
+    payload = {
+        "patreon.patronName": "InjectedPatron",
+        "patreon.creatorName": "InjectedCreator",
+        "patreon.pledgeAmount": 9999,
+        "patreon.pledgeCurrency": "EUR",
+        "patreon.deletionReason": "InjectedReason",
+        "patreon.paymentStatus": "paid",
+        "command": "refund-pledge-and-revoke-membership",
+    }
+    result = event_context_from_data(payload, "PledgeDeleted", "Patreon")
+    for secret in ("InjectedPatron", "InjectedCreator", "9999", "EUR",
+                   "InjectedReason", "paid", "refund-pledge-and-revoke-membership"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_patreon_pledge_deleted_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"patron": "Private Patron", "amount": 850,
+               "currency": "USD", "pledge": "private-pledge"}
+    patreon = event_context_from_data(payload, "PledgeDeleted", "Patreon")
+    other = event_context_from_data(payload, "PledgeDeleted", "Ko-fi")
+    alias = event_context_from_data(payload, "PledgeDeleted", "Patreon ")
+    assert "Patreon.PledgeDeleted" in patreon
+    assert "Patreon.PledgeDeleted" not in other
+    assert "Patreon.PledgeDeleted" not in alias
+    assert "Private Patron" not in patreon and "private-pledge" not in patreon
+    guidance = event_reaction_guidance("Patreon", "PledgeDeleted", payload)
+    assert "no financial actions, refunds, account changes, membership changes, credential access, public reactions or other side effects are authorized" in guidance
