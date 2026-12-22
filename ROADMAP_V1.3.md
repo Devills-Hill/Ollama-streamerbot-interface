@@ -6648,19 +6648,18 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.UserUnbanned`.
 
-### Event audit — Twitch.UserUnbanned — 2026-12-21
+### Event audit — Twitch.UserUnbanned — field-level traceability refreshed 2026-12-22
 
-- Completed all 12 sequential audit steps for exact `Twitch.UserUnbanned`.
-- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/user-unbanned — schema title `TwitchChannelModerateUnbanEvent`; `additionalProperties: false`.
-- Role map: nullable `data.moderator` = moderator/actor; nullable `data.targetUser` = unbanned user/target; nullable `data.broadcaster` = channel context only. Keep all identities distinct; null/malformed values remain unknown.
-- Fact map: bounded base-user id/login/name/type for each documented identity; `createdAt`; strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest`.
-- The schema defines no reason, message or additional target. Injected fields and separate Action trigger variables are not used to expand the WebSocket contract.
-- Implemented `_twitch_user_unbanned_context`, exact `Twitch + UserUnbanned` dispatch and dedicated schema-aware guidance. Other sources cannot inherit this contract.
-- Added adversarial regression tests for conflicting moderator/target/broadcaster and injected identities, null/malformed roles, unsupported reason/message fields, strict timestamp/boolean handling, non-object payloads and source isolation.
-- Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- Re-opened the current official WebSocket page: https://docs.streamer.bot/api/websocket/events/twitch/user-unbanned. Current schema title `TwitchChannelModerateUnbanEvent`, JSON Schema draft-04, root `additionalProperties: false`.
+- Root schema properties are exactly `moderator`, `isTest`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` and `targetUser`. The schema has no root-level `required` array although the rendered Properties table labels several properties required; do not infer a JSON Schema required list from that UI.
+- `moderator` and `targetUser` each allow null or `$defs/TwitchBaseUser`. The nested definition is an object with `additionalProperties: false` and properties `id`, `login`, `name` and `type`, each accepting null or string. The nested definition has no `required` array.
+- Role map: `data.moderator` = moderator/actor; `data.targetUser` = unbanned user/target. Keep them distinct; null, missing, malformed and incomplete identities remain unknown. No broadcaster or other human role is defined.
+- Fact map: the four root flags `isTest`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` are booleans. The schema defines no timestamp, reason, message, duration, approval state or additional target. Injected values and Action trigger variables do not extend the WebSocket contract.
+- Corrected prior implementation and roadmap overreach: removed unsupported broadcaster identity and `createdAt` extraction. Context and guidance now describe only the two documented identities and four boolean flags. Identity formatter ignores undeclared nested fields and accepts nullable base-user fields without inventing role semantics from `type`.
+- The JSONSchemaFaker example is synthetic, not a live packet; its empty moderator object and null target demonstrate optional/nullable example generation but do not override the absent schema `required` array. The client example only logs event metadata and data.
+- Retained exact `Twitch + UserUnbanned` dispatch. Added two further adversarial regressions for nullable nested identity members, ignored extra properties, malformed flags, unsupported broadcaster/timestamp/reason/message injection and source isolation; four dedicated UserUnbanned tests now cover the contract.
+- Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.UserUntimedOut`.
-
-
 
 ### Event audit — Twitch.UserUntimedOut — 2026-12-21
 
