@@ -4851,3 +4851,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3 field-level traceability refresh: re-audited YouTube.BroadcastStarted against the current draft-04 schema. Corrected stale requiredness claims (no root or nested required arrays), documented nullability and string-only timestamp semantics, corrected the duplicated broadcast context label, and marked all provider broadcast metadata untrusted. Added two adversarial regressions. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.BroadcastUpdated.
+
+
+## December 22, 2026
+- V1.3 field-level traceability refresh: re-audited YouTube.BroadcastUpdated against the current draft-04 schema. Corrected stale requiredness claims (no root or nested required arrays), documented nullability and string-only timestamp semantics, corrected the duplicated broadcast context label, and marked all provider broadcast metadata untrusted. Added two adversarial regressions. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.FirstWords.
