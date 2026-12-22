@@ -166,6 +166,36 @@ class StreamerBotProtocol:
         ]
 
     @staticmethod
+    def validate_subscription_response(
+        response: Any, requested: dict[str, list[str]]
+    ) -> dict[str, Any]:
+        """Validate the documented Subscribe acknowledgement against the request."""
+        if not isinstance(response, dict) or response.get("status") != "ok":
+            raise ValueError("Streamer.bot Subscribe response was unsuccessful.")
+        acknowledged = response.get("events")
+        if not isinstance(acknowledged, dict) or not acknowledged:
+            raise ValueError("Streamer.bot Subscribe response did not contain its acknowledged events.")
+        def normalize(value: Any) -> dict[str, set[str]]:
+            if not isinstance(value, dict) or not value:
+                raise ValueError("Streamer.bot Subscribe events must be a non-empty object.")
+            result: dict[str, set[str]] = {}
+            for category, names in value.items():
+                if not isinstance(category, str) or not category.strip() or len(category) > 100:
+                    raise ValueError("Streamer.bot Subscribe response contains an invalid category.")
+                if (not isinstance(names, list) or not names or len(names) > 1000
+                        or any(not isinstance(name, str) or not name.strip() or len(name) > 160
+                               for name in names)):
+                    raise ValueError("Streamer.bot Subscribe response contains an invalid event list.")
+                key = category.strip().casefold()
+                if key in result:
+                    raise ValueError("Streamer.bot Subscribe response contains duplicate categories.")
+                result[key] = {name.strip().casefold() for name in names}
+            return result
+        if normalize(acknowledged) != normalize(requested):
+            raise ValueError("Streamer.bot Subscribe acknowledgement does not match requested events.")
+        return response
+
+    @staticmethod
     def validate_subscriptions_against_catalog(
         subscriptions: dict[str, list[str]], catalog: Any
     ) -> None:
