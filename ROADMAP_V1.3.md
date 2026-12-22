@@ -3450,7 +3450,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for injected lens/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Elgato.CameraHubWebcamLiveISOChanged`
+- [x] `Elgato.CameraHubWebcamLiveISOChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubWebcamLiveISOChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-live-iso-changed
+- Documentation result: **No Schema Available**. No payload properties are published; the client example only subscribes and logs. Elgato Action trigger variables are not WebSocket schema.
+- Exact source/event key: `Elgato.CameraHubWebcamLiveISOChanged`.
+- Disposition: payload is opaque. Live ISO value/sensitivity, gain, units, automatic/manual mode, previous/current setting, exposure, brightness, shutter speed, white balance, lens/camera/webcam/device identity/model, media properties, prompter, channel, user/owner/broadcaster, identifiers, content and timestamp remain unknown.
+- Prompt guidance prohibits inferring live ISO/exposure/device details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_live_iso_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected ISO/gain/exposure/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Elgato.CameraHubWebcamLiveShutterSpeedChanged`
 - [ ] `Elgato.CameraHubWebcamLiveWhiteBalanceChanged`
 - [ ] `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged`
