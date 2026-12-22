@@ -27301,3 +27301,66 @@ def test_twitch_chat_emote_mode_on_is_exact_source_and_does_not_use_action_varia
     result = event_context_from_data(payload, "ChatEmoteModeOn", "Twitch")
     assert "emoteOnly=true" in result
     assert "actionVariable" not in result and "emoteMode" not in result
+
+
+def test_twitch_chat_slow_mode_off_schema_fields_and_moderator_role_are_traceable():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "slow_mod", "name": "Slow Moderator", "type": "moderator"},
+        "broadcaster": {"id": "channel-id", "login": "channel", "name": "Channel", "type": "user"},
+        "createdAt": "2026-12-22T22:00:00Z", "slowMode": False, "slowModeWaitTime": -3,
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "targetUser": {"login": "unsupported_target"}, "reason": "unsupported reason", "duration": 90,
+    }
+    result = event_context_from_data(payload, "ChatSlowModeOff", "Twitch")
+    assert "MODERATOR/ACTOR (moderator){provider_id=mod-id, login=slow_mod, display_name=Slow Moderator}" in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-id, login=channel, display_name=Channel}" in result
+    assert "createdAt=2026-12-22T22:00:00Z" in result
+    assert "slowMode=false" in result and "slowModeWaitTime=-3" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    for secret in ("unsupported_target", "unsupported reason", "duration=90"):
+        assert secret not in result
+
+
+def test_twitch_chat_slow_mode_off_nullable_moderator_and_broadcaster_stay_unknown():
+    result = event_context_from_data(
+        {"moderator": None, "broadcaster": None, "createdAt": "2026-12-22T22:00:00Z", "slowMode": False, "slowModeWaitTime": 0},
+        "ChatSlowModeOff", "Twitch",
+    )
+    assert "MODERATOR/ACTOR (moderator)=unknown" in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator)=unknown" in result
+    assert "slowMode=false" in result and "slowModeWaitTime=0" in result
+
+
+def test_twitch_chat_slow_mode_off_rejects_malformed_schema_field_types():
+    result = event_context_from_data(
+        {
+            "moderator": {"id": 9, "login": ["bad"], "name": "Valid", "type": "moderator"},
+            "broadcaster": [], "createdAt": 123, "slowMode": "false", "slowModeWaitTime": True,
+            "isInSharedChat": 1, "isSharedChatHost": "false", "isFromSharedChatGuest": None, "isTest": False,
+        },
+        "ChatSlowModeOff", "Twitch",
+    )
+    assert "MODERATOR/ACTOR (moderator){display_name=Valid}" in result
+    assert "provider_id=9" not in result and "login=['bad']" not in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator)=unknown" in result
+    for field in ("createdAt=", "slowMode=", "slowModeWaitTime=", "isInSharedChat=", "isSharedChatHost=", "isFromSharedChatGuest="):
+        assert field not in result
+    assert "isTest=false" in result
+
+
+def test_twitch_chat_slow_mode_off_exact_source_isolation_and_action_variables_are_not_schema():
+    payload = {
+        "moderator": {"login": "private_moderator"}, "broadcaster": {"login": "channel"},
+        "createdAt": "2026-12-22T22:00:00Z", "slowMode": False, "slowModeWaitTime": 0,
+        "isTest": True, "slowModeActionVariable": True,
+    }
+    other_source = event_context_from_data(payload, "ChatSlowModeOff", "YouTube")
+    assert "OPAQUE EVENT: YouTube.ChatSlowModeOff" in other_source
+    assert "private_moderator" not in other_source
+    result = event_context_from_data(payload, "ChatSlowModeOff", "Twitch")
+    assert "slowMode=false" in result and "slowModeWaitTime=0" in result
+    assert "slowModeActionVariable" not in result
+    guidance = event_reaction_guidance("Twitch", "ChatSlowModeOff", payload)
+    assert "slowModeWaitTime" in guidance and "broadcaster is channel context" in guidance
