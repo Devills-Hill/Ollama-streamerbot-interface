@@ -2886,6 +2886,12 @@ def _joystick_tv_follower_count_update_context(data: dict | None) -> str:
     )
 
 
+def _joystick_tv_subscription_context(data: dict | None) -> str:
+    """Validate JoystickTvUserEvent for a subscription event."""
+    context = _joystick_tv_gifted_subscriptions_context(data)
+    return context.replace("JOYSTICK TV GIFTED SUBSCRIPTIONS", "JOYSTICK TV SUBSCRIPTION")
+
+
 def _joystick_tv_gifted_subscriptions_context(data: dict | None) -> str:
     """Validate JoystickTvUserEvent and map its user as the followed subject."""
     if not isinstance(data, dict):
@@ -9717,6 +9723,8 @@ def event_context_from_data(
         return _joystick_tv_follow_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "giftedsubscriptions":
         return _joystick_tv_gifted_subscriptions_context(data)
+    if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "subscription":
+        return _joystick_tv_subscription_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "streamending":
         return _joystick_tv_stream_ending_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "streamstarted":
@@ -10690,6 +10698,8 @@ def event_reaction_guidance(
         return "JoystickTv.SubscriberCountUpdate uses JoystickTvCountEvent: nullable eventId and occurredAt strings, boolean isTest, and integer count, previous and change. Validate integers strictly (booleans are not integers); preserve missing/null/invalid distinctions and ignore undocumented fields. These are aggregate subscriber-count measurements only; no subscriber identity, broadcaster, moderator or actor is defined. The schema defines no numeric range. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "followercountupdate":
         return "JoystickTv.FollowerCountUpdate uses the JoystickTvCountEvent schema: optional nullable eventId/occurredAt strings, optional isTest boolean, and optional integer count/previous/change. The JSON Schema has no required array; absent values remain unknown. Integers exclude booleans, but the schema defines no numeric range. These are aggregate counts, not people or channel identities; no public reaction is authorized solely by this event."
+    if str(source or "").strip().casefold() == "joysticktv" and name == "subscription":
+        return "JoystickTv.Subscription uses the JoystickTvUserEvent schema: nullable eventId and occurredAt strings, boolean isTest, and nullable user object. Nested user fields are nullable id/login/name strings, string type, role enum 0..4, and boolean isSubscribed/isModerator. Validate strict types, preserve missing/null/invalid distinctions and ignore undocumented fields. The user is the event-associated person only; do not infer a broadcaster, moderator actor, recipient, subscription tier, duration or gift count. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "follow":
         return "JoystickTv.Follow uses the JoystickTvUserEvent schema. The nullable user object is the person who followed (event subject), not a broadcaster or moderator/actor. Validate nullable event/user strings, type, role enum 0..4 and subscription/moderator booleans strictly. The published JSON Schema has no required array, so absent fields remain unknown. Do not infer additional people, channel identity or actions from user metadata; no public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "subathonextended":
