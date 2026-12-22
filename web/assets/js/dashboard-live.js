@@ -8,7 +8,12 @@ window.LocalCastDashboardLive = (() => {
   const now=Date.now();
   for(const [key,chart] of animatedCharts){
    if(!chart.polyline.isConnected){animatedCharts.delete(key);continue;}
-   const coords=chart.points.filter(point=>point.time>=now-30000&&point.time<=now+1000)
+   const visiblePoints=chart.points.filter(point=>point.time>=now-30000&&point.time<=now);
+   const latest=visiblePoints[visiblePoints.length-1];
+   // Extend the last measured value to the live edge. This is a visual hold,
+   // not a new sample or an interpolated measurement.
+   if(latest&&latest.time<now)visiblePoints.push({time:now,value:latest.value});
+   const coords=visiblePoints
     .map(point=>(((point.time-(now-30000))/30000)*300).toFixed(1)+","+(66-(point.value/100)*56).toFixed(1));
    chart.polyline.setAttribute("points",coords.join(" "));
   }
