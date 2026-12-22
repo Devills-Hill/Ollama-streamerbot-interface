@@ -5240,7 +5240,17 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._streamerbot_remote_instance_connected_context`, exact-source/event dispatch and exact-event silent guidance.
 - Regression coverage added for payload leakage, malformed/empty data, injected Action-trigger-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Streamerbot Remote.InstanceDisconnected`
+- [x] `Streamerbot Remote.InstanceDisconnected` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; regression tests added (not executed).
+#### Completed event disposition — `Streamerbot Remote.InstanceDisconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/streamerbot-remote/instance-disconnected
+- Documentation result: **No Schema Available**; no properties are defined. The client example only logs the event envelope and data. No payload schema is available, so no event fields are inferred.
+- Exact canonical source/event key: `StreamerBotRemote.InstanceDisconnected` (roadmap display group: `Streamerbot Remote`).
+- Disposition: payload is opaque; no remote instance identity/ID/name, operating system, version, disconnection reason, connection/session state or duration, endpoint, host, port, account identity, user, broadcaster, timestamp, status, result or other payload fact is extracted or inferred.
+- Supplied content remains untrusted. Remote connection control, reconnection, authentication, credential access, account/configuration changes, command forwarding and public reactions are prohibited.
+- Implementation: `headless_event_policy._streamerbot_remote_instance_disconnected_context`, exact-source/event dispatch and exact-event silent guidance.
+- Regression coverage added for payload leakage, malformed/empty data, injected trigger/connection-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Streamerbot Remote.InstanceSignal`
 - [ ] `Streamerbot Remote.InstanceTrigger`
 
