@@ -7788,3 +7788,8 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Updated `web/assets/js/dashboard-live.js` with a single shared `requestAnimationFrame` loop that continuously repositions existing host CPU, host memory, and GPU chart points against the rolling 30-second time window between real telemetry refreshes. The loop uses only the existing collected samples; it does not interpolate, fabricate, or increase measurement frequency. Detached chart nodes are removed from the animation registry.
 - Implementation commit: `16c5c4247923e5f95053f5676fd221ee9f39cf26`.
 - Browser smoothness and performance verification pending deployment. No GitHub Actions were used.
+
+
+- Follow-up to telemetry chart animation: the moving 30-second window exposed a blank tail between the latest real sample and the live edge. The animation now adds a render-only endpoint at the current time, holding the most recent measured value horizontally until the next sample arrives. This endpoint is never added to measurement history, accessibility sample counts, or telemetry data.
+- Implementation commit: `c9fc9ce2794ac71716b5b1d2935e0f2e5d2babc3`.
+- Browser verification pending deployment. No GitHub Actions were used.
