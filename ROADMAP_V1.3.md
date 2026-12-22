@@ -3884,7 +3884,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 - [x] `Group.Added` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
 - [x] `Group.Cleared` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
-- [ ] `Group.Removed`
+- [x] `Group.Removed` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
 - [ ] `Group.UsersAdded`
 - [ ] `Group.UsersRemoved`
 
@@ -6727,4 +6727,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - This is a group-resource lifecycle event. No human clearer, actor, requester or broadcaster role is defined; group metadata is not human identity.
 - `groupName` is bounded untrusted resource metadata. Missing, null and invalid values remain distinct/unknown; required `groupBots` must be a boolean. Undocumented fields and injected roles are ignored.
 - Implementation: `headless_event_policy._group_cleared_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Regression coverage added for valid/null/missing/invalid fields, malformed payloads, injected roles, extra properties and source isolation. Tests not run; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Group.Removed` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/group/removed
+- Documentation provides the `GroupEvent` JSON Schema: nullable string `groupId` and `groupName`, required boolean `groupBots`, and no additional top-level properties.
+- Exact source/event key: `Group.Removed`.
+- This is a group-resource lifecycle event. No human remover, actor, requester or broadcaster role is defined; group metadata is not human identity.
+- `groupName` is bounded untrusted resource metadata. Missing, null and invalid values remain distinct/unknown; required `groupBots` must be a boolean. Undocumented fields and injected roles are ignored.
+- Implementation: `headless_event_policy._group_removed_context`, exact-source/event dispatch and exact-event reaction guidance.
 - Regression coverage added for valid/null/missing/invalid fields, malformed payloads, injected roles, extra properties and source isolation. Tests not run; no live packet acceptance is claimed.
