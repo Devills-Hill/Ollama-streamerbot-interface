@@ -3377,7 +3377,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for injected exposure/lock/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Elgato.CameraHubWebcamFlashDisabled`
+- [x] `Elgato.CameraHubWebcamFlashDisabled` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubWebcamFlashDisabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-flash-disabled
+- Documentation result: **No Schema Available**. The client example is subscription/logging only; no payload properties are published. Elgato Action trigger variables are not WebSocket schema.
+- Exact source/event key: `Elgato.CameraHubWebcamFlashDisabled`.
+- Disposition: payload is opaque. Flash state, activation/deactivation result, flash mode, intensity, brightness, strobe/frequency, previous/current setting, camera/webcam/device identity/model, media properties, lens, prompter, channel, user/owner/broadcaster, identifiers, content and timestamp remain unknown.
+- Prompt guidance prohibits inferring flash/device details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_flash_disabled_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected flash/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [ ] `Elgato.CameraHubWebcamFlashEnabled`
 - [ ] `Elgato.CameraHubWebcamFlashDisabled`
 - [ ] `Elgato.CameraHubWebcamFlashEnabled`
 - [ ] `Elgato.CameraHubWebcamFlipped`
