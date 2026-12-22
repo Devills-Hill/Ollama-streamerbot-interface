@@ -24792,3 +24792,56 @@ def test_throne_gift_purchased_is_exact_source_only_and_suppresses_side_effects(
     guidance = event_reaction_guidance("Throne", "GiftPurchased", payload)
     assert "financial/account action" in guidance
     assert "public reaction is authorized" in guidance
+
+
+
+def test_tipeee_stream_donation_keeps_undocumented_donor_and_financial_payload_opaque():
+    payload = {
+        "username": "private-donor", "avatar": "https://private.example/avatar.png",
+        "amount": 125.50, "currency": "EUR", "fees": 0.20,
+        "message": "private-donation-message", "timestamp": "private-time",
+        "tipeeStreamId": "private-id", "payment": "paid", "transactionId": "private-transaction",
+    }
+    result = event_context_from_data(payload, "Donation", "TipeeeStream")
+    assert "OPAQUE EVENT: TipeeeStream.Donation" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-donor", "private.example", "125.5", "EUR", "0.2",
+                   "private-donation-message", "private-time", "private-id", "paid", "private-transaction"):
+        assert secret not in result
+    guidance = event_reaction_guidance("TipeeeStream", "Donation", payload)
+    assert "opaque and silent" in guidance
+    assert "No donation processing" in guidance
+
+
+def test_tipeee_stream_donation_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"amount": None, "currency": ["EUR"]}):
+        result = event_context_from_data(payload, "Donation", "TipeeeStream")
+        assert "OPAQUE EVENT: TipeeeStream.Donation" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_tipeee_stream_donation_ignores_action_trigger_and_integration_fields():
+    payload = {
+        "amount": 99, "avatar": "https://private.example/avatar.png", "currency": "USD",
+        "fees": 1, "message": "private-trigger-message", "timestamp": "private-time",
+        "tipeeStreamId": "private-id", "username": "private-user", "apiKey": "private-api-key",
+    }
+    result = event_context_from_data(payload, "Donation", "TipeeeStream")
+    for secret in ("99", "private.example", "USD", "private-trigger-message", "private-time",
+                   "private-id", "private-user", "private-api-key"):
+        assert secret not in result
+    assert "Action trigger variables" in result
+
+
+def test_tipeee_stream_donation_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"amount": 50, "currency": "EUR", "username": "private-user"}
+    result = event_context_from_data(payload, "Donation", "TipeeeStream")
+    wrong_source = event_context_from_data(payload, "Donation", "Streamlabs")
+    wrong_type = event_context_from_data(payload, "Tip", "TipeeeStream")
+    assert "OPAQUE EVENT: TipeeeStream.Donation" in result
+    assert "OPAQUE EVENT: TipeeeStream.Donation" not in wrong_source
+    assert "OPAQUE EVENT: TipeeeStream.Donation" not in wrong_type
+    assert "private-user" not in result
+    guidance = event_reaction_guidance("TipeeeStream", "Donation", payload)
+    assert "financial/account action" in guidance
+    assert "public reaction is authorized" in guidance
