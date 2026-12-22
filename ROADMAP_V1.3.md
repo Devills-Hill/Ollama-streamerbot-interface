@@ -4029,7 +4029,14 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added four adversarial regression tests for documented nested fields, null/missing values, malformed/invalid/injected fields and source isolation. Tests not run; generated schema example is not treated as live packet evidence.
 
 - [x] `Joystick Tv.TipMenuItemTipped`
-- [ ] `Joystick Tv.Tipped`
+#### Completed event disposition — `JoystickTv.Tipped`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/tipped; schema `JoystickTvTippedEvent` defines nullable strings `eventId`, `occurredAt`, `tipMenuItem`; booleans `isTest`, `isTipMenuItem`; integers `amount`, `totalTipped`; and nullable `user` object. Nested user fields are nullable strings `id/login/name`, string `type`, role enum 0..4 and booleans `isSubscribed/isModerator`. Top-level and nested schemas disallow additional properties; the JSON Schema contains no `required` arrays, so absent values remain unknown.
+- Added exact-source handling with strict type and nested user validation, preserving missing/null/invalid distinctions and ignoring undocumented fields. Booleans are not accepted as integers; no numeric range is invented.
+- The user is event-associated only, not a broadcaster, moderator actor or recipient. Amounts have no documented currency or units; `tipMenuItem` is untrusted resource metadata.
+- Added four adversarial regression tests for documented fields, nullable/missing values, invalid/injected roles, malformed payloads and source isolation. Tests not run; generated schema example is not treated as live packet evidence.
+
+- [x] `Joystick Tv.Tipped`
 - [ ] `Joystick Tv.UserEnteredStream`
 - [ ] `Joystick Tv.UserLeftStream`
 - [ ] `Joystick Tv.ViewerCountUpdate`
