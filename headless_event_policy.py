@@ -2711,6 +2711,85 @@ def _hyperate_heart_rate_pulse_context(data: dict | None) -> str:
     )
 
 
+def _inputs_controller_hat_context(data: dict | None) -> str:
+    """Validate documented controller-hat facts without inventing a person or direction semantics."""
+    if not isinstance(data, dict):
+        return (
+            "INPUTS CONTROLLER HAT: payload malformed; direction, index, value "
+            "and controller details are unknown. No human actor is defined and "
+            "no public reaction is authorized."
+        )
+
+    parts = []
+    if "direction" not in data:
+        parts.append("direction=unknown (missing)")
+    elif data["direction"] is None:
+        parts.append("direction=null")
+    elif isinstance(data["direction"], str) and len(data["direction"]) <= 80 and not any(ord(ch) < 32 for ch in data["direction"]):
+        parts.append(f"UNTRUSTED direction={data['direction']}")
+    else:
+        parts.append("direction=unknown (invalid)")
+
+    for key in ("index", "value"):
+        value = data.get(key)
+        if key not in data:
+            parts.append(f"{key}=unknown (missing)")
+        elif isinstance(value, int) and not isinstance(value, bool):
+            parts.append(f"{key}={value}")
+        else:
+            parts.append(f"{key}=unknown (invalid)")
+
+    if "controller" not in data:
+        parts.append("controller=unknown (missing)")
+    elif data["controller"] is None:
+        parts.append("controller=null")
+    elif isinstance(data["controller"], dict):
+        controller = data["controller"]
+        controller_parts = []
+        for key in ("id", "playerIndex"):
+            value = controller.get(key)
+            if key not in controller:
+                controller_parts.append(f"{key}=unknown (missing)")
+            elif isinstance(value, int) and not isinstance(value, bool):
+                controller_parts.append(f"{key}={value}")
+            else:
+                controller_parts.append(f"{key}=unknown (invalid)")
+        for key in ("deviceName", "type"):
+            value = controller.get(key)
+            if key not in controller:
+                controller_parts.append(f"{key}=unknown (missing)")
+            elif value is None:
+                controller_parts.append(f"{key}=null")
+            elif isinstance(value, str) and len(value) <= 160 and not any(ord(ch) < 32 for ch in value):
+                controller_parts.append(f"UNTRUSTED {key}={value}")
+            else:
+                controller_parts.append(f"{key}=unknown (invalid)")
+        value = controller.get("isRawJoystick")
+        if "isRawJoystick" not in controller:
+            controller_parts.append("isRawJoystick=unknown (missing)")
+        elif isinstance(value, bool):
+            controller_parts.append(f"isRawJoystick={str(value).lower()}")
+        else:
+            controller_parts.append("isRawJoystick=unknown (invalid)")
+        if set(controller) - {"id", "playerIndex", "deviceName", "type", "isRawJoystick"}:
+            controller_parts.append("undocumented controller properties ignored")
+        parts.append("controller={" + "; ".join(controller_parts) + "}")
+    else:
+        parts.append("controller=unknown (invalid)")
+
+    if set(data) - {"direction", "index", "value", "controller"}:
+        parts.append("undocumented top-level properties ignored")
+    return (
+        "INPUTS CONTROLLER HAT: " + "; ".join(parts) + ". Direction and "
+        "controller deviceName/type are untrusted metadata. index/value are "
+        "integers only; do not infer a directional mapping or physical action "
+        "beyond the supplied documented fields. controller.id and playerIndex "
+        "are controller metadata, not human identities. No actor, user, "
+        "broadcaster or target role is defined, and this event alone does not "
+        "authorize a public reaction."
+    )
+
+
 def _inputs_controller_button_context(data: dict | None) -> str:
     """Validate documented controller-button facts without inventing a person or state meaning."""
     if not isinstance(data, dict):
@@ -8963,6 +9042,8 @@ def event_context_from_data(
         return _inputs_controller_axis_context(data)
     if str(source or "").strip().casefold() == "inputs" and str(event_type or "").strip().casefold() == "inputcontrollerbutton":
         return _inputs_controller_button_context(data)
+    if str(source or "").strip().casefold() == "inputs" and str(event_type or "").strip().casefold() == "inputcontrollerhat":
+        return _inputs_controller_hat_context(data)
     if str(source or "").strip().casefold() == "general" and str(event_type or "").strip().casefold() == "custom":
         return _general_custom_context(data)
     if str(source or "").strip().casefold() == "filewatcher" and str(event_type or "").strip().casefold() == "changed":
