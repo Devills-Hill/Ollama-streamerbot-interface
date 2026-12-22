@@ -246,46 +246,52 @@ class StreamerBotProtocolTests(unittest.TestCase):
 
 
     def test_normalized_event_contract_is_explicitly_versioned(self):
-        self.assertEqual(NORMALIZED_EVENT_CONTRACT_VERSION, 1)
+        self.assertEqual(NORMALIZED_EVENT_CONTRACT_VERSION, 2)
         self.assertEqual(
             [item.name for item in fields(NormalizedEvent)],
             ["timestamp", "parsed_timestamp", "source", "event_type", "data", "raw"],
         )
 
-    def test_normalized_event_contract_preserves_unknown_fields_and_partial_timestamps(self):
+    def test_normalized_event_contract_preserves_unknown_fields_and_valid_timestamp(self):
         packet = {
             "event": {"source": " Custom ", "type": " MysteryEvent "},
-            "data": None,
-            "timestamp": "not-a-timestamp",
+            "data": {"opaque": True},
+            "timeStamp": "2026-12-03T10:00:00Z",
             "providerExtension": {"future": True},
         }
         normalized = StreamerBotProtocol.normalize_event(packet)
         self.assertEqual(normalized.source, "Custom")
         self.assertEqual(normalized.event_type, "MysteryEvent")
-        self.assertEqual(normalized.data, {})
-        self.assertEqual(normalized.timestamp, "not-a-timestamp")
-        self.assertIsNone(normalized.parsed_timestamp)
+        self.assertEqual(normalized.data, {"opaque": True})
+        self.assertEqual(normalized.timestamp, "2026-12-03T10:00:00Z")
+        self.assertIsNotNone(normalized.parsed_timestamp)
         self.assertIs(normalized.raw, packet)
         self.assertIn("providerExtension", normalized.raw)
 
+    def test_normalized_event_contract_allows_absent_optional_data_as_empty_object(self):
+        normalized = StreamerBotProtocol.normalize_event({
+            "event": {"source": "Custom", "type": "NoData"},
+            "timeStamp": "2026-12-03T10:00:00Z",
+        })
+        self.assertEqual(normalized.data, {})
+
     def test_normalized_event_contract_rejects_malformed_envelopes(self):
+        valid_time = "2026-12-03T10:00:00Z"
         invalid_packets = (
-            {"event": {"type": "Follow"}, "data": {}},
-            {"event": {"source": 1, "type": "Follow"}, "data": {}},
-            {"event": {"source": "Twitch", "type": "Follow"}, "data": []},
-            {"event": [], "data": {}},
+            {"event": {"type": "Follow"}, "data": {}, "timeStamp": valid_time},
+            {"event": {"source": 1, "type": "Follow"}, "data": {}, "timeStamp": valid_time},
+            {"event": {"source": "Twitch", "type": "Follow"}, "data": [], "timeStamp": valid_time},
+            {"event": [], "data": {}, "timeStamp": valid_time},
+            {"event": "LegacyEvent", "data": {}, "timeStamp": valid_time},
+            {"event": {"source": "Twitch", "type": "Follow"}, "data": None, "timeStamp": valid_time},
+            {"event": {"source": "Twitch", "type": "Follow"}, "data": {}, "timeStamp": None},
+            {"event": {"source": "Twitch", "type": "Follow"}, "data": {}, "timeStamp": 1764756000},
+            {"event": {"source": "Twitch", "type": "Follow"}, "data": {}, "timeStamp": "not-a-date"},
+            {"event": {"source": "Twitch", "type": "Follow"}, "data": {}},
         )
         for packet in invalid_packets:
             with self.subTest(packet=packet), self.assertRaises((TypeError, ValueError)):
                 StreamerBotProtocol.normalize_event(packet)
-
-    def test_normalized_event_contract_accepts_legacy_metadata_without_inventing_source(self):
-        normalized = StreamerBotProtocol.normalize_event({
-            "event": "LegacyEvent",
-            "data": {},
-        })
-        self.assertEqual(normalized.source, "")
-        self.assertEqual(normalized.event_type, "LegacyEvent")
 
 
 if __name__ == "__main__":
