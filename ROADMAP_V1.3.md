@@ -3826,7 +3826,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Fourthwall.SubscriptionChanged` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Fourthwall.SubscriptionExpired` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Fourthwall.SubscriptionPurchased` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Fourthwall.ThankYouSent`
+- [x] `Fourthwall.ThankYouSent` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 
 #### Completed event disposition — `Fourthwall.ProductUpdated` (safely opaque)
 
@@ -6679,4 +6679,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Prompt guidance prohibits inferring output-mix/configuration/audio facts from undocumented fields or Action trigger variables and prohibits public reaction.
 - Implementation: `headless_event_policy._elgato_wave_link_v3_output_mix_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected output-mix/membership/selection/routing/device/audio/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Fourthwall.ThankYouSent` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/fourthwall/thank-you-sent
+- Documentation result: **No Schema Available**. The client example only subscribes and logs event metadata/data. Separate Fourthwall Action trigger variables are not a WebSocket payload schema and are not used as evidence.
+- Exact source/event key: `Fourthwall.ThankYouSent`.
+- Disposition: payload remains opaque. No sender, recipient, customer, supporter, subscriber, order, product, shop, thank-you message/content, delivery status, reason, amount, currency, payment/transaction details, IDs, timestamps, broadcaster or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring identity, message, delivery or commerce facts from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._fourthwall_thank_you_sent_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected sender/recipient/customer/supporter/subscriber/order/product/shop identities, message content, delivery status, payment/commerce facts, timestamps, malformed/null payloads, source isolation and public-reaction suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
