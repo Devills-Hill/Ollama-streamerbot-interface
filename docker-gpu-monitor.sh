@@ -29,21 +29,21 @@ for row in csv.reader(sys.stdin):
   "memory_used_mb":number(used),"memory_total_mb":number(total),
   "temperature_c":number(temp),"power_draw_w":number(power),"power_limit_w":number(limit)})
 payload={"schema_version":1,"status":"live","captured_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"gpus":rows}
-path="/host-runtime/gpu-telemetry.json"
-fd,tmp=tempfile.mkstemp(prefix=".gpu-telemetry-",suffix=".tmp",dir="/host-runtime")
+path="/tmp/gpu-telemetry-query.json"
+fd,tmp=tempfile.mkstemp(prefix=".gpu-telemetry-",suffix=".tmp",dir="/tmp")
 try:
  with os.fdopen(fd,"w",encoding="utf-8") as handle:
   json.dump(payload,handle,separators=(",",":"));handle.write("\n");handle.flush();os.fsync(handle.fileno())
- os.chmod(tmp,0o644);os.replace(tmp,path)
+ os.replace(tmp,path)
 finally:
  if os.path.exists(tmp): os.unlink(tmp)' ; then
       gpu_query_ok=1
     else
       python3 -c 'import datetime,json,os,tempfile
 payload={"schema_version":1,"status":"unavailable","captured_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"gpus":[],"error":"GPU telemetry query failed"}
-fd,tmp=tempfile.mkstemp(prefix=".gpu-telemetry-",suffix=".tmp",dir="/host-runtime")
+fd,tmp=tempfile.mkstemp(prefix=".gpu-telemetry-",suffix=".tmp",dir="/tmp")
 with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f);f.write("\n")
-os.chmod(tmp,0o644);os.replace(tmp,"/host-runtime/gpu-telemetry.json")' || true
+os.replace(tmp,"/tmp/gpu-telemetry-query.json")' || true
     fi
   else
     python3 -c 'import datetime,json,os,tempfile
@@ -136,7 +136,7 @@ except OSError:
 
 path = "/host-runtime/gpu-telemetry.json"
 try:
-    with open(path, encoding="utf-8") as handle:
+    with open("/tmp/gpu-telemetry-query.json", encoding="utf-8") as handle:
         payload = json.load(handle)
     if not isinstance(payload, dict): payload = {"schema_version": 1, "status": "unavailable", "gpus": []}
 except (OSError, ValueError, TypeError):
