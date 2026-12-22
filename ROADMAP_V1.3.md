@@ -4061,7 +4061,14 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added four adversarial regression tests for aggregate fields, nullable/missing values, invalid types/range neutrality, injected identities and source isolation. Tests not run.
 
 - [x] `Joystick Tv.ViewerCountUpdate`
-- [ ] `Joystick Tv.WheelSpinClaimed`
+#### Completed event disposition — `JoystickTv.WheelSpinClaimed`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/wheel-spin-claimed; schema `JoystickTvWheelSpinClaimedEvent` defines optional nullable `eventId`/`occurredAt` strings, boolean `isTest`, nullable `user` object and optional `data`. User fields are nullable `id/login/name` strings, string `type`, role integer enum 0..4 and booleans `isSubscribed/isModerator`. The top-level schema has no `required` array; nested user fields are also optional. Additional properties are disallowed on the top-level and user object.
+- The documented `data` property accepts arbitrary JSON (or null); its contents are treated as opaque and withheld, never parsed or promoted into identity or event facts. Generated JSONSchemaFaker output is not treated as live packet evidence.
+- Added exact-source handler and guidance. The user is the event-associated wheel-spin claimant only; no broadcaster, moderator actor or other participant is inferred. Missing/null/invalid user and event metadata remain distinct. No public reaction is authorized solely by this event.
+- Added four adversarial regression tests for claimant mapping, nullable/missing fields, arbitrary-data withholding, invalid/injected roles, malformed payloads and source isolation. Tests not run.
+
+- [x] `Joystick Tv.WheelSpinClaimed`
 
 #### Kick (21)
 
