@@ -13319,6 +13319,57 @@ def test_elgato_wave_link_v3_connected_is_opaque_for_null_and_malformed_payloads
         assert "no published WebSocket payload schema" in result
 
 
+def test_elgato_wave_link_v3_disconnected_is_opaque_and_source_isolated():
+    payload = {
+        "disconnected": True, "state": "offline", "reason": "private-reason",
+        "error": "private-error", "duration": 42, "timestamp": "private-timestamp",
+        "waveLink": {"id": "private-instance", "version": "private-version"},
+        "device": {"id": "private-device"}, "input": {"id": "private-input"},
+        "output": {"id": "private-output"}, "audio": "private-audio",
+        "routing": "private-routing", "channel": "private-channel",
+        "mix": "private-mix", "profile": "private-profile",
+        "filter": "private-filter", "effect": "private-effect",
+        "level": 99, "volume": 80, "muted": True,
+        "settings": "private-settings", "address": "private-address",
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+    }
+    result = event_context_from_data(
+        payload, "WaveLinkV3Disconnected", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.WaveLinkV3Disconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "offline", "private-reason", "private-error", "private-timestamp",
+        "private-instance", "private-version", "private-device", "private-input",
+        "private-output", "private-audio", "private-routing", "private-channel",
+        "private-mix", "private-profile", "private-filter", "private-effect",
+        "private-settings", "private-address", "injected_owner", "injected_user",
+        "injected_broadcaster", "private content",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "WaveLinkV3Disconnected", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "WaveLinkV3Disconnected"
+    )
+
+
+def test_elgato_wave_link_v3_disconnected_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"disconnected": None, "device": {"bad": True}}):
+        result = event_context_from_data(
+            payload, "WaveLinkV3Disconnected", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.WaveLinkV3Disconnected" in result
+        assert "no published WebSocket payload schema" in result
+
+
 def test_elgato_wave_link_v3_create_profile_requested_is_opaque_and_source_isolated():
     payload = {
         "request": "create-profile", "profile": {
