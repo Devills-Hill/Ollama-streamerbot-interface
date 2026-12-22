@@ -9051,3 +9051,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added four dedicated adversarial regressions covering subject/moderator/channel separation, null/malformed values, strict booleans, private-message suppression, undeclared/trigger-shaped fields and exact source/event isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Static documentation/source inspection only. No tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next sequential event for field-level traceability:** `Twitch.UpcomingAd`.
+
+
+### Field-level schema traceability — `Twitch.VipAdded` (schema-backed)
+
+- Re-opened the current official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/vip-added. It publishes draft-04 schema `TwitchChannelModerateGenericUserEvent`; the root object sets `additionalProperties: false`.
+- Root properties are nullable `moderator`, `broadcaster` and `targetUser` references to `TwitchBaseUser`; string `createdAt`; and strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` and `isTest`. The root schema has no `required` array even though the rendered Properties table labels fields required.
+- Nested `TwitchBaseUser` sets `additionalProperties: false`; `id`, `login` and `name` each accept null or string, while `type` is a string. There is no nested `required` array. Null, missing, malformed and incomplete identity fields remain unknown; nested extras are ignored.
+- Role map: `data.moderator` is the moderator/action actor; `data.targetUser` is the person newly granted VIP status; `data.broadcaster` is channel context only. Keep the three identities distinct. The schema defines no separate user, recipient, reason or duration.
+- `createdAt` is a string without a schema `format`; do not claim ISO-8601 validation. All four Shared Chat/test flags require strict booleans. The generated JSONSchemaFaker example is synthetic and not evidence of live packets or installed-version behavior.
+- Existing exact-source implementation was retained: bounded documented identity strings, uninterpreted `createdAt`, strict booleans and no extraction of undeclared fields. Added two further adversarial regressions for nullable nested identity members, ignored extra fields, malformed nested types, unformatted timestamp strings and strict boolean rejection; four dedicated VipAdded tests now cover the contract.
+- Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next sequential field-level event:** `Twitch.VipRemoved`.
