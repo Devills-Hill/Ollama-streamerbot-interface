@@ -3822,7 +3822,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Fourthwall.ProductUpdated` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Fourthwall.OrderUpdated`
 - [x] `Fourthwall.ProductCreated`
-- [ ] `Fourthwall.ProductUpdated`
+- [x] `Fourthwall.ProductUpdated`
 - [ ] `Fourthwall.SubscriptionChanged`
 - [ ] `Fourthwall.SubscriptionExpired`
 - [ ] `Fourthwall.SubscriptionPurchased`
