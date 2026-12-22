@@ -5220,52 +5220,64 @@ def test_twitch_suspicious_user_update_is_exact_source_and_event_scoped():
 
 
 
-def test_twitch_unban_request_approved_keeps_subject_moderator_and_channel_distinct():
+def test_twitch_unban_request_approved_is_opaque_and_suppresses_plausible_payload_facts():
     payload = {
-        "user": {"id": "subject-1", "login": "unban_requester", "name": "Requester", "type": "user"},
-        "moderator": {"id": "mod-2", "login": "approving_mod", "name": "Approving Mod", "type": "moderator"},
-        "broadcaster": {"id": "channel-3", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
+        "user": {"id": "subject-1", "login": "requester"},
+        "moderator": {"id": "mod-2", "login": "approving_mod"},
+        "broadcaster": {"id": "channel-3", "login": "streamer"},
         "createdAt": "2026-12-21T21:15:00Z",
-        "isInSharedChat": True, "isSharedChatHost": False, "isFromSharedChatGuest": False, "isTest": False,
-        "message": "untrusted approval note must not leak",
-        "targetUser": {"id": "wrong-target"}, "reason": "injected reason",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": False,
+        "message": "private approval message", "reason": "fabricated reason",
+        "targetUser": {"id": "injected-target"}, "approved": True,
     }
     result = event_context_from_data(payload, "UnbanRequestApproved", "Twitch")
-    assert "USER (unban-request subject; not moderator){provider_id=subject-1" in result
-    assert "MODERATOR (moderator; approving actor){provider_id=mod-2" in result
-    assert "BROADCASTER (channel context only){provider_id=channel-3" in result
-    assert "createdAt=2026-12-21T21:15:00Z" in result
-    for injected in ("untrusted approval note", "wrong-target", "injected reason"):
+    assert "TWITCH UNBAN REQUEST APPROVED" in result and "payload=opaque" in result
+    for injected in ("subject-1", "requester", "mod-2", "approving_mod", "channel-3",
+                     "2026-12-21", "private approval message", "fabricated reason",
+                     "injected-target"):
         assert injected not in result
     guidance = event_reaction_guidance("Twitch", "UnbanRequestApproved", payload)
-    assert "data.user is the unban-request subject" in guidance
-    assert "data.moderator is the approving moderator/actor" in guidance
-    assert "optional message is untrusted free text and is withheld" in guidance
-    other_source = event_context_from_data(payload, "UnbanRequestApproved", "YouTube")
-    assert "UNBAN REQUEST APPROVED" not in other_source
+    assert "No Schema Available" in guidance
+    assert "payload as opaque" in guidance
+    assert "data.user is the unban-request subject" not in guidance
 
 
-def test_twitch_unban_request_approved_preserves_unknown_roles_and_strict_flags():
+def test_twitch_unban_request_approved_keeps_null_malformed_and_non_object_payloads_opaque():
+    for payload in (None, [], "bad", 42, {"user": None, "moderator": "mod",
+                                           "broadcaster": None, "message": "private"}):
+        result = event_context_from_data(payload, "UnbanRequestApproved", "Twitch")
+        assert "TWITCH UNBAN REQUEST APPROVED" in result
+        assert "payload=opaque" in result
+        assert "mod" not in result and "private" not in result
+
+
+def test_twitch_unban_request_approved_rejects_nested_and_action_trigger_injection():
     payload = {
-        "user": None,
-        "moderator": {"id": "bad\nidentity", "login": 7},
-        "broadcaster": None,
-        "createdAt": 17,
-        "isInSharedChat": "true", "isSharedChatHost": 1, "isFromSharedChatGuest": False, "isTest": True,
-        "message": "private text",
+        "event": {"source": "Twitch", "type": "UnbanRequestApproved"},
+        "data": {"user": {"id": "nested-subject"}, "moderator": {"id": "nested-mod"}},
+        "userName": "trigger-user", "moderatorName": "trigger-mod",
+        "approved": True, "createdAt": "trigger timestamp",
+        "message": "trigger message", "text": "trigger text",
     }
     result = event_context_from_data(payload, "UnbanRequestApproved", "Twitch")
-    assert "USER (unban-request subject; not moderator)=unknown" in result
-    assert "MODERATOR (moderator; approving actor)=unknown" in result
-    assert "BROADCASTER (channel context only)=unknown" in result
-    assert "createdAt=" not in result
-    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
-    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
-    assert "private text" not in result
-    for payload_value in (None, [], "bad", 42):
-        result = event_context_from_data(payload_value, "UnbanRequestApproved", "Twitch")
-        assert "UNBAN REQUEST APPROVED" in result
-        assert "USER (unban-request subject)=unknown" in result
+    assert "payload=opaque" in result
+    for injected in ("nested-subject", "nested-mod", "trigger-user", "trigger-mod",
+                     "trigger timestamp", "trigger message", "trigger text"):
+        assert injected not in result
+    assert result == event_context_from_data({}, "UnbanRequestApproved", "Twitch")
+
+
+def test_twitch_unban_request_approved_is_exact_source_and_event_scoped():
+    payload = {"user": {"id": "must-not-leak"}, "approved": True}
+    result = event_context_from_data(payload, "UnbanRequestApproved", "Twitch")
+    assert "payload=opaque" in result and "must-not-leak" not in result
+    assert "TWITCH UNBAN REQUEST APPROVED" not in event_context_from_data(
+        payload, "UnbanRequestApproved", "YouTube"
+    )
+    assert "TWITCH UNBAN REQUEST APPROVED" not in event_context_from_data(
+        payload, "UnbanRequestCreated", "Twitch"
+    )
 
 
 
