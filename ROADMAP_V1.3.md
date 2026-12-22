@@ -5400,7 +5400,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Voicemod (4)
 
-- [ ] `Voicemod.Connected`
+- [x] `Voicemod.Connected` — canonical WebSocket event `VoiceMod.Connected`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; no connection, device, account, endpoint, authentication, identity or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Voicemod.Disconnected`
 - [ ] `Voicemod.SoundboardChanged`
 - [ ] `Voicemod.VoiceLoaded`
@@ -8552,3 +8552,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - The separate Treat Action trigger documents message, timestamp, type and username variables; these Action trigger variables and TreatStream integration configuration are not this event's WebSocket payload schema. Supplied content remains untrusted. No treat/order processing, purchase, payment/refund, financial/account action, credential access, configuration mutation, data forwarding or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected Action/integration fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
 
+
+
+#### Completed event disposition — `Voicemod.Connected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/voicemod/connected
+- Canonical WebSocket event: `VoiceMod.Connected`. The official page explicitly says **No Schema Available**; its client example only logs the event envelope and data.
+- Canonical source/event dispatch: `Voicemod.Connected` (roadmap display: `Voicemod.Connected`).
+- Implemented exact-source opaque/silent handling. No connection state, connection/session identifier, Voicemod account or device identity, application/version, host, port, endpoint, authentication state, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
+- Voicemod integration configuration, connection settings and Action trigger variables are not this event's WebSocket payload schema. Supplied content remains untrusted. No connection control, reconnection, authentication, credential access, configuration mutation, remote command or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
