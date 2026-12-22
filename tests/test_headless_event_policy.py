@@ -14081,3 +14081,40 @@ def test_file_watcher_created_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "Created", "FileWatcher")
         assert "OPAQUE EVENT: FileWatcher.Created" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_file_watcher_deleted_is_opaque_and_source_isolated():
+    payload = {
+        "fileName": "private-deleted.txt", "fullPath": "/private/deleted/private-deleted.txt",
+        "contents": "private file contents", "deletedAt": "private-timestamp",
+        "fileType": "private-type", "size": 4321, "permissions": "private-permissions",
+        "watcher": "private-watcher",
+        "user": {"login": "injected_user"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+    }
+    result = event_context_from_data(payload, "Deleted", "FileWatcher")
+    assert "OPAQUE EVENT: FileWatcher.Deleted" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-deleted.txt", "/private/deleted/private-deleted.txt",
+        "private file contents", "private-timestamp", "private-type",
+        "4321", "private-permissions", "private-watcher",
+        "injected_user", "injected_owner", "injected_broadcaster",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("FileWatcher", "Deleted", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "Deleted"
+    )
+
+
+def test_file_watcher_deleted_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"fileName": None, "deletedAt": {"bad": True}}):
+        result = event_context_from_data(payload, "Deleted", "FileWatcher")
+        assert "OPAQUE EVENT: FileWatcher.Deleted" in result
+        assert "no published WebSocket payload schema" in result
