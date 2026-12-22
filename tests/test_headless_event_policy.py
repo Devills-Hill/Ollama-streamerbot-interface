@@ -30516,3 +30516,74 @@ def test_command_cooldown_schema_conformance_preserves_unknowns_and_strict_primi
                    "every retained provider value as untrusted",
                    "Action trigger variables are not this WebSocket schema"):
         assert phrase in guidance
+
+
+def test_command_triggered_field_traceability_marks_all_retained_values_untrusted_and_redacts():
+    payload = {
+        "user": {
+            "id": "viewer https://private.invalid/id",
+            "name": "Viewer owner@example.invalid",
+            "display": "Display www.profile.invalid",
+            "role": 4,
+            "subscribed": True,
+            "type": "provider",
+        },
+        "id": "command https://private.invalid/cmd",
+        "name": "Command owner@example.invalid",
+        "command": "!hello www.command.invalid",
+        "counter": -5,
+        "userCounter": 0,
+        "message": "Message https://private.invalid/message",
+        "FirstMessageTimestamp": "timestamp owner@example.invalid",
+        "FirstMessage": False,
+        "ReturningChatter": True,
+    }
+    result = event_context_from_data(payload, "Triggered", "Command")
+    for marker in (
+        "UNTRUSTED user{provider_id=viewer [link]",
+        "name=Viewer [email]",
+        "display=Display [link]",
+        "role=4",
+        "subscribed=true",
+        "UNTRUSTED command.id=command [link]",
+        "UNTRUSTED command.name=Command [email]",
+        "UNTRUSTED command.command=!hello [link]",
+        "UNTRUSTED counter=-5",
+        "UNTRUSTED userCounter=0",
+        "UNTRUSTED message=Message [link]",
+        "UNTRUSTED FirstMessageTimestamp=timestamp [email]",
+        "UNTRUSTED FirstMessage=false",
+        "UNTRUSTED ReturningChatter=true",
+    ):
+        assert marker in result
+    for secret in ("private.invalid", "owner@example.invalid", "profile.invalid",
+                   "command.invalid"):
+        assert secret not in result
+
+
+def test_command_triggered_schema_conformance_preserves_unknowns_and_strict_primitive_types():
+    payload = {
+        "user": {
+            "id": None, "name": [], "display": 7, "role": True,
+            "subscribed": 1, "type": None,
+        },
+        "id": None, "name": None, "command": None, "message": None,
+        "counter": True, "userCounter": -2,
+        "FirstMessage": 1, "FirstMessageTimestamp": None, "ReturningChatter": "false",
+        "actor": {"id": "must-not-leak"},
+        "broadcaster": {"id": "must-not-leak-either"},
+    }
+    result = event_context_from_data(payload, "Triggered", "Command")
+    assert "user=unknown" in result
+    assert "counter=" not in result
+    assert "UNTRUSTED userCounter=-2" in result
+    assert "FirstMessage=" not in result
+    assert "ReturningChatter=" not in result
+    assert "must-not-leak" not in result
+    guidance = event_reaction_guidance("Command", "Triggered", payload)
+    for phrase in ("draft-04 CommandEvent", "additionalProperties:false",
+                   "no JSON Schema required array", "nullable user",
+                   "integer counter/userCounter", "signed schema integers",
+                   "reject booleans", "every retained provider value as untrusted",
+                   "Action variables are not this WebSocket schema"):
+        assert phrase in guidance
