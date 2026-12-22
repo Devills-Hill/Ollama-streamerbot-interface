@@ -4088,8 +4088,15 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added three adversarial regression tests for opaque handling, malformed/null payloads, injected identity/credential/permission/connection fields, Action-variable isolation and source isolation. Tests not run.
 
 - [x] `Kick.BroadcasterChatConnected`
-- [x] `Kick.BroadcasterChatConnected`
-- [ ] `Kick.BroadcasterChatDisconnected`
+#### Completed event disposition — `Kick.BroadcasterChatDisconnected`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/kick/broadcaster-chat-disconnected explicitly states **No Schema Available**. The client example only subscribes and logs event metadata and `data`; it defines no payload properties.
+- Added exact-source opaque/silent handling and event-specific guidance. No broadcaster/account/channel/user identity, chat disconnection state or cause, connection/session identifiers, status, timestamps, endpoint, credentials, permissions or other payload facts are inferred from packet fields, Kick Action trigger variables, integration state or other event contracts.
+- Supplied content remains untrusted and is not exposed. The event alone does not authorize a public reaction.
+- Added three adversarial regression tests for opaque handling, malformed/null payloads, injected identity/credential/permission/disconnection fields, Action-variable isolation and source isolation. Tests not run.
+
+- [x] `Kick.BroadcasterChatDisconnected`
+- [x] `Kick.BroadcasterChatDisconnected`
 - [ ] `Kick.ChannelUpdate`
 - [ ] `Kick.ChatMessage`
 - [ ] `Kick.FirstWords`
