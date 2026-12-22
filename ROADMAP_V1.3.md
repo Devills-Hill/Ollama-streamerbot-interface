@@ -1799,6 +1799,16 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 
 - [x] `Elgato.CameraHubPrompterHorizontalMarginChanged`
 - [x] `Elgato.CameraHubPrompterLineSpacingChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; line spacing/value/units, previous spacing, typography/layout settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+#### Field-level traceability refresh — `Elgato.CameraHubPrompterLineSpacingChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-line-spacing-changed
+- Documentation explicitly says **No Schema Available** and provides only a generic client subscription/logging example. No payload properties, required fields, primitive types, nullability or identity roles can be established.
+- Exact source/event key: `Elgato.CameraHubPrompterLineSpacingChanged`; the contract ignores the entire `data` object.
+- Line spacing, spacing value/units, previous spacing, typography/layout settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp and all other payload facts remain unknown.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not evidence for this WebSocket payload.
+- Expanded adversarial regression assertions for documentation traceability, payload secrecy, null/malformed values, payload suppression, reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Safe opaque disposition only.
+
 #### Completed event disposition — `Elgato.CameraHubPrompterLineSpacingChanged` (safely opaque)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-line-spacing-changed
