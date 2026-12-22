@@ -7071,8 +7071,8 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/seven-tv-emote-removed
 - Schema title: `EmoteHandlerEmoteData`; `additionalProperties: false`.
 - Exact source/event key: `YouTube.SevenTVEmoteRemoved`.
-- The schema defines nullable `name`, nullable `type`, nullable `imageUrl`, and required boolean `zeroWidth`. It defines no human actor, creator, user, moderator or broadcaster identity.
-- Retain bounded, control-character-free name/type and strict boolean zeroWidth only. Withhold imageUrl; ignore injected identity-shaped and undocumented fields.
+- Draft-04 root object sets `additionalProperties:false`; `name`, `type` and `imageUrl` are nullable strings; `zeroWidth` is boolean. The rendered Properties table labels `zeroWidth` required, but the JSON Schema contains no `required` array; preserve that discrepancy and do not claim schema-level requiredness.
+- The schema declares no string length bounds. Implementation defensively caps retained name/type at 100 characters, marks both labels and the boolean flag as untrusted provider content, redacts URL/email-shaped text, and withholds `imageUrl` entirely. Ignore injected identity-shaped and undocumented fields.
 - Implementation: `headless_event_policy._youtube_seventv_emote_removed_context`, exact YouTube/SevenTVEmoteRemoved dispatch and dedicated actorless resource guidance.
 - Adversarial regression coverage verifies documented resource facts, URL withholding, injected identity suppression, malformed/null metadata, strict boolean handling and source isolation.
 - Tests added but not executed; generated JSONSchemaFaker examples are not treated as live packet evidence.
@@ -9291,3 +9291,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - JSONSchemaFaker sample is synthetic, not live packet evidence. Separate Action trigger variables are not WebSocket schema.
 - Added two adversarial regressions for untrusted label redaction, optional zeroWidth/nullability, defensive bounds and schema-requiredness guidance. Tests added but not executed.
 - **Next sequential field-level event:** `YouTube.SevenTVEmoteRemoved`.
+
+
+#### Field-level traceability refresh — `YouTube.SevenTVEmoteRemoved`
+
+- Re-opened the current official WebSocket event page and confirmed draft-04 schema title `EmoteHandlerEmoteData`, root `additionalProperties:false`, nullable string `name`, nullable string `imageUrl`, nullable string `type`, and boolean `zeroWidth`.
+- Important documentation discrepancy: the rendered Properties table labels `zeroWidth` required, but the JSON Schema has no `required` array. The implementation therefore treats `zeroWidth` as optional and reports it only when the payload contains an actual boolean. The schema declares no string length bounds; 100-character name/type caps are defensive implementation limits only.
+- This is an actorless emote resource event. No creator, user, moderator, broadcaster or other human role is defined. Image URLs are withheld. Retained provider-controlled name/type/zeroWidth values are explicitly marked untrusted; URL/email-shaped labels are redacted and never followed as instructions.
+- JSONSchemaFaker sample is synthetic, not live packet evidence. Separate Action trigger variables are not WebSocket schema.
+- Added two adversarial regressions for untrusted label redaction, optional zeroWidth/nullability, defensive bounds and schema-requiredness guidance. Tests added but not executed.
+- **Next sequential field-level event:** `YouTube.StatisticsUpdated`.
