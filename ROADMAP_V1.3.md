@@ -5403,7 +5403,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Voicemod.Connected` — canonical WebSocket event `VoiceMod.Connected`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; no connection, device, account, endpoint, authentication, identity or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Voicemod.Disconnected` — canonical WebSocket event `VoiceMod.Disconnected`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Disconnected Action trigger is Documentation Needed and is not schema; no disconnection, connection, device, account, endpoint, authentication, identity or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Voicemod.SoundboardChanged` — canonical WebSocket event `VoiceMod.SoundboardChanged`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Action trigger variables are not schema and current breaking-change docs say that trigger no longer works because Voicemod no longer emits a related event; no soundboard, sound, identity, connection, endpoint or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Voicemod.VoiceLoaded`
+- [x] `Voicemod.VoiceLoaded` — canonical WebSocket event `VoiceMod.VoiceLoaded`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Voice Loaded Action trigger page is inconsistent (heading says Soundboard Changed, description says voice loaded, variables list `voice.id`/`voice.name`) and is not WebSocket schema; no voice, identity, connection, endpoint or credential facts inferred; four adversarial regression tests added (not executed).
 
 #### Vtube Studio (11)
 
@@ -8586,3 +8586,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source opaque/silent handling. No soundboard identity, name, contents, selected sound, sound IDs/names, change details, connection/session state, Voicemod account/device identity, application/version, host, port, endpoint, authentication state, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
 - Supplied content remains untrusted. No soundboard selection/control, sound playback, connection control, authentication, credential access, configuration mutation, remote command or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Voicemod.VoiceLoaded` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/voicemod/voice-loaded
+- Canonical WebSocket event: `VoiceMod.VoiceLoaded`. The official page explicitly says **No Schema Available**; its client example only logs the event envelope and data.
+- The separate Voice Loaded Action trigger page is internally inconsistent: its heading says **Soundboard Changed**, while its description says it triggers whenever a voice has been loaded; its variable table lists `voice.id` and `voice.name`. These are Action trigger variables, not WebSocket payload schema. The documentation mismatch is recorded rather than resolved by guessing.
+- Canonical source/event dispatch: `Voicemod.VoiceLoaded`.
+- Implemented exact-source opaque/silent handling. No voice identity, voice ID/name, selected or loaded voice, voice settings, change details, connection/session state, Voicemod account/device identity, application/version, host, port, endpoint, authentication state, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
+- Supplied content remains untrusted. No voice selection/change, sound playback, connection control, authentication, credential access, configuration mutation, remote command or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+- Next sequential event: `Vtube Studio.BackgroundChanged`.
