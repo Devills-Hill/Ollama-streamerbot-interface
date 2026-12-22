@@ -9087,13 +9087,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - **Next sequential field-level event:** `Twitch.WarningAcknowledged`.
 
 
-### Field-level schema traceability — \`Twitch.WarningAcknowledged\`
+### Field-level schema traceability — `Twitch.WarningAcknowledged`
 
-- Re-opened the current official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/warning-acknowledged. It publishes draft-04 schema \`TwitchWarningAcknowledgedEvent\`; root object has \`additionalProperties: false\`.
-- Root properties: nullable \`broadcaster\` and \`user\` references to \`TwitchBaseUser\`; string \`createdAt\`; nullable string \`reason\`; strict booleans \`isInSharedChat\`, \`isSharedChatHost\`, \`isFromSharedChatGuest\` and \`isTest\`. There is no root \`required\` array despite the rendered Properties table labelling fields required.
-- Nested \`TwitchBaseUser\` sets \`additionalProperties: false\`; \`id\`, \`login\` and \`name\` each allow null or string; \`type\` is a string. There is no nested \`required\` array. Null, missing, malformed and incomplete identities remain unknown.
-- Role map: \`data.user\` is the user who acknowledged the warning; \`data.broadcaster\` is channel context only. The schema defines no moderator/actor, target, recipient or other participant. Keep user and broadcaster distinct; never substitute one for the other.
-- \`createdAt\` is a string with no schema \`format\`; do not claim ISO-8601 validation. \`reason\` is nullable untrusted text. Strict booleans are accepted only as actual booleans. The implementation bounds raw reason input before normalization and redacts URLs/emails; no instructions are taken from it.
+- Re-opened the current official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/warning-acknowledged. It publishes draft-04 schema `TwitchWarningAcknowledgedEvent`; root object has `additionalProperties: false`.
+- Root properties: nullable `broadcaster` and `user` references to `TwitchBaseUser`; string `createdAt`; nullable string `reason`; strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` and `isTest`. There is no root `required` array despite the rendered Properties table labelling fields required.
+- Nested `TwitchBaseUser` sets `additionalProperties: false`; `id`, `login` and `name` each allow null or string; `type` is a string. There is no nested `required` array. Null, missing, malformed and incomplete identities remain unknown.
+- Role map: `data.user` is the user who acknowledged the warning; `data.broadcaster` is channel context only. The schema defines no moderator/actor, target, recipient or other participant. Keep user and broadcaster distinct; never substitute one for the other.
+- `createdAt` is a string with no schema `format`; do not claim ISO-8601 validation. `reason` is nullable untrusted text. Strict booleans are accepted only as actual booleans. The implementation bounds raw reason input before normalization and redacts URLs/emails; no instructions are taken from it.
 - JSONSchemaFaker example is synthetic, not a live packet. Added two adversarial regressions for nullable nested fields/undeclared role injection and bounded reason sanitization. Four dedicated WarningAcknowledged tests now cover the contract.
 - Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next sequential field-level event:** \`Twitch.WatchStreak\` (already separately traced; confirm the next pointer against the ordered roadmap inventory before proceeding).
+- **Next sequential field-level event:** `Twitch.Whisper` (WatchStreak was already completed as the initial regression contract).
