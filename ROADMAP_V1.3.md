@@ -4222,9 +4222,22 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for injected buyer/order/product/recipient identities, quantity/price/financial/shipping/message fields, malformed payloads, trigger-variable-like fields and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Ko-Fi.Subscription`
+- [x] `Ko-Fi.Subscription` — official WebSocket page has no payload schema; exact-source opaque/silent disposition implemented; Ko-Fi trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
 #### Meld Studio (12)
+
+
+#### Completed event disposition — `Kofi.Subscription` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/ko-fi/subscription
+- Documentation result: **No Schema Available**. The client example subscribes to the event and logs the generic envelope/data only; it defines no payload fields.
+- Exact source/event key: `Kofi.Subscription`.
+- Disposition: payload is opaque; no subscriber/donor/recipient/broadcaster/channel identity, subscription tier, duration, amount, currency, message, message identifier, timestamp or subscription status is inferred or extracted.
+- Ko-Fi Action trigger variables and integration state are not WebSocket schema.
+- Prompt guidance prohibits inferring subscription details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._kofi_subscription_context`, exact-source/event dispatch and guidance.
+- Regression coverage added for injected subscriber/broadcaster identities, tier/duration/financial/message fields, malformed payloads, trigger-variable-like fields and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [ ] `Meld Studio.Connected`
 - [ ] `Meld Studio.Disconnected`
