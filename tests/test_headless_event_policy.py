@@ -16175,6 +16175,66 @@ def test_joystick_tv_stream_ending_handles_malformed_payloads_and_source_isolati
 
 
 
+
+def test_joystick_tv_stream_started_retains_documented_metadata_without_inventing_actor():
+    payload = {
+        "eventId": "evt-stream-end", "occurredAt": "2026-12-22T12:00:00Z",
+        "isTest": False, "channelId": "channel-123", "isLive": False,
+    }
+    result = event_context_from_data(payload, "StreamStarted", "JoystickTv")
+    assert "JOYSTICK TV STREAM STARTED" in result
+    assert "eventId=evt-stream-end" in result
+    assert "channelId=channel-123" in result
+    assert "isTest=false" in result and "isLive=false" in result
+    assert "no public reaction is authorized" in result
+
+
+def test_joystick_tv_stream_started_preserves_missing_null_and_invalid_values():
+    result = event_context_from_data(
+        {"eventId": None, "occurredAt": None, "channelId": None,
+         "isTest": True, "isLive": False}, "StreamStarted", "JoystickTv",
+    )
+    assert "eventId=null" in result and "occurredAt=null" in result
+    assert "channelId=null" in result
+    missing = event_context_from_data({}, "StreamStarted", "JoystickTv")
+    assert "eventId" not in missing and "isTest" not in missing
+    invalid = event_context_from_data(
+        {"eventId": 3, "channelId": [], "isTest": 1, "isLive": "false"},
+        "StreamStarted", "JoystickTv",
+    )
+    for marker in ("eventId=unknown (invalid)", "channelId=unknown (invalid)",
+                   "isTest=unknown (invalid)", "isLive=unknown (invalid)"):
+        assert marker in invalid
+
+
+def test_joystick_tv_stream_started_ignores_injected_roles_and_undocumented_fields():
+    payload = {
+        "channelId": "known-channel", "broadcaster": {"name": "injected-channel-owner"},
+        "user": {"name": "injected-user"}, "actor": "injected-actor",
+        "reason": "injected-reason", "startedAt": "injected-time",
+    }
+    result = event_context_from_data(payload, "StreamStarted", "JoystickTv")
+    assert "known-channel" in result
+    for secret in ("injected-channel-owner", "injected-user", "injected-actor",
+                   "injected-reason", "injected-time"):
+        assert secret not in result
+    assert "undocumented properties ignored" in result
+
+
+def test_joystick_tv_stream_started_handles_malformed_payloads_and_source_isolation():
+    for payload in (None, [], "started", 9):
+        result = event_context_from_data(payload, "StreamStarted", "JoystickTv")
+        assert "malformed payload" in result
+    payload = {"channelId": "must-not-cross-source"}
+    other = event_context_from_data(payload, "StreamStarted", "Twitch")
+    assert "JOYSTICK TV STREAM STARTED" not in other
+    assert "must-not-cross-source" not in other
+    guidance = event_reaction_guidance("JoystickTv", "StreamStarted", payload)
+    assert "JoystickTvStreamEvent schema" in guidance
+    assert "no public reaction is authorized" in guidance
+
+
+
 def test_joystick_tv_resubscription_maps_event_user_as_subject_without_inventing_actor():
     payload = {
         "eventId": "evt-resub", "occurredAt": "2026-12-22T12:00:00Z",
