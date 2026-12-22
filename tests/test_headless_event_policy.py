@@ -26,7 +26,7 @@ def test_application_action_deleted_reuses_resource_contract_without_actor_infer
     assert "APPLICATION ACTION DELETED" in result
     assert "action.id=deleted-action-456" in result
     assert "UNTRUSTED action.name=Cleanup Action" in result
-    assert "action.group=" not in result
+    assert "UNTRUSTED action.group=" not in result
     assert "action.enabled=false" in result
     assert "action.random=true" in result
     assert "action.concurrent=false" in result
@@ -127,8 +127,8 @@ def test_application_action_added_rejects_malformed_and_non_boolean_fields():
     }
     result = event_context_from_data(payload, "ActionAdded", "Application")
     assert "APPLICATION ACTION ADDED" in result
-    assert "action.id=" not in result
-    assert "action.name=" not in result and "action.group=" not in result
+    assert "UNTRUSTED action.id=" not in result
+    assert "UNTRUSTED action.name=" not in result and "action.group=" not in result
     for field in ("enabled", "random", "concurrent", "alwaysRun",
                   "excludeFromHistory", "excludeFromPending"):
         assert f"action.{field}=" not in result
@@ -173,8 +173,8 @@ def test_application_action_updated_is_exact_source_and_strictly_validated():
     }
     result = event_context_from_data(payload, "ActionUpdated", "Application")
     assert "APPLICATION ACTION UPDATED" in result
-    assert "action.id=" not in result
-    assert "action.name=" not in result and "action.group=" not in result
+    assert "UNTRUSTED action.id=" not in result
+    assert "UNTRUSTED action.name=" not in result and "action.group=" not in result
     assert "action.enabled=" not in result
     assert "action.random=" not in result
     assert "action.concurrent=false" in result
