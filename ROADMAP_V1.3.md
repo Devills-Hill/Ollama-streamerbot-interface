@@ -4162,7 +4162,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Kick.StreamOffline` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
 - [x] `Kick.StreamOnline` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
 - [x] `Kick.Subscription` — schema-backed subscriber contract; strict nullable/type handling, anonymity not applicable; four adversarial tests added (not executed).
-- [ ] `Kick.UserBanned`
+- [x] `Kick.UserBanned` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
 - [ ] `Kick.UserTimedOut`
 - [ ] `Kick.ViewerCountUpdate`
 
@@ -7164,4 +7164,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Validation: strict string/boolean/integer/enum checks (booleans excluded from integer fields); missing/null/invalid states remain distinct; timestamps are bounded but unparsed; profile-picture URLs withheld and never fetched; undocumented properties ignored. Negative duration is retained as schema-valid integer because no numeric range is specified.
 - `isTest=true` suppresses public reactions; event alone does not authorize public output.
 - Regression coverage added for subscriber role and facts, missing/null/invalid values, nested/injected fields, test suppression, and exact-source isolation.
+- Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Kick.UserBanned` (opaque/silent)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/kick/user-banned
+- The official page explicitly states **No Schema Available**. Its client example only subscribes to the event and logs the generic envelope; it does not define a payload contract.
+- No banned-user, moderator, broadcaster, channel, reason, duration, timestamp, actor, target or status facts are inferred or exposed.
+- Kick Action trigger variables, integration state, generic event envelopes and other event contracts are not substitutes for this event's missing WebSocket schema.
+- Implementation: `headless_event_policy._kick_user_banned_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Four adversarial regression tests cover ban-like payload leakage, malformed/empty payloads, injected Action-variable/identity/content fields, exact-source isolation and reaction suppression.
 - Tests were added but not executed; no live packet acceptance is claimed.
