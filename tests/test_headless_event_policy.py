@@ -25783,3 +25783,58 @@ def test_vtube_studio_background_changed_is_exact_source_only_and_suppresses_sid
     assert "file or image access" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+
+def test_vtube_studio_connected_keeps_undocumented_connection_payload_opaque():
+    payload = {
+        "connected": True, "instance": "private-instance",
+        "model": {"id": "private-model"}, "host": "private-host",
+        "port": 8001, "user": "private-user", "timestamp": "private-time",
+    }
+    result = event_context_from_data(payload, "Connected", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.Connected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-instance", "private-model", "private-host",
+                   "8001", "private-user", "private-time"):
+        assert secret not in result
+    guidance = event_reaction_guidance("VTubeStudio", "Connected", payload)
+    assert "opaque and silent" in guidance
+    assert "Documentation Needed" in guidance
+    assert "No connection control" in guidance
+
+
+def test_vtube_studio_connected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"connected": None, "instance": []}):
+        result = event_context_from_data(payload, "Connected", "VTubeStudio")
+        assert "OPAQUE EVENT: VTubeStudio.Connected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_vtube_studio_connected_ignores_injected_integration_and_action_fields():
+    payload = {
+        "connected": True, "vtubestudio.host": "InjectedHost",
+        "host": "private-host", "port": 8001, "apiKey": "private-api-key",
+        "accessToken": "private-token", "command": "connect",
+    }
+    result = event_context_from_data(payload, "Connected", "VTubeStudio")
+    for secret in ("InjectedHost", "private-host", "8001",
+                   "private-api-key", "private-token", "connect"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_vtube_studio_connected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"connected": True, "user": "private-user"}
+    result = event_context_from_data(payload, "Connected", "VTubeStudio")
+    wrong_source = event_context_from_data(payload, "Connected", "Voicemod")
+    wrong_type = event_context_from_data(payload, "Disconnected", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.Connected" in result
+    assert "OPAQUE EVENT: VTubeStudio.Connected" not in wrong_source
+    assert "OPAQUE EVENT: VTubeStudio.Connected" not in wrong_type
+    assert "private-user" not in result
+    guidance = event_reaction_guidance("VTubeStudio", "Connected", payload)
+    assert "connection control" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
