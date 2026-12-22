@@ -20997,6 +20997,65 @@ def test_obsbot_disconnected_is_exact_source_only_and_suppresses_side_effects():
     assert "no device control, connection changes, credential access, public reactions or other side effects are authorized" in guidance
 
 
+
+def test_pallygg_connected_keeps_undocumented_payload_opaque():
+    payload = {
+        "account": {"id": "account-secret", "name": "Private Account"},
+        "user": "InjectedUser", "broadcaster": "InjectedBroadcaster",
+        "channel": "PrivateChannel", "connection": "connected",
+        "session": "session-secret", "endpoint": "wss://private.invalid",
+        "host": "private-host", "port": 1234, "authenticated": True,
+        "credential": "private-token", "timestamp": "2026-12-22",
+        "status": "success", "result": "connected",
+    }
+    result = event_context_from_data(payload, "Connected", "Pallygg")
+    assert "OPAQUE EVENT: Pallygg.Connected" in result
+    for secret in ("account-secret", "Private Account", "InjectedUser",
+                   "InjectedBroadcaster", "PrivateChannel", "session-secret",
+                   "wss://private.invalid", "private-host", "1234",
+                   "private-token", "2026-12-22", "success"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_pallygg_connected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "connected", 7, {}):
+        result = event_context_from_data(payload, "Connected", "Pallygg")
+        assert "OPAQUE EVENT: Pallygg.Connected" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize account changes" in result
+    guidance = event_reaction_guidance("Pallygg", "Connected", None)
+    assert "no account changes, connection controls" in guidance
+
+
+def test_pallygg_connected_ignores_injected_action_variables():
+    payload = {
+        "pallygg.accountName": "InjectedAccount",
+        "pallygg.userName": "InjectedUser",
+        "pallygg.connectionStatus": "authenticated",
+        "pallygg.host": "injected-host", "pallygg.port": 9999,
+        "command": "connect-to-private-endpoint",
+    }
+    result = event_context_from_data(payload, "Connected", "Pallygg")
+    for secret in ("InjectedAccount", "InjectedUser", "authenticated",
+                   "injected-host", "9999", "connect-to-private-endpoint"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_pallygg_connected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"account": "Private Account", "connection": "connected",
+               "credential": "private-token"}
+    pally = event_context_from_data(payload, "Connected", "Pallygg")
+    other = event_context_from_data(payload, "Connected", "Patreon")
+    alias = event_context_from_data(payload, "Connected", "Pally.gg")
+    assert "Pallygg.Connected" in pally
+    assert "Pallygg.Connected" not in other
+    assert "Pallygg.Connected" not in alias
+    assert "Private Account" not in pally and "private-token" not in pally
+    guidance = event_reaction_guidance("Pallygg", "Connected", payload)
+    assert "no account changes, connection controls, credential access, public reactions or other side effects are authorized" in guidance
+
 def test_pallygg_campaign_tip_keeps_undocumented_payload_opaque():
     payload = {
         "campaign": {"id": "campaign-secret", "name": "Private Campaign"},
