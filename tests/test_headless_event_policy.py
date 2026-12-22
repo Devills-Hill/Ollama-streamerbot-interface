@@ -13618,3 +13618,50 @@ def test_elgato_wave_link_v3_input_dsp_effects_changed_is_opaque_for_null_and_ma
         )
         assert "OPAQUE EVENT: Elgato.WaveLinkV3InputDspEffectsChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_wave_link_v3_input_gain_changed_is_opaque_and_source_isolated():
+    payload = {
+        "gain": 99, "inputGain": 88, "value": "private-value",
+        "level": 77, "percentage": 66, "scale": "private-scale",
+        "units": "private-units", "decibels": -12, "min": -60, "max": 12,
+        "previousGain": 10, "currentGain": 99, "direction": "increase",
+        "device": {"id": "private-device", "name": "Private Device"},
+        "inputDevice": "private-input-device", "channel": "private-channel",
+        "routing": "private-routing", "mix": "private-mix",
+        "profile": "private-profile", "audio": "private-audio",
+        "timestamp": "private-timestamp",
+        "waveLink": {"id": "private-instance", "version": "private-version"},
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+    }
+    result = event_context_from_data(payload, "WaveLinkV3InputGainChanged", "Elgato")
+    assert "OPAQUE EVENT: Elgato.WaveLinkV3InputGainChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-value", "private-scale", "private-units", "private-device",
+        "Private Device", "private-input-device", "private-channel",
+        "private-routing", "private-mix", "private-profile", "private-audio",
+        "private-timestamp", "private-instance", "private-version",
+        "injected_owner", "injected_user", "injected_broadcaster", "private content",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "WaveLinkV3InputGainChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "WaveLinkV3InputGainChanged"
+    )
+
+
+def test_elgato_wave_link_v3_input_gain_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"gain": None, "device": {"bad": True}}):
+        result = event_context_from_data(
+            payload, "WaveLinkV3InputGainChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.WaveLinkV3InputGainChanged" in result
+        assert "no published WebSocket payload schema" in result
