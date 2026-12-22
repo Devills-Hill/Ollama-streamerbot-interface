@@ -878,7 +878,7 @@ def test_twitch_goal_end_uses_documented_goal_fields_and_keeps_broadcaster_conte
     assert "goal_description=Reach the next milestone" in result
     assert "currentAmount=25" in result and "targetAmount=50" in result
     assert "createdAt=" in result and "startedAt=" in result and "endedAt=" in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     assert "must-not-be-treated" not in result
     assert "currency" not in result and "reason" not in result
 
@@ -7450,7 +7450,7 @@ def test_youtube_new_sponsor_only_ended_keeps_moderator_separate_from_broadcast(
     result = event_context_from_data(payload, "NewSponsorOnlyEnded", "YouTube")
     assert "YOUTUBE SPONSOR-ONLY MODE ENDED" in result
     assert "MODERATOR{provider_id=mod-101, login=channel_mod, display_name=Channel Mod, type=user}" in result
-    assert "moderator.isModerator=true" in result and "moderator.isVerified=true" in result
+    assert "UNTRUSTED moderator.isModerator=true" in result and "moderator.isVerified=true" in result
     assert "broadcast.id=broadcast-202" in result and "broadcast.channelId=channel-303" in result
     assert "UNTRUSTED broadcast.title=Sponsor-only stream" in result
     assert "eventId=event-505" in result and "isTest=false" in result
@@ -7478,8 +7478,8 @@ def test_youtube_new_sponsor_only_ended_handles_null_moderator_and_malformed_fie
     assert "broadcast.id=" not in result and "broadcast.channelId=" not in result
     assert "broadcast.title=" not in result and "broadcast.actualEndTime=" not in result
     assert "eventId=" not in result and "publishedAt=" not in result and "isTest=" not in result
-    assert "moderator.isSponsor=false" in result
-    assert "moderator.isModerator=" not in result and "moderator.isOwner=" not in result
+    assert "UNTRUSTED moderator.isSponsor=false" in result
+    assert "UNTRUSTED moderator.isModerator=" not in result and "UNTRUSTED moderator.isOwner=" not in result
     assert "must-not-be-used" not in result
     for value in (None, [], "bad", 0, {"moderator": None, "broadcast": None}):
         assert "YOUTUBE SPONSOR-ONLY MODE ENDED" in event_context_from_data(value, "NewSponsorOnlyEnded", "YouTube")
@@ -7644,10 +7644,10 @@ def test_youtube_user_timedout_keeps_moderator_target_and_broadcast_distinct():
     }
     result = event_context_from_data(payload, "UserTimedout", "YouTube")
     assert "YOUTUBE USER TIMED OUT" in result
-    assert "MODERATOR{provider_id=moderator-101, login=channel_mod, display_name=Channel Mod, type=user}" in result
+    assert "UNTRUSTED MODERATOR{provider_id=moderator-101, login=channel_mod, display_name=Channel Mod, type=user}" in result
     assert "TARGET USER{provider_id=timedout-202, login=viewer, display_name=Timed Out Viewer, type=user}" in result
-    assert "moderator.isModerator=true" in result and "targetUser.isSponsor=true" in result
-    assert "broadcast.id=broadcast-303" in result and "broadcast.channelId=channel-404" in result
+    assert "moderator.isModerator=true" in result and "UNTRUSTED targetUser.isSponsor=true" in result
+    assert "UNTRUSTED broadcast.id=broadcast-303" in result and "UNTRUSTED broadcast.channelId=channel-404" in result
     assert "timeout.duration=600" in result
     assert "UNTRUSTED broadcast.title=Moderated stream" in result
     assert "eventId=timeout-event-606" in result and "isTest=false" in result
@@ -7718,11 +7718,11 @@ def test_youtube_user_banned_keeps_moderator_target_and_broadcast_distinct():
     result = event_context_from_data(payload, "UserBanned", "YouTube")
     assert "YOUTUBE USER BANNED" in result
     assert "MODERATOR{provider_id=moderator-101, login=channel_mod, display_name=Channel Mod, type=user}" in result
-    assert "TARGET USER{provider_id=banned-202, login=viewer, display_name=Banned Viewer, type=user}" in result
+    assert "UNTRUSTED TARGET USER{provider_id=banned-202, login=viewer, display_name=Banned Viewer, type=user}" in result
     assert "moderator.isModerator=true" in result and "targetUser.isSponsor=true" in result
     assert "broadcast.id=broadcast-303" in result and "broadcast.channelId=channel-404" in result
     assert "UNTRUSTED broadcast.title=Moderated stream" in result
-    assert "eventId=ban-event-606" in result and "isTest=false" in result
+    assert "UNTRUSTED eventId=ban-event-606" in result and "isTest=false" in result
     for secret in ("private.example", "injected-user", "injected-broadcaster",
                    "injected-actor", "injected-recipient"):
         assert secret not in result
@@ -7732,6 +7732,65 @@ def test_youtube_user_banned_keeps_moderator_target_and_broadcast_distinct():
     assert "Never substitute moderator, targetUser or broadcast" in guidance
     assert "YOUTUBE USER BANNED" not in event_context_from_data(payload, "UserBanned", "Twitch")
 
+
+
+def test_youtube_user_banned_marks_all_provider_fields_untrusted_and_redacts_links():
+    payload = {
+        "moderator": {"id": "mod https://mod.invalid", "login": "mod@example.invalid",
+                      "name": "Moderator", "type": "youtube", "isModerator": True,
+                      "isOwner": False, "isSponsor": False, "isVerified": True,
+                      "url": "https://profile.invalid", "profileImageUrl": "https://image.invalid"},
+        "targetUser": {"id": "target", "login": "viewer", "name": "Viewer", "type": "youtube",
+                       "isModerator": False, "isOwner": False, "isSponsor": True, "isVerified": False},
+        "broadcast": {"id": "broadcast", "channelId": "channel", "liveChatId": "chat",
+                      "categoryId": "gaming", "privacy": "public", "defaultLanguage": "en",
+                      "defaultAudioLanguage": "en", "status": "live",
+                      "publishedAt": "not-a-date", "scheduledStartTime": "start",
+                      "scheduledEndTime": "end", "actualStartTime": "actual-start",
+                      "actualEndTime": "actual-end", "title": "Title www.title.invalid",
+                      "description": "Mail owner@example.invalid", "tags": ["tag https://tag.invalid"]},
+        "eventId": "event", "publishedAt": "published", "isTest": True,
+        "banDuration": 60, "banType": "permanent",
+    }
+    result = event_context_from_data(payload, "UserBanned", "YouTube")
+    for marker in ("UNTRUSTED MODERATOR{provider_id=mod [link], login=mod [email], display_name=Moderator, type=youtube}",
+                   "UNTRUSTED TARGET USER{provider_id=target, login=viewer, display_name=Viewer, type=youtube}",
+                   "UNTRUSTED moderator.isModerator=true", "UNTRUSTED targetUser.isSponsor=true",
+                   "UNTRUSTED broadcast.id=broadcast", "UNTRUSTED broadcast.publishedAt=not-a-date",
+                   "UNTRUSTED broadcast.title=Title [link]", "UNTRUSTED broadcast.description=Mail [email]",
+                   "UNTRUSTED broadcast.tags=tag [link]", "UNTRUSTED eventId=event",
+                   "UNTRUSTED publishedAt=published", "UNTRUSTED isTest=true"):
+        assert marker in result
+    for secret in ("mod.invalid", "example.invalid", "profile.invalid", "image.invalid",
+                   "title.invalid", "owner@example.invalid", "tag.invalid", "banDuration", "permanent"):
+        assert secret not in result
+    guidance = event_reaction_guidance("YouTube", "UserBanned", payload)
+    assert "no JSON Schema required array" in guidance
+    assert "five timestamp-like strings without a declared date-time format" in guidance
+    assert "banDuration and banType are not WebSocket schema" in guidance
+
+
+def test_youtube_user_banned_ignores_injected_roles_and_strictly_validates_booleans():
+    payload = {
+        "moderator": {"id": None, "login": 9, "name": "Mod", "type": "youtube",
+                      "isModerator": "true", "isOwner": 1, "isSponsor": False, "isVerified": 0},
+        "targetUser": {"id": "target", "isModerator": True, "isOwner": False,
+                       "isSponsor": "true", "isVerified": True},
+        "broadcast": None, "isTest": "false", "eventId": [], "publishedAt": 5,
+        "user": {"id": "injected-user"}, "actor": {"id": "injected-actor"},
+        "recipient": {"id": "injected-recipient"}, "broadcaster": {"id": "injected-broadcaster"},
+    }
+    result = event_context_from_data(payload, "UserBanned", "YouTube")
+    assert "UNTRUSTED MODERATOR{display_name=Mod, type=youtube}" in result
+    assert "UNTRUSTED TARGET USER{provider_id=target}" in result
+    assert "UNTRUSTED moderator.isSponsor=false" in result
+    assert "moderator.isModerator=" not in result and "moderator.isOwner=" not in result
+    assert "UNTRUSTED targetUser.isModerator=true" in result
+    assert "targetUser.isSponsor=" not in result
+    assert "broadcast=unknown" in result and "UNTRUSTED isTest=" not in result
+    assert "eventId=" not in result and "publishedAt=" not in result
+    for secret in ("injected-user", "injected-actor", "injected-recipient", "injected-broadcaster"):
+        assert secret not in result
 
 def test_youtube_user_banned_keeps_null_roles_unknown_and_rejects_malformed_fields():
     payload = {
