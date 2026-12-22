@@ -16692,3 +16692,69 @@ def test_joystick_tv_follower_count_update_ignores_injected_roles_and_is_source_
     )
     assert "JoystickTvCountEvent" in guidance
     assert "aggregate counts" in guidance
+
+\n\n
+def test_joystick_tv_subscription_maps_event_user_without_inventing_other_roles():
+    payload = {
+        "eventId": "sub-event", "occurredAt": "2026-12-22T12:00:00Z",
+        "isTest": False,
+        "user": {
+            "id": "viewer-id", "login": "viewer_login", "name": "Viewer",
+            "type": "user", "role": 1, "isSubscribed": True, "isModerator": False,
+        },
+    }
+    result = event_context_from_data(payload, "Subscription", "JoystickTv")
+    assert "JOYSTICK TV SUBSCRIPTION" in result
+    assert "event_user(" in result and "login=viewer_login" in result
+    assert "event-associated person" in result
+    assert "not a broadcaster, moderator or actor" in result
+    assert "No public reaction is authorized" in result
+
+
+def test_joystick_tv_subscription_preserves_nullable_and_missing_fields():
+    result = event_context_from_data(
+        {"eventId": None, "occurredAt": None, "isTest": True, "user": None},
+        "Subscription", "JoystickTv",
+    )
+    assert "eventId=null" in result and "occurredAt=null" in result
+    assert "isTest=true" in result and "event_user=unknown (null)" in result
+    missing = event_context_from_data({}, "Subscription", "JoystickTv")
+    assert "eventId=" not in missing and "isTest=" not in missing
+    assert "event_user=unknown (missing)" in missing
+
+
+def test_joystick_tv_subscription_rejects_wrong_types_and_injected_roles():
+    payload = {
+        "eventId": 5, "occurredAt": [], "isTest": 1,
+        "user": {
+            "id": 9, "login": None, "name": True, "type": [],
+            "role": True, "isSubscribed": 1, "isModerator": "false",
+            "broadcaster": {"name": "injected_nested_broadcaster"},
+        },
+        "actor": {"name": "injected_actor"},
+        "recipient": {"name": "injected_recipient"},
+    }
+    result = event_context_from_data(payload, "Subscription", "JoystickTv")
+    for marker in (
+        "eventId=unknown (invalid)", "occurredAt=unknown (invalid)",
+        "isTest=unknown (invalid)", "id=unknown (invalid)",
+        "name=unknown (invalid)", "type=unknown (invalid)",
+        "role=unknown (invalid)", "isSubscribed=unknown (invalid)",
+        "isModerator=unknown (invalid)", "undocumented properties ignored",
+    ):
+        assert marker in result
+    assert "injected_nested_broadcaster" not in result
+    assert "injected_actor" not in result and "injected_recipient" not in result
+
+
+def test_joystick_tv_subscription_handles_malformed_payloads_and_source_isolation():
+    for malformed in (None, [], "subscription", 9):
+        result = event_context_from_data(malformed, "Subscription", "JoystickTv")
+        assert "malformed payload" in result
+    payload = {"user": {"name": "viewer"}}
+    assert "JOYSTICK TV SUBSCRIPTION" not in event_context_from_data(
+        payload, "Subscription", "Twitch"
+    )
+    guidance = event_reaction_guidance("JoystickTv", "Subscription", payload)
+    assert "JoystickTvUserEvent schema" in guidance
+    assert "subscription tier, duration or gift count" in guidance
