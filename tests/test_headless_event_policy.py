@@ -26129,3 +26129,62 @@ def test_vtube_studio_model_clicked_is_exact_source_only_and_suppresses_side_eff
     assert "click simulation" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+
+def test_vtube_studio_model_config_changed_keeps_undocumented_config_payload_opaque():
+    payload = {
+        "hotkeyConfigChanged": True,
+        "modelName": "private-model",
+        "modelId": "private-model-id",
+        "config": {"physics": "private-config", "expressions": ["private-expression"]},
+        "user": "private-user",
+    }
+    result = event_context_from_data(payload, "ModelConfigChanged", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.ModelConfigChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-model", "private-model-id", "private-config",
+                   "private-expression", "private-user"):
+        assert secret not in result
+    guidance = event_reaction_guidance("VTubeStudio", "ModelConfigChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "hotkeyConfigChanged" in guidance
+    assert "No model/configuration mutation" in guidance
+
+
+def test_vtube_studio_model_config_changed_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {},
+                    {"hotkeyConfigChanged": None, "config": []}):
+        result = event_context_from_data(payload, "ModelConfigChanged", "VTubeStudio")
+        assert "OPAQUE EVENT: VTubeStudio.ModelConfigChanged" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_vtube_studio_model_config_changed_ignores_injected_integration_and_action_fields():
+    payload = {
+        "hotkeyConfigChanged": True, "modelName": "InjectedModel",
+        "modelId": "InjectedId", "config": {"hotkey": "InjectedHotkey"},
+        "host": "private-host", "port": 8001, "apiKey": "private-api-key",
+        "accessToken": "private-token", "command": "change-model-config",
+    }
+    result = event_context_from_data(payload, "ModelConfigChanged", "VTubeStudio")
+    for secret in ("InjectedModel", "InjectedId", "InjectedHotkey", "private-host",
+                   "8001", "private-api-key", "private-token", "change-model-config"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_vtube_studio_model_config_changed_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"hotkeyConfigChanged": True, "user": "private-user"}
+    result = event_context_from_data(payload, "ModelConfigChanged", "VTubeStudio")
+    wrong_source = event_context_from_data(payload, "ModelConfigChanged", "Voicemod")
+    wrong_type = event_context_from_data(payload, "Connected", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.ModelConfigChanged" in result
+    assert "OPAQUE EVENT: VTubeStudio.ModelConfigChanged" not in wrong_source
+    assert "OPAQUE EVENT: VTubeStudio.ModelConfigChanged" not in wrong_type
+    assert "private-user" not in result
+    guidance = event_reaction_guidance("VTubeStudio", "ModelConfigChanged", payload)
+    assert "configuration mutation" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
