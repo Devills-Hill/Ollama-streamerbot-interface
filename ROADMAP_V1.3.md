@@ -3544,7 +3544,17 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._elgato_camera_hub_webcam_shutter_speed_changed_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
 - Regression coverage added for injected shutter/exposure/frame-rate/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Elgato.CameraHubWebcamSnapshotTaken`
+- [x] `Elgato.CameraHubWebcamSnapshotTaken` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Elgato.CameraHubWebcamSnapshotTaken` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-snapshot-taken
+- Documentation result: **No Schema Available**; the page defines no properties and its client example demonstrates subscription and logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubWebcamSnapshotTaken`.
+- Disposition: payload is opaque. Snapshot image/photo data, file path, URL, filename, format, dimensions, resolution, timestamp, capture settings, camera/webcam/device identity or model, media properties, lens, prompter, channel, user, owner, broadcaster, identifiers and content remain unknown.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_snapshot_taken_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for injected image/file/URL/format/dimensions/settings/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Elgato.CameraHubWebcamWhiteBalanceChanged`
 - [ ] `Elgato.CameraHubWebcamWhiteBalanceTintChanged`
 - [ ] `Elgato.CameraHubWebcamZoomChanged`
