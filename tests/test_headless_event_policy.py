@@ -24503,3 +24503,58 @@ def test_streamlabs_desktop_streaming_stopped_is_exact_source_only_and_suppresse
     guidance = event_reaction_guidance("StreamlabsDesktop", "StreamingStopped", payload)
     assert "broadcast" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_system_clipboard_changed_keeps_undocumented_clipboard_payload_opaque():
+    payload = {
+        "text": "private-clipboard-secret", "clipboard": {"text": "nested-secret"},
+        "containsText": True, "containsImage": True, "containsAudio": True,
+        "formats": ["UnicodeText", "FileDrop"], "path": "C:/private/document.txt",
+        "url": "https://private.example", "token": "private-token",
+        "user": {"login": "private-user"}, "timestamp": "private-time",
+    }
+    result = event_context_from_data(payload, "ClipboardChanged", "System")
+    assert "OPAQUE EVENT: System.ClipboardChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-clipboard-secret", "nested-secret", "UnicodeText",
+                   "FileDrop", "C:/private/document.txt", "https://private.example",
+                   "private-token", "private-user", "private-time"):
+        assert secret not in result
+    guidance = event_reaction_guidance("System", "ClipboardChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "No clipboard read/copy/paste" in guidance
+
+
+def test_system_clipboard_changed_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "untrusted", 0, {}, {"text": None, "formats": ["secret"]}):
+        result = event_context_from_data(payload, "ClipboardChanged", "System")
+        assert "OPAQUE EVENT: System.ClipboardChanged" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_system_clipboard_changed_does_not_treat_action_trigger_variables_as_schema():
+    payload = {
+        "clipboard.text": "trigger-private-text", "containsAudio": True,
+        "containsImage": True, "containsText": True, "error": False,
+        "formats.0": "UnicodeText", "formats.count": 5,
+    }
+    result = event_context_from_data(payload, "ClipboardChanged", "System")
+    for secret in ("trigger-private-text", "UnicodeText", "True", "False"):
+        assert secret not in result
+    assert "Action trigger variables" in result
+    assert "not this WebSocket event's payload schema" in result
+
+
+def test_system_clipboard_changed_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"text": "private-secret", "token": "private-token"}
+    result = event_context_from_data(payload, "ClipboardChanged", "System")
+    wrong_source = event_context_from_data(payload, "ClipboardChanged", "Misc")
+    wrong_type = event_context_from_data(payload, "Cron", "System")
+    assert "OPAQUE EVENT: System.ClipboardChanged" in result
+    assert "OPAQUE EVENT: System.ClipboardChanged" not in wrong_source
+    assert "OPAQUE EVENT: System.ClipboardChanged" not in wrong_type
+    assert "private-secret" not in result
+    assert "private-token" not in result
+    guidance = event_reaction_guidance("System", "ClipboardChanged", payload)
+    assert "data forwarding" in guidance
+    assert "public reaction is authorized" in guidance
