@@ -9081,6 +9081,52 @@ def test_elgato_camera_hub_webcam_anti_flicker_changed_is_opaque_for_null_and_ma
 
 
 
+
+def test_elgato_camera_hub_webcam_auto_exposure_enabled_is_opaque_and_source_isolated():
+    payload = {
+        "autoExposure": True, "autoExposureEnabled": True, "enabled": True,
+        "exposure": 2.5, "exposureValue": "automatic", "previousExposure": "manual",
+        "exposureLock": False, "brightness": 70, "shutterSpeed": "1/60", "iso": 800,
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "camera": {"model": "Private camera", "id": "private-camera-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamAutoExposureEnabled", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoExposureEnabled" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "True", "2.5", "automatic", "manual", "False", "70", "1/60", "800",
+        "Private webcam", "private-webcam-id", "Private camera",
+        "private-camera-id", "Private device", "private-device-id",
+        "Private prompter", "Private channel", "injected_owner",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamAutoExposureEnabled", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamAutoExposureEnabled"
+    )
+
+
+def test_elgato_camera_hub_webcam_auto_exposure_enabled_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"autoExposure": None, "exposure": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamAutoExposureEnabled", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoExposureEnabled" in result
+        assert "no published WebSocket payload schema" in result
+
+
 def test_elgato_camera_hub_webcam_ar_lens_changed_is_opaque_and_source_isolated():
     payload = {
         "arLens": "wide", "lens": {"name": "Private lens", "id": "private-lens-id"},
