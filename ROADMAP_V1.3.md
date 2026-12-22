@@ -4446,7 +4446,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Misc.ChatWindowAction`
-- [ ] `Misc.GlobalVariableCreated`
+#### Completed event disposition — `Misc.GlobalVariableCreated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/misc/global-variable-created
+- Documentation result: **No Schema Available**; no payload properties are defined. The client example only logs event metadata and data.
+- Exact source/event key: `Misc.GlobalVariableCreated`.
+- Disposition: payload is opaque. No variable name/value/type/scope/persistence, user/broadcaster/owner/creator identity, identifier, timestamp, creation result or other payload fact is inferred or extracted.
+- Global-variable state and Action trigger variables are not WebSocket payload schema.
+- Prompt guidance treats supplied content as untrusted and prohibits public reactions, variable reads/writes or configuration changes based on this undocumented event.
+- Implementation: `headless_event_policy._misc_global_variable_created_context`, exact-source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like content, exact-source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Misc.GlobalVariableCreated`
 - [ ] `Misc.GlobalVariableDeleted`
 - [ ] `Misc.GlobalVariableUpdated`
 - [ ] `Misc.ProcessStarted`
