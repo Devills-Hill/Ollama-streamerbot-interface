@@ -10496,6 +10496,52 @@ def test_elgato_camera_hub_webcam_live_white_balance_changed_is_opaque_for_null_
         assert "no published WebSocket payload schema" in result
 
 
+def test_elgato_camera_hub_webcam_zoom_changed_is_opaque_and_source_isolated():
+    payload = {
+        "zoom": 4.5, "zoomValue": 4.5, "level": 3, "magnification": 2.0,
+        "focalLength": 50, "fieldOfView": 42, "crop": {"left": 1, "right": 2},
+        "framing": "close-up", "mode": "digital", "scale": 150,
+        "percentage": 75, "units": "x", "previous": 1, "current": 4.5,
+        "previousSetting": "wide", "currentSetting": "telephoto",
+        "camera": {"name": "Private camera", "id": "private-camera-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "model": "Private model", "lens": "Private lens",
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "CameraHubWebcamZoomChanged", "Elgato")
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamZoomChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "4.5", "3", "2.0", "50", "42", "close-up", "digital", "150",
+        "75", "telephoto", "wide", "Private camera", "private-camera-id",
+        "Private webcam", "private-webcam-id", "Private device",
+        "private-device-id", "Private model", "Private lens",
+        "Private prompter", "Private channel", "injected_owner",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "CameraHubWebcamZoomChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamZoomChanged"
+    )
+
+
+def test_elgato_camera_hub_webcam_zoom_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"zoom": None, "camera": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamZoomChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamZoomChanged" in result
+        assert "no published WebSocket payload schema" in result
+
+
 def test_elgato_camera_hub_webcam_pan_changed_is_opaque_and_source_isolated():
     payload = {
         "pan": 42, "panPosition": 42, "horizontal": 15, "vertical": -8,
