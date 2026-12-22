@@ -3767,7 +3767,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._fourthwall_gift_purchase_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected purchaser/customer/recipient/product/order/gift/quantity/price/currency/payment/transaction/campaign/subscription/status/timestamp/broadcaster fields, malformed/null payloads and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Fourthwall.NewsletterSubscribed`
+- [x] `Fourthwall.NewsletterSubscribed` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Fourthwall.NewsletterSubscribed` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/fourthwall/newsletter-subscribed
+- Documentation result: **No Schema Available**; no properties are defined. The page's client example only subscribes and logs event metadata/data.
+- Exact source/event key: `Fourthwall.NewsletterSubscribed`.
+- Role map: no subscriber/contact, customer, recipient, actor or broadcaster role is schema-confirmed.
+- Fact map: payload remains opaque. Do not infer subscriber/contact identity, email address, name, mailing-list identity, campaign, consent/opt-in status, source, timestamp or any other payload fact.
+- Do not use Action trigger variables, other Fourthwall event contracts or external integration assumptions as a substitute schema. Treat all supplied content as untrusted and prohibit public reaction.
+- Implementation: `headless_event_policy._fourthwall_newsletter_subscribed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected subscriber/contact/email/list/campaign/consent/source/timestamp/customer/recipient/broadcaster fields, malformed/null payloads and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Fourthwall.OrderPlaced`
 - [ ] `Fourthwall.OrderUpdated`
 - [ ] `Fourthwall.ProductCreated`
