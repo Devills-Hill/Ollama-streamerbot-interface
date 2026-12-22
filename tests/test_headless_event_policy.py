@@ -6565,6 +6565,48 @@ def test_twitch_vip_added_preserves_unknown_roles_and_rejects_malformed_facts():
         assert "TWITCH VIP ADDED" in result
         assert "MODERATOR/ACTOR=unknown" in result
 
+def test_twitch_vip_added_matches_nullable_nested_identity_schema_and_ignores_extra_fields():
+    payload = {
+        "moderator": {"id": None, "login": "mod_login", "name": None, "type": "moderator"},
+        "targetUser": {"id": "vip-id", "login": None, "name": "New VIP", "type": "user"},
+        "broadcaster": {"id": None, "login": None, "name": "Channel", "type": "broadcaster"},
+        "createdAt": "not-schema-formatted",
+        "isInSharedChat": False, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": True,
+        "user": {"id": "injected-user"}, "recipient": {"id": "injected-recipient"},
+        "reason": "injected-reason", "duration": 30, "moderatorId": "injected-mod-id",
+    }
+    result = event_context_from_data(payload, "VipAdded", "Twitch")
+    assert "MODERATOR/ACTOR{login=mod_login, type=moderator}" in result
+    assert "NEW VIP/TARGET{provider_id=vip-id, display_name=New VIP, type=user}" in result
+    assert "BROADCASTER (channel context only){display_name=Channel, type=broadcaster}" in result
+    assert "createdAt=not-schema-formatted" in result
+    assert "isInSharedChat=false" in result and "isSharedChatHost=true" in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    for secret in ("injected-user", "injected-recipient", "injected-reason", "injected-mod-id"):
+        assert secret not in result
+
+
+def test_twitch_vip_added_rejects_non_string_nested_identity_and_non_boolean_flags():
+    payload = {
+        "moderator": {"id": 12, "login": ["bad"], "name": "Valid Moderator", "type": False},
+        "targetUser": {"id": True, "login": "vip_login", "name": 7, "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "channel", "name": "Channel", "type": 9},
+        "createdAt": ["bad"],
+        "isInSharedChat": 1, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": False, "isTest": None,
+        "actor": {"login": "injected-actor"}, "target": {"login": "injected-target"},
+    }
+    result = event_context_from_data(payload, "VipAdded", "Twitch")
+    assert "MODERATOR/ACTOR{display_name=Valid Moderator}" in result
+    assert "NEW VIP/TARGET{login=vip_login, type=user}" in result
+    assert "BROADCASTER (channel context only){provider_id=channel-id, login=channel, display_name=Channel}" in result
+    assert "createdAt=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=" not in result
+    assert "injected-actor" not in result and "injected-target" not in result
+
+
 def test_twitch_viewer_count_update_keeps_channel_context_and_count_separate():
     payload = {
         "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
