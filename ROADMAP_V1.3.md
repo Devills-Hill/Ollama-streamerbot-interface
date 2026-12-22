@@ -3339,7 +3339,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.CameraHubWebcamConnected` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamContrastChanged` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamDeactivated` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamDeviceOrientationChanged`
+- [x] `Elgato.CameraHubWebcamDeviceOrientationChanged` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Elgato.CameraHubWebcamDeviceOrientationChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-device-orientation-changed
+- Documentation result: **No Schema Available**. The client example demonstrates subscription/logging only; Elgato Action trigger variables are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Elgato.CameraHubWebcamDeviceOrientationChanged`.
+- Disposition: payload is opaque. Device orientation, rotation, portrait/landscape state, mounting direction, previous/current orientation, camera/webcam/device identity or model, availability, settings, media properties, lens, prompter, channel, user/owner/broadcaster, identifiers, content and timestamp remain unknown.
+- Prompt guidance prohibits inferring orientation/device details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_device_orientation_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected orientation/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Elgato.CameraHubWebcamExposureAutoLockDisabled`
 - [ ] `Elgato.CameraHubWebcamExposureAutoLockEnabled`
 - [ ] `Elgato.CameraHubWebcamFlashDisabled`
