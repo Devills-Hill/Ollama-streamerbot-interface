@@ -4342,3 +4342,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `Kofi.Donation`. Official WebSocket documentation explicitly states No Schema Available; implemented exact-source opaque/silent handling. Ko-Fi Donation Action trigger variables (sender, amount, currency, public flag, message, message ID and timestamp) are not WebSocket schema and are not used to infer payload facts. No donor/recipient/broadcaster identity, financial value, message, timestamp or public/private status is exposed; no public reaction is authorized. Added four adversarial regression tests for payload leakage, malformed data, injected trigger-variable fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Ko-Fi.Resubscription`.
+
+
+## December 22, 2026
+- V1.3: completed `Kofi.Resubscription`. Official WebSocket documentation explicitly states No Schema Available; implemented exact-source opaque/silent handling. No subscriber/donor/recipient identity, subscription tier, duration, amount, currency, message, timestamp or renewal status is inferred; Action trigger variables are not WebSocket schema. No public reaction is authorized. Added four adversarial regression tests for payload leakage, malformed data, injected trigger-variable fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Ko-Fi.ShopOrder`.
