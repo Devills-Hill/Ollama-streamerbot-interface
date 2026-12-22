@@ -24621,3 +24621,60 @@ def test_system_cron_is_exact_source_and_event_only_without_side_effect_authorit
     guidance = event_reaction_guidance("System", "Cron", payload)
     assert "action execution" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_throne_contribution_purchased_keeps_undocumented_financial_payload_opaque():
+    payload = {
+        "contributor": {"name": "private-contributor"},
+        "supporter": "private-supporter", "recipient": "private-recipient",
+        "campaign": "private-campaign", "item": "private-item",
+        "amount": 125.50, "currency": "EUR", "payment": "paid",
+        "transactionId": "private-transaction", "message": "private-message",
+        "orderId": "private-order", "timestamp": "private-time",
+    }
+    result = event_context_from_data(payload, "ContributionPurchased", "Throne")
+    assert "OPAQUE EVENT: Throne.ContributionPurchased" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-contributor", "private-supporter", "private-recipient",
+                   "private-campaign", "private-item", "125.5", "EUR", "paid",
+                   "private-transaction", "private-message", "private-order", "private-time"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Throne", "ContributionPurchased", payload)
+    assert "opaque and silent" in guidance
+    assert "No contribution processing" in guidance
+
+
+def test_throne_contribution_purchased_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"amount": None, "currency": ["EUR"]}):
+        result = event_context_from_data(payload, "ContributionPurchased", "Throne")
+        assert "OPAQUE EVENT: Throne.ContributionPurchased" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_throne_contribution_purchased_ignores_webhook_and_action_like_fields():
+    payload = {
+        "throne.user": "trigger-user", "throne.amount": 99,
+        "webhookUrl": "https://private.example/webhook",
+        "apiKey": "private-api-key", "accessToken": "private-token",
+        "paymentStatus": "completed", "donor": "private-donor",
+    }
+    result = event_context_from_data(payload, "ContributionPurchased", "Throne")
+    for secret in ("trigger-user", "99", "https://private.example/webhook",
+                   "private-api-key", "private-token", "completed", "private-donor"):
+        assert secret not in result
+    assert "webhook configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_throne_contribution_purchased_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"amount": 50, "currency": "EUR", "contributor": "private-user"}
+    result = event_context_from_data(payload, "ContributionPurchased", "Throne")
+    wrong_source = event_context_from_data(payload, "ContributionPurchased", "Patreon")
+    wrong_type = event_context_from_data(payload, "GiftPurchased", "Throne")
+    assert "OPAQUE EVENT: Throne.ContributionPurchased" in result
+    assert "OPAQUE EVENT: Throne.ContributionPurchased" not in wrong_source
+    assert "OPAQUE EVENT: Throne.ContributionPurchased" not in wrong_type
+    assert "private-user" not in result
+    guidance = event_reaction_guidance("Throne", "ContributionPurchased", payload)
+    assert "financial/account action" in guidance
+    assert "public reaction is authorized" in guidance
