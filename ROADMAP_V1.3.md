@@ -5092,9 +5092,20 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected trigger-variable-like fields, exact-source isolation and side-effect suppression.
 - Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Completed event disposition — `Stream Elements.Authenticated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/stream-elements/authenticated
+- Documentation result: **No Schema Available**. The generic client example only logs the event envelope and data. The separate StreamElements integration guide describes account connection/OAuth configuration; the external StreamElements WebSocket protocol and its authenticated callback are separate protocols, not this Streamer.bot event's payload schema. Action trigger variables are not WebSocket schema.
+- Exact source/event key: `StreamElements.Authenticated`.
+- Disposition: payload is opaque; no authentication state, account/channel identity, user, broadcaster, access/refresh token, credential, OAuth scope, session, connection state, endpoint, timestamp, status, result or other payload fact is inferred or extracted.
+- Prompt guidance treats supplied content as untrusted and prohibits authentication attempts, credential access, account changes, connection controls, configuration mutation and public reactions.
+- Implementation: `headless_event_policy._stream_elements_authenticated_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger-variable-like fields, exact-source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 #### Stream Elements (5)
 
-- [ ] `Stream Elements.Authenticated`
+- [x] `Stream Elements.Authenticated` — canonical WebSocket event `StreamElements.Authenticated`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
 - [ ] `Stream Elements.Connected`
 - [ ] `Stream Elements.Disconnected`
 - [ ] `Stream Elements.Merch`
