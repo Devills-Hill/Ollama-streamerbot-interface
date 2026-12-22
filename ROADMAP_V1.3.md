@@ -1527,6 +1527,16 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected brightness/value fields, device/prompter/chapter/script/channel/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
 
+
+#### Field-level traceability refresh — `Elgato.CameraHubPrompterBrightnessChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-brightness-changed
+- Documentation explicitly states **No Schema Available** and provides only a generic client subscription/logging example. No payload properties, required fields, primitive types, nullability or identity roles can be established.
+- Exact source/event contract ignores the entire `data` object and remains opaque/silent. Brightness level/value, previous brightness, prompter/chapter/script/channel/device/user/owner/broadcaster, identifiers, content, timestamp and all other facts remain unknown; public reaction is prohibited.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schemas and cannot fill the gap.
+- Regression assertions cover the official documentation disposition, injected brightness/value and identity/content/timestamp secrecy, malformed payloads, reaction suppression and source isolation. Tests strengthened but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque field-level traceability disposition only.
+
 - [x] `Elgato.CameraHubPrompterChannelsChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; channel names/IDs/count/selection, prompter/chapter/script/device/owner/content/timestamp remain unknown; adversarial regression tests added (not executed).
 
 
