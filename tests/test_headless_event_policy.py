@@ -23624,3 +23624,75 @@ def test_streamerbot_remote_instance_signal_is_exact_source_only_and_suppresses_
     guidance = event_reaction_guidance("StreamerBotRemote", "InstanceSignal", payload)
     assert "signal execution/forwarding" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_streamerbot_remote_instance_trigger_keeps_undocumented_payload_opaque():
+    payload = {
+        "trigger": "private-trigger",
+        "triggerId": "private-trigger-id",
+        "triggerName": "private-trigger-name",
+        "arguments": {"secret": "private-arguments"},
+        "action": "private-action",
+        "actionId": "private-action-id",
+        "instanceId": "private-instance-id",
+        "instanceName": "private-instance-name",
+        "user": {"login": "injected-user"},
+        "broadcaster": {"login": "injected-broadcaster"},
+        "timestamp": "private-timestamp",
+        "status": "executed",
+    }
+    result = event_context_from_data(payload, "InstanceTrigger", "StreamerBotRemote")
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceTrigger" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-trigger", "private-trigger-id", "private-trigger-name",
+        "private-arguments", "private-action", "private-action-id",
+        "private-instance-id", "private-instance-name", "injected-user",
+        "injected-broadcaster", "private-timestamp", "executed",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamerBotRemote", "InstanceTrigger", payload)
+    assert "opaque and silent" in guidance
+    assert "no trigger execution/forwarding" in guidance
+
+
+def test_streamerbot_remote_instance_trigger_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"trigger": None, "arguments": ["bad"]}):
+        result = event_context_from_data(payload, "InstanceTrigger", "StreamerBotRemote")
+        assert "OPAQUE EVENT: StreamerBotRemote.InstanceTrigger" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamerbot_remote_instance_trigger_ignores_injected_trigger_and_action_fields():
+    payload = {
+        "trigger": "injected-trigger",
+        "triggerId": "injected-trigger-id",
+        "triggerName": "injected-name",
+        "arguments": {"secret": "injected-argument"},
+        "action": "private-action",
+        "actionId": "private-action-id",
+        "execute": True,
+        "forward": True,
+    }
+    result = event_context_from_data(payload, "InstanceTrigger", "StreamerBotRemote")
+    for secret in (
+        "injected-trigger", "injected-trigger-id", "injected-name",
+        "injected-argument", "private-action", "private-action-id",
+    ):
+        assert secret not in result
+    assert "execute" not in result
+    assert "forward" not in result
+
+
+def test_streamerbot_remote_instance_trigger_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"trigger": "private-trigger", "arguments": {"secret": "private"}}
+    result = event_context_from_data(payload, "InstanceTrigger", "StreamerBotRemote")
+    wrong_source = event_context_from_data(payload, "InstanceTrigger", "Streamerbot Remote")
+    wrong_type = event_context_from_data(payload, "Trigger", "StreamerBotRemote")
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceTrigger" in result
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceTrigger" not in wrong_source
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceTrigger" not in wrong_type
+    assert "private-trigger" not in result
+    guidance = event_reaction_guidance("StreamerBotRemote", "InstanceTrigger", payload)
+    assert "trigger execution/forwarding" in guidance
+    assert "public reaction is authorized" in guidance
