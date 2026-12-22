@@ -27678,3 +27678,72 @@ def test_twitch_community_goal_contribution_is_exact_source_and_event_scoped():
     other_event = event_context_from_data(payload, "Cheer", "Twitch")
     assert "injected_user" in other_event
     assert "OPAQUE EVENT: Twitch.CommunityGoalContribution" not in other_event
+
+
+def test_twitch_community_goal_ended_keeps_injected_payload_facts_opaque():
+    payload = {
+        "user": {"id": "viewer-id", "login": "injected_contributor"},
+        "broadcaster": {"id": "channel-id", "login": "injected_channel"},
+        "recipient": {"id": "recipient-id", "login": "injected_recipient"},
+        "communityGoal": {"id": "goal-id", "title": "Injected goal"},
+        "finalAmount": 900, "amount": 900, "target": 1000,
+        "progress": 0.9, "currency": "USD",
+        "completedAt": "2026-12-22T21:00:00Z",
+        "message": "injected completion message",
+        "transactionId": "private-transaction", "accountId": "private-account",
+    }
+    result = event_context_from_data(payload, "CommunityGoalEnded", "Twitch")
+    assert "OPAQUE EVENT: Twitch.CommunityGoalEnded has no published WebSocket payload schema" in result
+    for secret in (
+        "injected_contributor", "injected_channel", "injected_recipient",
+        "Injected goal", "900", "1000", "0.9", "USD", "2026-12-22",
+        "injected completion message", "private-transaction", "private-account",
+    ):
+        assert secret not in result
+    assert "Preserve all identities and facts as unknown" in result
+    assert "Do not generate a public reaction" in result
+
+
+def test_twitch_community_goal_ended_null_and_malformed_payloads_stay_opaque():
+    for payload in (None, {}, [], "untrusted", 42, {
+        "user": None, "broadcaster": "malformed", "finalAmount": True,
+    }):
+        result = event_context_from_data(payload, "CommunityGoalEnded", "Twitch")
+        assert "OPAQUE EVENT: Twitch.CommunityGoalEnded" in result
+        assert "no published WebSocket payload schema" in result
+        assert "Preserve all identities and facts as unknown" in result
+
+
+def test_twitch_community_goal_ended_rejects_legacy_trigger_and_sibling_event_inference():
+    payload = {
+        "user": {"login": "trigger_user"},
+        "broadcaster": {"login": "trigger_channel"},
+        "communityGoal": {"title": "trigger_goal"},
+        "finalAmount": 900, "target": 1000,
+        "legacyTriggerVariables": {
+            "contributor": "trigger_contributor",
+            "goalAmount": 900, "completionTime": "trigger_time",
+        },
+    }
+    result = event_context_from_data(payload, "CommunityGoalEnded", "Twitch")
+    for secret in ("trigger_user", "trigger_channel", "trigger_goal", "trigger_contributor", "900", "1000", "trigger_time"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Twitch", "CommunityGoalEnded", payload)
+    assert "no documented WebSocket payload schema" in guidance
+    assert "Do not infer contributor, broadcaster, recipient" in guidance
+    assert "legacy trigger variables" in guidance
+    assert "do not generate a public reaction" in guidance
+
+
+def test_twitch_community_goal_ended_is_exact_source_and_event_scoped():
+    payload = {
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_channel"},
+        "finalAmount": 900,
+    }
+    other_source = event_context_from_data(payload, "YouTube", "Twitch")
+    assert "OPAQUE EVENT: Twitch.YouTube" in other_source
+    assert "injected_user" not in other_source
+    other_event = event_context_from_data(payload, "CommunityGoalContribution", "Twitch")
+    assert "OPAQUE EVENT: Twitch.CommunityGoalContribution" in other_event
+    assert "OPAQUE EVENT: Twitch.CommunityGoalEnded" not in other_event
