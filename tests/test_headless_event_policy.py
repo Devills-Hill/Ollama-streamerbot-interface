@@ -15932,3 +15932,66 @@ def test_joystick_tv_first_words_handles_malformed_payloads_and_source_isolation
     guidance = event_reaction_guidance("JoystickTv", "FirstWords", payload)
     assert "JoystickTvChatMessageEvent" in guidance
     assert "Withhold message text" in guidance
+
+
+
+def test_joystick_tv_follow_maps_followed_user_as_subject_without_inventing_actor():
+    payload = {
+        "eventId": "evt-follow", "occurredAt": "2026-12-22T12:00:00Z",
+        "isTest": False, "user": {
+            "id": "followed-1", "login": "new_viewer", "name": "New Viewer",
+            "type": "viewer", "role": 2, "isSubscribed": True, "isModerator": False,
+        },
+    }
+    result = event_context_from_data(payload, "Follow", "JoystickTv")
+    assert "JOYSTICK TV FOLLOW" in result
+    assert "followed_user(" in result and "login=new_viewer" in result
+    assert "role=2" in result and "isModerator=false" in result
+    assert "person who followed (the event subject)" in result
+    assert "not the broadcaster" in result
+
+
+def test_joystick_tv_follow_preserves_nullable_and_missing_fields():
+    result = event_context_from_data(
+        {"eventId": None, "occurredAt": None, "user": None},
+        "Follow", "JoystickTv",
+    )
+    assert "eventId=null" in result
+    assert "occurredAt=null" in result
+    assert "followed_user=unknown (null)" in result
+    missing = event_context_from_data({}, "Follow", "JoystickTv")
+    assert "followed_user=unknown (missing)" in missing
+    assert "isTest" not in missing
+
+
+def test_joystick_tv_follow_rejects_wrong_types_and_ignores_injected_roles():
+    payload = {
+        "isTest": 1, "broadcaster": {"name": "injected_channel"},
+        "actor": {"name": "injected_actor"}, "moderator": {"name": "injected_mod"},
+        "user": {
+            "id": 5, "login": [], "name": "valid", "type": 2, "role": True,
+            "isSubscribed": 1, "isModerator": "yes", "badges": {"isModerator": True},
+        },
+    }
+    result = event_context_from_data(payload, "Follow", "JoystickTv")
+    for marker in ("isTest=unknown (invalid)", "id=unknown (invalid)",
+                   "login=unknown (invalid)", "type=unknown (invalid)",
+                   "role=unknown (invalid)", "isSubscribed=unknown (invalid)",
+                   "isModerator=unknown (invalid)"):
+        assert marker in result
+    for secret in ("injected_channel", "injected_actor", "injected_mod"):
+        assert secret not in result
+    assert "undocumented properties ignored" in result
+
+
+def test_joystick_tv_follow_handles_malformed_payloads_and_source_isolation():
+    for malformed in (None, [], "follow", 9):
+        result = event_context_from_data(malformed, "Follow", "JoystickTv")
+        assert "malformed payload" in result
+    payload = {"user": {"name": "viewer"}}
+    assert "JOYSTICK TV FOLLOW" not in event_context_from_data(
+        payload, "Follow", "Twitch"
+    )
+    guidance = event_reaction_guidance("JoystickTv", "Follow", payload)
+    assert "JoystickTvUserEvent schema" in guidance
+    assert "person who followed" in guidance
