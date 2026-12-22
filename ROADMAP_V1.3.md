@@ -9347,3 +9347,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - All booleans require actual booleans. Timestamp-like values remain strings without schema date-time validation. The separate User Banned Action trigger variables `banDuration` and `banType` are not WebSocket payload fields. JSONSchemaFaker sample is synthetic, not live packet evidence.
 - Added adversarial regressions for metadata redaction/trust labels, nullable/malformed nested identities, strict booleans, injected role aliases, trigger-variable confusion and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level event:** `YouTube.UserTimedout`.
+
+
+#### Field-level traceability refresh — `YouTube.UserTimedout`
+
+- Re-opened the current official `YouTubeModerationTimeoutEvent` draft-04 schema. Root, `YouTubeBaseUser` and `YouTubeBroadcastWebsocketData` objects set `additionalProperties:false`; none contains a JSON Schema `required` array despite the rendered Properties labels.
+- Root fields: nullable `moderator`, `eventId`, `broadcast` and `targetUser`; string `publishedAt`; boolean `isTest`; integer `duration`. User fields: nullable string `id/login/name/url/profileImageUrl`, string `type`, booleans `isOwner/isModerator/isSponsor/isVerified`. Broadcast fields: nullable string resource metadata, five timestamp-like strings without a date-time format, and nullable string-array `tags`.
+- Role map: `data.moderator` is the nullable moderator actor; `data.targetUser` is the nullable timed-out person; `data.broadcast` is channel/resource context only. No separate broadcaster-person, actor alias, recipient or user role is defined. Null/malformed identities remain unknown; no substitution.
+- Hardened context construction so every retained moderator/target identity and role flag, broadcast field/tag, duration, `eventId`, `publishedAt` and `isTest` is marked untrusted. URL/email-shaped values are redacted; user profile/image URLs and undeclared fields are withheld.
+- Duration accepts signed integers and rejects booleans; role flags and `isTest` require actual booleans. Timestamp-like values remain strings without schema date-time validation. The separate Timeout User Action trigger variables are not WebSocket schema; the JSONSchemaFaker sample is synthetic, not live packet evidence.
+- Added adversarial regressions for URL/email redaction, all-field trust labels, nullability, strict primitive types, signed duration, injected role aliases, trigger-variable confusion and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** the YouTube catalogue is complete; proceed to the next source group in the roadmap's prescribed alphabetical sequence after verifying the manifest pointer.
