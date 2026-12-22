@@ -4865,7 +4865,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Pulsoid (1)
 
-- [ ] `Pulsoid.HeartRatePulse`
+- [x] `Pulsoid.HeartRatePulse` — documented `PulsoidHeartRatePulsePayload`; validates required integer `heartRate` and `measuredAt`, rejects booleans/wrong types, preserves unknown/missing distinctions, ignores undocumented properties, and treats measurements as sensitive without medical inference.
+#### Completed event disposition — `Pulsoid.HeartRatePulse`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/pulsoid/heart-rate-pulse
+- Canonical event/source: `Pulsoid.HeartRatePulse`.
+- Published schema: `PulsoidHeartRatePulsePayload`, object with `additionalProperties: false`; required integer properties `heartRate` and `measuredAt`. The published schema defines no numeric range and no time-unit interpretation for `measuredAt`; the generated JSONSchemaFaker example is not treated as a range or semantic contract.
+- Implementation: `headless_event_policy._pulsoid_heart_rate_pulse_context`, dispatched only for exact source/event pair (case-insensitive normalized matching).
+- Validation: accepts integers but excludes booleans; missing and invalid values remain distinguishable; malformed payloads produce unknown values; undocumented properties are ignored. Negative integers are retained because the schema publishes no minimum/maximum.
+- Safety: measurements are treated as sensitive. No identity, activity, emotional state, diagnosis or medical condition is inferred; no medical recommendations or public reactions are authorized by this event alone.
+- Four adversarial regression tests cover valid/negative integers, missing/null/wrong-type/malformed values, injected undocumented/identity/medical fields, and exact-source isolation/reaction suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
+
 
 #### Quote (2)
 
