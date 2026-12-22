@@ -2770,6 +2770,74 @@ def _kick_mass_gift_subscription_context(data: dict | None) -> str:
     )
 
 
+
+def _kick_resubscription_context(data: dict | None) -> str:
+    """Validate KickUserResubEvent without inventing broadcaster or gifter roles."""
+    if not isinstance(data, dict):
+        return "KICK RESUBSCRIPTION: malformed payload; subscriber and subscription facts are unknown. No public reaction is authorized."
+    parts = []
+    if "user" not in data:
+        parts.append("SUBSCRIBER=unknown (missing)")
+    elif data["user"] is None:
+        parts.append("SUBSCRIBER=unknown (null)")
+    elif not isinstance(data["user"], dict):
+        parts.append("SUBSCRIBER=unknown (invalid)")
+    else:
+        user = data["user"]
+        fields = []
+        allowed_user = {"id", "login", "name", "type", "profilePicture", "role", "isSubscribed"}
+        for key in ("id", "login", "name", "type"):
+            if key not in user:
+                fields.append(f"{key}=unknown (missing)")
+            elif user[key] is None and key != "type":
+                fields.append(f"{key}=null")
+            elif isinstance(user[key], str) and len(user[key]) <= 100 and not any(ord(ch) < 32 for ch in user[key]):
+                fields.append(f"{key}={' '.join(user[key].strip().split()) if user[key].strip() else 'present (empty)'}")
+            else:
+                fields.append(f"{key}=unknown (invalid)")
+        if "role" in user:
+            value = user["role"]
+            fields.append(f"role={value}" if isinstance(value, int) and not isinstance(value, bool) and value in (0, 1, 2, 3, 4) else "role=unknown (invalid)")
+        if "isSubscribed" in user:
+            value = user["isSubscribed"]
+            fields.append(f"isSubscribed={str(value).lower()}" if isinstance(value, bool) else "isSubscribed=unknown (invalid)")
+        if "profilePicture" in user:
+            value = user["profilePicture"]
+            fields.append("profilePicture=present (URL withheld)" if isinstance(value, str) and len(value) <= 2048 and not any(ord(ch) < 32 for ch in value) else "profilePicture=null" if value is None else "profilePicture=unknown (invalid)")
+        if set(user) - allowed_user:
+            fields.append("undocumented user properties ignored")
+        parts.append("SUBSCRIBER{" + ", ".join(fields) + "}")
+    for key in ("duration",):
+        if key not in data:
+            parts.append(f"{key}=unknown (missing)")
+        elif isinstance(data[key], int) and not isinstance(data[key], bool):
+            parts.append(f"{key}={data[key]}")
+        else:
+            parts.append(f"{key}=null" if data[key] is None else f"{key}=unknown (invalid)")
+    for key in ("subscribedAt", "expiresAt"):
+        if key not in data:
+            parts.append(f"{key}=unknown (missing)")
+        elif isinstance(data[key], str) and len(data[key]) <= 128 and not any(ord(ch) < 32 for ch in data[key]):
+            parts.append(f"{key}=present (unparsed)")
+        else:
+            parts.append(f"{key}=null" if data[key] is None else f"{key}=unknown (invalid)")
+    if "isTest" not in data:
+        parts.append("isTest=unknown (missing)")
+    elif isinstance(data["isTest"], bool):
+        parts.append(f"isTest={str(data['isTest']).lower()}")
+    else:
+        parts.append("isTest=unknown (invalid)")
+    if set(data) - {"user", "duration", "subscribedAt", "expiresAt", "isTest"}:
+        parts.append("undocumented top-level properties ignored")
+    return (
+        "KICK RESUBSCRIPTION: " + "; ".join(parts) +
+        ". user is the renewing subscriber only; no gifter, broadcaster, moderator or requester is defined. "
+        "Profile-picture URLs are withheld and never fetched; timestamps remain unparsed. "
+        "Preserve missing, null and invalid states. isTest=true suppresses public reactions; "
+        "this event alone does not authorize public output."
+    )
+
+
 def _kick_present_viewers_context(data: dict | None) -> str:
     """Keep undocumented Kick.PresentViewers payloads opaque and silent."""
     return (
@@ -10492,6 +10560,8 @@ def event_context_from_data(
         return _kick_follow_context(data)
     if str(source or "").strip().casefold() == "kick" and str(event_type or "").strip().casefold() == "giftsubscription":
         return _kick_gift_subscription_context(data)
+    if str(source or "").strip().casefold() == "kick" and str(event_type or "").strip().casefold() == "resubscription":
+        return _kick_resubscription_context(data)
     if str(source or "").strip().casefold() == "kick" and str(event_type or "").strip().casefold() == "massgiftsubscription":
         return _kick_mass_gift_subscription_context(data)
     if str(source or "").strip().casefold() == "kick" and str(event_type or "").strip().casefold() == "presentviewers":
@@ -11519,6 +11589,8 @@ def event_reaction_guidance(
         return "Kick.Follow uses KickUserFollow. user is the follower; the schema does not define a broadcaster, moderator or event requester. timestamp is an optional string and is not parsed into an inferred time. Profile-picture URLs are withheld and never fetched. Preserve missing, null and invalid values distinctly; this event alone does not authorize a public reaction."
     if str(source or "").strip().casefold() == "kick" and name == "giftsubscription":
         return "Kick.GiftSubscription uses KickGiftSubscriptionEvent. user is the gifter and recipient is the distinct gifted subscriber; isAnonymous=true suppresses gifter identity, not recipient identity. isTest=true suppresses public reactions. subscribedAt and expiresAt remain unparsed strings. Profile-picture URLs are withheld and never fetched. No broadcaster, moderator or event requester is defined; this event alone does not authorize public output."
+    if str(source or "").strip().casefold() == "kick" and name == "resubscription":
+        return "Kick.Resubscription uses KickUserResubEvent. user is the renewing subscriber only; no gifter, broadcaster, moderator or requester is defined. Validate optional nullable user identity fields, role enum 0..4, isSubscribed, integer duration, string subscribedAt/expiresAt and boolean isTest strictly. Profile-picture URLs are withheld and timestamps remain unparsed. isTest=true suppresses public reactions; this event alone does not authorize public output."
     if str(source or "").strip().casefold() == "kick" and name == "massgiftsubscription":
         return "Kick.MassGiftSubscription uses KickMassGiftSubscriptionEvent. user is the gifter and each recipients entry is a distinct gifted subscriber; isAnonymous=true suppresses only gifter identity. Validate documented nullable identities, recipient array, role enum 0..4, booleans and strings strictly; timestamps remain unparsed and profile-picture URLs are withheld. No broadcaster or moderator is defined. isTest=true suppresses public reactions; this event alone does not authorize public output."
     if str(source or "").strip().casefold() == "kick" and name == "presentviewers":
