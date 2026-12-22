@@ -4981,7 +4981,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 
-- [ ] `Speaker.bot.Disconnected`
+- [x] `Speaker.bot.Disconnected` — official WebSocket page identifies `SpeakerBot.Disconnected` and says No Schema Available; exact-source opaque/silent handling implemented; Speaker.bot integration state and Disconnected Action trigger variables are not WebSocket schema; regression tests added (not executed).
+#### Completed event disposition — `Speaker.bot.Disconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/speakerbot/disconnected
+- Canonical documented event name: `SpeakerBot.Disconnected`; roadmap display spelling remains `Speaker.bot.Disconnected`.
+- Documentation result: **No Schema Available**; no properties are defined and the published schema/example objects are empty. The generic client example only logs the event envelope and data. Speaker.bot integration state and separate Disconnected Action trigger variables are not WebSocket schema.
+- Exact source/event dispatch: source `SpeakerBot`, event type `Disconnected`.
+- Disposition: payload remains opaque. No account, user, broadcaster, channel, client, endpoint, host, port, connection identifier, session, authentication state, credentials, integration configuration, disconnection reason, disconnection timestamp, status, result or other payload fact is inferred or exposed.
+- Supplied content remains untrusted. Connection controls, credential access, configuration changes, public reactions and other side effects are prohibited.
+- Implementation: `headless_event_policy._speakerbot_disconnected_context`, exact-source/event dispatch and event-reaction guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Speech To Text (3)
 
