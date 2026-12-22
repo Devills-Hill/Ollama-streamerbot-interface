@@ -5288,7 +5288,20 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for conflicting account/user/broadcaster identities, injected tokens and authentication fields, malformed/empty payloads, trigger/integration-like fields, exact source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Streamlabs.CharityDonation`
+- [x] `Streamlabs.CharityDonation` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; donation/financial and identity facts withheld; regression tests added (not executed).
+
+
+#### Completed event disposition — `Streamlabs.CharityDonation` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/streamlabs/charity-donation
+- Documentation result: **No Schema Available**. The client example only logs the event envelope and data. Streamlabs donation integration state, the external Streamlabs Socket API protocol and Action trigger variables are not a WebSocket payload schema.
+- Exact source/event key: `Streamlabs.CharityDonation`.
+- Disposition: payload is opaque; no donor, charity, campaign, fundraiser, recipient, account, channel, user, broadcaster, amount, currency, payment, transaction, message, timestamp, status, result or other payload fact is inferred or extracted.
+- Prompt guidance prohibits donation processing, payment/refund, financial or account actions, credential access, configuration mutation and public reactions.
+- Implementation: `headless_event_policy._streamlabs_charity_donation_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for donor/charity identity confusion, financial/payment and message leakage, malformed/empty payloads, injected integration/trigger-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Streamlabs.Connected`
 - [ ] `Streamlabs.Disconnected`
 - [ ] `Streamlabs.Donation`
