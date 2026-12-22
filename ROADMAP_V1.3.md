@@ -3413,7 +3413,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for injected flip/orientation/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Elgato.CameraHubWebcamFocusChanged`
+- [x] `Elgato.CameraHubWebcamFocusChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubWebcamFocusChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-focus-changed
+- Documentation result: **No Schema Available**. No payload properties are published; the client example only subscribes and logs. Elgato Action trigger variables are not WebSocket schema.
+- Exact source/event key: `Elgato.CameraHubWebcamFocusChanged`.
+- Disposition: payload is opaque. Focus state, focus mode, focus distance/value/units, autofocus state, focus lock, previous/current setting, lens/camera/webcam/device identity/model, media properties, prompter, channel, user/owner/broadcaster, identifiers, content and timestamp remain unknown.
+- Prompt guidance prohibits inferring focus/device details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_focus_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected focus/autofocus/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Elgato.CameraHubWebcamISOChanged`
 - [ ] `Elgato.CameraHubWebcamLensChanged`
 - [ ] `Elgato.CameraHubWebcamLiveISOChanged`
