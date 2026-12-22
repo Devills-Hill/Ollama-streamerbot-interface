@@ -3998,7 +3998,13 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Values represent aggregate subscriber-count measurements only. No subscriber identity, broadcaster, moderator or actor is defined.
 - Added four adversarial regression tests for aggregate values, nullable/missing fields, wrong types/range neutrality, injected identities and source isolation. Tests not run; no live packet acceptance is claimed.
 
-- [ ] `Joystick Tv.Subscription`
+#### Completed event disposition — `JoystickTv.Subscription`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/subscription; schema `JoystickTvUserEvent` defines nullable string `eventId`/`occurredAt`, boolean `isTest`, and nullable `user` object. Nested user properties are nullable string `id`/`login`/`name`, string `type`, role integer enum 0..4, and boolean `isSubscribed`/`isModerator`. The JSON Schema has no required array; absent values remain unknown and additional properties are disallowed.
+- Added exact-source handling with strict nested type/enum validation, missing/null/invalid distinctions and undocumented-field isolation. The user is only the event-associated person; no broadcaster, moderator actor, recipient, subscription tier, duration or gift count is inferred.
+- Added four adversarial regression tests for user mapping, nullable/missing fields, invalid/injected values, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
+
+- [x] `Joystick Tv.Subscription`
 - [ ] `Joystick Tv.TipGoalIncreased`
 - [ ] `Joystick Tv.TipGoalMet`
 - [ ] `Joystick Tv.TipMenuItemTipped`
