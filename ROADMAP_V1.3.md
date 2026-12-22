@@ -4933,7 +4933,20 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Four adversarial regression tests cover documented fields, argument secrecy, malformed/invalid values, missing/nullable metadata, exact source isolation and side-effect suppression.
 - Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Raw.SubAction`
+- [x] `Raw.SubAction` — documented `SubActionEvent` schema implemented with GUID validation, full documented numeric type enum, opaque arguments, separate nullable action-associated user, and adversarial regression coverage (tests not executed).
+#### Completed event disposition — `Raw.SubAction` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/raw/sub-action
+- Schema: `SubActionEvent`. Required fields: GUID-formatted string `id`, `actionId`, and `parentId`; integer `type` from the published `SubActionType` enum; and nullable `user` (required property, either null or `BaseViewer`). Optional `name`, `parentName`, and `group` are nullable strings; `arguments` is a nullable object with arbitrary properties.
+- Nested `BaseViewer`: nullable string `display`, `id`, `name`, and `type`; required integer `role` enum 0–4; required boolean `subscribed`. Additional top-level and nested viewer properties are not accepted as documented facts.
+- Exact source/event key: `Raw.SubAction`.
+- Implementation: `headless_event_policy._raw_sub_action_context`, dispatched only for the exact Raw source and SubAction event. GUID values are canonicalized/validated; the complete published numeric `SubActionType` enum is enforced.
+- Arguments remain opaque and withheld. Numeric sub-action type is reported only as its documented enum value; no behavior, execution effect, or instruction is inferred from it.
+- The nullable associated user is not assumed to be the executor, requester, trigger actor or broadcaster. Missing, null and invalid states remain distinct.
+- No sub-action execution/replay, file/process/network/device/account mutation, credential access or public reaction is authorized.
+- Four adversarial regression tests cover schema validation, GUID and enum rejection, argument secrecy, nullable/missing fields, exact source isolation and side-effect suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
+
 
 #### Shopify (2)
 
