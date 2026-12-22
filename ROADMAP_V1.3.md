@@ -5445,6 +5445,16 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._vtube_studio_model_animation_context`, exact-source/event dispatch and exact-event reaction guidance.
 - Regression coverage added for payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Completed event disposition — `Vtube Studio.ModelClicked` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/vtube-studio/model-clicked
+- Documentation result: **No Schema Available**. The official client example only logs the event envelope and data. The separate Model Clicked Action trigger documents `clickedArtMeshCount`, `clickPosition.X/Y`, `modelLoaded`, `modelWasClicked`, `mouseButtonId` and `windowSize.X/Y` variables for Action execution; these are not a WebSocket payload schema. Its description says the trigger can also fire for clicks anywhere in the VTube Studio window, depending on configuration, even when the model was not clicked.
+- Exact source/event key: `VTubeStudio.ModelClicked`.
+- Disposition: payload is opaque; no click position, ArtMesh count, model-loaded/clicked state, mouse button, window dimensions, click target, model identity, connection/session state, host, port, endpoint, authentication, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted. Do not claim that a model was clicked.
+- Integration configuration and Action trigger variables are not WebSocket schema. Supplied content remains untrusted; click simulation, model control, connection control, authentication, credential access, configuration mutation, remote commands and public reactions are prohibited.
+- Implementation: `headless_event_policy._vtube_studio_model_clicked_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Regression coverage added for payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
 #### Vtube Studio (11)
 
 - [x] `Vtube Studio.BackgroundChanged` — canonical WebSocket event `VTubeStudio.BackgroundChanged`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Background Changed Action trigger exposes `backgroundName`, not WebSocket schema; no background, file, image, identity, connection or credential facts inferred; four adversarial regression tests added (not executed).
@@ -5453,7 +5463,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Vtube Studio.HotkeyTriggered` — canonical WebSocket event `VTubeStudio.HotkeyTriggered`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Hotkey Triggered Action trigger variables are not WebSocket schema; no hotkey, model, identity, connection or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Vtube Studio.ItemEvent` — canonical WebSocket event `VTubeStudio.ItemEvent`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Item Event Action trigger variables are not WebSocket schema; no item, position, identity, model, connection or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Vtube Studio.ModelAnimation` — canonical WebSocket event `VTubeStudio.ModelAnimation`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Model Animations Action trigger variables are not WebSocket schema; no animation, model, identity, connection or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Vtube Studio.ModelClicked`
+- [x] `Vtube Studio.ModelClicked` — canonical WebSocket event `VTubeStudio.ModelClicked`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Model Clicked Action trigger variables are not WebSocket schema and permit configured window-wide clicks; no click, position, model, identity, connection or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Vtube Studio.ModelConfigChanged`
 - [ ] `Vtube Studio.ModelLoaded`
 - [ ] `Vtube Studio.ModelUnloaded`
