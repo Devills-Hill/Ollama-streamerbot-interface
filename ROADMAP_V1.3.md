@@ -7083,8 +7083,8 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/present-viewers
 - The official WebSocket page explicitly states `No Schema Available`. No payload contract is inferred.
 - Exact source/event key: `YouTube.PresentViewers`.
-- The separate Present Viewers Action trigger documentation describes a chat-activity threshold and an Action variable `%users%` list. It also states YouTube does not provide a live viewer list. These Action trigger variables are not WebSocket payload schema and are not imported.
-- Do not infer viewer identities/lists, present/absent status, last-activity timestamps, threshold, live state, broadcaster, event ID, timestamp or other payload facts.
+- The separate Present Viewers Action trigger exposes `%users%`, `%isLive%` and `%isTest%`. Its notes describe a chat-activity threshold checked every minute (default threshold five minutes) and explicitly state YouTube does not provide a live viewer list. These Action variables/settings are not WebSocket payload schema and are not imported.
+- The WebSocket page documents no payload properties, types, nullability, required fields, nested definitions or additional-property policy. Do not infer viewer identities/lists, present/absent status, last-activity timestamps, threshold, live state, broadcaster, event ID, timestamp or any other payload facts.
 - Implementation: `headless_event_policy._youtube_present_viewers_context`, exact YouTube/PresentViewers dispatch and dedicated opaque/silent guidance.
 - Adversarial regression coverage injects viewer/user/moderator/broadcaster identities, viewer counts, presence flags, threshold, timestamps, Action-like variables and URLs; asserts no payload facts leak, no public reaction is authorized, null/non-object payloads remain opaque and other sources cannot inherit this contract.
 - Tests added but not executed; no live packet acceptance is claimed.
@@ -9271,3 +9271,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Hardened event context and guidance so poll strings, option text, identifiers, timestamps, `isTest` and every broadcast field/tag are marked untrusted. URL/email values are redacted; no URL is fetched. Trigger variables are not treated as WebSocket schema.
 - Added two adversarial regressions for untrusted-value redaction, signed integer handling, nullability, strict primitive types, undeclared-field rejection and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level event:** `YouTube.PresentViewers`.
+
+
+#### Field-level traceability refresh — `YouTube.PresentViewers` (opaque)
+
+- Re-opened the current official WebSocket event page. It still explicitly states `No Schema Available`; therefore there are no documented payload properties, types, nullability rules, required fields, nested definitions or additional-property policy to map.
+- The exact `YouTube.PresentViewers` contract remains fully opaque and silent. No viewer identity/list, presence state, last-activity time, threshold, live state, broadcaster, event ID, timestamp or other fact is extracted from payloads.
+- Separately audited the official Present Viewers Action trigger page: `%users%` is an Action-only list, `%isLive%` and `%isTest%` are Action variables, and its notes describe a chat-activity threshold checked every minute (default five minutes). The notes explicitly state YouTube does not provide a live viewer list. None of these Action variables/settings describes a WebSocket payload.
+- Confirmed the formatter remains payload-invariant, exact-source/event scoped and non-reactive. Arbitrary, nested, malformed, Action-shaped and instruction-shaped payload content remains opaque and is never followed.
+- Added two further adversarial regressions for Action-variable/threshold injection, payload invariance and exact source/event isolation. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `YouTube.SevenTVEmoteAdded`.
