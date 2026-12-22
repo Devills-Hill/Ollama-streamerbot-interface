@@ -9449,3 +9449,50 @@ def test_elgato_camera_hub_webcam_bitrate_changed_is_opaque_for_null_and_malform
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamBitrateChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_webcam_brightness_changed_is_opaque_and_source_isolated():
+    payload = {
+        "brightness": 0.85, "brightnessValue": 85, "value": 85,
+        "scale": "percent", "units": "%", "previousBrightness": 0.5,
+        "exposure": 1.25, "gain": 12, "contrast": 20,
+        "lens": {"name": "Private lens", "id": "private-lens-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "camera": {"model": "Private camera", "id": "private-camera-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamBrightnessChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamBrightnessChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "0.85", "85", "percent", "%", "0.5", "1.25", "12", "20",
+        "Private lens", "private-lens-id", "Private webcam", "private-webcam-id",
+        "Private camera", "private-camera-id", "Private device", "private-device-id",
+        "Private prompter", "Private channel", "injected_owner",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamBrightnessChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamBrightnessChanged"
+    )
+
+
+def test_elgato_camera_hub_webcam_brightness_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"brightness": None, "exposure": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamBrightnessChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamBrightnessChanged" in result
+        assert "no published WebSocket payload schema" in result
