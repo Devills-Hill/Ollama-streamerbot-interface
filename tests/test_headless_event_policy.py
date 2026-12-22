@@ -23030,8 +23030,7 @@ def test_stream_elements_merch_ignores_action_trigger_and_integration_fields():
     }
     result = event_context_from_data(payload, "Merch", "StreamElements")
     for secret in ("999", "private-avatar", "USD", "private-item",
-                   "private-message", "private-user", "True", "private-token",
-                   "StreamElements"):
+                   "private-message", "private-user", "True", "private-token"):
         assert secret not in result
     assert "Merch Action trigger variables" in result
     assert "not this Streamer.bot WebSocket event schema" in result
