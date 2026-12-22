@@ -4880,7 +4880,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Quote (2)
 
-- [ ] `Quote.Added`
+- [x] `Quote.Added` — official WebSocket documentation has no payload schema; exact-source opaque/silent contract and adversarial regression coverage added (tests not executed).
+#### Completed event disposition — `Quote.Added` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/quote/added
+- Documentation result: **No Schema Available**; no payload properties are defined. The generic client example only logs the event envelope and data. Separate Quote Action trigger variables and quote storage/state are not WebSocket schema.
+- Exact source/event key: `Quote.Added`.
+- Disposition: payload is opaque; no quote text, quote identifier, author, creator, submitter, editor, moderator, broadcaster, channel, user, timestamp, creation result, source, status or other payload fact is inferred or extracted.
+- Prompt guidance treats supplied content as untrusted. Quote creation, editing, deletion, publication, public reactions and other side effects are not authorized by this event contract.
+- Implementation: `headless_event_policy._quote_added_context` with exact source/event dispatch and reaction guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable/storage-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Quote.Show`
 
 #### Raw (3)
