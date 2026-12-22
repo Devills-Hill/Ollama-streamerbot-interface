@@ -480,6 +480,15 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Regression coverage: conflicting/injected user, broadcaster, recipient, community-goal, contribution, amount, currency, progress, timestamp, message and transaction fields remain undisclosed; silence guidance and source isolation are covered. Tests added, not executed.
 - Audit: exact official CommunityGoalContribution page inspected and confirmed schema absence; no live packet acceptance claimed.
 
+#### Field-level schema traceability — `Twitch.CommunityGoalContribution`
+
+- Official schema result: the WebSocket page states **No Schema Available** and supplies only a generic client example that subscribes and logs `event.source`, `event.type` and `data`.
+- Documented payload paths: none. Consequently, no payload field names, types, nullability, requiredness, bounds, enumerations or nested-object contracts are established. Only the outer event identity `source=Twitch`, `type=CommunityGoalContribution` is documented.
+- Role map and fact map: none. Contributor/actor, broadcaster/channel, recipient/target, community goal, contribution amount, currency, progress, timestamp, message, transaction and account details all remain unknown, even when plausible values appear in `data`.
+- Exact-source implementation: `_twitch_community_goal_contribution_context` returns fixed opaque guidance without reading payload fields; dispatch is keyed to the exact Twitch/`CommunityGoalContribution` pair. Event guidance prohibits trigger-variable and sibling-event inference and public reactions.
+- Action-trigger variables, integration settings, generated examples and other event schemas are not WebSocket payload evidence. No live packet or installed-version acceptance is claimed.
+- Four regression tests now exist: injected-field secrecy, null/malformed/non-object payloads, trigger/sibling-contract rejection and exact source/event isolation. Tests were added but not executed.
+
 - [x] `Twitch.CommunityGoalEnded` — official WebSocket page explicitly reports **No Schema Available**; exact-source opaque/silent handling and regression coverage added (not executed).
 #### Completed event disposition — `Twitch.CommunityGoalEnded` (opaque; no published schema)
 
