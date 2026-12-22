@@ -21496,3 +21496,76 @@ def test_patreon_pledge_updated_is_exact_source_only_and_suppresses_side_effects
     assert "Private Patron" not in patreon and "private-pledge" not in patreon
     guidance = event_reaction_guidance("Patreon", "PledgeUpdated", payload)
     assert "no financial actions, refunds, account changes, membership changes, credential access, public reactions or other side effects are authorized" in guidance
+
+
+def test_pulsoid_heart_rate_pulse_accepts_documented_integer_measurements():
+    result = event_context_from_data(
+        {"heartRate": 87, "measuredAt": 1734567890},
+        "HeartRatePulse", "Pulsoid",
+    )
+    assert "heartRate=87" in result
+    assert "measuredAt=1734567890" in result
+    assert "measurements as sensitive" in result
+    assert "not authorize a public reaction" in result
+
+    # The published schema defines integer types but no numeric ranges or time units.
+    negative = event_context_from_data(
+        {"heartRate": -259, "measuredAt": -520},
+        "HeartRatePulse", "Pulsoid",
+    )
+    assert "heartRate=-259" in negative
+    assert "measuredAt=-520" in negative
+    assert "BPM" not in negative
+
+
+def test_pulsoid_heart_rate_pulse_rejects_missing_null_and_non_integer_values():
+    cases = (
+        ({}, "unknown (missing)"),
+        ({"heartRate": 80}, "measuredAt=unknown (missing)"),
+        ({"measuredAt": 123}, "heartRate=unknown (missing)"),
+        ({"heartRate": None, "measuredAt": 123}, "heartRate=unknown (invalid; expected integer)"),
+        ({"heartRate": 80, "measuredAt": None}, "measuredAt=unknown (invalid; expected integer)"),
+        ({"heartRate": 80.5, "measuredAt": 123}, "heartRate=unknown (invalid; expected integer)"),
+        ({"heartRate": "80", "measuredAt": 123}, "heartRate=unknown (invalid; expected integer)"),
+        ({"heartRate": True, "measuredAt": False}, "heartRate=unknown (invalid; expected integer)"),
+    )
+    for payload, expected in cases:
+        result = event_context_from_data(payload, "HeartRatePulse", "Pulsoid")
+        assert expected in result
+    for payload in (None, [], "pulse", 5):
+        result = event_context_from_data(payload, "HeartRatePulse", "Pulsoid")
+        assert "malformed payload" in result
+        assert "heartRate=unknown" in result
+        assert "measuredAt=unknown" in result
+
+
+def test_pulsoid_heart_rate_pulse_ignores_undocumented_and_sensitive_identity_fields():
+    payload = {
+        "heartRate": 92, "measuredAt": 123456,
+        "user": {"name": "PrivateUser"}, "broadcaster": "PrivateBroadcaster",
+        "device": "PrivateDevice", "diagnosis": "InjectedDiagnosis",
+        "activity": "InjectedActivity", "timestamp": "InjectedTimestamp",
+        "medicalCondition": "InjectedCondition", "extra": "InjectedExtra",
+    }
+    result = event_context_from_data(payload, "HeartRatePulse", "Pulsoid")
+    assert "heartRate=92" in result and "measuredAt=123456" in result
+    for secret in ("PrivateUser", "PrivateBroadcaster", "PrivateDevice",
+                   "InjectedDiagnosis", "InjectedActivity", "InjectedTimestamp",
+                   "InjectedCondition", "InjectedExtra"):
+        assert secret not in result
+    assert "undocumented properties ignored" in result
+    assert "do not infer identity" in result
+    assert "measurements as sensitive" in result
+
+
+def test_pulsoid_heart_rate_pulse_is_exact_source_only_and_suppresses_public_reactions():
+    payload = {"heartRate": 90, "measuredAt": 123}
+    pulsoid = event_context_from_data(payload, "HeartRatePulse", "Pulsoid")
+    other = event_context_from_data(payload, "HeartRatePulse", "HypeRate")
+    assert "PULSOID HEART RATE PULSE" in pulsoid
+    assert "PULSOID HEART RATE PULSE" not in other
+    assert "HYPERATE HEART RATE PULSE" not in pulsoid
+    guidance = event_reaction_guidance("Pulsoid", "HeartRatePulse", payload)
+    assert "required integer properties" in guidance
+    assert "measurements as sensitive" in guidance
+    assert "do not authorize a public reaction" in guidance
