@@ -3990,7 +3990,14 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - No human actor, broadcaster, participant or recipient is defined. Expiry metadata does not establish subathon duration, a target or other outcome.
 - Added four adversarial regression tests for documented metadata, missing/null/invalid values, injected identities/reasons, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
 
-- [ ] `Joystick Tv.SubscriberCountUpdate`
+- [x] `Joystick Tv.SubscriberCountUpdate` — official `JoystickTvCountEvent` schema; aggregate count contract and adversarial tests added (not executed).
+#### Completed event disposition — `JoystickTv.SubscriberCountUpdate`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/subscriber-count-update; schema `JoystickTvCountEvent` defines nullable string `eventId` and `occurredAt`, boolean `isTest`, and integer `count`, `previous` and `change`. `additionalProperties:false`; there is no top-level `required` array, so absent values remain unknown.
+- Added exact-source handling with strict integer validation (booleans excluded), strict boolean/string validation, missing/null/invalid distinctions and undocumented-field isolation. No numeric range is invented; negative integers remain valid under the published schema.
+- Values represent aggregate subscriber-count measurements only. No subscriber identity, broadcaster, moderator or actor is defined.
+- Added four adversarial regression tests for aggregate values, nullable/missing fields, wrong types/range neutrality, injected identities and source isolation. Tests not run; no live packet acceptance is claimed.
+
 - [ ] `Joystick Tv.Subscription`
 - [ ] `Joystick Tv.TipGoalIncreased`
 - [ ] `Joystick Tv.TipGoalMet`
