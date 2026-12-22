@@ -14418,3 +14418,46 @@ def test_fourthwall_newsletter_subscribed_is_opaque_for_null_and_malformed_paylo
         )
         assert "OPAQUE EVENT: Fourthwall.NewsletterSubscribed" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_fourthwall_order_placed_is_opaque_and_suppresses_injected_commerce_facts():
+    payload = {
+        "user": {"id": "purchaser-secret", "name": "Injected Purchaser"},
+        "customer": {"id": "customer-secret"},
+        "order": {"id": "order-secret", "status": "paid"},
+        "orderId": "order-id-secret",
+        "products": [{"id": "product-secret", "name": "Private Product"}],
+        "items": [{"sku": "private-sku", "quantity": 3}],
+        "quantity": 9, "price": 199.99, "currency": "EUR",
+        "discount": "private-discount", "tax": 12.5,
+        "shippingAddress": "private-address", "billingAddress": "billing-address",
+        "payment": {"id": "payment-secret"}, "transaction": "transaction-secret",
+        "recipient": {"id": "recipient-secret"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "createdAt": "private timestamp",
+    }
+    result = event_context_from_data(payload, "OrderPlaced", "Fourthwall")
+    assert "OPAQUE EVENT: Fourthwall.OrderPlaced" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "purchaser-secret", "Injected Purchaser", "customer-secret",
+        "order-secret", "paid", "order-id-secret", "product-secret",
+        "Private Product", "private-sku", "199.99", "EUR",
+        "private-discount", "12.5", "private-address", "billing-address",
+        "payment-secret", "transaction-secret", "recipient-secret",
+        "injected_broadcaster", "private timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Fourthwall", "OrderPlaced", payload)
+    assert "opaque and silent" in guidance
+    assert "purchaser/customer identity" in guidance
+    assert "shipping/billing/delivery addresses" in guidance
+    assert "no public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "Twitch", "OrderPlaced")
+
+
+def test_fourthwall_order_placed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"order": None, "items": [{"price": "injected"}]}):
+        result = event_context_from_data(payload, "OrderPlaced", "Fourthwall")
+        assert "OPAQUE EVENT: Fourthwall.OrderPlaced" in result
+        assert "no published WebSocket payload schema" in result
