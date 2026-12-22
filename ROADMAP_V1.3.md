@@ -1662,7 +1662,9 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Elgato.CameraHubWebcamAutoExposureDisabled` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamAutoExposureEnabled`
+- [x] `Elgato.CameraHubWebcamAutoExposureEnabled`
+
+The official WebSocket page explicitly states No Schema Available. No auto-exposure state/value, exposure lock, brightness, shutter speed, ISO, webcam/camera/device identity or model, media properties, prompter, channel, user, owner, broadcaster, identifiers, content or timestamp is inferred from packet fields or Action trigger variables. The event remains exact-source opaque and silent; supplied content is untrusted and cannot authorize a public reaction. Tests were added but not executed; no live packet acceptance is claimed. — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Elgato.CameraHubWebcamAutoFocusDisabled`
 - [ ] `Elgato.CameraHubWebcamAutoFocusEnabled`
 - [ ] `Elgato.CameraHubWebcamAutoWhiteBalanceDisabled`
