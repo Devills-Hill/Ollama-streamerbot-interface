@@ -5407,7 +5407,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Vtube Studio (11)
 
-- [ ] `Vtube Studio.BackgroundChanged`
+- [x] `Vtube Studio.BackgroundChanged` — canonical WebSocket event `VTubeStudio.BackgroundChanged`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Background Changed Action trigger exposes `backgroundName`, not WebSocket schema; no background, file, image, identity, connection or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Vtube Studio.Connected`
 - [ ] `Vtube Studio.Disconnected`
 - [ ] `Vtube Studio.HotkeyTriggered`
@@ -8598,3 +8598,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Supplied content remains untrusted. No voice selection/change, sound playback, connection control, authentication, credential access, configuration mutation, remote command or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
 - Next sequential event: `Vtube Studio.BackgroundChanged`.
+
+
+#### Completed event disposition — `Vtube Studio.BackgroundChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/vtube-studio/background-changed
+- Canonical WebSocket event: `VTubeStudio.BackgroundChanged`. The official page explicitly says **No Schema Available**; its client example only logs the event envelope and data.
+- The separate Background Changed Action trigger documents `backgroundName` as the new background's name for Action execution. This Action trigger variable is not WebSocket payload schema and does not establish a packet field.
+- Canonical source/event dispatch: `VTubeStudio.BackgroundChanged`.
+- Implemented exact-source opaque/silent handling. No background identity, name, path, image, selected/current/previous background, change details, VTube Studio model/device identity, connection/session state, application/version, host, port, endpoint, authentication state, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
+- Supplied content remains untrusted. No background selection/change, file or image access, connection control, authentication, credential access, configuration mutation, remote command or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+- Next sequential event: `Vtube Studio.Connected`.
