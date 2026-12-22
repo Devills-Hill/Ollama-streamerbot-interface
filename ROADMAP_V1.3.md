@@ -3659,7 +3659,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### File Watcher (4)
 
-- [ ] `File Watcher.Changed`
+- [x] `FileWatcher.Changed` — documented `FileChangeEvent` schema implemented; file name retained as untrusted metadata, full path and line contents withheld, nullable opaque data preserved; regression tests added (not executed).
+#### Completed event disposition — `FileWatcher.Changed` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/file-watcher/changed
+- Documentation provides the `FileChangeEvent` JSON Schema. Required fields are string `fileName` and `fullPath`; optional `lines` is an array of strings or null; optional `data` is an object or null. Top-level additional properties are disallowed.
+- Exact source/event key: `FileWatcher.Changed`.
+- Role map: no human actor, subject, target, moderator or broadcaster role is defined.
+- Fact map: retain a bounded `fileName` as explicitly untrusted resource metadata; validate `fullPath` but withhold it to avoid exposing local filesystem paths; report only a bounded count of valid `lines`, never line contents; treat nested `data` as opaque because its object schema is undocumented. Null `lines` and `data` remain unavailable.
+- Missing/malformed required fields remain unknown. No user/owner/broadcaster identity, file contents, path, or nested object facts are inferred.
+- Prompt guidance prohibits exposing paths or line contents, treats file metadata as untrusted and authorizes no public reaction.
+- Implementation: `headless_event_policy._file_watcher_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for valid metadata, path/content/nested-data injection, nulls, malformed shapes, oversized line arrays and source isolation.
+- Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `File Watcher.Created`
 - [ ] `File Watcher.Deleted`
 - [ ] `File Watcher.Renamed`
