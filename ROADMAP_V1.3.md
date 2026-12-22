@@ -8562,6 +8562,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source opaque/silent handling. No connection state, connection/session identifier, Voicemod account or device identity, application/version, host, port, endpoint, authentication state, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
 - Voicemod integration configuration, connection settings and Action trigger variables are not this event's WebSocket payload schema. Supplied content remains untrusted. No connection control, reconnection, authentication, credential access, configuration mutation, remote command or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+- Next sequential event: `Voicemod.SoundboardChanged`.
 
 
 #### Completed event disposition — `Voicemod.Disconnected` (safely opaque)
