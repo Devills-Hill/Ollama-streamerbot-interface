@@ -23169,3 +23169,63 @@ def test_stream_loots_card_redeemed_is_exact_source_only_and_suppresses_side_eff
     guidance = event_reaction_guidance("StreamLoots", "CardRedeemed", payload)
     assert "No card redemption, game control" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_stream_loots_pack_gifted_keeps_undocumented_gift_payload_opaque():
+    payload = {
+        "username": "private-giver", "user": {"login": "injected_giver"},
+        "recipient": {"login": "injected_recipient"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "packName": "private-pack", "packId": "private-pack-id",
+        "quantity": 3, "giftCount": 4, "amount": 99.95,
+        "currency": "EUR", "message": "private-gift-message",
+        "transactionId": "private-transaction", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "PackGifted", "StreamLoots")
+    assert "OPAQUE EVENT: StreamLoots.PackGifted" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-giver", "injected_giver", "injected_recipient",
+        "injected_broadcaster", "private-pack", "private-pack-id", "99.95",
+        "private-gift-message", "private-transaction", "private-timestamp", "EUR",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamLoots", "PackGifted", payload)
+    assert "opaque and silent" in guidance
+    assert "No gifting/purchase/refund operation" in guidance
+
+
+def test_stream_loots_pack_gifted_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"packName": None, "recipient": ["bad"]}):
+        result = event_context_from_data(payload, "PackGifted", "StreamLoots")
+        assert "OPAQUE EVENT: StreamLoots.PackGifted" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_stream_loots_pack_gifted_ignores_trigger_and_integration_fields():
+    payload = {
+        "packName": "private-pack", "packId": "private-id",
+        "quantity": 5, "giftCount": 6, "amount": 100,
+        "alertsWidgetUrl": "private-widget-url", "accessToken": "private-token",
+        "eventSource": "StreamLoots",
+    }
+    result = event_context_from_data(payload, "PackGifted", "StreamLoots")
+    for secret in ("private-pack", "private-id", "5", "6", "100",
+                   "private-widget-url", "private-token"):
+        assert secret not in result
+    assert "Pack Gifted Action trigger" in result
+    assert "provides no payload schema" in result
+
+
+def test_stream_loots_pack_gifted_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"packName": "private-pack", "recipient": "private-recipient"}
+    result = event_context_from_data(payload, "PackGifted", "StreamLoots")
+    wrong_source = event_context_from_data(payload, "PackGifted", "StreamElements")
+    wrong_type = event_context_from_data(payload, "PackPurchased", "StreamLoots")
+    assert "OPAQUE EVENT: StreamLoots.PackGifted" in result
+    assert "OPAQUE EVENT: StreamLoots.PackGifted" not in wrong_source
+    assert "OPAQUE EVENT: StreamLoots.PackGifted" not in wrong_type
+    assert "private-pack" not in result
+    guidance = event_reaction_guidance("StreamLoots", "PackGifted", payload)
+    assert "No gifting/purchase/refund operation" in guidance
+    assert "public reaction is authorized" in guidance
