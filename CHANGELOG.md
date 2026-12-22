@@ -4234,3 +4234,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.StreamStarted` against the official `JoystickTvStreamEvent` schema. Added exact-source handling for nullable eventId/occurredAt/channelId strings and boolean isTest/isLive, preserving missing/null/invalid distinctions and ignoring undocumented fields. channelId is not promoted to a human or broadcaster identity; no stream-start cause is inferred. Added four adversarial regression tests for schema fields, invalid/injected values, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.SubathonEnded`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.SubathonEnded` against the official `JoystickTvSubathonEvent` schema. Added exact-source handling for nullable eventId/occurredAt/expiresAt/expiresAtDate strings and boolean isTest, preserving missing/null/invalid distinctions and ignoring undocumented fields. No human actor, broadcaster, participant or recipient is defined; expiry metadata does not establish duration, cause or outcome. Added four adversarial regression tests for schema fields, invalid/injected values, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.SubathonExtended`.
