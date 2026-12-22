@@ -92,7 +92,7 @@ def _validate_bounded_json(value: Any) -> None:
             raise ValueError("Streamer.bot discovery response contains an unsupported value.")
 
 
-NORMALIZED_EVENT_CONTRACT_VERSION = 1
+NORMALIZED_EVENT_CONTRACT_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -307,47 +307,38 @@ class StreamerBotProtocol:
         """Normalize Streamer.bot's standard event envelope without discarding its raw data."""
         if not isinstance(packet, dict):
             raise TypeError("event packet must be an object")
-        # Only default when the event field is absent. Falsey malformed values
-        # (None, [], "", 0, False) must not masquerade as an empty event.
-        metadata = packet.get("event", {})
-        if isinstance(metadata, dict):
-            if "source" not in metadata or "type" not in metadata:
-                raise ValueError("event metadata must contain source and type fields")
-            source_value = metadata["source"]
-            type_value = metadata["type"]
-            if not isinstance(source_value, str) or not isinstance(type_value, str):
-                raise TypeError("event source and type fields must be strings")
-            source = source_value.strip()
-            event_type = type_value.strip()
-            if not source or not event_type or len(source) > 160 or len(event_type) > 160:
-                raise ValueError("event metadata must contain non-empty source and type fields no longer than 160 characters")
-        elif isinstance(metadata, str):
-            # Retain compatibility with older/non-standard event packets.
-            event_type = metadata.strip()
-            source = ""
-            if not event_type or len(event_type) > 160:
-                raise ValueError("legacy event metadata must contain a non-empty event name")
-        else:
-            raise TypeError("event metadata must be an object or string")
+        metadata = packet.get("event")
+        if not isinstance(metadata, dict):
+            raise TypeError("event metadata must be an object")
+        if "source" not in metadata or "type" not in metadata:
+            raise ValueError("event metadata must contain source and type fields")
+        source_value = metadata["source"]
+        type_value = metadata["type"]
+        if not isinstance(source_value, str) or not isinstance(type_value, str):
+            raise TypeError("event source and type fields must be strings")
+        source = source_value.strip()
+        event_type = type_value.strip()
+        if not source or not event_type or len(source) > 160 or len(event_type) > 160:
+            raise ValueError("event metadata must contain non-empty source and type fields no longer than 160 characters")
 
-        data = packet.get("data")
-        if data is None:
-            data = {}
+        # The documentation marks data as an object but does not label it
+        # required; absence is therefore an empty object, while explicit null
+        # or any other non-object value is malformed.
+        data = packet.get("data", {})
         if not isinstance(data, dict):
             raise TypeError("event data must be an object")
 
-        raw_timestamp = packet.get("timeStamp", packet.get("timestamp"))
-        parsed_timestamp = None
+        if "timeStamp" not in packet:
+            raise ValueError("event packet must contain the required timeStamp field")
+        raw_timestamp = packet["timeStamp"]
+        if not isinstance(raw_timestamp, str) or not raw_timestamp.strip() or len(raw_timestamp) > 128:
+            raise TypeError("event timeStamp must be a non-empty ISO 8601 date-time string")
         try:
-            if isinstance(raw_timestamp, (int, float)) and not isinstance(raw_timestamp, bool):
-                parsed_timestamp = datetime.fromtimestamp(raw_timestamp, tz=timezone.utc)
-            elif isinstance(raw_timestamp, str) and raw_timestamp.strip() and len(raw_timestamp) <= 128:
-                parsed_timestamp = datetime.fromisoformat(
-                    raw_timestamp.strip().replace("Z", "+00:00")
-                )
-        except (OverflowError, OSError, TypeError, ValueError):
-            # Keep the original timestamp even when its format is unfamiliar.
-            parsed_timestamp = None
+            parsed_timestamp = datetime.fromisoformat(
+                raw_timestamp.strip().replace("Z", "+00:00")
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("event timeStamp must be a valid ISO 8601 date-time string") from exc
 
         return NormalizedEvent(
             timestamp=raw_timestamp,
