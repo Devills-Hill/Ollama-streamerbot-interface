@@ -640,7 +640,8 @@ def test_crowd_control_coin_exchange_is_opaque_for_null_and_malformed_payloads()
     for payload in (None, [], "bad", 0, {"user": None, "coins": True}):
         result = event_context_from_data(payload, "CoinExchange", "Crowd Control")
         assert "OPAQUE EVENT: Crowd Control.CoinExchange" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
+        assert "ignore the entire data object" in result
 
 def test_offline_mode_lifecycle_events_do_not_change_real_stream_state():
     assert classify_event_route("Twitch", "StreamOnline", {}, True) == "offline_lifecycle"
@@ -10282,7 +10283,13 @@ def test_elgato_camera_hub_prompter_crosshair_enabled_is_opaque_and_source_isola
         payload, "CameraHubPrompterCrosshairEnabled", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairEnabled" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    assert "no payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "ignore the entire data object" in result
     for secret in (
         "True", "#ff00ff", "Injected prompter", "Private chapter",
         "private-chapter", "Private script content", "Private channel",
@@ -10293,8 +10300,14 @@ def test_elgato_camera_hub_prompter_crosshair_enabled_is_opaque_and_source_isola
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterCrosshairEnabled", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "ignore the entire data object",
+        "Action variables", "generated examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterCrosshairEnabled"
     )
