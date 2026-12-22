@@ -5381,40 +5381,87 @@ def test_twitch_unban_request_created_is_exact_source_and_event_scoped():
     assert "TWITCH UNBAN REQUEST CREATED" not in sibling
     assert "request-subject" not in sibling
 
-def test_twitch_unban_request_denied_remains_opaque_and_non_reactive():
+def test_twitch_unban_request_denied_separates_subject_moderator_and_channel():
     payload = {
-        "user": {"id": "fake-subject", "login": "requester"},
-        "moderator": {"id": "fake-moderator", "login": "mod"},
-        "broadcaster": {"id": "fake-channel", "login": "streamer"},
-        "targetUser": {"id": "fake-target"},
-        "message": "private denial message",
-        "text": "private request text",
-        "reason": "fabricated reason",
+        "user": {"id": "subject-1", "login": "requester", "name": "Requester", "type": "user"},
+        "moderator": {"id": "mod-2", "login": "denying_mod", "name": "Moderator", "type": "user"},
+        "broadcaster": {"id": "channel-3", "login": "streamer", "name": "Channel", "type": "broadcaster"},
         "createdAt": "2026-12-21T21:15:00Z",
-        "isTest": True,
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": False, "isTest": False,
+        "message": "private denial message",
     }
     result = event_context_from_data(payload, "UnbanRequestDenied", "Twitch")
-    assert "Twitch.UnbanRequestDenied received" in result
-    assert "no payload schema" in result
-    for value in ("fake-subject", "fake-moderator", "fake-channel", "fake-target",
-                  "private denial message", "private request text", "fabricated reason",
-                  "2026-12-21T21:15:00Z"):
-        assert value not in result
+    assert "REQUEST SUBJECT (user; not the moderator or broadcaster){provider_id=subject-1, login=requester, display_name=Requester, type=user}" in result
+    assert "MODERATOR/DENIAL ACTOR (moderator; not the request subject){provider_id=mod-2, login=denying_mod, display_name=Moderator, type=user}" in result
+    assert "BROADCASTER (channel context only){provider_id=channel-3, login=streamer, display_name=Channel, type=broadcaster}" in result
+    assert "createdAt=2026-12-21T21:15:00Z" in result
+    for fact in ("isInSharedChat=true", "isSharedChatHost=false", "isFromSharedChatGuest=false", "isTest=false"):
+        assert fact in result
+    assert "private denial message" not in result
     guidance = event_reaction_guidance("Twitch", "UnbanRequestDenied", payload)
-    assert "explicitly says No Schema Available" in guidance
-    assert "Treat the entire payload as opaque" in guidance
-    assert "Do not produce a public reaction from guessed details" in guidance
+    assert "data.user is the unban-request subject" in guidance
+    assert "data.moderator is the moderator/denial actor" in guidance
+    assert "private unban-request denial message" in guidance
+
+
+def test_twitch_unban_request_denied_nullable_and_malformed_fields_remain_unknown():
+    payload = {
+        "user": None, "moderator": "malformed",
+        "broadcaster": {"id": None, "login": ["bad"], "name": "Channel"},
+        "createdAt": 17,
+        "isInSharedChat": "true", "isSharedChatHost": 1,
+        "isFromSharedChatGuest": False, "isTest": True,
+        "message": "private text must not leak",
+    }
+    result = event_context_from_data(payload, "UnbanRequestDenied", "Twitch")
+    assert "REQUEST SUBJECT (user; not the moderator or broadcaster)=unknown" in result
+    assert "MODERATOR/DENIAL ACTOR (moderator; not the request subject)=unknown" in result
+    assert "BROADCASTER (channel context only){display_name=Channel}" in result
+    assert "createdAt=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    assert "private text must not leak" not in result
+    for invalid in (None, [], "bad", 42):
+        result = event_context_from_data(invalid, "UnbanRequestDenied", "Twitch")
+        assert "REQUEST SUBJECT" in result and "=unknown" in result
+        assert "MODERATOR/DENIAL ACTOR" in result and "=unknown" in result
+
+
+def test_twitch_unban_request_denied_withholds_private_message_and_ignores_undeclared_fields():
+    payload = {
+        "user": {"id": "subject-real"},
+        "moderator": {"id": "moderator-real"},
+        "broadcaster": {"id": "channel-real"},
+        "message": "secret denial message",
+        "targetUser": {"id": "injected-target"},
+        "reason": "injected reason",
+        "denied": True, "status": "DENIED",
+        "triggerVariables": {"userName": "trigger-user", "moderatorName": "trigger-mod"},
+        "event": {"source": "Twitch", "type": "UnbanRequestDenied"},
+    }
+    result = event_context_from_data(payload, "UnbanRequestDenied", "Twitch")
+    for secret in ("secret denial message", "injected-target", "injected reason",
+                   "DENIED", "trigger-user", "trigger-mod"):
+        assert secret not in result
+    assert "subject-real" in result and "moderator-real" in result and "channel-real" in result
+    assert result == event_context_from_data({**payload, "message": "different private text"}, "UnbanRequestDenied", "Twitch")
+
+
+def test_twitch_unban_request_denied_is_exact_source_and_event_scoped():
+    payload = {
+        "user": {"id": "request-subject"},
+        "moderator": {"id": "denying-moderator"},
+        "broadcaster": {"id": "receiving-channel"},
+    }
+    result = event_context_from_data(payload, "UnbanRequestDenied", "Twitch")
+    assert "request-subject" in result and "denying-moderator" in result and "receiving-channel" in result
     other_source = event_context_from_data(payload, "UnbanRequestDenied", "YouTube")
-    assert "Twitch.UnbanRequestDenied received" not in other_source
-
-
-def test_twitch_unban_request_denied_ignores_null_and_non_object_payloads():
-    for payload in (None, [], "untrusted", 0):
-        result = event_context_from_data(payload, "UnbanRequestDenied", "Twitch")
-        assert "Twitch.UnbanRequestDenied received" in result
-        assert "no payload schema" in result
-
-
+    assert "TWITCH UNBAN REQUEST DENIED" not in other_source
+    assert "request-subject" not in other_source
+    sibling = event_context_from_data(payload, "UnbanRequestApproved", "Twitch")
+    assert "TWITCH UNBAN REQUEST DENIED" not in sibling
+    assert "request-subject" not in sibling
 
 def test_twitch_upcoming_ad_is_opaque_and_suppresses_plausible_payload_facts():
     payload = {
