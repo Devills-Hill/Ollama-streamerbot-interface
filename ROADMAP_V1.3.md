@@ -4140,7 +4140,16 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Four adversarial regression tests cover reward-like payload leakage, malformed/empty payloads, injected Action-variable-like fields and exact-source isolation. Tests added but not executed; no live packet acceptance is claimed.
 
 - [x] `Kick.RewardRedemption`
-- [ ] `Kick.SevenTVEmoteAdded`
+#### Completed event disposition — `Kick.SevenTVEmoteAdded` (schema-backed resource event)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/kick/seven-tv-emote-added
+- Official schema: `EmoteHandlerEmoteData`, root object with `additionalProperties:false`; nullable string `name`, `imageUrl`, and `type`, plus boolean `zeroWidth`. The JSON Schema has no `required` array; absent values remain unknown. The generated JSONSchemaFaker example is not treated as a live packet.
+- Exact source/event key: `Kick.SevenTVEmoteAdded`. This is a resource event; no creator, user, moderator, broadcaster or other human role is defined.
+- Implementation: `headless_event_policy._kick_seven_tv_emote_added_context`, exact-source/event dispatch and event-specific guidance. Only bounded name/type and a strict boolean zeroWidth are retained; missing, null and invalid values remain distinct. `imageUrl` is withheld and never fetched; undocumented fields are ignored.
+- Four adversarial regression tests cover resource-field extraction, URL withholding, missing/null/wrong-type values, malformed payloads, injected identities/content and exact-source isolation. No public reaction is authorized solely by this event.
+- Tests added but not executed; no live packet acceptance is claimed.
+
+- [x] `Kick.SevenTVEmoteAdded` — schema-backed resource-only context; nullable name/type and boolean zeroWidth validated; imageUrl withheld; no human actor inferred; regression tests added (not executed).
 - [ ] `Kick.SevenTVEmoteRemoved`
 - [ ] `Kick.StreamOffline`
 - [ ] `Kick.StreamOnline`
