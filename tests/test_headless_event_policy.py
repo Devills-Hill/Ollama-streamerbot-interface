@@ -24036,3 +24036,72 @@ def test_streamlabs_donation_is_exact_source_only_and_suppresses_side_effects():
     guidance = event_reaction_guidance("Streamlabs", "Donation", payload)
     assert "No donation processing" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_streamlabs_merchandise_keeps_undocumented_purchase_payload_opaque():
+    payload = {
+        "merchandiseFrom": "private-buyer", "user": {"login": "injected-user"},
+        "broadcaster": {"login": "injected-broadcaster"},
+        "merchandiseProduct": "private-product", "product": "private-product-alias",
+        "merchandiseImageUrl": "https://private.example/product.png",
+        "merchandiseImageEscaped": "https%3A%2F%2Fprivate.example%2Fproduct.png",
+        "merchandiseMessage": "private-message", "orderId": "private-order",
+        "purchaseId": "private-purchase", "price": 99, "amount": 1,
+        "currency": "EUR", "payment": {"id": "private-payment"},
+        "timestamp": "private-timestamp", "status": "paid", "result": "success",
+    }
+    result = event_context_from_data(payload, "Merchandise", "Streamlabs")
+    assert "OPAQUE EVENT: Streamlabs.Merchandise" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-buyer", "injected-user", "injected-broadcaster", "private-product",
+        "private.example", "private-message", "private-order", "private-purchase",
+        "99", "EUR", "private-payment", "private-timestamp", "paid", "success",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Streamlabs", "Merchandise", payload)
+    assert "opaque and silent" in guidance
+    assert "No order/purchase processing" in guidance
+
+
+def test_streamlabs_merchandise_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"merchandiseProduct": None, "merchandiseFrom": ["bad"]}):
+        result = event_context_from_data(payload, "Merchandise", "Streamlabs")
+        assert "OPAQUE EVENT: Streamlabs.Merchandise" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamlabs_merchandise_ignores_action_trigger_and_integration_fields():
+    payload = {
+        "merchandiseFrom": "trigger-buyer", "merchandiseProduct": "trigger-product",
+        "merchandiseImageUrl": "https://private.example/image.png",
+        "merchandiseImageEscaped": "escaped-private-image",
+        "merchandiseMessage": "trigger-message", "socketApiToken": "private-token",
+        "autoConnect": True, "autoReconnect": True, "accountId": "private-account",
+        "channelId": "private-channel",
+    }
+    result = event_context_from_data(payload, "Merchandise", "Streamlabs")
+    for secret in (
+        "trigger-buyer", "trigger-product", "private.example", "escaped-private-image",
+        "trigger-message", "private-token", "True", "private-account", "private-channel",
+    ):
+        assert secret not in result
+    assert "Action trigger variables" in result
+    assert "not this Streamer.bot WebSocket event schema" in result
+
+
+def test_streamlabs_merchandise_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"merchandiseFrom": "private-buyer", "merchandiseProduct": "private-product"}
+    result = event_context_from_data(payload, "Merchandise", "Streamlabs")
+    wrong_source = event_context_from_data(payload, "Merchandise", "StreamElements")
+    wrong_type = event_context_from_data(payload, "Donation", "Streamlabs")
+    assert "OPAQUE EVENT: Streamlabs.Merchandise" in result
+    assert "OPAQUE EVENT: Streamlabs.Merchandise" not in wrong_source
+    assert "OPAQUE EVENT: Streamlabs.Merchandise" not in wrong_type
+    assert "private-buyer" not in result
+    assert "private-product" not in result
+    guidance = event_reaction_guidance("Streamlabs", "Merchandise", payload)
+    assert "No order/purchase processing" in guidance
+    assert "URL fetching" in guidance
+    assert "public reaction is authorized" in guidance
+}
