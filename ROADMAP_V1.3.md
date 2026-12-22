@@ -1405,7 +1405,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 
 #### Custom (2)
 
-- [x] `Custom.CodeEvent` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; code-event arguments and all payload facts remain untrusted/unknown; adversarial regression tests added (not executed).
+- [x] `Custom.CodeEvent` — official WebSocket page explicitly says No Schema Available and provides only a generic subscription/logging example; no properties, required fields, types, nullability or roles can be established; exact-source contract ignores the entire data object; Action trigger variables/generated examples are not schema; adversarial field-level payload-invariance and source-isolation regression added (not executed).
 - [x] `Custom.Event` — official schema `CustomTrigger`; nullable string `eventName`, boolean `useArgs`, nullable object `args`, `additionalProperties: false`; event name retained as bounded untrusted metadata, args contents opaque/untrusted and withheld; undocumented fields ignored; adversarial regression tests added (not executed).
 
 #### DonorDrive (3)
