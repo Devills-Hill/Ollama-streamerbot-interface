@@ -3933,7 +3933,15 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Strict type/enum checks, missing/null/invalid distinctions and undocumented-field isolation are implemented. No public reaction is authorized solely by this event.
 - Added exact-source handler, dispatch and event-specific guidance, plus four adversarial regression tests for user/title mapping, nullable/missing fields, invalid types/injected roles, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
 
-- [ ] `Joystick Tv.PresentViewers`
+- [x] `Joystick Tv.PresentViewers` — official WebSocket docs explicitly publish no schema; exact-source opaque/silent handling and adversarial tests added (not executed).
+#### Completed event disposition — `JoystickTv.PresentViewers` (no schema available)
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/present-viewers — explicitly states **No Schema Available**.
+- Exact source/event key: `JoystickTv.PresentViewers`.
+- Implemented exact-source opaque/silent handling. No viewer identities/counts, broadcaster/channel, presence duration, timestamps, account/session details or other payload facts are inferred.
+- Action trigger variables and other event contracts are not WebSocket schema. Supplied payload remains untrusted; no actor, subject or target is established, and no public reaction is authorized.
+- Added exact-source handler, dispatch and event-specific guidance, plus four adversarial regression tests for injected payload fields, malformed/null data, Action-variable injection, source isolation and reaction suppression. Tests not run; no live packet acceptance is claimed.
+
 - [ ] `Joystick Tv.Resubscription`
 - [ ] `Joystick Tv.StreamEnding`
 - [ ] `Joystick Tv.StreamStarted`
