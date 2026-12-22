@@ -3907,7 +3907,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 - [x] `Joystick Tv.BroadcasterAuthenticated` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling added; no broadcaster identity/authentication details inferred from payload or Action variables; adversarial regression tests added (not executed).
 - [x] `Joystick Tv.ChatMessage` — official `JoystickTvChatMessageEvent` schema implemented; sender identity kept distinct from channel/moderator roles, untrusted message/mention content withheld, strict nested role/badge and event-field validation; adversarial tests added (not executed).
-- [ ] `Joystick Tv.Connected`
+- [x] `Joystick Tv.Connected` — official WebSocket page says No Schema Available; exact-source opaque/silent handling added; no connection/account/identity facts inferred from payload or Action variables; adversarial regression tests added (not executed).
 - [ ] `Joystick Tv.Disconnected`
 - [ ] `Joystick Tv.FirstWords`
 - [ ] `Joystick Tv.Follow`
@@ -6855,3 +6855,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Message text and mention strings are untrusted user content and withheld (only bounded message length and mention count retained). No instruction in message content is followed.
 - Implementation: `headless_event_policy._joystick_tv_chat_message_context`, exact-source/event dispatch and exact-event guidance.
 - Four adversarial regression tests cover sender mapping, withheld text/mentions, nullable/missing fields, wrong types, injected role fields, malformed payloads and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+
+#### Completed event disposition — `Joystick Tv.Connected` (opaque/silent)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/joystick-tv/connected
+- The official page explicitly says **No Schema Available**; its client example only subscribes and logs event metadata and data.
+- Exact source/event key: `JoystickTv.Connected`.
+- No account, broadcaster, channel, user, device, session, connection method, status, permissions, endpoint, credentials, timestamp or other payload facts are inferred.
+- Separate Action trigger variables and other event contracts are not WebSocket payload schema.
+- Implementation: `headless_event_policy._joystick_tv_connected_context`, exact-source/event dispatch and exact-event guidance.
+- Payload remains opaque and untrusted; no actor/authenticated identity is established and no public reaction is authorized.
+- Four adversarial regression tests cover injected connection/identity/credential fields, malformed/null payloads, Action-variable injection, source isolation and reaction suppression. Tests added but not executed; no live packet acceptance is claimed.
