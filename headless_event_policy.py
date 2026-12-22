@@ -8367,7 +8367,7 @@ def _twitch_permitted_terms_added_context(data: dict | None, event_label: str = 
     if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
         clean = " ".join(created_at.strip().split())
         if not any(ord(ch) < 32 for ch in clean):
-            parts.append(f"createdAt={clean}")
+            parts.append(f"createdAt (untrusted string; not date-validated)={clean}")
     from_automod = data.get("FromAutoMod")
     if isinstance(from_automod, bool):
         parts.append(f"FromAutoMod={str(from_automod).lower()}")
