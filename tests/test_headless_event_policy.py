@@ -10140,3 +10140,55 @@ def test_elgato_camera_hub_webcam_connected_is_opaque_for_null_and_malformed_pay
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamConnected" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_camera_hub_webcam_live_shutter_speed_changed_is_opaque_and_source_isolated():
+    payload = {
+        "shutterSpeed": "1/60", "liveShutterSpeed": "1/120",
+        "exposureDuration": 0.016, "exposure": 1.5, "units": "seconds",
+        "frameRate": 60, "mode": "manual", "automatic": True,
+        "previousSetting": "1/30", "currentSetting": "1/120",
+        "iso": 800, "gain": 20, "brightness": 1.2, "whiteBalance": 5600,
+        "camera": {"name": "Private camera", "id": "private-camera-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "model": "Private model", "lens": {"name": "Private lens", "id": "private-lens-id"},
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamLiveShutterSpeedChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamLiveShutterSpeedChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "1/60", "1/120", "0.016", "1.5", "seconds", "60", "manual",
+        "True", "1/30", "800", "20", "1.2", "5600", "Private camera",
+        "private-camera-id", "Private webcam", "private-webcam-id",
+        "Private device", "private-device-id", "Private model", "Private lens",
+        "private-lens-id", "Private prompter", "Private channel",
+        "injected_owner", "injected_broadcaster", "private content",
+        "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamLiveShutterSpeedChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamLiveShutterSpeedChanged"
+    )
+
+
+def test_elgato_camera_hub_webcam_live_shutter_speed_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"liveShutterSpeed": None, "camera": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamLiveShutterSpeedChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamLiveShutterSpeedChanged" in result
+        assert "no published WebSocket payload schema" in result
