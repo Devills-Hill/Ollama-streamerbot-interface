@@ -3886,7 +3886,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Group.Cleared` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
 - [x] `Group.Removed` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
 - [x] `Group.UsersAdded` — official `UsersGroupEvent` schema implemented with validated member subjects, strict role separation and bounded untrusted metadata; regression tests added (not executed).
-- [ ] `Group.UsersRemoved`
+- [x] `Group.UsersRemoved` — official `UsersGroupEvent` schema implemented with validated removed-member subjects, strict role separation and bounded untrusted metadata; regression tests added (not executed).
 
 #### HypeRate.io (4)
 
@@ -6747,3 +6747,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Group/member strings are bounded and untrusted. Count and role values are type-checked; invalid member records and undocumented fields are not promoted to facts.
 - Implementation: `headless_event_policy._group_users_added_context`, exact-source/event dispatch and exact-event reaction guidance.
 - Regression coverage added for valid member mapping, nullable/missing/invalid fields, malformed payloads, injected roles, extra properties and source isolation. Tests not run; generated example is not treated as live packet proof.
+
+#### Completed event disposition — `Group.UsersRemoved` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/group/users-removed
+- Official schema: `UsersGroupEvent`; nullable string `groupId`/`groupName`, boolean `groupBots`, integer `count`, and nullable `users` array of `BaseViewer`. Each viewer may contain nullable string `display`/`id`/`name`/`type`, integer role enum (0–4), and boolean `subscribed`; the nested viewer properties are optional in the published schema. Additional properties are disallowed.
+- Exact source/event key: `Group.UsersRemoved`. The users are the removed-member subjects; the payload does not identify who removed them. No human remover, actor, requester or broadcaster is inferred.
+- Group/member strings are bounded and untrusted. Count and role values are type-checked; invalid member records and undocumented fields are not promoted to facts. No non-negative count constraint is invented from the generated example.
+- Implementation: `headless_event_policy._group_users_removed_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Regression coverage added for valid member mapping, nullable/missing/invalid fields, malformed payloads, injected roles, extra properties and source isolation. Tests not run; generated JSONSchemaFaker examples are not treated as live packet proof.
