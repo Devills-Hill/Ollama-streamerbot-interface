@@ -15288,6 +15288,14 @@ def test_hyperate_twitch_clip_created_bounds_untrusted_values_and_ignores_inject
     for secret in ("injected_", "Follow", "x" * 161, "https://"):
         assert secret not in result
     assert "undocumented properties ignored" in result
+
+    controls = event_context_from_data(
+        {"slug": "bad\\nslug", "url": "https://clips.twitch.tv/bad\\turl"},
+        "TwitchClipCreated", "HypeRate",
+    )
+    assert "slug=unknown (invalid)" in controls
+    assert "url=unknown (invalid)" in controls
+    assert "bad" not in controls
     assert "HYPERATE TWITCH CLIP CREATED" not in event_context_from_data(payload, "TwitchClipCreated", "Twitch")
     guidance = event_reaction_guidance("HypeRate", "TwitchClipCreated", payload)
     assert "untrusted clip-resource metadata" in guidance
