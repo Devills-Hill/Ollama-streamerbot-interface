@@ -4346,3 +4346,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `Kofi.Resubscription`. Official WebSocket documentation explicitly states No Schema Available; implemented exact-source opaque/silent handling. No subscriber/donor/recipient identity, subscription tier, duration, amount, currency, message, timestamp or renewal status is inferred; Action trigger variables are not WebSocket schema. No public reaction is authorized. Added four adversarial regression tests for payload leakage, malformed data, injected trigger-variable fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Ko-Fi.ShopOrder`.
+
+
+## December 22, 2026
+- V1.3: completed `Kofi.ShopOrder`. Official WebSocket documentation explicitly states No Schema Available; implemented exact-source opaque/silent handling. No buyer/customer/seller/recipient identity, product/order details, quantity, price, amount, currency, shipping, message or timestamp is inferred; Action trigger variables are not WebSocket schema. No public reaction is authorized. Added four adversarial regression tests for payload leakage, malformed data, injected trigger-variable fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Ko-Fi.Subscription`.
