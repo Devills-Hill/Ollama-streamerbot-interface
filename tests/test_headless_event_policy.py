@@ -9605,6 +9605,57 @@ def test_elgato_camera_hub_webcam_noise_reduction_disabled_is_opaque_for_null_an
         assert "no published WebSocket payload schema" in result
 
 
+def test_elgato_camera_hub_webcam_noise_reduction_enabled_is_opaque_and_source_isolated():
+    payload = {
+        "noiseReduction": True, "noiseReductionEnabled": True,
+        "isNoiseReductionEnabled": True, "state": "enabled",
+        "result": "on", "algorithm": "private-denoiser", "strength": 0.9,
+        "level": 4, "processingMode": "video",
+        "previousSetting": False, "currentSetting": True,
+        "camera": {"name": "Private camera", "id": "private-camera-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "model": "Private model", "settings": {"resolution": "4K"},
+        "lens": {"name": "Private lens", "id": "private-lens-id"},
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamNoiseReductionEnabled", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubWebcamNoiseReductionEnabled" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "True", "enabled", "on", "private-denoiser", "0.9", "4", "video",
+        "False", "Private camera", "private-camera-id", "Private webcam",
+        "private-webcam-id", "Private device", "private-device-id",
+        "Private model", "4K", "Private lens", "private-lens-id",
+        "Private prompter", "Private channel", "injected_owner",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamNoiseReductionEnabled", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubWebcamNoiseReductionEnabled"
+    )
+
+
+def test_elgato_camera_hub_webcam_noise_reduction_enabled_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"noiseReduction": None, "camera": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubWebcamNoiseReductionEnabled", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubWebcamNoiseReductionEnabled" in result
+        assert "no published WebSocket payload schema" in result
+
+
 def test_elgato_camera_hub_webcam_mirrored_is_opaque_and_source_isolated():
     payload = {
         "mirrored": True, "isMirrored": True, "mirror": "horizontal",
