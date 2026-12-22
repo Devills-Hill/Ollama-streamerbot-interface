@@ -14315,3 +14315,51 @@ def test_fourthwall_gift_draw_started_is_opaque_for_null_and_malformed_payloads(
         result = event_context_from_data(payload, "GiftDrawStarted", "Fourthwall")
         assert "OPAQUE EVENT: Fourthwall.GiftDrawStarted" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_fourthwall_gift_purchase_is_opaque_and_suppresses_injected_commerce_facts():
+    payload = {
+        "user": {"id": "purchaser-secret", "name": "Injected Purchaser"},
+        "customer": {"email": "private@example.invalid"},
+        "recipient": {"id": "recipient-secret", "name": "Injected Recipient"},
+        "product": {"id": "product-secret", "name": "Injected Product"},
+        "order": {"id": "order-secret"},
+        "orderId": "private-order",
+        "gift": {"name": "Injected Gift"},
+        "quantity": 42,
+        "price": 99.95,
+        "currency": "EUR",
+        "payment": {"status": "paid"},
+        "transactionId": "private-transaction",
+        "campaign": "private-campaign",
+        "subscription": {"id": "subscription-secret"},
+        "status": "completed",
+        "createdAt": "private timestamp",
+        "broadcaster": {"login": "injected_broadcaster"},
+    }
+    result = event_context_from_data(payload, "GiftPurchase", "Fourthwall")
+    assert "OPAQUE EVENT: Fourthwall.GiftPurchase" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "purchaser-secret", "Injected Purchaser", "private@example.invalid",
+        "recipient-secret", "Injected Recipient", "product-secret",
+        "Injected Product", "order-secret", "private-order", "Injected Gift",
+        "42", "99.95", "EUR", "paid", "private-transaction",
+        "private-campaign", "subscription-secret", "completed",
+        "private timestamp", "injected_broadcaster",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Fourthwall", "GiftPurchase", payload)
+    assert "opaque and silent" in guidance
+    assert "purchaser/customer identity" in guidance
+    assert "no public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "GiftPurchase"
+    )
+
+
+def test_fourthwall_gift_purchase_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"user": None, "product": {"name": "injected"}}):
+        result = event_context_from_data(payload, "GiftPurchase", "Fourthwall")
+        assert "OPAQUE EVENT: Fourthwall.GiftPurchase" in result
+        assert "no published WebSocket payload schema" in result
