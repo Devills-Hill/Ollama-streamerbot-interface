@@ -482,7 +482,7 @@ def _twitch_shared_chat_resub_context(data: dict | None) -> str:
         if isinstance(subscribed, bool):
             parts.append(f"subscriber_subscribed={str(subscribed).lower()}")
         months = user.get("monthsSubscribed")
-        if isinstance(months, int) and not isinstance(months, bool) and 0 <= months <= 2_147_483_647:
+        if isinstance(months, int) and not isinstance(months, bool) and -2_147_483_648 <= months <= 2_147_483_647:
             parts.append(f"subscriber_monthsSubscribed={months}")
         for field in ("type", "subscriptionTier", "color"):
             value = user.get(field)
@@ -9348,7 +9348,7 @@ def _twitch_sub_context(data: dict | None) -> str:
     if isinstance(created, str) and created.strip() and len(created.strip()) <= 80 and not any(ord(ch) < 32 for ch in created):
         parts.append(f"createdAt={' '.join(created.strip().split())}")
     duration = data.get("durationMonths")
-    if isinstance(duration, int) and not isinstance(duration, bool) and 0 <= duration <= 2_147_483_647:
+    if isinstance(duration, int) and not isinstance(duration, bool) and -2_147_483_648 <= duration <= 2_147_483_647:
         parts.append(f"durationMonths={duration}")
     tier = data.get("subTier")
     if isinstance(tier, str) and tier.strip() and len(tier.strip()) <= 40:
