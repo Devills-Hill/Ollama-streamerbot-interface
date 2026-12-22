@@ -3006,6 +3006,15 @@ def _joystick_tv_tip_menu_item_tipped_context(data: dict | None) -> str:
     )
 
 
+def _joystick_tv_user_entered_stream_context(data: dict | None) -> str:
+    """Validate JoystickTvUserEvent for a stream-entry subject."""
+    result = _joystick_tv_gifted_subscriptions_context(data)
+    return result.replace(
+        "JOYSTICK TV GIFTED SUBSCRIPTIONS",
+        "JOYSTICK TV USER ENTERED STREAM",
+    ).replace("followed user is unknown", "entering user is unknown")
+
+
 def _joystick_tv_tip_goal_met_context(data: dict | None) -> str:
     """Validate JoystickTvTipGoalMetEvent without inventing currency or identities."""
     if not isinstance(data, dict):
@@ -9976,6 +9985,8 @@ def event_context_from_data(
         return _joystick_tv_tip_menu_item_tipped_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "tipped":
         return _joystick_tv_tipped_context(data)
+    if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "userenteredstream":
+        return _joystick_tv_user_entered_stream_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "streamending":
         return _joystick_tv_stream_ending_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "streamstarted":
@@ -10949,6 +10960,8 @@ def event_reaction_guidance(
         return "JoystickTv.SubscriberCountUpdate uses JoystickTvCountEvent: nullable eventId and occurredAt strings, boolean isTest, and integer count, previous and change. Validate integers strictly (booleans are not integers); preserve missing/null/invalid distinctions and ignore undocumented fields. These are aggregate subscriber-count measurements only; no subscriber identity, broadcaster, moderator or actor is defined. The schema defines no numeric range. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "followercountupdate":
         return "JoystickTv.FollowerCountUpdate uses the JoystickTvCountEvent schema: optional nullable eventId/occurredAt strings, optional isTest boolean, and optional integer count/previous/change. The JSON Schema has no required array; absent values remain unknown. Integers exclude booleans, but the schema defines no numeric range. These are aggregate counts, not people or channel identities; no public reaction is authorized solely by this event."
+    if str(source or "").strip().casefold() == "joysticktv" and name == "userenteredstream":
+        return "JoystickTv.UserEnteredStream uses JoystickTvUserEvent: nullable eventId/occurredAt strings, boolean isTest and nullable user object. Nested user fields are nullable id/login/name strings, string type, role enum 0..4 and booleans isSubscribed/isModerator. Validate strict types, preserve missing/null/invalid distinctions and ignore undocumented fields. The user is the event-associated stream entrant only; do not infer broadcaster, moderator actor or any other participant. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "tipped":
         return "JoystickTv.Tipped uses JoystickTvTippedEvent: nullable eventId/occurredAt/tipMenuItem strings, boolean isTest/isTipMenuItem, integer amount/totalTipped, and nullable user object with nullable id/login/name, string type, role enum 0..4, and boolean isSubscribed/isModerator. Validate strict types, preserve missing/null/invalid distinctions, and ignore undocumented fields. The user is event-associated only, not a broadcaster, moderator actor or recipient. Amounts have no documented currency or units. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "tipmenuitemtipped":
