@@ -11067,6 +11067,8 @@ def event_context_from_data(
         return _kick_user_banned_context(data)
     if str(source or "").strip().casefold() == "kick" and str(event_type or "").strip().casefold() == "usertimedout":
         return _kick_user_timed_out_context(data)
+    if str(source or "").strip().casefold() == "meldstudio" and str(event_type or "").strip().casefold() == "trackmonitoringstatechanged":
+        return _meld_studio_track_monitoring_state_changed_context(data)
     if str(source or "").strip().casefold() == "meldstudio" and str(event_type or "").strip().casefold() == "leffectenabledstatechanged":
         return _meld_studio_l_effect_enabled_state_changed_context(data)
     if str(source or "").strip().casefold() == "meldstudio" and str(event_type or "").strip().casefold() == "layervisbilitychanged":
