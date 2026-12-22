@@ -150,6 +150,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - [x] `Twitch.BroadcasterChatDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BroadcasterEventSubConnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
 - [x] `Twitch.BroadcasterEventSubDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
+#### Completed event disposition — `Twitch.BroadcasterEventSubDisconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/broadcaster-event-sub-disconnected
+- Documentation result: **No Schema Available**. The official client example only logs event metadata and data.
+- The separate Broadcaster EventSub Disconnected Action trigger page (https://docs.streamer.bot/api/triggers/twitch/connections/broadcaster-eventsub-disconnected) describes an Action trigger; its generated trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Twitch.BroadcasterEventSubDisconnected`.
+- Disposition: internal broadcaster EventSub disconnection status only; payload is opaque. No broadcaster or bot account identity, viewer, session, subscription details, disconnect reason, credentials, token, scopes, timestamp or other payload fact is inferred or exposed.
+- Implementation: `headless_event_policy._twitch_broadcaster_eventsub_disconnected_context`, exact-source/event dispatch and non-reactive guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected Action/authentication fields, source isolation and public-reaction suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [x] `Twitch.CharityCompleted` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; trigger variables deliberately not treated as WebSocket schema; regression tests added (not executed).
 - [x] `Twitch.CharityDonation` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; charity trigger variables deliberately not treated as WebSocket evidence; regression tests added (not executed).
 #### Completed event disposition — `Twitch.CharityDonation` (safely opaque)
