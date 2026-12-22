@@ -59,12 +59,21 @@ window.LocalCastDashboardLive = (() => {
   const systemTitle=document.createElement("strong");systemTitle.textContent="Host system";systemCard.appendChild(systemTitle);
   function addSystemGraph(key,label,value,suffix){
    const history=dashboardSystemHistory[key];
+   const windowTime=Date.now();
+   const metricCapturedAt=metricStates[key]?.captured_at;
+   const parsedMetricTime=typeof metricCapturedAt==="string"?Date.parse(metricCapturedAt):NaN;
+   const metricSampleTime=Number.isFinite(parsedMetricTime)&&parsedMetricTime<=windowTime+60000?parsedMetricTime:sampleTime;
    const latestSampleTime=history.length?history[history.length-1].time:-Infinity;
-   const chronologicalSample=sampleTime>=latestSampleTime;
-   if(metricStates[key]?.status==="live"&&chronologicalSample&&Number.isFinite(value)&&!history.some(point=>point.time===sampleTime))history.push({time:sampleTime,value:Math.max(0,Math.min(100,value))});
-   if(metricStates[key]?.status!=="live"&&chronologicalSample)history.length=0;
-   const recent=history.filter(point=>point.time>=sampleTime-30000&&point.time<=sampleTime).slice(-31);
-   if(chronologicalSample)dashboardSystemHistory[key]=recent;
+   const chronologicalSample=metricSampleTime>=latestSampleTime;
+   // The monitor's per-metric timestamp identifies a real measurement. The
+   // envelope timestamp changes independently and must not create duplicates.
+   if(metricStates[key]?.status==="live"&&chronologicalSample&&Number.isFinite(value)&&!history.some(point=>point.time===metricSampleTime)){
+    history.push({time:metricSampleTime,value:Math.max(0,Math.min(100,value))});
+   }
+   // Keep recent history through transient stale/unavailable states. Old points
+   // naturally age out of the rolling window instead of the graph hard-resetting.
+   const recent=history.filter(point=>point.time>=windowTime-30000&&point.time<=windowTime).slice(-31);
+   dashboardSystemHistory[key]=recent;
    const wrap=document.createElement("div");wrap.className="live-dashboard-gpu-chart";
    const head=document.createElement("div");head.className="live-dashboard-gpu-chart-title";
    const name=document.createElement("span");name.textContent=label+" · last 30 seconds";
@@ -72,7 +81,7 @@ window.LocalCastDashboardLive = (() => {
    head.append(name,current);wrap.appendChild(head);
    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("role","img");svg.setAttribute("aria-label",chartAccessibleSummary(label,recent,suffix));
    [10,38,66].forEach(y=>{const grid=document.createElementNS(svg.namespaceURI,"line");grid.setAttribute("x1","0");grid.setAttribute("x2","300");grid.setAttribute("y1",String(y));grid.setAttribute("y2",String(y));grid.setAttribute("class","live-dashboard-gpu-chart-grid");svg.appendChild(grid)});
-   const coords=recent.map(point=>(((point.time-(sampleTime-30000))/30000)*300).toFixed(1)+","+(66-(point.value/100)*56).toFixed(1));
+   const coords=recent.map(point=>(((point.time-(windowTime-30000))/30000)*300).toFixed(1)+","+(66-(point.value/100)*56).toFixed(1));
    if(coords.length){const poly=document.createElementNS(svg.namespaceURI,"polyline");poly.setAttribute("points",coords.join(" "));poly.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(poly)}
    wrap.appendChild(svg);const axis=document.createElement("div");axis.className="live-dashboard-gpu-chart-axis";axis.textContent="30s ago · 0%–100%";const now=document.createElement("span");now.textContent="Now";axis.appendChild(now);wrap.appendChild(axis);systemCard.appendChild(wrap);
   }
