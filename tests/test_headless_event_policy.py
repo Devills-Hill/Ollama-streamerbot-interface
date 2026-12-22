@@ -12440,6 +12440,50 @@ def test_elgato_wave_link_input_name_changed_is_opaque_and_source_isolated():
     )
 
 
+def test_elgato_wave_link_input_volume_changed_is_opaque_and_source_isolated():
+    payload = {
+        "volume": 87, "previousVolume": 42, "currentVolume": 87,
+        "level": -12.5, "percentage": 87, "scale": "decibels",
+        "muted": True,
+        "input": {"id": "private-input-id", "name": "Private input", "type": "microphone"},
+        "device": {"id": "private-device-id", "name": "Private device"},
+        "routing": "private-routing", "mix": "private-mix",
+        "profile": "private-profile", "channel": "private-channel",
+        "timestamp": "private-timestamp", "timing": "private-timing",
+        "waveLink": {"id": "private-instance", "version": "private-version"},
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+    }
+    result = event_context_from_data(payload, "WaveLinkInputVolumeChanged", "Elgato")
+    assert "OPAQUE EVENT: Elgato.WaveLinkInputVolumeChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "87", "42", "-12.5", "decibels", "True", "private-input-id",
+        "Private input", "microphone", "private-device-id", "Private device",
+        "private-routing", "private-mix", "private-profile", "private-channel",
+        "private-timestamp", "private-timing", "private-instance",
+        "private-version", "injected_owner", "injected_user",
+        "injected_broadcaster", "private content",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "WaveLinkInputVolumeChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "WaveLinkInputVolumeChanged"
+    )
+
+
+def test_elgato_wave_link_input_volume_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"volume": None, "input": [ "bad" ]}):
+        result = event_context_from_data(payload, "WaveLinkInputVolumeChanged", "Elgato")
+        assert "OPAQUE EVENT: Elgato.WaveLinkInputVolumeChanged" in result
+        assert "no published WebSocket payload schema" in result
+
+
 def test_elgato_wave_link_input_name_changed_is_opaque_for_null_and_malformed_payloads():
     for payload in (None, [], "bad", 0, {"name": None, "input": ["bad"]}):
         result = event_context_from_data(payload, "WaveLinkInputNameChanged", "Elgato")
