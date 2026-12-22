@@ -1511,7 +1511,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected size/value/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
 
-- [ ] `Elgato.CameraHubPrompterFontSizeChanged`
+- [x] `Elgato.CameraHubPrompterFontSizeChanged`
 - [x] `Elgato.CameraHubPrompterHorizontalMarginChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; horizontal margin/value/units, previous margin, layout settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
 
@@ -3176,7 +3176,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected size/value/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
 
-- [ ] `Elgato.CameraHubPrompterFontSizeChanged`
+- [x] `Elgato.CameraHubPrompterFontSizeChanged`
 - [x] `Elgato.CameraHubPrompterHorizontalMarginChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; horizontal margin/value/units, previous margin, layout settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
 
