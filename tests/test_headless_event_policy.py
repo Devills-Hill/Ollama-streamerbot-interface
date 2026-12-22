@@ -11695,3 +11695,57 @@ def test_elgato_studio_level_changed_is_opaque_for_null_and_malformed_payloads()
         result = event_context_from_data(payload, "StudioLevelChanged", "Elgato")
         assert "OPAQUE EVENT: Elgato.StudioLevelChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_studio_preview_fullscreen_changed_is_opaque_and_source_isolated():
+    payload = {
+        "fullscreen": True, "isFullscreen": True, "state": "fullscreen",
+        "previousState": "windowed", "currentState": "fullscreen",
+        "previewMode": "private-preview", "scene": "Private scene",
+        "source": "Private source", "media": {"title": "Private media"},
+        "studio": {"id": "private-studio", "name": "Private Studio"},
+        "device": {"id": "private-device", "name": "Private device"},
+        "display": {"id": "private-display", "name": "Private display"},
+        "monitor": "private-monitor", "resolution": "3840x2160",
+        "window": {"state": "maximized"}, "recording": True,
+        "productionState": "live", "settings": {"mode": "private"},
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "StudioPreviewFullscreenChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.StudioPreviewFullscreenChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "True", "fullscreen", "windowed", "private-preview", "Private scene",
+        "Private source", "Private media", "private-studio", "Private Studio",
+        "private-device", "Private device", "private-display", "Private display",
+        "private-monitor", "3840x2160", "maximized", "recording", "live",
+        "injected_owner", "injected_user", "injected_broadcaster",
+        "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "StudioPreviewFullscreenChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "StudioPreviewFullscreenChanged"
+    )
+
+
+def test_elgato_studio_preview_fullscreen_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (
+        None, [], "bad", 0,
+        {"fullscreen": None, "display": ["bad"]},
+    ):
+        result = event_context_from_data(
+            payload, "StudioPreviewFullscreenChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.StudioPreviewFullscreenChanged" in result
+        assert "no published WebSocket payload schema" in result
