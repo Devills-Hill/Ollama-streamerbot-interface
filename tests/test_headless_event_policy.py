@@ -9915,7 +9915,13 @@ def test_elgato_camera_hub_prompter_brightness_changed_is_opaque_and_source_isol
         payload, "CameraHubPrompterBrightnessChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterBrightnessChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    for required in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+    ):
+        assert required in result
     for secret in (
         "Injected prompter", "Private chapter", "private-chapter",
         "Private script content", "Private channel", "Injected device",
@@ -9929,7 +9935,10 @@ def test_elgato_camera_hub_prompter_brightness_changed_is_opaque_and_source_isol
         "Elgato", "CameraHubPrompterBrightnessChanged", payload
     )
     assert "opaque and silent" in guidance
-    assert "brightness" in guidance
+    assert "Action trigger variables" in guidance
+    assert "generated examples" in guidance
+    assert "sibling event contracts" in guidance
+    assert "No public reaction" in result
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterBrightnessChanged"
     )
