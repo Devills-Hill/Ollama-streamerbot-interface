@@ -25950,3 +25950,60 @@ def test_vtube_studio_hotkey_triggered_is_exact_source_only_and_suppresses_side_
     assert "hotkey activation" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+
+def test_vtube_studio_item_event_keeps_undocumented_item_payload_opaque():
+    payload = {
+        "itemEventType": "Clicked", "itemFileName": "private-item.png",
+        "itemInstanceId": "private-instance", "position": {"x": 0.1, "y": 0.2},
+        "itemName": "private-name", "user": "private-user",
+    }
+    result = event_context_from_data(payload, "ItemEvent", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.ItemEvent" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Clicked", "private-item.png", "private-instance",
+                   "private-name", "private-user", "0.1", "0.2"):
+        assert secret not in result
+    guidance = event_reaction_guidance("VTubeStudio", "ItemEvent", payload)
+    assert "opaque and silent" in guidance
+    assert "itemEventType" in guidance
+    assert "No item manipulation" in guidance
+
+
+def test_vtube_studio_item_event_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"itemEventType": None, "position": []}):
+        result = event_context_from_data(payload, "ItemEvent", "VTubeStudio")
+        assert "OPAQUE EVENT: VTubeStudio.ItemEvent" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_vtube_studio_item_event_ignores_injected_integration_and_action_fields():
+    payload = {
+        "itemEventType": "InjectedType", "itemFileName": "InjectedFile",
+        "itemInstanceId": "InjectedId", "position": {"x": 999, "y": -999},
+        "host": "private-host", "port": 8001, "apiKey": "private-api-key",
+        "accessToken": "private-token", "command": "move-item",
+    }
+    result = event_context_from_data(payload, "ItemEvent", "VTubeStudio")
+    for secret in ("InjectedType", "InjectedFile", "InjectedId", "999",
+                   "private-host", "8001", "private-api-key", "private-token",
+                   "move-item"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_vtube_studio_item_event_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"itemFileName": "private-item", "user": "private-user"}
+    result = event_context_from_data(payload, "ItemEvent", "VTubeStudio")
+    wrong_source = event_context_from_data(payload, "ItemEvent", "Voicemod")
+    wrong_type = event_context_from_data(payload, "Connected", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.ItemEvent" in result
+    assert "OPAQUE EVENT: VTubeStudio.ItemEvent" not in wrong_source
+    assert "OPAQUE EVENT: VTubeStudio.ItemEvent" not in wrong_type
+    assert "private-item" not in result
+    guidance = event_reaction_guidance("VTubeStudio", "ItemEvent", payload)
+    assert "item manipulation" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
