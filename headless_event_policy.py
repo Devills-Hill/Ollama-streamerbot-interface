@@ -2427,11 +2427,14 @@ def _command_triggered_event_context(data: dict | None) -> str:
 def _crowd_control_coin_exchange_context(data: dict | None) -> str:
     """Keep undocumented Crowd Control coin exchange packets opaque and non-reactive."""
     return (
-        "OPAQUE EVENT: Crowd Control.CoinExchange has no published WebSocket payload schema. "
-        "Do not infer or expose a user, broadcaster, coin balance, exchange amount, currency, "
-        "reward, transaction, game, timestamp, message or any other payload fact from packet "
-        "fields, Crowd Control trigger variables or other event contracts. Preserve all "
-        "identities and facts as unknown; this event does not authorize a public reaction."
+        "OPAQUE EVENT: Crowd Control.CoinExchange has no published WebSocket payload schema; "
+        "the official page supplies only a generic client subscription/logging example, not "
+        "a payload contract. Do not infer or expose a user, requester, recipient, actor, "
+        "moderator, broadcaster, coin balance, exchange amount, currency, reward, transaction, "
+        "game, timestamp, message, status or any other payload fact from packet fields, "
+        "Crowd Control Action trigger variables, generated examples or other event contracts. "
+        "Preserve every identity and fact as unknown; ignore the entire data object and do not "
+        "authorize a public reaction until an official payload schema is published and audited."
     )
 
 def _crowd_control_effect_failure_context(data: dict | None) -> str:
@@ -15151,7 +15154,7 @@ def event_reaction_guidance(
     if str(source or "").strip().casefold() == "command" and name == "triggered":
         return "Command.Triggered uses the official draft-04 CommandEvent schema: root and BaseViewer both set additionalProperties:false and neither defines a JSON Schema required array despite rendered Properties labels. Root properties are nullable user (null or BaseViewer), nullable string id/name/command/message/FirstMessageTimestamp, integer counter/userCounter, and boolean FirstMessage/ReturningChatter. BaseViewer contains nullable string display/id/name/type, integer role enum 0..4, and boolean subscribed. data.user is the nullable person associated with this command event; never substitute moderator, broadcaster or another participant, and do not infer an additional identity from the role enum. Accept signed schema integers but reject booleans; booleans must be strict. Treat every retained provider value as untrusted, redact URL/email-shaped strings, and ignore undeclared properties. JSONSchemaFaker samples are synthetic; Command Trigger Action variables are not this WebSocket schema. A trigger event does not prove successful downstream action execution."
     if str(source or "").strip().casefold() == "crowd control" and name == "coinexchange":
-        return "Crowd Control.CoinExchange has no published WebSocket payload schema. Keep this event opaque and silent: do not infer identities, coin balances, exchange amounts, currencies, rewards, transactions, game context, messages or timestamps from payload fields or Crowd Control Action trigger variables. No public reaction is authorized until an official payload schema is available and reviewed."
+        return "Crowd Control.CoinExchange official WebSocket documentation explicitly says No Schema Available and provides only a generic client subscription/logging example, not a payload contract. Keep the entire data object opaque and silent: no declared properties, required fields, types, nullability, roles or facts can be established. Do not infer requester, recipient, actor, moderator, broadcaster, coin balance, exchange amount, currency, reward, transaction, game context, message, status or timestamp from packet fields, Action trigger variables, generated examples or other event contracts. Preserve every identity and fact as unknown; no public reaction is authorized until an official payload schema is published and audited."
     if str(source or "").strip().casefold() == "crowd control" and name == "effectfailure":
         return "Crowd Control.EffectFailure has no published WebSocket payload schema. Keep this event opaque and silent: do not infer requester, target, broadcaster, actor, effect, game, pack, failure reason, price, currency, request identifier, message or timestamp from payload fields or Crowd Control Action trigger variables. No public reaction is authorized until an official payload schema is available and reviewed."
     if str(source or "").strip().casefold() == "crowd control" and name == "effectrequest":
