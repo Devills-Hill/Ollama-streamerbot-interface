@@ -5636,11 +5636,9 @@ The current V1.2 implementation was inspected on `main` on 2026-12-21. This is a
 
 These are direct observations from the current source, not assumptions about Streamer.bot:
 
-- `headless_runtime._generate_event_reaction` knows both `source` and `event_type`, but calls `_event_context_from_data(event_data, event_type)` without passing source.
-- `headless_runtime._event_context_from_data` and `headless_event_policy.event_context_from_data` accept only data and event type.
-- The special Twitch role registry in `headless_event_policy.py` is keyed by normalized event type only. It is not keyed by `(source, event_type)`, so an event with the same type name from another source could inherit a Twitch mapping.
-- Events without a special mapping fall through to generic recursive extraction of fields such as `user`, `username`, `name`, `login`, `viewer`, `recipient` and other aliases. That output does not establish a schema-backed semantic role.
-- A separate moderation fallback recursively searches generic aliases across the payload. It must be replaced by exact per-event schema paths; a matching field name elsewhere in a nested object is not proof that it is the moderation target or actor.
+- Resolved: `headless_runtime._generate_event_reaction` passes both `source` and `event_type` through the runtime wrapper to the policy function; the normalized event callback preserves source.
+- Resolved: source-specific event contracts dispatch on the normalized `(source, event_type)` pair. An unrelated source cannot inherit a same-named event contract.
+- Resolved: unmatched and source-less events return opaque context. Generic recursive identity/fact extraction and generic moderation alias search have been removed from the authoritative event-context path.
 - Existing V1.2 tests exercise selected payload shapes, but those fixtures do not establish that the fields match the official WebSocket schema for every source/version.
 
 These gaps mean the transport envelope is substantially aligned with the documentation, but the current event interpretation path is **not yet fully documentation-conformant**. Do not mark the source-aware architecture or any event contract complete until these findings are addressed.
@@ -5674,10 +5672,10 @@ If documentation is absent, incomplete or conflicts with the installed version, 
 
 ### Documentation conformance release blockers
 
-- [ ] Source is passed from the normalized envelope through runtime, policy and prompt context.
-- [ ] Event registry lookup requires exact source + event type; no source-blind identity mapping remains.
-- [ ] Generic recursive identity extraction is removed from the authoritative event-context path.
-- [ ] Generic moderation alias search is removed from authoritative target/actor assignment.
+- [x] Source is passed from the normalized envelope through runtime, policy and prompt context; static audit confirmed `_emit_event` preserves normalized source and `_generate_event_reaction` passes it through the runtime wrapper into `event_context_from_data`.
+- [x] Event contract dispatch requires exact source + event type; adversarial collision fixtures cover a known event type under an unrelated source.
+- [x] Generic recursive identity extraction is removed from the authoritative event-context path; unmatched or source-less events now produce opaque context without inspecting payload aliases.
+- [x] Generic moderation alias search is removed from authoritative target/actor assignment; moderation roles are emitted only by exact source/event contracts.
 - [ ] Standard event envelope validation matches documented required fields; any legacy compatibility path is isolated and cannot create trusted identities.
 - [ ] Subscribe and GetEvents request/response handling has documentation-backed protocol fixtures.
 - [ ] Every event in the manifest has an event-specific documentation/schema conformance record or explicit opaque disposition.
