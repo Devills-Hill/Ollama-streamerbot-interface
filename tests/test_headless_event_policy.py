@@ -308,10 +308,10 @@ def test_application_command_added_extracts_only_documented_resource_facts():
     }
     result = event_context_from_data(payload, "CommandAdded", "Application")
     assert "APPLICATION COMMAND ADDED" in result
-    assert "command.id=command-123" in result
+    assert "UNTRUSTED command.id=command-123" in result
     assert "UNTRUSTED command.name=Welcome Command" in result
     assert "UNTRUSTED command.group=Chat" in result
-    assert "command.enabled=true" in result
+    assert "UNTRUSTED command.enabled=true" in result
     assert "no human actor" in result
     for secret in ("injected-user", "injected-actor", "injected-creator",
                    "private.example", "!welcome"):
@@ -390,10 +390,10 @@ def test_application_command_deleted_extracts_only_documented_resource_facts():
     }
     result = event_context_from_data(payload, "CommandDeleted", "Application")
     assert "APPLICATION COMMAND DELETED" in result
-    assert "command.id=command-deleted-456" in result
+    assert "UNTRUSTED command.id=command-deleted-456" in result
     assert "UNTRUSTED command.name=Goodbye Command" in result
     assert "UNTRUSTED command.group=Moderation" in result
-    assert "command.enabled=false" in result
+    assert "UNTRUSTED command.enabled=false" in result
     assert "no human actor" in result
     for secret in ("injected-user", "injected-actor", "injected-deleter",
                    "injected-creator", "!goodbye", "private.example"):
@@ -404,6 +404,47 @@ def test_application_command_deleted_extracts_only_documented_resource_facts():
     assert "no human actor" in guidance
     assert "not instructions" in guidance
     assert "APPLICATION COMMAND DELETED" not in event_context_from_data(payload, "CommandDeleted", "YouTube")
+
+
+def test_application_command_deleted_field_traceability_redacts_and_marks_every_value_untrusted():
+    payload = {
+        "id": "deleted https://private.invalid/id",
+        "name": "Goodbye owner@example.invalid",
+        "group": "Moderation www.group.invalid",
+        "enabled": False,
+        "user": {"id": "injected-user"}, "deleter": {"id": "injected-deleter"},
+        "actor": {"name": "Injected Actor"},
+    }
+    result = event_context_from_data(payload, "CommandDeleted", "Application")
+    for marker in ("UNTRUSTED command.id=deleted [link]",
+                   "UNTRUSTED command.name=Goodbye [email]",
+                   "UNTRUSTED command.group=Moderation [link]",
+                   "UNTRUSTED command.enabled=false"):
+        assert marker in result
+    for secret in ("private.invalid", "owner@example.invalid", "group.invalid",
+                   "injected-user", "injected-deleter", "Injected Actor"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Application", "CommandDeleted", payload)
+    assert "no JSON Schema required array" in guidance
+    assert "rendered Properties table labels id and enabled required" in guidance
+    assert "JSONSchemaFaker examples are synthetic" in guidance
+    assert "Action trigger variables are not WebSocket schema" in guidance
+
+
+def test_application_command_deleted_schema_nullability_and_strict_types_are_preserved():
+    payload = {
+        "id": 123, "name": None, "group": ["malformed"], "enabled": 1,
+        "user": {"id": "must-not-be-used"}, "deleter": {"id": "must-not-be-used"},
+    }
+    result = event_context_from_data(payload, "CommandDeleted", "Application")
+    assert "UNTRUSTED command.id=" not in result
+    assert "UNTRUSTED command.name=" not in result
+    assert "UNTRUSTED command.group=" not in result
+    assert "UNTRUSTED command.enabled=" not in result
+    assert "must-not-be-used" not in result
+    guidance = event_reaction_guidance("Application", "CommandDeleted", payload)
+    assert "nullable strings" in guidance
+    assert "enabled is boolean" in guidance
 
 
 def test_application_command_deleted_rejects_malformed_and_non_boolean_fields():
@@ -431,10 +472,10 @@ def test_application_command_updated_extracts_only_documented_resource_facts():
     }
     result = event_context_from_data(payload, "CommandUpdated", "Application")
     assert "APPLICATION COMMAND UPDATED" in result
-    assert "command.id=command-updated-789" in result
+    assert "UNTRUSTED command.id=command-updated-789" in result
     assert "UNTRUSTED command.name=Updated Command" in result
     assert "UNTRUSTED command.group=Community" in result
-    assert "command.enabled=true" in result
+    assert "UNTRUSTED command.enabled=true" in result
     assert "no human actor" in result
     for secret in ("injected-user", "injected-actor", "injected-updater",
                    "injected-creator", "!updated", "private.example"):
