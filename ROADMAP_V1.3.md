@@ -7618,3 +7618,8 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 - Further in-place deployment compilation on 2026-12-22 exposed an empty Elgato `WaveLinkV3.OutputDeviceUpdated` policy conditional with its opaque/silent return incorrectly detached beneath the following event. Restored the return to its matching event branch in `headless_event_policy.py`, commit `7bf3c7e95f2c6f112360c58f5e9ead99acb293c1`. No schema assumptions or public reactions were introduced. Runtime acceptance remains blocked pending clean compilation and confirmed chatbot startup; no GitHub Actions were used.
+
+
+- In-place deployment follow-up on 2026-12-22: the rebuilt backend reports healthy, and `py_compile` completed successfully (exit code 0) for `headless_event_policy.py`, `headless_runtime.py`, and `streamerbot_protocol.py`.
+- Backend logs confirm Streamer.bot 1.0.7 connected, event subscriptions acknowledged, OBS stream state reconciled as live, capability discovery completed with 6/6 endpoints available, and an optional event reaction was sent.
+- This verifies clean imports/compilation and a live Streamer.bot connection. The explicit runtime snapshot (`/api/v1/runtime`, especially `running` and `connected`) has not yet been checked, and no comprehensive event-packet acceptance or V1.3 release gate is claimed. No GitHub Actions were used.
