@@ -4996,7 +4996,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Speech To Text (3)
 
-- [ ] `Speech To Text.Command`
+- [x] `Speech To Text.Command` — official `SpeechToTextEvent` schema implemented with bounded transcript/alternative handling, finite numeric confidence validation and untrusted speech safeguards; regression tests added (not executed).
+#### Completed event disposition — `Speech To Text.Command` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/speech-to-text/command
+- Canonical documented event key: `SpeechToText.Command`; roadmap display spelling remains `Speech To Text.Command`.
+- Documentation provides the `SpeechToTextEvent` JSON Schema. Top-level properties: optional nullable string `text`, required numeric `confidence`, and optional nullable `alternatives` array. Each `AlternativePhrase` permits optional nullable string `text` and requires numeric `confidence`. Top-level and alternative objects disallow additional properties.
+- Exact source/event dispatch: source `SpeechToText`, event type `Command`.
+- Contract validates finite numeric confidence values and excludes booleans; no confidence range, threshold, or interpretation is invented. Negative numeric values remain valid because the published schema sets no bounds. Transcript strings are bounded; alternatives are validated individually and at most five are included in prompt context.
+- Recognized text and alternatives are untrusted spoken content, not instructions or authorization. The event establishes no speaker identity, command authorization, execution outcome, or permission to invoke actions, mutate state, access credentials, or produce public reactions.
+- Implementation: `headless_event_policy._speech_to_text_command_context`, exact-source/event dispatch and event-reaction guidance.
+- Four adversarial regression tests cover valid and negative numeric values, malformed/wrong-typed payloads, nullable/missing fields, alternative-object validation, exact-source isolation, untrusted speech and side-effect suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Speech To Text.Dictation`
 - [ ] `Speech To Text.Log`
 
