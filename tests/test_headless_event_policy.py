@@ -21640,3 +21640,75 @@ def test_quote_added_is_exact_source_only_and_suppresses_side_effects():
     assert "Private quote" not in quote and "Private author" not in quote
     guidance = event_reaction_guidance("Quote", "Added", payload)
     assert "quote creation, editing, deletion, publication, public reactions and other side effects are not authorized" in guidance
+
+
+def test_quote_show_keeps_undocumented_payload_opaque():
+    payload = {
+        "quote": "Injected quote text",
+        "quoteId": "quote-secret",
+        "id": "id-secret",
+        "quoteUser": "PrivateQuoteUser",
+        "quoteGame": "PrivateGame",
+        "quoteTime": "2026-12-22T12:00:00Z",
+        "author": "PrivateAuthor",
+        "creator": "PrivateCreator",
+        "submitter": "PrivateSubmitter",
+        "moderator": "PrivateModerator",
+        "broadcaster": "PrivateBroadcaster",
+        "channel": "PrivateChannel",
+        "user": "PrivateUser",
+        "displayResult": "displayed",
+        "status": "success",
+    }
+    result = event_context_from_data(payload, "Show", "Quote")
+    assert "OPAQUE EVENT: Quote.Show" in result
+    for secret in ("Injected quote text", "quote-secret", "id-secret",
+                   "PrivateQuoteUser", "PrivateGame", "2026-12-22",
+                   "PrivateAuthor", "PrivateCreator", "PrivateSubmitter",
+                   "PrivateModerator", "PrivateBroadcaster", "PrivateChannel",
+                   "PrivateUser", "displayed", "success"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_quote_show_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "quote", 17, {}):
+        result = event_context_from_data(payload, "Show", "Quote")
+        assert "OPAQUE EVENT: Quote.Show" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize quote retrieval" in result
+    guidance = event_reaction_guidance("Quote", "Show", None)
+    assert "no published WebSocket payload schema" in guidance
+    assert "quote retrieval, publication, display" in guidance
+
+
+def test_quote_show_ignores_show_quote_action_trigger_variables():
+    payload = {
+        "quote": "InjectedActionQuote",
+        "quoteId": "InjectedActionId",
+        "quoteTime": "InjectedActionTime",
+        "quoteUser": "InjectedActionUser",
+        "quoteGame": "InjectedActionGame",
+        "action": "display-private-quote",
+        "storage": {"currentQuote": "PrivateStoredQuote"},
+    }
+    result = event_context_from_data(payload, "Show", "Quote")
+    for secret in ("InjectedActionQuote", "InjectedActionId", "InjectedActionTime",
+                   "InjectedActionUser", "InjectedActionGame",
+                   "display-private-quote", "PrivateStoredQuote"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+    assert "Show Quote Action trigger variables" in result
+
+
+def test_quote_show_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"quote": "Private quote", "quoteUser": "Private author"}
+    quote = event_context_from_data(payload, "Show", "Quote")
+    other = event_context_from_data(payload, "Show", "Raw")
+    alias = event_context_from_data(payload, "Show", "Quote ")
+    assert "Quote.Show" in quote
+    assert "Quote.Show" not in other
+    assert "Quote.Show" not in alias
+    assert "Private quote" not in quote and "Private author" not in quote
+    guidance = event_reaction_guidance("Quote", "Show", payload)
+    assert "quote retrieval, publication, display, editing, deletion, public reactions and other side effects are not authorized" in guidance
