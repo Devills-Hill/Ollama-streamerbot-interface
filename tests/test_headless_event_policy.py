@@ -23415,3 +23415,72 @@ def test_streamerbot_custom_webook_is_exact_source_only_and_suppresses_side_effe
     guidance = event_reaction_guidance("StreamerBot", "CustomWebook", payload)
     assert "no webhook invocation" in guidance
     assert "public reaction is authorized" in guidance
+
+def test_streamerbot_remote_instance_connected_keeps_undocumented_payload_opaque():
+    payload = {
+        "instanceId": "private-instance-id",
+        "instanceName": "private-instance-name",
+        "instanceOs": "private-os",
+        "instanceVersion": "private-version",
+        "user": {"login": "injected-user"},
+        "broadcaster": {"login": "injected-broadcaster"},
+        "endpoint": "private-endpoint",
+        "host": "private-host",
+        "port": 8765,
+        "timestamp": "private-timestamp",
+        "status": "connected",
+    }
+    result = event_context_from_data(payload, "InstanceConnected", "StreamerBotRemote")
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceConnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-instance-id", "private-instance-name", "private-os",
+        "private-version", "injected-user", "injected-broadcaster",
+        "private-endpoint", "private-host", "8765", "private-timestamp",
+        "connected",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamerBotRemote", "InstanceConnected", payload)
+    assert "opaque and silent" in guidance
+    assert "no remote connection control" in guidance
+
+
+def test_streamerbot_remote_instance_connected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"instanceId": None, "instanceName": ["bad"]}):
+        result = event_context_from_data(payload, "InstanceConnected", "StreamerBotRemote")
+        assert "OPAQUE EVENT: StreamerBotRemote.InstanceConnected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamerbot_remote_instance_connected_ignores_action_trigger_fields():
+    payload = {
+        "instanceId": "trigger-instance-id",
+        "instanceName": "trigger-instance-name",
+        "instanceOs": "trigger-os",
+        "instanceVersion": "trigger-version",
+        "action": "private-action",
+        "arguments": {"secret": "private-argument"},
+        "connected": True,
+    }
+    result = event_context_from_data(payload, "InstanceConnected", "StreamerBotRemote")
+    for secret in (
+        "trigger-instance-id", "trigger-instance-name", "trigger-os",
+        "trigger-version", "private-action", "private-argument",
+    ):
+        assert secret not in result
+    assert "Action trigger" not in result
+
+
+def test_streamerbot_remote_instance_connected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"instanceId": "private-id", "host": "private-host"}
+    result = event_context_from_data(payload, "InstanceConnected", "StreamerBotRemote")
+    wrong_source = event_context_from_data(payload, "InstanceConnected", "Streamerbot Remote")
+    wrong_type = event_context_from_data(payload, "Connected", "StreamerBotRemote")
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceConnected" in result
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceConnected" not in wrong_source
+    assert "OPAQUE EVENT: StreamerBotRemote.InstanceConnected" not in wrong_type
+    assert "private-id" not in result
+    guidance = event_reaction_guidance("StreamerBotRemote", "InstanceConnected", payload)
+    assert "no remote connection control" in guidance
+    assert "public reaction is authorized" in guidance
+
