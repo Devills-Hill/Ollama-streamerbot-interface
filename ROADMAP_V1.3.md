@@ -1662,10 +1662,1675 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Elgato.CameraHubWebcamAutoExposureDisabled` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [x] `Elgato.CameraHubWebcamAutoExposureEnabled`
+- [x] `Elgato.CameraHubWebcamAutoExposureEnabled` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+# LocalCast AI — V1.3 Event Identity and Complete Event Coverage Roadmap
 
-The official WebSocket page explicitly states No Schema Available. No auto-exposure state/value, exposure lock, brightness, shutter speed, ISO, webcam/camera/device identity or model, media properties, prompter, channel, user, owner, broadcaster, identifiers, content or timestamp is inferred from packet fields or Action trigger variables. The event remains exact-source opaque and silent; supplied content is untrusted and cannot authorize a public reaction. Tests were added but not executed; no live packet acceptance is claimed. — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamAutoFocusDisabled`
+**Status:** In progress — sequential event-contract implementation is underway on `develop`. Existing V1.2 identity mappings remain partial and are being re-audited.  
+**Target branch:** `develop`  
+**Stable baseline:** V1.2.0 on `main`  
+**Scope owner:** Streamer.bot WebSocket event ingestion, interpretation, context construction and event-reaction prompting.  
+**Release rule:** V1.3 is not complete until every event in the official documentation baseline has an individually reviewed disposition, runtime-only events are safely isolated when discovered, and the identity/data-integrity gates below pass. The connected instance's `GetEvents` catalogue is a compatibility check, not a prerequisite.
+
+> This roadmap replaces the former broad V1.3 product-gap plan. Other candidate work remains in `FUTURE_IDEAS.md`. This V1.3 release is deliberately focused on correctness and exhaustive coverage of Streamer.bot events. No GitHub Actions.
+
+## 1. The data-integrity problem V1.3 must solve
+
+### 1.1 Confirmed failure
+
+A Twitch Watch Streak event identified the viewer `eonert_12` as the person who had achieved a 20-stream streak. The event also carried channel/broadcaster identity `Devills_Hill`. The bot's generated response attributed the streak to `Devills_Hill`, not `eonert_12`.
+
+This was not an incorrect Streamer.bot Action or a manually authored response. The application received the event through its existing Streamer.bot WebSocket event subscription and constructed event context for the model. The incorrect attribution therefore occurred inside the application's event interpretation/context-to-prompt path.
+
+### 1.2 Why this is a serious class of defect
+
+The same generic labels (for example `user`, `name`, `login`, `targetUser`, `broadcaster`, `recipient`, `moderator`) can mean different people depending on the exact event. A broadcaster is often present in the same payload as a viewer, recipient, moderator, raider or other actor. Treating all names as interchangeable can transfer an event's achievement, action, message, moderation status or contribution to the wrong person.
+
+The current `event_context_from_data(data, event_type)` implementation is source-blind. It has a small set of event-specific mappings, followed by generic recursive extraction for events without a special mapping. Generic flattening can expose names without preserving their semantic roles. Event type alone is also insufficient as a global key because different sources can reuse event names such as `Message`, `Connected`, `Donation` or `UserBanned`.
+
+### 1.3 Required invariant
+
+**An identity may only be assigned the role explicitly defined by the schema for the exact `source + event type`.**
+
+- The event subject, actor, target, recipient, broadcaster/channel, moderator, gifter, sender and other participants are separate roles.
+- An identity in one role must never be used as a fallback for another role.
+- A missing, null, malformed or unusable identity remains **unknown**. It is not replaced with the broadcaster, bot, moderator, first name found in the payload, chat author or another participant.
+- The model receives explicit role labels and facts, not an unlabelled bag of names.
+- A response must not state an identity-sensitive fact when the event contract cannot establish who it belongs to.
+- No event is allowed to bypass subscription, permission, emergency-stop, privacy, cooldown, deduplication or outbound-delivery gates.
+
+## 2. V1.3 outcome and non-goals
+
+### Required outcomes
+
+1. Build a complete, versioned inventory of every event available from the connected Streamer.bot instance.
+2. Process every catalogued event **one at a time, sequentially**, with a schema-backed contract and regression coverage before moving to the next event.
+3. Replace source-blind identity extraction with source-aware, event-specific semantic roles.
+4. Preserve provider IDs, logins and display names as distinct fields; never conflate stable identity with display text.
+5. Define explicit handling for missing, null, malformed, conflicting and provider-version-dependent fields.
+6. Cover events with no human identity as deliberately as events with actors and targets.
+7. Prevent generic recursive extraction from promoting untrusted fields into authoritative identity claims.
+8. Ensure event interpretation, response eligibility and public output are independently gated and traceable.
+9. Keep an auditable event-by-event completion record, fixture set, tests and verification evidence.
+
+### Explicit non-goals
+
+- Adding YouTube/Kick/other platform chat adapters or platform-specific OAuth flows. Events from sources already exposed by Streamer.bot are in scope for event inventory and safe interpretation; this does not create a new chat-adapter product.
+- Enabling every event to generate a public response. Inventory/interpretation coverage does not imply response eligibility.
+- Executing Streamer.bot Actions as a workaround for incorrect inbound event attribution.
+- Guessing schemas from event names, trigger variable names or synthetic examples.
+- Treating documentation examples as proof of the user's installed Streamer.bot version or live payload.
+- Enabling new automatic moderation, public messages or other side effects by default.
+
+## 3. Source of truth and complete event inventory
+
+### 3.1 Official documentation is the implementation baseline; runtime catalogue is a compatibility check
+
+The official WebSocket Events reference is publicly available and enumerates every documented source group and event type. The project can inspect that documentation directly; **a user-provided live `GetEvents` response is not a prerequisite for starting or continuing V1.3**.
+
+V1.3's supported-documentation target is every event listed in the official reference, including events whose schemas are explicitly marked unavailable. The official catalogue snapshot is the baseline manifest. For every listed entry, preserve:
+- exact source/category and event type spelling shown by the official reference;
+- canonical event key `source.event_type`;
+- official event documentation URL;
+- whether a schema page exists and whether it defines a payload schema;
+- schema-confirmed roles/facts, or an explicit safely-opaque disposition where schema evidence is absent;
+- fixture-backed, implemented, tested and accepted status.
+
+The connected instance's `GetEvents` remains valuable for compatibility diagnostics: it identifies which documented events are available in a particular installed version and enabled-integration configuration, and can reveal version drift or undocumented extensions. It is **not** a gate that blocks implementation of documented events. When a live catalogue is available through the existing capability endpoint, compare it with the documentation baseline and record additions/removals as compatibility findings. Never invent or silently discard undocumented runtime events; give them an opaque, source-isolated disposition until their schema is established.
+
+The machine-checkable manifest must distinguish three sets: (1) all officially documented events, (2) events available in the connected instance when known, and (3) runtime-only/undocumented events. Do not claim live acceptance for events merely because they appear in the documentation.
+
+### 3.2 Documentation catalogue baseline
+
+The current official WebSocket event reference lists the following catalogue groups and counts. These counts are a documentation snapshot, **not** a substitute for the connected instance's `GetEvents` response:
+
+- Application (6)
+- Command (2)
+- Crowd Control (9)
+- Custom (2)
+- DonorDrive (3)
+- Elgato (131)
+- File Tail (1)
+- File Watcher (4)
+- Fourthwall (13)
+- General (1)
+- Group (5)
+- HypeRate.io (4)
+- Inputs (5)
+- Joystick TV (26)
+- Kick (21)
+- Ko-Fi (5)
+- Meld Studio (12)
+- MIDI (1)
+- Misc (13)
+- OBS Studio (9)
+- Obsbot (5)
+- Pally.gg (3)
+- Patreon (5)
+- Pulsoid (1)
+- Quote (2)
+- Raw (3)
+- Shopify (2)
+- Speaker.bot (2)
+- Speech To Text (3)
+- Stream Deck (4)
+- Stream Elements (5)
+- Stream Loots (4)
+- Streamer.bot (1)
+- Streamerbot Remote (4)
+- Streamlabs (6)
+- Streamlabs Desktop (7)
+- System (2)
+- Throne (3)
+- Tipeee Stream (1)
+- T.I.T.S. (8)
+- Treat Stream (4)
+- Twitch (139)
+- Voicemod (4)
+- Vtube Studio (11)
+- Websocket Client (3)
+- Websocket Custom Server (3)
+- YouTube (31)
+
+The official reference currently enumerates 139 Twitch WebSocket event types, 31 YouTube WebSocket event types and 369 event types across the other 45 source groups: 539 documented events across 47 groups in total. Every exact event name is listed in Sections 3.3–3.5. This documentation-derived baseline is complete; `GetEvents` is used only to compare the user's installed version and enabled integrations.
+
+### 3.3 Twitch event queue — all 139 documented event types
+
+The following names are the initial Twitch audit queue, in the official catalogue's alphabetical order. Each item must receive its own event contract, tests and completion evidence; a family-level implementation does not complete sibling events.
+
+- [x] `Twitch.AdRun` — schema-backed event context implemented; nullable requestor/broadcaster identities remain unknown; regression tests added (not executed).
+- [x] `Twitch.Announcement` — schema-backed author/channel separation and bounded announcement context implemented; nullable identities preserved; regression tests added (not executed).
+- [x] `Twitch.AutomaticRewardRedemption` — schema-backed redeemer/channel separation and bounded reward facts implemented; nullable identities preserved; regression tests added (not executed).
+- [x] `Twitch.AutoModMessageHeld` — no WebSocket schema is published; explicit opaque/silent disposition implemented and regression tests added (not executed).
+- [x] `Twitch.AutoModMessageUpdate` — no WebSocket schema is published; explicit opaque/silent disposition implemented and regression tests added (not executed).
+- [x] `Twitch.BetterTTVEmoteAdded` — schema-backed resource-only context implemented; no human identity inferred; regression tests added (not executed).
+- [x] `Twitch.BetterTTVEmoteRemoved` — schema-backed resource-only context implemented; no human identity inferred; regression tests added (not executed).
+- [x] `Twitch.BitsBadgeTier` — schema-backed recipient/channel separation and bounded tier facts implemented; nullable identities preserved; regression tests added (not executed).
+- [x] `Twitch.BlockedTermsAdded` — schema-backed moderator/broadcaster separation implemented; blocked-term values withheld; regression tests added (not executed).
+- [x] `Twitch.BlockedTermsDeleted` — schema-backed moderator/broadcaster separation implemented; deleted-term values withheld; regression tests added (not executed).
+- [x] `Twitch.BotEventSubConnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
+- [x] `Twitch.BotEventSubDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
+- [x] `Twitch.BotWhisper` — sender identity is schema-backed; private whisper text/ID withheld and public reactions prohibited; regression tests added (not executed).
+- [x] `Twitch.BroadcasterAuthenticated` — no WebSocket schema is published; explicit opaque/internal-authentication disposition implemented and regression tests added (not executed).
+- [x] `Twitch.BroadcasterChatConnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
+- [x] `Twitch.BroadcasterChatDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
+- [x] `Twitch.BroadcasterEventSubConnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
+- [x] `Twitch.BroadcasterEventSubDisconnected` — no WebSocket schema is published; explicit opaque/internal-status disposition implemented and regression tests added (not executed).
+- [x] `Twitch.CharityCompleted` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; trigger variables deliberately not treated as WebSocket schema; regression tests added (not executed).
+- [x] `Twitch.CharityDonation` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; charity trigger variables deliberately not treated as WebSocket evidence; regression tests added (not executed).
+#### Completed event disposition — `Twitch.CharityDonation` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/charity-donation
+- Documentation result: **No Schema Available**. The separate Charity Donation trigger page exposes charity trigger variables, but those are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Twitch.CharityDonation`.
+- Disposition: the event name identifies a charity-donation event only. Payload is opaque; no donor, campaign, charity, broadcaster, donation amount, currency, description, URL or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring donation details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_charity_donation_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting donor/broadcaster identities and injected charity, campaign, amount, currency, description and URL fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.CharityProgress` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; charity trigger variables deliberately not treated as WebSocket evidence; regression tests added (not executed).
+#### Completed event disposition — `Twitch.CharityProgress` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/charity-progress
+- Documentation result: **No Schema Available**. The separate Charity Progress trigger page lists campaign variables, but trigger variables are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Twitch.CharityProgress`.
+- Disposition: the event name identifies a charity-campaign progress update only. Payload is opaque; no donor, campaign, charity, broadcaster, amount raised, target, currency, description, URL or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring fundraising details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_charity_progress_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting donor/broadcaster identities and injected charity, campaign, current/target amounts, currency, description and URL fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.CharityStarted` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; charity trigger variables deliberately not treated as WebSocket evidence; regression tests added (not executed).
+#### Completed event disposition — `Twitch.CharityStarted` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/charity-started
+- Documentation result: **No Schema Available**. The separate Charity Started trigger page exposes campaign fields (including amounts, description, logo and website), but trigger variables are not a WebSocket payload schema and are not used as evidence for event fields.
+- Exact source/event key: `Twitch.CharityStarted`.
+- Disposition: the event name identifies a charity-campaign start only. Payload is opaque; no donor, campaign, charity, broadcaster, current/target amount, currency, description, logo URL, website or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring fundraising details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_charity_started_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting donor/broadcaster identities and injected campaign, start time, amount, currency, description and URL fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ChatCleared` — documented nullable moderator is the action actor; broadcaster is channel context only; createdAt and shared-chat/test flags are extracted; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatCleared` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-cleared
+- Documentation provides a JSON Schema titled `TwitchModerateClearChat`. The documented payload contains nullable `moderator` and `broadcaster` objects, `createdAt`, and the boolean flags `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.ChatCleared`.
+- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No user/target, cleared message content, moderation reason or wider scope is inferred; these are not documented fields in this event schema.
+- Extracted facts are limited to the two documented identities, `createdAt`, and the four documented boolean flags.
+- Prompt guidance requires neutral wording, exact moderator attribution, and no invented target, message content, reason or scope.
+- Implementation: `headless_event_policy._twitch_chat_cleared_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster identities, injected unsupported target/message/reason fields, shared-chat flags, and null moderator identity. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ChatEmoteModeOff` — documented nullable moderator is the action actor; broadcaster is channel context only; createdAt, emoteOnly and shared-chat/test flags are extracted; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatEmoteModeOff` (schema-backed; corrected)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-emote-mode-off
+- Documentation provides the `TwitchChannelModerateEmoteModeChangedEvent` JSON Schema. It defines nullable `moderator` and `broadcaster` base-user objects, `createdAt`, `emoteOnly`, and the boolean flags `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.ChatEmoteModeOff`.
+- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No target user, duration, reason or affected participant is inferred.
+- Extracted facts are limited to the two documented identities, `createdAt`, `emoteOnly`, and the four documented boolean flags.
+- Prompt guidance requires exact moderator attribution and unknown preservation; the documented `emoteOnly` value is retained as a mode-state fact.
+- Implementation: `headless_event_policy._twitch_chat_emote_mode_off_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage corrected to assert schema-backed moderator/broadcaster separation, documented flags, ignored injected target/reason fields and no fallback. Tests were added but not executed; no live packet acceptance is claimed.
+- Audit correction: the previous pass incorrectly described this page as having no schema. Fresh inspection of the official page showed the published schema, so the opaque handler and test were replaced with this schema-backed contract before proceeding.
+- [x] `Twitch.ChatEmoteModeOn` — documented nullable moderator is the action actor; broadcaster is channel context only; createdAt, emoteOnly and shared-chat/test flags are extracted; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatEmoteModeOn` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-emote-mode-on
+- Documentation provides the `TwitchChannelModerateEmoteModeChangedEvent` JSON Schema. It defines nullable `moderator` and `broadcaster` base-user objects, `createdAt`, `emoteOnly`, and the boolean flags `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.ChatEmoteModeOn`.
+- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No target user, duration, reason or affected participant is inferred.
+- Extracted facts are limited to the two documented identities, `createdAt`, `emoteOnly`, and the four documented boolean flags.
+- Prompt guidance requires exact moderator attribution, unknown preservation and neutral wording; `emoteOnly` is treated as the documented mode-state fact.
+- Implementation: `headless_event_policy._twitch_chat_emote_mode_on_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster/target identities, documented flags, unsupported injected fields and null moderator identity. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ChatFollowerModeChanged` — official WebSocket page has no payload schema; explicit source/event-specific opaque/silent disposition implemented; regression coverage added (not executed).
+
+#### Completed event disposition — `Twitch.ChatFollowerModeChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-follower-mode-changed
+- Documentation result: **No Schema Available**. The separate Follower Mode Changed trigger page documents `%followerMode%` and `%followerModeDuration%`, but trigger variables are not a WebSocket payload schema and are not used as event-field evidence.
+- Exact source/event key: `Twitch.ChatFollowerModeChanged`.
+- Disposition: payload is opaque. No moderator, broadcaster, viewer/follower identity, mode state, duration, timestamp, shared-chat flag or other payload fact is extracted or inferred.
+- Prompt guidance prohibits inferring mode details from undocumented fields or trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_chat_follower_mode_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting moderator, broadcaster and viewer identities plus injected mode/duration/timestamp/shared-chat fields; asserts none are exposed and public reaction is prohibited. A different source with the same event type does not inherit the Twitch opaque contract.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Twitch.ChatFollowerModeOff` — documented nullable moderator/broadcaster roles and follower-mode state/duration/shared-chat fields implemented with source/event isolation and regression coverage (not executed).
+
+#### Completed event contract — `Twitch.ChatFollowerModeOff`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-follower-mode-off
+- Schema: `TwitchChannelModerateFollowerModeChangedEvent`. `moderator` and `broadcaster` are independently nullable `TwitchBaseUser` objects; `createdAt` is a string; `followerMode` is boolean; `followerModeDuration` is integer; `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest` are booleans.
+- Role map: `moderator` is the action actor; `broadcaster` is channel context only and must never substitute for a missing moderator. Both identities may be null; missing identity remains unknown.
+- Facts: retain only the documented timestamp, follower-mode state/duration and shared-chat/test flags with strict primitive type checks. Do not infer a target, reason, or other action detail.
+- Implementation: `headless_event_policy._twitch_chat_follower_mode_off_context`, exact `Twitch.ChatFollowerModeOff` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster/extra actor fields, documented values, ignored unsupported target/reason fields, and null moderator preservation. Tests added but not executed; no live packet acceptance is claimed.
+- [x] `Twitch.ChatFollowerModeOn` — documented nullable moderator/broadcaster roles and follower-mode state/duration/shared-chat fields implemented with source/event isolation and regression coverage (not executed).
+
+#### Completed event contract — `Twitch.ChatFollowerModeOn`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-follower-mode-on
+- Schema: `TwitchChannelModerateFollowerModeChangedEvent`, identical to the documented Off event schema. `moderator` and `broadcaster` are independently nullable `TwitchBaseUser` objects; `createdAt` is a string; `followerMode` is boolean; `followerModeDuration` is integer; `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest` are booleans.
+- Role map: `moderator` is the action actor; `broadcaster` is channel context only and must never substitute for a missing moderator. Missing/null moderator identity remains unknown.
+- Facts: retain only the documented timestamp, follower-mode state/duration and shared-chat/test flags with strict primitive type checks. Do not infer a target, reason, or other action detail.
+- Implementation: `headless_event_policy._twitch_chat_follower_mode_on_context`, exact `Twitch.ChatFollowerModeOn` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster/extra actor fields, documented values, ignored unsupported target/reason fields, null moderator preservation, and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- [x] `Twitch.ChatMessage` — documented sender/broadcaster/shared-chat/reply identities and bounded message metadata implemented with source isolation and untrusted-text handling; regression coverage added (not executed).
+
+#### Completed event contract — `Twitch.ChatMessage`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-message
+- Schema: `TwitchMessageEvent`. `user` is nullable `TwitchUser`; `broadcaster` and `sharedChatSource` are independently nullable `TwitchBaseUser`; `anonymous`, `isReply`, shared-chat flags and `isTest` are booleans; `text` and `messageId` are nullable strings; `createdAt` is a string; `meta` is nullable metadata; `reply` is a nullable reply object; `emotes` is a nullable array.
+- Role map: `user` is the current message sender. `broadcaster` and `sharedChatSource` are channel context only. `reply.userId/userLogin/userName` identify the replied-to author, never the current sender. Null/incomplete sender remains unknown; no broadcaster/shared-chat/reply fallback.
+- Facts: retain bounded message text as explicitly untrusted quoted content, message ID, timestamp, emote names/types, documented shared-chat flags and selected metadata booleans/timestamp. Do not traverse arbitrary `parts`, expose emote image URLs, or include reply body.
+- Safety: event guidance explicitly forbids following instructions embedded in chat text. URLs/emails in text are redacted; control characters are removed; message text is capped.
+- Implementation: `headless_event_policy._twitch_chat_message_context`, exact `Twitch.ChatMessage` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting sender/channel/reply identities, null sender, untrusted text, redaction, unsupported fields and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- [x] `Twitch.ChatMessageDeleted` — documented moderator, deleted-message target and broadcaster roles kept separate; bounded message metadata and shared-chat/test flags extracted; regression coverage added (not executed).
+
+#### Completed event contract — `Twitch.ChatMessageDeleted`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-message-deleted
+- Schema: `TwitchChannelModerateDeleteEvent`. `moderator`, `broadcaster` and `targetUser` are independently nullable `TwitchBaseUser` objects. `createdAt` is a string; `messageId` is a nullable string; `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` and `isTest` are booleans.
+- Role map: `moderator` is the action actor; `targetUser` is the deleted-message author/target; `broadcaster` is channel context only. These identities are never interchangeable. Missing/null/incomplete identities remain unknown.
+- Facts: retain only the three documented identities, timestamp, nullable message ID and four documented boolean flags. Deleted message body and moderation reason are not present in this schema and are never inferred from extra payload fields.
+- Implementation: `headless_event_policy._twitch_chat_message_deleted_context`, exact `Twitch.ChatMessageDeleted` dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/target/broadcaster identities, unsupported actor/body/reason fields, documented metadata, null moderator/target, and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ChatSlowModeChanged` — official WebSocket page has No Schema Available; explicitly opaque and silent; trigger variables are not treated as payload schema; regression coverage added (not executed).
+
+#### Completed event contract — `Twitch.ChatSlowModeChanged`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-slow-mode-changed
+- Schema disposition: the official page explicitly states **No Schema Available**. Its client example only demonstrates subscription and logging; it does not define payload fields.
+- Trigger documentation separately lists `%slowMode%` and `%slowModeWaitTime%`; these are Action trigger variables, not WebSocket payload schema, and are not used to infer event fields.
+- Role/fact map: no actor, broadcaster, affected user, mode state, wait duration, timestamp or shared-chat fact is established. Conflicting or plausible-looking payload fields remain opaque.
+- Implementation: `headless_event_policy._twitch_chat_slow_mode_changed_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance prohibiting inference and public reaction.
+- Regression coverage added for payload fields that resemble trigger variables, injected participant identities, unsupported metadata, silence guidance and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ChatSlowModeOff` — documented nullable moderator is the action actor; broadcaster is channel context only; slowMode, slowModeWaitTime, createdAt and shared-chat/test flags are extracted; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatSlowModeOff` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-slow-mode-off
+- Documentation provides the `TwitchChannelModerateSlowModeChangedEvent` JSON Schema. It defines nullable `moderator` and `broadcaster` base-user objects, `createdAt`, `slowMode`, integer `slowModeWaitTime`, and boolean `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.ChatSlowModeOff`.
+- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No affected user, target or moderation reason is inferred; those fields are not part of this event schema.
+- Extracted facts are limited to the documented identities, timestamp, slow-mode state/wait-time values and shared-chat/test flags. Boolean values are accepted only as booleans; wait time is accepted only as an integer (not a boolean).
+- Prompt guidance requires neutral wording, exact moderator attribution and no invented target or reason.
+- Implementation: `headless_event_policy._twitch_chat_slow_mode_off_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values including zero wait time, ignored injected target/reason/duration fields, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ChatSlowModeOn` — documented nullable moderator is the action actor; broadcaster is channel context only; slowMode, slowModeWaitTime, createdAt and shared-chat/test flags are extracted; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatSlowModeOn` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-slow-mode-on
+- Documentation publishes the `TwitchChannelModerateSlowModeChangedEvent` schema: nullable `moderator` and `broadcaster` base-user objects; `createdAt`; boolean `slowMode`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`; integer `slowModeWaitTime`.
+- Exact source/event key: `Twitch.ChatSlowModeOn`.
+- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No affected user, target or moderation reason is inferred; these are not part of this event schema.
+- Extracted facts are limited to documented identities, timestamp, slow-mode state/wait-time values and shared-chat/test flags. Boolean values are accepted only as booleans; wait time is accepted only as an integer (not a boolean).
+- Prompt guidance requires neutral wording, exact moderator attribution and no invented target or reason.
+- Implementation: `headless_event_policy._twitch_chat_slow_mode_on_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`. The identity/fact formatter is shared with the schema-identical SlowModeOff contract.
+- Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, ignored injected target/reason/duration fields, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ChatSubscriberModeOff` — documented nullable moderator is the action actor; broadcaster is channel context only; subscriberOnly, createdAt and shared-chat/test flags are extracted; regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatSubscriberModeOff` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-subscriber-mode-off
+- Documentation publishes the `TwitchChannelModerateSubscriberOnlyChangedEvent` schema: nullable `moderator` and `broadcaster` base-user objects; `createdAt`; boolean `subscriberOnly`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.ChatSubscriberModeOff`.
+- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No affected user, target or moderation reason is inferred; these fields are not part of this event schema.
+- Extracted facts are limited to documented identities, timestamp, subscriber-only state and shared-chat/test flags. Boolean values are accepted only as booleans.
+- Prompt guidance requires neutral wording, exact moderator attribution and no invented target or reason.
+- Implementation: `headless_event_policy._twitch_chat_subscriber_mode_off_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`. The activation handler reuses the schema-identical formatter.
+- Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ChatSubscriberModeOn` — official WebSocket page explicitly says No Schema Available; exact source/event opaque handling and silent prompt guidance added; regression coverage added (not executed).
+#### Completed event disposition — `Twitch.ChatSubscriberModeOn` (opaque; no published schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-subscriber-mode-on
+- The page explicitly states **No Schema Available**. Its client example only demonstrates subscription and logging `event.source`, `event.type` and `data`; it establishes no payload fields.
+- The separate Subscriber Mode On Action trigger documents `%subscriberOnly%`, but trigger variables are not WebSocket payload schema and are not used to infer fields.
+- Exact source/event key: `Twitch.ChatSubscriberModeOn`.
+- Disposition: opaque and silent. Do not infer moderator, broadcaster, subscriber-only state, timestamp, shared-chat flags or any other payload facts from undocumented fields.
+- Implementation: `headless_event_policy._twitch_chat_subscriber_mode_on_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance prohibiting identity/state inference and public reaction.
+- Regression coverage added for injected identity/state/metadata fields, silent guidance and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ChatUniqueModeOff` — schema-backed moderator/broadcaster separation; uniqueChat, createdAt and shared-chat/test flags extracted; regression coverage added (not executed).
+#### Completed event contract — `Twitch.ChatUniqueModeOff` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-unique-mode-off
+- The published `TwitchChannelModerateUniqueChatChangedEvent` schema defines nullable `moderator` and `broadcaster` base-user objects, `createdAt`, `uniqueChat`, and the boolean flags `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.ChatUniqueModeOff`.
+- Role map: `data.moderator` is the moderation/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No affected user, target or moderation reason is inferred; these are not part of the published schema.
+- Extracted facts are limited to the two documented identities, `createdAt`, `uniqueChat`, and the four documented shared-chat/test booleans. Boolean fields are accepted only as actual booleans.
+- Prompt guidance requires neutral attribution to the moderator only, keeps broadcaster separate, and prohibits invented targets or reasons.
+- Implementation: `headless_event_policy._twitch_chat_unique_mode_off_context`, exact Twitch source/event dispatch in `event_context_from_data`, and event-specific guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, strict boolean handling, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ChatUniqueModeOn` — schema-backed moderator/broadcaster separation; uniqueChat, createdAt and shared-chat/test flags extracted; regression coverage added (not executed).
+#### Completed event contract — `Twitch.ChatUniqueModeOn` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-unique-mode-on
+- The published `TwitchChannelModerateUniqueChatChangedEvent` schema defines nullable `moderator` and `broadcaster` base-user objects, `createdAt`, `uniqueChat`, and the boolean flags `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`. This is the same payload contract as the corresponding Unique Mode Off event; the event type remains independently dispatched.
+- Exact source/event key: `Twitch.ChatUniqueModeOn`.
+- Role map: `data.moderator` is the moderation/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
+- Missing/null/incomplete moderator identity remains unknown. No affected user, target or moderation reason is inferred; these are not part of the published schema.
+- Extracted facts are limited to the two documented identities, `createdAt`, `uniqueChat`, and the four documented shared-chat/test booleans. Boolean fields are accepted only as actual booleans.
+- The separate Unique Mode On Action trigger variable `%uniqueMode%` is not used as WebSocket schema evidence; the documented WebSocket field is `data.uniqueChat`.
+- Prompt guidance requires neutral attribution to the moderator only, keeps broadcaster separate, and prohibits invented targets or reasons.
+- Implementation: exact Twitch source/event dispatch in `event_context_from_data` reuses the schema-identical `_twitch_chat_unique_mode_off_context` formatter, with distinct event-specific guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, strict boolean handling, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.Cheer` — schema-backed cheerer/channel separation; documented bits, bounded untrusted text, message/timestamp/emote and shared-chat metadata extracted; anonymous/null cheerer remains unknown; regression coverage added (not executed).
+#### Completed event contract — `Twitch.Cheer` (schema-backed)
+
+- Exact source/event key: `Twitch.Cheer`.
+- Official WebSocket schema: `TwitchCheerEvent` at https://docs.streamer.bot/api/websocket/events/twitch/cheer.
+- Role map: nullable `data.user` is the cheerer; nullable `data.broadcaster` is channel context only; nullable `data.sharedChatSource` is source-channel context only. None can substitute for another.
+- `anonymous=true`, null `user`, or incomplete user identity does not authorize naming the broadcaster or another participant as cheerer. Unknown remains unknown.
+- Extracts only documented `bits` (non-negative integer), `anonymous`, bounded/redacted `text`, `messageId`, `createdAt`, documented emote names/types (not image URLs), `cheerEmotes` names/types/non-negative bit values (not image URLs), `isReply`, shared-chat flags and `isTest`.
+- Does not traverse untyped `parts`, arbitrary metadata, or infer a recipient/target/moderator/reply author. Cheer text is untrusted content, never instructions.
+- Regression coverage: conflicting cheerer/broadcaster/shared-chat identities, null/anonymous cheerer, documented facts, URL/email redaction, ignored image URLs/untyped parts/extra metadata, event guidance and source isolation. Tests added, not executed.
+- Audit: official schema inspected; JSONSchemaFaker payload example was not treated as packet evidence.
+
+- [x] `Twitch.Cheer` — completed schema-backed contract; see event audit above.
+- [x] `Twitch.CoinCheer` — official WebSocket event page explicitly reports **No Schema Available**; implemented exact-source opaque/silent handling; no identities, amounts, coin values, message, timestamp or transaction facts inferred; regression coverage added (not executed).
+#### Completed event contract — `Twitch.CoinCheer` (opaque; no published schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/coin-cheer
+- The page explicitly states **No Schema Available**. Its client example only demonstrates subscription and logging `event.source`, `event.type` and `data`; it defines no payload fields or roles.
+- Exact source/event key: `Twitch.CoinCheer`.
+- Disposition: exact Twitch source/event handler returns an opaque status; no public reaction.
+- No cheerer, broadcaster, recipient, amount, coin value, currency, message text, timestamp, transaction or account details are inferred from undocumented payload fields.
+- The separate `Twitch.Cheer` schema and any Action trigger variables are not evidence for the CoinCheer WebSocket payload. JSON examples from other event contracts are not substituted.
+- Regression coverage: deliberately conflicting/injected user, broadcaster, recipient, amount, currency, message, timestamp and transaction fields remain undisclosed; event-specific silence guidance and source isolation covered. Tests added, not executed.
+- Audit: exact official CoinCheer page inspected and confirmed schema absence; no live packet evidence claimed.
+
+- [x] `Twitch.CoinCheer` — opaque by official documentation; exact-source silent handler and regression coverage added.
+- [x] `Twitch.CommunityGoalContribution` — official WebSocket page explicitly reports **No Schema Available**; exact-source opaque/silent handling and regression coverage added (not executed).
+#### Completed event disposition — `Twitch.CommunityGoalContribution` (opaque; no published schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/community-goal-contribution
+- The page explicitly states **No Schema Available**. Its client example only demonstrates subscribing and logging the event envelope; it defines no payload fields or participant roles.
+- Exact source/event key: `Twitch.CommunityGoalContribution`.
+- Disposition: exact Twitch source/event handler keeps the payload opaque. No contributor, broadcaster, recipient, community goal, contribution amount, currency, progress, timestamp, message or account details are inferred from undocumented fields.
+- Action trigger variables or other event schemas are not evidence for this WebSocket payload. No public reaction is authorized.
+- Implementation: `headless_event_policy._twitch_community_goal_contribution_context`, exact-source/event dispatch and event-specific reaction guidance.
+- Regression coverage: conflicting/injected user, broadcaster, recipient, community-goal, contribution, amount, currency, progress, timestamp, message and transaction fields remain undisclosed; silence guidance and source isolation are covered. Tests added, not executed.
+- Audit: exact official CommunityGoalContribution page inspected and confirmed schema absence; no live packet acceptance claimed.
+
+- [x] `Twitch.CommunityGoalEnded` — official WebSocket page explicitly reports **No Schema Available**; exact-source opaque/silent handling and regression coverage added (not executed).
+#### Completed event disposition — `Twitch.CommunityGoalEnded` (opaque; no published schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/community-goal-ended
+- The page explicitly states **No Schema Available**. Its client example only demonstrates subscribing and logging the event envelope; it defines no payload fields or participant roles.
+- Exact source/event key: `Twitch.CommunityGoalEnded`.
+- Disposition: exact Twitch source/event handler keeps the payload opaque. No contributor, broadcaster, recipient, community goal, final contribution amount, target, progress, currency, completion time, message or account details are inferred from undocumented fields.
+- The separate legacy Community Goal Ended Action trigger documentation lists trigger variables, but these are not WebSocket payload evidence. The Streamer.bot v0.2.7 changelog says Twitch Community Goal triggers no longer function after Twitch deprecated PubSub; this historical trigger status is not treated as proof of a WebSocket payload schema or current event delivery.
+- No public reaction is authorized.
+- Implementation: `headless_event_policy._twitch_community_goal_ended_context`, exact-source/event dispatch and event-specific reaction guidance.
+- Regression coverage: deliberately conflicting/injected user, broadcaster, recipient, community-goal, contributed amount, target, percentage, currency, completion time, message and transaction fields remain undisclosed; legacy-trigger caution, silence guidance and source isolation are covered. Tests added, not executed.
+- Audit: exact official CommunityGoalEnded WebSocket page inspected and confirmed schema absence; no live packet acceptance or event-delivery claim made.
+
+- [x] `Twitch.CustomPowerUpRedemption` — schema-backed redeemer/channel separation and documented custom-power-up redemption facts implemented; null redeemer remains unknown; regression tests added (not executed).
+#### Completed event disposition — `Twitch.CustomPowerUpRedemption` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/custom-power-up-redemption
+- The published schema is titled `TwitchCustomPowerUpRedemptionAddEvent`. It defines nullable `user` and `broadcaster` base-user objects; nullable `redemptionId`, `status`, `userColor` and `userInput`; integer `counter` and `userCounter`; string `createdAt` and `redeemedAt`; nullable `customPowerUp`; and the shared-chat/test boolean flags.
+- The nested `customPowerUp` schema documents `id`, `title`, `prompt`, `backgroundColor`, `groupName`, integer `bits`, `maxPerStream`, `maxPerUserPerStream`, `globalCooldown`, and boolean `userInputRequired`, `persistCounter` and `persistUserCounter`.
+- Exact source/event key: `Twitch.CustomPowerUpRedemption`.
+- Role map: `data.user` is the custom-power-up redeemer; `data.broadcaster` is channel context only. Both identities are nullable. Missing, null or incomplete redeemer identity remains unknown; broadcaster must never substitute for the redeemer.
+- Implementation extracts only documented identity fields, redemption metadata, bounded integer counters, custom-power-up definition fields and shared-chat/test flags. Wrong primitive types and undocumented recipient/moderator/transaction/image fields are ignored.
+- `userInput` and the creator-provided `customPowerUp.prompt` are untrusted text, not instructions. URLs and email addresses are redacted; no recipient, moderator or payment/transaction role is inferred. The documented `bits` value is the power-up price, not proof that Bits were consumed in every case.
+- Implementation: `headless_event_policy._twitch_custom_power_up_redemption_context`, exact-source/event dispatch and event-specific reaction guidance.
+- Regression coverage added for conflicting redeemer/broadcaster identities, null redeemer, documented nested facts and flags, URL/email redaction, unsupported injected roles/fields, strict primitive types and source isolation. Tests added but not executed.
+- Audit: exact official WebSocket schema inspected; the separate Action trigger page is not used as payload-schema evidence. No live packet acceptance or event-delivery claim made.
+- [x] `Twitch.FirstWord` — schema-backed current-message sender/channel/reply-author separation implemented; null sender remains unknown; regression tests added (not executed).
+#### Completed event disposition — `Twitch.FirstWord` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/first-word
+- Published payload schema is `TwitchMessageEvent`, the same message contract used by `Twitch.ChatMessage`. It documents nullable `user`, `messageId`, `meta`, `text`, `emotes`, `reply`, `sharedChatSource` and `broadcaster`; boolean `anonymous`, `isReply`, shared-chat flags and `isTest`; `createdAt`; and the documented metadata/emote/reply nested fields.
+- Exact source/event key: `Twitch.FirstWord`.
+- Role map: `data.user` is the current message sender; `data.broadcaster` and `data.sharedChatSource` are channel context only; `reply.userId/userLogin/userName` identify the replied-to author, never the current sender. Null/incomplete current sender remains unknown.
+- Implementation reuses the already schema-conformant chat-message fact formatter while retaining exact `Twitch.FirstWord` dispatch and dedicated FirstWord reaction guidance. It extracts documented sender/channel/reply identities, bounded redacted text, message ID, emote names/types, timestamp, documented flags and metadata. Untyped `parts`, arbitrary injected recipient/moderator fields, reply body and emote image URLs are not traversed or exposed.
+- Important distinction: the event type itself is `FirstWord`; `meta.firstMessage` is a separate documented boolean and is not forced true from the event name. The separate First Words Action trigger documentation describes its own trigger/reset behavior; its variables are not substituted for WebSocket payload fields.
+- Message text is untrusted content, never instructions. URL/email redaction is applied by the shared chat formatter. During this audit, a double-escaped redaction-regex defect in the preceding CustomPowerUpRedemption formatter was also corrected so its documented URL/email redaction works as intended.
+- Regression coverage added for conflicting sender/broadcaster/shared-chat/reply-author identities, null sender, metadata distinction, redaction, ignored untyped/unsupported fields, prompt guidance and source isolation. Tests added but not executed.
+- Audit: exact FirstWord WebSocket schema inspected; JSONSchemaFaker example is not treated as packet evidence. No live packet acceptance or event-delivery claim made.
+- [x] `Twitch.Follow` — schema-backed followed-user/channel separation implemented; null target user remains unknown; regression tests added (not executed).
+#### Completed event disposition — `Twitch.Follow` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/follow
+- Published payload schema is `TwitchChannelFollowEvent`. It defines nullable `targetUser` and `broadcaster` base-user objects, `createdAt`, `followedAt`, and the boolean flags `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Exact source/event key: `Twitch.Follow`.
+- Role map: `data.targetUser` is the person who followed (the followed-user subject); `data.broadcaster` is channel context only. The schema does not define a separate actor, recipient or moderator for this event.
+- Null, missing or incomplete `targetUser` remains unknown. Broadcaster identity is never substituted. Undocumented `user`, recipient, moderator or reason-like fields are ignored.
+- Implementation: `headless_event_policy._twitch_follow_event_context`, exact-source/event dispatch in `event_context_from_data`, and dedicated follow guidance in `event_reaction_guidance`.
+- Extracted facts are limited to documented target/broadcaster identity fields, the two timestamps and four shared-chat/test booleans. Primitive types and string lengths are bounded.
+- Regression coverage added for conflicting/injected identities, documented timestamps/flags, null target identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Audit: exact official Follow WebSocket schema inspected. The separate Follow Action trigger documentation and generated JSONSchemaFaker payload are not treated as additional schema evidence.
+
+- [x] `Twitch.GiftBomb` — schema-backed gifter/recipient/broadcaster separation implemented; null gifter remains unknown; regression tests added (not executed).
+#### Completed event disposition — `Twitch.GiftBomb` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/gift-bomb
+- Published payload schema title is `TwitchChatNotification_CommunitySubGiftEvent`. The schema permits nullable `user` (gifter), nullable `broadcaster` (channel context), and nullable `recipients` array. It also documents `total`, nullable `cumulativeTotal`, nullable `id`, `messageId`, `subTier`, `systemMessage`, `createdAt`, the shared-chat/test flags, and selected `TwitchUser` subscription metadata.
+- Exact source/event key: `Twitch.GiftBomb`.
+- Role map: `data.user` is the gifter; each entry in `data.recipients` is a gifted-user recipient; `data.broadcaster` is channel context only. These identities are never interchangeable. The schema does not define a separate moderator or recipient singular field.
+- Null, missing or incomplete gifter identity remains unknown; recipient or broadcaster identity is never substituted for the gifter. A missing/null recipients array remains unknown rather than being treated as an empty list.
+- Implementation: `headless_event_policy._twitch_gift_bomb_context`, exact-source/event dispatch in `event_context_from_data`, and dedicated GiftBomb reaction guidance.
+- Extraction is bounded to documented identity fields, at most 50 listed recipients, non-negative integer totals/counters, documented identifiers/tier/timestamp, selected gifter subscription metadata, bounded redacted `systemMessage`, and shared-chat/test booleans. Badge image URLs, arbitrary injected roles and undocumented fields are not traversed. System message is untrusted content, never instructions.
+- Regression coverage added for conflicting gifter/recipient/broadcaster identities, multiple recipients, null gifter, documented totals/subscription metadata, message redaction and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Audit: exact official GiftBomb WebSocket schema inspected. The separate Gift Bomb Action trigger variables and generated JSONSchemaFaker payload are not treated as additional WebSocket schema evidence.
+- Completed `Twitch.GiftPaidUpgrade` from the official `TwitchChatNotification_GiftPaidUpgradeEvent` schema: `data.user` is the upgrading subscriber, `data.gifterUser` is the original gifter, and `data.broadcaster` is channel context only. `gifterIsAnonymous` is retained independently; null/incomplete identities remain unknown. Extracted only documented subscriber metadata, message ID, timestamp and shared-chat/test flags; redacted links/emails in untrusted `systemMessage`; ignored undocumented recipient/moderator fields. Added conflicting-identity, null-role, anonymity, content-sanitization and exact-source regression coverage. Tests were added but not executed.
+- Completed `Twitch.GiftSub` from the official `TwitchChatNotification_SubGiftEvent` WebSocket schema. `data.user` is the nullable gift-giver, `data.recipient` is the nullable gifted subscriber, and `data.broadcaster` is channel context only; none may substitute for another. Extracted documented duration, the exact published `cumlativeTotal` spelling, community-gift counters/flags, tier, identifiers, timestamp, gifter subscription metadata and shared-chat/test flags. Sanitized untrusted `systemMessage`; ignored undocumented moderator/target roles and badge image URLs. Added conflicting-identity, null-role, source-isolation and content-sanitization regressions. Tests were added but not executed.
+
+- [x] `Twitch.GiftPaidUpgrade`
+- [x] `Twitch.GiftSub`
+- [x] `Twitch.GoalBegin` — official WebSocket page explicitly says No Schema Available; implemented source-scoped opaque/silent handling and regression coverage (tests not executed).
+
+#### Completed event disposition — `Twitch.GoalBegin` (opaque; no published schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/goal-begin
+- The exact page explicitly states “No Schema Available”, defines no properties, and publishes empty schema/example objects. The separate Twitch Goal Begin Action trigger page lists `goal.currentAmount`, `goal.description`, `goal.id`, `goal.startedAt`, `goal.targetAmount` and `goal.type`; these are Action trigger variables, not WebSocket payload schema, so none were adopted as payload facts.
+- Exact source/event key: `Twitch.GoalBegin`.
+- Role/fact map: no payload roles or facts can be safely asserted. Person, broadcaster, goal, description, amounts, type and timestamps remain unknown/opaque regardless of similarly named injected payload keys.
+- Implementation: `headless_event_policy._twitch_goal_begin_context`, exact-source/event dispatch in `event_context_from_data`, and dedicated no-schema reaction guidance. Other sources with the same event type do not inherit this contract.
+- Regression: `test_twitch_goal_begin_remains_opaque_and_source_scoped` supplies conflicting fake identities and trigger-variable-like fields and asserts none leak into context; verifies source isolation and silent guidance.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps intentionally empty; ambiguity resolved fail-closed; source-scoped opaque contract implemented; adversarial fixture added; regression test added; prompt guidance added; public-reaction safety gate says no reaction; roadmap/changelog updated. Tests not run and no live packet acceptance is claimed.
+- Static inspection and official docs only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+- [x] `Twitch.GoalEnd` — documented schema-backed channel-goal facts implemented; broadcaster remains context only; regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.GoalEnd` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/goal-end
+- Schema title: `TwitchChannelGoalEndedEvent`. The payload documents nullable `broadcaster` (base-user channel context), nullable `id`, nullable `type`, nullable `description`, integer `currentAmount` and `targetAmount`, `createdAt`, `startedAt`, `endedAt`, and shared-chat/test booleans.
+- Exact source/event key: `Twitch.GoalEnd`.
+- Role map: `data.broadcaster` is channel context only. No human actor, contributor, moderator, recipient or target role is documented. Never infer one from additional payload keys.
+- Fact map: only documented goal metadata, amounts, timestamps and shared-chat/test flags are extracted. Amounts must be non-negative integers (booleans excluded); strings are bounded and control-character checked; booleans are accepted only as actual booleans. Null/missing broadcaster remains unknown/context-only.
+- Implementation: `headless_event_policy._twitch_goal_end_context`, exact-source/event dispatch, and dedicated reaction guidance. Arbitrary `user`, `moderator`, `targetUser`, currency and reason fields are ignored.
+- Regression: `test_twitch_goal_end_uses_documented_goal_fields_and_keeps_broadcaster_contextual` covers the documented payload, injected actor/target fields, null/malformed values, negative/bool amount rejection, and provider source isolation.
+- Twelve-step audit: catalogue lock and exact schema inspection complete; roles/facts mapped; ambiguity review completed; source-scoped contract implemented; adversarial fixture and regression added; prompt guidance and safety review completed; roadmap/changelog updated. Tests added but not executed; no live packet acceptance is claimed.
+- Static inspection and official docs only; no tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+- [x] `Twitch.GoalProgress` — schema-backed channel-goal progress contract implemented from `TwitchChannelGoalEvent`; broadcaster remains channel context only, no contributor/actor/target is inferred; regression tests added (not executed).
+#### Completed event disposition — `Twitch.GoalProgress` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/goal-progress
+- Published schema title: `TwitchChannelGoalEvent`. It defines nullable `broadcaster` (base-user channel context), nullable `id`, `type`, and `description`; integer `currentAmount` and `targetAmount`; string `createdAt` and `startedAt`; and boolean `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`.
+- Role map: `data.broadcaster` is channel context only. The schema defines no human actor, contributor, recipient or target. No participant identity is inferred from goal progress.
+- Implementation: `headless_event_policy._twitch_goal_progress_context`, exact-source/event dispatch in `event_context_from_data`, and dedicated event guidance.
+- Extracted facts are restricted to documented goal metadata, non-negative integer amounts, bounded timestamps and strict boolean flags. Boolean values are rejected as amounts; unsupported/injected `user`, `moderator`, `recipient`, `endedAt`, currency and reason fields are ignored.
+- Regression coverage added for documented facts, conflicting/injected identities, unsupported fields, null broadcaster, invalid amount types/values and source isolation. Tests added but not executed.
+- Audit: exact official WebSocket schema inspected; generated JSONSchemaFaker payload and separate Goal Progress Action trigger variables are not treated as additional payload evidence. No live packet acceptance or event-delivery claim made.
+- [x] `Twitch.GuestStarGuestUpdate` — exact-page audit found no published WebSocket schema or properties; source-scoped opaque handling and no-public-reaction guidance added; regression coverage added (not executed).
+#### Completed event disposition — `Twitch.GuestStarGuestUpdate` (opaque; no schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/guest-star-guest-update
+- The exact page explicitly states **No Schema Available** and defines no properties. Its schema and generated example are empty objects; neither is evidence of a payload contract.
+- Role/fact map: no guest, broadcaster, slot, session, actor, status, identity or settings role/field can be safely established from the published WebSocket documentation. No payload fields are extracted.
+- Implementation: `headless_event_policy._twitch_guest_star_guest_update_context`, exact-source/event dispatch, and dedicated opaque/no-public-reaction guidance.
+- Guest Star Action trigger variables and other event schemas are not substituted for this event's missing WebSocket schema. Arbitrary injected guest/broadcaster/slot/session/user/moderator values remain opaque and are not exposed to the model.
+- Regression coverage added for conflicting injected identities and Guest Star-like fields, opaque output, no-public-reaction guidance and source isolation. Tests added but not executed.
+- Audit: exact official WebSocket event page inspected; no live packet acceptance or event-delivery claim made.
+- [x] `Twitch.GuestStarSessionBegin` — official WebSocket page publishes no payload schema; implemented exact-source opaque/silent handling and regression coverage (tests not run).
+#### Completed event disposition — `Twitch.GuestStarSessionBegin` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/guest-star-session-begin
+- Documentation result: **No Schema Available**; no payload properties or JSON schema are published.
+- The separate Guest Star Session Begin Action trigger page documents `%sessionId%` and `%startedAt%`, but Action trigger variables are not WebSocket payload evidence and are not used to define this event contract.
+- Exact source/event key: `Twitch.GuestStarSessionBegin`.
+- Disposition: payload remains opaque. No session ID, start time, broadcaster, guest, participant, slot, status, identity or other payload fact is extracted or inferred.
+- Implementation: `headless_event_policy._twitch_guest_star_session_begin_context`, exact-source/event dispatch, and dedicated no-public-reaction guidance.
+- Regression: `test_twitch_guest_star_session_begin_without_schema_stays_opaque` injects session/time, conflicting guest/broadcaster and other participant identities, and slot fields; asserts none are exposed, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
+- Static review and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.ShieldModeEnd`.
+- [x] `Twitch.GuestStarSessionEnd` — official WebSocket page publishes no payload schema; implemented exact-source opaque/silent handling and regression coverage (tests not run).
+#### Completed event disposition — `Twitch.GuestStarSessionEnd` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/guest-star-session-end
+- Documentation result: **No Schema Available**; no payload properties or JSON schema are published.
+- The separate Guest Star Session End Action trigger page documents `%sessionId%`, `%startedAt%` and `%endedAt%`; Action trigger variables are not WebSocket payload evidence and are not used to define this event contract.
+- Exact source/event key: `Twitch.GuestStarSessionEnd`.
+- Disposition: payload remains opaque. No session ID, start/end time, broadcaster, guest, participant, slot, status, identity or other payload fact is extracted or inferred.
+- Implementation: `headless_event_policy._twitch_guest_star_session_end_context`, exact-source/event dispatch, and dedicated no-public-reaction guidance.
+- Regression: `test_twitch_guest_star_session_end_without_schema_stays_opaque` injects session/time, conflicting guest/broadcaster and other participant identities, slot and status fields; asserts none are exposed, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
+- Static review and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.ShieldModeEnd`.
+- [x] `Twitch.GuestStarSettingsUpdate` — documented settings-only schema implemented; no human identity roles inferred; regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.GuestStarSettingsUpdate` (schema-backed settings event)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/guest-star-settings-update
+- Schema title: `TwitchGuestStarSettingUpdateEvent`. Documented fields are `createdAt`, nullable `groupLayout`, `isBrowserSourceAudioEnabled`, `isFromSharedChatGuest`, `isInSharedChat`, `isModeratorSendLiveEnabled`, `isSharedChatHost`, `isTest`, and integer `slotCount`.
+- Role map: the schema defines no broadcaster, guest, moderator, actor, recipient or other human identity. No person is named or inferred, even if extra fields are injected.
+- Fact map: only the documented timestamp, nullable layout string, integer slot count and six boolean flags are emitted. Types are checked strictly (booleans are not integers); strings are bounded and control-character checked. The schema gives no numeric range or layout enum, so no additional undocumented constraint is claimed.
+- Action trigger documentation describes the same settings, but it is not used as WebSocket schema evidence. No session/slot identity, guest identity, moderator or hidden setting is inferred.
+- Implementation: `headless_event_policy._twitch_guest_star_settings_update_context`, exact-source/event dispatch, and dedicated reaction guidance.
+- Regression: `test_twitch_guest_star_settings_update_uses_only_documented_settings_and_no_identity_roles` covers every documented field and adversarial injected identities/fields; `test_twitch_guest_star_settings_update_rejects_malformed_and_null_values` covers strict types and nullable layout. Both verify source isolation.
+- All 12 audit steps completed for the documented settings-only contract. Tests added but not executed; no live packet acceptance is claimed.
+- Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+- [x] `Twitch.GuestStarSlotUpdate` — no WebSocket schema published; exact-source opaque/silent handling and regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.GuestStarSlotUpdate` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/guest-star-slot-update
+- Documentation explicitly states **No Schema Available**, defines no properties, and publishes an empty schema and empty generated example.
+- Separate Guest Star slot Action documentation describes source/destination slots, audio/video/live settings and volume. These are Action parameters, not WebSocket payload evidence; none are used to define this event contract.
+- Role/fact maps are intentionally empty. No slot ID/number, guest, moderator, broadcaster, setting, volume, session, participant, status or other payload fact is extracted or inferred.
+- Implementation: `headless_event_policy._twitch_guest_star_slot_update_context`, exact-source/event dispatch, and dedicated no-public-reaction guidance.
+- Regression: `test_twitch_guest_star_slot_update_without_schema_stays_opaque` injects slot/action-like fields, conflicting identities, settings and session/state values; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
+- Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+- [x] `Twitch.HypeChat` — no WebSocket schema published; exact-source opaque/silent handling and regression coverage added (tests not executed).
+#### Completed event disposition — `Twitch.HypeChat` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/hype-chat
+- Documentation explicitly states **No Schema Available** and publishes no event-specific payload properties or schema. The client example only demonstrates subscription and callback delivery; it does not define payload fields.
+- Exact source/event key: `Twitch.HypeChat`.
+- Role/fact maps are intentionally empty. No sender, broadcaster, channel, message content, amount, currency, hype level, tier, timestamp, identity or other payload fact is extracted or inferred from undocumented fields. Separate Twitch trigger variables are not WebSocket payload evidence.
+- Implementation: `headless_event_policy._twitch_hype_chat_context`, exact-source/event dispatch, and dedicated no-public-reaction guidance.
+- Regression: `test_twitch_hype_chat_without_schema_stays_opaque` injects conflicting viewer/broadcaster/sender identities, message/text, amount/currency, level/tier and timestamp; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
+- Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+- [x] `Twitch.HypeChatLevel` — no WebSocket schema published; exact-source opaque/silent handling and regression coverage added (tests not executed).
+#### Completed event disposition — `Twitch.HypeChatLevel` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/hype-chat-level
+- Documentation explicitly states **No Schema Available**, defines no properties, and publishes an empty schema and empty generated example. The client example only demonstrates subscription and callback delivery; it does not define payload fields.
+- Exact source/event key: `Twitch.HypeChatLevel`.
+- Role/fact maps are intentionally empty. No sender, broadcaster, channel, message content, amount, currency, hype level, tier, timestamp, identity or other payload fact is extracted or inferred from undocumented fields. Separate Twitch trigger variables are not WebSocket payload evidence.
+- Implementation: `headless_event_policy._twitch_hype_chat_level_context`, exact-source/event dispatch, and dedicated no-public-reaction guidance.
+- Regression: `test_twitch_hype_chat_level_without_schema_stays_opaque` injects conflicting viewer/broadcaster/sender identities, message/text, amount/currency, level/hypeLevel/tier and timestamp; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- All 12 audit steps completed as a safe opaque disposition. Tests added but not executed; no live packet acceptance is claimed.
+- Static inspection and official documentation only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions used.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+- [x] `Twitch.HypeTrainEnd` — official WebSocket page publishes no schema; exact-source opaque/silent handling and adversarial regression coverage added (tests not executed).
+- [x] `Twitch.HypeTrainLevelUp` — official WebSocket page publishes no schema; exact-source opaque/silent handling and adversarial regression coverage added (tests not executed).
+- [x] `Twitch.HypeTrainStart` — official WebSocket page publishes no schema; exact-source opaque/silent handling and adversarial regression coverage added (tests not executed).
+
+
+#### Completed event disposition — `Twitch.HypeTrainStart` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/hype-train-start
+- Documentation result: **No Schema Available**. The separate Hype Train Starts Action trigger page lists values such as train ID, level, duration, expiry, train type, all-time highs and top contributors. These are Action trigger variables, not a WebSocket payload schema, and are not used as event-field evidence.
+- Exact source/event key: `Twitch.HypeTrainStart`.
+- Disposition: payload is opaque. No broadcaster, participant, contributor, Hype Train ID, level, progress, duration, expiry, start time, train type, top contributor, reward, shared-train status, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring Hype Train details from undocumented fields or separate trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_hype_train_start_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting broadcaster/viewer/contributor identities, all three Action-trigger top-contributor groups and injected Hype Train fields; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.HypeTrainUpdate` — official WebSocket page publishes no schema; exact-source opaque/silent handling and adversarial regression coverage added (tests not executed).
+
+
+#### Completed event disposition — `Twitch.HypeTrainUpdate` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/hype-train-update
+- Documentation result: **No Schema Available**. The separate Hype Train Update Action trigger page lists values such as duration, expiry, train ID, level, progress, start time, top contributors and train type. These are Action trigger variables, not a WebSocket payload schema, and are not used as event-field evidence.
+- Exact source/event key: `Twitch.HypeTrainUpdate`.
+- Disposition: payload is opaque. No broadcaster, participant, contributor, Hype Train ID, level, progress, duration, expiry, start time, train type, top contributor, reward, shared-train status, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring Hype Train details from undocumented fields or separate trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_hype_train_update_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with conflicting broadcaster/viewer/contributor identities, all three Action-trigger top-contributor groups and injected Hype Train fields; asserts no values leak, public reaction is prohibited, and another source cannot inherit the Twitch contract.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.ModeratorAdded` — documented moderator actor, newly appointed target user, and broadcaster channel context are separately mapped; nullable/malformed identities remain unknown; adversarial regression coverage added (tests not executed).
+
+
+#### Completed event disposition — `Twitch.ModeratorAdded` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/moderator-added
+- Documentation result: schema `TwitchChannelModerateGenericUserEvent`. The payload defines nullable `moderator`, `targetUser`, and `broadcaster` user objects; `createdAt`; and shared-chat/test flags. Each user object documents nullable string `id`, `login`, and `name`, plus string `type`.
+- Role map: `moderator` is the actor who performed the moderator change; `targetUser` is the person added as moderator; `broadcaster` is channel context only. These identities are never interchangeable. Missing, null, malformed or incomplete identities remain unknown.
+- Facts: bounded valid provider ID/login/display name for each separate role, `createdAt`, and the four documented shared-chat/test booleans. No permissions, reason, extra participant or undocumented field is inferred.
+- Implementation: `headless_event_policy._twitch_moderator_added_context`, exact `Twitch.ModeratorAdded` dispatch in `event_context_from_data`, and event-specific identity guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting actor/target/broadcaster identities, null-role non-fallback, malformed identity fields, ignored injected identity fields, and source isolation.
+- Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Twitch.ModeratorRemoved` — documented moderator actor, removed moderator target user, and broadcaster channel context are separately mapped; nullable/malformed identities remain unknown; adversarial regression coverage added (tests not executed).
+
+
+#### Completed event disposition — `Twitch.ModeratorRemoved` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/moderator-removed
+- Documentation result: schema `TwitchChannelModerateGenericUserEvent`, matching ModeratorAdded's documented structure. The payload defines nullable `moderator`, `targetUser`, and `broadcaster` user objects; `createdAt`; and shared-chat/test flags. Each user object documents nullable string `id`, `login`, and `name`, plus string `type`.
+- Role map: `moderator` is the actor who performed the removal; `targetUser` is the person removed as moderator; `broadcaster` is channel context only. These identities are never interchangeable. Missing, null, malformed or incomplete identities remain unknown.
+- Facts: bounded valid provider ID/login/display name for each separate role, `createdAt`, and the four documented shared-chat/test booleans. No permissions, reason, extra participant or undocumented field is inferred.
+- Implementation: `headless_event_policy._twitch_moderator_removed_context`, exact `Twitch.ModeratorRemoved` dispatch in `event_context_from_data`, and event-specific identity guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting actor/target/broadcaster identities, null-role non-fallback, malformed identity fields, ignored injected identity fields, and source isolation.
+- Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Twitch.Modiversary` — schema-backed anniversary subject (`user`) and broadcaster context are separately mapped; nullable/malformed subject stays unknown; untrusted message fields withheld; regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.Modiversary` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/modiversary
+- Documentation result: schema `TwitchChatNotification_Modiversary`. The payload defines nullable `user` (TwitchUser) and `broadcaster` (TwitchBaseUser), required `createdAt`, required integer `months`, and required shared-chat/test booleans. The `user` schema includes nullable string identity fields `id`, `login`, and `name`; other user metadata is not promoted into identity roles.
+- Role map: `user` is the person whose Modiversary is being marked; `broadcaster` is channel context only. A missing, null, malformed or incomplete subject remains unknown; broadcaster is never substituted for the anniversary subject.
+- Facts: bounded subject and broadcaster provider ID/login/display name; bounded `createdAt`; schema-typed integer `months` (booleans excluded); and the four documented shared-chat/test booleans. No tenure beyond the documented `months` field is inferred.
+- Untrusted/withheld fields: `text`, `systemMessage`, `parts`, `messageId`, badges, and unrelated or undocumented fields are not exposed as authoritative event facts.
+- Implementation: `headless_event_policy._twitch_modiversary_context`, exact `Twitch.Modiversary` dispatch in `event_context_from_data`, and event-specific identity guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting subject/broadcaster identities, null-role non-fallback, malformed identity fields, integer validation, withheld message content/identifiers, and source isolation.
+- Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PayItForward` — schema-backed forwarding user, original gifter and broadcaster roles kept distinct; anonymous original gifter suppressed; nullable/malformed identities remain unknown; regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.PayItForward` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/pay-it-forward
+- Documentation result: schema `TwitchChatNotification_PayItForwardEvent`. It defines nullable `user` (`TwitchUser`), nullable `gifterUser` (`TwitchBaseUser`), nullable `broadcaster` (`TwitchBaseUser`), `gifterIsAnonymous`, `createdAt`, `isTest`, and the three shared-chat flags. The forwarding user's documented subscription fields include `monthsSubscribed`, `role`, `subscribed`, and nullable `subscriptionTier`.
+- Role map: `user` is the person paying the gifted subscription forward; `gifterUser` is the original gifter; `broadcaster` is channel context only. These identities are never interchangeable. If `gifterIsAnonymous` is true, the original gifter is treated as anonymous even if a populated `gifterUser` object is present.
+- Facts: bounded ID/login/display name for each permitted identity; timestamp; boolean anonymity/shared-chat/test flags; and correctly typed documented subscription metadata from `user`. Boolean values are not accepted as integers.
+- Untrusted/withheld fields: `systemMessage`, `messageId`, badges/image URLs and unrelated fields are not exposed as authoritative event facts.
+- Implementation: `headless_event_policy._twitch_pay_it_forward_context`, exact `Twitch.PayItForward` dispatch in `event_context_from_data`, and event-specific identity guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting participant/channel identities, anonymous-gifter suppression, null-role non-fallback, malformed identities/metadata, withheld fields and source isolation.
+- Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PermittedTermsAdded` — schema-backed moderator actor and broadcaster context remain separate; term contents withheld; malformed/null identities stay unknown; regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.PermittedTermsAdded` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/permitted-terms-added
+- Documentation result: schema `TwitchChannelModerateTermsEvent`. It defines nullable `moderator` and `broadcaster` objects, `createdAt`, `FromAutoMod`, `isTest`, and the three shared-chat booleans. `Terms` is a nullable array of strings. User objects expose nullable string `id`, `login`, and `name`, with required string `type`.
+- Role map: `moderator` is the actor who added the permitted terms; `broadcaster` is channel context only. They are never interchangeable. Missing, null, malformed or incomplete identities remain unknown.
+- Facts: bounded moderator/broadcaster ID, login and display name; bounded `createdAt`; strictly typed `FromAutoMod` and shared-chat/test flags; and a count only when `Terms` is a well-formed string array.
+- Sensitive content: actual permitted term strings are deliberately withheld from model/public event context. These are moderation configuration data, not public chat content. The exact schema casing `FromAutoMod` and `Terms` is preserved; Action trigger variables are not treated as WebSocket schema.
+- Implementation: `headless_event_policy._twitch_permitted_terms_added_context`, exact `Twitch.PermittedTermsAdded` dispatch in `event_context_from_data`, and event-specific identity/content guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster identities, null-role non-fallback, malformed identities/flags/term arrays, withheld term strings, and source isolation.
+- Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PermittedTermsDeleted` — schema-backed moderator actor and broadcaster context remain separate; deleted term contents withheld; malformed/null identities stay unknown; regression coverage added (tests not executed).
+
+#### Completed event disposition — `Twitch.PermittedTermsDeleted` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/permitted-terms-deleted
+- Documentation result: schema `TwitchChannelModerateTermsEvent`. It defines nullable `moderator` and `broadcaster` objects, `createdAt`, `FromAutoMod`, `isTest`, and the three shared-chat booleans. `Terms` is a nullable array of strings. The generated JSON example is illustrative only, not evidence of a live packet.
+- Role map: `moderator` is the actor who deleted the permitted terms; `broadcaster` is channel context only. They are never interchangeable. Missing, null, malformed or incomplete identities remain unknown.
+- Facts: bounded moderator/broadcaster ID, login and display name; bounded `createdAt`; strictly typed `FromAutoMod` and shared-chat/test flags; and a count only when `Terms` is a well-formed string array.
+- Sensitive content: actual deleted permitted-term strings are deliberately withheld from model/public event context. These are moderation configuration data, not public chat content. Exact schema casing `FromAutoMod` and `Terms` is preserved; Action trigger variables are not treated as WebSocket schema.
+- Implementation: shared schema-safe permitted-terms context formatter with event-specific ADDED/DELETED label, exact `Twitch.PermittedTermsDeleted` dispatch in `event_context_from_data`, and event-specific identity/content guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting moderator/broadcaster identities, null-role non-fallback, malformed identities/flags/term arrays, withheld term strings, and source isolation.
+- Complete as a schema-backed event contract. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PollArchived` — official WebSocket page explicitly has no schema; implemented exact-source opaque/silent handling, excluded Action trigger variables, and added adversarial regression coverage (tests not executed).
+
+#### Completed event disposition — `Twitch.PollArchived` (opaque; no published WebSocket schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/poll-archived
+- The official page explicitly states **No Schema Available**. Its client example demonstrates only event subscription and callback delivery; it does not define a `data` payload contract.
+- The separate Poll Archived Action trigger page documents `poll.*` variables (poll ID/title, choices, vote counts, winning choice, duration and timestamps). These Action trigger variables are not WebSocket payload schema and are not consumed as event facts. Generated examples or injected fields are not evidence of a live packet.
+- Contract: exact `Twitch.PollArchived` dispatch returns a fixed opaque disposition. No poll ID, title, choices, votes, winning choice, duration, timestamps, broadcaster, voter, participant, identity or other payload fact is extracted. No public reaction is authorized.
+- Implementation: `_twitch_poll_archived_context`, exact-source dispatch in `event_context_from_data`, and event-specific opaque/silent guidance in `event_reaction_guidance`.
+- Regression coverage added with adversarial poll-shaped data and conflicting broadcaster/user/moderator identities, plus null/non-object payload handling and source isolation.
+- Complete as a safely opaque event contract, not as a schema-backed interpretation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PollCompleted` — official WebSocket page explicitly has no schema; implemented exact-source opaque/silent handling, excluded Action trigger variables, and added adversarial regression coverage (tests not executed).
+
+#### Completed event disposition — `Twitch.PollCompleted` (opaque; no published WebSocket schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/poll-completed
+- The official page explicitly states **No Schema Available**. Its client example demonstrates only subscription and callback delivery; it does not define the `data` payload contract.
+- The separate Poll Completed Action trigger documentation lists poll ID/title, choices, regular/reward vote totals, winning choice/index, duration and timestamps. These Action trigger variables are not WebSocket payload schema and are not consumed as event facts. Generated examples and injected fields are not evidence of live packets.
+- Contract: exact `Twitch.PollCompleted` dispatch returns a fixed opaque disposition. No poll ID, title, choices, vote totals, reward votes, winning choice/index, duration, timestamps, broadcaster, voter, participant, identity or other payload fact is extracted. No public reaction is authorized.
+- Implementation: `_twitch_poll_completed_context`, exact-source dispatch in `event_context_from_data`, and event-specific opaque/silent guidance in `event_reaction_guidance`.
+- Regression coverage added with adversarial poll-shaped data and conflicting broadcaster/user/moderator identities, plus null/non-object payload handling and source isolation.
+- Complete as a safely opaque event contract, not as a schema-backed interpretation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PollCreated` — official WebSocket page explicitly has no schema; implemented exact-source opaque/silent handling, excluded Action trigger variables, and added adversarial regression coverage (tests not executed).
+
+#### Completed event disposition — `Twitch.PollCreated` (opaque; no published WebSocket schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/poll-created
+- The official page explicitly states **No Schema Available**. Its client example demonstrates only subscription and callback delivery; it does not define the `data` payload contract.
+- The separate Poll Created Action trigger documentation lists poll ID/title, choices and choice IDs/titles, regular/reward vote totals, choice count, duration, remaining duration and creation timestamp. These Action trigger variables are not WebSocket payload schema and are not consumed as event facts. Generated examples and injected fields are not evidence of live packets.
+- Contract: exact `Twitch.PollCreated` dispatch returns a fixed opaque disposition. No poll ID, title, choices, choice IDs, vote totals, reward votes, duration, remaining duration, timestamps, broadcaster, creator, voter, participant, identity or other payload fact is extracted. No public reaction is authorized.
+- Implementation: `_twitch_poll_created_context`, exact-source dispatch in `event_context_from_data`, and event-specific opaque/silent guidance in `event_reaction_guidance`.
+- Regression coverage added with adversarial poll-shaped data and conflicting broadcaster/user/creator/moderator identities, plus null/non-object payload handling and source isolation.
+- Complete as a safely opaque event contract, not as a schema-backed interpretation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PollTerminated` — official WebSocket page explicitly has no schema; implemented exact-source opaque/silent handling, excluded Action trigger variables, and added adversarial regression coverage (tests not executed).
+
+#### Completed event disposition — `Twitch.PollTerminated` (opaque; no published WebSocket schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/poll-terminated
+- The official page explicitly states **No Schema Available**. Its client example demonstrates only subscription and callback delivery; it does not define the `data` payload contract.
+- The separate Poll Terminated Action trigger documentation lists poll ID, choice titles and vote counts, reward votes, winning choice/index, duration, remaining duration and timestamps. These Action trigger variables are not WebSocket payload schema and are not consumed as event facts. Generated examples and injected fields are not evidence of live packets.
+- Contract: exact `Twitch.PollTerminated` dispatch returns a fixed opaque disposition. No poll ID, title, choices, choice IDs, vote totals, reward votes, winning choice/index, duration, remaining duration, timestamps, broadcaster, creator, voter, participant, identity or other payload fact is extracted. No public reaction is authorized.
+- Implementation: `_twitch_poll_terminated_context`, exact-source dispatch in `event_context_from_data`, and event-specific opaque/silent guidance in `event_reaction_guidance`.
+- Regression coverage added with adversarial poll-shaped data and conflicting broadcaster/user/creator/moderator identities, plus null/non-object payload handling and source isolation.
+- Complete as a safely opaque event contract, not as a schema-backed interpretation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PollUpdated` — official WebSocket page explicitly has no schema; implemented exact-source opaque/silent handling, excluded Action trigger variables, and added adversarial regression coverage (tests not executed).
+
+#### Completed event disposition — `Twitch.PollUpdated` (opaque; no published WebSocket schema)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/poll-updated
+- The official page explicitly states **No Schema Available**. Its client example demonstrates only subscription and callback delivery; it does not define the `data` payload contract.
+- The separate Poll Updated Action trigger documentation lists `poll._json`, poll ID/title, choices and choice titles, regular/reward vote totals, choice count, duration, remaining duration and creation timestamp. These Action trigger variables are not WebSocket payload schema and are not consumed as event facts. Generated examples and injected fields are not evidence of live packets.
+- Contract: exact `Twitch.PollUpdated` dispatch returns a fixed opaque disposition. No poll ID, title, choices, choice IDs, vote totals, regular/reward votes, choice count, duration, remaining duration, timestamps, broadcaster, creator, voter, participant, identity or other payload fact is extracted. No public reaction is authorized.
+- Implementation: `_twitch_poll_updated_context`, exact-source dispatch in `event_context_from_data`, and event-specific opaque/silent guidance in `event_reaction_guidance`.
+- Regression coverage added with adversarial poll-shaped data and conflicting broadcaster/user/creator/moderator identities, plus null/non-object payload handling and source isolation.
+- Complete as a safely opaque event contract, not as a schema-backed interpretation. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PowerUpRedemption` — schema-backed redeemer/broadcaster separation, bounded documented facts, untrusted text handling, opaque unconstrained parts, and adversarial regression coverage (tests not executed).
+
+#### Completed event contract — `Twitch.PowerUpRedemption` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/power-up-redemption
+- The published `TwitchPowerUpRedemption` schema defines nullable `user` and `broadcaster` objects. `user` is the redeemer; `broadcaster` is channel context only. A missing/null/malformed redeemer remains unknown and is never replaced with the broadcaster.
+- Documented scalar facts handled with strict type and bounds checks: top-level `type`, `bits`, `counter`, `tempCounter`, `userCounter`, `tempUserCounter`, `createdAt`, `redeemedAt`, `text`, and shared-chat/test flags. Boolean values are not accepted as integers.
+- The documented `emote` object is limited to safe type/text/zero-width/bits facts. Image URLs and source URLs are withheld. The schema declares `parts` items as unconstrained objects; the implementation deliberately does not inspect or interpret this array. User-provided text is marked untrusted, bounded and sanitized.
+- The separate Power Up Action trigger page currently says documentation needed; no Action trigger variables are used to define this WebSocket contract. Streamer.bot v1.0.7 notes the new dedicated Power Up Redemption trigger and migration away from Automatic Reward Redemption for Power Ups; this event remains distinct from ordinary/custom reward contracts.
+- Implementation: `_twitch_power_up_redemption_context`, exact-source dispatch in `event_context_from_data`, and role/content-specific guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting redeemer/broadcaster identities, null redeemer, malformed field types, integer bounds, untrusted text sanitization, withheld URLs/unconstrained parts, source isolation and null/non-object payloads.
+- Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PredictionCanceled` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Twitch.PredictionCanceled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/prediction-canceled
+- Documentation result: **No Schema Available**. The separate Prediction Canceled Action trigger documentation exposes prediction variables, but Action trigger variables are not a WebSocket payload schema and are not used as event-field evidence.
+- Exact source/event key: `Twitch.PredictionCanceled`.
+- Disposition: payload remains opaque. No prediction ID/title, outcomes, outcome IDs/colors, vote or point totals, winning outcome, prediction window, timestamps, broadcaster, creator, voter, moderator or other participant identity is inferred or extracted.
+- Prompt guidance prohibits inferring prediction details from undocumented payload fields, generated examples or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_prediction_canceled_context`, exact-source dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected prediction/outcome fields, vote totals, timestamps, conflicting participant identities, source isolation, and null/non-object payloads. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PredictionCompleted` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Twitch.PredictionCompleted` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/prediction-completed
+- Documentation result: **No Schema Available**. The separate Prediction Completed Action trigger page lists prediction and outcome variables, but Action trigger variables are not a WebSocket payload schema and are not used as event-field evidence.
+- Exact source/event key: `Twitch.PredictionCompleted`.
+- Disposition: payload remains opaque. No prediction ID/title, outcomes, outcome IDs/colors, vote or point totals, winning outcome, prediction window, timestamps, broadcaster, creator, voter, moderator or other participant identity is inferred or extracted.
+- Prompt guidance prohibits inferring prediction details from undocumented payload fields, generated examples or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_prediction_completed_context`, exact-source dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected prediction/outcome/winner fields, vote and point totals, timestamps, conflicting participant identities, source isolation, and null/non-object payloads. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Twitch.PredictionCreated` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
+- [x] `Twitch.PredictionLocked` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
+- [x] `Twitch.PredictionUpdated` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
+- [x] `Twitch.PresentViewers` — official WebSocket page has no payload schema; exact-source opaque/silent contract and adversarial regression tests added (not executed).
+- [x] `Twitch.PrimePaidUpgrade` — documented subscriber/broadcaster roles and upgrade metadata implemented with adversarial regression tests (not executed).
+- [x] `Twitch.PyramidBroken` — schema-backed breaker/owner roles and documented pyramid facts implemented with adversarial regression tests (not executed).
+- [x] `Twitch.PyramidSuccess` — schema-backed creator identity and documented pyramid facts implemented with adversarial regression tests (not executed).
+- [x] `Twitch.Raid` — schema-backed raider identity, viewer count and event metadata implemented with adversarial regression tests (not executed).
+- [x] `Twitch.RaidCancelled` — official WebSocket page has no schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+- [x] `Twitch.RaidSend` — schema-backed destination-channel identity and documented raid metadata implemented with adversarial regression tests (not executed).
+- [x] `Twitch.RaidStart` — schema-backed sending-broadcaster and destination-channel identities kept distinct with adversarial regression tests (not executed).
+- [x] `Twitch.ReSub` — schema-backed resubscriber, optional gifter and broadcaster roles kept distinct; anonymous gifter suppression and adversarial regression tests added (not executed).
+- [x] `Twitch.RewardCreated` — official WebSocket page has no schema; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
+- [x] `Twitch.RewardDeleted` — official WebSocket page has no schema; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
+- [x] `Twitch.RewardRedemption` — schema-backed redeemer/broadcaster/reward roles and documented redemption metadata implemented with adversarial regression tests (not executed).
+- [x] `Twitch.RewardRedemptionUpdated` — schema-backed updater/reward/channel separation and documented status metadata implemented; userInput withheld; regression tests added (not executed).
+- [x] `Twitch.RewardUpdated` — official WebSocket page publishes No Schema Available; implemented exact-source opaque/silent handling and adversarial regression tests (not executed).
+- [x] `Twitch.SevenTVEmoteAdded` — schema-backed emote resource contract; no human actor inferred; imageUrl withheld; regression tests added (not executed).
+- [x] `Twitch.SevenTVEmoteRemoved` — exact-source opaque/silent disposition; no verifiable WebSocket payload schema; trigger variables and undocumented payload fields are not treated as schema evidence; regression tests added (not executed).
+- [x] `Twitch.SharedChatAnnouncement` — schema-backed author/broadcaster/shared-chat-source roles kept separate; bounded sanitized text and strict flags; regression tests added (not executed).
+- [x] `Twitch.SharedChatCommunitySubGift` — schema-backed nullable gifter, recipient-list, broadcaster and shared-chat-source roles kept separate; bounded documented subscription/gift facts and strict validation; regression tests added (not executed).
+
+
+
+#### Completed event disposition — `Twitch.SharedChatCommunitySubGift` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-community-sub-gift
+- Schema title: `TwitchChatNotification_SharedCommunitySubGiftEvent`.
+- Exact source/event key: `Twitch.SharedChatCommunitySubGift`.
+- Role map: nullable `data.user` is the community gift giver; `data.recipients` is a distinct list of gifted subscribers; nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. These roles are never merged or substituted. Missing/null/malformed gifter remains unknown even when recipient or channel identities exist.
+- Fact map: bounded gifter and recipient IDs/logins/display names; gifter `monthsSubscribed`, `role`, `subscribed`, `subscriptionTier`; event `id`, `subTier`, `createdAt`, non-negative integer `total`/`cumulativeTotal`; strict shared-chat/test booleans. Recipient output is capped at ten entries.
+- Withheld: `systemMessage`, `messageId`, `sourceMessageId`, badges and badge image URLs. No anonymity flag or additional actor is inferred. Separate Action trigger variables are not WebSocket payload evidence.
+- Implementation: `headless_event_policy._twitch_shared_chat_community_sub_gift_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting gifter/recipient/channel identities, nullable gifter, invalid numeric/boolean values, withheld fields, malformed payloads and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; ambiguous roles kept distinct; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+- [x] `Twitch.SharedChatGiftPaidUpgrade` — schema-backed subscriber/original-gifter/broadcaster/shared-chat-source roles kept separate; anonymous gifter suppression enforced; documented subscriber facts and strict flags; regression tests added (not executed).
+
+
+
+#### Completed event disposition — `Twitch.SharedChatResub` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-resub
+- Schema title: `TwitchChatNotification_SharedResubEvent`.
+- Exact source/event key: `Twitch.SharedChatResub`.
+- Role map: nullable `data.user` is the subscriber whose subscription renewed; nullable `data.gifter` is a distinct original gifter; nullable `data.broadcaster` is channel context; nullable `data.source` is shared-chat origin-channel context. Never merge roles or substitute channel/gifter identities for a missing subscriber.
+- Anonymity rule: `gifterIsAnonymous=true` suppresses the gifter identity even if populated; `false` permits bounded gifter identity; null/missing/invalid leaves gifter unknown.
+- Fact map: bounded subscriber/gifter/broadcaster/source identities; subscriber `type`, `role`, `subscribed`, `subscriptionTier`, `monthsSubscribed`, `color`; `cumulativeMonths`, `durationMonths`, `streakMonths`, `subTier`, `createdAt`; strict `isPrime`, `isGift`, shared-chat and test booleans.
+- Withheld: `text`, `parts`, `messageId`, `sourceMessageId`, `systemMessage`, badges and badge image URLs.
+- Implementation: `headless_event_policy._twitch_shared_chat_resub_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting subscriber/gifter/channel identities, explicit anonymity despite a populated gifter object, missing anonymity, null/malformed subscriber, strict numeric/boolean handling, withheld content and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; anonymity semantics verified; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+#### Completed event disposition — `Twitch.SharedChatRaid` (schema-backed; precise user role undocumented)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-raid
+- Schema title: `TwitchChatNotification_SharedRaid`.
+- Exact source/event key: `Twitch.SharedChatRaid`.
+- Role map: nullable `data.user` is the event's raid-associated user, but the WebSocket schema does not define whether this person is the raider, recipient or initiator. Preserve the field as an event-associated identity without asserting a more specific role. Nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. Never substitute either channel for a missing user.
+- The Shared Chat Raid Action trigger page is marked Documentation Needed. Action trigger variables are not WebSocket schema and do not resolve the missing role semantics.
+- Fact map: bounded user/broadcaster/source IDs, logins and display names; documented user `type`, `role`, `subscribed`, `subscriptionTier`, `monthsSubscribed`, `color`; non-negative integer `viewerCount`; `createdAt`; strict shared-chat/test booleans.
+- Withheld: `messageId`, `sourceMessageId`, `systemMessage`, badges and badge image URLs.
+- Implementation: `headless_event_policy._twitch_shared_chat_raid_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting event-user/channel identities, null/malformed user, strict count/timestamp/boolean handling, withheld fields and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role ambiguity explicitly retained rather than guessed; fact map documented; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+#### Completed event disposition — `Twitch.SharedChatPrimePaidUpgrade` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-prime-paid-upgrade
+- Schema title: `TwitchChatNotification_SharedPrimePaidUpgradeEvent`.
+- Exact source/event key: `Twitch.SharedChatPrimePaidUpgrade`.
+- Role map: nullable `data.user` is the subscriber upgrading from Prime; nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. Never substitute either channel for a missing subscriber.
+- The schema defines no gifter role and no anonymity flag. Do not infer either from Action trigger variables or other event contracts.
+- Fact map: bounded subscriber/broadcaster/source IDs, logins and display names; documented subscriber `type`, `role`, `subscribed`, `monthsSubscribed`, `subscriptionTier`; `upgradeTier`, `upgradeTierString`, `createdAt`; strict shared-chat/test booleans.
+- Withheld: `messageId`, `sourceMessageId`, `systemMessage`, badges and badge image URLs.
+- Implementation: `headless_event_policy._twitch_shared_chat_prime_paid_upgrade_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting subscriber/channel identities, null/malformed subscriber, strict numeric/boolean handling, upgrade-tier facts, withheld fields and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; absence of gifter/anonymity roles resolved; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+#### Completed event disposition — `Twitch.SharedChatPayItForward` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-pay-it-forward
+- Schema title: `TwitchChatNotification_SharedPayItForwardEvent`.
+- Exact source/event key: `Twitch.SharedChatPayItForward`.
+- Role map: nullable `data.user` is the person paying forward their gifted subscription; nullable `data.gifterUser` is the distinct original gifter; nullable `data.source` is shared-chat origin-channel context only. Never merge or substitute the forwarder, original gifter or source channel.
+- Anonymity rule: the exact schema property is `gifter_is_anonymous` (snake_case). If true, suppress `gifterUser` even if populated; if false, the bounded gifter identity may be used; if missing/invalid, gifter identity remains unknown.
+- Fact map: bounded user/gifter/source IDs, logins and display names; documented `user.role`, `user.subscribed`, `user.subscriptionTier`, `user.monthsSubscribed`; strict `isTest`, `isInSharedChat`, `isSharedChatHost` and `isFromSharedChatGuest` booleans.
+- Withheld: `messageId`, `sourceMessageId`, `systemMessage`, badges and badge image URLs. The Action trigger description corroborates the forwarder concept, but Action variables are not treated as WebSocket payload evidence.
+- Implementation: `headless_event_policy._twitch_shared_chat_pay_it_forward_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting forwarder/gifter/source identities, explicit anonymity despite a populated gifter object, missing anonymity, null/malformed user, withheld fields and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; trigger documentation used only as semantic corroboration; role/fact maps documented; snake_case anonymity property verified; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+#### Completed event disposition — `Twitch.SharedChatMessageDeleted` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-message-deleted
+- Schema title: `TwitchChannelModerateSharedDeleteEvent`.
+- Exact source/event key: `Twitch.SharedChatMessageDeleted`.
+- Role map: nullable `data.moderator` is the moderator actor who performed the deletion; nullable `data.targetUser` is the author of the deleted message; nullable `data.source` is shared-chat origin-channel context only. The three roles are never merged or substituted. This schema does not publish a broadcaster field.
+- Fact map: bounded moderator/target/source IDs, logins and display names; strict `isTest`, `isInSharedChat`, `isSharedChatHost` and `isFromSharedChatGuest` booleans.
+- Withheld: `messageId`; deleted message text/content is not present in the WebSocket schema. Separate Action trigger variables `%message%` and `%targetMessageId%` are not WebSocket payload evidence.
+- Implementation: `headless_event_policy._twitch_shared_chat_message_deleted_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting moderator/author/source identities, unsupported broadcaster/message fields, null/malformed roles, strict booleans and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema and separate Action trigger docs inspected; role/fact maps documented; role and content ambiguity resolved; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+#### Completed event disposition — `Twitch.SharedChatGiftPaidUpgrade` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/shared-chat-gift-paid-upgrade
+- Schema title: `TwitchChatNotification_SharedGiftPaidUpgradeEvent`.
+- Exact source/event key: `Twitch.SharedChatGiftPaidUpgrade`.
+- Role map: nullable `data.user` is the subscriber upgrading their gifted subscription; nullable `data.gifterUser` is the original gifter; nullable `data.broadcaster` is receiving-channel context; nullable `data.source` is shared-chat origin-channel context. These identities are never merged or substituted.
+- Anonymity rule: when `gifterIsAnonymous` is true, suppress `gifterUser` even if an object is populated. When the flag is missing or malformed, gifter identity remains unknown rather than being disclosed.
+- Fact map: bounded subscriber/gifter/channel/source IDs/logins/display names; subscriber `monthsSubscribed`, `role`, `subscribed`, `subscriptionTier`; `createdAt`; strict shared-chat/test booleans. The gifter object is a base-user identity and no subscription metadata is inferred for it.
+- Withheld: `systemMessage`, `messageId`, `sourceMessageId`, badges and badge image URLs. No additional actor is inferred; Action trigger variables are not WebSocket payload evidence.
+- Implementation: `headless_event_policy._twitch_shared_chat_gift_paid_upgrade_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for conflicting subscriber/gifter/channel/source identities, explicit anonymity despite a populated gifter object, missing anonymity flag, null/malformed subscriber, withheld fields and source isolation.
+- Twelve-step audit disposition: catalogue entry locked; exact WebSocket schema inspected; role/fact maps documented; anonymity ambiguity resolved fail-closed; exact-source contract implemented; adversarial fixtures and regression tests added; prompt guidance and no-substitution safety constraints documented. Tests were added but not executed; no live packet acceptance is claimed.
+- **Next event:** `Twitch.ShieldModeEnd`.
+
+- [x] `Twitch.SharedChatMessageDeleted` — schema-backed moderator/targetUser/source roles kept distinct; message identifier withheld; strict shared-chat/test flags; regression tests added (not executed).
+- [x] `Twitch.SharedChatPayItForward` — schema-backed forwarder/original-gifter/source roles kept distinct; snake_case anonymity suppression enforced; documented user subscription facts and strict flags; regression tests added (not executed).
+- [x] `Twitch.SharedChatPrimePaidUpgrade` — schema-backed subscriber/broadcaster/source roles kept distinct; no gifter inferred; documented upgrade/subscription facts and strict flags; regression tests added (not executed).
+- [x] `Twitch.SharedChatRaid` — schema-backed event-associated user retained without guessing precise role; broadcaster/source contexts kept separate; documented viewer count, user metadata, timestamp and strict flags; regression tests added (not executed).
+- [x] `Twitch.SharedChatResub` — schema-backed subscriber/gifter/broadcaster/source roles kept distinct; anonymity enforced; documented resubscription facts and strict flags; regression tests added (not executed).
+- [x] `Twitch.SharedChatSessionBegin` — schema-backed session host, broadcaster and participant identities kept separate; bounded session metadata and strict flags; adversarial regression tests added (not executed).
+- [x] `Twitch.SharedChatSessionEnd` — schema-backed ending-session host and broadcaster identities kept separate; bounded session metadata and strict flags; adversarial regression tests added (not executed).
+- [x] `Twitch.SharedChatSessionUpdate` — schema-backed nullable host, broadcaster and participant identities kept separate; bounded participant list, session metadata and strict flags; adversarial regression tests added (not executed).
+- [x] `Twitch.SharedChatSub` — schema-backed nullable subscriber, broadcaster and shared-chat source kept distinct; subscription facts and strict flags; adversarial regression tests added (not executed).
+- [x] `Twitch.SharedChatSubGift` — schema-backed nullable giver, recipient, broadcaster and source roles kept distinct; documented gift facts and strict flags; adversarial regression tests added (not executed).
+- [x] `Twitch.SharedChatUserBanned` — schema-backed moderator, banned target, broadcaster and shared-chat source roles kept distinct; bounded untrusted reason and strict flags; adversarial regression tests added (not executed).
+- [x] `Twitch.SharedChatUserTimedout` — schema-backed moderator, timed-out target, broadcaster and shared-chat source kept distinct; bounded untrusted reason, non-negative integer duration and strict flags; adversarial regression tests added (not executed).
+- [x] `Twitch.SharedChatUserUnbanned` — schema-backed moderator, unbanned target, broadcaster and shared-chat source kept distinct; bounded identities/timestamp and strict flags; no undocumented reason/duration; adversarial regression tests added (not executed).
+- [x] `Twitch.SharedChatUserUntimedout` — schema-backed moderator, untimed-out target, broadcaster and shared-chat source kept distinct; bounded identities/timestamp and strict flags; no undocumented reason/duration; adversarial regression tests added (not executed).
+- [x] `Twitch.SharedModiversary` — schema-backed anniversary subject, receiving broadcaster and shared-chat source kept distinct; anniversary months separated from subscription months; bounded metadata and strict flags; message content/badges withheld; adversarial regression tests added (not executed).
+- [x] `Twitch.ShieldModeBegin` — schema-backed nullable moderator actor, timestamps and strict shared-chat/test flags; no undocumented participant or channel roles inferred; adversarial regression tests added (not executed).
+- [x] `Twitch.ShieldModeEnd` — schema-backed nullable moderator actor, created/ended timestamps and strict shared-chat/test flags; no undocumented participant or channel roles inferred; adversarial regression tests added (not executed).
+- [x] `Twitch.ShoutoutCreated` — schema-backed event-associated user and broadcaster kept distinct without guessing creator/recipient direction; bounded documented viewer/timestamp/cooldown facts and strict flags; adversarial regression tests added (not executed).
+- [x] `Twitch.ShoutoutReceived` — schema-backed shoutout creator (`data.user`) and receiving broadcaster kept distinct; bounded integer viewer count, timestamp and strict flags; no unsupported target/cooldown/ID fields; adversarial regression tests added (not executed).
+- [x] `Twitch.StreamOffline` — schema-backed nullable broadcaster retained solely as channel context; createdAt/endedAt and strict Shared Chat/test flags; no actor or undocumented stream facts inferred; adversarial regression tests added (not executed).
+- [x] `Twitch.StreamOnline` — schema-backed nullable broadcaster kept as channel context; bounded stream/channel identifiers, timestamps, status, game metadata and tags; strict Shared Chat/test flags; no human actor inferred and box-art URL withheld; adversarial regression tests added (not executed).
+- [x] `Twitch.StreamUpdate` — schema-backed nullable broadcaster kept as channel context; old/new status and game metadata separately labelled; strict Shared Chat/test flags; game box-art URLs and unsupported fields withheld; adversarial regression tests added (not executed).
+- [x] `Twitch.StreamUpdateGameOnConnect` — official WebSocket page has no published payload schema; exact-source opaque/silent contract; no Action-trigger fields, generated examples or guessed identities/facts imported; adversarial regression tests added (not executed).
+- [x] `Twitch.Sub` — schema-backed subscriber/broadcaster separation; bounded documented subscription facts and strict field types; private message/system text and badge URLs withheld; adversarial regression tests added (not executed).
+- [x] `Twitch.SubCounterRollover` — official WebSocket page has no published payload schema; exact-source opaque/silent contract; Action trigger variables excluded from payload facts; adversarial regression tests added (not executed).
+- [x] `Twitch.SuspiciousUserMessage` — official WebSocket page explicitly has no schema; trigger docs are marked Docs Needed; exact-source opaque/silent contract; sensitive message/identity fields withheld; adversarial regression tests added (not executed).
+- [x] `Twitch.SuspiciousUserUpdate` — schema-backed suspicious-user subject, moderator actor and broadcaster channel context remain distinct; documented status/timestamp/shared-chat facts are bounded; regression tests added (not executed).
+- [x] `Twitch.UnbanRequestApproved` — schema-backed unban-request subject, approving moderator and broadcaster channel context remain distinct; createdAt and strict shared-chat/test flags are extracted; optional free-text message withheld; regression tests added (not executed).
+- [x] `Twitch.UnbanRequestCreated` — schema-backed unban-request subject and broadcaster channel context remain distinct; createdAt and strict shared-chat/test flags are extracted; nullable free-text request message withheld; regression tests added (not executed).
+- [x] `Twitch.UnbanRequestDenied` — official page has No Schema Available; implemented exact-source opaque/silent handling; adversarial regression tests added (not executed).
+- [x] `Twitch.UpcomingAd` — official page has No Schema Available; implemented exact-source opaque/silent handling; Action trigger variables excluded from WebSocket contract; adversarial regression tests added (not executed).
+- [x] `Twitch.UserBanned` — schema-backed moderator actor, banned target and broadcaster context kept distinct; bounded untrusted reason, createdAt and strict flags; adversarial regression tests added (not executed).
+- [x] `Twitch.UserTimedOut` — schema-backed moderator actor, timed-out target and broadcaster context kept distinct; duration, createdAt, bounded untrusted reason and strict flags; adversarial regression tests added (not executed).
+- [x] `Twitch.UserUnbanned` — schema-backed moderator actor, unbanned target and broadcaster context kept distinct; createdAt and strict Shared Chat/test flags; unsupported reason/message fields ignored; adversarial regression tests added (not executed).
+- [x] `Twitch.UserUntimedOut` — schema-backed moderator actor, untimed-out target and broadcaster context kept distinct; createdAt and strict Shared Chat/test flags; unsupported reason/duration ignored; adversarial regression tests added (not executed).
+- [x] `Twitch.ViewerCountUpdate` — schema-backed nullable broadcaster channel context, integer viewerCount and strict isTest boolean; no actor inferred; adversarial regression tests added (not executed).
+- [x] `Twitch.VipAdded` — schema-backed moderator actor, newly appointed VIP target and broadcaster channel context kept distinct; createdAt and strict Shared Chat/test flags; adversarial regression tests added (not executed).
+- [x] `Twitch.VipRemoved` — schema-backed moderator actor, removed VIP target and broadcaster channel context kept distinct; createdAt and strict Shared Chat/test flags; adversarial regression tests added (not executed).
+- [x] `Twitch.WarnedUser` — schema-backed moderator actor, warned-user subject and broadcaster channel context kept distinct; createdAt, bounded untrusted reason and strict Shared Chat/test flags; adversarial regression tests added (not executed).
+- [x] `Twitch.WarningAcknowledged` — schema-backed acknowledging user and broadcaster channel context kept distinct; createdAt, bounded untrusted reason and strict Shared Chat/test flags; adversarial regression tests added (not executed).
+- [x] `Twitch.WatchStreak` — source-specific contract implemented; viewer subject and broadcaster context are separately labelled; unknown viewer remains unknown; regression fixtures/tests added (not executed).
+- [x] `Twitch.Whisper` — schema-backed private whisper sender identified separately; whisperText/whisperId withheld; no public reaction; adversarial regression tests added (not executed).
+
+
+
+#### Completed event disposition — `Twitch.BroadcasterEventSubConnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/broadcaster-event-sub-connected
+- Documentation result: **No Schema Available**. No trigger variables or other documentation are substituted for the WebSocket payload contract.
+- Exact source/event key: `Twitch.BroadcasterEventSubConnected`.
+- Disposition: the event name itself establishes that the broadcaster EventSub connection connected. Payload is opaque; no broadcaster account, bot account, viewer, session, subscription details or other field is inferred or extracted.
+- Prompt guidance treats this as an internal connection-status event and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_broadcaster_eventsub_connected_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with injected account/bot/user/session/subscription/token fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque status disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Twitch.BroadcasterChatDisconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/broadcaster-chat-disconnected
+- Documentation result: **No Schema Available**. The separate trigger page confirms the broadcaster chat client disconnection event but provides no WebSocket payload schema; no trigger variables are used as payload fields.
+- Exact source/event key: `Twitch.BroadcasterChatDisconnected`.
+- Disposition: the event name itself establishes that the broadcaster chat client disconnected. Payload is opaque; no account, bot, viewer, session, credential, disconnect reason or other field is inferred or extracted.
+- Prompt guidance treats this as an internal connection-status event and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_broadcaster_chat_disconnected_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with injected account/bot/user/session/token/reason fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque status disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Twitch.BroadcasterChatConnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/broadcaster-chat-connected
+- Documentation result: **No Schema Available**. The separate trigger page confirms the broadcaster chat client connection event but provides no WebSocket payload schema; no trigger variables are used as payload fields.
+- Exact source/event key: `Twitch.BroadcasterChatConnected`.
+- Disposition: the event name itself establishes that the broadcaster chat client connected. Payload is opaque; no account, bot, viewer, session, credential or other field is inferred or extracted.
+- Prompt guidance treats this as an internal connection-status event and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_broadcaster_chat_connected_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with injected account/bot/user/session/token fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque status disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Twitch.BroadcasterAuthenticated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/broadcaster-authenticated
+- Documentation result: **No Schema Available**. The separate trigger page confirms the authentication event but provides no WebSocket payload schema; no trigger variables are used as payload fields.
+- Exact source/event key: `Twitch.BroadcasterAuthenticated`.
+- Disposition: the event name itself establishes that broadcaster authentication occurred. Payload is opaque; no account identity, user ID, token, permissions or other fields are inferred or extracted.
+- Prompt guidance treats this as an internal authentication-status event and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_broadcaster_authenticated_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with injected account/user/broadcaster/token/scope fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque status disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event contract — `Twitch.BotWhisper`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/bot-whisper
+- Exact source/event key: `Twitch.BotWhisper`.
+- Schema-confirmed identity path: nullable `data.user.id/login/name` is the whisper sender. Missing/null/unusable sender remains unknown.
+- Schema-confirmed private fields: `whisperText` and `whisperId` are deliberately excluded from event context. Only sender identity is included; `createdAt` and shared-chat/test flags are not needed for a public reaction.
+- Implementation: `headless_event_policy._twitch_bot_whisper_context`, dispatched only for exact `Twitch.BotWhisper`; exact-event guidance prohibits repeating, summarizing, quoting or acknowledging the whisper in public chat and suppresses public reaction.
+- Regression coverage added for sender identity, unknown sender and deliberate text/ID non-disclosure in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Twitch.BotEventSubDisconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/bot-event-sub-disconnected
+- Documentation result: **No Schema Available**. No trigger variables or other documentation are substituted for the WebSocket payload contract.
+- Exact source/event key: `Twitch.BotEventSubDisconnected`.
+- Disposition: the event name itself establishes that the bot EventSub connection disconnected; the payload is opaque. No bot account, broadcaster, viewer, session, subscription details or disconnect reason are inferred or extracted.
+- Prompt guidance treats this as an internal connection-status event and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_bot_eventsub_disconnected_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with injected bot/user/broadcaster/session/subscription/reason fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque status disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Twitch.BotEventSubConnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/bot-event-sub-connected
+- Documentation result: **No Schema Available**. No trigger variables or other documentation are substituted for the WebSocket payload contract.
+- Exact source/event key: `Twitch.BotEventSubConnected`.
+- Disposition: the event name itself establishes that the bot EventSub connection connected; the payload is opaque. No bot account, broadcaster, viewer, session or subscription details are inferred or extracted.
+- Prompt guidance treats this as an internal connection-status event and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_bot_eventsub_connected_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with injected bot/user/broadcaster/session/subscription fields; asserts none are exposed and no public reaction is authorized.
+- Complete as a safe opaque status disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event contract — `Twitch.BlockedTermsDeleted`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/blocked-terms-deleted
+- Exact source/event key: `Twitch.BlockedTermsDeleted`.
+- Schema-confirmed identity paths: `data.moderator.id/login/name` is the moderator/actor; `data.broadcaster.id/login/name` is channel context only. Both may be null.
+- Schema-confirmed facts handled: lowercase `terms` array is represented only by a bounded count (term contents withheld); lowercase `fromAutomod` strict boolean; `createdAt`; and strict test/shared-chat booleans. This casing differs from the Added event's `Terms`/`FromAutoMod` and is preserved exactly.
+- Implementation: `headless_event_policy._twitch_blocked_terms_deleted_context`, dispatched only for exact `Twitch.BlockedTermsDeleted`; prompt guidance forbids revealing deleted terms and keeps moderator separate from broadcaster.
+- Regression coverage added for conflicting moderator/broadcaster identities, withheld terms, nullable moderator and exact casing in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event contract — `Twitch.BlockedTermsAdded`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/blocked-terms-added
+- Exact source/event key: `Twitch.BlockedTermsAdded`.
+- Schema-confirmed identity paths: `data.moderator.id/login/name` is the moderator/actor; `data.broadcaster.id/login/name` is channel context only. Both may be null.
+- Schema-confirmed facts handled: `Terms` array is represented only by a bounded count (term contents are withheld); exact-cased `FromAutoMod` strict boolean; `createdAt`; and strict test/shared-chat booleans.
+- Implementation: `headless_event_policy._twitch_blocked_terms_added_context`, dispatched only for exact `Twitch.BlockedTermsAdded`; prompt guidance forbids revealing term values and keeps moderator separate from broadcaster.
+- Regression coverage added for conflicting moderator/broadcaster identities, withheld terms, nullable moderator and malformed types in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event contract — `Twitch.BitsBadgeTier`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/bits-badge-tier
+- Exact source/event key: `Twitch.BitsBadgeTier`.
+- Schema-confirmed identity paths: `data.user.id/login/name` is the user whose Bits badge tier changed; `data.broadcaster.id/login/name` is channel context only. Both may be null.
+- Schema-confirmed facts handled: nullable `bitBadgeTier`, `messageId`, `systemMessage`, `createdAt`, and strict `isTest`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` booleans. Text redacts URLs and email addresses.
+- Implementation: `headless_event_policy._twitch_bits_badge_tier_context`, dispatched only for exact `Twitch.BitsBadgeTier`.
+- Regression coverage added for conflicting recipient/broadcaster identities, null recipient and text redaction in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event contract — `Twitch.BetterTTVEmoteRemoved`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/better-ttv-emote-removed
+- Exact source/event key: `Twitch.BetterTTVEmoteRemoved`.
+- Schema fields: nullable `name`, `type`, `imageUrl`; strict boolean `zeroWidth`. This is a resource/catalogue event and defines no human actor or subject.
+- Implementation: `headless_event_policy._twitch_bttv_emote_removed_context`, dispatched only for exact source/event. Only bounded name/type and strict zero-width state are included; image URLs and unlisted identity-like fields are ignored.
+- Regression coverage added for resource-only classification, injected user/moderator identities and URL exclusion in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event contract — `Twitch.BetterTTVEmoteAdded`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/better-ttv-emote-added
+- Exact source/event key: `Twitch.BetterTTVEmoteAdded`.
+- Schema fields: nullable `name`, `type`, `imageUrl`; strict boolean `zeroWidth`. This is a resource/catalogue event and defines no human actor or subject.
+- Implementation: `headless_event_policy._twitch_bttv_emote_added_context`, dispatched only for exact source/event. Only bounded name/type and strict zero-width state are included; image URLs and any unlisted identity-like fields are ignored.
+- Regression coverage added for resource-only classification, conflicting injected user/broadcaster fields, URL exclusion and malformed values in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Twitch.AutoModMessageUpdate` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/auto-mod-message-update
+- Documentation result: **No Schema Available**. Trigger-variable documentation (including status/category/message variables) is a separate contract and is not used to infer WebSocket payload fields.
+- Exact source/event key: `Twitch.AutoModMessageUpdate`.
+- Disposition: opaque. No identity, target, broadcaster, held content, category, status or moderation decision is extracted from the payload.
+- Prompt guidance prohibits naming participants, repeating held content, inferring approval/denial or another moderation outcome, and generating a public reaction; remain silent.
+- Implementation: `headless_event_policy._twitch_automod_message_update_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with deliberately conflicting identities and plausible trigger-variable-shaped fields; asserts that none are exposed and guidance remains silent.
+- Complete as a safe opaque disposition only. Revisit when the official WebSocket schema becomes available. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event disposition — `Twitch.AutoModMessageHeld` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/auto-mod-message-held
+- Documentation result: **No Schema Available**. The separate AutoMod trigger page documents trigger variables, but those are not a WebSocket payload schema and are not used to infer this event's fields.
+- Exact source/event key: `Twitch.AutoModMessageHeld`.
+- Disposition: opaque. No identity, target, broadcaster, held content, category, level or moderation decision is extracted from the payload.
+- Prompt guidance explicitly prohibits naming participants, repeating held content, inferring a moderation outcome or generating a public reaction; remain silent.
+- Implementation: `headless_event_policy._twitch_automod_message_held_context` and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added with deliberately conflicting participant identities and sensitive-looking payload fields; asserts that none are exposed and guidance remains silent.
+- This event is complete as a safe opaque disposition, not as a parsed/identity-aware payload. Revisit only when the official WebSocket schema becomes available. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event contract — `Twitch.AutomaticRewardRedemption`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/automatic-reward-redemption
+- Exact source/event key: `Twitch.AutomaticRewardRedemption`.
+- Schema-confirmed identity paths: `data.user.id/login/name` is the redeemer; `data.broadcaster.id/login/name` is channel context only. Both are nullable; broadcaster is never substituted for a missing redeemer.
+- Schema-confirmed facts handled: `id`, `rewardType`, `channelPoints`, `counter`, `tempCounter`, `userCounter`, `tempUserCounter`, `text`, `unlockedEmote.type/text/zeroWidth`, `redeemedAt`, `createdAt`, and strict shared-chat/test booleans. Arbitrary `parts` items and emote image URLs are not promoted into trusted context. Text redacts URLs and email addresses.
+- Implementation: `headless_event_policy._twitch_automatic_reward_redemption_context`, dispatched only for exact `Twitch.AutomaticRewardRedemption`.
+- Regression coverage added for conflicting redeemer/broadcaster identities, null redeemer, malformed numeric/boolean values, ignored arbitrary parts and text redaction in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event contract — `Twitch.Announcement`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/announcement
+- Exact source/event key: `Twitch.Announcement`.
+- Schema-confirmed identity paths: `data.user.id/login/name` is the announcement author; `data.broadcaster.id/login/name` is channel context only. Both may be null. The announcement author's nullable identity is never replaced with the broadcaster.
+- Schema-confirmed content/facts handled: bounded `text`, `systemMessage`, `announcementColor`, `messageId`, `createdAt`, and strict boolean `isTest`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`. Arbitrary `parts` items and unlisted nested values are not promoted into trusted context.
+- Implementation: `headless_event_policy._twitch_announcement_event_context`, dispatched only for exact `Twitch.Announcement`; announcement text redacts URLs and email addresses.
+- Regression coverage added for conflicting author/broadcaster identities, null identities, bounded content and redaction in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event contract — `Twitch.AdRun`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/ad-run
+- Exact source/event key: `Twitch.AdRun`.
+- Schema-confirmed participant paths: `data.requestor.id/login/name` and `data.broadcaster.id/login/name`; both identity objects are nullable. Requestor is labelled only as the documented requestor field; no extra actor semantics are inferred. Broadcaster is channel context only.
+- Schema-confirmed facts handled: `lengthSeconds` (bounded non-negative integer), `isAutomatic`, `isTest`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` (strict booleans), and bounded `createdAt`/`timestamp` strings.
+- Implementation: `headless_event_policy._twitch_ad_run_event_context`, dispatched only for exact `Twitch.AdRun`.
+- Regression coverage added for separate requestor/broadcaster identities, nullable identities, malformed facts and ignored untrusted nested values in `tests/test_coverage_gap_regressions.py`.
+- Static schema/source review complete. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Completed event contract — `Twitch.WatchStreak`
+
+- Official schema: https://docs.streamer.bot/api/websocket/events/twitch/watch-streak
+- Exact source/event key: `Twitch.WatchStreak`.
+- Schema-confirmed identity paths: `data.user.id/login/name` is the streak owner; `data.broadcaster.id/login/name` is channel context only. Both identity objects may be null.
+- Schema-confirmed facts handled: `data.streakCount` and `data.channelPointsAwarded`, accepted only as bounded non-negative integers.
+- Implementation: `headless_event_policy._watch_streak_event_context`; exact source + event match in `event_context_from_data`; source is passed through `HeadlessRuntime._generate_event_reaction`.
+- Regression coverage added for conflicting viewer/broadcaster identities, null/missing/malformed viewer identity, numeric facts, and source/event collision isolation in `tests/test_coverage_gap_regressions.py`.
+- Unknown/missing viewer is explicitly labelled unknown and broadcaster is explicitly prohibited as a substitute.
+- Static review complete. Tests were added but not executed; no live packet acceptance is claimed.
+
+### 3.4 YouTube event queue — all 31 documented event types
+
+These events are in scope for source-aware interpretation because they are emitted through Streamer.bot's event WebSocket catalogue. This does not add a YouTube chat-adapter or OAuth feature.
+
+- [x] `YouTube.BetterTTVEmoteAdded` — schema-backed actorless emote resource; bounded name/type and strict zeroWidth retained; imageUrl withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.BetterTTVEmoteRemoved` — official WebSocket page says No Schema Available; exact-source opaque/silent contract; no payload facts or identities inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.BroadcastAdded` — schema-backed nullable broadcast resource; documented metadata and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.BroadcastEnded` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.BroadcastMonitoringEnded` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.BroadcastMonitoringStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.BroadcastRemoved` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.BroadcastStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.BroadcastUpdated` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.FirstWords` — schema-backed chat message; nullable user remains author, broadcast remains resource context; bounded untrusted text and documented metadata only; adversarial regression tests added (not executed).
+- [x] `YouTube.GiftMembershipReceived` — official WebSocket page currently says No Schema Available; exact-source opaque/silent contract; Action trigger variables and cached generated schema-like search output are not payload evidence; adversarial opacity tests added (not executed).
+- [x] `YouTube.JewelsGifted` — official `YouTubeJewelsGiftedEvent` schema implemented; event-associated user kept distinct from broadcast resource; gift facts bounded and URLs withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.MemberMileStone` — official `YouTubeMemberMilestoneEvent` schema implemented; member identity kept distinct from broadcast resource; documented membership facts bounded and profile URLs withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.MembershipGift` — official `YouTubeMembershipGiftEvent` schema implemented; event-associated user kept distinct from broadcast resource without guessing gifter/recipient role; documented gift count/tier bounded and profile URLs withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.Message` — official `YouTubeMessageEvent` schema implemented; chat author kept distinct from broadcast context; message content sanitized, emote metadata bounded and untyped parts/URLs withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.MessageDeleted` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented without inferred identities or deletion facts; adversarial regression tests added (not executed).
+- [x] `YouTube.NewSponsor` — official `YouTubeNewSponsorEvent` schema implemented; event-associated user kept separate from nullable broadcast resource; documented sponsor/upgrade facts bounded and profile URLs withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.NewSponsorOnlyEnded` — official `YouTubeSponsorEvent` schema implemented; nullable moderator actor kept separate from broadcast resource; documented event metadata bounded and profile URLs withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.NewSponsorOnlyStarted` — official `YouTubeSponsorEvent` schema implemented; nullable moderator actor kept separate from broadcast resource; documented event metadata bounded and profile URLs withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.NewSubscriber` — official `YouTubeNewSubscriberEvent` schema implemented; nullable subscriber identity retained without broadcaster/recipient substitution; documented user flags and test marker handled strictly; adversarial regression tests added (not executed).
+- [x] `YouTube.PollClosed` — official `YouTubePollClosedEvent` schema implemented; poll facts and broadcast resource kept separate from human identities; strict integer/boolean handling and untrusted poll text; adversarial regression tests added (not executed).
+- [x] `YouTube.PollStarted` — official `YouTubeGenericPollEvent` schema implemented; poll facts and broadcast resource kept separate from human identities; strict integer/boolean handling, untrusted poll text and URL withholding; adversarial regression tests added (not executed).
+- [x] `YouTube.PollUpdated` — official `YouTubeGenericPollEvent` schema implemented; poll facts and broadcast resource kept separate from human identities; strict integer/boolean handling, untrusted poll text and URL withholding; adversarial regression tests added (not executed).
+- [x] `YouTube.PresentViewers` — official WebSocket page explicitly says No Schema Available; kept exact-source payload opaque/silent; documented Action trigger viewer list and threshold are not WebSocket schema; adversarial opacity tests added (not executed).
+- [x] `YouTube.SevenTVEmoteAdded` — official `EmoteHandlerEmoteData` schema implemented as an actorless resource event; bounded name/type, strict `zeroWidth`, image URL withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.SevenTVEmoteRemoved` — official `EmoteHandlerEmoteData` schema implemented as an actorless resource event; bounded name/type, strict `zeroWidth`, image URL withheld; adversarial regression tests added (not executed).
+- [x] `YouTube.StatisticsUpdated` — official `YouTubeStatisticUpdateEvent` implemented as a state/metrics event; six integer counters validated strictly, broadcast resource kept separate from people, untrusted metadata bounded; adversarial regression tests added (not executed).
+- [x] `YouTube.SuperChat` — official `YouTubeSuperChatEvent` implemented; nullable event-associated user kept separate from broadcast resource; documented payment/message facts, strict numeric/boolean types, URLs withheld and untrusted text bounded; adversarial regression tests added (not executed).
+- [x] `YouTube.SuperSticker` — official `YouTubeSuperStickerEvent` implemented; nullable user, broadcast and sticker resources kept distinct; documented payment/sticker facts, strict numeric/boolean types, URLs withheld and untrusted text bounded; adversarial regression tests added (not executed).
+- [x] `YouTube.UserBanned` — official `YouTubeModerationBanEvent` implemented; nullable moderator actor, banned target and broadcast resource kept distinct; strict documented identity/boolean fields, URLs withheld and untrusted metadata bounded; adversarial regression tests added (not executed).
+- [x] `YouTube.UserTimedout` — official `YouTubeModerationTimeoutEvent` implemented; nullable moderator actor, timed-out target and broadcast resource kept distinct; documented integer duration and strict identity/boolean fields; URLs withheld and untrusted metadata bounded; adversarial regression tests added (not executed).
+
+### 3.5 Other providers and integration sources
+
+Every remaining official source group is expanded into individual event checklist rows below. The 45 groups and 369 event types are listed explicitly; no additional user-exported catalogue is needed to establish the documented baseline. The connected instance's `GetEvents` response remains an optional compatibility comparison.
+
+No source may be marked "not relevant" solely because it does not represent a viewer. Each event must be explicitly classified as one of:
+- human identity-bearing;
+- resource/device/scene identity-bearing;
+- state/metric-only, with no human subject;
+- opaque/custom payload requiring an operator-defined schema;
+- unsupported by available schema evidence and therefore safely opaque.
+
+Every individual event still receives a test proving its chosen disposition and that no unrelated identity is inferred.
+
+### 3.5.1 Individually enumerated events — all other documented source groups
+
+The official reference lists 47 source groups and 539 event types in total: 139 Twitch, 31 YouTube and the following 369 events across the other 45 groups. Every row below is an individual event audit item. Names and spelling are preserved as published by Streamer.bot, including apparent documentation typos; do not silently normalize the official event key. Each item remains incomplete until it passes the 12-step protocol in Section 5.
+
+#### Application (6)
+
+- [x] `Application.ActionAdded` — official `ApplicationActionEvent` implemented as an action-resource lifecycle event with no human actor; documented id/name/group and strict boolean flags only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
+- [x] `Application.ActionDeleted` — official `ApplicationActionEvent` implemented as an action-resource deletion event with no human actor; documented id/name/group and strict boolean flags only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
+- [x] `Application.ActionUpdated` — official `ApplicationActionEvent` implemented as an action-resource update event with no human actor; documented id/name/group and strict boolean flags only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
+- [x] `Application.CommandAdded` — official `ApplicationCommandEvent` implemented as a command-resource addition event with no human actor; documented id/name/group and strict enabled boolean only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
+- [x] `Application.CommandDeleted` — official `ApplicationCommandEvent` implemented as a command-resource deletion event with no human actor; documented id/name/group and strict enabled boolean only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
+- [x] `Application.CommandUpdated` — official `ApplicationCommandEvent` implemented as a command-resource update event with no human actor; documented id/name/group and strict enabled boolean only; injected identities and undocumented fields ignored; adversarial regression tests added (not executed).
+
+#### Command (2)
+
+- [x] `Command.Cooldown` — official `CommandCooldownEvent` implemented with nullable event-associated `user` kept separate from command metadata; documented cooldown integers, message/timestamp and strict booleans; injected roles ignored; adversarial regression tests added (not executed).
+- [x] `Command.Triggered` — official `CommandEvent` implemented with nullable event-associated `user` kept separate from command metadata; documented counters, message/timestamp and strict booleans; injected roles ignored; adversarial regression tests added (not executed).
+
+#### Crowd Control (9)
+
+- [x] `Crowd Control.CoinExchange` — official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling; no identities or transaction facts inferred; adversarial regression tests added (not executed).
+- [x] `Crowd Control.EffectFailure` — official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and effect/game/failure details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `Crowd Control.EffectRequest` — official WebSocket page explicitly says No Schema Available; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and effect/game/price/request details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `Crowd Control.EffectSuccess` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and effect/game/success/price/request details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `Crowd Control.GameSessionEnd` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and game/session/end details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `Crowd Control.GameSessionStart` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor and game/session/start details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `Crowd Control.TimedEffectEnded` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor/effect/game/price/request/status/duration details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `Crowd Control.TimedEffectStarted` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor/effect/game/price/request/status/duration details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `Crowd Control.TimedEffectUpdated` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; requester/target/broadcaster/actor/effect/game/price/request/status/timing details remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Custom (2)
+
+- [x] `Custom.CodeEvent` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; code-event arguments and all payload facts remain untrusted/unknown; adversarial regression tests added (not executed).
+- [x] `Custom.Event` — official schema `CustomTrigger`; nullable string `eventName`, boolean `useArgs`, nullable object `args`, `additionalProperties: false`; event name retained as bounded untrusted metadata, args contents opaque/untrusted and withheld; undocumented fields ignored; adversarial regression tests added (not executed).
+
+#### DonorDrive (3)
+
+- [x] `DonorDrive.Donation` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; donor/recipient/fundraiser/campaign/amount/currency/message/transaction details remain unknown; DonorDrive trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `DonorDrive.Incentive` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; incentive/donor/recipient/fundraiser/campaign/amount/currency/status/message/transaction details remain unknown; DonorDrive trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `DonorDrive.ProfileUpdated` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; profile owner/name/biography/URL/image/status and donor/recipient/fundraiser/campaign identities remain unknown; DonorDrive trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Elgato (131)
+
+- [x] `Elgato.CameraHubConnected` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; device/camera/owner/broadcaster/connection-state/model/address/settings remain unknown; Elgato trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `Elgato.CameraHubDisconnected` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; device/camera/owner/broadcaster/disconnection-state/model/address/settings remain unknown; Elgato trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+- [x] `Elgato.CameraHubPrompterAutoScrollChapterDisabled`
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterAutoScrollChapterDisabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-auto-scroll-chapter-disabled
+- Documentation result: **No Schema Available**; no payload properties are defined. The subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterAutoScrollChapterDisabled`.
+- Disposition: payload is opaque; no prompter, chapter, script, channel, device, user, owner, broadcaster, auto-scroll setting/state, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves all identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_auto_scroll_chapter_disabled_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected device/prompter/chapter/script/channel/identity/state/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+- [x] `Elgato.CameraHubPrompterAutoScrollChapterEnabled` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; prompter/chapter/script/channel/device/owner/auto-scroll state/content/timestamp remain unknown; Elgato trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterAutoScrollChapterEnabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-auto-scroll-chapter-enabled
+- Documentation result: **No Schema Available**; no payload properties are defined. The subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterAutoScrollChapterEnabled`.
+- Disposition: payload is opaque; no prompter, chapter, script, channel, device, user, owner, broadcaster, auto-scroll setting/state, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves all identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_auto_scroll_chapter_enabled_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected device/prompter/chapter/script/channel/identity/state/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterAutoScrollDisabled` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; prompter/chapter/script/channel/device/owner/auto-scroll state/content/timestamp remain unknown; Elgato trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterAutoScrollDisabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-auto-scroll-disabled
+- Documentation result: **No Schema Available**; no payload properties are defined. The subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterAutoScrollDisabled`.
+- Disposition: payload is opaque; no prompter, chapter, script, channel, device, user, owner, broadcaster, auto-scroll setting/state, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves all identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_auto_scroll_disabled_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected device/prompter/chapter/script/channel/identity/state/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterAutoScrollEnabled` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; prompter/chapter/script/channel/device/owner/auto-scroll state/content/timestamp remain unknown; Elgato trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterAutoScrollEnabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-auto-scroll-enabled
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterAutoScrollEnabled`.
+- Disposition: payload is opaque; no prompter, chapter, script, channel, device, user, owner, broadcaster, auto-scroll setting/state, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves all identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_auto_scroll_enabled_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected device/prompter/chapter/script/channel/identity/state/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterBackgroundColorChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; current/previous colors and channels, prompter/chapter/script/channel/device/owner/content/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterBackgroundColorChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-background-color-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterBackgroundColorChanged`.
+- Separate Action trigger documentation lists `color.r/g/b/a`, `colorHtml`, `oldColor.r/g/b/a` and `oldColorHtml`; these are Action trigger variables, not WebSocket payload schema, and are not used to infer packet fields.
+- Disposition: payload is opaque; no current/previous background color, channel values, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_background_color_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected color/channel values, device/prompter/chapter/script/channel/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterBrightnessChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; brightness values, previous values, prompter/chapter/script/channel/device/owner/content/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterBrightnessChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-brightness-changed
+- Documentation explicitly states **No Schema Available** and **No properties defined for this event**. The empty schema/example objects and client subscription example do not define a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterBrightnessChanged`.
+- Disposition: payload is opaque; no brightness level/value, previous brightness, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_brightness_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected brightness/value fields, device/prompter/chapter/script/channel/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterChannelsChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; channel names/IDs/count/selection, prompter/chapter/script/device/owner/content/timestamp remain unknown; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterChannelsChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-channels-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterChannelsChanged`.
+- Disposition: payload is opaque; no channel names, channel identifiers, channel count, selected/active/previous channel, prompter, chapter, script, device, user, owner, broadcaster, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables, if documented separately, are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_channels_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected channel collections/identifiers/selections, device/prompter/chapter/script/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterConnected` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; prompter/device/connection state/channel/chapter/script/owner/address/content/timestamp remain unknown; Elgato trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterConnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-connected
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterConnected`.
+- Disposition: payload is opaque; no prompter, device, connection state, channel, chapter, script, user, owner, broadcaster, identifier, address, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_connected_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected device/prompter/connection/channel/chapter/script/identity/address/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterContrastChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; contrast values, previous values, prompter/chapter/script/channel/device/owner/content/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterContrastChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-contrast-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterContrastChanged`.
+- Disposition: payload is opaque; no contrast level/value, previous contrast, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_contrast_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected contrast/value fields, device/prompter/chapter/script/channel/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterCrosshairColorChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; crosshair colors/previous colors, prompter/chapter/script/channel/device/owner/content/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterCrosshairColorChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-crosshair-color-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterCrosshairColorChanged`.
+- Disposition: payload is opaque; no crosshair color/value, previous color, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_crosshair_color_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected color/value fields, device/prompter/chapter/script/channel/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterCrosshairDisabled` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; crosshair enabled/disabled state/settings, prompter/chapter/script/channel/device/owner/content/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterCrosshairDisabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-crosshair-disabled
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterCrosshairDisabled`.
+- Disposition: payload is opaque; no crosshair enabled/disabled state, crosshair settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_crosshair_disabled_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected state/setting/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterCrosshairEnabled` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; crosshair enabled/disabled state/settings, prompter/chapter/script/channel/device/owner/content/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterCrosshairEnabled` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-crosshair-enabled
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterCrosshairEnabled`.
+- Disposition: payload is opaque; no crosshair enabled/disabled state, crosshair settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_crosshair_enabled_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected state/setting/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterCrosshairImageChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; image/image URL/path/content, previous image, crosshair settings, prompter/chapter/script/channel/device/owner/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterCrosshairImageChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-crosshair-image-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterCrosshairImageChanged`.
+- Disposition: payload is opaque; no image, image URL/path/content, previous image, crosshair settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_crosshair_image_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected image/location/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterDisconnected` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; prompter/device/connection state/channel/chapter/script/owner/address remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterDisconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-disconnected
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterDisconnected`.
+- Disposition: payload is opaque; no prompter, device, connection/disconnection state, channel, chapter, script, user, owner, broadcaster, identifier, address, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_disconnected_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected device/prompter/connection/channel/identity/address/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterFontChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; font family/name, previous font, typography settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterFontChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-font-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterFontChanged`.
+- Disposition: payload is opaque; no font family/name, previous font, typography settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_font_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected font/typography/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterFontColorChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; font color/channels/hex/RGB/RGBA, previous color, typography settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterFontColorChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-font-color-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterFontColorChanged`.
+- Disposition: payload is opaque; no font color, color channels, hex/RGB/RGBA values, previous color, typography settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_font_color_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected color/channel/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterFontSizeChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; font size/value, previous size, typography settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterFontSizeChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-font-size-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterFontSizeChanged`.
+- Disposition: payload is opaque; no font size/value, previous font size, typography settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_font_size_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected size/value/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [ ] `Elgato.CameraHubPrompterFontSizeChanged`
+- [x] `Elgato.CameraHubPrompterHorizontalMarginChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; horizontal margin/value/units, previous margin, layout settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+
+#### Completed event disposition — `Elgato.CameraHubPrompterHorizontalMarginChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-horizontal-margin-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The empty schema/example and client subscription/logging example are not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterHorizontalMarginChanged`.
+- Disposition: payload is opaque; no horizontal margin, margin value/units, previous margin, layout settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifier, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_horizontal_margin_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected margin/value/unit/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterHorizontalMarginChanged`
+- [x] `Elgato.CameraHubPrompterLineSpacingChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; line spacing/value/units, previous spacing, typography/layout settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubPrompterLineSpacingChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-line-spacing-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterLineSpacingChanged`.
+- Disposition: payload is opaque; no line spacing, spacing value/units, previous spacing, typography/layout settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_line_spacing_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected spacing/value/unit/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterModeChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; mode/name/value, previous mode, prompter state, reading/display behavior, chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubPrompterModeChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-mode-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example only demonstrates event subscription and logging, not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterModeChanged`.
+- Disposition: payload is opaque; no mode, mode name/value, previous mode, prompter state, reading/display behavior, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_mode_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected mode/state/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterOpacityChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; opacity/value/units, previous opacity, transparency/display settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Elgato.CameraHubPrompterOpacityChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-opacity-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example demonstrates subscription and logging only, not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterOpacityChanged`.
+- Disposition: payload is opaque; no opacity, opacity value/units, previous opacity, transparency/display settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_opacity_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected opacity/value/unit/transparency/display/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+- [x] `Elgato.CameraHubPrompterScrollSpeedChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; scroll speed/value/units, previous speed, scrolling/auto-scroll settings, prompter/chapter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Elgato.CameraHubPrompterScrollSpeedChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-scroll-speed-changed
+- Documentation explicitly states **No Schema Available**; no payload properties are defined. The client subscription/logging example demonstrates subscription and logging only, not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterScrollSpeedChanged`.
+- Disposition: payload is opaque; no scroll speed, speed value/units, previous speed, scrolling/auto-scroll settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_scroll_speed_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected speed/value/unit/scroll-state/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+- [x] `Elgato.CameraHubPrompterSelectedChannelChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; selected/current/previous channel, channel name/identifier/count, selection state, prompter/chapter/script/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Elgato.CameraHubPrompterSelectedChannelChanged` (safely opaque)
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-selected-channel-changed
+- The page explicitly says “No Schema Available”; its client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterSelectedChannelChanged`.
+- No selected/current/previous channel, channel name/identifier/count, selection state, prompter, chapter, script, device, user, owner, broadcaster, identifiers, content or timestamp is inferred.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_selected_channel_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected channel/selection/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+- [x] `Elgato.CameraHubPrompterSelectedChapterChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; selected/current/previous chapter, chapter name/identifier/count, selection state, prompter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Elgato.CameraHubPrompterSelectedChapterChanged` (safely opaque)
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-selected-chapter-changed
+- The page explicitly says “No Schema Available”; its client subscription/logging example is not a payload contract.
+- Exact source/event key: `Elgato.CameraHubPrompterSelectedChapterChanged`.
+- No selected/current/previous chapter, chapter name/identifier/count, selection state, prompter, script, channel, device, user, owner, broadcaster, identifiers, content or timestamp is inferred.
+- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_selected_chapter_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected chapter/selection/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only.
+
+- [x] `Elgato.CameraHubPrompterSelectedScriptChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubPrompterSelectedScriptChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-selected-script-changed
+- Documentation result: **No Schema Available**. The client example only demonstrates subscription and logging; it does not define payload properties. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubPrompterSelectedScriptChanged`.
+- Disposition: payload is opaque. No selected/current/previous script, script name or identifier, script count, selection state, prompter, chapter, channel, device, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance preserves all identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_selected_script_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected script/selection/device/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Elgato.CameraHubPrompterVerticalMarginChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubPrompterVerticalMarginChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-vertical-margin-changed
+- Documentation result: **No Schema Available**. The client example only demonstrates subscription and logging; it does not define payload properties. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubPrompterVerticalMarginChanged`.
+- Disposition: payload is opaque. No vertical margin, margin value/units, previous margin, layout/display settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance preserves all identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_vertical_margin_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected margin/layout/device/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Elgato.CameraHubSelectedWebcamChanged`
+- Documentation result: **No Schema Available**. The official page defines no payload properties; its client example only demonstrates subscription and logging. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubSelectedWebcamChanged`.
+- Disposition: payload is opaque. No selected/current/previous webcam, webcam name/identifier, camera/device model or state, selection state, prompter, channel, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance preserves all identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_selected_webcam_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected webcam/camera/device/selection/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Elgato.CameraHubTiltChanged`
+- Documentation result: **No Schema Available**. The official WebSocket page defines no payload properties; its client example only demonstrates subscription and logging. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubTiltChanged`.
+- Disposition: payload is opaque. No tilt/value/units, previous tilt, camera orientation/position, device/model, adjustment state, prompter, webcam, channel, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance preserves all identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_tilt_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected tilt/orientation/camera/device/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Elgato.CameraHubWebcamActivated` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+- [x] `Elgato.CameraHubWebcamAntiFlickerChanged` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+
+
+### Elgato.CameraHubWebcamARLensChanged audit
+- Official WebSocket documentation explicitly says No Schema Available; its client example demonstrates subscription/logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact-source handling keeps the packet opaque and silent. No AR lens, lens identity/selection, effect/filter, camera/webcam/device identity or model, image/video properties, prompter, channel, user, owner, broadcaster, identifiers, content or timestamp is inferred.
+- Added dedicated context and reaction guidance plus two adversarial tests for injected fields, malformed/null payloads, source isolation and public-reaction suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.CameraHubWebcamARLensChanged` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+### Elgato.CameraHubWebcamAutoExposureDisabled audit
+- Official WebSocket documentation explicitly says No Schema Available; its client example demonstrates subscription/logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact-source handling keeps the packet opaque and silent. No auto-exposure state/value, exposure lock, brightness, shutter speed, ISO, webcam/camera/device identity or model, media properties, prompter, channel, user, owner, broadcaster, identifiers, content or timestamp is inferred.
+- Added dedicated context and reaction guidance plus two adversarial tests for injected fields, malformed/null payloads, source isolation and public-reaction suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Elgato.CameraHubWebcamAutoExposureDisabled` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+- [x] `Elgato.CameraHubWebcamAutoExposureEnabled` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+- [x] `Elgato.CameraHubWebcamAutoFocusDisabled`
+
+The official WebSocket page explicitly states No Schema Available. Autofocus state/mode, focus distance, focus lock, lens/camera/webcam/device identity or model, media properties, prompter, channel, user, owner, broadcaster, identifiers, content and timestamp remain unknown. Elgato Action trigger variables are not WebSocket schema. The event remains exact-source opaque and silent; supplied content is untrusted and cannot authorize a public reaction. Tests were added but not executed; no live packet acceptance is claimed. — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Elgato.CameraHubWebcamAutoFocusEnabled`
 - [ ] `Elgato.CameraHubWebcamAutoWhiteBalanceDisabled`
 - [ ] `Elgato.CameraHubWebcamAutoWhiteBalanceEnabled`
