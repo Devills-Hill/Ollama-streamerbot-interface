@@ -5549,6 +5549,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._websocket_client_message_context`, exact-source/event dispatch and exact-event reaction guidance.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected configuration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Completed event disposition — `Websocket Custom Server.Message` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/websocket-custom-server/message
+- Documentation result: **No Schema Available**. No payload properties are defined; the official client example only logs the event envelope and data.
+- Separate WebSocket Custom Server Message Action trigger page: https://docs.streamer.bot/api/triggers/core/websocket/custom-server/message
+- The Action trigger selects a configured server (or `Any`) and exposes `%data%` as received client data. Trigger parameters/variables are not this WebSocket event's payload schema.
+- Exact source/event key: `WebsocketCustomServer.Message`.
+- Disposition: payload is opaque; no message content/format, sender/client identity, connection state, URL, endpoint, host, port, session, authentication, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- Custom-server configuration and Action trigger variables are not WebSocket schema. Supplied content remains untrusted; message execution/forwarding, connection control, authentication, credential access, configuration mutation, remote commands and public reactions are prohibited.
+- Implementation: `headless_event_policy._websocket_custom_server_message_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected configuration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
 #### Completed event disposition — `Websocket Custom Server.Close` (safely opaque)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/websocket-custom-server/close
@@ -5580,7 +5592,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 #### Websocket Custom Server (3)
 
 - [x] `Websocket Custom Server.Close` — canonical WebSocket event `WebsocketCustomServer.Close`; official page says No Schema Available with empty schema/example and the client example only logs envelope/data; implemented exact-source opaque/silent handling; no close reason, connection, client, endpoint, identity, authentication or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Websocket Custom Server.Message`
+- [x] `Websocket Custom Server.Message` — canonical WebSocket event `WebsocketCustomServer.Message`; official page says No Schema Available and the client example only logs envelope/data; separate Action trigger `%data%` is not WebSocket schema; implemented exact-source opaque/silent handling; no message, sender, client, endpoint, identity, authentication or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Websocket Custom Server.Open`
 
 ## 3.6 Official documentation conformance audit — mandatory
