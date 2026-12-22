@@ -25724,3 +25724,62 @@ def test_voicemod_voice_loaded_is_exact_source_only_and_suppresses_side_effects(
     assert "voice selection/change" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_vtube_studio_background_changed_keeps_undocumented_background_payload_opaque():
+    payload = {
+        "backgroundName": "private-background-name",
+        "background": {"id": "private-background-id", "path": "/private/background.png"},
+        "image": "private-image-data", "previousBackground": "private-old-background",
+        "user": "private-user", "timestamp": "private-time",
+    }
+    result = event_context_from_data(payload, "BackgroundChanged", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.BackgroundChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-background-name", "private-background-id",
+                   "/private/background.png", "private-image-data",
+                   "private-old-background", "private-user", "private-time"):
+        assert secret not in result
+    guidance = event_reaction_guidance("VTubeStudio", "BackgroundChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "backgroundName variable" in guidance
+    assert "No background selection/change" in guidance
+
+
+def test_vtube_studio_background_changed_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"backgroundName": None, "background": []}):
+        result = event_context_from_data(payload, "BackgroundChanged", "VTubeStudio")
+        assert "OPAQUE EVENT: VTubeStudio.BackgroundChanged" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_vtube_studio_background_changed_ignores_injected_integration_and_action_fields():
+    payload = {
+        "backgroundName": "InjectedBackground",
+        "vtubestudio.backgroundName": "InjectedIntegrationBackground",
+        "host": "private-host", "port": 9999, "apiKey": "private-api-key",
+        "accessToken": "private-token", "command": "set-background",
+        "path": "/private/injected.png",
+    }
+    result = event_context_from_data(payload, "BackgroundChanged", "VTubeStudio")
+    for secret in ("InjectedBackground", "InjectedIntegrationBackground",
+                   "private-host", "9999", "private-api-key", "private-token",
+                   "set-background", "/private/injected.png"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_vtube_studio_background_changed_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"backgroundName": "private-background", "user": "private-user"}
+    result = event_context_from_data(payload, "BackgroundChanged", "VTubeStudio")
+    wrong_source = event_context_from_data(payload, "BackgroundChanged", "Voicemod")
+    wrong_type = event_context_from_data(payload, "Connected", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.BackgroundChanged" in result
+    assert "OPAQUE EVENT: VTubeStudio.BackgroundChanged" not in wrong_source
+    assert "OPAQUE EVENT: VTubeStudio.BackgroundChanged" not in wrong_type
+    assert "private-background" not in result
+    guidance = event_reaction_guidance("VTubeStudio", "BackgroundChanged", payload)
+    assert "file or image access" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
