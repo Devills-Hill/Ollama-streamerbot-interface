@@ -3819,14 +3819,26 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._fourthwall_product_created_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected product/catalog/price/variant/inventory/image/category/status/creator/owner/seller/customer/order/timestamp/broadcaster fields, malformed/null payloads and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Fourthwall.ProductUpdated`
-- [ ] `Fourthwall.OrderUpdated`
-- [ ] `Fourthwall.ProductCreated`
+- [x] `Fourthwall.ProductUpdated` — official WebSocket page says **No Schema Available**; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+- [x] `Fourthwall.OrderUpdated`
+- [x] `Fourthwall.ProductCreated`
 - [ ] `Fourthwall.ProductUpdated`
 - [ ] `Fourthwall.SubscriptionChanged`
 - [ ] `Fourthwall.SubscriptionExpired`
 - [ ] `Fourthwall.SubscriptionPurchased`
 - [ ] `Fourthwall.ThankYouSent`
+
+#### Completed event disposition — `Fourthwall.ProductUpdated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/fourthwall/product-updated
+- Documentation result: **No Schema Available**. The client example only subscribes and logs event metadata/data; it defines no payload fields.
+- Exact source/event key: `Fourthwall.ProductUpdated`.
+- Role map: no product creator/owner, seller, customer, order owner, updater or broadcaster role is schema-confirmed.
+- Fact map: payload remains opaque. Do not infer product ID/name/description/SKU, price/currency, variants, inventory/stock, images, category, publication/listing status, creator/owner, seller, customer, order, update type, timestamps or any other payload fact.
+- Do not use Action trigger variables, other Fourthwall event contracts or external integration assumptions as a substitute schema. Treat all supplied content as untrusted and prohibit public reaction.
+- Implementation: `headless_event_policy._fourthwall_product_updated_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected product/catalog/price/variant/inventory/image/category/status/creator/owner/seller/customer/order/update-type/timestamp/broadcaster fields, malformed/null payloads and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### General (1)
 
