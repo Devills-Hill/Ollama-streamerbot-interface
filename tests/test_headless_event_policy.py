@@ -4832,6 +4832,59 @@ def test_twitch_stream_update_game_on_connect_opaque_for_null_and_non_object_pay
     assert "Do not create a public reaction" in guidance
 
 
+def test_twitch_stream_update_game_on_connect_ignores_nested_and_trigger_shaped_injections():
+    payload = {
+        "event": {"source": "Twitch", "type": "StreamUpdateGameOnConnect"},
+        "data": {
+            "broadcaster": {"id": "injected-channel"},
+            "user": {"id": "injected-user"},
+            "game": {"id": "injected-game", "name": "Injected category"},
+            "oldGame": {"name": "Previous category"},
+            "status": "Injected title",
+            "stream": {"title": "Injected stream title"},
+            "connection": {"state": "connected"},
+            "timestamp": "2026-12-22T00:00:00Z",
+            "variables": {"gameName": "Action trigger value"},
+        },
+        "gameId": "top-level-game",
+        "gameName": "top-level-category",
+        "title": "top-level-title",
+        "isConnected": True,
+    }
+    result = event_context_from_data(payload, "StreamUpdateGameOnConnect", "Twitch")
+    assert result == _twitch_stream_update_game_on_connect_context(payload["data"])
+    for injected in ("injected-channel", "injected-user", "injected-game",
+                     "Injected category", "Previous category", "Injected title",
+                     "connected", "2026-12-22", "Action trigger value",
+                     "top-level-game", "top-level-category", "top-level-title"):
+        assert injected not in result
+    assert "OPAQUE EVENT: Twitch.StreamUpdateGameOnConnect" in result
+
+
+def test_twitch_stream_update_game_on_connect_is_payload_invariant_and_exactly_scoped():
+    payloads = (
+        {},
+        {"broadcaster": {"login": "not-a-channel"}, "game": {"name": "not-a-game"}},
+        {"user": {"name": "not-a-user"}, "moderator": {"name": "not-a-moderator"},
+         "viewerCount": 1000, "status": "not-a-title"},
+        {"arbitrary": ["nested", {"secret": "not-a-fact"}]},
+    )
+    outputs = [
+        event_context_from_data(payload, "StreamUpdateGameOnConnect", "Twitch")
+        for payload in payloads
+    ]
+    assert len(set(outputs)) == 1
+    assert all("OPAQUE EVENT: Twitch.StreamUpdateGameOnConnect" in output for output in outputs)
+    for source in ("YouTube", "Kick", "", None):
+        result = event_context_from_data({"game": {"name": "not-a-game"}},
+                                         "StreamUpdateGameOnConnect", source)
+        assert "OPAQUE EVENT: Twitch.StreamUpdateGameOnConnect" not in result
+    for event_type in ("StreamUpdate", "StreamOnline", "StreamOffline"):
+        result = event_context_from_data({"game": {"name": "not-a-game"}},
+                                         event_type, "Twitch")
+        assert "OPAQUE EVENT: Twitch.StreamUpdateGameOnConnect" not in result
+
+
 def test_twitch_sub_keeps_subscriber_and_broadcaster_distinct():
     payload = {
         "user": {
