@@ -24389,3 +24389,60 @@ def test_streamlabs_desktop_scene_changed_is_exact_source_only_and_suppresses_si
     guidance = event_reaction_guidance("StreamlabsDesktop", "SceneChanged", payload)
     assert "scene selection/change control" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_streamlabs_desktop_streaming_started_keeps_undocumented_payload_opaque():
+    payload = {
+        "host": "private-host", "id": "private-connection-id", "name": "private-instance",
+        "user": {"login": "injected-user"}, "broadcaster": {"login": "injected-broadcaster"},
+        "platform": "private-platform", "channel": "private-channel",
+        "streamKey": "private-stream-key", "token": "private-token",
+        "timestamp": "private-timestamp", "status": "live", "result": "success",
+    }
+    result = event_context_from_data(payload, "StreamingStarted", "StreamlabsDesktop")
+    assert "OPAQUE EVENT: StreamlabsDesktop.StreamingStarted" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-host", "private-connection-id", "private-instance",
+                   "injected-user", "injected-broadcaster", "private-platform",
+                   "private-channel", "private-stream-key", "private-token",
+                   "private-timestamp", "live", "success"):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamlabsDesktop", "StreamingStarted", payload)
+    assert "opaque and silent" in guidance
+    assert "No stream start/stop control" in guidance
+
+
+def test_streamlabs_desktop_streaming_started_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"streamKey": None, "id": ["bad"]}):
+        result = event_context_from_data(payload, "StreamingStarted", "StreamlabsDesktop")
+        assert "OPAQUE EVENT: StreamlabsDesktop.StreamingStarted" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamlabs_desktop_streaming_started_ignores_action_trigger_and_connection_fields():
+    payload = {
+        "sd.host": "trigger-host", "sd.id": "trigger-id", "sd.name": "trigger-name",
+        "host": "configured-host", "port": 59650, "streamKey": "private-stream-key",
+        "token": "private-token", "autoConnect": True,
+    }
+    result = event_context_from_data(payload, "StreamingStarted", "StreamlabsDesktop")
+    for secret in ("trigger-host", "trigger-id", "trigger-name", "configured-host",
+                   "private-stream-key", "private-token", "True"):
+        assert secret not in result
+    assert "Action trigger parameters/variables" in result
+    assert "not this WebSocket event schema" in result
+
+
+def test_streamlabs_desktop_streaming_started_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"streamKey": "private-key", "id": "private-id"}
+    result = event_context_from_data(payload, "StreamingStarted", "StreamlabsDesktop")
+    wrong_source = event_context_from_data(payload, "StreamingStarted", "Streamlabs")
+    wrong_type = event_context_from_data(payload, "StreamingStopped", "StreamlabsDesktop")
+    assert "OPAQUE EVENT: StreamlabsDesktop.StreamingStarted" in result
+    assert "OPAQUE EVENT: StreamlabsDesktop.StreamingStarted" not in wrong_source
+    assert "OPAQUE EVENT: StreamlabsDesktop.StreamingStarted" not in wrong_type
+    assert "private-key" not in result
+    assert "private-id" not in result
+    guidance = event_reaction_guidance("StreamlabsDesktop", "StreamingStarted", payload)
+    assert "broadcast" in guidance
+    assert "public reaction is authorized" in guidance
