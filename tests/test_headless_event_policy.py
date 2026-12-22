@@ -14363,3 +14363,58 @@ def test_fourthwall_gift_purchase_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "GiftPurchase", "Fourthwall")
         assert "OPAQUE EVENT: Fourthwall.GiftPurchase" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_fourthwall_newsletter_subscribed_is_opaque_and_suppresses_injected_contact_facts():
+    payload = {
+        "user": {"id": "subscriber-secret", "name": "Injected Subscriber"},
+        "subscriber": {"login": "injected_subscriber"},
+        "email": "private@example.invalid",
+        "emailAddress": "private-address@example.invalid",
+        "name": "Injected Contact",
+        "mailingList": {"id": "list-secret", "name": "Private List"},
+        "campaign": "private-campaign",
+        "consent": True,
+        "optIn": True,
+        "status": "subscribed",
+        "source": "private-source",
+        "createdAt": "private timestamp",
+        "customer": {"id": "customer-secret"},
+        "recipient": {"id": "recipient-secret"},
+        "broadcaster": {"login": "injected_broadcaster"},
+    }
+    result = event_context_from_data(
+        payload, "NewsletterSubscribed", "Fourthwall"
+    )
+    assert "OPAQUE EVENT: Fourthwall.NewsletterSubscribed" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "subscriber-secret", "Injected Subscriber", "injected_subscriber",
+        "private@example.invalid", "private-address@example.invalid",
+        "Injected Contact", "list-secret", "Private List", "private-campaign",
+        "subscribed", "private-source", "private timestamp",
+        "customer-secret", "recipient-secret", "injected_broadcaster",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Fourthwall", "NewsletterSubscribed", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "subscriber/contact identity" in guidance
+    assert "email address" in guidance
+    assert "no public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "NewsletterSubscribed"
+    )
+
+
+def test_fourthwall_newsletter_subscribed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (
+        None, [], "bad", 0,
+        {"email": "private@example.invalid", "subscriber": None},
+    ):
+        result = event_context_from_data(
+            payload, "NewsletterSubscribed", "Fourthwall"
+        )
+        assert "OPAQUE EVENT: Fourthwall.NewsletterSubscribed" in result
+        assert "no published WebSocket payload schema" in result
