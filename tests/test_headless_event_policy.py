@@ -13964,3 +13964,40 @@ def test_elgato_wave_link_v3_output_mix_changed_is_opaque_for_null_and_malformed
         )
         assert "OPAQUE EVENT: Elgato.WaveLinkV3OutputMixChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_file_tail_changed_is_opaque_and_source_isolated():
+    payload = {
+        "fileName": "private-file.log", "filePath": "/private/path/private-file.log",
+        "line": "private appended line", "contents": "private contents",
+        "encoding": "private-encoding", "watcher": "private-watcher",
+        "timestamp": "private-timestamp",
+        "user": {"login": "injected_user"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+    }
+    result = event_context_from_data(payload, "Changed", "FileTail")
+    assert "OPAQUE EVENT: FileTail.Changed" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-file.log", "/private/path/private-file.log",
+        "private appended line", "private contents", "private-encoding",
+        "private-watcher", "private-timestamp", "injected_user",
+        "injected_owner", "injected_broadcaster",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("FileTail", "Changed", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "Changed"
+    )
+
+
+def test_file_tail_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"fileName": None, "line": {"bad": True}}):
+        result = event_context_from_data(payload, "Changed", "FileTail")
+        assert "OPAQUE EVENT: FileTail.Changed" in result
+        assert "no published WebSocket payload schema" in result
