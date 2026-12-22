@@ -3334,7 +3334,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.CameraHubWebcamAutoFocusEnabled` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamAutoWhiteBalanceDisabled` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamAutoWhiteBalanceEnabled` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamBitrateChanged`
+- [x] `Elgato.CameraHubWebcamBitrateChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Elgato.CameraHubWebcamBrightnessChanged`
 - [ ] `Elgato.CameraHubWebcamConnected`
 - [ ] `Elgato.CameraHubWebcamContrastChanged`
@@ -5497,4 +5497,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Prompt guidance preserves all identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
 - Implementation: `headless_event_policy._elgato_camera_hub_webcam_anti_flicker_changed_context`, exact-source/event dispatch and dedicated guidance.
 - Regression coverage added for injected anti-flicker/frequency/value/webcam/camera/device/media/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Elgato.CameraHubWebcamBitrateChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-bitrate-changed
+- Documentation result: **No Schema Available**; the page defines no payload properties. Its client example demonstrates subscription and logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubWebcamBitrateChanged`.
+- Disposition: payload is opaque. Do not infer bitrate, bandwidth, units, previous bitrate, frame rate, resolution, encoding, stream/recording state, camera/lens/webcam/device identity or model, media properties, prompter, channel, user, owner, broadcaster, identifiers, content or timestamp.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_bitrate_changed_context`, exact-source/event dispatch, and exact-event reaction guidance.
+- Regression coverage added for injected bitrate/bandwidth/settings/device/identity/content fields, malformed/null payloads, source isolation, and public-reaction suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
