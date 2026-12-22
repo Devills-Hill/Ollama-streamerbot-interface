@@ -3905,7 +3905,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Joystick Tv (26)
 
-- [ ] `Joystick Tv.BroadcasterAuthenticated`
+- [x] `Joystick Tv.BroadcasterAuthenticated` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling added; no broadcaster identity/authentication details inferred from payload or Action variables; adversarial regression tests added (not executed).
 - [ ] `Joystick Tv.ChatMessage`
 - [ ] `Joystick Tv.Connected`
 - [ ] `Joystick Tv.Disconnected`
@@ -6830,3 +6830,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - The fields are input metadata only. No physical person, actor, user, broadcaster, target, screen/application identity, typed content, command or user intent is inferred. The event alone does not authorize a public reaction.
 - Implementation: `headless_event_policy._inputs_mouse_click_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Four adversarial regression tests cover documented integers, missing/wrong-type values, malformed payloads, injected identity/content fields, source isolation and public-reaction suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+
+#### Completed event disposition — `Joystick Tv.BroadcasterAuthenticated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/joystick-tv/broadcaster-authenticated
+- The page explicitly states **No Schema Available**; its client example only subscribes and logs event metadata/data. No payload properties are documented.
+- Exact source/event key: `JoystickTv.BroadcasterAuthenticated` (the documentation's event namespace spelling).
+- Disposition: keep the complete payload opaque and silent. Do not infer broadcaster/account/channel identity, credentials, authentication method, connection/session state, permissions, status, timestamps or other payload facts. Separate Action trigger variables and other event contracts are not WebSocket schema.
+- No authenticated human identity is established; supplied content remains untrusted and the event alone does not authorize a public reaction.
+- Implementation: `headless_event_policy._joystick_tv_broadcaster_authenticated_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Four adversarial regression tests cover injected identity/credential/permission/status fields, malformed/null payloads, Action-variable injection, source isolation and public-reaction suppression. Tests were added but not executed; no live packet acceptance is claimed.
