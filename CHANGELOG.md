@@ -4391,3 +4391,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `Misc.UserGlobalVariableUpdated`. Official WebSocket documentation explicitly states No Schema Available; implemented exact-source opaque/silent handling without inferring variable metadata/value, user or owner identity, scope, persistence, timestamp or update result. User-global-variable state and Action trigger variables are not WebSocket schema. Added four adversarial regression tests for payload leakage, malformed data, injected trigger-variable-like fields, source isolation and side-effect suppression. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next source group: `OBS Studio.Connected`.
+
+
+## December 22, 2026
+- V1.3: completed roadmap item `OBS Studio.Connected` using canonical WebSocket key `Obs.Connected`. Official docs say No Schema Available; implemented exact-source opaque/silent handling without inferring connection name/identity, host, port, OBS/WebSocket versions, authentication, user/broadcaster identity or connection outcome. OBS trigger variables and integration state are not WebSocket schema. Added four adversarial regression tests for payload leakage, malformed data, injected trigger-variable fields, source isolation and side-effect suppression. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `OBS Studio.Disconnected` (wire source `Obs`).
