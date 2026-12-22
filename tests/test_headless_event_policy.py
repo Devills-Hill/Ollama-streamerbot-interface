@@ -23696,3 +23696,72 @@ def test_streamerbot_remote_instance_trigger_is_exact_source_only_and_suppresses
     guidance = event_reaction_guidance("StreamerBotRemote", "InstanceTrigger", payload)
     assert "trigger execution/forwarding" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_streamlabs_authenticated_keeps_undocumented_payload_opaque():
+    payload = {
+        "authenticated": True, "account": {"id": "private-account", "name": "private-channel"},
+        "channel": "private-channel", "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "accessToken": "private-access-token", "refreshToken": "private-refresh-token",
+        "socketToken": "private-socket-token", "apiToken": "private-api-token",
+        "scope": ["private-scope"], "session": "private-session",
+        "endpoint": "private-endpoint", "timestamp": "private-timestamp",
+        "status": "success", "result": "authenticated",
+    }
+    result = event_context_from_data(payload, "Authenticated", "Streamlabs")
+    assert "OPAQUE EVENT: Streamlabs.Authenticated" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "True", "private-account", "private-channel", "injected_user",
+        "injected_broadcaster", "private-access-token", "private-refresh-token",
+        "private-socket-token", "private-api-token", "private-scope",
+        "private-session", "private-endpoint", "private-timestamp",
+        "success", "authenticated",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Streamlabs", "Authenticated", payload)
+    assert "opaque and silent" in guidance
+    assert "No authentication attempt" in guidance
+
+
+def test_streamlabs_authenticated_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"authenticated": None, "account": ["bad"]}):
+        result = event_context_from_data(payload, "Authenticated", "Streamlabs")
+        assert "OPAQUE EVENT: Streamlabs.Authenticated" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamlabs_authenticated_ignores_integration_and_trigger_fields():
+    payload = {
+        "streamlabsAuthenticated": True,
+        "channelId": "private-channel-id",
+        "accountId": "private-account-id",
+        "socket_api_token": "private-socket-token",
+        "apiToken": "private-api-token",
+        "oauthToken": "private-oauth-token",
+        "eventSource": "Streamlabs",
+    }
+    result = event_context_from_data(payload, "Authenticated", "Streamlabs")
+    for secret in (
+        "True", "private-channel-id", "private-account-id",
+        "private-socket-token", "private-api-token", "private-oauth-token",
+        "Streamlabs",
+    ):
+        assert secret not in result
+    assert "external Streamlabs Socket API protocol" in result
+    assert "not this Streamer.bot WebSocket event schema" in result
+
+
+def test_streamlabs_authenticated_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"authenticated": True, "apiToken": "secret", "account": "private"}
+    result = event_context_from_data(payload, "Authenticated", "Streamlabs")
+    wrong_source = event_context_from_data(payload, "Authenticated", "StreamElements")
+    wrong_type = event_context_from_data(payload, "Connected", "Streamlabs")
+    assert "OPAQUE EVENT: Streamlabs.Authenticated" in result
+    assert "OPAQUE EVENT: Streamlabs.Authenticated" not in wrong_source
+    assert "OPAQUE EVENT: Streamlabs.Authenticated" not in wrong_type
+    assert "secret" not in result
+    guidance = event_reaction_guidance("Streamlabs", "Authenticated", payload)
+    assert "No authentication attempt" in guidance
+    assert "public reaction is authorized" in guidance
