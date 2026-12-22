@@ -15077,3 +15077,54 @@ def test_group_users_added_ignores_injected_actor_roles_and_undocumented_fields(
     for secret in ("injected_actor", "injected_broadcaster", "injected_user", "injected_moderator", "injected_creator"):
         assert secret not in result
 
+
+def test_group_users_removed_maps_removed_member_subjects_without_inventing_remover():
+    payload = {
+        "groupId": "group-123", "groupName": "Members", "groupBots": False,
+        "count": 1,
+        "users": [{"id": "42", "name": "viewer_login", "display": "Viewer",
+                   "type": "twitch", "role": 2, "subscribed": True}],
+    }
+    result = event_context_from_data(payload, "UsersRemoved", "Group")
+    assert "GROUP USERS REMOVED" in result
+    assert "users.count=1" in result
+    assert "UNTRUSTED name=viewer_login" in result
+    assert "role=2" in result
+    assert "subscribed=true" in result
+    assert "does not identify who removed them" in result
+    guidance = event_reaction_guidance("Group", "UsersRemoved", payload)
+    assert "UsersGroupEvent" in guidance
+    assert "removed-member subjects" in guidance
+    assert "no human remover" in guidance
+    assert "GROUP USERS REMOVED" not in event_context_from_data(payload, "UsersRemoved", "Twitch")
+
+
+def test_group_users_removed_validates_nullable_fields_required_types_and_member_records():
+    cases = (
+        ({"groupId": None, "groupName": None, "groupBots": True, "count": 0, "users": None},
+         ("group.id=null", "group.name=null", "group.bots=true", "reported.count=0", "users=null")),
+        ({"groupBots": "true", "count": True, "users": "bad"},
+         ("group.bots=unknown", "reported.count=unknown", "users=unknown")),
+        ({"groupBots": False, "count": 2, "users": [{"role": 8, "subscribed": "yes"}]},
+         ("role=unknown", "subscribed=unknown")),
+        (None, ("payload malformed",)), ([], ("payload malformed",)),
+    )
+    for payload, expected in cases:
+        result = event_context_from_data(payload, "UsersRemoved", "Group")
+        for marker in expected:
+            assert marker in result
+
+
+def test_group_users_removed_ignores_injected_actor_roles_and_undocumented_fields():
+    payload = {
+        "groupBots": False, "count": 1,
+        "users": [{"name": "removed_subject", "role": 0, "subscribed": False,
+                   "actor": {"name": "injected_actor"}, "broadcaster": {"name": "injected_broadcaster"}}],
+        "user": {"name": "injected_user"}, "moderator": {"name": "injected_moderator"},
+        "creator": {"name": "injected_creator"},
+    }
+    result = event_context_from_data(payload, "UsersRemoved", "Group")
+    assert "undocumented top-level properties ignored" in result
+    for secret in ("injected_actor", "injected_broadcaster", "injected_user", "injected_moderator", "injected_creator"):
+        assert secret not in result
+
