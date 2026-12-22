@@ -12310,3 +12310,48 @@ def test_elgato_wave_link_filter_deleted_is_opaque_for_null_and_malformed_payloa
         result = event_context_from_data(payload, "WaveLinkFilterDeleted", "Elgato")
         assert "OPAQUE EVENT: Elgato.WaveLinkFilterDeleted" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_wave_link_input_level_meter_changed_is_opaque_and_source_isolated():
+    payload = {
+        "level": -3.2, "peak": 0.0, "rms": -12.4, "units": "dBFS",
+        "clipping": True, "channels": 2,
+        "input": {"id": "private-input-id", "name": "Private input", "type": "microphone"},
+        "device": {"id": "private-device-id", "name": "Private device"},
+        "routing": "private-routing", "mix": "private-mix",
+        "profile": "private-profile", "muted": False, "volume": 87,
+        "sampleRate": 48000, "timing": "private-timing",
+        "timestamp": "private-timestamp",
+        "waveLink": {"id": "private-instance", "version": "private-version"},
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+    }
+    result = event_context_from_data(payload, "WaveLinkInputLevelMeterChanged", "Elgato")
+    assert "OPAQUE EVENT: Elgato.WaveLinkInputLevelMeterChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "-3.2", "0.0", "-12.4", "dBFS", "True", "Private input",
+        "private-input-id", "microphone", "private-device-id", "Private device",
+        "private-routing", "private-mix", "private-profile", "False", "87",
+        "48000", "private-timing", "private-timestamp", "private-instance",
+        "private-version", "injected_owner", "injected_user",
+        "injected_broadcaster", "private content",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "WaveLinkInputLevelMeterChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "WaveLinkInputLevelMeterChanged"
+    )
+
+
+def test_elgato_wave_link_input_level_meter_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"level": None, "input": ["bad"]}):
+        result = event_context_from_data(payload, "WaveLinkInputLevelMeterChanged", "Elgato")
+        assert "OPAQUE EVENT: Elgato.WaveLinkInputLevelMeterChanged" in result
+        assert "no published WebSocket payload schema" in result
