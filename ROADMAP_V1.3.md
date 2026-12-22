@@ -5395,7 +5395,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 - [x] `Treat Stream.Authenticated` — canonical WebSocket event `TreatStream.Authenticated`; official page says No Schema Available and shows empty schema/example objects; implemented exact-source opaque/silent handling; TreatStream integration configuration is Documentation Needed and separate Treat trigger variables are not schema; no authentication, account, identity, connection, credential or treat facts inferred; four adversarial regression tests added (not executed).
 - [x] `Treat Stream.Connected` — canonical WebSocket event `TreatStream.Connected`; official page says No Schema Available; implemented exact-source opaque/silent handling; TreatStream integration configuration is Documentation Needed and separate Treat trigger variables are not schema; no connection, account, identity, endpoint or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Treat Stream.Disconnected`
+- [x] `Treat Stream.Disconnected` — canonical WebSocket event `TreatStream.Disconnected`; official page says No Schema Available; implemented exact-source opaque/silent handling; TreatStream integration configuration is Documentation Needed and separate Treat trigger variables are not schema; no disconnection, account, identity, endpoint or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Treat Stream.Treat`
 
 #### Voicemod (4)
@@ -8529,5 +8529,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Canonical WebSocket event: `TreatStream.Connected`. The official page explicitly says **No Schema Available**; its client example only logs the event envelope and data.
 - Canonical source/event dispatch: `TreatStream.Connected` (roadmap display: `Treat Stream.Connected`).
 - Implemented exact-source opaque/silent handling. No connection state, connection reason, account, user, broadcaster, TreatStream identity, session, endpoint, host, port, address, credentials, tokens, authentication state, timestamp, status, result or other payload fact is inferred or exposed.
+- TreatStream integration configuration is marked Documentation Needed; the separate Treat trigger variables are not this event's WebSocket payload schema. Supplied content remains untrusted. No connection control, reconnection, authentication, credential access, account/configuration change, treat/order processing, data forwarding or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Treat Stream.Disconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/treat-stream/disconnected
+- Canonical WebSocket event: `TreatStream.Disconnected`. The official page explicitly says **No Schema Available**; its client example only logs the event envelope and data.
+- Canonical source/event dispatch: `TreatStream.Disconnected` (roadmap display: `Treat Stream.Disconnected`).
+- Implemented exact-source opaque/silent handling. No disconnection state, reason, duration, account, user, broadcaster, TreatStream identity, session, endpoint, host, port, address, credentials, tokens, authentication state, timestamp, status, result or other payload fact is inferred or exposed.
 - TreatStream integration configuration is marked Documentation Needed; the separate Treat trigger variables are not this event's WebSocket payload schema. Supplied content remains untrusted. No connection control, reconnection, authentication, credential access, account/configuration change, treat/order processing, data forwarding or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
