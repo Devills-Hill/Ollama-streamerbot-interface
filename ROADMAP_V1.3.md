@@ -1655,7 +1655,13 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Added dedicated context and reaction guidance plus two adversarial tests for injected fields, malformed/null payloads, source isolation and public-reaction suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [x] `Elgato.CameraHubWebcamARLensChanged` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamAutoExposureDisabled`
+### Elgato.CameraHubWebcamAutoExposureDisabled audit
+- Official WebSocket documentation explicitly says No Schema Available; its client example demonstrates subscription/logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact-source handling keeps the packet opaque and silent. No auto-exposure state/value, exposure lock, brightness, shutter speed, ISO, webcam/camera/device identity or model, media properties, prompter, channel, user, owner, broadcaster, identifiers, content or timestamp is inferred.
+- Added dedicated context and reaction guidance plus two adversarial tests for injected fields, malformed/null payloads, source isolation and public-reaction suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Elgato.CameraHubWebcamAutoExposureDisabled` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Elgato.CameraHubWebcamAutoExposureEnabled`
 - [ ] `Elgato.CameraHubWebcamAutoFocusDisabled`
 - [ ] `Elgato.CameraHubWebcamAutoFocusEnabled`
