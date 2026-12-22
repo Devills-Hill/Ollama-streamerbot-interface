@@ -11482,6 +11482,79 @@ def test_elgato_control_center_disconnected_is_opaque_for_null_and_malformed_pay
 
 
 
+
+def test_stream_deck_info_keeps_undocumented_payload_opaque():
+    payload = {
+        "device": {"id": "private-device", "name": "Private Stream Deck",
+                   "model": "private-model", "serial": "private-serial"},
+        "firmware": "private-firmware", "hardware": "private-hardware",
+        "profile": "private-profile", "page": "private-page",
+        "buttons": [{"title": "private-button"}], "plugin": "private-plugin",
+        "configuration": {"mode": "private"}, "connected": True,
+        "host": "private-host", "address": "private-address",
+        "owner": {"login": "injected_owner"}, "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp", "status": "success",
+    }
+    result = event_context_from_data(payload, "Info", "StreamDeck")
+    assert "OPAQUE EVENT: StreamDeck.Info" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-device", "Private Stream Deck", "private-model", "private-serial",
+        "private-firmware", "private-hardware", "private-profile", "private-page",
+        "private-button", "private-plugin", "private-host", "private-address",
+        "injected_owner", "injected_user", "injected_broadcaster", "True",
+        "private-timestamp", "success",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamDeck", "Info", payload)
+    assert "opaque and silent" in guidance
+    assert "Documentation Needed" in guidance
+    assert "No device inspection/control" in guidance
+
+
+def test_stream_deck_info_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"device": None, "firmware": ["bad"]}):
+        result = event_context_from_data(payload, "Info", "StreamDeck")
+        assert "OPAQUE EVENT: StreamDeck.Info" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_stream_deck_info_ignores_trigger_variable_like_fields():
+    payload = {
+        "streamDeckInfo": {"deviceName": "private device"},
+        "deviceName": "private device name",
+        "deviceModel": "private model",
+        "firmwareVersion": "private firmware",
+        "profileName": "private profile",
+        "serialNumber": "private serial",
+        "eventSource": "Elgato",
+    }
+    result = event_context_from_data(payload, "Info", "StreamDeck")
+    for secret in (
+        "private device", "private device name", "private model",
+        "private firmware", "private profile", "private serial", "Elgato",
+    ):
+        assert secret not in result
+    assert "Elgato Action trigger variables" in result
+    assert "not WebSocket payload schema" in result
+
+
+def test_stream_deck_info_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"device": "secret", "owner": "secret owner", "connected": True}
+    result = event_context_from_data(payload, "Info", "StreamDeck")
+    wrong_source = event_context_from_data(payload, "Info", "Elgato")
+    wrong_type = event_context_from_data(payload, "Connected", "StreamDeck")
+    assert "OPAQUE EVENT: StreamDeck.Info" in result
+    assert "OPAQUE EVENT: StreamDeck.Info" not in wrong_source
+    assert "OPAQUE EVENT: StreamDeck.Info" not in wrong_type
+    assert "secret owner" not in result
+    guidance = event_reaction_guidance("StreamDeck", "Info", payload)
+    assert "No device inspection/control" in guidance
+    assert "public reaction is authorized" in guidance
+
+
+
 def test_stream_deck_disconnected_keeps_undocumented_payload_opaque():
     payload = {
         "connected": False, "state": "offline",
