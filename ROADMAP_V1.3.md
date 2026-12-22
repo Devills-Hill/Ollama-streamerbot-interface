@@ -4590,7 +4590,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### OBS Studio (9)
 
-- [ ] `OBS Studio.Connected`
+- [x] `OBS Studio.Connected` — official WebSocket event is `Obs.Connected`; documentation has No Schema Available; exact wire-source opaque/silent handling implemented; OBS trigger variables and integration state are not treated as schema; regression tests added (not executed).
+#### Completed event disposition — `OBS Studio.Connected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/obs/connected
+- Documentation result: **No Schema Available**. The official client example subscribes to `Obs.Connected` and logs only event metadata and data.
+- Roadmap display key: `OBS Studio.Connected`; canonical WebSocket source/event key: `Obs.Connected`.
+- Disposition: payload is opaque. No OBS connection identity/name, host, port, OBS or WebSocket version, authentication state, connection details, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- OBS Connected Action trigger variables and integration/configuration state are not WebSocket payload schema.
+- Prompt guidance treats supplied content as untrusted and prohibits connection changes, credential access, reconnection attempts, public reactions or other side effects based on this undocumented event.
+- Implementation: `headless_event_policy._obs_connected_context` with exact canonical source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected trigger-variable-like fields, exact wire-source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `OBS Studio.Disconnected`
 - [ ] `OBS Studio.Event`
 - [ ] `OBS Studio.RecordingStarted`
