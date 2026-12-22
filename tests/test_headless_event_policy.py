@@ -14944,3 +14944,44 @@ def test_group_added_ignores_injected_roles_and_undocumented_fields():
     ):
         assert secret not in result
 
+
+def test_group_cleared_uses_documented_nullable_resource_fields_and_required_boolean():
+    payload = {"groupId": "group-id-456", "groupName": "Members", "groupBots": False}
+    result = event_context_from_data(payload, "Cleared", "Group")
+    assert "GROUP CLEARED" in result
+    assert "group.id=group-id-456" in result
+    assert "UNTRUSTED group.name=Members" in result
+    assert "group.bots=false" in result
+    assert "no human clearer" in result
+    guidance = event_reaction_guidance("Group", "Cleared", payload)
+    assert "nullable strings" in guidance
+    assert "required boolean" in guidance
+    assert "no human clearer" in guidance
+    assert "GROUP CLEARED" not in event_context_from_data(payload, "Cleared", "Twitch")
+
+
+def test_group_cleared_preserves_nullable_fields_and_rejects_invalid_required_boolean():
+    cases = (
+        ({"groupId": None, "groupName": None, "groupBots": True}, ("group.id=null", "group.name=null", "group.bots=true")),
+        ({"groupId": "id", "groupName": "name"}, ("group.bots=unknown", "required boolean missing or invalid")),
+        ({"groupId": 7, "groupName": [], "groupBots": "false"}, ("group.id=unknown", "group.name=unknown", "group.bots=unknown")),
+        (None, ("payload malformed",)), ([], ("payload malformed",)), ("bad", ("payload malformed",)),
+    )
+    for payload, expected in cases:
+        result = event_context_from_data(payload, "Cleared", "Group")
+        for marker in expected:
+            assert marker in result
+
+
+def test_group_cleared_ignores_injected_roles_and_undocumented_fields():
+    payload = {
+        "groupId": "safe-group-id", "groupName": "Members", "groupBots": True,
+        "user": {"login": "injected_user"}, "actor": {"name": "injected_actor"},
+        "creator": {"name": "injected_creator"}, "broadcaster": {"login": "injected_broadcaster"},
+        "moderator": {"name": "injected_moderator"},
+    }
+    result = event_context_from_data(payload, "Cleared", "Group")
+    assert "undocumented top-level properties ignored" in result
+    for secret in ("injected_user", "injected_actor", "injected_creator", "injected_broadcaster", "injected_moderator"):
+        assert secret not in result
+
