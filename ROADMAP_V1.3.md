@@ -9335,4 +9335,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Integer fields accept signed values and reject booleans; `decimalAmount` accepts numeric values but not booleans; flags require actual booleans. Timestamp-like values remain strings without schema date-time validation.
 - Separate Super Sticker Action trigger variables are not WebSocket schema. JSONSchemaFaker sample is synthetic, not live packet evidence.
 - Added adversarial regressions for metadata redaction/trust labels, nullable/malformed nested resources, strict primitive types, signed numbers, undeclared role injection and source isolation. Tests added but not executed; no live packet acceptance is claimed.
-- **Next sequential field-level event:** `YouTube.UserBanned`.
+- **Next sequential field-level event:** `YouTube.UserTimedout`.
+
+
+#### Field-level traceability refresh — `YouTube.UserBanned`
+
+- Re-opened the current official `YouTubeModerationBanEvent` draft-04 schema. Root, `YouTubeBaseUser` and `YouTubeBroadcastWebsocketData` objects set `additionalProperties:false`; none contains a JSON Schema `required` array despite the rendered Properties labels.
+- Root fields: nullable `moderator`, `eventId`, `broadcast`, `targetUser`; string `publishedAt`; boolean `isTest`. Each YouTubeBaseUser has nullable string `id/login/name/url/profileImageUrl`, string `type`, and boolean `isOwner/isModerator/isSponsor/isVerified`. Broadcast has nullable string resource metadata, five timestamp-like strings without a date-time format, and nullable string-array `tags`.
+- Role map: `data.moderator` is the nullable moderator actor; `data.targetUser` is the nullable banned person; `data.broadcast` is channel/resource context only. No separate broadcaster-person, actor alias, recipient or user role is defined. Null/malformed identities remain unknown; no substitution.
+- Hardened event context so all retained moderator/target identities and role flags, broadcast fields/tags, `eventId`, `publishedAt` and `isTest` are marked untrusted. URL/email-shaped values are redacted; user profile/image URLs and undeclared fields are withheld.
+- All booleans require actual booleans. Timestamp-like values remain strings without schema date-time validation. The separate User Banned Action trigger variables `banDuration` and `banType` are not WebSocket payload fields. JSONSchemaFaker sample is synthetic, not live packet evidence.
+- Added adversarial regressions for metadata redaction/trust labels, nullable/malformed nested identities, strict booleans, injected role aliases, trigger-variable confusion and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `YouTube.UserTimedout`.
