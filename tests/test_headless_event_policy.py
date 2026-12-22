@@ -23898,3 +23898,77 @@ def test_streamlabs_connected_is_exact_source_only_and_suppresses_side_effects()
     guidance = event_reaction_guidance("Streamlabs", "Connected", payload)
     assert "No connection attempt/control" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_streamlabs_disconnected_keeps_undocumented_payload_opaque():
+    payload = {
+        "connected": False, "connectionState": "disconnected",
+        "disconnectReason": "private-reason", "reason": "private-reason",
+        "connectionDuration": 3600, "account": {"id": "private-account"},
+        "channel": "private-channel", "user": {"login": "injected-user"},
+        "broadcaster": {"login": "injected-broadcaster"},
+        "connectionId": "private-connection", "session": "private-session",
+        "endpoint": "private-endpoint", "host": "private-host", "port": 1234,
+        "authenticated": False, "accessToken": "private-access-token",
+        "refreshToken": "private-refresh-token", "socketToken": "private-socket-token",
+        "apiToken": "private-api-token", "scope": ["private-scope"],
+        "timestamp": "private-timestamp", "status": "success", "result": "disconnected",
+    }
+    result = event_context_from_data(payload, "Disconnected", "Streamlabs")
+    assert "OPAQUE EVENT: Streamlabs.Disconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "False", "disconnected", "private-reason", "3600", "private-account",
+        "private-channel", "injected-user", "injected-broadcaster",
+        "private-connection", "private-session", "private-endpoint", "private-host",
+        "1234", "private-access-token", "private-refresh-token",
+        "private-socket-token", "private-api-token", "private-scope",
+        "private-timestamp", "success",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Streamlabs", "Disconnected", payload)
+    assert "opaque and silent" in guidance
+    assert "No connection control/attempt" in guidance
+
+
+def test_streamlabs_disconnected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"reason": None, "account": ["bad"]}):
+        result = event_context_from_data(payload, "Disconnected", "Streamlabs")
+        assert "OPAQUE EVENT: Streamlabs.Disconnected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamlabs_disconnected_ignores_integration_and_trigger_fields():
+    payload = {
+        "streamlabsDisconnected": True, "socketApiToken": "private-socket-token",
+        "autoConnect": True, "autoReconnect": True,
+        "connectionId": "private-connection-id",
+        "disconnectionReason": "private-trigger-reason",
+        "channelId": "private-channel-id", "accountId": "private-account-id",
+        "eventSource": "private-event-source",
+    }
+    result = event_context_from_data(payload, "Disconnected", "Streamlabs")
+    for secret in (
+        "True", "private-socket-token", "private-connection-id",
+        "private-trigger-reason", "private-channel-id", "private-account-id",
+        "private-event-source",
+    ):
+        assert secret not in result
+    assert "Auto Connect/Auto Reconnect options" in result
+    assert "not this Streamer.bot WebSocket event schema" in result
+
+
+def test_streamlabs_disconnected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"reason": "private-reason", "connectionId": "private-connection", "apiToken": "secret"}
+    result = event_context_from_data(payload, "Disconnected", "Streamlabs")
+    wrong_source = event_context_from_data(payload, "Disconnected", "StreamElements")
+    wrong_type = event_context_from_data(payload, "Connected", "Streamlabs")
+    assert "OPAQUE EVENT: Streamlabs.Disconnected" in result
+    assert "OPAQUE EVENT: Streamlabs.Disconnected" not in wrong_source
+    assert "OPAQUE EVENT: Streamlabs.Disconnected" not in wrong_type
+    assert "private-reason" not in result
+    assert "private-connection" not in result
+    assert "secret" not in result
+    guidance = event_reaction_guidance("Streamlabs", "Disconnected", payload)
+    assert "No connection control/attempt" in guidance
+    assert "public reaction is authorized" in guidance
