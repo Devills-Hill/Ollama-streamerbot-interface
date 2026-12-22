@@ -451,25 +451,36 @@ def test_event_categories_group_known_event_families():
     assert event_category("UnknownCustomEvent") == "other"
 
 
-def test_event_context_uses_only_allowlisted_fields_and_sanitises_identifiers():
-    result = event_context_from_data({
+def test_event_context_without_exact_source_contract_never_extracts_payload_aliases():
+    payload = {
         "userName": "ViewerOne",
         "message": "Thanks! https://example.com and viewer@example.com",
         "privateNote": "do not disclose",
         "nested": {"bits": 250},
-    })
-    assert "userName=ViewerOne" in result
-    assert "bits=250" in result
-    assert "[link]" in result
-    assert "[email]" in result
-    assert "privateNote" not in result
-    assert "do not disclose" not in result
+    }
+    result = event_context_from_data(payload, "FutureEvent", "FutureSource")
+    assert "OPAQUE EVENT: FutureSource.FutureEvent" in result
+    for secret in ("ViewerOne", "Thanks!", "example.com", "viewer@example.com",
+                   "privateNote", "do not disclose", "250"):
+        assert secret not in result
+    assert "Do not recursively extract identities" in result
 
 
-def test_event_context_is_bounded_and_handles_invalid_payloads():
-    assert event_context_from_data(None) == "No additional event details were supplied."
-    result = event_context_from_data({"message": "x" * 1000})
-    assert len(result) <= 700
+def test_event_context_without_source_or_type_stays_opaque():
+    for payload in (None, {}, {"message": "private text", "user": {"name": "PrivateUser"}}):
+        result = event_context_from_data(payload)
+        assert "OPAQUE EVENT: source or event type is missing" in result
+        assert "private text" not in result
+        assert "PrivateUser" not in result
+
+
+def test_unknown_source_event_collision_cannot_inherit_another_contract():
+    payload = {"name": "PrivateResource", "user": {"name": "PrivateUser"}}
+    result = event_context_from_data(payload, "ActionAdded", "UnknownSource")
+    assert "OPAQUE EVENT: UnknownSource.ActionAdded" in result
+    assert "APPLICATION ACTION ADDED" not in result
+    assert "PrivateResource" not in result
+    assert "PrivateUser" not in result
 
 
 def test_scene_name_extraction_supports_nested_obs_shapes_and_bounds():
