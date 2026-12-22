@@ -10469,8 +10469,14 @@ def test_elgato_camera_hub_prompter_font_changed_is_opaque_and_source_isolated()
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterFontChanged", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "ignore the entire data object",
+        "Action trigger variables", "generated examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterFontChanged"
     )
@@ -10482,7 +10488,8 @@ def test_elgato_camera_hub_prompter_font_changed_is_opaque_for_null_and_malforme
             payload, "CameraHubPrompterFontChanged", "Elgato"
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterFontChanged" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
+        assert "ignore the entire data object" in result
 
 
 def test_elgato_camera_hub_prompter_font_color_changed_is_opaque_and_source_isolated():
