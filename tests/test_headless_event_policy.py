@@ -11749,3 +11749,56 @@ def test_elgato_studio_preview_fullscreen_changed_is_opaque_for_null_and_malform
         )
         assert "OPAQUE EVENT: Elgato.StudioPreviewFullscreenChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_studio_preview_volume_changed_is_opaque_and_source_isolated():
+    payload = {
+        "volume": 0.65, "level": -12.5, "value": 65, "percentage": 65,
+        "scale": 100, "unit": "percent", "decibels": -12.5,
+        "muted": False, "isMuted": False, "channel": "private-channel",
+        "input": "private-input", "output": "private-output",
+        "source": "private-source", "media": {"title": "Private media"},
+        "studio": {"id": "private-studio", "name": "Private Studio"},
+        "device": {"id": "private-device", "name": "Private device"},
+        "previousVolume": 0.4, "currentVolume": 0.65,
+        "minimum": 0, "maximum": 1, "audioRouting": "private-routing",
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "StudioPreviewVolumeChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.StudioPreviewVolumeChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "0.65", "-12.5", "65", "100", "percent", "False",
+        "private-channel", "private-input", "private-output", "private-source",
+        "Private media", "private-studio", "Private Studio",
+        "private-device", "Private device", "0.4", "private-routing",
+        "injected_owner", "injected_user", "injected_broadcaster",
+        "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "StudioPreviewVolumeChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "StudioPreviewVolumeChanged"
+    )
+
+
+def test_elgato_studio_preview_volume_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (
+        None, [], "bad", 0,
+        {"volume": None, "device": ["bad"]},
+    ):
+        result = event_context_from_data(
+            payload, "StudioPreviewVolumeChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.StudioPreviewVolumeChanged" in result
+        assert "no published WebSocket payload schema" in result
