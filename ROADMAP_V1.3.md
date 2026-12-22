@@ -1418,16 +1418,16 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 
 - [x] `Elgato.CameraHubConnected` — official WebSocket page says **No Schema Available** and provides only a generic client subscription/logging example; no payload properties, required fields, primitive types, nullability or identity roles can be established; exact-source contract ignores the entire data object and remains opaque/silent; device/camera/user/owner/broadcaster/connection state/identifier/model/name/address/settings/timestamp remain unknown; Action trigger variables and generated examples are not WebSocket schema; adversarial regression coverage asserts payload invariance and source isolation (not executed).
 - [x] `Elgato.CameraHubDisconnected` — official WebSocket page says **No Schema Available** and provides only a generic client subscription/logging example; no payload properties, required fields, primitive types, nullability or identity roles can be established; exact-source contract ignores the entire data object and remains opaque/silent; device/camera/user/owner/broadcaster/disconnection state/identifier/model/name/address/settings/timestamp remain unknown; Action trigger variables and generated examples are not WebSocket schema; adversarial regression coverage asserts payload invariance and source isolation (not executed).
-- [x] `Elgato.CameraHubPrompterAutoScrollChapterDisabled`
+- [x] `Elgato.CameraHubPrompterAutoScrollChapterDisabled` — official WebSocket page says **No Schema Available** and provides only a generic client subscription/logging example; no payload properties, required fields, primitive types, nullability or identity roles can be established; exact-source contract ignores the entire data object and remains opaque/silent; prompter/chapter/script/channel/device/user/owner/broadcaster/auto-scroll state/identifier/content/timestamp remain unknown; Action trigger variables and generated examples are not WebSocket schema; adversarial regression coverage asserts payload secrecy and source isolation (not executed).
 
 
 #### Completed event disposition — `Elgato.CameraHubPrompterAutoScrollChapterDisabled` (safely opaque)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-auto-scroll-chapter-disabled
-- Documentation result: **No Schema Available**; no payload properties are defined. The subscription/logging example is not a payload contract.
+- Documentation result: **No Schema Available**; the page provides only a generic client subscription/logging example. No payload properties, required fields, primitive types, nullability or identity roles can be established; the example is not a payload contract.
 - Exact source/event key: `Elgato.CameraHubPrompterAutoScrollChapterDisabled`.
 - Disposition: payload is opaque; no prompter, chapter, script, channel, device, user, owner, broadcaster, auto-scroll setting/state, identifier, content, timestamp or other payload fact is inferred or extracted.
-- Elgato Action/trigger variables are not WebSocket payload schema and are not used to fill the gap.
+- The exact-source implementation ignores the entire `data` object. Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema and are not used to fill the gap.
 - Prompt guidance preserves all identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
 - Implementation: `headless_event_policy._elgato_camera_hub_prompter_auto_scroll_chapter_disabled_context`, exact-source/event dispatch and dedicated guidance.
 - Regression coverage added for injected device/prompter/chapter/script/channel/identity/state/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
