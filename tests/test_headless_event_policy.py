@@ -25000,3 +25000,57 @@ def test_tits_events_disconnected_is_exact_source_only_and_suppresses_side_effec
     guidance = event_reaction_guidance("ThrowingSystem", "EventsDisconnected", payload)
     assert "reconnection" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_tits_item_hit_keeps_undocumented_item_and_trigger_payload_opaque():
+    payload = {
+        "itemId": "private-item-id", "itemName": "private-item-name",
+        "direction": {"x": 1.0, "y": -2.0, "z": 3.0}, "strength": 0.75,
+        "triggerId": "private-trigger-id", "triggerName": "private-trigger-name",
+        "character": "private-character", "recipient": "private-recipient",
+    }
+    result = event_context_from_data(payload, "ItemHit", "ThrowingSystem")
+    assert "OPAQUE EVENT: ThrowingSystem.ItemHit" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-item-id", "private-item-name", "1.0", "-2.0", "0.75",
+                   "private-trigger-id", "private-trigger-name", "private-character", "private-recipient"):
+        assert secret not in result
+    guidance = event_reaction_guidance("ThrowingSystem", "ItemHit", payload)
+    assert "opaque and silent" in guidance
+    assert "No item throw" in guidance
+
+
+def test_tits_item_hit_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"itemId": ["private"], "strength": "high"}):
+        result = event_context_from_data(payload, "ItemHit", "ThrowingSystem")
+        assert "OPAQUE EVENT: ThrowingSystem.ItemHit" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_tits_item_hit_ignores_injected_action_trigger_and_integration_fields():
+    payload = {
+        "itemId": "private-item-id", "itemName": "private-item-name",
+        "direction": {"x": 1, "y": 2, "z": 3}, "strength": 1,
+        "triggerId": "private-trigger-id", "triggerName": "private-trigger-name",
+        "apiKey": "private-api-key", "actionName": "private-action",
+    }
+    result = event_context_from_data(payload, "ItemHit", "ThrowingSystem")
+    for secret in ("private-item-id", "private-item-name", "private-trigger-id",
+                   "private-trigger-name", "private-api-key", "private-action"):
+        assert secret not in result
+    assert "Action trigger variables" in result
+    assert "integration configuration" in result
+
+
+def test_tits_item_hit_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"itemId": "private-item-id", "triggerId": "private-trigger-id"}
+    result = event_context_from_data(payload, "ItemHit", "ThrowingSystem")
+    wrong_source = event_context_from_data(payload, "ItemHit", "T.I.T.S.")
+    wrong_type = event_context_from_data(payload, "TriggerActivated", "ThrowingSystem")
+    assert "OPAQUE EVENT: ThrowingSystem.ItemHit" in result
+    assert "OPAQUE EVENT: ThrowingSystem.ItemHit" not in wrong_source
+    assert "OPAQUE EVENT: ThrowingSystem.ItemHit" not in wrong_type
+    assert "private-item-id" not in result
+    guidance = event_reaction_guidance("ThrowingSystem", "ItemHit", payload)
+    assert "item throw" in guidance
+    assert "public reaction is authorized" in guidance
