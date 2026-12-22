@@ -3488,7 +3488,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 
-- [ ] `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged`
+- [x] `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent disposition implemented; regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-live-white-balance-tint-changed
+- Documentation result: **No Schema Available**. The client example demonstrates subscription/logging only; Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged`.
+- Disposition: payload is opaque. No tint value, color temperature, color shift, units, automatic/manual mode, previous/current setting, white-balance value, exposure, brightness, ISO, gain, shutter speed, lens/camera/webcam/device identity/model, media properties, prompter, channel, user/owner/broadcaster, identifiers, content or timestamp is inferred or extracted.
+- Prompt guidance preserves all identities/facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_live_white_balance_tint_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected tint/color/exposure/device/identity/settings/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
 - [ ] `Elgato.CameraHubWebcamMirrored`
 - [ ] `Elgato.CameraHubWebcamNoiseReductionDisabled`
 - [ ] `Elgato.CameraHubWebcamNoiseReductionEnabled`
