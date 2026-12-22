@@ -4788,7 +4788,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Pally.gg.Disconnected`
+- [x] `Pally.gg.Disconnected` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented with adversarial regression coverage (tests added, not run).
+#### Completed event disposition — `Pallygg.Disconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/pallygg/disconnected
+- Documentation result: **No Schema Available**. The client example only logs the event envelope and data; it does not define payload fields.
+- Exact source/event key: `Pallygg.Disconnected`.
+- Disposition: payload is opaque; no account, user, broadcaster, channel, connection, disconnection reason, session, endpoint, host, port, authentication, credential, integration-state, timestamp, status, result or other payload fact is inferred or extracted.
+- Pally.gg integration state and Action trigger variables are not WebSocket schema. Supplied content is untrusted; account changes, connection controls, credential access, public reactions and other side effects are prohibited.
+- Implementation: `headless_event_policy._pallygg_disconnected_context` with exact source/event dispatch and reaction guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 
 #### Patreon (5)
 
