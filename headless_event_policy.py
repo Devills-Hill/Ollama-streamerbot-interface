@@ -10215,38 +10215,13 @@ def _twitch_chat_unique_mode_off_context(data: dict | None) -> str:
 
 
 def _twitch_chat_subscriber_mode_off_context(data: dict | None) -> str:
-    """Attribute subscriber-mode deactivation to its documented moderator and channel."""
-    if not isinstance(data, dict):
-        return "MODERATOR/ACTOR=unknown; CHANNEL BROADCASTER=context only or unknown."
-    parts = []
-
-    def identity(label: str, value: object) -> str:
-        if not isinstance(value, dict):
-            return f"{label}=unknown"
-        fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
-            raw = value.get(field)
-            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
-                clean = " ".join(raw.strip().split())
-                if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
-        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
-
-    parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
-    parts.append(identity("CHANNEL BROADCASTER (context only; not the moderator)", data.get("broadcaster")))
-    created_at = data.get("createdAt")
-    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
-        clean = " ".join(created_at.strip().split())
-        if not any(ord(ch) < 32 for ch in clean):
-            parts.append(f"createdAt={clean}")
-    subscriber_only = data.get("subscriberOnly")
-    if isinstance(subscriber_only, bool):
-        parts.append(f"subscriberOnly={str(subscriber_only).lower()}")
-    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
-        value = data.get(field)
-        if isinstance(value, bool):
-            parts.append(f"{field}={str(value).lower()}")
-    return "; ".join(parts)[:1000]
+    """Keep the undocumented Twitch subscriber-mode-off payload opaque."""
+    return (
+        "OPAQUE STATUS EVENT: Twitch.ChatSubscriberModeOff has no published WebSocket "
+        "payload schema. Do not infer or expose moderator, broadcaster, subscriber-only "
+        "state, timestamps, shared-chat flags or any other payload fact from undocumented "
+        "fields or trigger variables. This event does not authorize a public reaction."
+    )
 
 
 def _twitch_chat_subscriber_mode_on_context(data: dict | None) -> str:
@@ -15725,7 +15700,7 @@ def event_reaction_guidance(
     if str(source or "").strip().casefold() == "twitch" and name == "chatslowmodeoff":
         return "A Twitch slow-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented slowMode, slowModeWaitTime, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatsubscribermodeoff":
-        return "A Twitch subscriber-mode-off event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented subscriberOnly, createdAt and shared-chat/test flags; do not infer targets or reason."
+        return "Twitch.ChatSubscriberModeOff has no published WebSocket payload schema; the official event page only shows the generic envelope/data logging example. Keep the payload opaque and silent. Do not infer or expose moderator, broadcaster, subscriber-only state, timestamps, shared-chat flags or any other payload fact from packet fields, Action trigger variables or other event contracts. The separate Subscriber Mode Off Action trigger variables are not this event's WebSocket schema. Do not generate a public reaction."
     if str(source or "").strip().casefold() == "twitch" and name == "chatuniquemodeon":
         return "A Twitch unique-mode-on event records a moderation action. Attribute the action only to the explicitly supplied moderator identity; broadcaster is channel context, not the actor. Keep missing moderator identity unknown. Use only the documented uniqueChat, createdAt and shared-chat/test flags; do not infer targets or reason."
     if str(source or "").strip().casefold() == "twitch" and name == "chatuniquemodeoff":
