@@ -16577,6 +16577,21 @@ def test_joystick_tv_subscriber_count_update_retains_documented_aggregate_fields
     assert "No public reaction is authorized" in result
 
 
+
+def test_joystick_tv_subscriber_count_update_preserves_nullable_and_missing_fields():
+    result = event_context_from_data(
+        {"eventId": None, "occurredAt": None, "isTest": True},
+        "SubscriberCountUpdate", "JoystickTv",
+    )
+    assert "eventId=null" in result and "occurredAt=null" in result
+    assert "isTest=true" in result
+    assert "count=" not in result and "previous=" not in result and "change=" not in result
+    missing = event_context_from_data(
+        {}, "SubscriberCountUpdate", "JoystickTv"
+    )
+    assert "eventId=" not in missing and "isTest=" not in missing
+
+
 def test_joystick_tv_follower_count_update_preserves_nullable_and_missing_fields():
     result = event_context_from_data(
         {"eventId": None, "occurredAt": None, "isTest": True},
