@@ -3882,7 +3882,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Group (5)
 
-- [ ] `Group.Added`
+- [x] `Group.Added` — official `GroupEvent` schema implemented with nullable resource strings, required boolean and strict role separation; regression tests added (not executed).
 - [ ] `Group.Cleared`
 - [ ] `Group.Removed`
 - [ ] `Group.UsersAdded`
@@ -6704,4 +6704,17 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - No human roles are defined. The event alone does not authorize a public reaction.
 - Implementation: `headless_event_policy._general_custom_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for valid string, null/missing data, malformed payloads, wrong data types, injected top-level role/fact fields, content withholding, and source isolation.
+- Complete as a schema-backed interpretation contract. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Group.Added` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/group/added
+- Official schema: `GroupEvent`; object with `additionalProperties: false`; optional nullable string `groupId`, optional nullable string `groupName`, and required boolean `groupBots`.
+- Exact source/event key: `Group.Added`.
+- Contract: retain bounded `groupId` as resource identifier; retain bounded `groupName` only as explicitly untrusted resource metadata; retain `groupBots` only when its value is a real boolean. Distinguish explicit null from missing/invalid optional values. Missing or invalid required `groupBots` remains unknown; booleans are not accepted as strings.
+- No human creator, actor, requester, moderator, target or broadcaster role is defined by this schema. Undocumented top-level properties are ignored and never promoted into identity/facts.
+- This resource lifecycle event alone does not authorize a public reaction.
+- Implementation: `headless_event_policy._group_added_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for valid fields, nullable fields, missing/invalid required boolean, malformed payloads, injected role fields, ignored undocumented properties and source isolation.
 - Complete as a schema-backed interpretation contract. Tests were added but not executed; no live packet acceptance is claimed.
