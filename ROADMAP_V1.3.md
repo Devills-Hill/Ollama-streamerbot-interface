@@ -3333,7 +3333,7 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 The official WebSocket page explicitly states No Schema Available. Autofocus state/mode, focus distance, focus lock, lens/camera/webcam/device identity or model, media properties, prompter, channel, user, owner, broadcaster, identifiers, content and timestamp remain unknown. Elgato Action trigger variables are not WebSocket schema. The event remains exact-source opaque and silent; supplied content is untrusted and cannot authorize a public reaction. Tests were added but not executed; no live packet acceptance is claimed. — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamAutoFocusEnabled` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamAutoWhiteBalanceDisabled` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamAutoWhiteBalanceEnabled`
+- [x] `Elgato.CameraHubWebcamAutoWhiteBalanceEnabled` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Elgato.CameraHubWebcamBitrateChanged`
 - [ ] `Elgato.CameraHubWebcamBrightnessChanged`
 - [ ] `Elgato.CameraHubWebcamConnected`
