@@ -20113,6 +20113,64 @@ def test_misc_timed_action_is_exact_source_only():
 
 
 
+
+def test_obs_recording_started_keeps_undocumented_payload_opaque():
+    payload = {
+        "outputPath": "/private/recordings/live.mkv",
+        "outputFile": "secret-session.mkv",
+        "recording": True, "duration": 3600,
+        "host": "192.0.2.30", "port": 4455,
+        "studioVersion": "31.0.0", "websocketVersion": "5.5.0",
+        "user": "InjectedUser", "broadcaster": "InjectedBroadcaster",
+    }
+    result = event_context_from_data(payload, "RecordingStarted", "Obs")
+    assert "OPAQUE EVENT: Obs.RecordingStarted" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("/private/recordings/live.mkv", "secret-session.mkv",
+                   "3600", "192.0.2.30", "4455", "31.0.0", "5.5.0",
+                   "InjectedUser", "InjectedBroadcaster"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_obs_recording_started_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "recording", 7, {}):
+        result = event_context_from_data(payload, "RecordingStarted", "Obs")
+        assert "OPAQUE EVENT: Obs.RecordingStarted" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize starting/stopping recordings" in result
+    guidance = event_reaction_guidance("Obs", "RecordingStarted", None)
+    assert "no recording controls, OBS settings changes" in guidance
+
+
+def test_obs_recording_started_ignores_injected_action_variables():
+    payload = {
+        "obs.host": "InjectedHost", "obs.id": "InjectedId",
+        "obs.name": "InjectedName", "obs.studioVersion": "InjectedVersion",
+        "obs.websocketVersion": "InjectedWsVersion",
+        "recording.filePath": "InjectedPath",
+        "recording.duration": 99,
+    }
+    result = event_context_from_data(payload, "RecordingStarted", "Obs")
+    for secret in ("InjectedHost", "InjectedId", "InjectedName",
+                   "InjectedVersion", "InjectedWsVersion", "InjectedPath", "99"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_obs_recording_started_is_exact_wire_source_only_and_suppresses_side_effects():
+    payload = {"outputPath": "/private/recordings/live.mkv", "recording": True}
+    obs = event_context_from_data(payload, "RecordingStarted", "Obs")
+    display_alias = event_context_from_data(payload, "RecordingStarted", "OBS Studio")
+    twitch = event_context_from_data(payload, "RecordingStarted", "Twitch")
+    assert "Obs.RecordingStarted" in obs
+    assert "Obs.RecordingStarted" not in display_alias
+    assert "Obs.RecordingStarted" not in twitch
+    assert "/private/recordings/live.mkv" not in obs
+    guidance = event_reaction_guidance("Obs", "RecordingStarted", payload)
+    assert "no recording controls, OBS settings changes" in guidance
+
+
 def test_obs_event_keeps_undocumented_payload_opaque():
     payload = {
         "event": "SceneListChanged",
