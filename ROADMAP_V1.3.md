@@ -3923,7 +3923,16 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `_joystick_tv_gifted_subscriptions_context`, exact-source/event dispatch and event-specific guidance.
 - Four adversarial regression tests added for event-user mapping, nullable/missing fields, wrong types/injected identities, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
 
-- [ ] `Joystick Tv.MilestoneCompleted`
+- [x] `Joystick Tv.MilestoneCompleted` — schema-backed event metadata/title and nullable user validated; no undocumented gift recipient or broadcaster inferred; adversarial tests added (not executed).
+#### Completed event disposition — `JoystickTv.MilestoneCompleted` (schema-backed)
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/joystick-tv/milestone-completed
+- Schema: `JoystickTvMilestoneCompletedEvent`; optional nullable `eventId`, `occurredAt`, and `title`; required boolean `isTest`; optional nullable `user` object. Nested user fields are nullable `id`/`login`/`name`, required string `type`, role enum 0–4, and required boolean `isSubscribed`/`isModerator`. Additional properties are disallowed. The JSON Schema contains no top-level or nested required arrays; missing fields remain unknown.
+- Exact source/event key: `JoystickTv.MilestoneCompleted`.
+- The user is retained only as the event-associated person. No gift recipient, recipient count, broadcaster or moderator actor is defined. The nullable title is untrusted metadata; no milestone meaning is inferred.
+- Strict type/enum checks, missing/null/invalid distinctions and undocumented-field isolation are implemented. No public reaction is authorized solely by this event.
+- Added exact-source handler, dispatch and event-specific guidance, plus four adversarial regression tests for user/title mapping, nullable/missing fields, invalid types/injected roles, malformed payloads and source isolation. Tests not run; no live packet acceptance is claimed.
+
 - [ ] `Joystick Tv.PresentViewers`
 - [ ] `Joystick Tv.Resubscription`
 - [ ] `Joystick Tv.StreamEnding`
