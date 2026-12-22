@@ -4650,7 +4650,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._obs_recording_stopped_context` with exact canonical source/event dispatch and guidance.
 - Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact wire-source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `OBS Studio.SceneChanged`
+- [x] `OBS Studio.SceneChanged` — official WebSocket event is `Obs.SceneChanged`; documentation has No Schema Available and no properties; exact-source opaque/silent handling implemented; OBS Scene Changed Action trigger variables are not WebSocket schema; regression tests added (not executed).
+#### Completed event disposition — `OBS Studio.SceneChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/obs/scene-changed
+- Documentation result: **No Schema Available**; no payload properties are defined. The generic client example only logs the event envelope/data; it is not a payload schema.
+- Roadmap display key: `OBS Studio.SceneChanged`; canonical WebSocket source/event key: `Obs.SceneChanged`.
+- The separate OBS Scene Changed Action trigger documents `obs.oldSceneName`, `obs.sceneName`, and connection variables. Those trigger variables are Action context, not a Streamer.bot WebSocket payload schema; none are used to infer this contract.
+- Disposition: payload is opaque. No previous/current scene names, scene identifiers, transition details, OBS connection identity/name, host, port, OBS/WebSocket version, authentication, user, broadcaster, timestamp, scene state, status, result or other payload fact is extracted or inferred.
+- Prompt guidance treats supplied content as untrusted and prohibits scene changes, OBS commands, recording/streaming controls, credential access, public reactions or other side effects based on this undocumented event.
+- Implementation: `headless_event_policy._obs_scene_changed_context` with exact canonical source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact wire-source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `OBS Studio.StreamingStarted`
 - [ ] `OBS Studio.StreamingStopped`
 - [ ] `OBS Studio.VendorEvent`
