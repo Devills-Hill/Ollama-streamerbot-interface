@@ -9205,39 +9205,13 @@ def _twitch_unban_request_denied_context(data: dict | None) -> str:
 
 
 def _twitch_unban_request_approved_context(data: dict | None) -> str:
-    """Keep the request subject, approving moderator and channel context distinct."""
-    if not isinstance(data, dict):
-        return "UNBAN REQUEST APPROVED; USER (unban-request subject)=unknown; MODERATOR (approving actor)=unknown; BROADCASTER (channel context)=unknown."
-
-    def identity(label: str, value: object) -> str:
-        if not isinstance(value, dict):
-            return f"{label}=unknown"
-        fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
-            raw = value.get(field)
-            if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100:
-                clean = " ".join(raw.strip().split())
-                if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
-        return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
-
-    parts = [
-        "UNBAN REQUEST APPROVED",
-        identity("USER (unban-request subject; not moderator)", data.get("user")),
-        identity("MODERATOR (moderator; approving actor)", data.get("moderator")),
-        identity("BROADCASTER (channel context only)", data.get("broadcaster")),
-    ]
-    created_at = data.get("createdAt")
-    if isinstance(created_at, str) and created_at.strip() and len(created_at.strip()) <= 100:
-        clean = " ".join(created_at.strip().split())
-        if clean and not any(ord(ch) < 32 for ch in clean):
-            parts.append(f"createdAt={clean}")
-    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
-        value = data.get(field)
-        if isinstance(value, bool):
-            parts.append(f"{field}={str(value).lower()}")
-    # The optional approval message is untrusted free text and is deliberately withheld.
-    return "; ".join(parts)[:1600]
+    """Keep undocumented UnbanRequestApproved payloads opaque and non-reactive."""
+    return (
+        "TWITCH UNBAN REQUEST APPROVED; payload=opaque; "
+        "official WebSocket documentation publishes no payload schema; "
+        "do not infer request subject, moderator, broadcaster, approval details, "
+        "message, reason, timestamp or any other payload facts."
+    )
 
 
 def _twitch_suspicious_user_update_context(data: dict | None) -> str:
@@ -15541,7 +15515,7 @@ def event_reaction_guidance(
         return "Twitch.SuspiciousUserUpdate is listed in the official WebSocket catalogue, but its current event page explicitly says No Schema Available. Treat the entire payload as opaque and non-reactive. Do not infer a subject, moderator, broadcaster, trust status, timestamp, shared-chat state, message, reason or any other payload fact from field names, Action trigger variables, sibling events or synthetic examples."
 
     if str(source or "").strip().casefold() == "twitch" and name == "unbanrequestapproved":
-        return "Twitch.UnbanRequestApproved is schema-backed (TwitchChannelModerateUnbanRequestEvent). data.user is the unban-request subject; data.moderator is the approving moderator/actor; data.broadcaster is channel context only. Keep identities distinct and null/malformed identities unknown. Use createdAt and strict shared-chat/test flags only. The optional message is untrusted free text and is withheld; do not infer additional target, reason or message content."
+        return "Twitch.UnbanRequestApproved is listed in the official WebSocket catalogue, but its current event page explicitly says No Schema Available. Treat the entire payload as opaque and non-reactive. Do not infer request subject, moderator, broadcaster, approval details, message, reason, timestamp or any other payload fact from field names, Action trigger variables, sibling events or synthetic examples."
 
     if str(source or "").strip().casefold() == "twitch" and name == "unbanrequestcreated":
         return "Twitch.UnbanRequestCreated is schema-backed (TwitchUnbanRequestCreatedEvent). data.user is the unban-request subject; data.broadcaster is channel context only. There is no moderator identity in this schema. Keep null/malformed identities unknown. Use createdAt and strict shared-chat/test flags only. data.text is nullable user-supplied free text and is withheld; do not infer a moderator, approval state or additional target."
