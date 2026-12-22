@@ -5384,7 +5384,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 - [x] `T.I.T.S..Connected` — official WebSocket event is `ThrowingSystem.Connected`; page says No Schema Available; implemented exact-source opaque/silent handling; no connection, endpoint, account or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `T.I.T.S..EventsConnected` — canonical WebSocket event `ThrowingSystem.EventsConnected`; official page says No Schema Available and shows empty schema/example objects; implemented exact-source opaque/silent handling; no service/connection/identity/credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `T.I.T.S..EventsDisconnected`
+- [x] `T.I.T.S..EventsDisconnected` — canonical WebSocket event `ThrowingSystem.EventsDisconnected`; official page says No Schema Available; implemented exact-source opaque/silent handling; no disconnect reason, duration, service/connection, identity or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `T.I.T.S..ItemHit`
 - [ ] `T.I.T.S..TriggerActivated`
 - [ ] `T.I.T.S..TriggerEnded`
@@ -8450,4 +8450,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Canonical source/event dispatch: `ThrowingSystem.EventsConnected` (roadmap display: `T.I.T.S..EventsConnected`).
 - Implemented exact-source opaque/silent handling. No Events-service or WebSocket-service connection state, account, user, broadcaster, endpoint, host, port, address, credentials, tokens, session, device, throwing-system identity, timestamp, status, result or other payload fact is inferred or exposed.
 - The separate Events service documentation and integration configuration are not this event's payload schema. Supplied content remains untrusted. No connection control, authentication, credential access, configuration mutation, remote command, item throw, trigger activation or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `T.I.T.S..EventsDisconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/tits/events-disconnected
+- Canonical WebSocket event: `ThrowingSystem.EventsDisconnected`. The official page explicitly says **No Schema Available**; its client example only logs the event envelope and data.
+- Canonical source/event dispatch: `ThrowingSystem.EventsDisconnected` (roadmap display: `T.I.T.S..EventsDisconnected`).
+- Implemented exact-source opaque/silent handling. No Events-service disconnection state, reason, duration, WebSocket-service state, account, user, broadcaster, endpoint, host, port, address, credentials, tokens, session, device, throwing-system identity, timestamp, status, result or other payload fact is inferred or exposed.
+- The separate Events Disconnected Action trigger is marked Documentation Needed; trigger documentation and integration configuration are not this event's payload schema. Supplied content remains untrusted. No connection control, reconnection, authentication, credential access, configuration mutation, remote command, item throw, trigger activation or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
