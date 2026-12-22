@@ -20117,6 +20117,64 @@ def test_misc_timed_action_is_exact_source_only():
 
 
 
+
+def test_obs_streaming_stopped_keeps_undocumented_payload_opaque():
+    payload = {
+        "streamService": "Private Service", "server": "rtmp://private.invalid",
+        "profile": "Private Profile", "bitrate": 6000, "resolution": "4K",
+        "encoder": "Private Encoder", "streamKey": "SECRET-STREAM-KEY",
+        "stopReason": "Private Stop Reason", "host": "192.0.2.45", "port": 4455,
+        "user": "InjectedUser", "broadcaster": "InjectedBroadcaster",
+    }
+    result = event_context_from_data(payload, "StreamingStopped", "Obs")
+    assert "OPAQUE EVENT: Obs.StreamingStopped" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Private Service", "rtmp://private.invalid",
+                   "Private Profile", "6000", "4K", "Private Encoder",
+                   "SECRET-STREAM-KEY", "Private Stop Reason", "192.0.2.45",
+                   "4455", "InjectedUser", "InjectedBroadcaster"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_obs_streaming_stopped_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "stream stopped", 7, {}):
+        result = event_context_from_data(payload, "StreamingStopped", "Obs")
+        assert "OPAQUE EVENT: Obs.StreamingStopped" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize starting" in result
+    guidance = event_reaction_guidance("Obs", "StreamingStopped", None)
+    assert "no stream start/stop/change" in guidance
+
+
+def test_obs_streaming_stopped_ignores_injected_action_variables():
+    payload = {
+        "obs.host": "InjectedHost", "obs.id": "InjectedId",
+        "obs.name": "InjectedName", "obs.studioVersion": "InjectedVersion",
+        "obs.websocketVersion": "InjectedWsVersion",
+        "obs.streamService": "InjectedService", "obs.streamKey": "InjectedKey",
+    }
+    result = event_context_from_data(payload, "StreamingStopped", "Obs")
+    for secret in ("InjectedHost", "InjectedId", "InjectedName",
+                   "InjectedVersion", "InjectedWsVersion",
+                   "InjectedService", "InjectedKey"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_obs_streaming_stopped_is_exact_wire_source_only_and_suppresses_side_effects():
+    payload = {"streamService": "Private Service", "streamKey": "SECRET-STREAM-KEY"}
+    obs = event_context_from_data(payload, "StreamingStopped", "Obs")
+    display_alias = event_context_from_data(payload, "StreamingStopped", "OBS Studio")
+    twitch = event_context_from_data(payload, "StreamingStopped", "Twitch")
+    assert "Obs.StreamingStopped" in obs
+    assert "Obs.StreamingStopped" not in display_alias
+    assert "Obs.StreamingStopped" not in twitch
+    assert "SECRET-STREAM-KEY" not in obs
+    guidance = event_reaction_guidance("Obs", "StreamingStopped", payload)
+    assert "no stream start/stop/change" in guidance
+
+
 def test_obs_streaming_started_keeps_undocumented_payload_opaque():
     payload = {
         "streamService": "Private Service", "server": "rtmp://private.invalid",
