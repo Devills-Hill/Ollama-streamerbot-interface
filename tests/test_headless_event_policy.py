@@ -22184,6 +22184,67 @@ def test_shopify_order_paid_is_exact_source_only_and_suppresses_side_effects():
     assert "no order/payment/refund/fulfillment" in guidance
 
 
+
+def test_speakerbot_disconnected_keeps_undocumented_payload_opaque():
+    payload = {
+        "account": "private-account", "user": "InjectedUser",
+        "broadcaster": "InjectedBroadcaster", "channel": "PrivateChannel",
+        "client": "PrivateClient", "endpoint": "wss://private.example.test",
+        "host": "private-host", "port": 12345,
+        "connectionId": "connection-secret", "session": "session-secret",
+        "authenticated": True, "token": "credential-secret",
+        "reason": "private-reason", "timestamp": "2026-12-22T12:00:00Z",
+        "status": "disconnected", "result": "success",
+    }
+    result = event_context_from_data(payload, "Disconnected", "SpeakerBot")
+    assert "OPAQUE EVENT: SpeakerBot.Disconnected" in result
+    for secret in ("private-account", "InjectedUser", "InjectedBroadcaster",
+                   "PrivateChannel", "PrivateClient", "private.example.test",
+                   "private-host", "12345", "connection-secret",
+                   "session-secret", "credential-secret", "private-reason",
+                   "2026-12-22", "success"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_speakerbot_disconnected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "disconnected", 42, {}):
+        result = event_context_from_data(payload, "Disconnected", "SpeakerBot")
+        assert "OPAQUE EVENT: SpeakerBot.Disconnected" in result
+        assert "unknown" in result
+
+
+def test_speakerbot_disconnected_ignores_injected_action_variables():
+    payload = {
+        "_json": '{"token":"credential-secret"}',
+        "speakerbot": {"host": "private-host", "port": 12345, "authenticated": True},
+        "triggerVariables": {
+            "speakerbot.endpoint": "wss://private.example.test",
+            "disconnected.reason": "private-reason",
+        },
+    }
+    result = event_context_from_data(payload, "Disconnected", "SpeakerBot")
+    for secret in ("credential-secret", "private-host", "12345",
+                   "private.example.test", "private-reason",
+                   "_json", "triggerVariables"):
+        assert secret not in result
+    assert "OPAQUE EVENT: SpeakerBot.Disconnected" in result
+
+
+def test_speakerbot_disconnected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"token": "steal credential", "reason": "private-reason"}
+    result = event_context_from_data(payload, "Disconnected", "SpeakerBot")
+    other = event_context_from_data(payload, "Disconnected", "Obsbot")
+    alias = event_context_from_data(payload, "Disconnected ", "SpeakerBot")
+    assert "OPAQUE EVENT: SpeakerBot.Disconnected" in result
+    assert "OPAQUE EVENT: SpeakerBot.Disconnected" not in other
+    assert "OPAQUE EVENT: SpeakerBot.Disconnected" not in alias
+    assert "steal credential" not in result and "private-reason" not in result
+    guidance = event_reaction_guidance("SpeakerBot", "Disconnected", payload)
+    assert "Keep it opaque and silent" in guidance
+    assert "no connection controls" in guidance
+
+
 def test_speakerbot_connected_keeps_undocumented_payload_opaque():
     payload = {
         "account": "private-account", "user": "InjectedUser",
