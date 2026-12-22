@@ -5549,11 +5549,23 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._websocket_client_message_context`, exact-source/event dispatch and exact-event reaction guidance.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected configuration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Completed event disposition — `Websocket Client.Open` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/websocket-client/open
+- Documentation result: **No Schema Available**. No payload properties are defined; the official client example only logs the event envelope and data.
+- Separate Websocket Client Open Action trigger page: https://docs.streamer.bot/api/triggers/core/websocket/client/websocket-client-opened
+- The Action trigger selects a configured client (or `Any`) and exposes trigger-generated Websocket Client variables. These trigger parameters/variables are not this WebSocket event's payload schema.
+- Exact source/event key: `WebsocketClient.Open`.
+- Disposition: payload is opaque; no opened/connected state, close reason, client identity/name, URL, endpoint, host, port, session, authentication, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- WebSocket client configuration and Action trigger parameters/variables are not WebSocket schema. Supplied content remains untrusted; connection control/reconnection, authentication, credential access, configuration mutation, remote commands, data forwarding and public reactions are prohibited.
+- Implementation: `headless_event_policy._websocket_client_open_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected configuration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
 #### Websocket Client (3)
 
 - [x] `Websocket Client.Close` — canonical WebSocket event `WebsocketClient.Close`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; no close reason/code, connection, client, endpoint, identity, authentication or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Websocket Client.Message` — canonical WebSocket event `WebsocketClient.Message`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Action trigger `%message%` is not WebSocket schema; no message, sender, client, endpoint, identity, authentication or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Websocket Client.Open`
+- [x] `Websocket Client.Open` — canonical WebSocket event `WebsocketClient.Open`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Action trigger's client selector/variables are not WebSocket schema; no connection, client, endpoint, identity, authentication or credential facts inferred; four adversarial regression tests added (not executed).
 
 #### Websocket Custom Server (3)
 
