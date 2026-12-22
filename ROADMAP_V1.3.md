@@ -489,6 +489,15 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Action-trigger variables, integration settings, generated examples and other event schemas are not WebSocket payload evidence. No live packet or installed-version acceptance is claimed.
 - Four regression tests now exist: injected-field secrecy, null/malformed/non-object payloads, trigger/sibling-contract rejection and exact source/event isolation. Tests were added but not executed.
 
+#### Field-level schema traceability — `Twitch.CommunityGoalEnded`
+
+- Official schema result: the WebSocket page explicitly states **No Schema Available**; its client example only subscribes and logs the event envelope and `data`.
+- Documented payload paths: none. No payload field names, types, nullability, requiredness, bounds, enumerations or nested-object contracts are published. Only the envelope identity `source=Twitch`, `type=CommunityGoalEnded` is established.
+- Role/fact map: none. Contributor/actor, broadcaster/channel, recipient/target, community goal, final contribution amount, target, progress, currency, completion time, message, transaction and account details remain unknown, even when plausible values appear in `data`.
+- Exact-source implementation: `_twitch_community_goal_ended_context` returns fixed opaque guidance without reading payload fields; dispatch is keyed to the exact Twitch/`CommunityGoalEnded` pair. Event guidance prohibits legacy trigger-variable and sibling-event inference and public reactions.
+- Separate legacy Community Goal Ended Action trigger variables are not WebSocket schema. No generated example, live packet or installed-version acceptance is claimed.
+- Four regression tests now cover injected identities/completion values, null/malformed/non-object data, legacy trigger/sibling-event inference and exact source/event isolation. Tests were added but not executed.
+
 - [x] `Twitch.CommunityGoalEnded` — official WebSocket page explicitly reports **No Schema Available**; exact-source opaque/silent handling and regression coverage added (not executed).
 #### Completed event disposition — `Twitch.CommunityGoalEnded` (opaque; no published schema)
 
