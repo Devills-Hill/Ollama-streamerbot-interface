@@ -5368,7 +5368,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 #### System (2)
 
 - [x] `System.ClipboardChanged` — official WebSocket page says No Schema Available and the client example only logs the envelope/data; implemented exact-source opaque/silent handling. The separate Clipboard Changed Action trigger's `clipboard.text`, `containsAudio`, `containsImage`, `containsText`, `error` and `formats` variables are not WebSocket payload schema. Clipboard contents and associated sensitive data are never inferred or exposed; four adversarial regression tests added (not executed).
-- [ ] `System.Cron`
+- [x] `System.Cron` — official WebSocket page publishes `CronPayload` with string `triggeredAt`, nullable string `expression`, and `additionalProperties: false`. The property table marks `triggeredAt` required, but the JSON Schema omits a `required` array; missing values are therefore retained as unknown rather than synthesized/rejected. Implemented exact-source field validation, bounded untrusted expression handling and no schedule/action execution; four adversarial regression tests added (not executed).
 
 #### Throne (3)
 
@@ -8381,3 +8381,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Exact source/event key: `System.ClipboardChanged`. Implemented exact-source opaque/silent handling. No clipboard text/content, image/audio data, formats, format counts, MIME/types, file paths, filenames, URLs, credentials, tokens, personal data, user, broadcaster, host, timestamp, status, result or other payload fact is inferred or exposed.
 - Clipboard data is sensitive and supplied content is untrusted. Clipboard read/copy/paste, file access, credential access, data forwarding, account/configuration changes and public reactions are prohibited.
 - Four adversarial regression tests cover payload secrecy, malformed/empty payloads, injected Action-trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `System.Cron` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/system/cron
+- Published schema title: `CronPayload`; object with `additionalProperties: false`; `triggeredAt` string; `expression` nullable string. The Properties table labels `triggeredAt` required, but the displayed JSON Schema contains no `required` array. This documentation inconsistency is recorded; missing/invalid `triggeredAt` remains unknown and is never synthesized or treated as a valid timestamp.
+- The generated JSONSchemaFaker example is illustrative only, not evidence of a live packet. No live packet was available or claimed.
+- Exact source/event key: `System.Cron`. Implemented strict type checks, bounded strings, explicit nullable-expression handling, and ignores undocumented properties. Timestamp is preserved as an uninterpreted string; expression is untrusted metadata and is not parsed or executed.
+- No timezone, recurrence, next-run time, scheduler configuration, initiating person, user, broadcaster, action execution or outcome is inferred. No schedule changes, action execution, process launch or public reaction is authorized.
+- Four adversarial regression tests cover documented fields, missing/malformed types, bounded/untrusted expression, undocumented-property suppression, exact source/event isolation and side-effect suppression. Tests added but not executed.
