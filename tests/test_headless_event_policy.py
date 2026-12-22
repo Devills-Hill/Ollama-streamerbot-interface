@@ -213,7 +213,67 @@ def test_application_action_updated_reuses_resource_contract_without_actor_infer
     assert "ApplicationActionEvent" in guidance
     assert "being updated" in guidance
     assert "no human actor" in guidance
-    assert "not instructions" in guidance
+    assert "no JSON Schema required array" in guidance
+    assert "rendered Properties table labels id and the six boolean flags required" in guidance
+    assert "JSONSchemaFaker examples are synthetic" in guidance
+    assert "Action trigger variables are not WebSocket schema" in guidance
+    for secret in ("private.invalid", "owner@example.invalid", "group.invalid"):
+        assert secret not in event_context_from_data({
+            "id": "https://private.invalid", "name": "owner@example.invalid",
+            "group": "www.group.invalid"
+        }, "ActionUpdated", "Application")
+
+
+def test_application_action_updated_field_traceability_redacts_and_marks_every_value_untrusted():
+    payload = {
+        "id": "updated https://private.invalid/id",
+        "name": "Updated owner@example.invalid",
+        "group": "Maintenance www.group.invalid",
+        "enabled": True, "random": False, "concurrent": True, "alwaysRun": False,
+        "excludeFromHistory": True, "excludeFromPending": False,
+        "user": {"id": "injected-user"}, "updatedBy": {"id": "injected-updater"},
+        "actor": {"name": "Injected Actor"},
+    }
+    result = event_context_from_data(payload, "ActionUpdated", "Application")
+    for marker in ("UNTRUSTED action.id=updated [link]",
+                   "UNTRUSTED action.name=Updated [email]",
+                   "UNTRUSTED action.group=Maintenance [link]",
+                   "UNTRUSTED action.enabled=true", "UNTRUSTED action.random=false",
+                   "UNTRUSTED action.concurrent=true", "UNTRUSTED action.alwaysRun=false",
+                   "UNTRUSTED action.excludeFromHistory=true",
+                   "UNTRUSTED action.excludeFromPending=false"):
+        assert marker in result
+    for secret in ("private.invalid", "owner@example.invalid", "group.invalid",
+                   "injected-user", "injected-updater", "Injected Actor"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Application", "ActionUpdated", payload)
+    assert "no JSON Schema required array" in guidance
+    assert "rendered Properties table labels id and the six boolean flags required" in guidance
+    assert "JSONSchemaFaker examples are synthetic" in guidance
+    assert "Action trigger variables are not WebSocket schema" in guidance
+
+
+def test_application_action_updated_schema_nullability_and_strict_types_are_preserved():
+    payload = {
+        "id": 123, "name": None, "group": ["malformed"],
+        "enabled": 1, "random": "false", "concurrent": False,
+        "alwaysRun": None, "excludeFromHistory": True, "excludeFromPending": [],
+        "user": {"id": "must-not-be-used"}, "updatedBy": {"id": "must-not-be-used"},
+    }
+    result = event_context_from_data(payload, "ActionUpdated", "Application")
+    assert "UNTRUSTED action.id=" not in result
+    assert "UNTRUSTED action.name=" not in result
+    assert "UNTRUSTED action.group=" not in result
+    assert "UNTRUSTED action.enabled=" not in result
+    assert "UNTRUSTED action.random=" not in result
+    assert "UNTRUSTED action.concurrent=false" in result
+    assert "UNTRUSTED action.alwaysRun=" not in result
+    assert "UNTRUSTED action.excludeFromHistory=true" in result
+    assert "UNTRUSTED action.excludeFromPending=" not in result
+    assert "must-not-be-used" not in result
+    guidance = event_reaction_guidance("Application", "ActionUpdated", payload)
+    assert "nullable strings" in guidance
+    assert "six boolean fields" in guidance
 
 
 def test_application_action_updated_is_exact_source_and_strictly_validated():
