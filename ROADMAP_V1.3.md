@@ -3596,7 +3596,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.StreamDeckMcpDisconnected` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.StudioConnected` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.StudioDisconnected` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.StudioLevelChanged`
+- [x] `Elgato.StudioLevelChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Elgato.StudioPreviewFullscreenChanged`
 - [ ] `Elgato.StudioPreviewVolumeChanged`
 - [ ] `Elgato.StudioPreviewVolumeMuteChanged`
@@ -6013,3 +6013,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._elgato_studio_disconnected_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected disconnection/connection/reason/error/Studio/device/production/recording/scene/source/media/settings/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only. Next distinct roadmap event: `Elgato.StudioLevelChanged`.
+
+
+#### Completed event disposition — `Elgato.StudioLevelChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/studio-level-changed
+- Documentation result: **No Schema Available**. The client example demonstrates subscription and logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.StudioLevelChanged`.
+- Disposition: payload is opaque. No audio level/meter value, peak/RMS/loudness, decibels/units, channel, input/output, source, device, Studio instance, recording/production state, previous/current level, thresholds, clipping, mute state, owner, user, broadcaster, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance prohibits inferring audio/production details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_studio_level_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected audio levels/meters/units/channel/input/output/source/device/Studio/recording/production/threshold/clipping/mute/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
