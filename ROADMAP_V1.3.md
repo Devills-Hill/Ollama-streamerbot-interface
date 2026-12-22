@@ -3623,7 +3623,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.WaveLinkOutputSwitched` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; selected/previous/next output and device identities remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkOutputVolumeChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented; volume values/scales, prior/current volume, mute state and output/device identities remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkSelectedOutputChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented; selected/previous/next output, output/input/device identities, routing, mix, profile, volume/mute state, switch direction and result remain unknown; adversarial regression tests added (not executed).
-- [ ] `Elgato.WaveLinkV3ChannelEffectsChanged`
+- [x] `Elgato.WaveLinkV3ChannelEffectsChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented; channel/effect/plugin identities, configuration, parameters, ordering, state and audio/device context remain unknown; adversarial regression tests added (not executed).
 - [ ] `Elgato.WaveLinkV3ChannelMuteChanged`
 - [ ] `Elgato.WaveLinkV3ChannelsChanged`
 - [ ] `Elgato.WaveLinkV3ChannelUpdated`
