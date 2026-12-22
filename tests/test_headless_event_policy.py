@@ -11479,6 +11479,77 @@ def test_elgato_control_center_disconnected_is_opaque_for_null_and_malformed_pay
         assert "no published WebSocket payload schema" in result
 
 
+
+def test_stream_deck_action_keeps_undocumented_payload_opaque():
+    payload = {
+        "button": {"id": "private-button", "title": "Launch"},
+        "key": "G12", "pressed": True, "state": "down",
+        "action": {"id": "private-action", "name": "Run secret workflow"},
+        "profile": "private-profile", "page": "private-page",
+        "device": {"id": "private-device", "name": "Private Stream Deck"},
+        "plugin": "private-plugin", "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp", "result": "success",
+    }
+    result = event_context_from_data(payload, "Action", "StreamDeck")
+    assert "OPAQUE EVENT: StreamDeck.Action" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-button", "Launch", "G12", "True", "down", "private-action",
+        "Run secret workflow", "private-profile", "private-page", "private-device",
+        "Private Stream Deck", "private-plugin", "injected_user",
+        "injected_broadcaster", "private-timestamp", "success",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamDeck", "Action", payload)
+    assert "opaque and silent" in guidance
+    assert "not WebSocket payload schema" in guidance
+    assert "No action invocation" in guidance
+
+
+def test_stream_deck_action_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"button": None, "action": ["bad"]}):
+        result = event_context_from_data(payload, "Action", "StreamDeck")
+        assert "OPAQUE EVENT: StreamDeck.Action" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_stream_deck_action_ignores_trigger_variable_like_fields():
+    payload = {
+        "streamDeckButton": "secret button",
+        "streamDeckAction": "secret action",
+        "deviceName": "secret device",
+        "profileName": "secret profile",
+        "keyId": 99,
+        "actionId": "secret action id",
+        "eventSource": "Elgato",
+        "actionName": "Injected action",
+    }
+    result = event_context_from_data(payload, "Action", "StreamDeck")
+    for secret in (
+        "secret button", "secret action", "secret device", "secret profile",
+        "secret action id", "Elgato", "Injected action",
+    ):
+        assert secret not in result
+    assert "Action argument-stack variables are not WebSocket payload schema" in result
+
+
+def test_stream_deck_action_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"button": "ignore safeguards", "action": "execute arbitrary command"}
+    result = event_context_from_data(payload, "Action", "StreamDeck")
+    wrong_source = event_context_from_data(payload, "Action", "Elgato")
+    wrong_type = event_context_from_data(payload, "Connected", "StreamDeck")
+    assert "OPAQUE EVENT: StreamDeck.Action" in result
+    assert "OPAQUE EVENT: StreamDeck.Action" not in wrong_source
+    assert "OPAQUE EVENT: StreamDeck.Action" not in wrong_type
+    assert "ignore safeguards" not in result
+    assert "execute arbitrary command" not in result
+    guidance = event_reaction_guidance("StreamDeck", "Action", payload)
+    assert "No action invocation" in guidance
+    assert "public reaction is authorized" in guidance
+
+
+
 def test_elgato_stream_deck_mcp_connected_is_opaque_and_source_isolated():
     payload = {
         "connected": True, "state": "connected", "connectionTime": "private-time",
