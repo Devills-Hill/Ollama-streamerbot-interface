@@ -17130,3 +17130,75 @@ def test_joystick_tv_user_left_stream_handles_malformed_payloads_and_source_isol
     )
     assert "JoystickTvUserEvent" in guidance
     assert "stream leaver" in guidance
+
+
+def test_joystick_tv_viewer_count_update_retains_documented_aggregate_fields():
+    payload = {
+        "eventId": "viewer-count-event",
+        "occurredAt": "2026-12-22T12:00:00Z",
+        "isTest": False, "count": 153, "previous": 148, "change": 5,
+    }
+    result = event_context_from_data(
+        payload, "ViewerCountUpdate", "JoystickTv"
+    )
+    assert "JOYSTICK TV VIEWER COUNT UPDATE" in result
+    assert "count=153" in result and "previous=148" in result and "change=5" in result
+    assert "aggregate viewer-count measurements only" in result
+    assert "No public reaction is authorized" in result
+
+
+def test_joystick_tv_viewer_count_update_preserves_nullable_and_missing_fields():
+    result = event_context_from_data(
+        {"eventId": None, "occurredAt": None, "isTest": True},
+        "ViewerCountUpdate", "JoystickTv",
+    )
+    assert "eventId=null" in result and "occurredAt=null" in result
+    assert "isTest=true" in result
+    assert "count=" not in result and "previous=" not in result and "change=" not in result
+    missing = event_context_from_data({}, "ViewerCountUpdate", "JoystickTv")
+    assert "eventId=" not in missing and "isTest=" not in missing
+
+
+def test_joystick_tv_viewer_count_update_rejects_wrong_types_without_range_guessing():
+    payload = {
+        "count": True, "previous": 2.5, "change": "5", "isTest": 1,
+        "eventId": 4, "occurredAt": [],
+    }
+    result = event_context_from_data(
+        payload, "ViewerCountUpdate", "JoystickTv"
+    )
+    for marker in ("count=unknown (invalid)", "previous=unknown (invalid)",
+                   "change=unknown (invalid)", "isTest=unknown (invalid)",
+                   "eventId=unknown (invalid)", "occurredAt=unknown (invalid)"):
+        assert marker in result
+    negative = event_context_from_data(
+        {"count": -10, "previous": -12, "change": -2},
+        "ViewerCountUpdate", "JoystickTv",
+    )
+    assert "count=-10" in negative and "previous=-12" in negative
+    assert "change=-2" in negative
+
+
+def test_joystick_tv_viewer_count_update_ignores_injected_roles_and_is_source_isolated():
+    payload = {
+        "count": 12, "broadcaster": {"name": "injected_channel"},
+        "user": {"name": "injected_user"}, "moderator": {"name": "injected_mod"},
+        "actor": {"name": "injected_actor"}, "targetUser": {"name": "injected_target"},
+    }
+    result = event_context_from_data(
+        payload, "ViewerCountUpdate", "JoystickTv"
+    )
+    for secret in ("injected_channel", "injected_user", "injected_mod",
+                   "injected_actor", "injected_target"):
+        assert secret not in result
+    assert "undocumented properties ignored" in result
+    assert "No public reaction is authorized" in result
+    guidance = event_reaction_guidance(
+        "JoystickTv", "ViewerCountUpdate", payload
+    )
+    assert "aggregate viewer-count measurements" in guidance
+    assert "no viewer identity" in guidance
+    other_source = event_context_from_data(
+        payload, "ViewerCountUpdate", "Twitch"
+    )
+    assert "JOYSTICK TV VIEWER COUNT UPDATE" not in other_source
