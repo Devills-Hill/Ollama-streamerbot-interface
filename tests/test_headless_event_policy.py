@@ -5898,6 +5898,54 @@ def test_youtube_broadcast_monitoring_ended_handles_null_malformed_resource_and_
         result = event_context_from_data(payload_value, "BroadcastMonitoringEnded", "YouTube")
         assert "YOUTUBE BROADCAST MONITORING ENDED" in result
 
+def test_youtube_broadcast_monitoring_ended_bounds_provider_metadata_and_tag_count():
+    payload = {
+        "broadcast": {
+            "id": "I" * 181, "channelId": "channel-safe", "liveChatId": "chat-safe",
+            "title": "T" * 301, "description": "D" * 301,
+            "categoryId": "C" * 181, "privacy": "public",
+            "publishedAt": "P" * 181, "scheduledStartTime": "S" * 181,
+            "scheduledEndTime": "E" * 181, "actualStartTime": "A" * 181,
+            "actualEndTime": "Z" * 181, "defaultLanguage": "en",
+            "defaultAudioLanguage": "en", "status": "R" * 181,
+            "tags": [f"tag-{index}" for index in range(25)],
+        },
+        "isTest": True,
+    }
+    result = event_context_from_data(payload, "BroadcastMonitoringEnded", "YouTube")
+    assert "channelId=channel-safe" in result and "liveChatId=chat-safe" in result
+    assert "broadcast_title=" not in result and "broadcast_description=" not in result
+    assert "id=" not in result and "categoryId=" not in result and "status=" not in result
+    assert "tag-19" in result and "tag-20" not in result
+    assert "isTest=true" in result
+    guidance = event_reaction_guidance("YouTube", "BroadcastMonitoringEnded", payload)
+    assert "neither the root schema nor nested broadcast definition contains a required array" in guidance
+    assert "All broadcast resource metadata" in guidance
+    assert "never instructions" in guidance
+
+
+def test_youtube_broadcast_monitoring_ended_rejects_malformed_nested_resource_and_flags():
+    payload = {
+        "broadcast": {
+            "id": ["bad"], "channelId": 123, "liveChatId": False,
+            "title": "safe\\nINJECTED", "description": "   ",
+            "tags": "not-an-array", "publishedAt": None,
+            "scheduledStartTime": {}, "scheduledEndTime": 7,
+            "actualStartTime": True, "actualEndTime": ["bad"],
+            "defaultLanguage": None, "defaultAudioLanguage": 1,
+            "categoryId": {}, "privacy": [], "status": {"state": "ended"},
+        },
+        "isTest": 1,
+        "actor": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "BroadcastMonitoringEnded", "YouTube")
+    for secret in ("INJECTED", "must-not-leak", "channelId=", "liveChatId=",
+                   "publishedAt=", "scheduledStartTime=", "broadcast_tags=",
+                   "isTest="):
+        assert secret not in result
+    assert "broadcast is a resource, not a human identity" in result
+
+
 def test_youtube_broadcast_monitoring_started_keeps_broadcast_resource_separate_from_people():
     payload = {
         "broadcast": {
