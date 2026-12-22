@@ -4869,3 +4869,5 @@ This release is under development on `develop`. It is not a production release u
 - V1.3 field-level traceability refresh: re-audited YouTube.JewelsGifted against the current official draft-04 schema. Documented absent required arrays, nullable nested identities/resource fields, unformatted timestamp strings and unconstrained signed integers; marked all provider strings/tags untrusted and retained URL withholding. Added two adversarial regressions for signed integer schema conformance, strict booleans and prompt-injection-shaped strings. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.MemberMileStone.
 
 - Follow-up correction within the JewelsGifted traceability slice: aligned reaction guidance with the field-level schema audit and explicitly labelled broadcast tags untrusted. Tests remain unexecuted.
+
+- Guidance wording clarified to state explicitly that timestamp-like broadcast values are strings without a declared date-time format.
