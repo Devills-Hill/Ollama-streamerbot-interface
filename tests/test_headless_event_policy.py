@@ -27555,3 +27555,60 @@ def test_twitch_cheer_withholds_untyped_parts_reply_meta_and_is_source_scoped():
     assert "real_cheerer" in result and "bits=50" in result
     guidance = event_reaction_guidance("Twitch", "Cheer", payload)
     assert "Twitch.Cheer" in guidance
+
+
+def test_twitch_coin_cheer_is_opaque_and_suppresses_injected_payload_facts():
+    payload = {
+        "user": {"id": "viewer-id", "login": "injected_cheerer"},
+        "broadcaster": {"id": "channel-id", "login": "injected_channel"},
+        "recipient": {"id": "recipient-id", "login": "injected_recipient"},
+        "amount": 500, "coinValue": 250, "currency": "USD",
+        "text": "injected coin message", "message": "another message",
+        "createdAt": "2026-12-22T21:00:00Z", "timestamp": 1797973200,
+        "transactionId": "private-transaction", "accountId": "private-account",
+        "bits": 9999, "parts": [{"text": "nested injected content"}],
+    }
+    result = event_context_from_data(payload, "CoinCheer", "Twitch")
+    assert "OPAQUE EVENT: Twitch.CoinCheer has no published WebSocket payload schema" in result
+    for secret in (
+        "injected_cheerer", "injected_channel", "injected_recipient", "500",
+        "250", "USD", "injected coin message", "another message", "2026-12-22",
+        "1797973200", "private-transaction", "private-account", "9999",
+        "nested injected content",
+    ):
+        assert secret not in result
+    assert "Do not generate a public reaction" in result
+    assert "Preserve all identities and facts as unknown" in result
+
+
+def test_twitch_coin_cheer_remains_opaque_for_null_malformed_and_non_object_data():
+    for payload in (None, {}, [], "untrusted", {"user": None, "amount": None}):
+        result = event_context_from_data(payload, "CoinCheer", "Twitch")
+        assert "OPAQUE EVENT: Twitch.CoinCheer" in result
+        assert "no published WebSocket payload schema" in result
+        assert "Preserve all identities and facts as unknown" in result
+
+
+def test_twitch_coin_cheer_guidance_rejects_ordinary_cheer_and_trigger_inference():
+    payload = {
+        "user": {"login": "ordinary_cheer_user"},
+        "broadcaster": {"login": "ordinary_cheer_channel"},
+        "bits": 100, "coinValue": 500, "amount": 500,
+        "triggerVariables": {"user": "trigger_user", "amount": 500},
+    }
+    guidance = event_reaction_guidance("Twitch", "CoinCheer", payload)
+    assert "no documented WebSocket payload schema" in guidance
+    assert "ordinary Cheer schema" in guidance
+    assert "trigger variables are not evidence" in guidance
+    assert "Do not infer" in guidance
+    assert "do not generate a public reaction" in guidance
+
+
+def test_twitch_coin_cheer_is_exact_source_and_event_scoped():
+    payload = {"user": {"login": "injected_user"}, "amount": 100}
+    other_source = event_context_from_data(payload, "CoinCheer", "YouTube")
+    assert "OPAQUE EVENT: YouTube.CoinCheer" in other_source
+    assert "injected_user" not in other_source
+    other_event = event_context_from_data(payload, "Cheer", "Twitch")
+    assert "injected_user" in other_event
+    assert "OPAQUE EVENT: Twitch.CoinCheer" not in other_event
