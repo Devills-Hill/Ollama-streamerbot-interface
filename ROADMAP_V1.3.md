@@ -3620,7 +3620,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.WaveLinkMicrophoneSettingChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; setting names/values and microphone/device identities remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkOutputLevelMeterChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; meter readings, levels and output/device identities remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkOutputMuteChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; mute state and output/device identities remain unknown; adversarial regression tests added (not executed).
-- [ ] `Elgato.WaveLinkOutputSwitched`
+- [x] `Elgato.WaveLinkOutputSwitched` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; selected/previous/next output and device identities remain unknown; adversarial regression tests added (not executed).
 - [ ] `Elgato.WaveLinkOutputVolumeChanged`
 - [ ] `Elgato.WaveLinkSelectedOutputChanged`
 - [ ] `Elgato.WaveLinkV3ChannelEffectsChanged`
@@ -6294,4 +6294,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Disposition: payload is opaque. No mute state, muted/unmuted status, previous/current state, toggle result, output/input/device identity, routing, mix, profile, volume, level, gain, balance, channel layout, timestamps, Wave Link instance identity/version, owner, user, broadcaster or content is inferred or extracted.
 - Implementation: `headless_event_policy._elgato_wave_link_output_mute_changed_context`, exact-source/event dispatch and dedicated reaction guidance.
 - Regression coverage added for injected mute/state/toggle/output/input/device/audio/configuration/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Elgato.WaveLinkOutputSwitched` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/wave-link-output-switched
+- Documentation result: **No Schema Available**; no properties are defined and both schema and generated example are empty objects. The client example only subscribes and logs event metadata/data. Elgato Action trigger variables are not WebSocket schema.
+- Exact source/event key: `Elgato.WaveLinkOutputSwitched`.
+- Disposition: payload is opaque. No selected/previous/next output, output/input/device identity, device names, routing, mix, profile, channel layout, volume, mute state, switch direction, success/failure, timestamps, Wave Link instance identity/version, owner, user, broadcaster or content is inferred or extracted.
+- Implementation: `headless_event_policy._elgato_wave_link_output_switched_context`, exact-source/event dispatch and dedicated reaction guidance.
+- Regression coverage added for injected output/selection/direction/state/device/audio/configuration/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
