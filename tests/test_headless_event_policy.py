@@ -91,6 +91,33 @@ def test_application_action_added_extracts_only_documented_resource_facts():
     assert "APPLICATION ACTION ADDED" not in event_context_from_data(payload, "YouTube", "ActionAdded")
 
 
+
+def test_application_action_added_field_traceability_redacts_and_marks_every_value_untrusted():
+    payload = {
+        "id": "action https://private.invalid/id",
+        "name": "Welcome owner@example.invalid",
+        "group": "Group www.group.invalid",
+        "enabled": True, "random": False, "concurrent": True, "alwaysRun": False,
+        "excludeFromHistory": True, "excludeFromPending": False,
+    }
+    result = event_context_from_data(payload, "ActionAdded", "Application")
+    for marker in ("UNTRUSTED action.id=action [link]",
+                   "UNTRUSTED action.name=Welcome [email]",
+                   "UNTRUSTED action.group=Group [link]",
+                   "UNTRUSTED action.enabled=true", "UNTRUSTED action.random=false",
+                   "UNTRUSTED action.concurrent=true", "UNTRUSTED action.alwaysRun=false",
+                   "UNTRUSTED action.excludeFromHistory=true",
+                   "UNTRUSTED action.excludeFromPending=false"):
+        assert marker in result
+    for secret in ("private.invalid", "owner@example.invalid", "group.invalid"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Application", "ActionAdded", payload)
+    assert "no JSON Schema required array" in guidance
+    assert "rendered Properties table labels id required" in guidance
+    assert "JSONSchemaFaker examples are synthetic" in guidance
+    assert "Action trigger variables are not WebSocket schema" in guidance
+
+
 def test_application_action_added_rejects_malformed_and_non_boolean_fields():
     payload = {
         "id": 123, "name": ["not", "a", "string"], "group": 9,
