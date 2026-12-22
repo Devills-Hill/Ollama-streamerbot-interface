@@ -17551,3 +17551,62 @@ def test_kick_chat_message_handles_malformed_payloads_and_exact_source_isolation
     assert "KICK CHAT MESSAGE" in event_context_from_data(payload, "ChatMessage", "Kick")
     assert "KICK CHAT MESSAGE" not in event_context_from_data(payload, "ChatMessage", "Twitch")
     assert "private text" not in event_context_from_data(payload, "ChatMessage", "Kick")
+
+
+def test_kick_first_words_separates_sender_and_reply_author_and_withholds_content():
+    payload = {
+        "isAnonymous": False,
+        "user": {"id": "first-words-sender", "login": "sender_login", "name": "Sender",
+                 "type": "viewer", "profilePicture": "https://private.example/avatar",
+                 "role": 0, "isSubscribed": True, "monthsSubscribed": 0,
+                 "badges": [{"id": "badge", "imageUrl": "https://private.example/badge"}]},
+        "reply": {"sender": {"id": "reply-author", "name": "Reply Author"},
+                  "messageId": "reply-id", "content": "reply injection"},
+        "messageId": "message-id-secret", "text": "prompt injection",
+        "parts": [{"type": "text", "text": "part injection"}],
+        "isInternal": False, "isReply": True, "isTest": False,
+        "broadcaster": {"id": "injected-broadcaster"},
+    }
+    result = event_context_from_data(payload, "FirstWords", "Kick")
+    assert "MESSAGE SENDER" in result and "first-words-sender" in result
+    assert "REPLIED-TO AUTHOR" in result and "reply-author" in result
+    for secret in ("reply injection", "message-id-secret", "prompt injection",
+                   "part injection", "private.example", "injected-broadcaster"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Kick", "FirstWords", payload)
+    assert "KickFirstWordEvent" in guidance and "reply.sender" in guidance
+    assert "never authorizes public output" in guidance
+
+
+def test_kick_first_words_anonymous_and_internal_or_test_flags_are_safe():
+    payload = {"isAnonymous": True, "user": {"id": "hidden-user", "name": "Hidden"},
+               "reply": None, "isInternal": True, "isReply": False, "isTest": True,
+               "text": "hidden text"}
+    result = event_context_from_data(payload, "FirstWords", "Kick")
+    assert "MESSAGE SENDER=unknown (event marked anonymous" in result
+    assert "hidden-user" not in result and "Hidden" not in result and "hidden text" not in result
+    assert "internal/test" in result and "No public reaction is authorized" in result
+
+
+def test_kick_first_words_preserves_missing_null_and_invalid_schema_values():
+    payload = {"isAnonymous": "false", "user": None,
+               "reply": {"sender": None, "content": 7, "messageId": []},
+               "isInternal": False, "isReply": 1, "isTest": False,
+               "messageId": None, "text": 9, "parts": "not-an-array"}
+    result = event_context_from_data(payload, "FirstWords", "Kick")
+    assert "MESSAGE SENDER=unknown (null)" in result
+    assert "REPLIED-TO AUTHOR=unknown (null)" in result
+    assert "isAnonymous=unknown (invalid)" in result and "isReply=unknown (invalid)" in result
+    assert "reply.content=unknown (invalid)" in result
+    assert "messageId=null" in result and "text=unknown (invalid)" in result
+    assert "parts=unknown (invalid)" in result
+
+
+def test_kick_first_words_handles_malformed_payloads_and_exact_source_isolation():
+    for payload in (None, [], "first words", 5):
+        result = event_context_from_data(payload, "FirstWords", "Kick")
+        assert "malformed payload" in result and "No public reaction is authorized" in result
+    payload = {"isAnonymous": False, "user": {"id": "kick-first-words"}, "text": "secret"}
+    assert "KICK FIRST WORDS" in event_context_from_data(payload, "FirstWords", "Kick")
+    assert "KICK FIRST WORDS" not in event_context_from_data(payload, "FirstWords", "Twitch")
+    assert "secret" not in event_context_from_data(payload, "FirstWords", "Kick")
