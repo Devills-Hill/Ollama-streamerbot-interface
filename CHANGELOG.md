@@ -4226,3 +4226,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.Resubscription` against the official `JoystickTvUserEvent` schema. Added exact-source handling for nullable event metadata, test flag and nullable user object, with strict nested identity-string, role-enum and boolean validation. Missing/null/invalid distinctions and undocumented-field isolation are preserved. The event-associated user is not promoted to broadcaster, moderator actor or recipient; no renewal count or subscription duration is inferred. Added four adversarial regression tests for mapping, nullable/missing fields, invalid/injected values, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.StreamEnding`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.StreamEnding` against the official `JoystickTvStreamEvent` schema. Added exact-source handling for nullable eventId/occurredAt/channelId strings and boolean isTest/isLive, preserving missing/null/invalid distinctions and ignoring undocumented fields. channelId is not promoted to a human or broadcaster identity; no stream-ending cause is inferred. Added four adversarial regression tests for schema fields, invalid/injected values, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.StreamStarted`.
