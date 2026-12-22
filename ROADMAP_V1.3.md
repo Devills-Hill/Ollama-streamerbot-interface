@@ -5378,7 +5378,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Tipeee Stream (1)
 
-- [ ] `Tipeee Stream.Donation`
+- [x] `Tipeee Stream.Donation` — official WebSocket page says No Schema Available; implemented exact-source opaque/silent handling; no donor, amount, currency, fees, message, timestamp or account facts inferred; separate Action trigger variables are not schema; four adversarial regression tests added (not executed).
 
 #### T.I.T.S. (8)
 
@@ -8421,3 +8421,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source opaque/silent handling. No purchaser/buyer, gift recipient, gift giver, gift/item/product identity, campaign, quantity, amount, currency, price, payment, transaction, order, message, account, channel, user, broadcaster, timestamp, status, result or other payload fact is inferred or exposed.
 - Throne webhook configuration, integration state, Action trigger variables and other event contracts are not this WebSocket event's payload schema. Supplied content remains untrusted. No gift/order processing, purchase, payment/refund, financial/account action, credential access, configuration mutation, data forwarding or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty payloads, injected webhook/Action-like fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Tipeee Stream.Donation` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/tipeee-stream/donation
+- Documentation explicitly says **No Schema Available**; its client example only logs the event envelope and data. No event-specific payload properties or schema are published.
+- Canonical source/event key: `TipeeeStream.Donation` (roadmap display: `Tipeee Stream.Donation`).
+- Implemented exact-source opaque/silent handling. No donor/tipper identity, username, avatar, donation amount, currency, fees, message, timestamp, TipeeeStream ID, account, channel, user, broadcaster, payment, transaction, status, result or other payload fact is inferred or exposed.
+- The separate Donation Action trigger documents amount, avatar, currency, fees, message, timestamp, TipeeeStream ID and username variables. These Action trigger variables and integration configuration are not this WebSocket event's payload schema. Supplied content remains untrusted. No donation processing, payment/refund, financial/account action, credential access, configuration mutation, data forwarding or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty payloads, injected Action-trigger/integration fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
