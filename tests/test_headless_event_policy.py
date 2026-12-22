@@ -27196,3 +27196,48 @@ def test_twitch_chat_follower_mode_on_exact_source_isolation_and_action_variable
     assert "actionVariable" not in result
     guidance = event_reaction_guidance("Twitch", "ChatFollowerModeOn", payload)
     assert "data.moderator" in guidance and "broadcaster is channel context" in guidance
+
+
+def test_twitch_chat_message_user_profile_and_unreferenced_part_definitions_stay_opaque():
+    payload = {
+        "user": {
+            "id": "sender-id", "login": "sender_login", "name": "Sender",
+            "type": "viewer", "role": 4, "badges": [{"name": "subscriber", "version": "12", "imageUrl": "https://private.invalid/badge.png", "info": "private badge info"}],
+            "color": "#abcdef", "subscribed": True, "subscriptionTier": "3000", "monthsSubscribed": 24,
+        },
+        "broadcaster": None, "sharedChatSource": None,
+        "parts": [
+            {"type": "cheermote", "bits": 999, "text": "private cheer", "imageUrl": "https://private.invalid/cheer.png"},
+            {"type": "emote", "text": "private emote", "source": "private source", "zeroWidth": True},
+            {"type": "gif", "gifId": "private-gif", "url": "https://private.invalid/gif"},
+            {"type": "mention", "userId": "private-mentioned-user", "userLogin": "private_mention"},
+            {"type": "text", "text": "private structured text"},
+        ],
+    }
+    result = event_context_from_data(payload, "ChatMessage", "Twitch")
+    assert "provider_id=sender-id" in result and "login=sender_login" in result and "display_name=Sender" in result
+    for secret in ("viewer", "role=4", "subscriber", "private.invalid", "private badge info",
+                   "#abcdef", "3000", "monthsSubscribed", "999", "private cheer",
+                   "private emote", "private source", "private-gif", "private_mention",
+                   "private-mentioned-user", "private structured text"):
+        assert secret not in result
+
+
+def test_twitch_chat_message_all_documented_metadata_booleans_are_strict():
+    payload = {
+        "user": None, "meta": {
+            "isTest": True, "internal": False, "firstMessage": True,
+            "firstMessageTimestamp": "2026-12-21T10:00:00Z",
+            "returningChatter": False, "isHighlighted": True, "isMe": False,
+            "isCustomReward": True,
+        },
+    }
+    result = event_context_from_data(payload, "ChatMessage", "Twitch")
+    for field, value in (("isTest", "true"), ("internal", "false"), ("firstMessage", "true"),
+                         ("returningChatter", "false"), ("isHighlighted", "true"),
+                         ("isMe", "false"), ("isCustomReward", "true")):
+        assert f"meta.{field}={value}" in result
+    assert "meta.firstMessageTimestamp=2026-12-21T10:00:00Z" in result
+    payload["meta"]["firstMessage"] = "true"
+    malformed = event_context_from_data(payload, "ChatMessage", "Twitch")
+    assert "meta.firstMessage=" not in malformed
