@@ -1599,7 +1599,11 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Prompt guidance preserves identities/facts as unknown, treats supplied content as untrusted and prohibits public reaction.
 - Implementation: `headless_event_policy._elgato_camera_hub_prompter_crosshair_color_changed_context`, exact-source/event dispatch and dedicated guidance.
 - Regression coverage added for injected color/value fields, device/prompter/chapter/script/channel/identity/content fields, malformed payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
-- Complete as a safe opaque disposition only.
+- Field-level traceability rechecked against the official page: it explicitly says **No Schema Available** and the only example subscribes/logs event metadata and data; no WebSocket payload fields can be derived from it.
+- Explicitly recorded that there are no established payload properties, required fields, primitive types, nullability rules or identity roles; the entire data object is ignored.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not evidence for this event's WebSocket schema.
+- Adversarial regression assertions verify the documentation disposition, whole-payload suppression, injected current/previous crosshair colors and unrelated identity/content fields, malformed/null payloads, source isolation and public-reaction prohibition. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque field-level traceability disposition only.
 
 - [x] `Elgato.CameraHubPrompterCrosshairDisabled` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; crosshair enabled/disabled state/settings, prompter/chapter/script/channel/device/owner/content/timestamp remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
@@ -9467,4 +9471,4 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: strengthened `headless_event_policy._elgato_camera_hub_prompter_connected_context` and exact-source reaction guidance with the official documentation disposition and whole-payload suppression.
 - Regression coverage asserts documentation traceability, ignored payload, adversarial prompter/device/connection/identity/address/timestamp secrecy, malformed/null handling, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque field-level traceability disposition only.
-- **Next sequential field-level event:** `Elgato.CameraHubPrompterCrosshairColorChanged`.
+- **Next sequential field-level event:** `Elgato.CameraHubPrompterCrosshairDisabled`.
