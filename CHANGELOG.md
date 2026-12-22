@@ -4859,3 +4859,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3 field-level traceability correction: current official YouTube.FirstWords WebSocket page publishes `FirstWordsEvent`, not the previously assumed `YouTubeMessageEvent`. Replaced the stale chat-message/broadcast contract with nullable BaseViewer user, nullable message and boolean action; documented absent required arrays and opaque role/action semantics; ignored undeclared metadata and injected identities. Added three adversarial regressions. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.GiftMembershipReceived.
+
+
+## December 22, 2026
+- V1.3 schema correction: canonical YouTube.GiftMembershipReceived WebSocket page now publishes `YouTubeGiftMembershipReceivedEvent` draft-04 (the prior opaque classification was stale). Implemented the documented schema, kept gifted `user` distinct from `gifter`, bounded nullable broadcast resource metadata, withheld profile URLs, corrected requiredness notes and added three adversarial regressions. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.JewelsGifted.
