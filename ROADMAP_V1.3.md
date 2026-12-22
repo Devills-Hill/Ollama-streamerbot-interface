@@ -5274,7 +5274,20 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Streamlabs (6)
 
-- [ ] `Streamlabs.Authenticated`
+- [x] `Streamlabs.Authenticated` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; integration credentials and Action trigger variables are not treated as schema; regression tests added (not executed).
+
+
+#### Completed event disposition — `Streamlabs.Authenticated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/streamlabs/authenticated
+- Documentation result: **No Schema Available**. The generic client example only logs the event envelope and data. Streamlabs API/socket token configuration, the external Streamlabs Socket API protocol, integration state and Action trigger variables are not a WebSocket payload schema.
+- Exact source/event key: `Streamlabs.Authenticated`.
+- Disposition: payload is opaque; no authentication state, account/channel identity, user, broadcaster, access/refresh/API/socket token, credential, OAuth scope, session, connection state, endpoint, timestamp, status, result or other payload fact is inferred or extracted.
+- Prompt guidance prohibits authentication attempts, credential access, account changes, connection controls, configuration mutation and public reactions.
+- Implementation: `headless_event_policy._streamlabs_authenticated_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for conflicting account/user/broadcaster identities, injected tokens and authentication fields, malformed/empty payloads, trigger/integration-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Streamlabs.CharityDonation`
 - [ ] `Streamlabs.Connected`
 - [ ] `Streamlabs.Disconnected`
