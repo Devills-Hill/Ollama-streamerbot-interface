@@ -18252,3 +18252,78 @@ def test_kick_stream_online_is_exact_source_only_and_never_authorizes_reaction()
     assert "kick-channel" not in twitch
     guidance = event_reaction_guidance("Kick", "StreamOnline", payload)
     assert "no public reaction is authorized" in guidance
+
+
+
+def test_kick_subscription_maps_subscriber_and_documented_facts_only():
+    payload = {
+        "user": {
+            "id": "subscriber-123", "login": "sub_login", "name": "Sub Name",
+            "type": "user", "role": 1, "isSubscribed": True,
+            "profilePicture": "https://example.invalid/avatar.png",
+        },
+        "duration": 12,
+        "subscribedAt": "2026-12-22T10:00:00Z",
+        "expiresAt": "2027-01-22T10:00:00Z",
+        "isTest": False,
+        "broadcaster": {"id": "must-ignore"},
+        "gifter": {"id": "must-ignore-too"},
+    }
+    result = event_context_from_data(payload, "Subscription", "Kick")
+    assert "KICK SUBSCRIPTION" in result
+    assert "subscriber-123" in result and "sub_login" in result
+    assert "duration=12" in result
+    assert "subscribedAt=present (unparsed)" in result
+    assert "expiresAt=present (unparsed)" in result
+    assert "isTest=false" in result
+    assert "URL withheld" in result
+    assert "must-ignore" not in result and "must-ignore-too" not in result
+    assert "no gifter, broadcaster, moderator or requester is defined" in result
+
+
+def test_kick_subscription_preserves_missing_null_and_invalid_values():
+    result = event_context_from_data({
+        "user": None, "duration": True, "subscribedAt": None,
+        "expiresAt": 42, "isTest": "false",
+    }, "Subscription", "Kick")
+    assert "SUBSCRIBER=unknown (null)" in result
+    assert "duration=unknown (invalid)" in result
+    assert "subscribedAt=null" in result
+    assert "expiresAt=unknown (invalid)" in result
+    assert "isTest=unknown (invalid)" in result
+    missing = event_context_from_data({}, "Subscription", "Kick")
+    assert "SUBSCRIBER=unknown (missing)" in missing
+    assert "duration=unknown (missing)" in missing
+    assert "isTest=unknown (missing)" in missing
+
+
+def test_kick_subscription_rejects_malformed_nested_identity_and_test_events():
+    result = event_context_from_data({
+        "user": {
+            "id": {"injected": "secret"}, "login": "valid",
+            "role": True, "isSubscribed": "yes",
+            "profilePicture": "https://example.invalid/avatar.png",
+            "actor": {"id": "attacker"},
+        },
+        "duration": -54, "subscribedAt": "", "expiresAt": "not-a-date",
+        "isTest": True, "recipient": {"id": "recipient-secret"},
+    }, "Subscription", "Kick")
+    assert "id=unknown (invalid)" in result
+    assert "role=unknown (invalid)" in result
+    assert "isSubscribed=unknown (invalid)" in result
+    assert "attacker" not in result and "recipient-secret" not in result
+    assert "URL withheld" in result
+    assert "isTest=true suppresses public reactions" in result
+    assert "undocumented top-level properties ignored" in result
+    assert "undocumented user properties ignored" in result
+
+
+def test_kick_subscription_is_exact_source_only_and_reaction_is_not_authorized():
+    payload = {"user": {"id": "kick-subscriber"}, "duration": 1, "isTest": False}
+    kick = event_context_from_data(payload, "Subscription", "Kick")
+    twitch = event_context_from_data(payload, "Subscription", "Twitch")
+    assert "KICK SUBSCRIPTION" in kick
+    assert "KICK SUBSCRIPTION" not in twitch
+    assert "kick-subscriber" not in twitch
+    guidance = event_reaction_guidance("Kick", "Subscription", payload)
+    assert "this event alone does not authorize public output" in guidance
