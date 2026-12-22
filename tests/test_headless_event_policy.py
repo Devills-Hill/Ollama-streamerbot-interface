@@ -16758,3 +16758,61 @@ def test_joystick_tv_subscription_handles_malformed_payloads_and_source_isolatio
     guidance = event_reaction_guidance("JoystickTv", "Subscription", payload)
     assert "JoystickTvUserEvent schema" in guidance
     assert "subscription tier, duration or gift count" in guidance
+
+
+def test_joystick_tv_tip_goal_increased_retains_documented_measurement_only():
+    payload = {
+        "eventId": "goal-event", "occurredAt": "2026-12-22T12:00:00Z",
+        "isTest": False, "current": 275,
+    }
+    result = event_context_from_data(payload, "TipGoalIncreased", "JoystickTv")
+    assert "JOYSTICK TV TIP GOAL INCREASED" in result
+    assert "current=275" in result
+    assert "goal measurement only" in result
+    assert "No public reaction is authorized" in result
+
+
+def test_joystick_tv_tip_goal_increased_preserves_nullable_and_missing_fields():
+    result = event_context_from_data(
+        {"eventId": None, "occurredAt": None, "isTest": True},
+        "TipGoalIncreased", "JoystickTv",
+    )
+    assert "eventId=null" in result and "occurredAt=null" in result
+    assert "isTest=true" in result and "current=" not in result
+    missing = event_context_from_data({}, "TipGoalIncreased", "JoystickTv")
+    assert "eventId=" not in missing and "isTest=" not in missing
+
+
+def test_joystick_tv_tip_goal_increased_rejects_wrong_types_and_ignores_injected_fields():
+    payload = {
+        "eventId": 7, "occurredAt": [], "isTest": 1, "current": True,
+        "currency": "USD", "amount": 500, "target": 1000,
+        "user": {"name": "injected_tipper"},
+        "broadcaster": {"name": "injected_channel"},
+    }
+    result = event_context_from_data(payload, "TipGoalIncreased", "JoystickTv")
+    for marker in (
+        "eventId=unknown (invalid)", "occurredAt=unknown (invalid)",
+        "isTest=unknown (invalid)", "current=unknown (invalid)",
+        "undocumented properties ignored",
+    ):
+        assert marker in result
+    for secret in ("USD", "injected_tipper", "injected_channel"):
+        assert secret not in result
+    negative = event_context_from_data(
+        {"current": -1}, "TipGoalIncreased", "JoystickTv"
+    )
+    assert "current=-1" in negative
+
+
+def test_joystick_tv_tip_goal_increased_handles_malformed_payloads_and_source_isolation():
+    for malformed in (None, [], "goal", 9):
+        result = event_context_from_data(malformed, "TipGoalIncreased", "JoystickTv")
+        assert "malformed payload" in result
+    payload = {"current": 42}
+    assert "JOYSTICK TV TIP GOAL INCREASED" not in event_context_from_data(
+        payload, "TipGoalIncreased", "Twitch"
+    )
+    guidance = event_reaction_guidance("JoystickTv", "TipGoalIncreased", payload)
+    assert "JoystickTvTipGoalIncreasedEvent" in guidance
+    assert "currency, unit, increment, target" in guidance
