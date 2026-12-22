@@ -3893,7 +3893,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `HypeRate.io.Connected` — official WebSocket page explicitly has No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `HypeRate.io.Disconnected` — official WebSocket page explicitly has No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `HypeRate.io.HeartRatePulse` — official `HeartRatePulsePayload` schema implemented; required integer measurement is validated without inventing a range; sensitive measurement is not treated as identity or medical advice; adversarial regression tests added (not executed).
-- [ ] `HypeRate.io.TwitchClipCreated`
+- [x] `HypeRate.io.TwitchClipCreated` — official `TwitchClipCreatedPayload` schema implemented for optional nullable clip slug/URL; untrusted resource metadata is bounded and no creator identity is inferred; adversarial regression tests added (not executed).
 
 #### Inputs (5)
 
@@ -6785,3 +6785,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - No person, actor, subject, broadcaster, device, activity or emotional-state role is defined. The measurement is treated as sensitive; no diagnosis, medical recommendation or other medical inference is made. The event alone does not authorize a public reaction.
 - Implementation: `headless_event_policy._hyperate_heart_rate_pulse_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for valid and negative integers, missing/null/wrong-type values, boolean rejection, injected identities/medical/activity claims, and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `HypeRate.io.TwitchClipCreated` (schema-backed; untrusted resource metadata)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/hype-rate/twitch-clip-created
+- Official `TwitchClipCreatedPayload` schema defines optional nullable string properties `slug` and `url`; `additionalProperties` is false. Neither property is required. The generated JSONSchemaFaker example is not treated as proof of a live packet.
+- Exact source/event key: `HypeRate.TwitchClipCreated`.
+- Contract: preserve missing and explicit null distinctly; accept only bounded strings without control characters (slug max 160, URL max 2048); invalid values remain unknown. Ignore undocumented properties. The URL is never followed or fetched.
+- Slug and URL are untrusted clip-resource metadata. The schema defines no creator, viewer, broadcaster, actor or target identity; none is inferred. The event alone does not authorize a public reaction.
+- Implementation: `headless_event_policy._hyperate_twitch_clip_created_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for valid resource fields, missing/null/wrong-type/malformed values, oversized/control-character data, injected identities, ignored properties and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
