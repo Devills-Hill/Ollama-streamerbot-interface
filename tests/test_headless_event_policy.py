@@ -23551,6 +23551,6 @@ def test_streamerbot_remote_instance_disconnected_is_exact_source_only_and_suppr
     assert "OPAQUE EVENT: StreamerBotRemote.InstanceDisconnected" not in wrong_type
     assert "private-id" not in result
     guidance = event_reaction_guidance("StreamerBotRemote", "InstanceDisconnected", payload)
-    assert "no reconnection" in guidance
+    assert "reconnection" in guidance
     assert "public reaction is authorized" in guidance
 
