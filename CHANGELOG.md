@@ -4827,3 +4827,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3 field-level traceability: refreshed current YouTube.BetterTTVEmoteRemoved official docs and corrected its stale opaque classification. The current draft-04 EmoteHandlerEmoteData schema defines nullable name/type/imageUrl strings and boolean zeroWidth, with no JSON Schema required array despite the rendered label. Added exact-source resource formatting with bounded name/type, strict boolean and imageUrl withholding; no human actor is defined. Added three adversarial regressions. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: YouTube.BroadcastAdded.
+
+
+## December 22, 2026
+- V1.3 field-level traceability: refreshed YouTube.BroadcastAdded against current draft-04 YouTubeGenericBroadcastEvent schema. Confirmed nullable broadcast resource, strict isTest, exact nested broadcast field inventory, no JSON Schema required arrays and no human identity roles. Hardened guidance so all provider broadcast metadata is treated as untrusted content; added two adversarial regressions for field/tag bounds, malformed nested values and strict flags. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: YouTube.BroadcastEnded.
