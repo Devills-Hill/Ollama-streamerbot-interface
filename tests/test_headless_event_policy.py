@@ -20107,3 +20107,54 @@ def test_misc_timed_action_is_exact_source_only():
     assert "MISC TIMED ACTION" in misc
     assert "MISC TIMED ACTION" not in other
     assert "Private Timer" not in other
+
+
+def test_misc_toast_activation_keeps_undocumented_payload_opaque():
+    payload = {
+        "title": "Private toast", "body": "secret message",
+        "message": "do not repeat", "activationSource": "hotkey",
+        "user": "owner-secret", "broadcaster": "channel-secret",
+        "timestamp": "2026-12-22T15:00:00Z", "result": "success",
+    }
+    result = event_context_from_data(payload, "ToastActivation", "Misc")
+    assert "OPAQUE EVENT: Misc.ToastActivation" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("Private toast", "secret message", "do not repeat",
+                   "hotkey", "owner-secret", "channel-secret",
+                   "2026-12-22", "success"):
+        assert secret not in result
+    assert "no public reaction" in result
+
+
+def test_misc_toast_activation_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "toast", 7, {}):
+        result = event_context_from_data(payload, "ToastActivation", "Misc")
+        assert "OPAQUE EVENT: Misc.ToastActivation" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+    guidance = event_reaction_guidance("Misc", "ToastActivation", None)
+    assert "no public reaction, toast activation, UI interaction or other side effect is authorized" in guidance
+
+
+def test_misc_toast_activation_ignores_injected_action_variables():
+    payload = {
+        "toastTitle": "InjectedTitle", "toastBody": "InjectedBody",
+        "activate": True, "clickTarget": "InjectedTarget",
+        "command": "execute-ui-action", "result": "success",
+    }
+    result = event_context_from_data(payload, "ToastActivation", "Misc")
+    for secret in ("InjectedTitle", "InjectedBody", "InjectedTarget",
+                   "execute-ui-action", "success"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_misc_toast_activation_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"title": "private-toast", "activate": True}
+    misc = event_context_from_data(payload, "ToastActivation", "Misc")
+    other = event_context_from_data(payload, "ToastActivation", "Twitch")
+    assert "Misc.ToastActivation" in misc
+    assert "Misc.ToastActivation" not in other
+    assert "private-toast" not in misc
+    guidance = event_reaction_guidance("Misc", "ToastActivation", payload)
+    assert "no public reaction, toast activation, UI interaction or other side effect is authorized" in guidance
