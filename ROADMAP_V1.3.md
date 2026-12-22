@@ -5527,9 +5527,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._vtube_studio_connected_context`, exact-source/event dispatch and exact-event reaction guidance.
 - Regression coverage added for payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Completed event disposition — `Websocket Client.Close` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/websocket-client/close
+- Documentation result: **No Schema Available**. No payload properties are defined; the official client example only logs the event envelope and data.
+- Exact source/event key: `WebsocketClient.Close`.
+- Disposition: payload is opaque; no close reason/code, connection state, client identity, URL, endpoint, host, port, session, authentication, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- WebSocket client configuration and Action trigger variables are not WebSocket schema. Supplied content remains untrusted; connection control/reconnection, authentication, credential access, configuration mutation, remote commands, data forwarding and public reactions are prohibited.
+- Implementation: `headless_event_policy._websocket_client_close_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected configuration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
 #### Websocket Client (3)
 
-- [ ] `Websocket Client.Close`
+- [x] `Websocket Client.Close` — canonical WebSocket event `WebsocketClient.Close`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; no close reason/code, connection, client, endpoint, identity, authentication or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Websocket Client.Message`
 - [ ] `Websocket Client.Open`
 
