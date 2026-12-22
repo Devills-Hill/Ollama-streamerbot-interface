@@ -10322,7 +10322,6 @@ def _twitch_goal_end_context(data: dict | None) -> str:
     return "; ".join(parts)[:1200]
 
 
-def _twitch_gift_paid_upgrade_context
 
 
 def _twitch_resub_context(data: dict | None) -> str:
