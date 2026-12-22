@@ -6607,14 +6607,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 
 
-### Event audit — Twitch.UpcomingAd — 2026-12-21
+### Event audit — Twitch.UpcomingAd — corrected 2026-12-22
 
-- Completed all 12 sequential audit steps for exact `Twitch.UpcomingAd`.
-- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/upcoming-ad — explicitly states **No Schema Available**; only the subscription client example is supplied.
+- Re-opened the exact current official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/upcoming-ad. It explicitly states **No Schema Available** and supplies only a generic subscription/callback example that logs event metadata and opaque `data`.
+- No WebSocket payload properties, types, nullability, required fields, nested definitions or additional-property policy are documented.
 - The separate Upcoming Ad Action trigger page documents `adLength`, `minutes`, `nextAdAt` and `snoozesLeft` as Action trigger variables. These are not WebSocket payload fields and are not imported.
-- No WebSocket identity, ad duration, countdown, schedule, timestamp, snooze count or other event fact is established. Do not infer any from injected payload properties.
-- Implemented `_twitch_upcoming_ad_context`, exact `Twitch + UpcomingAd` dispatch and dedicated opaque/non-reactive guidance. Other sources cannot inherit this contract.
-- Added adversarial regression tests for Action-variable and identity injection, private/message-like fields, null/non-object payloads, no guessed public reaction and source isolation.
+- No WebSocket identity, ad duration, countdown, schedule, timestamp, snooze count or other event fact is established. All payload content remains opaque, including plausible, malformed, nested and trigger-shaped fields.
+- Implemented `_twitch_upcoming_ad_context` as fixed opaque/non-reactive output, exact `Twitch + UpcomingAd` dispatch and dedicated guidance prohibiting inference or public reaction. Other sources/events cannot inherit this contract.
+- Expanded to four dedicated adversarial regressions covering plausible Action-variable/identity/schedule injection, null/malformed/non-object payloads, nested and trigger-shaped injection, payload invariance and exact source/event isolation.
 - Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.UserBanned`.
 
