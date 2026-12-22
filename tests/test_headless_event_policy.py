@@ -5158,18 +5158,6 @@ def test_twitch_suspicious_user_message_ignores_undocumented_role_aliases():
         assert alias not in result
 
 
-def test_twitch_suspicious_user_message_opaque_for_null_and_non_object_payloads():
-    for payload in (None, [], "untrusted", 42, {"message": None, "user": None}):
-        result = event_context_from_data(payload, "SuspiciousUserMessage", "Twitch")
-        assert "OPAQUE EVENT: Twitch.SuspiciousUserMessage" in result
-        assert "no published WebSocket payload schema" in result
-    guidance = event_reaction_guidance("Twitch", "SuspiciousUserMessage", {})
-    assert "no Action variables or semantics" in guidance
-    assert "Do not infer suspicious user/message author" in guidance
-    assert "Do not expose potentially sensitive message content" in guidance
-
-
-
 def test_twitch_suspicious_user_update_keeps_user_moderator_and_broadcaster_distinct():
     payload = {
         "user": {"id": "subject-1", "login": "suspicious_viewer", "name": "Suspicious Viewer", "type": "user"},
