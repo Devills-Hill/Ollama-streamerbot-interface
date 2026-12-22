@@ -25894,3 +25894,59 @@ def test_vtube_studio_disconnected_is_exact_source_only_and_suppresses_side_effe
     assert "connection control" in guidance
     assert "credential access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+
+def test_vtube_studio_hotkey_triggered_keeps_undocumented_hotkey_payload_opaque():
+    payload = {
+        "hotkeyAction": "private-action", "hotkeyFile": "private-file",
+        "hotkeyId": "private-id", "hotkeyName": "private-name",
+        "hotkeyTriggeredByAPI": True, "isLive2DItem": True,
+        "model": "private-model", "user": "private-user",
+    }
+    result = event_context_from_data(payload, "HotkeyTriggered", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.HotkeyTriggered" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-action", "private-file", "private-id", "private-name",
+                   "private-model", "private-user"):
+        assert secret not in result
+    guidance = event_reaction_guidance("VTubeStudio", "HotkeyTriggered", payload)
+    assert "opaque and silent" in guidance
+    assert "hotkey variables" in guidance
+    assert "No hotkey activation" in guidance
+
+
+def test_vtube_studio_hotkey_triggered_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"hotkeyId": None, "model": []}):
+        result = event_context_from_data(payload, "HotkeyTriggered", "VTubeStudio")
+        assert "OPAQUE EVENT: VTubeStudio.HotkeyTriggered" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_vtube_studio_hotkey_triggered_ignores_injected_integration_and_action_fields():
+    payload = {
+        "hotkeyId": "InjectedHotkey", "vtubestudio.hotkeyName": "InjectedName",
+        "host": "private-host", "port": 8001, "apiKey": "private-api-key",
+        "accessToken": "private-token", "command": "trigger-hotkey",
+    }
+    result = event_context_from_data(payload, "HotkeyTriggered", "VTubeStudio")
+    for secret in ("InjectedHotkey", "InjectedName", "private-host", "8001",
+                   "private-api-key", "private-token", "trigger-hotkey"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_vtube_studio_hotkey_triggered_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"hotkeyName": "private-hotkey", "user": "private-user"}
+    result = event_context_from_data(payload, "HotkeyTriggered", "VTubeStudio")
+    wrong_source = event_context_from_data(payload, "HotkeyTriggered", "Voicemod")
+    wrong_type = event_context_from_data(payload, "Connected", "VTubeStudio")
+    assert "OPAQUE EVENT: VTubeStudio.HotkeyTriggered" in result
+    assert "OPAQUE EVENT: VTubeStudio.HotkeyTriggered" not in wrong_source
+    assert "OPAQUE EVENT: VTubeStudio.HotkeyTriggered" not in wrong_type
+    assert "private-hotkey" not in result
+    guidance = event_reaction_guidance("VTubeStudio", "HotkeyTriggered", payload)
+    assert "hotkey activation" in guidance
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
