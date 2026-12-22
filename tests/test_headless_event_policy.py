@@ -25213,3 +25213,59 @@ def test_tits_websocket_connected_is_exact_source_only_and_suppresses_side_effec
     guidance = event_reaction_guidance("ThrowingSystem", "WebsocketConnected", payload)
     assert "connection control" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_tits_websocket_disconnected_keeps_undocumented_connection_payload_opaque():
+    payload = {
+        "connected": False, "state": "disconnected", "reason": "private-reason",
+        "duration": 42, "host": "private-host", "port": 4457,
+        "endpoint": "wss://private.example/socket",
+        "connectionId": "private-connection-id", "sessionId": "private-session",
+        "username": "private-user", "token": "private-token",
+    }
+    result = event_context_from_data(payload, "WebsocketDisconnected", "ThrowingSystem")
+    assert "OPAQUE EVENT: ThrowingSystem.WebsocketDisconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("disconnected", "private-reason", "42", "private-host", "4457",
+                   "private.example", "private-connection-id", "private-session",
+                   "private-user", "private-token"):
+        assert secret not in result
+    guidance = event_reaction_guidance("ThrowingSystem", "WebsocketDisconnected", payload)
+    assert "opaque and silent" in guidance
+    assert "No connection control" in guidance
+
+
+def test_tits_websocket_disconnected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"connected": "no", "port": ["private"]}):
+        result = event_context_from_data(payload, "WebsocketDisconnected", "ThrowingSystem")
+        assert "OPAQUE EVENT: ThrowingSystem.WebsocketDisconnected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_tits_websocket_disconnected_ignores_injected_configuration_and_trigger_fields():
+    payload = {
+        "host": "private-host", "port": 4457, "endpoint": "private-endpoint",
+        "password": "private-password", "token": "private-token",
+        "actionName": "private-action", "connectionId": "private-connection-id",
+        "disconnectReason": "private-reason",
+    }
+    result = event_context_from_data(payload, "WebsocketDisconnected", "ThrowingSystem")
+    for secret in ("private-host", "4457", "private-endpoint", "private-password",
+                   "private-token", "private-action", "private-connection-id", "private-reason"):
+        assert secret not in result
+    assert "Action trigger variables" in result
+    assert "integration configuration" in result
+
+
+def test_tits_websocket_disconnected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"connected": False, "connectionId": "private-connection-id"}
+    result = event_context_from_data(payload, "WebsocketDisconnected", "ThrowingSystem")
+    wrong_source = event_context_from_data(payload, "WebsocketDisconnected", "T.I.T.S.")
+    wrong_type = event_context_from_data(payload, "WebsocketConnected", "ThrowingSystem")
+    assert "OPAQUE EVENT: ThrowingSystem.WebsocketDisconnected" in result
+    assert "OPAQUE EVENT: ThrowingSystem.WebsocketDisconnected" not in wrong_source
+    assert "OPAQUE EVENT: ThrowingSystem.WebsocketDisconnected" not in wrong_type
+    assert "private-connection-id" not in result
+    guidance = event_reaction_guidance("ThrowingSystem", "WebsocketDisconnected", payload)
+    assert "connection control" in guidance
+    assert "public reaction is authorized" in guidance
