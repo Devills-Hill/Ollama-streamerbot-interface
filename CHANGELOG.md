@@ -4926,3 +4926,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3 field-level traceability refresh: re-audited YouTube.StatisticsUpdated against the current YouTubeStatisticUpdateEvent draft-04 schema. Confirmed no JSON Schema required arrays, nullable broadcast resource, six unconstrained integer metrics (signed values accepted; booleans rejected), string-only timestamp-like fields and no human actor roles. Hardened all retained broadcast metadata/tags and isTest as untrusted, with URL/email redaction; added adversarial coverage for injection, malformed values and source isolation. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.SuperChat.
+
+
+## December 22, 2026
+- V1.3 field-level traceability refresh: re-audited YouTube.SuperChat against the official YouTubeSuperChatEvent draft-04 schema. Corrected requiredness understanding (no root/nested JSON Schema required arrays), documented nullable user/broadcast and payment strings, numeric/integer fields, user role flags and broadcast metadata. Kept event user distinct from channel/resource context; no separate gifter/recipient/moderator/broadcaster-person role. Hardened all retained provider values as untrusted with URL/email redaction and profile/image URL withholding; added adversarial tests for nullability, strict types, signed numbers, injection and source isolation. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.SuperSticker.
