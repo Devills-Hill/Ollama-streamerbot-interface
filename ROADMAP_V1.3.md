@@ -3507,7 +3507,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.CameraHubWebcamOverscanChanged` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamPanChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and dedicated guidance implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamrDisconnected` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and dedicated guidance implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamSaturationChanged`
+- [x] `Elgato.CameraHubWebcamSaturationChanged` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Elgato.CameraHubWebcamSaturationChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-saturation-changed
+- Documentation result: **No Schema Available**; the client example demonstrates subscription and logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubWebcamSaturationChanged`.
+- Disposition: payload is opaque. Saturation value, color intensity, scale, percentage, units, previous/current setting, color profile, contrast, brightness, exposure, camera/webcam/device identity or model, media properties, lens, prompter, channel, user, owner, broadcaster, identifiers, content and timestamp remain unknown.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_saturation_changed_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for injected saturation/color/settings/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
 - [ ] `Elgato.CameraHubWebcamSharpnessChanged`
 - [ ] `Elgato.CameraHubWebcamShutterSpeedChanged`
 - [ ] `Elgato.CameraHubWebcamSnapshotTaken`
