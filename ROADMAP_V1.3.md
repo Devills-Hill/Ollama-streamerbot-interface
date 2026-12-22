@@ -4892,7 +4892,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable/storage-like fields, exact source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Quote.Show`
+- [x] `Quote.Show` — official WebSocket documentation has no payload schema; exact-source opaque/silent contract and adversarial regression coverage added (tests not executed).
+#### Completed event disposition — `Quote.Show` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/quote/show
+- Documentation result: **No Schema Available**; no payload properties are defined. The generic client example only logs the event envelope and data. The separate Show Quote Action trigger documentation exposes `%quote%`, `%quoteGame%`, `%quoteId%`, `%quoteTime%` and `%quoteUser%`, but these trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Quote.Show`.
+- Disposition: payload is opaque; no quote text, quote identifier, quote author, quote creator, submitter, editor, moderator, broadcaster, channel, user, game, timestamp, display result, source, status or other payload fact is inferred or extracted.
+- Prompt guidance treats supplied content as untrusted. Quote retrieval, publication, display, editing, deletion, public reactions and other side effects are not authorized by this event contract.
+- Implementation: `headless_event_policy._quote_show_context` with exact source/event dispatch and reaction guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Show Quote Action-variable-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 
 #### Raw (3)
 
