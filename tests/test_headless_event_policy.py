@@ -6346,6 +6346,33 @@ def test_youtube_betterttv_emote_added_preserves_nulls_and_strict_types():
         assert "YOUTUBE RESOURCE EVENT: BetterTTV emote added" in result
         assert "metadata unknown" in result
 
+def test_youtube_betterttv_emote_added_bounds_resource_strings_and_ignores_image_url():
+    payload = {
+        "name": "N" * 101, "type": "T" * 101,
+        "imageUrl": "https://cdn.private.invalid/emote.png",
+        "zeroWidth": False,
+        "image": {"url": "https://nested.private.invalid"},
+    }
+    result = event_context_from_data(payload, "BetterTTVEmoteAdded", "YouTube")
+    assert "emote_name=" not in result and "emote_type=" not in result
+    assert "zero_width=false" in result
+    assert "private.invalid" not in result and "imageUrl" not in result
+
+
+def test_youtube_betterttv_emote_added_accepts_empty_nullable_metadata_without_inventing_identity():
+    payload = {
+        "name": " ", "type": None, "imageUrl": None,
+        "zeroWidth": False,
+        "user": {"id": "not-an-actor"}, "channel": {"id": "not-a-broadcaster"},
+    }
+    result = event_context_from_data(payload, "BetterTTVEmoteAdded", "YouTube")
+    assert "YOUTUBE RESOURCE EVENT: BetterTTV emote added" in result
+    assert "no human actor or event subject is defined" in result
+    assert "emote_name=" not in result and "emote_type=" not in result
+    assert "zero_width=false" in result
+    assert "not-an-actor" not in result and "not-a-broadcaster" not in result
+
+
 def test_twitch_whisper_keeps_private_content_and_identifier_out_of_context():
     payload = {
         "user": {"id": "whisper-sender", "login": "sender", "name": "Sender", "type": "user"},
