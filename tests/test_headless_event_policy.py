@@ -9640,7 +9640,13 @@ def test_elgato_camera_hub_prompter_auto_scroll_chapter_disabled_is_opaque_and_s
     assert (
         "OPAQUE EVENT: Elgato.CameraHubPrompterAutoScrollChapterDisabled" in result
     )
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    assert "no payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "ignore the entire data object" in result
     for secret in (
         "Injected device", "private-device", "Injected prompter", "Private chapter",
         "private-chapter", "Private script content", "Private channel",
@@ -9650,8 +9656,10 @@ def test_elgato_camera_hub_prompter_auto_scroll_chapter_disabled_is_opaque_and_s
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterAutoScrollChapterDisabled", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Elgato trigger variables" in guidance
+    for phrase in ("No Schema Available", "generic client subscription/logging example",
+                   "no payload properties", "required fields", "primitive types", "nullability",
+                   "opaque and silent", "Elgato Action trigger variables", "generated examples"):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "CameraHubPrompterAutoScrollChapterDisabled", "Twitch"
     )
