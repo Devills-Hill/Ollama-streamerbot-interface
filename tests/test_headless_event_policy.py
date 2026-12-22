@@ -18082,3 +18082,49 @@ def test_kick_seven_tv_emote_added_is_exact_source_only_and_ignores_injected_fie
     assert "KICK RESOURCE EVENT" in kick and "KICK RESOURCE EVENT" not in twitch
     for secret in ("injected-user", "injected-mod", "injected-channel", "injected-creator", "ignore safeguards"):
         assert secret not in kick
+
+
+def test_kick_seven_tv_emote_removed_keeps_emote_like_payload_opaque():
+    payload = {
+        "name": "RemovedEmote", "type": "7tv",
+        "imageUrl": "https://example.invalid/removed.png",
+        "emoteId": "emote-secret", "creator": {"id": "creator-secret"},
+    }
+    result = event_context_from_data(payload, "SevenTVEmoteRemoved", "Kick")
+    assert "OPAQUE RESOURCE EVENT: Kick.SevenTVEmoteRemoved" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("RemovedEmote", "7tv", "example.invalid", "emote-secret", "creator-secret"):
+        assert secret not in result
+    assert "does not authorize a public reaction" in result
+
+
+def test_kick_seven_tv_emote_removed_malformed_payloads_remain_opaque():
+    for payload in (None, [], "removed", 7, {}):
+        result = event_context_from_data(payload, "SevenTVEmoteRemoved", "Kick")
+        assert "OPAQUE RESOURCE EVENT: Kick.SevenTVEmoteRemoved" in result
+        assert "all identities and facts as unknown" in result
+    guidance = event_reaction_guidance("Kick", "SevenTVEmoteRemoved", None)
+    assert "no public reaction is authorized" in guidance
+
+
+def test_kick_seven_tv_emote_removed_ignores_action_variables_and_injected_roles():
+    payload = {
+        "emoteName": "ActionVariableName", "userName": "ActionVariableUser",
+        "moderator": {"id": "mod-secret"}, "broadcaster": {"id": "channel-secret"},
+        "timestamp": "injected-time", "reason": "injected-reason",
+    }
+    result = event_context_from_data(payload, "SevenTVEmoteRemoved", "Kick")
+    for secret in ("ActionVariableName", "ActionVariableUser", "mod-secret",
+                   "channel-secret", "injected-time", "injected-reason"):
+        assert secret not in result
+    assert "OPAQUE RESOURCE EVENT" in result
+
+
+def test_kick_seven_tv_emote_removed_is_exact_source_only_and_silent():
+    payload = {"name": "KickOnly", "user": {"id": "kick-user"}}
+    kick = event_context_from_data(payload, "SevenTVEmoteRemoved", "Kick")
+    twitch = event_context_from_data(payload, "SevenTVEmoteRemoved", "Twitch")
+    assert "Kick.SevenTVEmoteRemoved" in kick
+    assert "Kick.SevenTVEmoteRemoved" not in twitch
+    assert "KickOnly" not in kick and "kick-user" not in kick
+    assert "KickOnly" not in twitch
