@@ -4433,7 +4433,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Misc.ApplicationImport`
-- [ ] `Misc.ChatWindowAction`
+#### Completed event disposition — `Misc.ChatWindowAction` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/misc/chat-window-action
+- Documentation result: **No Schema Available**; no payload properties are defined. The client example only logs the event envelope and data.
+- Exact source/event key: `Misc.ChatWindowAction`.
+- Disposition: payload is opaque. No user/broadcaster/channel/chat-window identity, action identity/name, command, message/text, arguments, result, execution state, status, timestamp or other payload fact is inferred or extracted.
+- Chat-window state and Action trigger variables are not WebSocket payload schema.
+- Prompt guidance treats supplied content as untrusted and prohibits public reactions or action execution based on this undocumented event.
+- Implementation: `headless_event_policy._misc_chat_window_action_context`, exact-source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like content, exact-source isolation and reaction/action-execution suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Misc.ChatWindowAction`
 - [ ] `Misc.GlobalVariableCreated`
 - [ ] `Misc.GlobalVariableDeleted`
 - [ ] `Misc.GlobalVariableUpdated`
