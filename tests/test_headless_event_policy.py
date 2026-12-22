@@ -5063,34 +5063,99 @@ def test_twitch_sub_counter_rollover_output_is_payload_invariant_and_exactly_sco
         assert "OPAQUE EVENT: Twitch.SubCounterRollover" not in result
 
 
-def test_twitch_suspicious_user_message_stays_opaque_and_silent():
+def test_twitch_suspicious_user_message_uses_only_safe_schema_context():
     payload = {
-        "user": {"id": "invented-user-id", "login": "suspicious_viewer", "name": "Suspicious Viewer"},
-        "suspiciousUser": {"id": "invented-suspicious-id"},
-        "message": "private message text that must never be exposed",
-        "text": "another private message",
-        "broadcaster": {"id": "invented-channel-id", "login": "invented_channel"},
-        "moderator": {"id": "invented-moderator-id"},
-        "actor": {"id": "invented-actor-id"}, "targetUser": {"id": "invented-target-id"},
-        "reason": "invented reason", "status": "restricted", "isSuspicious": True,
-        "createdAt": "2026-12-21T21:15:00Z", "isTest": False,
+        "user": {"id": "private-user-id", "login": "private_login", "name": "Private Name", "type": "user"},
+        "broadcaster": {"id": "private-channel-id", "login": "private_channel", "name": "Private Channel"},
+        "createdAt": "not-validated-as-date-time",
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "text": "sensitive message body https://private.example",
+        "parts": [{"type": "text", "text": "sensitive part body"}],
+        "lowTrustStatus": "restricted",
+        "sharedBanChannelIds": ["private-ban-channel"],
+        "types": ["manually_reviewed", "restricted"],
+        "banEvasionEvaluation": "high_confidence",
+        "moderator": {"id": "injected-moderator"},
+        "actor": {"id": "injected-actor"},
+        "targetUser": {"id": "injected-target"},
+        "reason": "injected reason",
     }
     result = event_context_from_data(payload, "SuspiciousUserMessage", "Twitch")
-    assert "OPAQUE EVENT: Twitch.SuspiciousUserMessage" in result
-    assert "no published WebSocket payload schema" in result
-    for injected in ("invented-user-id", "suspicious_viewer", "Suspicious Viewer",
-                     "private message text", "another private message", "invented-suspicious-id",
-                     "invented-channel-id", "invented_channel", "invented-moderator-id",
-                     "invented-actor-id", "invented-target-id", "invented reason",
-                     "restricted", "isSuspicious", "2026-12-21"):
-        assert injected not in result
+    assert "TWITCH SUSPICIOUS USER MESSAGE" in result
+    assert "EVENT USER" in result and "identity withheld" in result
+    assert "BROADCASTER" in result and "channel context only" in result
+    assert "do not assume message authorship" in result
+    assert "createdAt=not-validated-as-date-time" in result
+    assert "isInSharedChat=true" in result
+    assert "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result
+    assert "isTest=false" in result
+    for private_value in (
+        "private-user-id", "private_login", "Private Name", "private-channel-id",
+        "private_channel", "Private Channel", "sensitive message body",
+        "sensitive part body", "restricted", "private-ban-channel",
+        "manually_reviewed", "high_confidence", "injected-moderator",
+        "injected-actor", "injected-target", "injected reason",
+    ):
+        assert private_value not in result
     guidance = event_reaction_guidance("Twitch", "SuspiciousUserMessage", payload)
-    assert "no published WebSocket payload schema" in guidance
-    assert "Keep the payload opaque and silent" in guidance
-    assert "Do not expose potentially sensitive message content" in guidance
+    assert "schema-backed" in guidance
+    assert "schema does not explicitly define message authorship" in guidance
+    assert "Withhold text, parts" in guidance
     assert "Do not create a public reaction" in guidance
-    other_source = event_context_from_data(payload, "SuspiciousUserMessage", "YouTube")
-    assert "OPAQUE EVENT: Twitch.SuspiciousUserMessage" not in other_source
+
+
+def test_twitch_suspicious_user_message_null_and_malformed_fields_stay_unknown():
+    for payload in (
+        None, [], "untrusted", 42,
+        {"user": None, "broadcaster": None, "createdAt": 17,
+         "isInSharedChat": 1, "isSharedChatHost": "false",
+         "isFromSharedChatGuest": None, "isTest": []},
+        {"user": "not-an-object", "broadcaster": [], "createdAt": "\\n"},
+    ):
+        result = event_context_from_data(payload, "SuspiciousUserMessage", "Twitch")
+        assert "TWITCH SUSPICIOUS USER MESSAGE" in result
+        assert "EVENT USER" in result
+        assert "BROADCASTER" in result
+        assert "createdAt=" not in result
+        assert "isInSharedChat=" not in result
+        assert "isSharedChatHost=" not in result
+        assert "isFromSharedChatGuest=" not in result
+        assert "isTest=" not in result
+
+
+def test_twitch_suspicious_user_message_withholds_schema_sensitive_fields_and_is_source_scoped():
+    payload = {
+        "user": {"id": "hidden-user"}, "broadcaster": {"id": "hidden-channel"},
+        "text": "hidden text", "parts": [{"arbitrary": "hidden part"}],
+        "lowTrustStatus": "hidden-status", "sharedBanChannelIds": ["hidden-ban-id"],
+        "types": ["hidden-type"], "banEvasionEvaluation": "hidden-evaluation",
+    }
+    expected = event_context_from_data(payload, "SuspiciousUserMessage", "Twitch")
+    for source in ("YouTube", "Kick", "", None):
+        result = event_context_from_data(payload, "SuspiciousUserMessage", source)
+        assert result != expected
+        assert "TWITCH SUSPICIOUS USER MESSAGE" not in result
+    for event_type in ("SuspiciousUserUpdate", "ChatMessage", "Sub"):
+        result = event_context_from_data(payload, event_type, "Twitch")
+        assert result != expected
+        assert "TWITCH SUSPICIOUS USER MESSAGE" not in result
+
+
+def test_twitch_suspicious_user_message_ignores_undocumented_role_aliases():
+    payload = {
+        "user": {"id": "schema-user"}, "broadcaster": {"id": "schema-channel"},
+        "suspiciousUser": {"id": "alias-user"}, "messageAuthor": {"id": "alias-author"},
+        "moderator": {"id": "alias-moderator"}, "actor": {"id": "alias-actor"},
+        "targetUser": {"id": "alias-target"}, "message": "alias message",
+        "reason": "alias reason", "status": "alias status",
+    }
+    result = event_context_from_data(payload, "SuspiciousUserMessage", "Twitch")
+    assert "schema-user" not in result and "schema-channel" not in result
+    for alias in ("alias-user", "alias-author", "alias-moderator", "alias-actor",
+                  "alias-target", "alias message", "alias reason", "alias status"):
+        assert alias not in result
 
 
 def test_twitch_suspicious_user_message_opaque_for_null_and_non_object_payloads():
