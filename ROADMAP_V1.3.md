@@ -4374,8 +4374,20 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Meld Studio.StreamingStarted`
+#### Completed event disposition — `Meld Studio.TrackMonitoringStateChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/meld-studio/track-monitoring-state-changed
+- Documentation result: **No Schema Available**; no properties are defined and the schema/example are empty objects. The client example only logs the event envelope and data.
+- Exact source/event key: `MeldStudio.TrackMonitoringStateChanged`.
+- Disposition: payload is opaque. No account, user, broadcaster, channel, device, application, endpoint, track identity/name, monitoring state, enabled/muted state, input/output routing, audio level, actor, status, timestamp or other payload fact is inferred or extracted.
+- Meld Studio Action trigger variables and integration state are not WebSocket schema.
+- Prompt guidance prohibits inferring track/audio details or identities from undocumented fields or trigger variables, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._meld_studio_track_monitoring_state_changed_context`, exact-source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like content and exact-source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [x] `Meld Studio.StreamingStopped`
-- [ ] `Meld Studio.TrackMonitoringStateChanged`
+- [x] `Meld Studio.TrackMonitoringStateChanged`
 - [ ] `Meld Studio.TrackMustedStateChanged`
 
 #### MIDI (1)
