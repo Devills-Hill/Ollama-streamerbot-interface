@@ -22910,3 +22910,75 @@ def test_stream_elements_connected_is_exact_source_only_and_suppresses_side_effe
     assert "No connection attempt/control" in guidance
     assert "public reaction is authorized" in guidance
 
+
+
+
+def test_stream_elements_disconnected_keeps_undocumented_payload_opaque():
+    payload = {
+        "connected": False, "state": "offline", "reason": "private-reason",
+        "duration": 900, "account": {"id": "private-account", "name": "private-channel"},
+        "channel": "private-channel", "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "connectionId": "private-connection", "session": "private-session",
+        "endpoint": "private-endpoint", "host": "private-host", "port": 1234,
+        "authenticated": False, "accessToken": "private-access-token",
+        "refreshToken": "private-refresh-token", "scope": ["private-scope"],
+        "timestamp": "private-timestamp", "status": "success",
+    }
+    result = event_context_from_data(payload, "Disconnected", "StreamElements")
+    assert "OPAQUE EVENT: StreamElements.Disconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "False", "offline", "private-reason", "900", "private-account",
+        "private-channel", "injected_user", "injected_broadcaster",
+        "private-connection", "private-session", "private-endpoint",
+        "private-host", "1234", "private-access-token", "private-refresh-token",
+        "private-scope", "private-timestamp", "success",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamElements", "Disconnected", payload)
+    assert "opaque and silent" in guidance
+    assert "No connection attempt/control" in guidance
+
+
+def test_stream_elements_disconnected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"connected": None, "reason": ["bad"]}):
+        result = event_context_from_data(payload, "Disconnected", "StreamElements")
+        assert "OPAQUE EVENT: StreamElements.Disconnected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_stream_elements_disconnected_ignores_integration_and_trigger_fields():
+    payload = {
+        "streamElementsDisconnected": True,
+        "connectionState": "disconnected",
+        "disconnectReason": "private-reason",
+        "accountId": "private-account-id",
+        "channelId": "private-channel-id",
+        "access_token": "private-token",
+        "autoConnect": True,
+        "autoReconnect": True,
+        "eventSource": "StreamElements",
+    }
+    result = event_context_from_data(payload, "Disconnected", "StreamElements")
+    for secret in (
+        "True", "disconnected", "private-reason", "private-account-id",
+        "private-channel-id", "private-token", "StreamElements",
+    ):
+        assert secret not in result
+    assert "Auto Connect/Auto Reconnect settings" in result
+    assert "not this Streamer.bot WebSocket event schema" in result
+
+
+def test_stream_elements_disconnected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"connected": False, "reason": "private", "accessToken": "secret"}
+    result = event_context_from_data(payload, "Disconnected", "StreamElements")
+    wrong_source = event_context_from_data(payload, "Disconnected", "Streamlabs")
+    wrong_type = event_context_from_data(payload, "Connected", "StreamElements")
+    assert "OPAQUE EVENT: StreamElements.Disconnected" in result
+    assert "OPAQUE EVENT: StreamElements.Disconnected" not in wrong_source
+    assert "OPAQUE EVENT: StreamElements.Disconnected" not in wrong_type
+    assert "secret" not in result
+    guidance = event_reaction_guidance("StreamElements", "Disconnected", payload)
+    assert "No connection attempt/control" in guidance
+    assert "public reaction is authorized" in guidance
