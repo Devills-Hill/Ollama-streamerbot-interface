@@ -26804,5 +26804,8 @@ def test_twitch_watch_streak_contract_is_exact_source_and_ignores_action_variabl
                    "private-trigger-id", "private trigger text", "99"):
         assert secret not in wrong_source
     guidance = event_reaction_guidance("Twitch", "WatchStreak", payload)
-    assert "watchStreak" in guidance or "WatchStreak" in guidance
-    assert "Action trigger" not in event_context_from_data(payload, "WatchStreak", "Twitch")
+    assert "watchStreakId" not in guidance
+    assert "systemMessage" not in guidance
+    twitch_context = event_context_from_data(payload, "WatchStreak", "Twitch")
+    assert "private-trigger-id" not in twitch_context
+    assert "private trigger text" not in twitch_context
