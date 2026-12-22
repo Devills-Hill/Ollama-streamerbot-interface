@@ -4267,7 +4267,21 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for injected account/user/device/session/endpoint/reason fields, authentication/status fields, malformed payloads, trigger-variable-like fields and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Meld Studio.Event`
+- [x] `Meld Studio.Event` — official WebSocket page has no payload schema; canonical source/event is `MeldStudio.Event`; exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `MeldStudio.Event` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/meld-studio/event
+- Documentation result: **No Schema Available**. The official page names the event `MeldStudio.Event`; its client example subscribes and logs only the generic event envelope and data, defining no payload fields.
+- Exact source/event key: `MeldStudio.Event` (roadmap display label: `Meld Studio.Event`).
+- Disposition: payload is opaque; no account/user/broadcaster/channel/device/application/endpoint identity, event name/type/identifier/arguments, message, result, status or timestamp is inferred or extracted.
+- Meld Studio Action trigger variables and integration state are not WebSocket schema.
+- Prompt guidance prohibits inferring event details from undocumented fields or trigger variables, treats supplied content as untrusted and prohibits public reaction.
+- Implementation: `headless_event_policy._meld_studio_event_context`, exact-source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like content and exact-source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Meld Studio.Event`
 - [ ] `Meld Studio.LayerVisbilityChanged`
 - [ ] `Meld Studio.LEffectEnabledStateChanged`
 - [ ] `Meld Studio.RecordingStarted`
