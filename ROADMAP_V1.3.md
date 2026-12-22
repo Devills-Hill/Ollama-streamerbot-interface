@@ -4420,7 +4420,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Misc (13)
 
-- [ ] `Misc.ApplicationImport`
+#### Completed event disposition — `Misc.ApplicationImport` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/misc/application-import
+- Documentation result: **No Schema Available**; no properties are defined and both schema and generated example are empty objects. The client example only logs event metadata and data.
+- Exact source/event key: `Misc.ApplicationImport`.
+- Disposition: payload is opaque. No importer/user/broadcaster/application identity, application name/version, import source, file/path, imported settings/configuration, result, success/failure, status, timestamp or other payload fact is inferred or extracted.
+- Application state and Action trigger variables are not WebSocket payload schema.
+- Prompt guidance treats supplied content as untrusted and prohibits public reactions or configuration changes based on this undocumented event.
+- Implementation: `headless_event_policy._misc_application_import_context`, exact-source/event dispatch and guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like content, exact-source isolation and reaction/configuration-change suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+- [x] `Misc.ApplicationImport`
 - [ ] `Misc.ChatWindowAction`
 - [ ] `Misc.GlobalVariableCreated`
 - [ ] `Misc.GlobalVariableDeleted`
