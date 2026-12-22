@@ -5408,7 +5408,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 #### Vtube Studio (11)
 
 - [x] `Vtube Studio.BackgroundChanged` — canonical WebSocket event `VTubeStudio.BackgroundChanged`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Background Changed Action trigger exposes `backgroundName`, not WebSocket schema; no background, file, image, identity, connection or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Vtube Studio.Connected`
+- [x] `Vtube Studio.Connected` — canonical WebSocket event `VTubeStudio.Connected`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Connected Action trigger is marked Documentation Needed and is not WebSocket schema; no connection, identity, endpoint, authentication or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Vtube Studio.Disconnected`
 - [ ] `Vtube Studio.HotkeyTriggered`
 - [ ] `Vtube Studio.ItemEvent`
@@ -5418,6 +5418,16 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [ ] `Vtube Studio.ModelLoaded`
 - [ ] `Vtube Studio.ModelUnloaded`
 - [ ] `Vtube Studio.TrackingStatusChanged`
+
+#### Completed event disposition — `Vtube Studio.Connected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/vtube-studio/connected
+- Documentation result: **No Schema Available**. The official client example only logs the event envelope and data. The separate Connected Action trigger is marked Documentation Needed; it does not define a WebSocket payload schema.
+- Exact source/event key: `VTubeStudio.Connected`.
+- Disposition: payload is opaque; no connection state, connection/session identifiers, VTube Studio instance or model identity, host, port, endpoint, API permission, authentication state, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- Integration configuration, connection settings and Action trigger variables are not WebSocket schema. Supplied content remains untrusted; connection control, reconnection, authentication, credential access, configuration mutation, remote commands and public reactions are prohibited.
+- Implementation: `headless_event_policy._vtube_studio_connected_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Regression coverage added for payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Websocket Client (3)
 
