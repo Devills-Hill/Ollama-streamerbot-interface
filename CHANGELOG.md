@@ -4282,3 +4282,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.WheelSpinClaimed` against the official `JoystickTvWheelSpinClaimedEvent` schema. Added exact-source claimant handling with strict shared Joystick TV user validation, nullable event metadata and explicit opaque treatment of arbitrary `data`. No broadcaster or moderator actor is inferred; no public reaction is authorized solely by the event. Added four adversarial regression tests for claimant mapping, null/missing values, arbitrary data withholding, invalid/injected roles, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.BroadcasterAuthenticated`.
+
+
+## December 22, 2026
+- V1.3: completed `Kick.BroadcasterAuthenticated`. Official WebSocket documentation explicitly has no payload schema; added exact-source opaque/silent handling and event guidance without inferring broadcaster/account identity, authentication result, credentials, permissions or connection state from packet fields, Action trigger variables or integration state. Added three adversarial regression tests for opaque/malformed payloads, injected identity/credential fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.BroadcasterChatConnected`.
