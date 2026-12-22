@@ -3890,7 +3890,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### HypeRate.io (4)
 
-- [ ] `HypeRate.io.Connected`
+- [x] `HypeRate.io.Connected` — official WebSocket page explicitly has No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `HypeRate.io.Disconnected`
 - [ ] `HypeRate.io.HeartRatePulse`
 - [ ] `HypeRate.io.TwitchClipCreated`
@@ -6756,3 +6756,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Group/member strings are bounded and untrusted. Count and role values are type-checked; invalid member records and undocumented fields are not promoted to facts. No non-negative count constraint is invented from the generated example.
 - Implementation: `headless_event_policy._group_users_removed_context`, exact-source/event dispatch and exact-event reaction guidance.
 - Regression coverage added for valid member mapping, nullable/missing/invalid fields, malformed payloads, injected roles, extra properties and source isolation. Tests not run; generated JSONSchemaFaker examples are not treated as live packet proof.
+
+#### Completed event disposition — `HypeRate.io.Connected` (opaque/silent)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/hype-rate/connected
+- The page explicitly states **No Schema Available** and defines no payload properties. The empty generated schema/example is not evidence of a live packet contract.
+- Exact source/event key: `HypeRate.Connected`. Implemented `_hyperate_connected_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Connection/account/user/channel/broadcaster/device/session/status/timestamp/endpoint/credential facts remain unknown. Separate Action trigger variables and other event contracts are not used to infer WebSocket payload fields.
+- Supplied content remains untrusted; no public reaction is authorized solely by this event.
+- Three adversarial regression tests cover injected identity/status/connection facts, malformed/null payloads, source isolation and reaction suppression. Tests not run.
