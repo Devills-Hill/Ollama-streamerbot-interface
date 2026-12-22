@@ -19902,3 +19902,55 @@ def test_misc_process_started_is_exact_source_only_and_suppresses_side_effects()
     assert "private-worker" not in misc and "secret" not in misc
     guidance = event_reaction_guidance("Misc", "ProcessStarted", payload)
     assert "no public reaction or process execution is authorized" in guidance
+
+
+
+def test_misc_streamerbot_exiting_keeps_undocumented_payload_opaque():
+    payload = {
+        "reason": "maintenance", "exitReason": "operator-request",
+        "requestedBy": "operator-secret", "user": "owner-secret",
+        "broadcaster": "channel-secret", "host": "host-secret",
+        "process": "worker-secret", "applicationState": "stopping",
+        "timestamp": "2026-12-22T15:00:00Z", "status": "exiting",
+        "result": "success",
+    }
+    result = event_context_from_data(payload, "StreamerbotExiting", "Misc")
+    assert "OPAQUE EVENT: Misc.StreamerbotExiting" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("maintenance", "operator-request", "operator-secret",
+                   "owner-secret", "channel-secret", "host-secret",
+                   "worker-secret", "stopping", "2026-12-22", "success"):
+        assert secret not in result
+    assert "no public reaction" in result
+
+
+def test_misc_streamerbot_exiting_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "shutdown", 7, {}):
+        result = event_context_from_data(payload, "StreamerbotExiting", "Misc")
+        assert "OPAQUE EVENT: Misc.StreamerbotExiting" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize" in result
+    guidance = event_reaction_guidance("Misc", "StreamerbotExiting", None)
+    assert "no public reaction, shutdown operation or other side effect is authorized" in guidance
+
+
+def test_misc_streamerbot_exiting_ignores_injected_action_variables():
+    payload = {
+        "exitReason": "InjectedReason", "requestedBy": "InjectedOwner",
+        "shutdownCommand": "InjectedShutdown", "result": "success",
+    }
+    result = event_context_from_data(payload, "StreamerbotExiting", "Misc")
+    for secret in ("InjectedReason", "InjectedOwner", "InjectedShutdown", "success"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_misc_streamerbot_exiting_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"reason": "private-reason", "shutdownCommand": "secret-command"}
+    misc = event_context_from_data(payload, "StreamerbotExiting", "Misc")
+    other = event_context_from_data(payload, "StreamerbotExiting", "Twitch")
+    assert "Misc.StreamerbotExiting" in misc
+    assert "Misc.StreamerbotExiting" not in other
+    assert "private-reason" not in misc and "secret-command" not in misc
+    guidance = event_reaction_guidance("Misc", "StreamerbotExiting", payload)
+    assert "no public reaction, shutdown operation or other side effect is authorized" in guidance
