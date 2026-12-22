@@ -3698,7 +3698,20 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Regression coverage added for injected file/path/content/metadata/identity fields, null/malformed payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `File Watcher.Renamed`
+- [x] `FileWatcher.Renamed` — documented `FileRenamedEvent` schema implemented; file names retained only as untrusted metadata, both filesystem paths validated but withheld; regression tests added (not executed).
+
+#### Completed event disposition — `FileWatcher.Renamed` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/file-watcher/renamed
+- Documentation provides the `FileRenamedEvent` JSON Schema. Required fields are string `fileName` and `fullPath`; optional `oldFileName` and `oldFullPath` each accept string or null. Top-level additional properties are disallowed.
+- Exact source/event key: `FileWatcher.Renamed`.
+- Role map: no human actor, subject, target, moderator, owner or broadcaster role is defined.
+- Fact map: retain bounded `fileName` and non-null `oldFileName` only as explicitly untrusted resource metadata. Validate required `fullPath` and optional `oldFullPath`, but withhold both to avoid exposing local filesystem paths. Null old-name/path values remain unavailable; malformed or oversized fields are withheld.
+- Ignore undocumented fields; do not infer file contents, file identity, watcher identity/configuration, rename time, user, owner or broadcaster.
+- Prompt guidance treats file names as untrusted, prohibits path exposure and authorizes no public reaction.
+- Implementation: `headless_event_policy._file_watcher_renamed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for valid old/new names, path withholding, injected identities/content/timestamps, malformed/null/oversized fields and source isolation.
+- Tests were added but not executed; no live packet acceptance is claimed.
 
 #### Fourthwall (13)
 
