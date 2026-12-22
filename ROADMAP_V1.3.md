@@ -4803,7 +4803,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Patreon (5)
 
-- [ ] `Patreon.FollowCreated`
+- [x] `Patreon.FollowCreated` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented with adversarial regression coverage (tests added, not run).
+#### Completed event disposition — `Patreon.FollowCreated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/patreon/follow-created
+- Documentation result: **No Schema Available**. The page has no defined properties; its empty schema/example objects and generic client logger do not establish payload fields.
+- Exact source/event key: `Patreon.FollowCreated`.
+- Disposition: payload is opaque; no follower, creator, patron, member, campaign, pledge, amount, currency, message, account, user, broadcaster, channel, timestamp, status, result or other payload fact is inferred or extracted.
+- Patreon integration state and Action trigger variables are not WebSocket schema. Supplied content is untrusted; financial actions, account changes, membership changes, credential access, public reactions and other side effects are prohibited.
+- Implementation: `headless_event_policy._patreon_follow_created_context` with exact source/event dispatch and reaction guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Patreon.FollowDeleted`
 - [ ] `Patreon.PledgeCreated`
 - [ ] `Patreon.PledgeDeleted`
