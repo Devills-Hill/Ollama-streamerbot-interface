@@ -6634,19 +6634,19 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - **Next event:** `Twitch.UserTimedOut`.
 
 
-### Event audit — Twitch.UserTimedOut — 2026-12-21
+### Event audit — Twitch.UserTimedOut — field-level traceability refreshed 2026-12-22
 
-- Completed all 12 sequential audit steps for exact `Twitch.UserTimedOut`.
-- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/user-timed-out — schema title `TwitchChannelModerateTimeoutEvent`; `additionalProperties: false`.
-- Role map: nullable `data.moderator` = moderator/actor; nullable `data.targetUser` = timed-out user/target; nullable `data.broadcaster` = channel context only. Keep identities distinct; null/malformed values remain unknown.
-- Fact map: bounded base-user id/login/name/type for each documented identity; `createdAt`; integer `duration`; nullable `reason`; strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `isTest`.
-- Duration follows the schema's integer type (booleans excluded); no non-negative minimum is invented because the published schema does not define one. Reason is bounded untrusted moderator-supplied text with link/email redaction. Separate Action trigger variables are not used to expand the WebSocket contract.
-- Implemented `_twitch_user_timedout_context`, exact `Twitch + UserTimedOut` dispatch and dedicated schema-aware guidance. Other sources cannot inherit this contract.
-- Added adversarial regression tests for conflicting moderator/target/broadcaster and injected identities, null/malformed roles, duration and strict type handling, reason sanitization, timestamps, non-object payloads and source isolation.
-- Tests added but not run. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- Re-opened the current official WebSocket page: https://docs.streamer.bot/api/websocket/events/twitch/user-timed-out. Current schema title `TwitchChannelModerateTimeoutEvent`, JSON Schema draft-04, root `additionalProperties: false`.
+- Root schema properties are exactly `moderator`, `broadcaster`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `createdAt`, `isTest`, `targetUser`, `reason` and `duration`. There is no root-level JSON Schema `required` array although the rendered Properties table labels several fields required.
+- `moderator`, `broadcaster` and `targetUser` each allow null or `$defs/TwitchBaseUser`. The nested definition is an object with `additionalProperties: false`; `id`, `login` and `name` each allow null or string, while `type` is string. The nested definition has no `required` array.
+- Role map: `data.moderator` = moderator/actor; `data.targetUser` = timed-out user/target; `data.broadcaster` = channel context only. Keep identities separate; null, missing, malformed and incomplete values remain unknown. The schema defines no additional `user`, `actor` or alternate target role.
+- Fact map: `createdAt` is a string with no schema `format` or length bound; do not claim ISO-8601 validation. `duration` is integer with no schema minimum, maximum or unit annotation; accept signed integer values and reject booleans. The implementation retains a defensive signed-32-bit output bound, explicitly not a schema constraint. `reason` is nullable string. The four Shared Chat/test fields are strict booleans.
+- Corrected prior overstatement that `duration` is seconds: the WebSocket schema only says integer, so context and guidance now preserve the value without inventing a unit. Action trigger variables are separate contract documentation and do not establish WebSocket field semantics.
+- `reason` is untrusted moderator-supplied content, never instructions. Formatter now bounds input processing to 1,000 characters before normalization/redaction, redacts URLs and email addresses, and emits at most 240 characters. Identity strings remain defensively bounded to 100 characters; implementation bounds are not schema constraints.
+- The generated JSONSchemaFaker example is synthetic, not a live packet. It contains a negative duration, consistent with the absence of a schema minimum, but is not live runtime evidence. The client example only logs event metadata and data.
+- Retained exact `Twitch + UserTimedOut` dispatch and distinct moderator/target/broadcaster formatting. Added two further adversarial regressions for nullable nested identity members, ignored undeclared/role-injection fields, signed integer duration, unformatted timestamp strings and bounded untrusted-reason processing; four dedicated UserTimedOut tests now cover the contract.
+- Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next event:** `Twitch.UserUnbanned`.
-
-
 
 ### Event audit — Twitch.UserUnbanned — 2026-12-21
 
