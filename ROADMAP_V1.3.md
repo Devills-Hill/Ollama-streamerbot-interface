@@ -7742,3 +7742,10 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation commit: `cef5a15957482cd1e5ef0187f20ca181d66ffe3e`.
 - This is a dashboard-only change; it does not alter GPU collection, GPU assignment, inference settings, or runtime event handling.
 - Deployment and browser verification are pending. No GitHub Actions were used.
+
+
+- Intermittent host CPU/DRAM stale warnings were reproduced on 2026-12-22: a six-sample read returned a valid GPU telemetry document with no `system` object once, then both host metrics returned live on the next sample.
+- Root cause found in `docker-gpu-monitor.sh`: each collection cycle published an initial GPU-only snapshot to the shared host telemetry file, then reopened and replaced it with a second snapshot containing the host `system` section. A backend read between those two atomic replacements could observe the intentionally incomplete intermediate document.
+- Changed the collector to write the GPU query result to its private `/tmp` workspace and merge host CPU/memory data there; only the final complete document is now published to the shared telemetry path. Both successful and failed GPU-query branches use the private intermediate file. The shared file therefore has one publication point per cycle.
+- Implementation commit: `8823c67c93ea216915cf052e370e7a08d16b0c7e`.
+- Deployment and intermittent browser/backend verification remain pending. No GitHub Actions were used.
