@@ -16244,18 +16244,20 @@ def test_joystick_tv_subathon_ended_retains_documented_metadata_without_inventin
     result = event_context_from_data(payload, "SubathonEnded", "JoystickTv")
     assert "JOYSTICK TV SUBATHON ENDED" in result
     assert "eventId=evt-subathon-end" in result
-    assert "channelId=channel-123" in result
-    assert "isTest=false" in result and "isLive=false" in result
+    assert "expiresAt=2026-12-22T12:30:00Z" in result
+    assert "expiresAtDate=null" in result
+    assert "isTest=false" in result
     assert "no public reaction is authorized" in result
 
 
 def test_joystick_tv_subathon_ended_preserves_missing_null_and_invalid_values():
     result = event_context_from_data(
         {"eventId": None, "occurredAt": None, "expiresAt": None, "expiresAtDate": None,
-         "isTest": True, "isLive": False}, "SubathonEnded", "JoystickTv",
+         "isTest": True}, "SubathonEnded", "JoystickTv",
     )
-    assert "eventId=null" in result and "occurredAt=null" in result
-    assert "channelId=null" in result
+    for marker in ("eventId=null", "occurredAt=null", "expiresAt=null",
+                   "expiresAtDate=null", "isTest=true"):
+        assert marker in result
     missing = event_context_from_data({}, "SubathonEnded", "JoystickTv")
     assert "eventId" not in missing and "isTest" not in missing
     invalid = event_context_from_data(
@@ -16292,7 +16294,6 @@ def test_joystick_tv_subathon_ended_handles_malformed_payloads_and_source_isolat
     guidance = event_reaction_guidance("JoystickTv", "SubathonEnded", payload)
     assert "JoystickTvSubathonEvent" in guidance
     assert "no public reaction is authorized" in guidance
-
 
 
 def test_joystick_tv_resubscription_maps_event_user_as_subject_without_inventing_actor():
