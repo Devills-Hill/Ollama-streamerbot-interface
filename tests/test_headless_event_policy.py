@@ -10223,7 +10223,14 @@ def test_elgato_camera_hub_prompter_crosshair_disabled_is_opaque_and_source_isol
         payload, "CameraHubPrompterCrosshairDisabled", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairDisabled" in result
-    assert "no published WebSocket payload schema" in result
+    assert "official Elgato.CameraHubPrompterCrosshairDisabled WebSocket" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    assert "no payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "ignore the entire data object" in result
     for secret in (
         "False", "#ff00ff", "Injected prompter", "Private chapter",
         "private-chapter", "Private script content", "Private channel",
@@ -10234,8 +10241,14 @@ def test_elgato_camera_hub_prompter_crosshair_disabled_is_opaque_and_source_isol
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterCrosshairDisabled", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "ignore the entire data object", "generated examples",
+        "sibling event contracts", "public reaction",
+    ):
+        assert phrase in guidance
+    assert "Action trigger variables" in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterCrosshairDisabled"
     )
@@ -10247,7 +10260,8 @@ def test_elgato_camera_hub_prompter_crosshair_disabled_is_opaque_for_null_and_ma
             payload, "CameraHubPrompterCrosshairDisabled", "Elgato"
         )
         assert "OPAQUE EVENT: Elgato.CameraHubPrompterCrosshairDisabled" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
+        assert "ignore the entire data object" in result
 
 
 def test_elgato_camera_hub_prompter_crosshair_enabled_is_opaque_and_source_isolated():
