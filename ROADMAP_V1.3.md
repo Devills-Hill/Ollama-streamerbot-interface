@@ -4713,7 +4713,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._obsbot_connected_context` with exact source/event dispatch and reaction guidance.
 - Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Obsbot.DeviceConnected`
+- [x] `Obsbot.DeviceConnected` — official WebSocket page has No Schema Available; exact-source opaque/silent handling implemented; device/connection details and Action trigger variables are not treated as WebSocket schema; regression tests added (not executed).
+
+#### Completed event disposition — `Obsbot.DeviceConnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/obsbot/device-connected
+- Documentation result: **No Schema Available**. The generic client example only logs the event envelope and data; it does not define payload properties.
+- Canonical source/event key: `Obsbot.DeviceConnected`.
+- Disposition: payload is opaque. No device identity, model, serial number, connection details, host, port, firmware/software version, authentication, user, broadcaster, timestamp, device state, status, result or other payload fact is extracted or inferred.
+- Device/integration state and Obsbot Action trigger variables are not WebSocket schema. Supplied content is untrusted; device control, connection changes, credential access, public reactions and other side effects are prohibited.
+- Implementation: `headless_event_policy._obsbot_device_connected_context` with exact source/event dispatch and reaction guidance.
+- Four adversarial regression tests cover payload leakage, malformed/empty data, injected Action-variable-like fields, exact source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Obsbot.DeviceDisconnected`
 - [ ] `Obsbot.DeviceSleepStateChanged`
 - [ ] `Obsbot.Disconnected`
