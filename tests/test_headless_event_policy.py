@@ -12852,3 +12852,52 @@ def test_elgato_wave_link_output_mute_changed_is_opaque_for_null_and_malformed_p
         )
         assert "OPAQUE EVENT: Elgato.WaveLinkOutputMuteChanged" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_wave_link_output_switched_is_opaque_and_source_isolated():
+    payload = {
+        "output": {"id": "private-output", "name": "Private output"},
+        "selectedOutput": {"id": "private-selected", "name": "Private selected"},
+        "previousOutput": {"id": "private-previous"},
+        "nextOutput": {"id": "private-next"},
+        "input": {"id": "private-input"}, "device": {"id": "private-device"},
+        "deviceName": "Private device name", "routing": "private-routing",
+        "mix": "private-mix", "profile": "private-profile",
+        "channelLayout": "stereo", "volume": 80, "muted": True,
+        "direction": "to-headphones", "success": True, "failure": False,
+        "timestamp": "private-timestamp", "timing": "private-timing",
+        "waveLink": {"id": "private-instance", "version": "private-version"},
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+    }
+    result = event_context_from_data(payload, "WaveLinkOutputSwitched", "Elgato")
+    assert "OPAQUE EVENT: Elgato.WaveLinkOutputSwitched" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "Private output", "private-output", "Private selected",
+        "private-selected", "private-previous", "private-next",
+        "private-input", "private-device", "Private device name",
+        "private-routing", "private-mix", "private-profile", "stereo",
+        "80", "True", "False", "to-headphones", "private-timestamp",
+        "private-timing", "private-instance", "private-version",
+        "injected_owner", "injected_user", "injected_broadcaster",
+        "private content",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "WaveLinkOutputSwitched", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "WaveLinkOutputSwitched"
+    )
+
+
+def test_elgato_wave_link_output_switched_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"output": None, "device": ["bad"]}):
+        result = event_context_from_data(payload, "WaveLinkOutputSwitched", "Elgato")
+        assert "OPAQUE EVENT: Elgato.WaveLinkOutputSwitched" in result
+        assert "no published WebSocket payload schema" in result
