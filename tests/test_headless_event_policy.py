@@ -24274,3 +24274,60 @@ def test_streamlabs_desktop_recording_started_is_exact_source_only_and_suppresse
     guidance = event_reaction_guidance("StreamlabsDesktop", "RecordingStarted", payload)
     assert "file access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_streamlabs_desktop_recording_stopped_keeps_undocumented_payload_opaque():
+    payload = {
+        "host": "private-host", "id": "private-connection-id", "name": "private-instance",
+        "user": {"login": "injected-user"}, "broadcaster": {"login": "injected-broadcaster"},
+        "outputPath": "/private/recording.mp4", "fileName": "private-recording.mp4",
+        "duration": 3600, "token": "private-token", "timestamp": "private-timestamp",
+        "status": "stopped", "result": "success",
+    }
+    result = event_context_from_data(payload, "RecordingStopped", "StreamlabsDesktop")
+    assert "OPAQUE EVENT: StreamlabsDesktop.RecordingStopped" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-host", "private-connection-id", "private-instance",
+                   "injected-user", "injected-broadcaster", "/private/recording.mp4",
+                   "private-recording.mp4", "private-token", "private-timestamp",
+                   "stopped", "success"):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamlabsDesktop", "RecordingStopped", payload)
+    assert "opaque and silent" in guidance
+    assert "No recording control" in guidance
+
+
+def test_streamlabs_desktop_recording_stopped_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"outputPath": None, "id": ["bad"]}):
+        result = event_context_from_data(payload, "RecordingStopped", "StreamlabsDesktop")
+        assert "OPAQUE EVENT: StreamlabsDesktop.RecordingStopped" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamlabs_desktop_recording_stopped_ignores_action_trigger_and_connection_fields():
+    payload = {
+        "sd.host": "trigger-host", "sd.id": "trigger-id", "sd.name": "trigger-name",
+        "host": "configured-host", "port": 59650, "token": "private-token",
+        "outputPath": "/trigger/private.mp4", "autoConnect": True,
+    }
+    result = event_context_from_data(payload, "RecordingStopped", "StreamlabsDesktop")
+    for secret in ("trigger-host", "trigger-id", "trigger-name", "configured-host",
+                   "private-token", "/trigger/private.mp4", "True"):
+        assert secret not in result
+    assert "Action trigger variables" in result
+    assert "not this WebSocket event schema" in result
+
+
+def test_streamlabs_desktop_recording_stopped_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"outputPath": "/private/file.mp4", "id": "private-id"}
+    result = event_context_from_data(payload, "RecordingStopped", "StreamlabsDesktop")
+    wrong_source = event_context_from_data(payload, "RecordingStopped", "Streamlabs")
+    wrong_type = event_context_from_data(payload, "RecordingStarted", "StreamlabsDesktop")
+    assert "OPAQUE EVENT: StreamlabsDesktop.RecordingStopped" in result
+    assert "OPAQUE EVENT: StreamlabsDesktop.RecordingStopped" not in wrong_source
+    assert "OPAQUE EVENT: StreamlabsDesktop.RecordingStopped" not in wrong_type
+    assert "/private/file.mp4" not in result
+    assert "private-id" not in result
+    guidance = event_reaction_guidance("StreamlabsDesktop", "RecordingStopped", payload)
+    assert "file access" in guidance
+    assert "public reaction is authorized" in guidance
