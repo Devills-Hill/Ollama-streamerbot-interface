@@ -9358,3 +9358,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Duration accepts signed integers and rejects booleans; role flags and `isTest` require actual booleans. Timestamp-like values remain strings without schema date-time validation. The separate Timeout User Action trigger variables are not WebSocket schema; the JSONSchemaFaker sample is synthetic, not live packet evidence.
 - Added adversarial regressions for URL/email redaction, all-field trust labels, nullability, strict primitive types, signed duration, injected role aliases, trigger-variable confusion and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level event:** the YouTube catalogue is complete; proceed to the next source group in the roadmap's prescribed alphabetical sequence after verifying the manifest pointer.
+
+
+#### Field-level traceability refresh — `Application.ActionAdded`
+
+- Re-opened the official `ApplicationActionEvent` draft-04 schema. The root is an object with `additionalProperties:false`; importantly, the JSON Schema contains no `required` array even though the rendered Properties table labels `id` as required.
+- Exact fields: `id` string; `name` and `group` nullable strings; `enabled`, `random`, `concurrent`, `alwaysRun`, `excludeFromHistory` and `excludeFromPending` booleans. No other properties are declared.
+- Role map: this is an action-resource lifecycle event. The schema defines no actor, requester, creator, owner or broadcaster person. Injected identity-shaped properties are ignored; resource id/name/group are never converted into human identities.
+- Hardened the shared Application action lifecycle formatter for Added/Deleted/Updated: every retained provider-controlled id, name, group and flag is labelled untrusted; URL/email-shaped strings are redacted; undocumented fields are withheld. Strings are bounded and flags require actual booleans.
+- JSONSchemaFaker output is synthetic, not evidence of a live packet. Action trigger variables and action configuration documentation are separate from the WebSocket payload schema.
+- Added adversarial field-level regression coverage for every retained value's trust label, URL/email redaction and the discrepancy between rendered required labels and the actual JSON Schema. Related Application action lifecycle assertions were updated for the stronger trust labels. Tests added but not executed.
+- **Next sequential field-level event:** `Application.ActionDeleted`.
