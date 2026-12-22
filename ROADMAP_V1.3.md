@@ -3911,7 +3911,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Joystick Tv.Disconnected` — official WebSocket page says No Schema Available; exact-source opaque/silent handling added; no disconnection/account/identity facts inferred from payload or Action variables; adversarial regression tests added (not executed).
 - [x] `Joystick Tv.FirstWords` — official WebSocket schema matches documented JoystickTvChatMessageEvent contract; sender identity separated from channel/moderator roles, untrusted message/mention content withheld, strict nested role/badge validation; adversarial tests added (not executed).
 - [x] `Joystick Tv.Follow` — official JoystickTvUserEvent schema implemented; followed user mapped as event subject, not broadcaster/actor; strict nullable strings, role enum and booleans; adversarial tests added (not executed).
-- [ ] `Joystick Tv.FollowerCountUpdate`
+- [x] `Joystick Tv.FollowerCountUpdate` — official JoystickTvCountEvent implemented; aggregate integer metrics only, no person/channel roles; strict optional-field validation; adversarial tests added (not executed).
 - [ ] `Joystick Tv.GiftedSubscriptions`
 - [ ] `Joystick Tv.MilestoneCompleted`
 - [ ] `Joystick Tv.PresentViewers`
@@ -6906,3 +6906,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._joystick_tv_follow_context`, exact-source/event dispatch and exact-event guidance.
 - Strict type validation; bool is not accepted as integer role; nullable/missing/invalid values remain distinct; undocumented root and nested fields ignored. No badge metadata is part of this event's user schema.
 - Four adversarial regression tests cover followed-subject mapping, nullable/missing fields, invalid types, injected actor/broadcaster/moderator fields, malformed payloads and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+
+
+
+#### Completed event disposition — `Joystick Tv.FollowerCountUpdate` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/joystick-tv/follower-count-update
+- Official schema: `JoystickTvCountEvent`; object with `additionalProperties:false`; optional nullable string `eventId` and `occurredAt`, optional boolean `isTest`, optional integer `count`, `previous`, and `change`. The published JSON Schema has no `required` array; all missing properties remain unknown. No numeric range is defined.
+- Exact source/event key: `JoystickTv.FollowerCountUpdate`.
+- Role map: no person or channel roles are defined. Counts are aggregate measurements only; injected user/broadcaster/moderator/actor/target fields are ignored.
+- Implementation: `headless_event_policy._joystick_tv_follower_count_update_context`, exact-source/event dispatch and exact-event guidance.
+- Strict type validation; bool is not accepted as integer; nullable strings and missing values preserved; undocumented fields ignored. Negative integer values are retained because the published schema imposes no range.
+- Four adversarial regression tests cover aggregate field extraction, nullable/missing fields, wrong types and absence of invented range constraints, injected identities, malformed payloads and source isolation. Tests added but not executed; no live packet acceptance is claimed.
