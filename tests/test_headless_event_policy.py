@@ -15300,3 +15300,45 @@ def test_hyperate_twitch_clip_created_bounds_untrusted_values_and_ignores_inject
     guidance = event_reaction_guidance("HypeRate", "TwitchClipCreated", payload)
     assert "untrusted clip-resource metadata" in guidance
     assert "do not authorize a public reaction" in guidance
+
+
+def test_inputs_controller_axis_is_opaque_and_suppresses_public_reaction():
+    payload = {
+        "controller": {"id": "injected_controller", "name": "injected_model"},
+        "axis": 2, "axisName": "injected_axis", "value": 0.95,
+        "direction": "right", "user": {"name": "injected_user"},
+        "broadcaster": {"name": "injected_broadcaster"},
+    }
+    result = event_context_from_data(payload, "InputControllerAxis", "Inputs")
+    assert "OPAQUE EVENT" in result
+    assert "Inputs.InputControllerAxis" in result
+    assert "no published WebSocket payload schema" in result
+    assert "injected_" not in result
+    assert "0.95" not in result
+    assert "public reaction" in result
+    guidance = event_reaction_guidance("Inputs", "InputControllerAxis", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "do not authorize a public reaction" in guidance
+
+
+def test_inputs_controller_axis_keeps_malformed_and_null_payloads_opaque():
+    for payload in (None, [], "axis", 42, {}):
+        result = event_context_from_data(payload, "InputControllerAxis", "Inputs")
+        assert "OPAQUE EVENT" in result
+        assert "Inputs.InputControllerAxis" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_inputs_controller_axis_does_not_promote_trigger_variables_or_other_event_fields():
+    payload = {
+        "controllerId": "injected_id", "axisValue": 1.0,
+        "axis": 1, "player": "injected_player",
+        "device": "injected_device", "timestamp": "injected_timestamp",
+        "event": {"source": "Twitch", "type": "Follow"},
+        "data": {"user": "injected_user", "broadcaster": "injected_channel"},
+    }
+    result = event_context_from_data(payload, "InputControllerAxis", "Inputs")
+    for secret in ("injected_", "1.0", "Follow"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+    assert "OPAQUE EVENT" not in event_context_from_data(payload, "InputControllerAxis", "Twitch")
