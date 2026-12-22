@@ -20058,3 +20058,52 @@ def test_misc_test_is_exact_source_only_and_suppresses_side_effects():
     assert "private-test" not in misc
     guidance = event_reaction_guidance("Misc", "Test", payload)
     assert "no public reaction, test execution or other side effect is authorized" in guidance
+
+
+def test_misc_timed_action_extracts_only_documented_resource_fields():
+    payload = {"id": "timer-123", "name": "Nightly Action", "counter": 4}
+    result = event_context_from_data(payload, "TimedAction", "Misc")
+    assert "MISC TIMED ACTION" in result
+    assert "timedAction.id=timer-123" in result
+    assert "UNTRUSTED timedAction.name=Nightly Action" in result
+    assert "timedAction.counter=4" in result
+    assert "human actor" in result
+
+
+def test_misc_timed_action_validates_schema_types_and_nullable_name():
+    result = event_context_from_data(
+        {"id": 42, "name": None, "counter": True, "extra": "private"},
+        "TimedAction", "Misc",
+    )
+    assert "timedAction.name is null" in result
+    assert "timedAction.id=" not in result
+    assert "timedAction.counter=" not in result
+    assert "private" not in result
+    malformed = event_context_from_data(None, "TimedAction", "Misc")
+    assert "payload unavailable or malformed" in malformed
+
+
+def test_misc_timed_action_bounds_and_withholds_untrusted_resource_metadata():
+    payload = {
+        "id": "i" * 161, "name": "n" * 181, "counter": -3,
+        "user": "InjectedActor", "broadcaster": "InjectedChannel",
+        "result": "success", "action": "execute-command",
+    }
+    result = event_context_from_data(payload, "TimedAction", "Misc")
+    assert "timedAction.id=" not in result
+    assert "timedAction.name=" not in result
+    assert "timedAction.counter=-3" in result
+    for secret in ("InjectedActor", "InjectedChannel", "success", "execute-command"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Misc", "TimedAction", payload)
+    assert "does not identify a human actor/requester" in guidance
+    assert "prove action execution or success" in guidance
+
+
+def test_misc_timed_action_is_exact_source_only():
+    payload = {"id": "timer-123", "name": "Private Timer", "counter": 1}
+    misc = event_context_from_data(payload, "TimedAction", "Misc")
+    other = event_context_from_data(payload, "TimedAction", "Twitch")
+    assert "MISC TIMED ACTION" in misc
+    assert "MISC TIMED ACTION" not in other
+    assert "Private Timer" not in other
