@@ -16297,6 +16297,68 @@ def test_joystick_tv_subathon_ended_handles_malformed_payloads_and_source_isolat
 
 
 
+
+def test_joystick_tv_subathon_started_retains_documented_metadata_without_inventing_actor():
+    payload = {
+        "eventId": "evt-subathon-end", "occurredAt": "2026-12-22T12:00:00Z",
+        "isTest": False, "expiresAt": "2026-12-22T12:30:00Z", "expiresAtDate": None,
+    }
+    result = event_context_from_data(payload, "SubathonStarted", "JoystickTv")
+    assert "JOYSTICK TV SUBATHON STARTED" in result
+    assert "eventId=evt-subathon-end" in result
+    assert "expiresAt=2026-12-22T12:30:00Z" in result
+    assert "expiresAtDate=null" in result
+    assert "isTest=false" in result
+    assert "no public reaction is authorized" in result
+
+
+def test_joystick_tv_subathon_started_preserves_missing_null_and_invalid_values():
+    result = event_context_from_data(
+        {"eventId": None, "occurredAt": None, "expiresAt": None, "expiresAtDate": None,
+         "isTest": True}, "SubathonStarted", "JoystickTv",
+    )
+    for marker in ("eventId=null", "occurredAt=null", "expiresAt=null",
+                   "expiresAtDate=null", "isTest=true"):
+        assert marker in result
+    missing = event_context_from_data({}, "SubathonStarted", "JoystickTv")
+    assert "eventId" not in missing and "isTest" not in missing
+    invalid = event_context_from_data(
+        {"eventId": 3, "expiresAt": [], "expiresAtDate": 5, "isTest": 1},
+        "SubathonStarted", "JoystickTv",
+    )
+    for marker in ("eventId=unknown (invalid)", "expiresAt=unknown (invalid)",
+                   "expiresAtDate=unknown (invalid)", "isTest=unknown (invalid)"):
+        assert marker in invalid
+
+
+def test_joystick_tv_subathon_started_ignores_injected_roles_and_undocumented_fields():
+    payload = {
+        "expiresAt": "known-expiry", "broadcaster": {"name": "injected-channel-owner"},
+        "user": {"name": "injected-user"}, "actor": "injected-actor",
+        "reason": "injected-reason", "startedAt": "injected-time",
+    }
+    result = event_context_from_data(payload, "SubathonStarted", "JoystickTv")
+    assert "known-expiry" in result
+    for secret in ("injected-channel-owner", "injected-user", "injected-actor",
+                   "injected-reason", "injected-time"):
+        assert secret not in result
+    assert "undocumented properties ignored" in result
+
+
+def test_joystick_tv_subathon_started_handles_malformed_payloads_and_source_isolation():
+    for payload in (None, [], "started", 9):
+        result = event_context_from_data(payload, "SubathonStarted", "JoystickTv")
+        assert "malformed payload" in result
+    payload = {"expiresAt": "must-not-cross-source"}
+    other = event_context_from_data(payload, "SubathonStarted", "Twitch")
+    assert "JOYSTICK TV SUBATHON STARTED" not in other
+    assert "must-not-cross-source" not in other
+    guidance = event_reaction_guidance("JoystickTv", "SubathonStarted", payload)
+    assert "JoystickTvSubathonEvent" in guidance
+    assert "no public reaction is authorized" in guidance
+
+
+
 def test_joystick_tv_subathon_extended_retains_documented_metadata_without_inventing_actor():
     payload = {
         "eventId": "evt-subathon-end", "occurredAt": "2026-12-22T12:00:00Z",
