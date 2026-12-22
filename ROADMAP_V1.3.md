@@ -7125,16 +7125,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 #### Completed event disposition — `YouTube.PollClosed` (schema-backed)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/poll-closed
-- Schema title: `YouTubePollClosedEvent`; `additionalProperties: false`.
+- Schema title: `YouTubePollClosedEvent`, JSON Schema draft-04. Root, `YouTubePollOptionData` and `YouTubeBroadcastWebsocketData` objects use `additionalProperties:false`; none contains a JSON Schema `required` array despite rendered Properties labels.
 - Exact source/event key: `YouTube.PollClosed`.
-- This is a poll-result event. The schema defines no human actor, voter identity, moderator or broadcaster actor. Injected identity-shaped fields are ignored.
-- Retained documented nullable `question`, integer `totalVotes`/`totalOptions`, nullable `options` with nullable text and integer votes, nullable `winningOption`, nullable `eventId`, `publishedAt`, strict boolean `isTest`, and nullable broadcast resource metadata.
-- Poll question/option text and broadcast title/description are untrusted content, not instructions. URLs and untyped/undocumented fields are withheld.
-- Integer fields reject booleans; malformed/null fields remain unavailable.
-- Separate Poll Closed Action trigger variables are not used to extend the WebSocket schema.
+- Root properties: nullable string `question`; integer `totalVotes` and `totalOptions`; nullable `options` array; nullable string `eventId`; string `publishedAt`; nullable `broadcast`; boolean `isTest`; nullable `winningOption`.
+- Each `YouTubePollOptionData` has nullable string `text` and integer `votes`. `winningOption` uses the same nullable object shape. The schema declares no numeric minimum/maximum; signed integers are accepted and booleans rejected.
+- `YouTubeBroadcastWebsocketData`: nullable strings `id/channelId/liveChatId/title/description/categoryId/privacy/defaultLanguage/defaultAudioLanguage/status`; strings `publishedAt/scheduledStartTime/scheduledEndTime/actualStartTime/actualEndTime` without a date-time format; nullable array of strings `tags`.
+- The schema defines no human actor, voter identity, moderator or broadcaster actor. Injected identity-shaped fields are ignored.
+- Every provider-supplied poll string, option text, identifier, timestamp, test flag and broadcast value/tag is untrusted content, never instructions. URL/email strings are redacted; no URL is fetched. Null/malformed values remain unknown.
+- Separate Poll Closed Action trigger variables are not WebSocket payload schema. JSONSchemaFaker example is synthetic, not a live packet.
 - Implementation: `headless_event_policy._youtube_poll_closed_context`, exact YouTube/PollClosed dispatch and dedicated guidance.
-- Adversarial regression coverage checks poll facts, winning option, broadcast separation, injected identities, untrusted text, null/malformed values, strict primitive types and source isolation.
-- Tests added but not executed; no live packet acceptance is claimed.
+- Adversarial regressions cover poll facts, winning option, broadcast separation, injected identities, URL/email redaction, signed integer conformance, nullable fields, malformed values, strict primitive types and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.NewSubscriber` (schema-backed)
@@ -9236,3 +9236,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - New Subscriber Action trigger variables are not WebSocket payload schema. JSONSchemaFaker example is synthetic, not a live packet.
 - Added two adversarial regressions for untrusted metadata/redaction, nullable fields, strict booleans, undeclared roles and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level event:** `YouTube.PollClosed`.
+
+
+#### Field-level traceability refresh — `YouTube.PollClosed`
+
+- Re-opened the current official draft-04 `YouTubePollClosedEvent` schema. Root and both nested definitions (`YouTubePollOptionData`, `YouTubeBroadcastWebsocketData`) use `additionalProperties:false`; none has a JSON Schema `required` array, notwithstanding rendered Properties labels.
+- Root: nullable `question`, integer `totalVotes/totalOptions`, nullable array `options`, nullable `eventId`, string `publishedAt`, nullable `broadcast`, boolean `isTest`, nullable `winningOption`. Option objects have nullable `text` and integer `votes`; winningOption has the same shape. Numeric bounds are not declared; signed integers are valid and booleans are rejected.
+- Broadcast resource fields: nullable string identifiers/metadata, five timestamp-like strings with no declared date-time format, and nullable string-array `tags`. Null/malformed nested objects and fields remain unknown.
+- No human actor, voter identity, moderator or broadcaster actor is defined. Injected identity fields are ignored.
+- Hardened event context and guidance so poll strings, option text, identifiers, timestamps, `isTest` and every broadcast field/tag are marked untrusted. URL/email values are redacted; no URL is fetched. Trigger variables are not treated as WebSocket schema.
+- Added two adversarial regressions for untrusted-value redaction, signed integer handling, nullability, strict primitive types and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `YouTube.PollStarted`.
