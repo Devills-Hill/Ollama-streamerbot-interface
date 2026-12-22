@@ -24734,3 +24734,61 @@ def test_throne_gift_crowdfunded_is_exact_source_only_and_suppresses_side_effect
     guidance = event_reaction_guidance("Throne", "GiftCrowdfunded", payload)
     assert "financial/account action" in guidance
     assert "public reaction is authorized" in guidance
+
+
+
+def test_throne_gift_purchased_keeps_undocumented_purchase_payload_opaque():
+    payload = {
+        "purchaser": {"name": "private-purchaser"}, "buyer": "private-buyer",
+        "recipient": "private-recipient", "gifter": "private-gifter",
+        "gift": "private-gift", "product": "private-product", "campaign": "private-campaign",
+        "quantity": 3, "amount": 125.50, "currency": "EUR", "price": "€125.50",
+        "payment": "paid", "transactionId": "private-transaction",
+        "orderId": "private-order", "message": "private-message",
+    }
+    result = event_context_from_data(payload, "GiftPurchased", "Throne")
+    assert "OPAQUE EVENT: Throne.GiftPurchased" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-purchaser", "private-buyer", "private-recipient", "private-gifter",
+                   "private-gift", "private-product", "private-campaign", "125.5", "EUR",
+                   "€125.50", "paid", "private-transaction", "private-order", "private-message"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Throne", "GiftPurchased", payload)
+    assert "opaque and silent" in guidance
+    assert "No gift/order processing" in guidance
+
+
+def test_throne_gift_purchased_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"amount": None, "currency": ["EUR"]}):
+        result = event_context_from_data(payload, "GiftPurchased", "Throne")
+        assert "OPAQUE EVENT: Throne.GiftPurchased" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_throne_gift_purchased_ignores_webhook_and_action_like_fields():
+    payload = {
+        "throne.user": "trigger-user", "throne.amount": 99,
+        "webhookUrl": "https://private.example/webhook", "apiKey": "private-api-key",
+        "accessToken": "private-token", "paymentStatus": "completed",
+        "giftMessage": "private-gift-message",
+    }
+    result = event_context_from_data(payload, "GiftPurchased", "Throne")
+    for secret in ("trigger-user", "99", "https://private.example/webhook", "private-api-key",
+                   "private-token", "completed", "private-gift-message"):
+        assert secret not in result
+    assert "webhook configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_throne_gift_purchased_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"amount": 50, "currency": "EUR", "purchaser": "private-user"}
+    result = event_context_from_data(payload, "GiftPurchased", "Throne")
+    wrong_source = event_context_from_data(payload, "GiftPurchased", "Patreon")
+    wrong_type = event_context_from_data(payload, "ContributionPurchased", "Throne")
+    assert "OPAQUE EVENT: Throne.GiftPurchased" in result
+    assert "OPAQUE EVENT: Throne.GiftPurchased" not in wrong_source
+    assert "OPAQUE EVENT: Throne.GiftPurchased" not in wrong_type
+    assert "private-user" not in result
+    guidance = event_reaction_guidance("Throne", "GiftPurchased", payload)
+    assert "financial/account action" in guidance
+    assert "public reaction is authorized" in guidance
