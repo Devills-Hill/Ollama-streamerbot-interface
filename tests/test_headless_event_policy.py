@@ -23740,13 +23740,13 @@ def test_streamlabs_authenticated_ignores_integration_and_trigger_fields():
         "socket_api_token": "private-socket-token",
         "apiToken": "private-api-token",
         "oauthToken": "private-oauth-token",
-        "eventSource": "Streamlabs",
+        "eventSource": "private-event-source",
     }
     result = event_context_from_data(payload, "Authenticated", "Streamlabs")
     for secret in (
         "True", "private-channel-id", "private-account-id",
         "private-socket-token", "private-api-token", "private-oauth-token",
-        "Streamlabs",
+        "private-event-source",
     ):
         assert secret not in result
     assert "external Streamlabs Socket API protocol" in result
