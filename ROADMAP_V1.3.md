@@ -9074,3 +9074,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Replaced schema-assuming regression coverage with three adversarial tests for plausible identity/Action-field injection, null/malformed/nested payload invariance, and exact source/event isolation.
 - Tests added but not executed. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next sequential field-level event:** `Twitch.WarnedUser`.
+
+
+### Field-level schema traceability — `Twitch.WarnedUser` (corrected to opaque)
+
+- Re-opened the exact current official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/warned-user. It explicitly states **No Schema Available**; Properties says no properties are defined and both schema and generated example render as empty objects. The client example only logs the event envelope and opaque `data`.
+- There are no documented WebSocket payload properties, types, nullability rules, required fields, nested definitions or additional-property policy. Do not infer a moderator, warned user/subject, broadcaster, timestamp, Shared Chat/test flags, reason or any other fact.
+- Separate Action trigger variables and sibling moderation-event schemas are not evidence for this event's WebSocket payload contract. The empty generated example is not a live packet or installed-version guarantee.
+- Corrected the previous schema-backed implementation and guidance: `_twitch_warned_user_context` now returns fixed opaque/non-reactive output independent of payload contents. Exact Twitch + WarnedUser dispatch remains isolated; other sources/events cannot inherit it.
+- Replaced schema-assuming regressions with three adversarial tests covering plausible identity/Action-field injection, null/malformed/nested payload invariance and exact source/event isolation.
+- Tests added but not executed. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next sequential field-level event:** `Twitch.WarningAcknowledged`.
