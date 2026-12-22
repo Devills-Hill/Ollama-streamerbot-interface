@@ -4632,6 +4632,58 @@ def test_twitch_stream_online_null_roles_and_strict_optional_metadata():
     assert "TWITCH STREAM ONLINE" not in other_source
 
 
+def test_twitch_stream_online_enforces_nullable_nested_schema_fields():
+    payload = {
+        "broadcaster": {
+            "id": None, "login": "live_owner", "name": None, "type": "broadcaster",
+            "role": "injected-role", "moderator": {"login": "injected"},
+        },
+        "channelId": None, "id": "stream-1", "type": None, "channel": "live_owner",
+        "createdAt": "not-an-iso-date", "startedAt": "also-an-unformatted-string",
+        "status": None,
+        "game": {"Id": None, "Name": "Just Chatting", "BoxArtUrl": "https://must-not-leak", "IGDBId": None, "extra": "hidden"},
+        "tags": None,
+        "isInSharedChat": False, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": True,
+    }
+    result = event_context_from_data(payload, "StreamOnline", "Twitch")
+    assert "BROADCASTER (channel now live){login=live_owner, type=broadcaster}" in result
+    assert "provider_id=" not in result and "display_name=" not in result
+    assert "id=stream-1" in result and "channel=live_owner" in result
+    assert "createdAt=not-an-iso-date" in result and "startedAt=also-an-unformatted-string" in result
+    assert "game{Name=Just Chatting}" in result
+    assert "tags=" not in result
+    assert "isInSharedChat=false" in result and "isSharedChatHost=true" in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    for withheld in ("injected-role", "injected", "must-not-leak", "hidden"):
+        assert withheld not in result
+
+
+def test_twitch_stream_online_rejects_wrong_types_and_bounds_untrusted_schema_strings():
+    payload = {
+        "broadcaster": {"id": 9, "login": ["bad"], "name": False, "type": None},
+        "channelId": 4, "id": True, "type": [], "channel": {}, "status": 12,
+        "createdAt": 17, "startedAt": None,
+        "game": {"Id": 1, "Name": False, "IGDBId": {}, "BoxArtUrl": "https://private.invalid"},
+        "tags": ["ok", 7, None, " " , "x" * 81] + [f"tag-{i}" for i in range(25)],
+        "isInSharedChat": 1, "isSharedChatHost": "true",
+        "isFromSharedChatGuest": None, "isTest": False,
+        "user": {"login": "injected-user"}, "moderator": {"login": "injected-mod"},
+        "viewerCount": 1000, "title": "not-the-schema-status-field",
+    }
+    result = event_context_from_data(payload, "StreamOnline", "Twitch")
+    assert "BROADCASTER (channel now live)=unknown" in result
+    for invalid in ("channelId=", "id=", "type=", "channel=", "status=", "createdAt=", "startedAt=", "game{"):
+        assert invalid not in result
+    assert "tags=tag-0" in result
+    assert "tag-19" in result and "tag-20" not in result
+    assert "isTest=false" in result
+    for withheld in ("private.invalid", "injected-user", "injected-mod", "viewerCount", "not-the-schema-status-field", "tag-24"):
+        assert withheld not in result
+    guidance = event_reaction_guidance("Twitch", "StreamOnline", payload)
+    assert "no separate person actor" in guidance
+
+
 def test_twitch_stream_update_keeps_broadcaster_and_old_new_game_facts_distinct():
     payload = {
         "broadcaster": {"id": "channel-55", "login": "channel_owner", "name": "Channel Owner", "type": "broadcaster"},
