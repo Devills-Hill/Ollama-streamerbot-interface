@@ -3632,7 +3632,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.WaveLinkV3CreateProfileRequested` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented; profile request, profile identity/configuration, device/audio/routing and person/content facts remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkV3Disconnected` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented; disconnection state/reason/error, instance/device/audio/network and person/content facts remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkV3FocusedAppChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling implemented; focused application identity/process/window/path, focus transition, instance/device/audio and person/content facts remain unknown; adversarial regression tests added (not executed).
-- [ ] `Elgato.WaveLinkV3InputDevicesChanged`
+- [x] `Elgato.WaveLinkV3InputDevicesChanged` — official WebSocket page says No Schema Available; exact-source opaque/silent disposition implemented; no device inventory or audio facts inferred; adversarial regression tests added (not executed).
 - [ ] `Elgato.WaveLinkV3InputDeviceUpdated`
 - [ ] `Elgato.WaveLinkV3InputDspEffectsChanged`
 - [ ] `Elgato.WaveLinkV3InputGainChanged`
@@ -6353,4 +6353,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Prompt guidance prohibits inferring application or device/audio facts from undocumented fields or Action trigger variables and prohibits public reaction.
 - Implementation: `headless_event_policy._elgato_wave_link_v3_focused_app_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected application/process/window/path/focus/instance/device/audio/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Elgato.WaveLinkV3InputDevicesChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/wave-link-v3-input-devices-changed
+- Documentation result: **No Schema Available**. The client example only subscribes and logs event metadata/data. Elgato Action trigger variables are not a WebSocket payload schema.
+- Exact source/event key: `Elgato.WaveLinkV3InputDevicesChanged`.
+- Disposition: payload remains opaque. No input-device inventory, device identity/name/type, added/removed/reordered devices, connection state, hardware details, input/channel/routing/mix/profile, audio settings or levels, timestamp, Wave Link instance identity/version, person identity, broadcaster or content is inferred or extracted.
+- Prompt guidance prohibits inferring device or audio details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_wave_link_v3_input_devices_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected device/inventory/change/audio/configuration/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
