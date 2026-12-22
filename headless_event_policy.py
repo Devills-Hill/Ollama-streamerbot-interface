@@ -2835,6 +2835,42 @@ def _joystick_tv_chat_message_context(data: dict | None) -> str:
     )
 
 
+def _joystick_tv_tip_goal_increased_context(data: dict | None) -> str:
+    """Validate JoystickTvTipGoalIncreasedEvent without inventing actors or units."""
+    if not isinstance(data, dict):
+        return "JOYSTICK TV TIP GOAL INCREASED: malformed payload; goal measurement is unknown. No public reaction is authorized."
+    parts = []
+    for key in ("eventId", "occurredAt"):
+        if key not in data:
+            continue
+        value = data[key]
+        if value is None:
+            parts.append(f"{key}=null")
+        elif isinstance(value, str) and len(value) <= 256 and not any(ord(ch) < 32 for ch in value):
+            parts.append(f"{key}={value}")
+        else:
+            parts.append(f"{key}=unknown (invalid)")
+    if "isTest" in data:
+        value = data["isTest"]
+        parts.append(f"isTest={str(value).lower()}" if isinstance(value, bool)
+                     else "isTest=unknown (invalid)")
+    if "current" in data:
+        value = data["current"]
+        parts.append(
+            f"current={value}" if isinstance(value, int) and not isinstance(value, bool)
+            else "current=unknown (invalid)"
+        )
+    if set(data) - {"eventId", "occurredAt", "isTest", "current"}:
+        parts.append("undocumented properties ignored")
+    return (
+        "JOYSTICK TV TIP GOAL INCREASED: " + "; ".join(parts) +
+        ". The documented current value is a goal measurement only; the schema "
+        "does not define currency, units, increment amount, goal owner, tipper, "
+        "broadcaster or actor. Do not infer a target or previous value. No public "
+        "reaction is authorized solely by this event."
+    )
+
+
 def _joystick_tv_subscriber_count_update_context(data: dict | None) -> str:
     """Validate JoystickTvCountEvent without inventing a person or channel role."""
     context = _joystick_tv_follower_count_update_context(data)
@@ -9725,6 +9761,8 @@ def event_context_from_data(
         return _joystick_tv_gifted_subscriptions_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "subscription":
         return _joystick_tv_subscription_context(data)
+    if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "tipgoalincreased":
+        return _joystick_tv_tip_goal_increased_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "streamending":
         return _joystick_tv_stream_ending_context(data)
     if str(source or "").strip().casefold() == "joysticktv" and str(event_type or "").strip().casefold() == "streamstarted":
@@ -10698,6 +10736,8 @@ def event_reaction_guidance(
         return "JoystickTv.SubscriberCountUpdate uses JoystickTvCountEvent: nullable eventId and occurredAt strings, boolean isTest, and integer count, previous and change. Validate integers strictly (booleans are not integers); preserve missing/null/invalid distinctions and ignore undocumented fields. These are aggregate subscriber-count measurements only; no subscriber identity, broadcaster, moderator or actor is defined. The schema defines no numeric range. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "followercountupdate":
         return "JoystickTv.FollowerCountUpdate uses the JoystickTvCountEvent schema: optional nullable eventId/occurredAt strings, optional isTest boolean, and optional integer count/previous/change. The JSON Schema has no required array; absent values remain unknown. Integers exclude booleans, but the schema defines no numeric range. These are aggregate counts, not people or channel identities; no public reaction is authorized solely by this event."
+    if str(source or "").strip().casefold() == "joysticktv" and name == "tipgoalincreased":
+        return "JoystickTv.TipGoalIncreased uses JoystickTvTipGoalIncreasedEvent: nullable eventId/occurredAt strings, boolean isTest and integer current. Validate strict types, preserve missing/null/invalid distinctions and ignore undocumented fields. The schema defines no currency, unit, increment, target, previous value, goal owner, tipper, broadcaster or actor. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "subscription":
         return "JoystickTv.Subscription uses the JoystickTvUserEvent schema: nullable eventId and occurredAt strings, boolean isTest, and nullable user object. Nested user fields are nullable id/login/name strings, string type, role enum 0..4, and boolean isSubscribed/isModerator. Validate strict types, preserve missing/null/invalid distinctions and ignore undocumented fields. The user is the event-associated person only; do not infer a broadcaster, moderator actor, recipient, subscription tier, duration or gift count. No public reaction is authorized solely by this event."
     if str(source or "").strip().casefold() == "joysticktv" and name == "follow":
