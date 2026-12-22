@@ -4811,3 +4811,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3 field-level correction: re-opened the current official `Twitch.WarnedUser` WebSocket page, which explicitly says **No Schema Available**, defines no properties and shows empty schema/example objects. Corrected the unsupported schema-backed contract to exact-source opaque/silent handling; no moderator, warned user, broadcaster, timestamp, Shared Chat/test flags or reason are inferred from Action trigger variables or sibling schemas. Added three adversarial regressions for plausible identity/trigger injection, payload invariance and exact source/event isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level event: `Twitch.WarningAcknowledged`.
+
+
+## December 22, 2026
+- V1.3 field-level traceability refresh: re-opened current official \`Twitch.WarningAcknowledged\` schema and confirmed nullable user/broadcaster identities, no root or nested required arrays, strict Shared Chat/test booleans, string timestamp without format, nullable untrusted reason, and no moderator/actor role. Hardened reason handling by bounding raw input before normalization and correcting URL/email redaction; added two adversarial regressions. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level event pointer to be checked against the ordered roadmap inventory.
