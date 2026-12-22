@@ -14223,3 +14223,49 @@ def test_fourthwall_donation_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "Donation", "Fourthwall")
         assert "OPAQUE EVENT: Fourthwall.Donation" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_fourthwall_gift_draw_ended_is_opaque_and_suppresses_injected_draw_facts():
+    payload = {
+        "drawId": "private-draw-id",
+        "drawName": "Injected Draw",
+        "campaign": "private-campaign",
+        "prize": {"name": "private prize"},
+        "winner": {"id": "winner-secret", "name": "Injected Winner"},
+        "entrant": {"login": "injected_entrant"},
+        "participants": [{"id": "participant-secret"}],
+        "gift": {"name": "injected gift"},
+        "orderId": "private-order",
+        "quantity": 25,
+        "eligible": True,
+        "status": "completed",
+        "endedAt": "private timestamp",
+        "donor": {"name": "Injected Donor"},
+        "recipient": {"name": "Injected Recipient"},
+        "broadcaster": {"login": "injected_broadcaster"},
+    }
+    result = event_context_from_data(payload, "GiftDrawEnded", "Fourthwall")
+    assert "OPAQUE EVENT: Fourthwall.GiftDrawEnded" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-draw-id", "Injected Draw", "private-campaign",
+        "private prize", "winner-secret", "Injected Winner",
+        "injected_entrant", "participant-secret", "injected gift",
+        "private-order", "25", "completed", "private timestamp",
+        "Injected Donor", "Injected Recipient", "injected_broadcaster",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Fourthwall", "GiftDrawEnded", payload)
+    assert "opaque and silent" in guidance
+    assert "winner/entrant/participant identity" in guidance
+    assert "no public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "GiftDrawEnded"
+    )
+
+
+def test_fourthwall_gift_draw_ended_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"winner": None, "prize": {"name": "injected"}}):
+        result = event_context_from_data(payload, "GiftDrawEnded", "Fourthwall")
+        assert "OPAQUE EVENT: Fourthwall.GiftDrawEnded" in result
+        assert "no published WebSocket payload schema" in result
