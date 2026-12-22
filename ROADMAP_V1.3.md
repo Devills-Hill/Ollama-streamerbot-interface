@@ -4950,7 +4950,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Shopify (2)
 
-- [ ] `Shopify.OrderCreated`
+- [x] `Shopify.OrderCreated` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; Shopify integration/webhook state and Order Created Action trigger variables are not WebSocket schema; regression tests added (not executed).
 - [ ] `Shopify.OrderPaid`
 
 #### Speaker.bot (2)
@@ -7939,3 +7939,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Follow-up to telemetry chart animation: the moving 30-second window exposed a blank tail between the latest real sample and the live edge. The animation now adds a render-only endpoint at the current time, holding the most recent measured value horizontally until the next sample arrives. This endpoint is never added to measurement history, accessibility sample counts, or telemetry data.
 - Implementation commit: `c9fc9ce2794ac71716b5b1d2935e0f2e5d2babc3`.
 - Browser verification pending deployment. No GitHub Actions were used.
+
+
+#### Completed event disposition — `Shopify.OrderCreated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/shopify/order-created
+- Documentation result: **No Schema Available**. The generic client example only logs the event envelope and data. The separate Shopify Order Created Action trigger page exposes order/customer variables, but Action trigger variables and Shopify integration/webhook state are not a WebSocket payload schema.
+- Exact source/event key: `Shopify.OrderCreated`.
+- Disposition: payload is opaque; no customer, buyer, purchaser, order, line-item, product, variant, seller, store, shop, account, user, broadcaster, channel, order number, amount, currency, tax, discount, payment, financial status, address, email, note, marketing consent, landing/referring site, timestamp, fulfillment, confirmation, status, result or other payload fact is inferred or extracted.
+- Supplied content remains untrusted. Order/payment/refund/fulfillment/customer/account operations, credential access, public reactions and other side effects are not authorized.
+- Implementation: `headless_event_policy._shopify_order_created_context` with exact source/event dispatch and dedicated silent reaction guidance.
+- Regression coverage added for payload leakage, malformed/empty payloads, injected Action-variable-like fields, source isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
