@@ -8009,7 +8009,7 @@ def test_youtube_poll_updated_rejects_malformed_values_and_withholds_urls():
     assert "poll.totalVotes=" not in result and "poll.totalOptions=" not in result
     assert "option[0]{" not in result
     assert "option[2]{UNTRUSTED text=Valid, votes=0}" in result
-    assert "example.invalid" not in result and "user@" not in result
+    assert "[link]" in result and "[email]" in result and "example.invalid" not in result and "user@" not in result
     assert "eventId=" not in result and "publishedAt=" not in result
     assert "isTest=" not in result and "broadcast=unknown" in result
     assert "must-not-be-used" not in result
@@ -8043,8 +8043,8 @@ def test_youtube_poll_started_extracts_documented_poll_and_broadcast_facts_only(
     assert "option[0]{UNTRUSTED text=Action, votes=0}" in result
     assert "option[1]{UNTRUSTED text=Adventure, votes=0}" in result
     assert "winningOption" not in result and "injected winner" not in result
-    assert "eventId=poll-start-55" in result and "isTest=true" in result
-    assert "broadcast.channelId=channel-55" in result
+    assert "UNTRUSTED eventId=poll-start-55" in result and "UNTRUSTED isTest=true" in result
+    assert "UNTRUSTED broadcast.channelId=channel-55" in result
     assert "UNTRUSTED broadcast.title=Poll night" in result
     for secret in ("injected-user", "injected-mod", "injected-broadcaster",
                    "injected-voter"):
@@ -29659,4 +29659,63 @@ def test_youtube_poll_closed_schema_nullability_and_integer_conformance_are_docu
                    "five timestamp-like strings without a date-time format",
                    "Integers accept signed values and reject booleans",
                    "Poll Closed Action trigger variables are not WebSocket schema"):
+        assert phrase in guidance
+
+
+def test_youtube_poll_started_redacts_urls_and_marks_all_provider_strings_untrusted():
+    payload = {
+        "question": "Visit https://poll.invalid and email host@example.com",
+        "totalVotes": -3, "totalOptions": 2,
+        "options": [{"text": "Click www.option.invalid now", "votes": -2},
+                    {"text": "email option@example.com", "votes": 5}],
+        "eventId": "event https://id.invalid",
+        "publishedAt": "timestamp https://time.invalid",
+        "isTest": True,
+        "broadcast": {
+            "id": "broadcast https://id.invalid", "channelId": "channel",
+            "liveChatId": "chat", "title": "Title https://title.invalid",
+            "description": "Mail owner@example.com", "categoryId": "category",
+            "privacy": "public", "defaultLanguage": "en", "defaultAudioLanguage": "en",
+            "status": "live", "publishedAt": "raw-published",
+            "scheduledStartTime": "raw-start", "scheduledEndTime": "raw-end",
+            "actualStartTime": "raw-actual-start", "actualEndTime": "raw-actual-end",
+            "tags": ["tag https://tag.invalid", "safe"]},
+    }
+    result = event_context_from_data(payload, "PollStarted", "YouTube")
+    for marker in ("UNTRUSTED poll.question=Visit [link] and email [email]",
+                   "poll.totalVotes=-3", "poll.totalOptions=2",
+                   "UNTRUSTED text=Click [link] now",
+                   "UNTRUSTED text=email [email]",
+                   "UNTRUSTED eventId=event [link]",
+                   "UNTRUSTED publishedAt=timestamp [link]",
+                   "UNTRUSTED isTest=true",
+                   "UNTRUSTED broadcast.id=broadcast [link]",
+                   "UNTRUSTED broadcast.title=Title [link]",
+                   "UNTRUSTED broadcast.description=Mail [email]",
+                   "UNTRUSTED broadcast.tags=tag [link], safe"):
+        assert marker in result
+    for secret in ("poll.invalid", "option.invalid", "id.invalid", "time.invalid",
+                   "title.invalid", "tag.invalid", "example.com"):
+        assert secret not in result
+
+
+def test_youtube_poll_started_schema_nullability_and_integer_conformance_are_documented():
+    payload = {
+        "question": None, "totalVotes": -1, "totalOptions": 0,
+        "options": None, "eventId": None, "publishedAt": "not-date-formatted",
+        "broadcast": None, "isTest": False,
+        "winningOption": {"text": "must-not-be-used"},
+        "user": {"id": "must-not-be-used"},
+    }
+    result = event_context_from_data(payload, "PollStarted", "YouTube")
+    assert "poll.totalVotes=-1" in result and "poll.totalOptions=0" in result
+    assert "broadcast=unknown" in result
+    assert "UNTRUSTED isTest=false" in result
+    assert "must-not-be-used" not in result
+    guidance = event_reaction_guidance("YouTube", "PollStarted", payload)
+    for phrase in ("no JSON Schema required array", "nullable options array",
+                   "five timestamp-like strings without a date-time format",
+                   "No winningOption exists in this schema",
+                   "Integers accept signed values and reject booleans",
+                   "Poll Started Action trigger variables are not WebSocket schema"):
         assert phrase in guidance
