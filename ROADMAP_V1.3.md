@@ -4161,7 +4161,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Kick.SevenTVEmoteRemoved` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
 - [x] `Kick.StreamOffline` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
 - [x] `Kick.StreamOnline` — official docs have no payload schema; exact-source opaque/silent handling; four adversarial tests added (not executed).
-- [ ] `Kick.Subscription`
+- [x] `Kick.Subscription` — schema-backed subscriber contract; strict nullable/type handling, anonymity not applicable; four adversarial tests added (not executed).
 - [ ] `Kick.UserBanned`
 - [ ] `Kick.UserTimedOut`
 - [ ] `Kick.ViewerCountUpdate`
@@ -7152,3 +7152,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._kick_stream_online_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for stream-like payload leakage, malformed/empty payloads, injected Action-variable/identity fields, exact-source isolation and public-reaction suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Kick.Subscription` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/kick/subscription
+- Schema: `KickUserSubEvent`, object with `additionalProperties:false`; documented properties are `user` (nullable KickBaseUser), integer `duration`, string `subscribedAt`/`expiresAt`, and boolean `isTest`. The published JSON Schema has no top-level or nested `required` array, notwithstanding the page's property summary labels; missing properties therefore remain unknown rather than being fabricated.
+- KickBaseUser documents nullable string `id`/`login`/`name`/`profilePicture`, string `type`, role enum 0–4, and boolean `isSubscribed`.
+- Role map: `user` is the subscriber only. No gifter, broadcaster, moderator, recipient or requester role is defined.
+- Implementation: `headless_event_policy._kick_subscription_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Validation: strict string/boolean/integer/enum checks (booleans excluded from integer fields); missing/null/invalid states remain distinct; timestamps are bounded but unparsed; profile-picture URLs withheld and never fetched; undocumented properties ignored. Negative duration is retained as schema-valid integer because no numeric range is specified.
+- `isTest=true` suppresses public reactions; event alone does not authorize public output.
+- Regression coverage added for subscriber role and facts, missing/null/invalid values, nested/injected fields, test suppression, and exact-source isolation.
+- Tests were added but not executed; no live packet acceptance is claimed.
