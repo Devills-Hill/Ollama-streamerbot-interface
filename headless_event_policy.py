@@ -1625,7 +1625,7 @@ def _youtube_member_milestone_context(data: dict | None) -> str:
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
             return None
-        clean = re.sub(r"(?i)\\bhttps?://\\S+|\\bwww\\.\\S+|\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b", "[redacted]", clean)
+        clean = re.sub(r"(?i)\bhttps?://\S+|\bwww\.\S+|\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[redacted]", clean)
         return clean
 
     parts = ["YOUTUBE MEMBER MILESTONE; data.user is the membership milestone member; broadcast is channel/resource context only."]
