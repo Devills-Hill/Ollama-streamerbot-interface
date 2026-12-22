@@ -4302,3 +4302,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `Kick.ChannelUpdate`. Implemented the documented `KickChannelUpdateEvent` contract with optional nullable strings, optional integer category IDs and optional boolean `is_test`; preserved missing/null/invalid distinctions, withheld untrusted channel/category text and thumbnail URLs, and inferred no human actor. Added four adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.ChatMessage`.
+
+
+## December 22, 2026
+- V1.3: completed `Kick.SevenTVEmoteAdded` against the official `EmoteHandlerEmoteData` WebSocket schema. Added exact-source resource-only context for nullable name/type and boolean zeroWidth, preserving missing/null/invalid distinctions and ignoring undocumented fields. No human creator/actor is defined; imageUrl is withheld and never fetched. Added four adversarial regression tests for schema fields, URL withholding, malformed/null/wrong-type values, injected identities/content and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.SevenTVEmoteRemoved`.
