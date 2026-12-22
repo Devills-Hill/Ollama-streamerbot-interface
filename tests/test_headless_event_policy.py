@@ -12100,3 +12100,53 @@ def test_elgato_wave_link_disconnected_is_opaque_for_null_and_malformed_payloads
         result = event_context_from_data(payload, "WaveLinkDisconnected", "Elgato")
         assert "OPAQUE EVENT: Elgato.WaveLinkDisconnected" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_wave_link_filter_added_is_opaque_and_source_isolated():
+    payload = {
+        "filter": {"id": "private-filter-id", "name": "Private filter", "type": "private-type"},
+        "plugin": {"id": "private-plugin", "name": "Private plugin"},
+        "effect": {"name": "Private effect", "configuration": "private-config"},
+        "input": {"id": "private-input", "name": "Private input"},
+        "output": {"id": "private-output", "name": "Private output"},
+        "device": {"id": "private-device", "name": "Private device"},
+        "routing": "private-routing", "channel": "private-channel",
+        "mix": "private-mix", "profile": "private-profile",
+        "bypassed": False, "enabled": True,
+        "parameters": {"gain": 99, "secret": "private-parameter"},
+        "order": 7, "timestamp": "private-timestamp",
+        "waveLink": {"id": "private-instance", "version": "private-version"},
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content",
+    }
+    result = event_context_from_data(payload, "WaveLinkFilterAdded", "Elgato")
+    assert "OPAQUE EVENT: Elgato.WaveLinkFilterAdded" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-filter-id", "Private filter", "private-type",
+        "private-plugin", "Private plugin", "Private effect", "private-config",
+        "private-input", "Private input", "private-output", "Private output",
+        "private-device", "Private device", "private-routing", "private-channel",
+        "private-mix", "private-profile", "False", "True", "99",
+        "private-parameter", "private-timestamp", "private-instance",
+        "private-version", "injected_owner", "injected_user",
+        "injected_broadcaster", "private content",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "WaveLinkFilterAdded", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "WaveLinkFilterAdded"
+    )
+
+
+def test_elgato_wave_link_filter_added_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"filter": None, "parameters": ["bad"]}):
+        result = event_context_from_data(payload, "WaveLinkFilterAdded", "Elgato")
+        assert "OPAQUE EVENT: Elgato.WaveLinkFilterAdded" in result
+        assert "no published WebSocket payload schema" in result
