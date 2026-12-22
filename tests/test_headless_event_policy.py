@@ -27468,3 +27468,88 @@ def test_twitch_chat_subscriber_mode_off_exact_source_and_event_isolation():
     other_event = event_context_from_data(payload, "ChatSubscriberModeOn", "Twitch")
     assert "OPAQUE STATUS EVENT: Twitch.ChatSubscriberModeOn" in other_event
     assert "private_mod" not in other_event
+
+
+def test_twitch_cheer_schema_fields_and_identity_roles_are_separate():
+    payload = {
+        "user": {"id": "cheerer-id", "login": "cheerer_login", "name": "Cheerer", "type": "viewer"},
+        "broadcaster": {"id": "channel-id", "login": "channel_login", "name": "Channel", "type": "broadcaster"},
+        "sharedChatSource": {"id": "source-id", "login": "source_login", "name": "Source", "type": "user"},
+        "anonymous": False, "bits": 250, "text": "Great stream https://example.invalid user@example.invalid",
+        "messageId": "message-250", "createdAt": "2026-12-22T21:00:00Z",
+        "isReply": True, "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "emotes": [{"Name": "Kappa", "Type": "global", "StartIndex": 0, "EndIndex": 4,
+                    "ImageUrl": "https://private.invalid/emote.png"}],
+        "cheerEmotes": [{"Name": "Cheer250", "Type": "cheermote", "Bits": 250,
+                         "StartIndex": 5, "EndIndex": 10, "ImageUrl": "https://private.invalid/cheer.png"}],
+    }
+    result = event_context_from_data(payload, "Cheer", "Twitch")
+    assert "CHEERER (user; never substitute broadcaster){provider_id=cheerer-id, login=cheerer_login, display_name=Cheerer}" in result
+    assert "CHANNEL BROADCASTER (channel context only; not the cheerer){provider_id=channel-id, login=channel_login, display_name=Channel}" in result
+    assert "SHARED CHAT SOURCE CHANNEL (context only; not the cheerer){provider_id=source-id, login=source_login, display_name=Source}" in result
+    assert "anonymous=false" in result and "bits=250" in result
+    assert "UNTRUSTED CHEER MESSAGE TEXT" in result and "[link]" in result and "[email]" in result
+    assert "message_id=message-250" in result and "createdAt=2026-12-22T21:00:00Z" in result
+    assert "isReply=true" in result and "isInSharedChat=true" in result
+    assert "isSharedChatHost=false" in result and "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "Kappa (global)" in result and "Cheer250 (cheermote) [250 bits]" in result
+    assert "private.invalid" not in result
+
+
+def test_twitch_cheer_anonymous_or_null_cheerer_never_falls_back_to_channel():
+    payload = {
+        "user": None,
+        "broadcaster": {"id": "channel-id", "login": "channel_login", "name": "Channel"},
+        "sharedChatSource": {"id": "source-id", "login": "source_login", "name": "Source"},
+        "anonymous": True, "bits": 100,
+    }
+    result = event_context_from_data(payload, "Cheer", "Twitch")
+    assert "CHEERER (user; never substitute broadcaster)=unknown" in result
+    assert "CHANNEL BROADCASTER (channel context only; not the cheerer){provider_id=channel-id" in result
+    assert "SHARED CHAT SOURCE CHANNEL (context only; not the cheerer){provider_id=source-id" in result
+    assert "anonymous=true" in result and "bits=100" in result
+    assert "CHEERER" in event_reaction_guidance("Twitch", "Cheer", payload)
+
+
+def test_twitch_cheer_rejects_malformed_schema_field_types_and_bounds_nested_lists():
+    payload = {
+        "user": {"id": 7, "login": ["bad"], "name": " Valid ", "type": "viewer"},
+        "broadcaster": [], "sharedChatSource": "bad",
+        "anonymous": "false", "bits": True, "text": 42, "messageId": 999, "createdAt": 123,
+        "isReply": 1, "isInSharedChat": "true", "isSharedChatHost": None,
+        "isFromSharedChatGuest": 0, "isTest": False,
+        "emotes": [{"Name": "Good", "Type": "ok"}, {"Name": ["bad"], "Type": "bad"}] * 25,
+        "cheerEmotes": [{"Name": "GoodCheer", "Type": "bits", "Bits": True},
+                        {"Name": "ValidCheer", "Type": "bits", "Bits": 10}],
+    }
+    result = event_context_from_data(payload, "Cheer", "Twitch")
+    assert "CHEERER (user; never substitute broadcaster){display_name=Valid}" in result
+    assert "provider_id=7" not in result and "login=['bad']" not in result
+    assert "CHANNEL BROADCASTER (channel context only; not the cheerer)=unknown" in result
+    assert "SHARED CHAT SOURCE CHANNEL (context only; not the cheerer)=unknown" in result
+    for invalid in ("anonymous=", "bits=", "message_id=", "createdAt=", "isReply=", "isInSharedChat=", "isSharedChatHost=", "isFromSharedChatGuest="):
+        assert invalid not in result
+    assert "isTest=false" in result
+    assert "Good (ok)" in result and "ValidCheer (bits) [10 bits]" in result
+    assert "True bits" not in result
+
+
+def test_twitch_cheer_withholds_untyped_parts_reply_meta_and_is_source_scoped():
+    payload = {
+        "user": {"login": "real_cheerer"}, "broadcaster": {"login": "channel"},
+        "anonymous": False, "bits": 50,
+        "parts": [{"type": "mention", "userLogin": "injected_mention", "text": "@injected_mention"}],
+        "reply": {"userLogin": "injected_reply", "userName": "Injected Reply", "msgBody": "private reply"},
+        "meta": {"firstMessage": True, "internal": True, "isMe": True},
+        "extra": {"login": "injected_extra"},
+    }
+    other_source = event_context_from_data(payload, "Cheer", "YouTube")
+    assert "OPAQUE EVENT: YouTube.Cheer" in other_source
+    assert "real_cheerer" not in other_source
+    result = event_context_from_data(payload, "Cheer", "Twitch")
+    for secret in ("injected_mention", "injected_reply", "Injected Reply", "private reply", "firstMessage", "injected_extra"):
+        assert secret not in result
+    assert "real_cheerer" in result and "bits=50" in result
+    guidance = event_reaction_guidance("Twitch", "Cheer", payload)
+    assert "Twitch.Cheer" in guidance
