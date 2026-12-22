@@ -23229,3 +23229,65 @@ def test_stream_loots_pack_gifted_is_exact_source_only_and_suppresses_side_effec
     guidance = event_reaction_guidance("StreamLoots", "PackGifted", payload)
     assert "No gifting/purchase/refund operation" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_stream_loots_pack_purchased_keeps_undocumented_purchase_payload_opaque():
+    payload = {
+        "username": "private-buyer", "user": {"login": "injected_buyer"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "packName": "private-pack", "packId": "private-pack-id",
+        "quantity": 3, "price": 99.95, "amount": 88.5,
+        "currency": "EUR", "paymentMethod": "private-method",
+        "transactionId": "private-transaction", "orderId": "private-order",
+        "receipt": "private-receipt", "message": "private-message",
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "PackPurchased", "StreamLoots")
+    assert "OPAQUE EVENT: StreamLoots.PackPurchased" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-buyer", "injected_buyer", "injected_broadcaster",
+        "private-pack", "private-pack-id", "99.95", "88.5", "EUR",
+        "private-method", "private-transaction", "private-order",
+        "private-receipt", "private-message", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamLoots", "PackPurchased", payload)
+    assert "opaque and silent" in guidance
+    assert "no purchase/order/payment/refund operation" in guidance
+
+
+def test_stream_loots_pack_purchased_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"packName": None, "buyer": ["bad"]}):
+        result = event_context_from_data(payload, "PackPurchased", "StreamLoots")
+        assert "OPAQUE EVENT: StreamLoots.PackPurchased" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_stream_loots_pack_purchased_ignores_trigger_and_integration_fields():
+    payload = {
+        "packName": "private-pack", "packId": "private-id",
+        "quantity": 5, "price": 100, "currency": "EUR",
+        "alertsWidgetUrl": "private-widget-url", "accessToken": "private-token",
+        "eventSource": "StreamLoots", "purchaseStatus": "paid",
+    }
+    result = event_context_from_data(payload, "PackPurchased", "StreamLoots")
+    for secret in ("private-pack", "private-id", "5", "100", "EUR",
+                   "private-widget-url", "private-token", "paid"):
+        assert secret not in result
+    assert "Pack Purchased Action trigger" in result
+    assert "Documentation Needed" in result
+
+
+def test_stream_loots_pack_purchased_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"packName": "private-pack", "buyer": "private-buyer"}
+    result = event_context_from_data(payload, "PackPurchased", "StreamLoots")
+    wrong_source = event_context_from_data(payload, "PackPurchased", "StreamElements")
+    wrong_type = event_context_from_data(payload, "PackGifted", "StreamLoots")
+    assert "OPAQUE EVENT: StreamLoots.PackPurchased" in result
+    assert "OPAQUE EVENT: StreamLoots.PackPurchased" not in wrong_source
+    assert "OPAQUE EVENT: StreamLoots.PackPurchased" not in wrong_type
+    assert "private-pack" not in result
+    guidance = event_reaction_guidance("StreamLoots", "PackPurchased", payload)
+    assert "no purchase/order/payment/refund operation" in guidance
+    assert "public reaction is authorized" in guidance
