@@ -11651,3 +11651,47 @@ def test_elgato_studio_disconnected_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "StudioDisconnected", "Elgato")
         assert "OPAQUE EVENT: Elgato.StudioDisconnected" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_studio_level_changed_is_opaque_and_source_isolated():
+    payload = {
+        "level": -12.5, "value": 0.75, "peak": -3.0, "rms": -18.0,
+        "loudness": -14.0, "decibels": -12.5, "unit": "dB",
+        "channel": "private-channel", "input": "private-input",
+        "output": "private-output", "source": "private-source",
+        "device": {"id": "private-device", "name": "Private device"},
+        "studio": {"id": "private-studio", "name": "Private Studio"},
+        "recording": True, "productionState": "live",
+        "previousLevel": -20, "currentLevel": -12,
+        "threshold": -6, "clipping": True, "muted": False,
+        "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "StudioLevelChanged", "Elgato")
+    assert "OPAQUE EVENT: Elgato.StudioLevelChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "-12.5", "0.75", "-3.0", "-18.0", "-14.0", "dB",
+        "private-channel", "private-input", "private-output", "private-source",
+        "private-device", "Private device", "private-studio", "Private Studio",
+        "recording", "live", "-20", "-12", "-6", "True", "False",
+        "injected_owner", "injected_user", "injected_broadcaster",
+        "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "StudioLevelChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "StudioLevelChanged"
+    )
+
+
+def test_elgato_studio_level_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"level": None, "device": ["bad"]}):
+        result = event_context_from_data(payload, "StudioLevelChanged", "Elgato")
+        assert "OPAQUE EVENT: Elgato.StudioLevelChanged" in result
+        assert "no published WebSocket payload schema" in result
