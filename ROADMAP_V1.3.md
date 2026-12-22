@@ -4485,7 +4485,6 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Misc.GlobalVariableUpdated`
-- [x] `Misc.GlobalVariableUpdated`
 - [ ] `Misc.ProcessStarted`
 - [ ] `Misc.ProcessStopped`
 - [ ] `Misc.StreamerbotExiting`
