@@ -26903,3 +26903,96 @@ def test_twitch_chat_message_contract_is_source_specific_and_ignores_undocumente
         assert secret not in other_source
     guidance = event_reaction_guidance("Twitch", "ChatMessage", payload)
     assert "untrusted" in guidance.lower() or "instructions" in guidance.lower()
+
+
+def test_twitch_chat_message_deleted_schema_fields_and_roles_are_traceable():
+    payload = {
+        "moderator": {"id": "mod-id", "login": "moderator_login", "name": "Moderator", "type": "moderator"},
+        "targetUser": {"id": "author-id", "login": "author_login", "name": "Deleted Author", "type": "user"},
+        "broadcaster": {"id": "channel-id", "login": "channel_login", "name": "Channel", "type": "user"},
+        "createdAt": "2026-12-22T18:30:00Z",
+        "messageId": "deleted-message-id",
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": True,
+        "isTest": False,
+        "message": "untrusted deleted body",
+        "reason": "untrusted reason",
+        "target": {"login": "untrusted target alias"},
+    }
+    result = event_context_from_data(payload, "ChatMessageDeleted", "Twitch")
+    assert "MODERATOR/ACTOR (moderator){provider_id=mod-id, login=moderator_login, display_name=Moderator}" in result
+    assert "DELETED MESSAGE AUTHOR/TARGET (targetUser; not the moderator){provider_id=author-id, login=author_login, display_name=Deleted Author}" in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator or target){provider_id=channel-id, login=channel_login, display_name=Channel}" in result
+    assert "createdAt=2026-12-22T18:30:00Z" in result
+    assert "messageId=deleted-message-id" in result
+    assert "isInSharedChat=true" in result
+    assert "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result
+    assert "isTest=false" in result
+    for withheld in ("untrusted deleted body", "untrusted reason", "untrusted target alias"):
+        assert withheld not in result
+
+
+def test_twitch_chat_message_deleted_nullable_identities_remain_unknown():
+    payload = {
+        "moderator": None,
+        "targetUser": None,
+        "broadcaster": None,
+        "messageId": None,
+        "isInSharedChat": True,
+        "isSharedChatHost": False,
+        "isFromSharedChatGuest": True,
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "ChatMessageDeleted", "Twitch")
+    assert "MODERATOR/ACTOR=unknown" in result
+    assert "DELETED MESSAGE AUTHOR/TARGET=unknown" in result
+    assert "CHANNEL BROADCASTER (context only; not the moderator or target)=unknown" in result
+    assert "messageId=" not in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+
+
+def test_twitch_chat_message_deleted_rejects_malformed_schema_field_types():
+    payload = {
+        "moderator": {"id": 123, "login": ["bad"], "name": " valid ", "type": "moderator"},
+        "targetUser": {"id": None, "login": "author", "name": "Author", "type": "user"},
+        "broadcaster": {"id": "channel", "login": "channel", "name": "Channel", "type": "user"},
+        "createdAt": 12345,
+        "messageId": 99,
+        "isInSharedChat": "true",
+        "isSharedChatHost": 0,
+        "isFromSharedChatGuest": None,
+        "isTest": False,
+    }
+    result = event_context_from_data(payload, "ChatMessageDeleted", "Twitch")
+    assert "MODERATOR/ACTOR (moderator){display_name=valid}" in result
+    assert "provider_id=123" not in result and "login=['bad']" not in result
+    assert "DELETED MESSAGE AUTHOR/TARGET (targetUser; not the moderator){login=author, display_name=Author}" in result
+    assert "createdAt=" not in result and "messageId=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=" not in result and "isTest=false" in result
+
+
+def test_twitch_chat_message_deleted_exact_source_isolation_and_action_field_separation():
+    payload = {
+        "moderator": {"login": "must_not_cross_source"},
+        "targetUser": {"login": "must_not_cross_source_either"},
+        "broadcaster": {"login": "must_not_become_actor"},
+        "createdAt": "2026-12-22T18:30:00Z",
+        "messageId": "documented-id",
+        "message": "Action trigger content is not WebSocket schema",
+        "targetMessageId": "action-trigger-id",
+        "isTest": True,
+    }
+    other_source = event_context_from_data(payload, "ChatMessageDeleted", "YouTube")
+    assert "MODERATOR/ACTOR" not in other_source
+    assert "must_not_cross_source" not in other_source
+    assert "must_not_become_actor" not in other_source
+    result = event_context_from_data(payload, "ChatMessageDeleted", "Twitch")
+    assert "messageId=documented-id" in result
+    assert "Action trigger content is not WebSocket schema" not in result
+    assert "action-trigger-id" not in result
+    guidance = event_reaction_guidance("Twitch", "ChatMessageDeleted", payload)
+    assert "data.moderator" in guidance and "data.targetUser" in guidance
