@@ -6253,33 +6253,56 @@ def test_youtube_broadcast_added_handles_null_malformed_resource_and_strict_type
         result = event_context_from_data(payload_value, "BroadcastAdded", "YouTube")
         assert "YOUTUBE BROADCAST ADDED" in result
 
-def test_youtube_betterttv_emote_removed_keeps_undocumented_payload_opaque():
+def test_youtube_betterttv_emote_removed_renders_schema_backed_resource_without_actor():
     payload = {
-        "name": "InjectedEmote", "type": "BTTVChannel", "imageUrl": "https://cdn.example/emote.png",
-        "zeroWidth": True, "user": {"id": "injected-user"},
-        "creator": {"id": "injected-creator"}, "moderator": {"id": "injected-moderator"},
-        "broadcaster": {"id": "injected-channel"}, "createdAt": "2026-12-21T23:45:00Z",
-        "message": "fake trigger metadata",
+        "name": "WaveHello", "type": "BTTVChannel",
+        "imageUrl": "https://cdn.example/emote.png", "zeroWidth": True,
+        "user": {"id": "injected-user"}, "creator": {"id": "injected-creator"},
+        "moderator": {"id": "injected-moderator"}, "broadcaster": {"id": "injected-channel"},
+        "createdAt": "2026-12-21T23:45:00Z",
     }
     result = event_context_from_data(payload, "BetterTTVEmoteRemoved", "YouTube")
-    assert "OPAQUE YOUTUBE EVENT: BetterTTV emote removed" in result
-    assert "no WebSocket payload schema is published" in result
-    for secret in ("InjectedEmote", "BTTVChannel", "cdn.example", "injected-user",
-                   "injected-creator", "injected-moderator", "injected-channel",
-                   "2026-12-21", "fake trigger metadata"):
+    assert "YOUTUBE RESOURCE EVENT: BetterTTV emote removed" in result
+    assert "no human actor or event subject is defined" in result
+    assert "emote_name=WaveHello" in result and "emote_type=BTTVChannel" in result
+    assert "zero_width=true" in result
+    for secret in ("cdn.example", "injected-user", "injected-creator", "injected-moderator",
+                   "injected-channel", "2026-12-21"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BetterTTVEmoteRemoved", payload)
-    assert "has no published WebSocket payload schema" in guidance
-    assert "Do not create a public reaction" in guidance
+    assert "not a human action" in guidance
+    assert "There is no actor, creator, user, moderator or broadcaster identity" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BetterTTVEmoteRemoved")
-    assert "OPAQUE YOUTUBE EVENT" not in other_source
+    assert "YOUTUBE RESOURCE EVENT" not in other_source
 
 
-def test_youtube_betterttv_emote_removed_stays_opaque_for_null_and_non_object_payloads():
-    for payload in (None, [], "bad", 0, {"user": None, "name": None}):
-        result = event_context_from_data(payload, "BetterTTVEmoteRemoved", "YouTube")
-        assert "OPAQUE YOUTUBE EVENT: BetterTTV emote removed" in result
-        assert "InjectedEmote" not in result
+def test_youtube_betterttv_emote_removed_preserves_nullable_fields_and_strict_types():
+    payload = {
+        "name": None, "type": 42, "imageUrl": {"url": "https://private.example"},
+        "zeroWidth": "true", "actor": {"id": "must-not-leak"},
+    }
+    result = event_context_from_data(payload, "BetterTTVEmoteRemoved", "YouTube")
+    assert "YOUTUBE RESOURCE EVENT: BetterTTV emote removed" in result
+    assert "emote_name=" not in result and "emote_type=" not in result
+    assert "zero_width=" not in result
+    assert "private.example" not in result and "must-not-leak" not in result
+    for payload_value in (None, [], "bad", 0):
+        result = event_context_from_data(payload_value, "BetterTTVEmoteRemoved", "YouTube")
+        assert "YOUTUBE RESOURCE EVENT: BetterTTV emote removed" in result
+        assert "metadata unknown" in result
+
+
+def test_youtube_betterttv_emote_removed_bounds_metadata_and_ignores_nested_urls():
+    payload = {
+        "name": "N" * 101, "type": "T" * 101, "zeroWidth": False,
+        "imageUrl": "https://cdn.private.invalid/image.png",
+        "metadata": {"imageUrl": "https://nested.private.invalid"},
+    }
+    result = event_context_from_data(payload, "BetterTTVEmoteRemoved", "YouTube")
+    assert "emote_name=" not in result and "emote_type=" not in result
+    assert "zero_width=false" in result
+    assert "private.invalid" not in result
+
 
 def test_youtube_gift_membership_received_keeps_undocumented_payload_opaque():
     payload = {
