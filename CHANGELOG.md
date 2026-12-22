@@ -4278,3 +4278,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.ViewerCountUpdate` against the official `JoystickTvCountEvent` schema. Added exact-source handling for optional nullable event metadata, test flag and aggregate count/previous/change integers; strict integer validation, missing/null/invalid distinctions and undocumented-field isolation are preserved. No numeric range or human identity is inferred. Added four adversarial regression tests for aggregate fields, null/missing, invalid types, injected identities and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.WheelSpinClaimed`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.WheelSpinClaimed` against the official `JoystickTvWheelSpinClaimedEvent` schema. Added exact-source claimant handling with strict shared Joystick TV user validation, nullable event metadata and explicit opaque treatment of arbitrary `data`. No broadcaster or moderator actor is inferred; no public reaction is authorized solely by the event. Added four adversarial regression tests for claimant mapping, null/missing values, arbitrary data withholding, invalid/injected roles, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.BroadcasterAuthenticated`.
