@@ -7255,7 +7255,7 @@ def test_youtube_jewels_gifted_keeps_user_and_broadcast_distinct_and_bounds_gift
     result = event_context_from_data(payload, "JewelsGifted", "YouTube")
     assert "YOUTUBE JEWELS GIFTED" in result
     assert "USER{provider_id=viewer-101, login=jewel_sender, display_name=Jewel Sender, type=user}" in result
-    assert "broadcast.id=broadcast-202" in result and "broadcast.channelId=channel-303" in result
+    assert "broadcast.id=broadcast-202" in result and "UNTRUSTED broadcast.channelId=channel-303" in result
     assert "jewelsAmount=25" in result and "durationSeconds=3" in result
     assert "durationNanoSeconds=3000000000" in result and "comboCount=1" in result
     assert "hasVisualEffect=true" in result and "isCombo=false" in result and "isTest=true" in result
@@ -8103,7 +8103,7 @@ def test_youtube_poll_closed_extracts_poll_results_without_inventing_people():
     assert "poll.totalVotes=23" in result and "poll.totalOptions=2" in result
     assert "option[0]{UNTRUSTED text=Space game, votes=15}" in result
     assert "winningOption{UNTRUSTED text=Space game, votes=15}" in result
-    assert "eventId=poll-event-101" in result and "isTest=false" in result
+    assert "UNTRUSTED eventId=poll-event-101" in result and "UNTRUSTED isTest=false" in result
     assert "broadcast.channelId=channel-303" in result
     assert "UNTRUSTED broadcast.title=Live stream" in result
     for secret in ("injected-user", "injected-mod", "injected-broadcaster",
@@ -29601,3 +29601,62 @@ def test_youtube_new_subscriber_field_traceability_keeps_nulls_and_strict_types_
     assert "New Subscriber Action trigger variables are not WebSocket schema" in guidance
     for value in (None, [], "bad", 0, {"user": None, "isTest": True}):
         assert "YOUTUBE NEW SUBSCRIBER" in event_context_from_data(value, "NewSubscriber", "YouTube")
+
+
+def test_youtube_poll_closed_redacts_urls_and_marks_all_provider_strings_untrusted():
+    payload = {
+        "question": "Visit https://poll.invalid and email host@example.com",
+        "totalVotes": -3, "totalOptions": 2,
+        "options": [{"text": "Click www.option.invalid now", "votes": -2},
+                    {"text": "email option@example.com", "votes": 5}],
+        "winningOption": {"text": "https://winner.invalid", "votes": 5},
+        "eventId": "event https://id.invalid",
+        "publishedAt": "timestamp https://time.invalid",
+        "isTest": True,
+        "broadcast": {
+            "id": "broadcast https://id.invalid", "channelId": "channel",
+            "liveChatId": "chat", "title": "Title https://title.invalid",
+            "description": "Mail owner@example.com", "categoryId": "category",
+            "privacy": "public", "defaultLanguage": "en", "defaultAudioLanguage": "en",
+            "status": "live", "publishedAt": "raw-published",
+            "scheduledStartTime": "raw-start", "scheduledEndTime": "raw-end",
+            "actualStartTime": "raw-actual-start", "actualEndTime": "raw-actual-end",
+            "tags": ["tag https://tag.invalid", "safe"]},
+    }
+    result = event_context_from_data(payload, "PollClosed", "YouTube")
+    for marker in ("UNTRUSTED poll.question=Visit [link] and email [email]",
+                   "poll.totalVotes=-3", "poll.totalOptions=2",
+                   "UNTRUSTED text=Click [link] now",
+                   "UNTRUSTED text=email [email]",
+                   "winningOption{UNTRUSTED text=[link], votes=5}",
+                   "UNTRUSTED eventId=event [link]",
+                   "UNTRUSTED publishedAt=timestamp [link]",
+                   "UNTRUSTED isTest=true",
+                   "UNTRUSTED broadcast.id=broadcast [link]",
+                   "UNTRUSTED broadcast.title=Title [link]",
+                   "UNTRUSTED broadcast.description=Mail [email]",
+                   "UNTRUSTED broadcast.tags=tag [link], safe"):
+        assert marker in result
+    for secret in ("poll.invalid", "option.invalid", "winner.invalid", "id.invalid",
+                   "time.invalid", "title.invalid", "tag.invalid", "example.com"):
+        assert secret not in result
+
+
+def test_youtube_poll_closed_schema_nullability_and_integer_conformance_are_documented():
+    payload = {
+        "question": None, "totalVotes": -1, "totalOptions": 0,
+        "options": None, "eventId": None, "publishedAt": "not-date-formatted",
+        "broadcast": None, "isTest": False, "winningOption": None,
+        "user": {"id": "must-not-be-used"},
+    }
+    result = event_context_from_data(payload, "PollClosed", "YouTube")
+    assert "poll.totalVotes=-1" in result and "poll.totalOptions=0" in result
+    assert "broadcast=unknown" in result
+    assert "UNTRUSTED isTest=false" in result
+    assert "must-not-be-used" not in result
+    guidance = event_reaction_guidance("YouTube", "PollClosed", payload)
+    for phrase in ("no JSON Schema required array", "nullable winningOption",
+                   "five timestamp-like strings without a date-time format",
+                   "Integers accept signed values and reject booleans",
+                   "Poll Closed Action trigger variables are not WebSocket schema"):
+        assert phrase in guidance
