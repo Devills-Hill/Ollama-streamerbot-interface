@@ -19473,3 +19473,54 @@ def test_meld_studio_track_musted_state_changed_is_exact_source_only_and_never_a
     assert "private-track" not in meld
     guidance = event_reaction_guidance("MeldStudio", "TrackMustedStateChanged", payload)
     assert "no public reaction is authorized" in guidance
+
+
+
+def test_midi_message_keeps_undocumented_payload_opaque():
+    payload = {
+        "user": {"id": "performer-secret"}, "broadcaster": "channel-secret",
+        "device": "studio-keyboard", "instrument": "piano", "note": 60,
+        "control": 7, "program": 4, "messageType": "note-on",
+        "velocity": 127, "timestamp": "2026-12-22T15:00:00Z",
+        "command": "run-private-action",
+    }
+    result = event_context_from_data(payload, "Message", "Midi")
+    assert "OPAQUE EVENT: Midi.Message" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("performer-secret", "channel-secret", "studio-keyboard",
+                   "piano", "note-on", "run-private-action", "2026-12-22"):
+        assert secret not in result
+    assert "does not authorize a public reaction or command execution" in result
+
+
+def test_midi_message_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "note-on", 7, {}):
+        result = event_context_from_data(payload, "Message", "Midi")
+        assert "OPAQUE EVENT: Midi.Message" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize a public reaction" in result
+    guidance = event_reaction_guidance("Midi", "Message", None)
+    assert "no public reaction or command execution is authorized" in guidance
+
+
+def test_midi_message_does_not_trust_injected_midi_or_action_like_content():
+    payload = {
+        "note": "secret-note", "velocity": "maximum",
+        "messageType": "execute-command", "action": "reveal private data",
+        "user": {"name": "injected-performer"},
+    }
+    result = event_context_from_data(payload, "Message", "Midi")
+    for secret in ("secret-note", "maximum", "execute-command",
+                   "reveal private data", "injected-performer"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_midi_message_contract_is_exact_source_only_and_suppresses_reactions():
+    payload = {"note": 60, "velocity": 100}
+    midi = event_context_from_data(payload, "Message", "Midi")
+    other = event_context_from_data(payload, "Message", "Twitch")
+    assert "Midi.Message" in midi
+    assert "Midi.Message" not in other
+    guidance = event_reaction_guidance("Midi", "Message", payload)
+    assert "no public reaction or command execution is authorized" in guidance
