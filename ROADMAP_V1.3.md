@@ -3336,7 +3336,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.CameraHubWebcamAutoWhiteBalanceEnabled` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamBitrateChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamBrightnessChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.CameraHubWebcamConnected`
+- [x] `Elgato.CameraHubWebcamConnected` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Elgato.CameraHubWebcamContrastChanged`
 - [ ] `Elgato.CameraHubWebcamDeactivated`
 - [ ] `Elgato.CameraHubWebcamDeviceOrientationChanged`
@@ -5519,4 +5519,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Disposition: payload is opaque. Do not infer brightness value, scale or units, previous brightness, exposure, gain, contrast, image/video properties, camera/lens/webcam/device identity or model, prompter, channel, user, owner, broadcaster, identifiers, content or timestamp.
 - Implementation: `headless_event_policy._elgato_camera_hub_webcam_brightness_changed_context`, exact-source/event dispatch, and exact-event reaction guidance.
 - Regression coverage added for injected brightness/exposure/gain/contrast/device/identity/content fields, malformed/null payloads, source isolation, and public-reaction suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Elgato.CameraHubWebcamConnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-connected
+- Documentation result: **No Schema Available**; the page defines no payload properties. Its client example demonstrates subscription and logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubWebcamConnected`.
+- Disposition: payload is opaque. Do not infer connection state, webcam/camera/device name, identifier, model, connection result, availability, settings, media properties, lens, prompter, channel, user, owner, broadcaster, identifiers, content or timestamp.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_connected_context`, exact-source/event dispatch, and exact-event reaction guidance.
+- Regression coverage added for injected connection/device/settings/identity/content fields, malformed/null payloads, source isolation, and public-reaction suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
