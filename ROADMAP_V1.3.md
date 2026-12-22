@@ -5393,7 +5393,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 
 #### Treat Stream (4)
 
-- [ ] `Treat Stream.Authenticated`
+- [x] `Treat Stream.Authenticated` — canonical WebSocket event `TreatStream.Authenticated`; official page says No Schema Available and shows empty schema/example objects; implemented exact-source opaque/silent handling; TreatStream integration configuration is Documentation Needed and separate Treat trigger variables are not schema; no authentication, account, identity, connection, credential or treat facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Treat Stream.Connected`
 - [ ] `Treat Stream.Disconnected`
 - [ ] `Treat Stream.Treat`
@@ -8511,3 +8511,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implemented exact-source opaque/silent handling. No WebSocket disconnection state, reason, duration, endpoint, host, port, address, connection/session ID, Events-service state, account, user, broadcaster, device, credentials, tokens, authentication state, timestamp, status, result or other payload fact is inferred or exposed.
 - The separate Websocket Disconnected Action trigger is marked Documentation Needed and supplies no payload schema. Action trigger variables and integration configuration are not WebSocket payload schema. Supplied content remains untrusted. No connection control, reconnection, authentication, credential access, configuration mutation, remote command, data forwarding or public reaction is authorized.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected configuration/trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
+
+
+#### Completed event disposition — `Treat Stream.Authenticated` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/treat-stream/authenticated
+- Canonical WebSocket event: `TreatStream.Authenticated`. The official page explicitly says **No Schema Available**, defines no properties, and shows empty schema and generated example objects; its client example only logs the event envelope and data.
+- Canonical source/event dispatch: `TreatStream.Authenticated` (roadmap display: `Treat Stream.Authenticated`).
+- Implemented exact-source opaque/silent handling. No authentication state, account, user, broadcaster, TreatStream identity, connection/session state, endpoint, host, port, address, credentials, tokens, authorization scopes, timestamp, status, result or other payload fact is inferred or exposed.
+- TreatStream integration configuration is marked Documentation Needed. The separate Treat trigger variables (message, timestamp, type and username) are not this event's WebSocket payload schema. Supplied content remains untrusted. No authentication attempt, credential access, account/configuration change, connection control, treat/order processing, data forwarding or public reaction is authorized.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger fields, source isolation and side-effect suppression. Tests added but not executed; no live packet acceptance is claimed.
