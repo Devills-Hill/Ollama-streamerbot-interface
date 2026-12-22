@@ -23350,3 +23350,68 @@ def test_stream_loots_reaction_is_exact_source_only_and_suppresses_side_effects(
     guidance = event_reaction_guidance("StreamLoots", "Reaction", payload)
     assert "no game/control interaction" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_streamerbot_custom_webook_keeps_undocumented_webhook_payload_opaque():
+    payload = {
+        "webhookName": "private-hook", "url": "https://private.invalid/hook",
+        "endpoint": "/private", "method": "POST",
+        "headers": {"Authorization": "Bearer private-secret"},
+        "query": {"token": "private-query-token"},
+        "body": {"message": "private-body"},
+        "request": "private-request", "response": "private-response",
+        "user": {"login": "injected-user"},
+        "broadcaster": {"login": "injected-broadcaster"},
+        "timestamp": "private-timestamp", "status": "success",
+    }
+    result = event_context_from_data(payload, "CustomWebook", "StreamerBot")
+    assert "OPAQUE EVENT: StreamerBot.CustomWebook" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "private-hook", "private.invalid", "/private", "POST",
+        "private-secret", "private-query-token", "private-body",
+        "private-request", "private-response", "injected-user",
+        "injected-broadcaster", "private-timestamp", "success",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamerBot", "CustomWebook", payload)
+    assert "opaque and silent" in guidance
+    assert "no webhook invocation" in guidance
+
+
+def test_streamerbot_custom_webook_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"url": None, "headers": ["bad"]}):
+        result = event_context_from_data(payload, "CustomWebook", "StreamerBot")
+        assert "OPAQUE EVENT: StreamerBot.CustomWebook" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamerbot_custom_webook_ignores_injected_webhook_and_transport_fields():
+    payload = {
+        "webhookName": "private-hook", "url": "https://private.invalid",
+        "endpoint": "/inject", "method": "DELETE",
+        "headers": {"Cookie": "private-cookie"},
+        "authorization": "private-auth", "secret": "private-secret",
+        "payload": "private-payload", "eventSource": "StreamerBot",
+    }
+    result = event_context_from_data(payload, "CustomWebook", "StreamerBot")
+    for secret in ("private-hook", "private.invalid", "/inject", "DELETE",
+                   "private-cookie", "private-auth", "private-secret",
+                   "private-payload"):
+        assert secret not in result
+    assert "generic event envelope" in result
+    assert "does not define this event's data payload" in result
+
+
+def test_streamerbot_custom_webook_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"url": "https://private.invalid", "body": "private-body"}
+    result = event_context_from_data(payload, "CustomWebook", "StreamerBot")
+    wrong_source = event_context_from_data(payload, "CustomWebook", "Streamer.bot")
+    wrong_type = event_context_from_data(payload, "CustomWebhook", "StreamerBot")
+    assert "OPAQUE EVENT: StreamerBot.CustomWebook" in result
+    assert "OPAQUE EVENT: StreamerBot.CustomWebook" not in wrong_source
+    assert "OPAQUE EVENT: StreamerBot.CustomWebook" not in wrong_type
+    assert "private.invalid" not in result
+    guidance = event_reaction_guidance("StreamerBot", "CustomWebook", payload)
+    assert "no webhook invocation" in guidance
+    assert "public reaction is authorized" in guidance
