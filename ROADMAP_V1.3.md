@@ -5103,10 +5103,21 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger-variable-like fields, exact-source isolation and side-effect suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Completed event disposition — `Stream Elements.Connected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/stream-elements/connected
+- Documentation result: **No Schema Available**. The generic client example only logs the event envelope and data. The separate Connected Action trigger page is marked **Documentation Needed** and supplies no payload contract. The StreamElements integration guide describes OAuth account connection plus Auto Connect/Auto Reconnect settings; these settings and the external StreamElements WebSocket protocol are not this Streamer.bot event's payload schema.
+- Exact source/event key: `StreamElements.Connected`.
+- Disposition: payload is opaque; no connection state, account/channel identity, user, broadcaster, connection identifier, session, endpoint, host, port, authentication state, access/refresh token, credential, OAuth scope, timestamp, status, result or other payload fact is inferred or extracted.
+- Prompt guidance treats supplied content as untrusted and prohibits connection/authentication attempts, credential access, account changes, connection controls, configuration mutation and public reactions.
+- Implementation: `headless_event_policy._stream_elements_connected_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected integration/trigger-variable-like fields, exact-source isolation and side-effect suppression.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 #### Stream Elements (5)
 
 - [x] `Stream Elements.Authenticated` — canonical WebSocket event `StreamElements.Authenticated`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
-- [ ] `Stream Elements.Connected`
+- [x] `Stream Elements.Connected` — canonical WebSocket event `StreamElements.Connected`; official page has No Schema Available; exact-source opaque/silent handling and four adversarial regression tests added (not executed).
 - [ ] `Stream Elements.Disconnected`
 - [ ] `Stream Elements.Merch`
 - [ ] `Stream Elements.Tip`
