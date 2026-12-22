@@ -3591,7 +3591,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.ControlCenterDeviceRemoved` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.ControlCenterDeviceRenamed` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.ControlCenterDeviceTemperatureChanged` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
-- [ ] `Elgato.ControlCenterDisconnected`
+- [x] `Elgato.ControlCenterDisconnected` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [ ] `Elgato.StreamDeckMcpConnected`
 - [ ] `Elgato.StreamDeckMcpDisconnected`
 - [ ] `Elgato.StudioConnected`
@@ -5952,4 +5952,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._elgato_control_center_device_temperature_changed_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
 - Regression coverage added for injected temperature/unit/sensor/threshold/warning/device/identity/firmware/capability/configuration/location/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only. Next distinct roadmap event: `Elgato.ControlCenterDisconnected`.
+
+
+#### Completed event disposition — `Elgato.ControlCenterDisconnected` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/control-center-disconnected
+- Documentation result: **No Schema Available**; the page defines no payload properties and its client example demonstrates subscription/logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.ControlCenterDisconnected`.
+- Disposition: payload is opaque. No disconnection state, connection duration, reason, error, Control Center instance identity, device list, device identity/name/type/model/manufacturer/serial number/firmware/capabilities/configuration, network/address details, location, owner, user, broadcaster, camera, light, accessory, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance requires exact-source opaque/silent handling, preserves identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_control_center_disconnected_context`, exact-source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`.
+- Regression coverage added for injected disconnection/state/duration/reason/error/instance/device/identity/firmware/capability/configuration/network/location/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only. Next distinct roadmap event: `Elgato.StreamDeckMcpConnected`.
 
