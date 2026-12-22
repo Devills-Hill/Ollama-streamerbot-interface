@@ -2456,11 +2456,14 @@ def _crowd_control_effect_request_context(data: dict | None) -> str:
     """Keep undocumented Crowd Control effect request packets opaque and non-reactive."""
     return (
         "OPAQUE EVENT: Crowd Control.EffectRequest has no published WebSocket payload schema. "
-        "Do not infer or expose a requester, target, broadcaster, actor, effect, game, pack, "
-        "effect type, duration, price, currency, request identifier, timestamp, message or any "
-        "other payload fact from packet fields, Crowd Control Action trigger variables or other "
-        "event contracts. Preserve all identities and facts as unknown; this event does not "
-        "authorize a public reaction."
+        "The official page supplies only a generic client subscription/logging example; it "
+        "establishes no payload properties, required fields, types, nullability or identity roles. "
+        "Ignore the entire data object. Do not infer or expose a requester, target, broadcaster, "
+        "actor, moderator, recipient, effect, game, pack, effect type, duration, price, currency, "
+        "request identifier, status, timestamp, message or any other payload fact from packet "
+        "fields, Crowd Control Action trigger variables, generated examples or other event "
+        "contracts. Preserve every identity and fact as unknown; do not authorize a public "
+        "reaction until an official WebSocket payload schema is published and individually audited."
     )
 
 
@@ -15161,7 +15164,7 @@ def event_reaction_guidance(
     if str(source or "").strip().casefold() == "crowd control" and name == "effectfailure":
         return "Crowd Control.EffectFailure official WebSocket documentation explicitly says No Schema Available and supplies only a generic client subscription/logging example. No payload properties, required fields, types, nullability or identity roles can be established. Ignore the entire data object and keep the event opaque and silent. Do not infer requester, target, broadcaster, actor, moderator, recipient, effect, game, pack, failure reason, price, currency, request identifier, status, message or timestamp from packet fields, Crowd Control Action trigger variables, generated examples or other event contracts. Preserve every identity and fact as unknown; no public reaction is authorized until an official payload schema is published and audited."
     if str(source or "").strip().casefold() == "crowd control" and name == "effectrequest":
-        return "Crowd Control.EffectRequest has no published WebSocket payload schema. Keep this event opaque and silent: do not infer requester, target, broadcaster, actor, effect, game, pack, effect type, duration, price, currency, request identifier, message or timestamp from payload fields or Crowd Control Action trigger variables. No public reaction is authorized until an official payload schema is available and reviewed."
+        return "Crowd Control.EffectRequest official WebSocket documentation explicitly says No Schema Available and supplies only a generic client subscription/logging example. No payload properties, required fields, types, nullability or identity roles can be established. Ignore the entire data object and keep the event opaque and silent. Do not infer requester, target, broadcaster, actor, moderator, recipient, effect, game, pack, effect type, duration, price, currency, request identifier, status, message or timestamp from packet fields, Crowd Control Action trigger variables, generated examples or other event contracts. Preserve every identity and fact as unknown; no public reaction is authorized until an official payload schema is published and audited."
     if str(source or "").strip().casefold() == "crowd control" and name == "effectsuccess":
         return "Crowd Control.EffectSuccess has no published WebSocket payload schema. Keep this event opaque and silent: do not infer requester, target, broadcaster, actor, effect, game, pack, success result, price, currency, request identifier, message or timestamp from payload fields or Crowd Control Action trigger variables. No public reaction is authorized until an official payload schema is available and reviewed."
     if str(source or "").strip().casefold() == "crowd control" and name == "gamesessionend":
