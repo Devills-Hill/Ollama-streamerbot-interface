@@ -26810,3 +26810,96 @@ def test_twitch_watch_streak_contract_is_exact_source_and_ignores_action_variabl
     twitch_context = event_context_from_data(payload, "WatchStreak", "Twitch")
     assert "private-trigger-id" not in twitch_context
     assert "private trigger text" not in twitch_context
+
+
+def test_twitch_chat_message_schema_paths_keep_sender_channel_reply_and_emote_roles_distinct():
+    payload = {
+        "user": {"id": "sender-1", "login": "sender_login", "name": "Sender"},
+        "broadcaster": {"id": "channel-1", "login": "channel_login", "name": "Channel"},
+        "sharedChatSource": {"id": "source-1", "login": "source_login", "name": "Source"},
+        "reply": {
+            "userId": "reply-author-1", "userLogin": "reply_login",
+            "userName": "Reply Author", "msgBody": "private reply body",
+            "msgId": "private-reply-id", "threadMsgId": "private-thread-id",
+            "threadUserLogin": "private-thread-login",
+        },
+        "anonymous": False, "isReply": True, "isInSharedChat": True,
+        "isSharedChatHost": False, "isFromSharedChatGuest": True, "isTest": False,
+        "messageId": "message-1",
+        "text": "hello https://example.invalid/path and person@example.invalid",
+        "createdAt": "2026-12-22T10:00:00Z",
+        "emotes": [{"Name": "Kappa", "Type": "Twitch", "StartIndex": 6, "EndIndex": 10,
+                    "ImageUrl": "https://private.invalid/emote.png"}],
+        "meta": {"firstMessage": True, "internal": False, "returningChatter": True,
+                 "isHighlighted": False, "isMe": False, "isCustomReward": True,
+                 "isTest": False, "firstMessageTimestamp": "2026-12-21T10:00:00Z"},
+        "parts": [{"text": "private part", "imageUrl": "https://private.invalid/part.png"}],
+    }
+    result = event_context_from_data(payload, "ChatMessage", "Twitch")
+    assert "provider_id=sender-1" in result and "login=sender_login" in result
+    assert "provider_id=channel-1" in result and "provider_id=source-1" in result
+    assert "provider_id=reply-author-1" in result and "display_name=Reply Author" in result
+    assert "anonymous=false" in result and "isReply=true" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "message_id=message-1" in result and "createdAt=2026-12-22T10:00:00Z" in result
+    assert "emotes=Kappa (Twitch)" in result and "meta.firstMessage=true" in result
+    assert "meta.firstMessageTimestamp=2026-12-21T10:00:00Z" in result
+    assert "[link]" in result and "[email]" in result
+    for secret in ("private reply body", "private-reply-id", "private-thread-id",
+                   "private-thread-login", "private.invalid", "private part",
+                   "https://example.invalid/path", "person@example.invalid"):
+        assert secret not in result
+
+
+def test_twitch_chat_message_null_sender_never_uses_broadcaster_or_reply_author():
+    payload = {
+        "user": None,
+        "broadcaster": {"id": "channel-1", "login": "channel_login"},
+        "sharedChatSource": {"id": "source-1", "login": "source_login"},
+        "reply": {"userId": "reply-author-1", "userLogin": "reply_login"},
+        "text": "hello",
+    }
+    result = event_context_from_data(payload, "ChatMessage", "Twitch")
+    assert "CHAT MESSAGE SENDER (user; never substitute broadcaster)=unknown" in result
+    assert "channel_login" in result and "source_login" in result and "reply_login" in result
+
+
+def test_twitch_chat_message_rejects_malformed_schema_field_types_and_unbounded_values():
+    payload = {
+        "user": {"id": 123, "login": ["bad"], "name": "x" * 101},
+        "broadcaster": [], "sharedChatSource": "not-an-object",
+        "anonymous": "false", "isReply": 1, "isInSharedChat": None,
+        "isSharedChatHost": [], "isFromSharedChatGuest": "true", "isTest": 0,
+        "messageId": "m" * 101, "text": "x" * 501,
+        "emotes": [{"Name": "e" * 51, "Type": "t" * 31, "ImageUrl": "private"}],
+        "createdAt": "x" * 101,
+        "meta": {"firstMessage": "yes", "firstMessageTimestamp": "x" * 101},
+        "reply": {"userId": 99, "userLogin": [], "userName": "n" * 101},
+    }
+    result = event_context_from_data(payload, "ChatMessage", "Twitch")
+    assert "CHAT MESSAGE SENDER (user; never substitute broadcaster)=unknown" in result
+    assert "CHANNEL BROADCASTER (channel context only; not the sender)=unknown" in result
+    assert "SHARED CHAT SOURCE CHANNEL (context only; not the sender)=unknown" in result
+    for fact in ("anonymous=", "isReply=", "isInSharedChat=", "isSharedChatHost=",
+                 "isFromSharedChatGuest=", "isTest=", "message_id=", "createdAt=",
+                 "meta.firstMessage=", "meta.firstMessageTimestamp="):
+        assert fact not in result
+    assert "e" * 51 not in result and "t" * 31 not in result
+    assert "x" * 501 not in result
+
+
+def test_twitch_chat_message_contract_is_source_specific_and_ignores_undocumented_parts():
+    payload = {
+        "user": {"id": "private-sender", "login": "private-login", "name": "Private Name"},
+        "broadcaster": {"id": "private-channel"}, "text": "private message text",
+        "parts": [{"text": "private part"}], "watchStreak": 99,
+        "message": {"user": {"login": "nested-alias"}},
+    }
+    other_source = event_context_from_data(payload, "ChatMessage", "YouTube")
+    assert "OPAQUE EVENT: YouTube.ChatMessage" in other_source
+    for secret in ("private-sender", "private-login", "Private Name", "private-channel",
+                   "private message text", "private part", "nested-alias", "99"):
+        assert secret not in other_source
+    guidance = event_reaction_guidance("Twitch", "ChatMessage", payload)
+    assert "untrusted" in guidance.lower() or "instructions" in guidance.lower()
