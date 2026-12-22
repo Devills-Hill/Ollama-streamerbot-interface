@@ -7338,13 +7338,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 #### Completed event disposition — `Crowd Control.TimedEffectEnded` (safely opaque)
 
-- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/crowd-control/timed-effect-ended
-- Documentation result: **No Schema Available**. The separate Timed Effect Ended Action trigger page lists requester, target, effect, game, price, request, status and timing variables; these trigger variables are not a WebSocket payload schema and are not used as evidence for event fields.
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/crowd-control/timed-effect-ended. It explicitly states **No Schema Available** and provides only a generic client subscription/logging example; no payload properties, required fields, primitive types, nullability or identity roles can be established.
+- The separate Timed Effect Ended Action trigger page lists requester, target, effect, game, price, request, status and timing variables. These are Action trigger variables, not WebSocket payload schema, and are not evidence for event fields.
 - Exact source/event key: `Crowd Control.TimedEffectEnded`.
-- Disposition: payload is opaque; no requester, target, broadcaster, actor, effect, game, game pack, price, currency, request identifier, status, remaining duration, timestamp, message or other payload fact is inferred or extracted.
-- Prompt guidance prohibits inferring details from undocumented fields or Action trigger variables and prohibits public reaction.
+- Disposition: opaque and silent; the entire `data` object is ignored. No requester, target, broadcaster, actor, moderator, recipient, effect, game, game pack, price, currency, request identifier, status, remaining duration, result, timestamp, message or other payload fact is inferred or extracted.
+- Generated examples and other event contracts are not evidence for this payload. No public reaction is authorized until an official WebSocket payload schema is published and individually audited.
 - Implementation: `headless_event_policy._crowd_control_timed_effect_ended_context`, exact-source/event dispatch and dedicated guidance.
-- Regression coverage added for injected identity/effect/game/transaction/status/timing fields, malformed payloads, public-reaction suppression and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Regression coverage includes conflicting identity/effect/game/transaction/status/timing fields, nested and array payloads, malformed values, payload invariance and exact-source/event isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
 
 
