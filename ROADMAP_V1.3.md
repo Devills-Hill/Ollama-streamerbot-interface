@@ -5415,12 +5415,22 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._vtube_studio_disconnected_context`, exact-source/event dispatch and exact-event reaction guidance.
 - Regression coverage added for payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Completed event disposition — `Vtube Studio.HotkeyTriggered` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/vtube-studio/hotkey-triggered
+- Documentation result: **No Schema Available**. The official client example only logs the event envelope and data. The separate Hotkey Triggered Action trigger documents `hotkeyAction`, `hotkeyFile`, `hotkeyId`, `hotkeyName`, `hotkeyTriggeredByAPI` and `isLive2DItem` variables for Action execution; these are not a WebSocket payload schema.
+- Exact source/event key: `VTubeStudio.HotkeyTriggered`.
+- Disposition: payload is opaque; no hotkey action/file/ID/name, triggering mechanism, API origin, Live2D-item status, model identity, connection/session state, host, port, endpoint, authentication, credentials, user, broadcaster, timestamp, status, result or other payload fact is inferred or extracted.
+- Integration configuration and Action trigger variables are not WebSocket schema. Supplied content remains untrusted; hotkey activation, model control, connection control, authentication, credential access, configuration mutation, remote commands and public reactions are prohibited.
+- Implementation: `headless_event_policy._vtube_studio_hotkey_triggered_context`, exact-source/event dispatch and exact-event reaction guidance.
+- Regression coverage added for payload secrecy, malformed/empty data, injected integration/Action-like fields, exact source/event isolation and side-effect suppression. Tests were added but not executed; no live packet acceptance is claimed.
+
 #### Vtube Studio (11)
 
 - [x] `Vtube Studio.BackgroundChanged` — canonical WebSocket event `VTubeStudio.BackgroundChanged`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Background Changed Action trigger exposes `backgroundName`, not WebSocket schema; no background, file, image, identity, connection or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Vtube Studio.Connected` — canonical WebSocket event `VTubeStudio.Connected`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Connected Action trigger is marked Documentation Needed and is not WebSocket schema; no connection, identity, endpoint, authentication or credential facts inferred; four adversarial regression tests added (not executed).
 - [x] `Vtube Studio.Disconnected` — canonical WebSocket event `VTubeStudio.Disconnected`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Disconnected Action trigger is marked Documentation Needed and is not WebSocket schema; no disconnection, identity, endpoint, authentication or credential facts inferred; four adversarial regression tests added (not executed).
-- [ ] `Vtube Studio.HotkeyTriggered`
+- [x] `Vtube Studio.HotkeyTriggered` — canonical WebSocket event `VTubeStudio.HotkeyTriggered`; official page says No Schema Available and the client example only logs the event envelope/data; implemented exact-source opaque/silent handling; separate Hotkey Triggered Action trigger variables are not WebSocket schema; no hotkey, model, identity, connection or credential facts inferred; four adversarial regression tests added (not executed).
 - [ ] `Vtube Studio.ItemEvent`
 - [ ] `Vtube Studio.ModelAnimation`
 - [ ] `Vtube Studio.ModelClicked`
