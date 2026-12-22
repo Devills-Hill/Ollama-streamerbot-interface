@@ -8734,6 +8734,55 @@ def test_elgato_camera_hub_prompter_selected_channel_changed_is_opaque_for_null_
 
 
 
+
+
+def test_elgato_camera_hub_prompter_vertical_margin_changed_is_opaque_and_source_isolated():
+    payload = {
+        "verticalMargin": 42,
+        "margin": {"value": 24, "unit": "px"},
+        "previousMargin": 12,
+        "layout": "private-layout",
+        "displaySettings": {"mode": "private-mode"},
+        "prompter": "Private prompter",
+        "chapter": "Private chapter",
+        "script": "Private script",
+        "channel": "Private channel",
+        "device": {"name": "Private device", "id": "private-device"},
+        "user": {"login": "injected_owner"},
+        "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubPrompterVerticalMarginChanged", "Elgato"
+    )
+    assert "OPAQUE EVENT: Elgato.CameraHubPrompterVerticalMarginChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "42", "24", "px", "12", "private-layout", "private-mode",
+        "Private prompter", "Private chapter", "Private script",
+        "Private channel", "Private device", "private-device",
+        "injected_owner", "injected_broadcaster", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubPrompterVerticalMarginChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action variables" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "CameraHubPrompterVerticalMarginChanged"
+    )
+
+
+def test_elgato_camera_hub_prompter_vertical_margin_changed_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"verticalMargin": None, "margin": ["bad"]}):
+        result = event_context_from_data(
+            payload, "CameraHubPrompterVerticalMarginChanged", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.CameraHubPrompterVerticalMarginChanged" in result
+        assert "no published WebSocket payload schema" in result
+
 def test_elgato_camera_hub_prompter_selected_script_changed_is_opaque_and_source_isolated():
     payload = {
         "selectedScript": "Injected selected script",
