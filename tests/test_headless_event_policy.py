@@ -24331,3 +24331,61 @@ def test_streamlabs_desktop_recording_stopped_is_exact_source_only_and_suppresse
     guidance = event_reaction_guidance("StreamlabsDesktop", "RecordingStopped", payload)
     assert "file access" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_streamlabs_desktop_scene_changed_keeps_undocumented_payload_opaque():
+    payload = {
+        "host": "private-host", "id": "private-connection-id", "name": "private-instance",
+        "sceneName": "private-scene", "previousScene": "private-previous-scene",
+        "currentScene": "private-current-scene", "transition": "private-transition",
+        "user": {"login": "injected-user"}, "broadcaster": {"login": "injected-broadcaster"},
+        "token": "private-token", "timestamp": "private-timestamp",
+        "status": "changed", "result": "success",
+    }
+    result = event_context_from_data(payload, "SceneChanged", "StreamlabsDesktop")
+    assert "OPAQUE EVENT: StreamlabsDesktop.SceneChanged" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-host", "private-connection-id", "private-instance",
+                   "private-scene", "private-previous-scene", "private-current-scene",
+                   "private-transition", "injected-user", "injected-broadcaster",
+                   "private-token", "private-timestamp", "changed", "success"):
+        assert secret not in result
+    guidance = event_reaction_guidance("StreamlabsDesktop", "SceneChanged", payload)
+    assert "opaque and silent" in guidance
+    assert "No scene selection/change control" in guidance
+
+
+def test_streamlabs_desktop_scene_changed_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad", 0, {}, {"sceneName": None, "id": ["bad"]}):
+        result = event_context_from_data(payload, "SceneChanged", "StreamlabsDesktop")
+        assert "OPAQUE EVENT: StreamlabsDesktop.SceneChanged" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_streamlabs_desktop_scene_changed_ignores_action_trigger_and_connection_fields():
+    payload = {
+        "sd.host": "trigger-host", "sd.id": "trigger-id", "sd.name": "trigger-name",
+        "sd.sceneName": "trigger-scene", "host": "configured-host",
+        "port": 59650, "token": "private-token", "sceneName": "private-scene",
+    }
+    result = event_context_from_data(payload, "SceneChanged", "StreamlabsDesktop")
+    for secret in ("trigger-host", "trigger-id", "trigger-name", "trigger-scene",
+                   "configured-host", "private-token", "private-scene"):
+        assert secret not in result
+    assert "Action trigger parameters/variables" in result
+    assert "not this WebSocket event schema" in result
+
+
+def test_streamlabs_desktop_scene_changed_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"sceneName": "private-scene", "id": "private-id"}
+    result = event_context_from_data(payload, "SceneChanged", "StreamlabsDesktop")
+    wrong_source = event_context_from_data(payload, "SceneChanged", "Streamlabs")
+    wrong_type = event_context_from_data(payload, "StreamingStarted", "StreamlabsDesktop")
+    assert "OPAQUE EVENT: StreamlabsDesktop.SceneChanged" in result
+    assert "OPAQUE EVENT: StreamlabsDesktop.SceneChanged" not in wrong_source
+    assert "OPAQUE EVENT: StreamlabsDesktop.SceneChanged" not in wrong_type
+    assert "private-scene" not in result
+    assert "private-id" not in result
+    guidance = event_reaction_guidance("StreamlabsDesktop", "SceneChanged", payload)
+    assert "scene selection/change control" in guidance
+    assert "public reaction is authorized" in guidance
