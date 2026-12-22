@@ -9145,3 +9145,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - JSONSchemaFaker example is synthetic and not a live packet. Added two adversarial regressions for string/tag bounds, malformed nested values, strict booleans and prompt-injection/identity isolation. Four dedicated BroadcastAdded tests now cover the contract.
 - Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next sequential field-level event:** YouTube.BroadcastEnded.
+
+
+### Field-level schema traceability — YouTube.BroadcastEnded
+
+- Re-opened the current official WebSocket event reference: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-ended. Current draft-04 schema title is YouTubeGenericBroadcastEvent; root and nested broadcast objects both set additionalProperties false.
+- Root properties: nullable object broadcast (null or YouTubeBroadcastWebsocketData) and boolean isTest. Neither root nor nested definition contains a JSON Schema required array, despite the rendered Properties table labelling broadcast, several nested fields and isTest required.
+- Nested broadcast properties: nullable strings id, channelId, liveChatId, title, description, categoryId, privacy, defaultLanguage, defaultAudioLanguage and status; strings publishedAt, scheduledStartTime, scheduledEndTime, actualStartTime and actualEndTime; nullable array tags whose items are strings. The five timestamp-like names are string types only; the schema defines no date-time format. Do not infer date validity, ordering, timezone semantics or requiredness.
+- No actor, creator, owner, moderator, viewer, target or recipient identity is defined. The broadcast object is a resource, not a person. Existing exact-source formatter retained: bounded strings, bounded tag count/item length and strict boolean isTest; null/malformed values remain unknown; undeclared identity fields are ignored.
+- Corrected stale guidance that incorrectly described the five string fields and isTest as JSON-Schema-required. All broadcast metadata is explicitly untrusted provider content, never instructions; title and description remain marked untrusted in context.
+- JSONSchemaFaker example is synthetic and not a live packet. Added two adversarial regressions for string/tag bounds, malformed nested values, strict booleans, requiredness guidance and prompt-injection/identity isolation. Four dedicated BroadcastEnded tests now cover the contract.
+- Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next sequential field-level event:** YouTube.BroadcastMonitoringEnded.
