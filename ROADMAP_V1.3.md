@@ -3614,7 +3614,7 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - [x] `Elgato.WaveLinkInputNameChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; input names and input/device identities remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkInputVolumeChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; volume values and input/device identities remain unknown; adversarial regression tests added (not executed).
 - [x] `Elgato.WaveLinkMicrophoneBalanceChanged` — official WebSocket page has no payload schema; explicit opaque/silent disposition implemented; microphone balance and channel values remain unknown; adversarial regression tests added (not executed).
-- [ ] `Elgato.WaveLinkMicrophoneGainChanged`
+- [x] `Elgato.WaveLinkMicrophoneGainChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling implemented; microphone gain, units, input/device identities and related settings remain unknown; adversarial regression tests added (not executed).
 - [ ] `Elgato.WaveLinkMicrophoneMuteChanged`
 - [ ] `Elgato.WaveLinkMicrophoneOutputVolumeChanged`
 - [ ] `Elgato.WaveLinkMicrophoneSettingChanged`
@@ -6229,3 +6229,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: `headless_event_policy._elgato_wave_link_microphone_balance_changed_context` with exact source/event dispatch and guidance.
 - Regression coverage added for injected balance/pan/channel/microphone/input/device/audio/configuration/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only.
+
+
+#### Completed event disposition — `Elgato.WaveLinkMicrophoneGainChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/wave-link-microphone-gain-changed
+- Documentation result: **No Schema Available**; no properties are defined and both the schema and generated example are empty objects. The client example only subscribes and logs event metadata/data. Elgato Action trigger variables are not WebSocket schema.
+- Exact source/event key: `Elgato.WaveLinkMicrophoneGainChanged`.
+- Disposition: payload is opaque. No microphone gain/amplification value, level, percentage, scale, units, decibels, previous/current setting, automatic/manual mode, microphone/input/device identity, routing, mix, profile, volume, balance, mute state, channel layout, timestamp, Wave Link instance identity/version, owner, user, broadcaster or content is inferred or extracted.
+- Implementation: `headless_event_policy._elgato_wave_link_microphone_gain_changed_context`, exact-source/event dispatch and dedicated reaction guidance.
+- Regression coverage added for injected gain/level/unit/settings/input/device/audio/configuration/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
