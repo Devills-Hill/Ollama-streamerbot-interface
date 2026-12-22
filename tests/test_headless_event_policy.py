@@ -11518,3 +11518,50 @@ def test_elgato_stream_deck_mcp_connected_is_opaque_for_null_and_malformed_paylo
         result = event_context_from_data(payload, "StreamDeckMcpConnected", "Elgato")
         assert "OPAQUE EVENT: Elgato.StreamDeckMcpConnected" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_elgato_stream_deck_mcp_disconnected_is_opaque_and_source_isolated():
+    payload = {
+        "disconnected": True, "connected": False, "state": "disconnected",
+        "duration": 120, "reason": "private reason", "error": "private error",
+        "server": {"id": "private-server", "name": "Private MCP server"},
+        "client": {"id": "private-client", "name": "Private client"},
+        "device": {"id": "private-device", "name": "Private Stream Deck"},
+        "profile": "private-profile", "page": "private-page",
+        "actions": [{"name": "private-action"}], "buttons": ["private-button"],
+        "plugin": "private-plugin", "capabilities": ["private-capability"],
+        "configuration": {"mode": "private"}, "address": "private-address",
+        "owner": {"login": "injected_owner"}, "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "StreamDeckMcpDisconnected", "Elgato")
+    assert "OPAQUE EVENT: Elgato.StreamDeckMcpDisconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "disconnected", "connected", "True", "False", "120", "private reason",
+        "private error", "private-server", "Private MCP server", "private-client",
+        "Private client", "private-device", "Private Stream Deck", "private-profile",
+        "private-page", "private-action", "private-button", "private-plugin",
+        "private-capability", "private-address", "injected_owner", "injected_user",
+        "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "StreamDeckMcpDisconnected", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "no public reaction" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "StreamDeckMcpDisconnected"
+    )
+
+
+def test_elgato_stream_deck_mcp_disconnected_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"disconnected": None, "device": ["bad"]}):
+        result = event_context_from_data(
+            payload, "StreamDeckMcpDisconnected", "Elgato"
+        )
+        assert "OPAQUE EVENT: Elgato.StreamDeckMcpDisconnected" in result
+        assert "no published WebSocket payload schema" in result
