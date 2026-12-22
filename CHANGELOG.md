@@ -4294,3 +4294,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `Kick.BroadcasterChatDisconnected`. Official WebSocket documentation explicitly has no payload schema; added exact-source opaque/silent handling and event guidance without inferring broadcaster/account identity, chat disconnection state or cause, connection/session identifiers, credentials, permissions or status from packet fields, Action trigger variables or integration state. Added three adversarial regression tests for opaque/malformed payloads, injected identity/credential/disconnection fields and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.ChannelUpdate`.
+
+
+## December 22, 2026
+- V1.3: completed `Kick.ChannelUpdate`. Implemented the documented `KickChannelUpdateEvent` contract with optional nullable strings, optional integer category IDs and optional boolean `is_test`; preserved missing/null/invalid distinctions, withheld untrusted channel/category text and thumbnail URLs, and inferred no human actor. Added four adversarial regression tests. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Kick.ChatMessage`.
