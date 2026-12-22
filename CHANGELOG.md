@@ -4883,3 +4883,7 @@ This release is under development on `develop`. It is not a production release u
 - V1.3 field-level traceability refresh: re-audited YouTube.MembershipGift against current official `YouTubeMembershipGiftEvent` draft-04 schema. Corrected stale requiredness claims (no root or nested `required` arrays), documented nullable nested fields, unformatted timestamp strings and unconstrained signed count. Marked all provider identity/resource strings, event metadata, tier and tags untrusted; added URL/email redaction while withholding profile URLs. Added two adversarial regressions. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.Message.
 
 - Follow-up correction: fixed MembershipGift URL/email redaction regex escaping so word boundaries, whitespace and character classes are interpreted by the regex engine.
+
+
+## December 22, 2026
+- V1.3 field-level traceability refresh: re-audited YouTube.Message against current official `YouTubeMessageEvent` draft-04 schema. Corrected message URL/email sanitizer regex escaping; provider identity/resource strings, metadata, tags, emote labels and chat text now explicitly untrusted. Documented nullable fields, absent required arrays, unconstrained `parts` items, unformatted timestamp strings and unbounded integer emote indices. Added two adversarial regressions for prompt injection, redaction and strict types. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next event: YouTube.MessageDeleted.
