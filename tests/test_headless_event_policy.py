@@ -20998,6 +20998,67 @@ def test_obsbot_disconnected_is_exact_source_only_and_suppresses_side_effects():
 
 
 
+
+def test_pallygg_disconnected_keeps_undocumented_payload_opaque():
+    payload = {
+        "account": {"id": "account-secret", "name": "Private Account"},
+        "user": "InjectedUser", "broadcaster": "InjectedBroadcaster",
+        "channel": "PrivateChannel", "connection": "disconnected",
+        "reason": "credential rejected", "session": "session-secret",
+        "endpoint": "wss://private.invalid", "host": "private-host",
+        "port": 1234, "authenticated": False, "credential": "private-token",
+        "timestamp": "2026-12-22", "status": "success",
+        "result": "disconnected",
+    }
+    result = event_context_from_data(payload, "Disconnected", "Pallygg")
+    assert "OPAQUE EVENT: Pallygg.Disconnected" in result
+    for secret in ("account-secret", "Private Account", "InjectedUser",
+                   "InjectedBroadcaster", "PrivateChannel",
+                   "credential rejected", "session-secret",
+                   "wss://private.invalid", "private-host", "1234",
+                   "private-token", "2026-12-22", "success"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_pallygg_disconnected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "disconnected", 7, {}):
+        result = event_context_from_data(payload, "Disconnected", "Pallygg")
+        assert "OPAQUE EVENT: Pallygg.Disconnected" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize account changes" in result
+    guidance = event_reaction_guidance("Pallygg", "Disconnected", None)
+    assert "no account changes, connection controls" in guidance
+
+
+def test_pallygg_disconnected_ignores_injected_action_variables():
+    payload = {
+        "pallygg.accountName": "InjectedAccount",
+        "pallygg.connectionReason": "InjectedReason",
+        "pallygg.connectionStatus": "logged-out",
+        "pallygg.host": "injected-host", "pallygg.port": 9999,
+        "command": "reconnect-to-private-endpoint",
+    }
+    result = event_context_from_data(payload, "Disconnected", "Pallygg")
+    for secret in ("InjectedAccount", "InjectedReason", "logged-out",
+                   "injected-host", "9999", "reconnect-to-private-endpoint"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_pallygg_disconnected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"account": "Private Account", "connection": "disconnected",
+               "credential": "private-token"}
+    pally = event_context_from_data(payload, "Disconnected", "Pallygg")
+    other = event_context_from_data(payload, "Disconnected", "Patreon")
+    alias = event_context_from_data(payload, "Disconnected", "Pally.gg")
+    assert "Pallygg.Disconnected" in pally
+    assert "Pallygg.Disconnected" not in other
+    assert "Pallygg.Disconnected" not in alias
+    assert "Private Account" not in pally and "private-token" not in pally
+    guidance = event_reaction_guidance("Pallygg", "Disconnected", payload)
+    assert "no account changes, connection controls, credential access, public reactions or other side effects are authorized" in guidance
+
 def test_pallygg_connected_keeps_undocumented_payload_opaque():
     payload = {
         "account": {"id": "account-secret", "name": "Private Account"},
