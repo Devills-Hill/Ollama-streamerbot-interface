@@ -339,18 +339,18 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - **Role and evidence boundary:** `moderator` is the action actor; `broadcaster` is channel context only. Both identities may be null; missing/null/incomplete identities remain unknown. The JSONSchemaFaker payload is generated/synthetic, not a live packet. The separate Slow Mode Off Action trigger's `%slowMode%` and `%slowModeWaitTime%` variables are not WebSocket schema evidence. The official page provides no installed-version context; installed-version and sanitized-live differences remain unknown.
 - **Regression coverage:** added four tests for documented fields/role separation (including signed integer and zero wait time), nullable identities, malformed primitive types (including boolean-as-integer rejection), and exact-source isolation/Action-variable separation. Tests added but not executed; no live packet acceptance is claimed.
 
-- [x] `Twitch.ChatSlowModeOn` — documented nullable moderator is the action actor; broadcaster is channel context only; slowMode, slowModeWaitTime, createdAt and shared-chat/test flags are extracted; regression tests added (not executed).
-#### Completed event disposition — `Twitch.ChatSlowModeOn` (schema-backed)
+- [x] `Twitch.ChatSlowModeOn` — official WebSocket page explicitly says No Schema Available; exact-source opaque/silent disposition corrected; Action trigger variables are not treated as payload schema; adversarial regression tests added (not executed).
+#### Completed event disposition — `Twitch.ChatSlowModeOn` (safely opaque; corrected)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/chat-slow-mode-on
-- Documentation publishes the `TwitchChannelModerateSlowModeChangedEvent` schema: nullable `moderator` and `broadcaster` base-user objects; `createdAt`; boolean `slowMode`, `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, and `isTest`; integer `slowModeWaitTime`.
+- Documentation result: **No Schema Available**. The official page defines no event payload properties or JSON Schema; its client example only demonstrates subscription and logs the generic event envelope/data.
+- The separate Slow Mode On Action trigger documents `%slowMode%` and `%slowModeWaitTime%`; these Action trigger variables are not WebSocket payload schema and are not used to infer event fields. The synthetic/example material in other events and the schema-backed `Twitch.ChatSlowModeOff` contract cannot be borrowed for this event.
 - Exact source/event key: `Twitch.ChatSlowModeOn`.
-- Role map: `data.moderator` is the moderator/action actor. `data.broadcaster` is channel context only and must never substitute for the moderator.
-- Missing/null/incomplete moderator identity remains unknown. No affected user, target or moderation reason is inferred; these are not part of this event schema.
-- Extracted facts are limited to documented identities, timestamp, slow-mode state/wait-time values and shared-chat/test flags. Boolean values are accepted only as booleans; wait time is accepted only as an integer (not a boolean).
-- Prompt guidance requires neutral wording, exact moderator attribution and no invented target or reason.
-- Implementation: `headless_event_policy._twitch_chat_slow_mode_on_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance in `event_reaction_guidance`. The identity/fact formatter is shared with the schema-identical SlowModeOff contract.
-- Regression coverage added for conflicting moderator/broadcaster/unsupported identities, documented values, ignored injected target/reason/duration fields, null moderator identity and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- Disposition: exact-source opaque/silent. No moderator, broadcaster, affected user, slow-mode state, wait duration, timestamp, shared-chat flag, test flag or other payload fact is extracted or inferred, even if plausible-looking fields are present.
+- Prompt guidance prohibits inferring mode details from undocumented fields, Action trigger variables or other event contracts and prohibits public reaction.
+- Implementation: `headless_event_policy._twitch_chat_slow_mode_on_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event opaque/silent guidance in `event_reaction_guidance`.
+- Regression coverage added for payload secrecy/silence, empty and malformed payloads, injected Action-trigger-like and unsupported fields, and exact source/event isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- **Audit correction:** the previous roadmap entry incorrectly claimed this event published the `TwitchChannelModerateSlowModeChangedEvent` schema and reused the `ChatSlowModeOff` formatter. Reopening the event's own official page showed **No Schema Available**. The implementation and tests were corrected to opaque/silent handling; `ChatSlowModeOff` remains independently schema-backed.
 
 - [x] `Twitch.ChatSubscriberModeOff` — documented nullable moderator is the action actor; broadcaster is channel context only; subscriberOnly, createdAt and shared-chat/test flags are extracted; regression tests added (not executed).
 #### Completed event disposition — `Twitch.ChatSubscriberModeOff` (schema-backed)
