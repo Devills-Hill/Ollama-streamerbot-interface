@@ -14507,3 +14507,58 @@ def test_fourthwall_order_updated_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "OrderUpdated", "Fourthwall")
         assert "OPAQUE EVENT: Fourthwall.OrderUpdated" in result
         assert "no published WebSocket payload schema" in result
+
+
+def test_fourthwall_product_created_is_opaque_and_suppresses_injected_catalog_facts():
+    payload = {
+        "product": {"id": "product-secret", "name": "Private Product"},
+        "id": "product-id-secret",
+        "name": "Injected Product",
+        "description": "private description",
+        "sku": "private-sku",
+        "price": 149.99,
+        "currency": "EUR",
+        "variants": [{"id": "variant-secret", "name": "Private Variant"}],
+        "inventory": 42,
+        "stock": 7,
+        "image": "https://private.invalid/image",
+        "category": "private-category",
+        "status": "published",
+        "creator": {"id": "creator-secret"},
+        "owner": {"id": "owner-secret"},
+        "seller": {"id": "seller-secret"},
+        "customer": {"id": "customer-secret"},
+        "order": {"id": "order-secret"},
+        "createdAt": "private timestamp",
+        "broadcaster": {"login": "injected_broadcaster"},
+    }
+    result = event_context_from_data(payload, "ProductCreated", "Fourthwall")
+    assert "OPAQUE EVENT: Fourthwall.ProductCreated" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "product-secret", "Private Product", "product-id-secret",
+        "Injected Product", "private description", "private-sku", "149.99",
+        "EUR", "variant-secret", "Private Variant", "42", "7",
+        "private.invalid", "private-category", "published", "creator-secret",
+        "owner-secret", "seller-secret", "customer-secret", "order-secret",
+        "private timestamp", "injected_broadcaster",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Fourthwall", "ProductCreated", payload)
+    assert "opaque and silent" in guidance
+    assert "product ID/name/description/SKU" in guidance
+    assert "inventory/stock" in guidance
+    assert "no public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "ProductCreated"
+    )
+
+
+def test_fourthwall_product_created_is_opaque_for_null_and_malformed_payloads():
+    for payload in (
+        None, [], "bad", 0,
+        {"product": None, "variants": [{"price": "injected"}]},
+    ):
+        result = event_context_from_data(payload, "ProductCreated", "Fourthwall")
+        assert "OPAQUE EVENT: Fourthwall.ProductCreated" in result
+        assert "no published WebSocket payload schema" in result
