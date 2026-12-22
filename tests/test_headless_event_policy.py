@@ -4415,6 +4415,16 @@ def test_twitch_shoutout_created_null_roles_and_strict_facts():
     assert "SHOUTOUT CREATED" not in other_source
 
 
+
+def test_twitch_shoutout_created_accepts_signed_integer_viewer_count():
+    payload = {"user": None, "broadcaster": None, "viewerCount": -581}
+    result = event_context_from_data(payload, "ShoutoutCreated", "Twitch")
+    assert "viewerCount=-581" in result
+    for invalid in (True, False, 1.5, "581", None):
+        payload["viewerCount"] = invalid
+        result = event_context_from_data(payload, "ShoutoutCreated", "Twitch")
+        assert "viewerCount=" not in result
+
 def test_twitch_shoutout_received_keeps_creator_and_receiving_broadcaster_distinct():
     payload = {
         "user": {"id": "creator-id", "login": "shoutout_creator", "name": "Shoutout Creator", "type": "user"},
