@@ -9301,3 +9301,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - JSONSchemaFaker sample is synthetic, not live packet evidence. Separate Action trigger variables are not WebSocket schema.
 - Added two adversarial regressions for untrusted label redaction, optional zeroWidth/nullability, defensive bounds and schema-requiredness guidance. Tests added but not executed.
 - **Next sequential field-level event:** `YouTube.StatisticsUpdated`.
+
+
+#### Field-level traceability refresh — `YouTube.StatisticsUpdated`
+
+- Re-opened the current official draft-04 `YouTubeStatisticUpdateEvent` schema. The root and nested `YouTubeBroadcastWebsocketData` objects use `additionalProperties:false`; neither has a JSON Schema `required` array despite the rendered Properties table labels.
+- Root fields: nullable `broadcast`, boolean `isTest`, and integer `likeCount`, `dislikeCount`, `viewCount`, `commentCount`, `favoriteCount` and `concurrentViewers`. No numeric bounds are declared; signed integers are accepted and booleans rejected.
+- Nested broadcast fields: nullable strings for resource identifiers/metadata, five timestamp-like strings without a declared date-time format, and nullable string-array `tags`. Broadcast is a resource/channel context, not a human identity. No actor, viewer identity, moderator or broadcaster-person role is defined.
+- Hardened context construction to mark every retained broadcast field, tag and `isTest` as untrusted; URL/email-shaped values are redacted. Metrics remain typed integers, not identities. Injected identity-shaped fields are ignored.
+- Separate Statistics Updated Action trigger variables are not WebSocket schema. JSONSchemaFaker's negative integer examples are synthetic, but are consistent with the schema's unconstrained integer types; they are not live packet evidence.
+- Added adversarial regression coverage for metadata redaction, all-field untrusted labelling, signed integer handling, malformed types and identity isolation. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `YouTube.SuperChat`.
