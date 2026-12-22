@@ -25494,3 +25494,58 @@ def test_treat_stream_treat_is_exact_source_only_and_suppresses_side_effects():
     guidance = event_reaction_guidance("TreatStream", "Treat", payload)
     assert "treat/order processing" in guidance
     assert "public reaction is authorized" in guidance
+
+
+def test_voicemod_connected_keeps_undocumented_connection_payload_opaque():
+    payload = {
+        "account": {"name": "private-account"}, "device": "private-device",
+        "connectionId": "private-connection", "host": "private-host",
+        "port": 12345, "authenticated": True, "user": "private-user",
+        "timestamp": "private-time", "status": "connected",
+    }
+    result = event_context_from_data(payload, "Connected", "Voicemod")
+    assert "OPAQUE EVENT: VoiceMod.Connected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in ("private-account", "private-device", "private-connection",
+                   "private-host", "12345", "private-user", "private-time", "connected"):
+        assert secret not in result
+    guidance = event_reaction_guidance("Voicemod", "Connected", payload)
+    assert "opaque and silent" in guidance
+    assert "No connection control" in guidance
+    assert "public reaction is authorized" in guidance
+
+
+def test_voicemod_connected_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "bad-payload", 0, {}, {"connectionId": None, "host": []}):
+        result = event_context_from_data(payload, "Connected", "Voicemod")
+        assert "OPAQUE EVENT: VoiceMod.Connected" in result
+        assert "no published WebSocket payload schema" in result
+
+
+def test_voicemod_connected_ignores_injected_integration_and_action_fields():
+    payload = {
+        "voicemod.accountName": "InjectedAccount",
+        "voicemod.host": "injected-host", "voicemod.port": 9999,
+        "voicemod.isConnected": True, "apiKey": "private-api-key",
+        "accessToken": "private-token", "command": "reconnect",
+    }
+    result = event_context_from_data(payload, "Connected", "Voicemod")
+    for secret in ("InjectedAccount", "injected-host", "9999", "private-api-key",
+                   "private-token", "reconnect"):
+        assert secret not in result
+    assert "integration configuration" in result
+    assert "Action trigger variables" in result
+
+
+def test_voicemod_connected_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"connectionId": "private-id", "user": "private-user"}
+    result = event_context_from_data(payload, "Connected", "Voicemod")
+    wrong_source = event_context_from_data(payload, "Connected", "Speaker.bot")
+    wrong_type = event_context_from_data(payload, "Disconnected", "Voicemod")
+    assert "OPAQUE EVENT: VoiceMod.Connected" in result
+    assert "OPAQUE EVENT: VoiceMod.Connected" not in wrong_source
+    assert "OPAQUE EVENT: VoiceMod.Connected" not in wrong_type
+    assert "private-user" not in result
+    guidance = event_reaction_guidance("Voicemod", "Connected", payload)
+    assert "credential access" in guidance
+    assert "public reaction is authorized" in guidance
