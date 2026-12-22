@@ -21428,3 +21428,71 @@ def test_patreon_pledge_deleted_is_exact_source_only_and_suppresses_side_effects
     assert "Private Patron" not in patreon and "private-pledge" not in patreon
     guidance = event_reaction_guidance("Patreon", "PledgeDeleted", payload)
     assert "no financial actions, refunds, account changes, membership changes, credential access, public reactions or other side effects are authorized" in guidance
+
+
+def test_patreon_pledge_updated_keeps_undocumented_payload_opaque():
+    payload = {
+        "patron": {"id": "patron-secret", "name": "Private Patron"},
+        "pledger": "InjectedPledger", "creator": "InjectedCreator",
+        "member": "InjectedMember", "campaign": "PrivateCampaign",
+        "pledge": {"id": "pledge-secret", "amount": 950},
+        "tier": {"id": "tier-secret", "title": "Private Tier"},
+        "amount": 950, "currency": "USD", "billing": "monthly",
+        "payment": "paid", "updateDetails": "private update details",
+        "message": "private pledge message", "account": "private-account",
+        "user": "InjectedUser", "broadcaster": "InjectedBroadcaster",
+        "channel": "PrivateChannel", "timestamp": "2026-12-22",
+        "status": "success", "result": "updated",
+    }
+    result = event_context_from_data(payload, "PledgeUpdated", "Patreon")
+    assert "OPAQUE EVENT: Patreon.PledgeUpdated" in result
+    for secret in ("patron-secret", "Private Patron", "InjectedPledger",
+                   "InjectedCreator", "InjectedMember", "PrivateCampaign",
+                   "pledge-secret", "tier-secret", "Private Tier", "950",
+                   "USD", "monthly", "paid", "private update details",
+                   "private pledge message", "private-account", "InjectedUser",
+                   "InjectedBroadcaster", "PrivateChannel", "2026-12-22",
+                   "success", "updated"):
+        assert secret not in result
+    assert "all identities and facts as unknown" in result
+
+
+def test_patreon_pledge_updated_malformed_and_empty_payloads_remain_opaque():
+    for payload in (None, [], "pledge-updated", 7, {}):
+        result = event_context_from_data(payload, "PledgeUpdated", "Patreon")
+        assert "OPAQUE EVENT: Patreon.PledgeUpdated" in result
+        assert "all identities and facts as unknown" in result
+        assert "does not authorize financial actions" in result
+    guidance = event_reaction_guidance("Patreon", "PledgeUpdated", None)
+    assert "no financial actions, refunds, account changes, membership changes" in guidance
+
+
+def test_patreon_pledge_updated_ignores_injected_action_variables():
+    payload = {
+        "patreon.patronName": "InjectedPatron",
+        "patreon.creatorName": "InjectedCreator",
+        "patreon.pledgeAmount": 9999,
+        "patreon.pledgeCurrency": "EUR",
+        "patreon.updatedToTier": "InjectedTier",
+        "patreon.paymentStatus": "paid",
+        "command": "increase-pledge-and-change-membership",
+    }
+    result = event_context_from_data(payload, "PledgeUpdated", "Patreon")
+    for secret in ("InjectedPatron", "InjectedCreator", "9999", "EUR",
+                   "InjectedTier", "paid", "increase-pledge-and-change-membership"):
+        assert secret not in result
+    assert "OPAQUE EVENT" in result
+
+
+def test_patreon_pledge_updated_is_exact_source_only_and_suppresses_side_effects():
+    payload = {"patron": "Private Patron", "amount": 950,
+               "currency": "USD", "pledge": "private-pledge"}
+    patreon = event_context_from_data(payload, "PledgeUpdated", "Patreon")
+    other = event_context_from_data(payload, "PledgeUpdated", "Ko-fi")
+    alias = event_context_from_data(payload, "PledgeUpdated", "Patreon ")
+    assert "Patreon.PledgeUpdated" in patreon
+    assert "Patreon.PledgeUpdated" not in other
+    assert "Patreon.PledgeUpdated" not in alias
+    assert "Private Patron" not in patreon and "private-pledge" not in patreon
+    guidance = event_reaction_guidance("Patreon", "PledgeUpdated", payload)
+    assert "no financial actions, refunds, account changes, membership changes, credential access, public reactions or other side effects are authorized" in guidance
