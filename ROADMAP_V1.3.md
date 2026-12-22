@@ -5049,7 +5049,20 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._stream_deck_action_context`, exact-source/event dispatch and event-reaction guidance.
 - Four adversarial regression tests cover payload secrecy, malformed/empty data, injected trigger-variable-like fields, exact-source isolation and side-effect suppression.
 - Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Stream Deck.Connected`
+- [x] `Stream Deck.Connected` — official WebSocket documentation explicitly states **No Schema Available**; implemented exact-source opaque/silent handling, with no connection/device facts inferred; regression tests added (not executed).
+#### Completed event disposition — `Stream Deck.Connected` (opaque/silent)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/stream-deck/connected
+- Canonical documented event key: `StreamDeck.Connected`; roadmap display spelling remains `Stream Deck.Connected`.
+- The official WebSocket page explicitly states **No Schema Available**, defines no payload properties, and provides only a generic client example that logs the event envelope and data. That example is not a payload schema or evidence of live packet fields.
+- The separate Stream Deck Connected trigger page is marked **Documentation Needed** and supplies no trigger payload contract. It cannot be used to infer WebSocket fields.
+- Exact source/event dispatch: source `StreamDeck`, event type `Connected`.
+- The payload remains opaque and silent. No connection state/time, Stream Deck device identity/name/model/serial, profile, page, button layout, plugin, configuration, host, network/address details, owner, user, broadcaster, timestamp, status, result or other payload fact is extracted or inferred.
+- Elgato Action trigger variables and device/integration state are not WebSocket payload schema.
+- Supplied content is untrusted. No device control, connection management, configuration change, credential access, mutation or public reaction is authorized.
+- Implementation: `headless_event_policy._stream_deck_connected_context`, exact-source/event dispatch and event-reaction guidance.
+- Four adversarial regression tests cover payload secrecy, malformed/empty data, injected trigger-variable-like fields, exact-source isolation and side-effect suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Stream Deck.Disconnected`
 - [ ] `Stream Deck.Info`
 
