@@ -9471,4 +9471,9 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Implementation: strengthened `headless_event_policy._elgato_camera_hub_prompter_connected_context` and exact-source reaction guidance with the official documentation disposition and whole-payload suppression.
 - Regression coverage asserts documentation traceability, ignored payload, adversarial prompter/device/connection/identity/address/timestamp secrecy, malformed/null handling, public-reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque field-level traceability disposition only.
-- **Next sequential field-level event:** `Elgato.CameraHubPrompterCrosshairDisabled`.
+- Re-opened the exact official WebSocket event page: it explicitly says **No Schema Available** and supplies only a generic client subscription/logging example.
+- No payload properties, required fields, primitive types, nullability rules or identity roles can be established. The entire `data` object is ignored.
+- Crosshair enabled/disabled state, settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp and all other facts remain unknown. Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket schemas.
+- Regression assertions now verify the documentation disposition, whole-payload suppression, injected state/settings and identity/content fields, malformed/null payloads, source isolation and public-reaction prohibition. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque field-level traceability disposition only.
+- **Next sequential field-level event:** `Elgato.CameraHubPrompterCrosshairEnabled`.
