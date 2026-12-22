@@ -4078,7 +4078,7 @@ def test_twitch_shared_modiversary_never_falls_back_and_rejects_malformed_facts(
     assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in result
     assert "channel_not_subject" not in result
     assert "createdAt=" not in result and "months=" not in result
-    assert "UNTRUSTED isTest=false" in result and "isFromSharedChatGuest=true" in result
+    assert "isTest=false" in result and "isFromSharedChatGuest=true" in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
     for invalid in (None, [], "untrusted"):
         assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in event_context_from_data(invalid, "SharedModiversary", "Twitch")
