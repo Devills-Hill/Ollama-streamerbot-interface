@@ -3520,7 +3520,19 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 
-- [ ] `Elgato.CameraHubWebcamSharpnessChanged`
+- [x] `Elgato.CameraHubWebcamSharpnessChanged` — official WebSocket page has no payload schema; explicit exact-source opaque/silent disposition implemented; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
+
+#### Completed event disposition — `Elgato.CameraHubWebcamSharpnessChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-sharpness-changed
+- Documentation result: **No Schema Available**; the client example demonstrates subscription and logging only. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubWebcamSharpnessChanged`.
+- Disposition: payload is opaque. Sharpness value, detail level, edge enhancement, scale, percentage, units, previous/current setting, sharpening mode, resolution, focus, contrast, brightness, camera/webcam/device identity or model, media properties, lens, prompter, channel, user, owner, broadcaster, identifiers, content and timestamp remain unknown.
+- Implementation: `headless_event_policy._elgato_camera_hub_webcam_sharpness_changed_context`, exact-source/event dispatch, and dedicated event-reaction guidance.
+- Regression coverage added for injected sharpness/detail/edge/settings/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+
 - [ ] `Elgato.CameraHubWebcamShutterSpeedChanged`
 - [ ] `Elgato.CameraHubWebcamSnapshotTaken`
 - [ ] `Elgato.CameraHubWebcamWhiteBalanceChanged`
