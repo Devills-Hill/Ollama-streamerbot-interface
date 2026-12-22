@@ -15754,3 +15754,54 @@ def test_joystick_tv_chat_message_handles_malformed_payloads_and_source_isolatio
     guidance = event_reaction_guidance("JoystickTv", "ChatMessage", payload)
     assert "nullable user object is the message sender" in guidance
     assert "Withhold message text" in guidance
+
+
+
+def test_joystick_tv_connected_keeps_undocumented_payload_opaque_and_silent():
+    payload = {
+        "account": "injected-account", "broadcaster": {"id": "injected-broadcaster"},
+        "channel": "injected-channel", "user": {"name": "injected-user"},
+        "device": "injected-device", "session": "injected-session",
+        "status": "connected", "permissions": ["admin"],
+        "endpoint": "wss://example.invalid", "credentials": "secret",
+        "timestamp": "2026-12-22T12:00:00Z",
+    }
+    result = event_context_from_data(payload, "Connected", "JoystickTv")
+    assert "JOYSTICK TV CONNECTED" in result
+    assert "no payload schema" in result
+    for secret in ("injected-account", "injected-broadcaster", "injected-channel",
+                   "injected-user", "injected-device", "injected-session",
+                   "example.invalid", "secret"):
+        assert secret not in result
+    assert "no public reaction is authorized" in result
+
+
+def test_joystick_tv_connected_handles_malformed_and_null_payloads_as_opaque():
+    for payload in (None, [], "connected", 42, {"unexpected": None}):
+        result = event_context_from_data(payload, "Connected", "JoystickTv")
+        assert "JOYSTICK TV CONNECTED" in result
+        assert "no payload schema" in result
+        assert "no public reaction is authorized" in result
+
+
+def test_joystick_tv_connected_does_not_promote_action_variables_or_other_event_fields():
+    payload = {
+        "userName": "action-variable-user", "broadcasterName": "action-variable-channel",
+        "connectionId": "injected-connection", "authenticated": True,
+    }
+    result = event_context_from_data(payload, "Connected", "JoystickTv")
+    assert "action-variable-user" not in result
+    assert "action-variable-channel" not in result
+    assert "injected-connection" not in result
+    assert "authenticated" not in result
+    assert "payload opaque" in result
+
+
+def test_joystick_tv_connected_is_source_isolated_and_guidance_stays_silent():
+    payload = {"user": {"name": "must-not-be-promoted"}}
+    other_source = event_context_from_data(payload, "Connected", "Twitch")
+    assert "JOYSTICK TV CONNECTED" not in other_source
+    assert "must-not-be-promoted" not in other_source
+    guidance = event_reaction_guidance("JoystickTv", "Connected", payload)
+    assert "no published WebSocket payload schema" in guidance
+    assert "no public reaction is authorized" in guidance
