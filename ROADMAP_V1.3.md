@@ -1615,7 +1615,18 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Regression coverage added for injected script/selection/device/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
-- [ ] `Elgato.CameraHubPrompterVerticalMarginChanged`
+- [x] `Elgato.CameraHubPrompterVerticalMarginChanged` — official WebSocket page has no payload schema; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+#### Completed event disposition — `Elgato.CameraHubPrompterVerticalMarginChanged` (safely opaque)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-vertical-margin-changed
+- Documentation result: **No Schema Available**. The client example only demonstrates subscription and logging; it does not define payload properties. Elgato Action trigger variables are not WebSocket payload schema.
+- Exact source/event key: `Elgato.CameraHubPrompterVerticalMarginChanged`.
+- Disposition: payload is opaque. No vertical margin, margin value/units, previous margin, layout/display settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Prompt guidance preserves all identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Implementation: `headless_event_policy._elgato_camera_hub_prompter_vertical_margin_changed_context`, exact-source/event dispatch and dedicated guidance.
+- Regression coverage added for injected margin/layout/device/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [ ] `Elgato.CameraHubSelectedWebcamChanged`
 - [ ] `Elgato.CameraHubTiltChanged`
 - [ ] `Elgato.CameraHubWebcamActivated`
