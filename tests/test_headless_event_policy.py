@@ -11608,3 +11608,46 @@ def test_elgato_studio_connected_is_opaque_for_null_and_malformed_payloads():
         result = event_context_from_data(payload, "StudioConnected", "Elgato")
         assert "OPAQUE EVENT: Elgato.StudioConnected" in result
         assert "no published WebSocket payload schema" in result
+
+
+
+def test_elgato_studio_disconnected_is_opaque_and_source_isolated():
+    payload = {
+        "disconnected": True, "connected": False, "state": "disconnected",
+        "duration": 120, "reason": "private reason", "error": "private error",
+        "studio": {"id": "private-studio", "name": "Private Studio"},
+        "device": {"id": "private-device", "name": "Private device"},
+        "recording": True, "productionState": "live",
+        "scene": "Private scene", "source": "Private source",
+        "media": {"title": "Private media"}, "settings": {"mode": "private"},
+        "capabilities": ["private-capability"], "configuration": {"secret": "private"},
+        "address": "private-address", "owner": {"login": "injected_owner"},
+        "user": {"login": "injected_user"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(payload, "StudioDisconnected", "Elgato")
+    assert "OPAQUE EVENT: Elgato.StudioDisconnected" in result
+    assert "no published WebSocket payload schema" in result
+    for secret in (
+        "disconnected", "connected", "True", "False", "120", "private reason",
+        "private error", "private-studio", "Private Studio", "private-device",
+        "Private device", "recording", "live", "Private scene", "Private source",
+        "Private media", "private-capability", "private-address", "injected_owner",
+        "injected_user", "injected_broadcaster", "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance("Elgato", "StudioDisconnected", payload)
+    assert "opaque and silent" in guidance
+    assert "Action trigger variables" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "Twitch", "StudioDisconnected"
+    )
+
+
+def test_elgato_studio_disconnected_is_opaque_for_null_and_malformed_payloads():
+    for payload in (None, [], "bad", 0, {"disconnected": None, "studio": ["bad"]}):
+        result = event_context_from_data(payload, "StudioDisconnected", "Elgato")
+        assert "OPAQUE EVENT: Elgato.StudioDisconnected" in result
+        assert "no published WebSocket payload schema" in result
