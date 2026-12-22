@@ -374,6 +374,16 @@ The following names are the initial Twitch audit queue, in the official catalogu
 - Implementation: `headless_event_policy._twitch_chat_subscriber_mode_on_context`, exact Twitch source/event dispatch in `event_context_from_data`, and exact-event guidance prohibiting identity/state inference and public reaction.
 - Regression coverage added for injected identity/state/metadata fields, silent guidance and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Field-level schema traceability — `Twitch.ChatUniqueModeOff`
+
+- Official page inspected directly: https://docs.streamer.bot/api/websocket/events/twitch/chat-unique-mode-off. Schema title `TwitchChannelModerateUniqueChatChangedEvent`, JSON Schema draft-04; top-level object has `additionalProperties: false`.
+- Exact top-level schema paths: `moderator` and `broadcaster` each use `oneOf` (null or `$defs/TwitchBaseUser`); `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest`, `createdAt`, `isTest`, and `uniqueChat`.
+- `$defs/TwitchBaseUser` is an object with `additionalProperties: false`; `id`, `login`, and `name` each accept null or string; `type` is a string. The formatter intentionally consumes only id/login/name; `type` is not a semantic role.
+- Role provenance: `data.moderator` is the action actor; `data.broadcaster` is channel context only. Null, missing, malformed, or incomplete identities remain unknown; broadcaster never substitutes for moderator. The schema defines no target or reason.
+- Validation: the six boolean paths (`uniqueChat` plus four shared-chat/test flags and no additional state) are accepted only as actual booleans. `createdAt` is treated as a bounded uninterpreted string, not parsed into an inferred time. The schema has no top-level `required` array despite the rendered Properties table labelling fields required; this discrepancy is retained rather than silently tightening the contract.
+- Evidence limits: the JSONSchemaFaker payload is synthetic; the separate Unique Mode Off Action trigger's `%uniqueMode%` variable is not WebSocket schema. No live packet or installed-version conformance is claimed.
+- Existing event-specific formatter and regression coverage remain in place; tests have not been executed.
+
 - [x] `Twitch.ChatUniqueModeOff` — schema-backed moderator/broadcaster separation; uniqueChat, createdAt and shared-chat/test flags extracted; regression coverage added (not executed).
 #### Completed event contract — `Twitch.ChatUniqueModeOff` (schema-backed)
 
