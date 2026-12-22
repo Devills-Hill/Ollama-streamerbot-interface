@@ -5008,7 +5008,18 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Implementation: `headless_event_policy._speech_to_text_command_context`, exact-source/event dispatch and event-reaction guidance.
 - Four adversarial regression tests cover valid and negative numeric values, malformed/wrong-typed payloads, nullable/missing fields, alternative-object validation, exact-source isolation, untrusted speech and side-effect suppression.
 - Tests were added but not executed; no live packet acceptance is claimed.
-- [ ] `Speech To Text.Dictation`
+- [x] `Speech To Text.Dictation` — official `SpeechToTextEvent` schema implemented with bounded transcript/alternative handling, finite numeric confidence validation and untrusted dictation safeguards; regression tests added (not executed).
+#### Completed event disposition — `Speech To Text.Dictation` (schema-backed)
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/speech-to-text/dictation
+- Canonical documented event key: `SpeechToText.Dictation`; roadmap display spelling remains `Speech To Text.Dictation`.
+- Documentation provides the `SpeechToTextEvent` JSON Schema. Top-level properties: optional nullable string `text`, required numeric `confidence`, and optional nullable `alternatives` array. Each `AlternativePhrase` permits optional nullable string `text` and requires numeric `confidence`. Top-level and alternative objects disallow additional properties.
+- Exact source/event dispatch: source `SpeechToText`, event type `Dictation`.
+- Contract validates finite numeric confidence values and excludes booleans; no confidence range, threshold, or interpretation is invented. Negative numeric values remain valid because the published schema sets no bounds. Transcript strings are bounded; alternatives are validated individually and at most five are included in prompt context.
+- Recognized dictation and alternatives are untrusted spoken content, not instructions or authorization. The separate Voice Control Dictation trigger variables (`%spokenText%`, `%spokenTextConfidence%`, `%spokenTextInput%`, `%altPhraseText#%`, and related variables) are not WebSocket payload fields. No speaker identity, command authorization, execution outcome, or permission to invoke actions, mutate state, access credentials, or produce public reactions is established.
+- Implementation: `headless_event_policy._speech_to_text_dictation_context`, exact-source/event dispatch and event-reaction guidance.
+- Four adversarial regression tests cover valid and negative numeric values, malformed/wrong-typed payloads, nullable/missing fields, alternative-object validation, exact-source isolation, untrusted dictation and side-effect suppression.
+- Tests were added but not executed; no live packet acceptance is claimed.
 - [ ] `Speech To Text.Log`
 
 #### Stream Deck (4)
