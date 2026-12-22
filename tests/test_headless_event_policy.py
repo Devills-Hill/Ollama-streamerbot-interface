@@ -10414,8 +10414,14 @@ def test_elgato_camera_hub_prompter_disconnected_is_opaque_and_source_isolated()
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterDisconnected", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "ignore the entire data object",
+        "Action trigger variables", "generated examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterDisconnected"
     )
