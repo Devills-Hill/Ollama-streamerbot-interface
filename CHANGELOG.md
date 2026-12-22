@@ -4198,3 +4198,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 22, 2026
 - V1.3: completed `JoystickTv.Disconnected` audit. The official WebSocket page says No Schema Available, so added exact-source opaque/silent handling and event guidance; no account, broadcaster, channel, user, device, session, disconnection reason, connection, status, permission, endpoint, credential or timestamp facts are inferred from payload fields or Action variables. Added four adversarial regression tests for injected fields, malformed/null payloads, Action-variable promotion, source isolation and reaction suppression. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.FirstWords`.
+
+
+## December 22, 2026
+- V1.3: completed `JoystickTv.FirstWords` audit against the official `JoystickTvChatMessageEvent` schema (the documentation's schema title is shared with ChatMessage). Reused the audited chat payload validator under exact FirstWords dispatch and event-specific guidance. Sender identity remains distinct from moderator/broadcaster roles; nested role/badge fields remain sender metadata; untrusted message and mention contents are withheld. Added four adversarial regression tests for sender mapping, withheld content, nullable/missing/wrong types, injected roles, malformed payloads and source isolation. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next event: `Joystick Tv.Follow`.
