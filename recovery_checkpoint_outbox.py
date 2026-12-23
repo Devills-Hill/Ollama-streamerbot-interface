@@ -201,6 +201,7 @@ def inspect_pre_restore_evidence(directory, limit=16):
     count = 0
     scanned_entries = 0
     truncated = False
+    scan_fd = -1
     try:
         opened = os.fstat(directory_fd)
         if (not stat.S_ISDIR(opened.st_mode)
@@ -212,6 +213,7 @@ def inspect_pre_restore_evidence(directory, limit=16):
             entries = os.scandir(scan_fd)
         except Exception:
             os.close(scan_fd)
+            scan_fd = -1
             raise
         with entries:
             for entry in entries:
@@ -220,14 +222,14 @@ def inspect_pre_restore_evidence(directory, limit=16):
                     break
                 scanned_entries += 1
                 name = entry.name
-                if not re.fullmatch(r"\.recovery-checkpoint-outbox-restore-[0-9a-f]{32}\.tmp", name):
+                if not re.fullmatch(r"\\.recovery-checkpoint-outbox-restore-[0-9a-f]{32}\\.tmp", name):
                     continue
                 try:
                     info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
                 except FileNotFoundError:
                     # Concurrent removal after enumeration is harmless.
                     continue
-    except OSError:
+                except OSError:
                     # An uninspectable matching entry makes the inventory incomplete.
                     raise
                 if not stat.S_ISREG(info.st_mode):
@@ -242,20 +244,20 @@ def inspect_pre_restore_evidence(directory, limit=16):
                     })
                 else:
                     truncated = True
-    finally:
-        os.close(scan_fd)
-    current = root.lstat()
-    if (stat.S_ISLNK(current.st_mode) or not stat.S_ISDIR(current.st_mode)
-            or (current.st_dev, current.st_ino) != (opened.st_dev, opened.st_ino)):
-        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                "category": "data_directory_changed", **inventory_limits}
+        current = root.lstat()
+        if (stat.S_ISLNK(current.st_mode) or not stat.S_ISDIR(current.st_mode)
+                or (current.st_dev, current.st_ino) != (opened.st_dev, opened.st_ino)):
+            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                    "category": "data_directory_changed", **inventory_limits}
     except OSError:
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                 "category": "data_directory_scan_failed", **inventory_limits}
     finally:
+        if scan_fd >= 0:
+            os.close(scan_fd)
         os.close(directory_fd)
     return {"status": "detected" if count else "clear", "items": items, "count": count,
-        "truncated": truncated, "scanned_entries": scanned_entries, **inventory_limits}
+            "truncated": truncated, "scanned_entries": scanned_entries, **inventory_limits}
 
 
 class RecoveryCheckpointOutbox:
