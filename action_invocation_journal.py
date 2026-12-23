@@ -112,11 +112,18 @@ def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
 
 
 def inspect_interrupted_candidate_temps(directory: str | Path) -> dict[str, Any]:
-    """Report hidden candidate-copy temporaries without opening or changing them."""
+    """Report hidden candidate-copy temporaries through a verified private directory fd."""
     found = []
     truncated = False
+    directory_fd = None
     try:
-        with os.scandir(directory) as entries:
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        directory_fd = os.open(directory, flags)
+        directory_info = os.fstat(directory_fd)
+        if (not stat.S_ISDIR(directory_info.st_mode)
+                or (os.name == "posix" and directory_info.st_mode & 0o077)):
+            raise PermissionError("Journal recovery directory is not private.")
+        with os.scandir(directory_fd) as entries:
             for entry in entries:
                 if not (entry.name.startswith(".native-action-invocation-candidate-")
                         and entry.name.endswith(".tmp")):
@@ -139,6 +146,9 @@ def inspect_interrupted_candidate_temps(directory: str | Path) -> dict[str, Any]
         return {"status": "clear", "count": 0, "items": [], "truncated": False}
     except OSError:
         return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+    finally:
+        if directory_fd is not None:
+            os.close(directory_fd)
     return {"status": "detected" if found else "clear", "count": len(found),
             "items": found, "truncated": truncated}
 
