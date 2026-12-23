@@ -1,0 +1,94 @@
+"""Compatibility adapter translating existing Streamer.bot events to shared contracts.
+
+This wrapper does not own another socket, infer platform/channel identity, or
+invent a delivery identifier. It is intentionally an event/lifecycle adapter;
+output remains on the existing guarded runtime path until a provider-neutral
+delivery service is implemented.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from provider_contracts import Capability, NormalizedEvent, ProviderIdentity
+
+
+class StreamerBotProviderAdapter:
+    PROVIDER_KEY = "streamerbot"
+
+    def __init__(
+        self,
+        connection: Any,
+        *,
+        instance_id: str,
+        on_event: Callable[[NormalizedEvent], None],
+        on_status: Callable[[str], None] | None = None,
+        on_log: Callable[[str], None] | None = None,
+    ) -> None:
+        if not callable(on_event):
+            raise ValueError("on_event callback is required.")
+        self.connection = connection
+        self._identity = ProviderIdentity(self.PROVIDER_KEY, "unknown", instance_id)
+        self.on_event = on_event
+        self.on_status = on_status or (lambda _status: None)
+        self.on_log = on_log or (lambda _message: None)
+
+    @property
+    def identity(self) -> ProviderIdentity:
+        return self._identity
+
+    def connect(self) -> None:
+        self.connection.start()
+
+    def disconnect(self) -> None:
+        self.connection.stop()
+
+    def capabilities(self) -> list[Capability]:
+        discovered = getattr(self.connection, "discovered", {})
+        event_catalog = discovered.get("GetEvents", {}) if isinstance(discovered, dict) else {}
+        events = event_catalog.get("events") if isinstance(event_catalog, dict) else None
+        if not isinstance(events, list):
+            return [Capability("events", "unknown", "Provider event catalog has not been validated.")]
+        return [Capability("events", "supported", "A validated provider event catalog is available.")]
+
+    def handle_status(self, status: str) -> None:
+        if isinstance(status, str) and len(status) <= 128:
+            self.on_status(status)
+
+    def handle_log(self, message: str) -> None:
+        if isinstance(message, str):
+            # Keep diagnostics bounded; callers remain responsible for redaction.
+            self.on_log(message[:512])
+
+    def handle_event(self, event: Any) -> None:
+        if not isinstance(event, dict):
+            self.handle_log("Ignored non-object provider event.")
+            return
+        event_type = event.get("type")
+        source = event.get("source")
+        data = event.get("data")
+        timestamp = event.get("timestamp")
+        if not isinstance(event_type, str) or not event_type.strip():
+            self.handle_log("Ignored provider event without a valid type.")
+            return
+        if not isinstance(source, str) or not source.strip():
+            self.handle_log("Ignored provider event without a valid source.")
+            return
+        if not isinstance(data, dict):
+            self.handle_log("Ignored provider event with invalid data.")
+            return
+        try:
+            normalized = NormalizedEvent(
+                provider=self.PROVIDER_KEY,
+                platform="unknown",
+                event_type=event_type,
+                channel_id=None,
+                actor_id=None,
+                occurred_at=timestamp if isinstance(timestamp, str) else None,
+                # The existing event envelope has no verified delivery ID.
+                delivery_id=None,
+                data={"source": source, "payload": data},
+            )
+        except (TypeError, ValueError):
+            self.handle_log("Ignored provider event that failed normalized contract validation.")
+            return
+        self.on_event(normalized)
