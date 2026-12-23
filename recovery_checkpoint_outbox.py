@@ -55,6 +55,7 @@ class RecoveryCheckpointOutbox:
         self._inflight_checkpoint_id = None
         self._inflight_entry = None
         self._restore_restart_required = False
+        self._restore_degraded = False
         self._document = self._load()
 
     @staticmethod
@@ -150,6 +151,8 @@ class RecoveryCheckpointOutbox:
     def enqueue(self, checkpoint):
         checkpoint = _validate_checkpoint(checkpoint)
         with self._lock:
+            if self._restore_degraded:
+                raise OSError("Checkpoint outbox restore durability is uncertain; restart and inspect recovery evidence.")
             pending = self._document["pending"]
             if pending and pending["checkpoint"]["sequence"] >= checkpoint["sequence"]:
                 return False
@@ -171,7 +174,7 @@ class RecoveryCheckpointOutbox:
 
     def claim_due(self, now=None):
         with self._lock:
-            if self._inflight or self._restore_restart_required:
+            if self._inflight or self._restore_restart_required or self._restore_degraded:
                 return None
             entry = self._document["pending"]
             if entry is None or entry["state"] != "pending":
@@ -225,6 +228,8 @@ class RecoveryCheckpointOutbox:
         if not isinstance(checkpoint_id, str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint_id):
             raise ValueError("Checkpoint identifier is invalid.")
         with self._lock:
+            if self._restore_degraded:
+                raise OSError("Checkpoint outbox restore durability is uncertain.")
             if self._document["pending"] is not None:
                 raise RuntimeError("A checkpoint is already pending.")
             match = next((item for item in reversed(self._document["history"])
@@ -274,6 +279,8 @@ class RecoveryCheckpointOutbox:
     def export_backup(self):
         import hashlib
         with self._lock:
+            if self._restore_degraded:
+                raise OSError("Checkpoint outbox restore durability is uncertain.")
             document = self._validate_document(self._document)
             backup = {
                 "schema_version": 1,
@@ -311,6 +318,8 @@ class RecoveryCheckpointOutbox:
         import hashlib
         document, backup_id = self._validate_backup(backup)
         with self._lock:
+            if self._restore_degraded:
+                raise OSError("Checkpoint outbox restore durability is uncertain.")
             active_hash = hashlib.sha256(self._canonical(self._document)).hexdigest()
             material = {"backup_id": backup_id, "active_sha256": active_hash, "active_revision": self._document["revision"]}
             preview_id = hashlib.sha256(self._canonical(material)).hexdigest()
@@ -368,6 +377,8 @@ class RecoveryCheckpointOutbox:
             raise ValueError("Restore preview identifier is invalid.")
         document, _ = self._validate_backup(backup)
         with self._lock:
+            if self._restore_degraded:
+                raise OSError("Checkpoint outbox restore durability is uncertain.")
             if self._inflight:
                 raise RuntimeError("Checkpoint delivery is in flight; wait for it to finish before restoring.")
             preview = self.preview_restore(backup)
@@ -405,7 +416,15 @@ class RecoveryCheckpointOutbox:
             writer = object.__new__(type(self))
             writer.path = self.path
             writer._document = document
-            writer._save()
+            try:
+                writer._save()
+            except OSError:
+                # The replacement may be visible even when directory fsync
+                # fails. Keep this process fail-closed until a fresh startup
+                # validates the on-disk document.
+                self._restore_restart_required = True
+                self._restore_degraded = True
+                raise
             self._document = document
             self._inflight = False
             self._inflight_checkpoint_id = None
@@ -424,7 +443,7 @@ class RecoveryCheckpointOutbox:
         with self._lock:
             pending = self._document["pending"]
             return {
-                "status": "healthy",
+                "status": "degraded" if self._restore_degraded else "healthy",
                 "revision": self._document["revision"],
                 "pending": dict(pending) if pending else None,
                 "history": [dict(item) for item in self._document["history"][-20:]],
@@ -432,6 +451,7 @@ class RecoveryCheckpointOutbox:
                 "max_attempts": self.max_attempts,
                 "in_flight": self._inflight,
                 "restart_required": self._restore_restart_required,
+                "recovery_required": self._restore_degraded,
             }
 
  
