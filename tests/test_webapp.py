@@ -3532,6 +3532,17 @@ class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
         self.assertIn("byId(\"actions-delete-subaction-set\").disabled=!canEditSets", script)
 
 
+    def test_reusable_set_import_body_limit_matches_export_package_bound(self):
+        app = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn("from reusable_subaction_sets import MAX_BUNDLE_BYTES, ReusableSubactionSetStore", app)
+        self.assertIn('if self.path == "/api/v1/actions/subaction-sets/import":\n            body_limit = MAX_BUNDLE_BYTES + 1024', app)
+
+    def test_reusable_export_download_keeps_blob_url_alive_and_import_limit_matches_package(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('window.setTimeout(()=>URL.revokeObjectURL(url),1000)', script)
+        self.assertIn('if(file.size>50*1024*1024+128*1024)', script)
+        self.assertIn('one validated library snapshot', script)
+
     def test_reusable_import_confirmation_discloses_conflicts_before_replace(self):
         script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('const existingById=new Map(state.sets.map(item=>[String(item.id).toLowerCase(),item]));', script)
