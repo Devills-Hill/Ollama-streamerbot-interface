@@ -3921,5 +3921,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Pin the data-directory descriptor without following symlinks; report only regular-file metadata and never open, promote, rename, delete or modify artifacts.
 - [x] Expose the inventory through checkpoint delivery diagnostics and the Actions dashboard.
 - [x] Add tests for exact-name matching, bounded results, read-only behavior, missing directories and symlink rejection.
+- [x] Extend inventory tests to prove matching-name symlinks and directories are ignored rather than followed or reported as regular artifacts.
 - [x] Document that this is a startup snapshot and artifacts require operator inspection, not automatic recovery.
 - [ ] Execute focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
