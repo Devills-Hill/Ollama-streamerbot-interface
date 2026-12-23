@@ -2544,4 +2544,5 @@ class NativeModerationActionEditorTests(unittest.TestCase):
         self.assertIn('value="moderation.unban"', html)
         self.assertIn('step.type==="moderation.ban"', js)
         self.assertIn('step.type==="moderation.unban"', js)
+        self.assertIn('operator_confirmed:confirmed.checked', js)
         self.assertIn('verified actor ID from the triggering event', js)
