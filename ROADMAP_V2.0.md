@@ -4485,3 +4485,9 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Enforce the same POSIX active-store permission policy during restore as recovery preview and health inspection; direct restore calls cannot bypass an unsafe-permission diagnosis.
 - [x] Add regression coverage for descriptor closure/temp cleanup after mode-setup failure and rejection of unsafe-permission restore attempts.
 - [ ] Execute focused store/API tests and browser acceptance for fsync/replace interruption, descriptor cleanup, direct restore permission bypass and recovery retry. No GitHub Actions.
+
+## Native Actions — reusable-set write contention responses — December 24, 2026
+
+- [x] Map bounded process-lock timeouts and storage-level OS errors from reusable-set import, save and delete mutations to sanitized HTTP 503 responses.
+- [x] Preserve revision conflicts as HTTP 409 and schema/request validation as client errors; do not report a storage-busy condition as an unhandled server exception.
+- [ ] Add focused API regression coverage for import/save/delete lock contention and execute the store/API suite. No GitHub Actions.
