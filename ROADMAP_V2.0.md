@@ -3810,3 +3810,17 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute focused coordinated-recovery and webapp tests and inject crashes before/after each replacement and marker update. No GitHub Actions.
 
 - [x] Make the retained audit-file fingerprint unambiguous when the valid empty-chain file is absent, so interrupted resolution remains safe at the genesis checkpoint.
+
+
+## Native Actions — preview-bound single-component coordinated recovery continuation — December 23, 2026
+
+- [x] Add a read-only continuation preview bound to the interrupted schema-2 transaction, original archive/checkpoint/outbox backup and immutable target fingerprints.
+- [x] Verify the trusted anchor and exclusive idle outbox ownership before considering continuation.
+- [x] Permit audit-chain restoration only when the original transaction explicitly targeted the exact supplied archive and the outbox already matches its intended target.
+- [x] Permit outbox restoration only when the original transaction explicitly targeted the exact supplied backup and the audit chain already matches its intended target.
+- [x] Refuse continuation when both components differ, the retained audit component differs from its keep-existing fingerprint, the original backup is not the intended outbox target, or evidence/ownership cannot be verified.
+- [x] Recheck the preview under recovery component locks and replace only the single proven-incomplete component; preserve the applying marker and require a fresh process before finalization.
+- [x] Expose authenticated, origin-checked preview/continue APIs and dashboard controls with exact operator confirmation.
+- [x] Add unit coverage for single-outbox continuation and refusal when both components need repair; assert dashboard controls.
+- [ ] Add end-to-end API tests and crash/fault-injection tests at each continuation boundary, including replacement success with marker-write failure.
+- [ ] Execute focused coordinated-recovery, audit, outbox and webapp tests. No GitHub Actions.
