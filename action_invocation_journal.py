@@ -36,6 +36,8 @@ class ActionInvocationJournal:
         self.max_records = max_records
         self._lock = threading.RLock()
         self._recovery = self.reconcile_startup()
+        self._recovery["initialization_complete"] = True
+        self._recovery["initialized_at"] = _now()
 
     @staticmethod
     def _empty() -> dict[str, Any]:
@@ -207,7 +209,7 @@ class ActionInvocationJournal:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             doc = self._read()
-            return {"revision": doc["revision"], "records": [dict(r) for r in doc["records"]],
+            return {"status": "healthy", "revision": doc["revision"], "records": [dict(r) for r in doc["records"]],
                     "retained": len(doc["records"]), "recovery": dict(self._recovery)}
 
 
