@@ -558,6 +558,13 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn("checkpoint outbox operator runbook", readme)
         self.assertIn("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET", env_example)
 
+    def test_restore_temp_inventory_ui_explains_partial_scan_results(self):
+        script = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("Directory entries examined:", script)
+        self.assertIn("16-file display limit or 4,096-entry scan-work limit", script)
+        self.assertIn('restoreTempInventory.status==="clear"&&restoreTempInventory.truncated===true', script)
+        self.assertIn("this is not a complete clean inventory", script)
+
     def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
         payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "streamerbot": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "dashboard_activity_snapshot", return_value=payload):
