@@ -52,6 +52,26 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime._native_action_safety_check(runtime.session_generation))
         runtime.native_action_service.shutdown()
 
+    def test_normalized_native_twitch_event_enters_bounded_runtime_queue(self):
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-23T12:00:00Z", delivery_id="delivery-1",
+            data={"message": "hello", "user_id": "viewer-1", "user_login": "viewer"},
+        )
+        self.assertTrue(runtime.queue_normalized_provider_event(event))
+        queued, generation = runtime.event_queue.get_nowait()
+        self.assertEqual(queued["source"], "Twitch")
+        self.assertEqual(queued["type"], "ChatMessage")
+        self.assertEqual(queued["data"]["meta"]["provider"], "twitch")
+        self.assertEqual(queued["data"]["meta"]["channel_id"], "channel-1")
+        self.assertEqual(queued["delivery_id"], "delivery-1")
+        self.assertEqual(generation, runtime.session_generation)
+        runtime.event_queue.task_done()
+        runtime.native_action_service.shutdown()
+
     def test_chat_chunks_delegate_to_shared_word_aware_policy(self):
         chunks = HeadlessChatbotRuntime._chat_chunks("alpha beta gamma delta", limit=10)
         self.assertEqual(chunks, ["alpha beta", "gamma", "delta"])
