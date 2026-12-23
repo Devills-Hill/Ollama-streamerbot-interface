@@ -3477,3 +3477,19 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Fix dashboard success reporting when restoring into an installation where no active outbox file existed; add regression assertions for the null-evidence case and runbook linkage.
 - [ ] Execute focused outbox/webapp tests locally; perform non-production restore/restart acceptance and verify receiver idempotency and durable acknowledgement. No GitHub Actions.
 - [ ] Implement a separately reviewed, evidence-preserving recovery path for an unavailable/corrupt active outbox so operators can restore a verified external backup without hand-editing application data.
+
+
+### Native Actions — evidence-preserving recovery of an unavailable checkpoint outbox — December 23, 2026
+
+- [x] Bind the fail-closed unavailable-outbox sentinel to the exact application data path while keeping all normal enqueue/delivery/requeue operations disabled.
+- [x] Allow a previously exported backup to pass the same strict schema, size, canonical checksum and backup-ID validation used by healthy-outbox restore.
+- [x] Add an unavailable-state preview bound to the exact active file existence, byte length and SHA-256 fingerprint, plus the backup ID; expose no raw corrupt contents.
+- [x] Before replacement, re-read and compare the active file; reject symlinks, non-regular files, oversized files, permissive files/directories and changed sources.
+- [x] Preserve exact bounded active bytes in a private mode-0600 pre-restore evidence file and synchronize the evidence file and directory before installation.
+- [x] Atomically install the validated normalized document; on uncertain replacement/directory-sync failure, keep the current process degraded and require fresh-process validation.
+- [x] Keep the unavailable sentinel non-delivering after installation; report restored/restart-required state and require backend restart before the normal outbox loader/worker can resume.
+- [x] Keep restore non-replaying: it never sends the pending checkpoint or replays user actions.
+- [x] Add unit tests for corrupt-file evidence preservation, installed JSON parseability, stale active-file rejection and symlink non-following; add API-level preview/restore coverage.
+- [x] Update dashboard guidance and the operator runbook for recovery from unavailable/corrupt outbox state.
+- [ ] Execute outbox/webapp tests locally; inject evidence-write, file-fsync, directory-fsync, replacement and concurrent-filesystem failures; verify backend restart and receiver idempotency on deployment storage. No GitHub Actions.
+- [ ] Consider a pinned parent-directory descriptor throughout evidence publication and atomic replacement if deployment threat modelling requires protection against concurrent parent-directory substitution beyond the current no-follow file checks.
