@@ -1462,4 +1462,5 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep preview read-only and bind final import to the exact revision observed during preview.
 - [x] Require a deliberate Apply import click after the operator has reviewed the rendered report; Cancel leaves storage unchanged.
 - [x] Add focused storage and dashboard/API regression tests.
+- [x] Reject boolean schema versions and non-string conflict policies; return bounded generic validation errors rather than echoing submitted data.
 - [ ] Run focused Python tests and browser-check preview rendering, cancel, apply and stale-revision behavior. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
