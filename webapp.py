@@ -4139,7 +4139,7 @@ class Handler(BaseHTTPRequestHandler):
                         payload["bundle"], conflict=payload["conflict"],
                         target_group=payload["target_group"])
                 except (ValueError, OSError, UnicodeError) as exc:
-                    self.send_json(400, {"valid": False, "error": str(exc)})
+                    self.send_json(400, {"valid": False, "error": "Action group package failed validation."})
                     return
                 self.send_json(200, preview)
                 return
