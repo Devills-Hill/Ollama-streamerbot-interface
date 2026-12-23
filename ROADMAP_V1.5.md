@@ -1580,3 +1580,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add regression coverage proving stale deadlines are discarded and the first post-restart tick is not immediate.
 - [ ] Execute focused timer, queue and webapp tests; browser-check stop/start, process restart, long downtime and queue recovery. Tests are committed but unexecuted in this remote session. No GitHub Actions.
 - [ ] Revisit durable scheduling only if a future requirement explicitly needs wall-clock schedules; any such design must use persisted UTC timestamps, schema/versioning and an explicit missed-run policy rather than persisting monotonic deadlines.
+
+### Native Actions — timer and queue lifecycle race hardening — December 23, 2026
+
+- [x] Separate timer iteration serialization from the scheduler state lock; definition snapshots, safety callbacks, active-job checks and queue submission no longer run while holding the state lock.
+- [x] Make timer shutdown signal immediately without waiting to acquire a lock held by user/runtime callbacks; the worker exits at the next safe boundary.
+- [x] Pass a stop-aware, generation-bound safety callback to queued timer work so a job from an earlier scheduler generation cannot become authorized after a later restart.
+- [x] Reject a timer restart while its previous worker is still stopping; clear both deadline and jitter state on a valid new start.
+- [x] Serialize NativeActionService start/shutdown transitions with a dedicated lifecycle lock while keeping timer join outside the queue lock, preventing start-after-shutdown races and lock inversion.
+- [x] Add regression coverage for callback lock isolation, stale queued timer authorization after restart, and concurrent service start/shutdown ordering.
+- [ ] Execute focused timer scheduler, queue and action service tests; run threaded stress tests and browser/runtime stop-start checks. Tests are committed but not executed in this remote session. No GitHub Actions.
+- [ ] Validate non-cooperative callbacks and worker shutdown timeouts in a local runtime; a timed-out timer worker remains fenced from side effects by its generation-bound safety callback.
