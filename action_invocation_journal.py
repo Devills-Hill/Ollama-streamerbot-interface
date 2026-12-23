@@ -111,6 +111,47 @@ def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
     }
 
 
+def inspect_pre_restore_backups(directory: str | Path) -> dict[str, Any]:
+    """Inventory pre-install forensic backups by metadata only; never open or alter them."""
+    found = []
+    truncated = False
+    directory_fd = None
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        directory_fd = os.open(directory, flags)
+        info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(info.st_mode) or (os.name == "posix" and info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        with os.scandir(directory_fd) as entries:
+            for entry in entries:
+                if not (entry.name.startswith("native_action_invocations-pre-restore-")
+                        and entry.name.endswith(".evidence")):
+                    continue
+                if len(found) >= 16:
+                    truncated = True
+                    break
+                try:
+                    item = entry.stat(follow_symlinks=False)
+                    if not stat.S_ISREG(item.st_mode):
+                        category, size = "not_regular", None
+                    elif item.st_size > MAX_BYTES:
+                        category, size = "oversized", item.st_size
+                    else:
+                        category, size = "preserved_unverified", item.st_size
+                except OSError:
+                    category, size = "unavailable", None
+                found.append({"filename": entry.name, "size_bytes": size, "category": category})
+    except FileNotFoundError:
+        return {"status": "clear", "count": 0, "items": [], "truncated": False}
+    except OSError:
+        return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+    finally:
+        if directory_fd is not None:
+            os.close(directory_fd)
+    return {"status": "detected" if found else "clear", "count": len(found),
+            "items": found, "truncated": truncated}
+
+
 def inspect_interrupted_candidate_temps(directory: str | Path) -> dict[str, Any]:
     """Report hidden candidate-copy temporaries through a verified private directory fd."""
     found = []
@@ -165,6 +206,7 @@ class ActionInvocationJournal:
         self._recovery = self.reconcile_startup()
         self._recovery["orphaned_restore_temps"] = inspect_interrupted_restore_temps(self.path.parent)
         self._recovery["orphaned_candidate_temps"] = inspect_interrupted_candidate_temps(self.path.parent / "journal-recovery")
+        self._recovery["pre_restore_backups"] = inspect_pre_restore_backups(self.path.parent / "journal-recovery")
         self._recovery["initialization_complete"] = True
         self._recovery["initialized_at"] = _now()
 
