@@ -3604,6 +3604,19 @@ class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
         self.assertIn('else if(operation==="down")', script)
 
 
+    def test_overlapping_reusable_selection_emits_selected_ancestor_once(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const collectSelectedSetSteps=(items,selectedIds=state.selectedSetStepIds)=>{", script)
+        self.assertIn("if(selectedIds.has(step.id)){result.push(JSON.parse(JSON.stringify(step)));return}", script)
+        self.assertIn("shell.children=collectSelectedSetSteps(step.children||[],selectedIds);", script)
+        self.assertIn('if(step.type==="condition")shell.else_children=collectSelectedSetSteps(step.else_children||[],selectedIds);', script)
+
+    def test_reusable_selection_preserves_partial_true_and_else_branch_structure(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("if(shell.children.length||(Array.isArray(shell.else_children)&&shell.else_children.length))result.push(shell);", script)
+        self.assertIn("const steps=collectSelectedSetSteps(action.subactions);", script)
+        self.assertIn("const selectedSteps=action?collectSelectedSetSteps(action.subactions):[];", script)
+
     def test_deep_nested_reusable_insertion_resolves_group_and_else_targets_recursively(self):
         script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn("const findNestedStep=(items,id)=>{for(const step of items||[]){if(step.id===id)return step;const found=findNestedStep(step.children,id)||findNestedStep(step.else_children,id);if(found)return found}return null};", script)
