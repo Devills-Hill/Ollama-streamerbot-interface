@@ -48,6 +48,7 @@ from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
+from queue_policy_store import QueuePolicyStore
 from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import NormalizedEvent
 from trigger_catalogue import get_trigger_catalogue
@@ -87,6 +88,7 @@ ACTION_DEFINITION_STORE = ActionDefinitionStore(DATA_DIR / "action_definitions.j
 REUSABLE_SUBACTION_SET_STORE = ReusableSubactionSetStore(DATA_DIR / "reusable_subaction_sets.json")
 ACTION_EXECUTION_HISTORY = ActionExecutionHistoryStore(DATA_DIR / "action_execution_history.json")
 MODERATION_AUDIT = ModerationAuditStore(DATA_DIR / "moderation_audit.json")
+QUEUE_POLICY_STORE = QueuePolicyStore(DATA_DIR / "native_action_queue_policies.json")
 ACTION_QUEUE_SCHEDULER = ActionQueueScheduler()
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
@@ -1155,6 +1157,16 @@ def get_runtime():
                 on_log=lambda message: LOG.info("runtime: %s", message),
                 obs_config_provider=lambda: obs_connection_config(safe_settings(), DATA_DIR),
             )
+            # Restore durable per-queue scheduling policy before returning the runtime.
+            try:
+                for policy in QUEUE_POLICY_STORE.snapshot()["queues"]:
+                    RUNTIME.native_action_service.scheduler.configure(
+                        policy["id"], capacity=policy["capacity"], workers=policy["workers"],
+                        action_capacity_percent=policy["action_capacity_percent"],
+                        action_worker_percent=policy["action_worker_percent"],
+                    )
+            except (OSError, ValueError, json.JSONDecodeError):
+                LOG.warning("Native action queue policies could not be restored safely.")
         return RUNTIME
 
 def request_command_subscription_reconciliation() -> bool:
@@ -4230,6 +4242,14 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 except (ValueError, QueueSchedulerError) as exc:
                     self.send_json(409 if isinstance(exc, QueueSchedulerError) else 400, {"error": str(exc)[:200]})
+                    return
+                try:
+                    QUEUE_POLICY_STORE.save({
+                        "id": queue_id, "capacity": current["capacity"], "workers": current["workers"],
+                        "action_capacity_percent": capacity_share, "action_worker_percent": worker_share,
+                    })
+                except (OSError, ValueError):
+                    self.send_json(500, {"error": "Queue policy could not be persisted safely."})
                     return
                 append_audit_event("native_action_queue_policy_updated")
                 self.send_json(200, {"updated": True, "queues": runtime.native_action_service.snapshot()["queues"]})
