@@ -681,3 +681,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Extract the full trigger and sub-action catalogue into machine-readable indexes with source paths, titles, categories and configuration-schema status.
 - [ ] Build the searchable categorized native Actions palette from the curated index, displaying only actions that have a reviewed native implementation as executable; other catalogue entries remain clearly marked as reference/planned/unsupported.
 - [ ] The original ZIP remains an external supplied archive and is not committed byte-for-byte; the curated indexes and audit documents are the repository-preserved reference set.
+
+
+## Native Actions reference browser — December 23, 2026
+
+- [x] Added an authenticated read-only endpoint for the curated Core sub-action documentation index.
+- [x] Packaged the curated index into the application container image.
+- [x] Added a collapsible Actions-panel browser with title/key search and category filters for the 82 indexed Core entries.
+- [x] Every catalogue entry is explicitly labelled **Reference only · not executable**. Browsing the reference does not add a step to an action or imply implementation support.
+- [ ] Expand the same extraction pipeline to the remaining 339 documented non-Core sub-actions and 454 individual trigger pages, retaining original source paths and configuration-schema status.
+- [ ] Build typed native parameter forms only from reviewed schemas; do not generate executable steps from documentation titles alone.
+- [ ] Verify endpoint authorization, container packaging and browser behavior through local tests before marking this UI work validated.
