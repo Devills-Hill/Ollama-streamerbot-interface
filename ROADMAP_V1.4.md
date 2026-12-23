@@ -406,3 +406,11 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Removed obsolete inference-provider branding from the active V1.4/V1.5 roadmaps and operator-facing setup instructions.
 - [x] Renamed the backend image identity and aligned the test image expectation; deployment project identity is derived from the checkout directory to preserve existing Compose volume naming for the current checkout.
 - [ ] Complete the tracked-file audit and operator validation of the renamed image/deployment path. The repository's immutable current URL still contains historical wording; changing that URL would require an explicit repository rename and is not included in this content cleanup.
+
+
+### December 23, 2026 — Tracked-content terminology audit
+- [x] Rechecked the latest V1.4/V1.5 roadmaps and the remaining large historical, runtime, backend and frontend files on `develop`; no retired-provider wording was found in the additional files inspected.
+- [x] Ran repository-scoped GitHub code searches for the retired provider name, setting key and former image/project identifier; the search returned no matching tracked code results.
+- [x] Confirmed the repository tree contains no file paths using the retired provider name.
+- [ ] A byte-for-byte scan of every tracked blob and historical Git object has not been completed. GitHub code search and sampled file reads are not equivalent to a full local repository scan.
+- [ ] The repository's own current URL/name is unchanged. Renaming it is a separate repository-level operation and is not included in this content cleanup.
