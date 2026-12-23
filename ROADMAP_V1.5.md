@@ -471,3 +471,14 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] WebSocket connection lifecycle, welcome deadline, keepalive timeout, reconnect handoff, revocation handling and bounded retry loop are not implemented yet.
 - [ ] No EventSub socket or Twitch API call has been run; tests are committed but unexecuted. Runtime queue integration and live acceptance remain outstanding.
 - [ ] Re-read Twitch's current EventSub WebSocket and Chat Message docs before transport implementation. No GitHub Actions.
+
+
+## Native Twitch EventSub WebSocket lifecycle — December 23, 2026
+
+- [x] Added a managed WebSocket worker using the existing `websocket-client` dependency; no new package or GitHub Actions workflow was introduced.
+- [x] Implements welcome-first validation, bounded welcome deadline, session subscription on a fresh connection, keepalive deadline monitoring, and standard WebSocket ping/pong handling.
+- [x] Implements Twitch's reconnect handoff: opens the exact supplied reconnect URL, continues processing buffered old-session notifications while awaiting the replacement welcome, then retires the old socket only after the new welcome.
+- [x] Handles chat subscription revocation as an explicit authorization-revoked state and stops reconnect attempts for that revoked grant.
+- [x] Adds lifecycle fixtures for welcome, invalid first message, ping/pong, notification callback, reconnect URL preservation and revocation.
+- [ ] Runtime ownership, broadcaster identity configuration, bounded queue integration and dashboard connection status are not wired yet.
+- [ ] Test modules have not been executed. No live socket, Twitch subscription or account was used. Reconnection/backoff behavior still requires deterministic end-to-end fixture validation and Twitch CLI mock-server acceptance. No GitHub Actions.
