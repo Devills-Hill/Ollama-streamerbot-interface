@@ -4005,3 +4005,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Retain failure-path cleanup when iterator initialization raises.
 - [x] Add regression coverage proving both successful and failed scans close the duplicated descriptor.
 - [ ] Execute focused inventory/API tests locally and validate descriptor behavior on the deployment filesystem. No GitHub Actions.
+
+## Native Actions — restore-temp scanner integration correction — December 23, 2026
+
+- [x] Reconstruct the complete bounded inventory function with correctly nested error handling and descriptor cleanup on both success and failure.
+- [x] Preserve literal-dot filename matching for the generated 32-hex restore-temp names.
+- [x] Retain regression coverage for successful and failed scan descriptor closure.
+- [ ] Execute focused inventory/API tests locally and validate descriptor behavior on the deployment filesystem. No GitHub Actions.
