@@ -14,7 +14,7 @@ TRIGGER_CATALOGUE = (
     {"type":"stream.online","name":"Stream online","category":"Stream lifecycle","description":"Match a normalized stream-online lifecycle event.","status":"supported","fields":[{"key":"platform","label":"Platform","kind":"text"},{"key":"channel_id","label":"Channel ID","kind":"text"}]},
     {"type":"stream.offline","name":"Stream offline","category":"Stream lifecycle","description":"Match a normalized stream-offline event; execution remains subject to the dedicated offline-safe policy.","status":"supported_with_safety_gate","fields":[{"key":"platform","label":"Platform","kind":"text"},{"key":"channel_id","label":"Channel ID","kind":"text"}]},
     {"type":"timer.interval","name":"Timer interval","category":"Scheduling","description":"Configuration is accepted, but no native timer scheduler currently emits this trigger.","status":"configuration_only","fields":[{"key":"interval_seconds","label":"Interval seconds","kind":"integer","required":True}]},
-    {"type":"manual","name":"Manual","category":"Execution","description":"Configuration is accepted, but use the guarded manual action invocation API; manual trigger routing is not yet implemented.","status":"configuration_only","fields":[]},
+    {"type":"manual","name":"Manual","category":"Execution","description":"Queue the saved action through its enabled manual trigger using the guarded runtime invocation API.","status":"supported","fields":[]},
 )
 
 
