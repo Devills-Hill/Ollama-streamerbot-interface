@@ -46,7 +46,7 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
-from action_invocation_journal import ActionInvocationJournal, UnavailableActionInvocationJournal
+from action_invocation_journal import ActionInvocationJournal, UnavailableActionInvocationJournal, preserve_corrupt_journal_evidence
 from moderation_audit import ModerationAuditStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
@@ -97,7 +97,9 @@ except OSError:
     # Storage/permission failures are distinct from a document that failed validation.
     ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal("storage_unavailable")
 except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
-    ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal("unsafe_or_invalid_document")
+    # Preserve a private, bounded evidence copy; never rewrite or delete the source.
+    evidence = preserve_corrupt_journal_evidence(DATA_DIR / "native_action_invocations.json")
+    ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
 ACTION_QUEUE_SCHEDULER = ActionQueueScheduler(invocation_journal=ACTION_INVOCATION_JOURNAL)
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
