@@ -4012,3 +4012,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve literal-dot filename matching for the generated 32-hex restore-temp names.
 - [x] Retain regression coverage for successful and failed scan descriptor closure.
 - [ ] Execute focused inventory/API tests locally and validate descriptor behavior on the deployment filesystem. No GitHub Actions.
+
+## Native Actions — restore-temp nested descriptor cleanup — December 23, 2026
+
+- [x] Ensure the pinned directory descriptor is closed even if closing the duplicated scan descriptor itself raises.
+- [x] Add fault-injection coverage for scan-descriptor close failure and verify the directory descriptor is still released.
+- [x] Keep scan and directory descriptor ownership explicit across normal and exceptional exits.
+- [ ] Execute focused inventory/API tests locally and validate descriptor cleanup on the deployment filesystem. No GitHub Actions.
