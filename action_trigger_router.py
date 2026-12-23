@@ -1,0 +1,97 @@
+"""Provider-neutral event-to-action trigger matching.
+
+Only normalized, validated provider events enter this module. Trigger filters are
+intentionally small and exact; unsupported trigger semantics never match.
+"""
+from __future__ import annotations
+
+from collections import OrderedDict
+from typing import Any, Mapping
+
+from action_execution import ExecutionContext
+from provider_contracts import NormalizedEvent
+
+EVENT_TRIGGER_TYPES = {
+    "channel.chat.message": {"chat.message"},
+    "channel.follow": {"channel.follow"},
+    "channel.subscribe": {"channel.subscription"},
+    "channel.subscription": {"channel.subscription"},
+    "channel.raid": {"channel.raid"},
+    "channel.reward_redemption": {"channel.reward_redemption"},
+    "stream.online": {"stream.online"},
+    "stream.offline": {"stream.offline"},
+}
+
+MAX_SEEN_DELIVERIES = 2048
+
+
+class NativeActionTriggerRouter:
+    """Match enabled action triggers and create bounded per-event contexts."""
+
+    def __init__(self, *, max_seen_deliveries: int = MAX_SEEN_DELIVERIES):
+        if isinstance(max_seen_deliveries, bool) or not isinstance(max_seen_deliveries, int) or not 1 <= max_seen_deliveries <= 100_000:
+            raise ValueError("Delivery retention must be between 1 and 100000.")
+        self.max_seen_deliveries = max_seen_deliveries
+        self._seen: OrderedDict[str, None] = OrderedDict()
+
+    @staticmethod
+    def _matches(trigger: Mapping[str, Any], event: NormalizedEvent) -> bool:
+        accepted = EVENT_TRIGGER_TYPES.get(event.event_type, set())
+        if trigger.get("type") not in accepted:
+            return False
+        config = trigger.get("config", {})
+        if not isinstance(config, Mapping):
+            return False
+        checks = {
+            "platform": event.platform,
+            "channel_id": event.channel_id,
+            "actor_id": event.actor_id,
+        }
+        for key, actual in checks.items():
+            expected = config.get(key)
+            if expected is not None and expected != actual:
+                return False
+        if "message_contains" in config:
+            text = event.data.get("text")
+            needle = config["message_contains"]
+            if not isinstance(text, str) or not isinstance(needle, str) or needle.casefold() not in text.casefold():
+                return False
+        return True
+
+    def route(self, event: NormalizedEvent, definitions: list[dict[str, Any]]) -> list[tuple[str, ExecutionContext]]:
+        if not isinstance(event, NormalizedEvent):
+            raise ValueError("Only normalized provider events can be routed.")
+        if not isinstance(definitions, list):
+            raise ValueError("Action definitions must be a list.")
+        key = event.deduplication_key
+        if key is not None:
+            if key in self._seen:
+                return []
+            self._seen[key] = None
+            self._seen.move_to_end(key)
+            while len(self._seen) > self.max_seen_deliveries:
+                self._seen.popitem(last=False)
+
+        arguments = {
+            "event": dict(event.data),
+            "event_type": event.event_type,
+            "platform": event.platform,
+            "provider": event.provider,
+            "channel_id": event.channel_id,
+            "actor_id": event.actor_id,
+            "occurred_at": event.occurred_at,
+            "delivery_id": event.delivery_id,
+        }
+        matches: list[tuple[str, ExecutionContext]] = []
+        for action in definitions:
+            if not isinstance(action, Mapping) or action.get("enabled") is not True:
+                continue
+            if action.get("options", {}).get("enabled") is not True:
+                continue
+            triggers = action.get("triggers", [])
+            if not isinstance(triggers, list):
+                continue
+            if any(isinstance(trigger, Mapping) and trigger.get("enabled") is True
+                   and self._matches(trigger, event) for trigger in triggers):
+                matches.append((action["id"], ExecutionContext(arguments=arguments)))
+        return matches
