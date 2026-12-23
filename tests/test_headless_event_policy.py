@@ -32210,3 +32210,26 @@ def test_youtube_seventv_emote_removed_marks_every_retained_schema_field_untrust
         "JSONSchemaFaker sample is synthetic",
     ):
         assert phrase in guidance
+
+def test_youtube_statistics_updated_marks_all_metrics_and_test_flag_untrusted():
+    payload = {
+        "commentCount": -1, "concurrentViewers": 0, "dislikeCount": 2,
+        "favoriteCount": 3, "likeCount": 4, "viewCount": 5, "isTest": False,
+    }
+    result = event_context_from_data(payload, "StatisticsUpdated", "YouTube")
+    for marker in (
+        "UNTRUSTED statistics.commentCount=-1",
+        "UNTRUSTED statistics.concurrentViewers=0",
+        "UNTRUSTED statistics.dislikeCount=2",
+        "UNTRUSTED statistics.favoriteCount=3",
+        "UNTRUSTED statistics.likeCount=4",
+        "UNTRUSTED statistics.viewCount=5",
+        "UNTRUSTED isTest=false",
+    ):
+        assert marker in result
+    guidance = event_reaction_guidance("YouTube", "StatisticsUpdated", payload)
+    assert "all six metric values, isTest" in guidance
+    assert "no human actor" in guidance
+    assert "UNTRUSTED statistics.viewCount=5" not in event_context_from_data(
+        payload, "StatisticsUpdated", "Twitch"
+    )
