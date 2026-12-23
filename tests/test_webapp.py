@@ -4463,3 +4463,5 @@ class RecoveryCheckpointIntegrityDashboardTests(unittest.TestCase):
         self.assertIn("checkpoint_integrity_degraded===true", script)
         self.assertIn("does not match the active local recovery-audit chain", script)
         self.assertIn("Preserve both stores and investigate", script)
+        self.assertIn("outboxIntegrityRestoreAllowed", script)
+        self.assertIn("outboxMutationBlocked", script)
