@@ -81,6 +81,25 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertNotEqual(first, second)
             self.assertFalse((Path(directory) / "rolls.json").exists())
 
+    def test_profile_store_saves_with_revision_and_rejects_stale_editor(self):
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProfileStore(Path(directory) / "profiles.json")
+            first = store.save(self.profile(), 0)
+            self.assertEqual(first["revision"], 1)
+            with self.assertRaises(RuntimeError):
+                store.save(self.profile(display_name="stale edit"), 0)
+            self.assertEqual(store.snapshot()["profiles"][0]["display_name"], "!pp")
+
+    def test_profile_store_deletes_only_local_profile_and_checks_revision(self):
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProfileStore(Path(directory) / "profiles.json")
+            saved = store.save(self.profile(), 0)
+            deleted = store.delete("command", "twitch:command:pp", saved["revision"])
+            self.assertEqual(deleted["profiles"], [])
+            self.assertEqual(deleted["revision"], 2)
+
     def test_template_accepts_only_allowlisted_context_and_rng_placeholders(self):
         result = render_template("Hi {user}, result={random.length}", {"user": "viewer"},
                                  {"length": 12})
