@@ -1374,3 +1374,8 @@
 ### December 23, 2026 — Command identity matching foundation
 - [x] Add backend catalog normalization and conservative exact-trigger matching to canonical per-command profile identity, with ambiguity and collision rejection.
 - [ ] UI discovery still needs to expose identity provenance and distinguish provider-ID-backed entries from name-only fallback entries. No live event or output path is connected.
+
+
+### December 23, 2026 — Command subscription planning foundation
+- [x] Backend planner can determine when a verified Command.Triggered subscription is needed for enabled native command profiles while preserving existing subscriptions.
+- [ ] Runtime/reconnect reconciliation and UI visibility of effective native subscriptions remain outstanding. No live dispatch or output path is connected.
