@@ -42,7 +42,8 @@ def _parse_utc_timestamp(value: Any) -> datetime:
 
 def _validate_document(doc: Any, max_records: int = MAX_RECORDS) -> dict[str, Any]:
     if (not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "records"}
-            or isinstance(doc.get("schema_version"), bool) or doc.get("schema_version") != SCHEMA_VERSION
+            or isinstance(doc.get("schema_version"), bool) or not isinstance(doc.get("schema_version"), int)
+            or doc.get("schema_version") != SCHEMA_VERSION
             or isinstance(doc.get("revision"), bool) or not isinstance(doc.get("revision"), int)
             or not 0 <= doc["revision"] <= 2**63 - 1
             or not isinstance(doc.get("records"), list) or len(doc["records"]) > max_records):
