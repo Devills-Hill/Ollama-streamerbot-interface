@@ -1312,3 +1312,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep template editing separate from saved action definitions; editing a reusable set never silently mutates actions that previously copied it.
 - [x] Disable template editing controls until a valid template is selected and add dashboard regression coverage.
 - [ ] Browser-check rename, selected-step replacement, full-workflow replacement and stale-revision conflict behavior; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — reusable sub-action set portability — December 23, 2026
+
+- [x] Add a versioned JSON export package containing validated reusable templates only.
+- [x] Add all-or-nothing package validation and import with explicit keep-existing or replace-on-ID-conflict policy.
+- [x] Preserve stable template and nested step IDs across export/import; insertion into actions continues to regenerate step IDs.
+- [x] Use revision checks and bounded import size/count; audit aggregate import counts without recording template contents.
+- [x] Add dashboard export/download and JSON import controls with explicit confirmation; importing never mutates existing action definitions.
+- [x] Add store and API/dashboard regression coverage for round-trip, conflict policies, invalid packages and stale revisions.
+- [ ] Browser-check download/upload and run focused Python tests, including maximum package and stale revision cases. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
