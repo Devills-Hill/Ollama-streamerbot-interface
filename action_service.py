@@ -44,6 +44,7 @@ class NativeActionService:
         if scheduler is not None and invocation_journal is not None:
             raise ValueError("Provide either a scheduler or an invocation journal, not both.")
         self._owns_scheduler = scheduler is None
+        self._invocation_journal = invocation_journal
         self.scheduler = scheduler or ActionQueueScheduler(invocation_journal=invocation_journal)
         self._scheduler_lock = threading.RLock()
         self._lifecycle_lock = threading.RLock()
@@ -386,7 +387,10 @@ class NativeActionService:
                         raise QueueSchedulerError("An injected scheduler must be replaced by its owner before restart.")
                     if not self.scheduler.is_stopped:
                         raise QueueSchedulerError("The previous scheduler still has workers shutting down.")
-                    self.scheduler = ActionQueueScheduler()
+                    # Preserve the same startup-validated journal across an
+                    # in-process runtime restart. In particular, an unavailable
+                    # sentinel must never be replaced by an unjournaled scheduler.
+                    self.scheduler = ActionQueueScheduler(invocation_journal=self._invocation_journal)
                     self._scheduler_stopped = False
             if timer_safety_check is not None:
                 self.timer_scheduler.start(timer_safety_check)
