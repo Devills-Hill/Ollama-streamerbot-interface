@@ -617,3 +617,17 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Definitions remain inert: no trigger dispatch or action execution API has been added. The separate legacy action execution endpoint is not used by this native definition store.
 - [ ] Tests are committed but unexecuted in this remote GitHub-only session. No GitHub Actions were used.
 - [ ] Next: connect the Actions workspace to list/create/select/edit/reorder/save/delete using the revision-aware APIs; retain an explicit non-executable draft state.
+
+
+### Native Actions editor connected to definition storage — December 23, 2026
+
+- [x] Replaced the non-functional Actions editor placeholder with create, select, search, edit and delete controls backed by the native definition APIs.
+- [x] Added editable action metadata and options: name, group, queue, enabled state, concurrency, Always Run, history exclusion and random weight.
+- [x] Added trigger assignment for the currently supported typed trigger catalogue.
+- [x] Added sub-action insertion for the currently defined native step types, plus ordered step display, move up/down and deletion.
+- [x] The editor uses the server revision for saves/deletes, surfaces stale-revision conflicts, and explicitly reports that definitions are stored only and are not queued or executed.
+- [x] Added static UI/API integration regression coverage.
+- [ ] The editor is an initial functional slice, not yet full parity: per-trigger configuration editing, full per-step configuration editing, nested group creation/editing, drag/drop, favorites, context menus, keyboard parity, clipboard operations, undo/redo and recoverable drafts remain open.
+- [ ] No execution engine, queue scheduler, pending list or execution history is connected. The editor cannot invoke workflows.
+- [ ] Tests are committed but unexecuted in this remote GitHub-only session; browser interaction checks remain open. No GitHub Actions were used.
+- [ ] Next: improve typed trigger/sub-action configuration editors and nested group authoring before implementing any execution engine.
