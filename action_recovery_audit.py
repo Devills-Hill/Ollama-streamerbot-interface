@@ -193,6 +193,89 @@ class RecoveryAuditAnchorStore:
             return self.snapshot()
 
 
+
+def preserve_unavailable_anchor_evidence(path: str | Path) -> dict:
+    """Preserve a bounded damaged anchor without modifying or following its source."""
+    source = Path(path)
+    directory = source.parent / "recovery-audit-anchor-recovery"
+    destination = None
+    try:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        directory_fd = os.open(
+            directory,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+        )
+        try:
+            directory_info = os.fstat(directory_fd)
+            if not stat.S_ISDIR(directory_info.st_mode) or (
+                os.name == "posix" and stat.S_IMODE(directory_info.st_mode) & 0o077
+            ):
+                raise PermissionError("Anchor evidence directory is not private.")
+            source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            try:
+                before = os.fstat(source_fd)
+                if not stat.S_ISREG(before.st_mode) or before.st_size > 8192:
+                    raise ValueError("Anchor source is not a bounded regular file.")
+                if os.name == "posix" and stat.S_IMODE(before.st_mode) & 0o077:
+                    raise PermissionError("Anchor source permissions are unsafe.")
+                chunks = []
+                remaining = 8193
+                while remaining:
+                    chunk = os.read(source_fd, min(4096, remaining))
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    remaining -= len(chunk)
+                after = os.fstat(source_fd)
+                identity = lambda item: (
+                    item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns,
+                    item.st_ctime_ns, stat.S_IMODE(item.st_mode),
+                )
+                if identity(before) != identity(after):
+                    raise OSError("Anchor source changed during preservation.")
+                payload = b"".join(chunks)
+                if len(payload) != before.st_size or len(payload) > 8192:
+                    raise ValueError("Anchor source size is invalid.")
+            finally:
+                os.close(source_fd)
+
+            name = (
+                "recovery-audit-anchor-" +
+                datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" +
+                os.urandom(8).hex() + ".evidence"
+            )
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            evidence_fd = os.open(name, flags, 0o600, dir_fd=directory_fd)
+            destination = name
+            try:
+                view = memoryview(payload)
+                while view:
+                    written = os.write(evidence_fd, view)
+                    if written <= 0:
+                        raise OSError("Anchor evidence copy was incomplete.")
+                    view = view[written:]
+                os.fsync(evidence_fd)
+            finally:
+                os.close(evidence_fd)
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+        return {
+            "status": "preserved", "filename": name, "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(), "source_unchanged": True,
+        }
+    except FileNotFoundError:
+        return {"status": "not_present", "source_unchanged": True}
+    except Exception as exc:
+        if destination is not None:
+            try:
+                (directory / destination).unlink()
+            except OSError:
+                pass
+        category = "source_unsafe" if isinstance(exc, (ValueError, PermissionError)) else "preservation_failed"
+        return {"status": "not_preserved", "category": category, "source_unchanged": True}
+
+
 def _parse_anchor_timestamp(value: str) -> datetime:
     if not isinstance(value, str) or not 1 <= len(value) <= 64:
         raise ValueError("Invalid checkpoint anchor timestamp.")
