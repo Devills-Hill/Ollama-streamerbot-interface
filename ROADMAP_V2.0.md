@@ -3419,7 +3419,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Enforce persisted outbox state invariants: only pending state may occupy the active slot and terminal entries only appear in history.
 - [x] Add unit/API regression coverage for in-flight supersession, operator-confirmed requeue, unavailable sentinel behavior and the requeue endpoint.
 - [ ] Execute outbox, webhook, recovery-audit and webapp tests locally; inject corrupt/partial outbox files and exercise deployment filesystem failure/restart boundaries. No GitHub Actions.
-- [ ] Add a documented operator backup/restore procedure for outbox evidence and evaluate whether exhausted history should support export before bounded eviction.
+- [x] Add a documented operator backup/restore procedure for outbox evidence and evaluate whether exhausted history should support export before bounded eviction.
 
 
 ### Native Actions — independent checkpoint-outbox backup and restore — December 23, 2026
@@ -3435,7 +3435,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add dashboard export/download, backup JSON import, validation preview and explicit restore confirmation.
 - [x] Add unit/API regression coverage for backup checksum tampering, stale previews, explicit confirmation, in-flight rejection, evidence preservation, packaging and no-replay semantics.
 - [ ] Execute outbox, webhook, recovery-audit and webapp tests locally; fault-inject evidence-write, file-fsync, atomic-replace and directory-fsync failures. No GitHub Actions.
-- [ ] Add read-only startup inventory for pre-restore outbox evidence and a documented operator restore/restart/verification runbook.
+- [x] Add read-only startup inventory for pre-restore outbox evidence and a documented operator restore/restart/verification runbook.
 
 
 **Additional outbox restore hardening**
@@ -3447,6 +3447,8 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 
 ### Native Actions — checkpoint outbox evidence inventory — December 23, 2026
+- [x] Runbook follow-up: corrected the abandoned restore-temp inventory description to match live per-request scanning, 32-hex names and the effective scan bound; documented that exported backups contain only the currently retained 100 terminal entries and cannot recover entries already evicted.
+
 
 - [x] Add a startup-only, read-only inventory of pre-restore outbox evidence in the dedicated private recovery directory.
 - [x] Pin and validate the recovery directory with no-follow directory opening; reject symlinked, non-directory or overly permissive roots.
@@ -3456,7 +3458,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep startup/dashboard available when inventory is unavailable and report a safe diagnostic category.
 - [x] Add unit coverage for missing/unsafe directories, bounded inventory and preservation of evidence bytes, plus API response coverage.
 - [ ] Execute focused outbox and webapp tests locally; perform filesystem race/fault-injection checks and container restart verification. No GitHub Actions.
-- [ ] Write the operator runbook for exporting a backup, preserving evidence, previewing/restoring, restarting, verifying delivery and retaining external checkpoint fingerprints.
+- [x] Write the operator runbook for exporting a backup, preserving evidence, previewing/restoring, restarting, verifying delivery and retaining external checkpoint fingerprints.
 
 
 **Evidence inventory review**
