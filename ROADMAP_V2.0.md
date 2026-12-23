@@ -3600,3 +3600,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Fix sender handling of regenerated checkpoints: `created_at` changes the checkpoint ID, but an unchanged sequence/head is still the same logical checkpoint and must not be re-enqueued or treated as a fork.
 - [x] Add regression coverage for regenerated same-head checkpoints and same-sequence fork rejection.
 - [ ] Implement/validate a real receiver conformance test outside this repository's scope; run focused sender/outbox suites and verify receiver state survives restart. No GitHub Actions.
+
+
+### Native Actions — preserve checkpoint ordering watermark through bounded history — December 23, 2026
+
+- [x] Keep the highest durably delivered checkpoint entry when pruning bounded outbox history.
+- [x] Prevent history churn from exhausted attempts from erasing the sender's only delivered-sequence watermark.
+- [x] Add regression coverage that churns more than the history limit and then verifies stale enqueue remains blocked.
+- [ ] Execute focused outbox tests and verify migration/restore behavior against deployed outbox backups. No GitHub Actions.
