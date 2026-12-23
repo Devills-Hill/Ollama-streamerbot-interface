@@ -18,6 +18,7 @@ def normalize_command_catalog(entries: Any) -> list[dict[str, str]]:
         raise ValueError("GetCommands catalog must be a bounded list.")
     result: list[dict[str, str]] = []
     seen_ids: set[str] = set()
+    seen_profile_ids: set[str] = set()
     for entry in entries:
         if not isinstance(entry, dict):
             raise ValueError("GetCommands catalog contains a malformed entry.")
@@ -35,11 +36,14 @@ def normalize_command_catalog(entries: Any) -> list[dict[str, str]]:
             if folded_id in seen_ids:
                 raise ValueError("GetCommands catalog contains duplicate provider IDs.")
             seen_ids.add(folded_id)
+        profile_id = ("streamerbot:command:" + clean_id[:160]) if clean_id else ("streamerbot:command-name:" + clean_name[:140])
+        if profile_id.casefold() in seen_profile_ids:
+            raise ValueError("GetCommands entries collide after canonical profile identity normalization.")
+        seen_profile_ids.add(profile_id.casefold())
         result.append({
             "name": clean_name,
             "provider_id": clean_id,
-            "profile_id": ("streamerbot:command:" + clean_id[:160]) if clean_id else
-                          ("streamerbot:command-name:" + clean_name[:140]),
+            "profile_id": profile_id,
             "identity_source": "provider_id" if clean_id else "name_fallback",
         })
     return result
@@ -49,7 +53,10 @@ def resolve_discovered_command_profile(event_data: Any, catalog: Any,
                                        profiles: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Resolve event label -> unique catalog entry -> canonical profile, fail closed."""
     event = validate_command_triggered(event_data)
-    labels = {value.casefold() for value in (event.get("command"), event.get("name")) if value}
+    # `command` is the explicit trigger field; do not guess that `name` has
+    # command semantics until a sanitized live packet confirms that mapping.
+    command_label = event.get("command")
+    labels = {command_label.casefold()} if command_label else set()
     if not labels:
         return None
     commands = normalize_command_catalog(catalog)
