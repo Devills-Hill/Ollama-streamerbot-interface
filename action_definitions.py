@@ -87,6 +87,15 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         step = {"id": step_id, "type": kind, "enabled": enabled,
                 "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
                 "config": config, "weight": weight}
+        if kind == "log.write":
+            message = config.get("message")
+            level = config.get("level", "info")
+            if not isinstance(message, str) or not message.strip() or len(message) > 2000:
+                raise ValueError("Log write requires a non-empty message of at most 2000 characters.")
+            if level not in {"debug", "info", "warning", "error"}:
+                raise ValueError("Log level must be debug, info, warning or error.")
+            if set(config) - {"message", "level"}:
+                raise ValueError("Log write contains unsupported configuration fields.")
         if kind == "chat.reply":
             message = config.get("message")
             if not isinstance(message, str) or not message.strip() or len(message) > 500:
