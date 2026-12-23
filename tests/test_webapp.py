@@ -3604,6 +3604,20 @@ class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
         self.assertIn('else if(operation==="down")', script)
 
 
+    def test_deep_nested_reusable_insertion_resolves_group_and_else_targets_recursively(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const findNestedStep=(items,id)=>{for(const step of items||[]){if(step.id===id)return step;const found=findNestedStep(step.children,id)||findNestedStep(step.else_children,id);if(found)return found}return null};", script)
+        self.assertIn('if(elseId){const parent=findNestedStep(action.subactions,elseId);if(parent?.type==="condition")', script)
+        self.assertIn('if(groupId){const parent=findNestedStep(action.subactions,groupId);if(parent&&Array.isArray(parent.children))return parent.children;', script)
+
+    def test_reusable_insertion_regenerates_ids_in_true_and_else_descendants(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const regenerateSubactionIds=items=>items.forEach(node=>{", script)
+        self.assertIn("if(Array.isArray(node.children))regenerateSubactionIds(node.children);", script)
+        self.assertIn("if(Array.isArray(node.else_children))regenerateSubactionIds(node.else_children);", script)
+        self.assertIn("const copies=JSON.parse(JSON.stringify(item.subactions));regenerateSubactionIds(copies);", script)
+
+
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
         root = Path(webapp.__file__).parent
