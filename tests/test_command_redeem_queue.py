@@ -42,8 +42,12 @@ class BoundedDispatchQueueTests(unittest.TestCase):
     def test_handler_exception_does_not_leave_queue_task_unfinished(self):
         dispatch = BoundedDispatchQueue()
         dispatch.submit("provider-1", {}, {})
-        with self.assertRaises(RuntimeError):
-            dispatch.run_one(lambda _: (_ for _ in ()).throw(RuntimeError("failed")))
+        self.assertFalse(dispatch.run_one(
+            lambda _: (_ for _ in ()).throw(RuntimeError("failed"))))
+        self.assertTrue(dispatch.submit("provider-2", {}, {})[0])
+        completed = []
+        self.assertTrue(dispatch.run_one(completed.append))
+        self.assertEqual(len(completed), 1)
         dispatch._queue.join()
 
 
