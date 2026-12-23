@@ -654,3 +654,15 @@ class ConditionalActionDefinitionTests(unittest.TestCase):
             action["subactions"] = [step]
             with self.assertRaises((ValueError, TypeError)):
                 validate_action_definition(action)
+
+class ConditionalStringOperatorSchemaTests(unittest.TestCase):
+    def test_starts_with_and_ends_with_are_valid_condition_operators(self):
+        for operator in ("starts_with", "ends_with"):
+            with self.subTest(operator=operator):
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "message",
+                               "operator": operator, "value": "hello"},
+                    "children": [],
+                }])
+                self.assertEqual(definition["subactions"][0]["config"]["operator"], operator)
