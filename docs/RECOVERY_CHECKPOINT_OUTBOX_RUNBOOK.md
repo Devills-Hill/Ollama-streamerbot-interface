@@ -13,6 +13,8 @@ The outbox contains at most one pending checkpoint, plus bounded delivered/exhau
 5. Delivery is at-least-once across crash/timeout boundaries. The receiver should deduplicate checkpoints using the checkpoint's stable checkpoint_id (and validate the HMAC) because a process can stop after the receiver accepts a request but before the local outbox records success.
 6. Never share the webhook secret, environment file, bearer token, or full application data archive in an issue or public support request.
 
+**Single-writer ownership:** The outbox is a single-process component. A lifetime advisory lock (`recovery-checkpoint-outbox.lock`) is held while the process owns the outbox. A second process fails closed; its dashboard reports `process_lock_unavailable`, and unavailable-outbox restore is disabled. Do not delete the lock file to clear a conflict: stop the owning process cleanly and then restart. The lock file is deliberately retained so concurrent processes cannot lock different inodes.
+
 ## 1. Check current state
 
 1. Open **Actions → History → Invocation journal recovery audit**.
