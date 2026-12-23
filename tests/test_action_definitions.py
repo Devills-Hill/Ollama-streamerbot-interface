@@ -62,6 +62,22 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(action)
 
+
+    def test_supports_nested_group_steps_and_rejects_children_on_leaf_steps(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "group-1", "type": "group", "enabled": True, "name": "Nested",
+            "config": {}, "children": [{
+                "id": "child-1", "type": "delay", "enabled": True,
+                "name": "Wait", "config": {"milliseconds": 10}
+            }]
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["subactions"][0]["children"][0]["id"], "child-1")
+        action["subactions"][0]["type"] = "delay"
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
     def test_store_revision_checked_create_update_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
