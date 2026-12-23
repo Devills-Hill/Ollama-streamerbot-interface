@@ -2639,3 +2639,24 @@ class ReusableSubactionSetApiContractTests(unittest.TestCase):
         self.assertIn('REUSABLE_SUBACTION_SET_STORE.delete(payload["set_id"], payload["expected_revision"])', source)
         self.assertIn('native_reusable_subaction_set_saved', source)
         self.assertIn('native_reusable_subaction_set_deleted', source)
+
+
+class ReusableSubactionSetEditorTests(unittest.TestCase):
+    def test_editor_can_save_browse_insert_and_delete_reusable_sets(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        page = (Path(webapp.__file__).parent / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/subaction-sets/save"', source)
+        self.assertIn('"/api/v1/actions/subaction-sets/delete"', source)
+        self.assertIn('"/api/v1/actions/subaction-sets"', source)
+        self.assertIn('const regenerateSubactionIds=items=>items.forEach', source)
+        self.assertIn('action.subactions.push(...copies)', source)
+        self.assertIn('actions-save-subaction-set', page)
+        self.assertIn('actions-insert-subaction-set', page)
+        self.assertIn('actions-delete-subaction-set', page)
+        self.assertIn('Save workflow as reusable set', page)
+
+    def test_reusable_set_import_regenerates_nested_ids(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('if(Array.isArray(node.children))regenerateSubactionIds(node.children)', source)
+        self.assertIn('JSON.parse(JSON.stringify(item.subactions))', source)
+        self.assertIn('Save the action to persist the insertion.', source)
