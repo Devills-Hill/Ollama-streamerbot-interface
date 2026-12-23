@@ -9835,3 +9835,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added a field-by-field trust-label regression asserting every retained schema-backed value is marked untrusted. Existing adversarial tests cover nullable values, malformed types, injected non-schema roles, redaction and exact source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.NewSponsorOnlyStarted`.
+
+### V1.3 field-level audit reconciliation — `YouTube.NewSponsorOnlyStarted` (trust-boundary verification)
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/new-sponsor-only-started. Confirmed draft-04 `YouTubeSponsorEvent`; root and nested definitions set `additionalProperties:false` and contain no machine-readable JSON Schema `required` arrays. Root fields: nullable moderator, nullable event ID, string event timestamp, nullable broadcast and boolean `isTest`.
+- `YouTubeBaseUser` contains nullable identity/URL strings, string type and four boolean role flags. `YouTubeBroadcastWebsocketData` contains nullable resource strings, five timestamp-like strings without declared date-time formats and nullable string-array tags. JSONSchemaFaker's generated payload is synthetic, not a live packet.
+- Role map: `data.moderator` is the documented nullable moderator actor; `data.broadcast` is channel/resource context only. No user, gifter, recipient, broadcaster-person or target role is defined. Sponsor Only Started Action trigger variables are not WebSocket payload schema.
+- **Trust-boundary gap fixed:** the helper previously emitted moderator identity/role flags, broadcast metadata/timestamps/tags, event ID, event timestamp and `isTest` without consistent `UNTRUSTED` labels. Every retained provider-controlled value now carries that label. URL/email-shaped text is redacted; moderator profile/image URLs and undeclared properties are withheld. Boolean fields require actual booleans; malformed/null identities remain unknown; timestamp-like strings remain unparsed.
+- Added exhaustive field-by-field regression coverage for all retained schema-backed values. Existing adversarial tests cover nullability, malformed types, injected non-schema roles, URL withholding and exact source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.NewSubscriber`.
