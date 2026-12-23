@@ -5326,7 +5326,7 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[]};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[],selectedSetStepIds:new Set()};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
@@ -5474,6 +5474,10 @@ void initialiseDashboardAccess();
      items.splice(destination,0,moved);draggedIndex=null;markDirty();renderDetail();
     });
     row.append(dragHandle);
+    const chooseStep=make("input");chooseStep.type="checkbox";chooseStep.checked=state.selectedSetStepIds.has(step.id);chooseStep.setAttribute("aria-label","Include "+(step.name||step.type)+" in reusable set");
+    const chooseLabel=make("label","Include in reusable set ");chooseLabel.prepend(chooseStep);row.append(chooseLabel);
+    chooseStep.addEventListener("change",()=>{if(chooseStep.checked)state.selectedSetStepIds.add(step.id);else state.selectedSetStepIds.delete(step.id);byId("actions-save-selected-subaction-set").disabled=state.selectedSetStepIds.size===0});
+
     const controls=make("div");const up=make("button","↑","secondary"),down=make("button","↓","secondary"),duplicate=make("button","Duplicate","secondary"),remove=make("button","Delete","secondary");
     [up,down,duplicate,remove].forEach(b=>{b.type="button";controls.append(b)});
     up.disabled=index===0;down.disabled=index===items.length-1;
@@ -5590,6 +5594,32 @@ void initialiseDashboardAccess();
   node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
   if(Array.isArray(node.children))regenerateSubactionIds(node.children);
  });
+ const collectSelectedSetSteps=(items)=>{
+  const result=[];
+  items.forEach(step=>{
+   const selected=state.selectedSetStepIds.has(step.id);
+   if(selected){result.push(JSON.parse(JSON.stringify(step)));return}
+   if(step.type==="group"&&Array.isArray(step.children)){
+    const children=collectSelectedSetSteps(step.children);
+    if(children.length){const shell=JSON.parse(JSON.stringify(step));shell.children=children;result.push(shell)}
+   }
+  });
+  return result;
+ };
+ const saveSelectedStepsAsSet=async()=>{
+  const action=selected();if(!action)return;
+  const steps=collectSelectedSetSteps(action.subactions);
+  if(!steps.length){status("Select one or more sub-actions to save.");return}
+  const name=window.prompt("Name this selected sub-action set:");if(name===null)return;
+  if(!name.trim()){status("A reusable set name is required.");return}
+  const value={schema_version:1,id:"set-"+crypto.randomUUID().replaceAll("-","").slice(0,20),name:name.trim(),description:"Selected from action: "+action.name,subactions:steps};
+  try{
+   const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
+   state.setsRevision=data.revision;state.sets=data.sets;state.selectedSetStepIds.clear();renderSubactionSets();renderDetail();
+   byId("actions-subaction-set-picker").value=value.id;renderSubactionSets();
+   status("Selected sub-actions saved as a reusable set, preserving nested group structure.");
+  }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before saving.":"Reusable set save failed: "+error.message)}
+ };
  const saveSelectedSubactionSet=async()=>{
   const action=selected();if(!action)return;
   if(!action.subactions.length){status("Add at least one sub-action before saving a reusable set.");return}
@@ -5637,6 +5667,7 @@ void initialiseDashboardAccess();
   catch(error){status(error.status===409?"Another edit changed the action store. Reload before deleting.":"Delete failed: "+error.message)}
  };
  byId("actions-save-subaction-set").addEventListener("click",()=>void saveSelectedSubactionSet());
+ byId("actions-save-selected-subaction-set").addEventListener("click",()=>void saveSelectedStepsAsSet());
  byId("actions-insert-subaction-set").addEventListener("click",insertSelectedSubactionSet);
  byId("actions-delete-subaction-set").addEventListener("click",()=>void deleteSelectedSubactionSet());
  byId("actions-subaction-set-picker").addEventListener("change",renderSubactionSets);
