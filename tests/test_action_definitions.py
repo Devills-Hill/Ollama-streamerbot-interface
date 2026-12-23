@@ -423,6 +423,33 @@ class PermanentBanTriggerScopeTests(unittest.TestCase):
             validate_action_definition(action)
 
 
+class ActionStoreBackupRestoreTests(unittest.TestCase):
+    def test_restore_backup_replaces_store_and_advances_current_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            store.save(dict(sample_action(), id="later", name="Later"), 1)
+            restored = store.restore_backup(backup, 2)
+            self.assertEqual(restored["revision"], 3)
+            self.assertEqual([item["id"] for item in restored["actions"]], ["welcome"])
+
+    def test_restore_rejects_tampering_and_stale_revision_without_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            store.save(dict(sample_action(), id="later", name="Later"), 1)
+            before = store.snapshot()
+            altered = json.loads(json.dumps(backup))
+            altered["actions"][0]["name"] = "tampered"
+            with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                store.restore_backup(altered, 2)
+            with self.assertRaisesRegex(RuntimeError, "conflict"):
+                store.restore_backup(backup, 1)
+            self.assertEqual(store.snapshot(), before)
+
+
 class ActionGroupImportPreviewTests(unittest.TestCase):
     def test_preview_reports_add_replace_skip_without_mutating_store(self):
         with tempfile.TemporaryDirectory() as directory:
