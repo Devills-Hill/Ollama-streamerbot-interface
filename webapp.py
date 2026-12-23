@@ -44,6 +44,7 @@ from streamerbot_protocol import StreamerBotProtocol
 from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
+from action_queue import ActionQueueScheduler, QueueSchedulerError
 from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
 from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, session_cookie_header, validate_redirect_uri)
 from twitch_user_oauth import TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError
@@ -78,6 +79,7 @@ DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
 COMMAND_REDEEM_PROFILE_STORE = ProfileStore(DATA_DIR / "command_redeem_profiles.json")
 ACTION_DEFINITION_STORE = ActionDefinitionStore(DATA_DIR / "action_definitions.json")
 ACTION_EXECUTION_HISTORY = ActionExecutionHistoryStore(DATA_DIR / "action_execution_history.json")
+ACTION_QUEUE_SCHEDULER = ActionQueueScheduler()
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
 TWITCH_OAUTH_COOKIE_SECURE = os.environ.get("TWITCH_OAUTH_COOKIE_SECURE", "false").strip().lower() == "true"
@@ -2137,6 +2139,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, catalogue)
             except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
                 self.send_json(503, {"error": "Core reference catalogue is unavailable."})
+        elif self.path == "/api/v1/actions/queues":
+            self.send_json(200, ACTION_QUEUE_SCHEDULER.snapshot())
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
                 query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
@@ -2593,7 +2597,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Transfer-Encoding"):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/history/clear"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -3952,6 +3956,33 @@ class Handler(BaseHTTPRequestHandler):
                     raise
                 append_audit_event("action_execution_completed", {"action_id_hash": action_hash})
                 self.send_json(200, {"executed": True, "response": result})
+                return
+            if self.path in {"/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume"}:
+                if not isinstance(payload, dict) or set(payload) != {"queue_id"}:
+                    raise ValueError("Queue control requires queue_id.")
+                queue_id = payload["queue_id"]
+                try:
+                    if self.path.endswith("/pause"):
+                        ACTION_QUEUE_SCHEDULER.pause(queue_id)
+                        event_name = "native_action_queue_paused"
+                    else:
+                        ACTION_QUEUE_SCHEDULER.resume(queue_id)
+                        event_name = "native_action_queue_resumed"
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)[:200]})
+                    return
+                append_audit_event(event_name)
+                self.send_json(200, {"updated": True, "queues": ACTION_QUEUE_SCHEDULER.snapshot()["queues"]})
+                return
+            if self.path == "/api/v1/actions/pending/cancel":
+                if not isinstance(payload, dict) or set(payload) != {"job_id"} or not isinstance(payload["job_id"], str):
+                    raise ValueError("Pending cancellation requires job_id.")
+                cancelled = ACTION_QUEUE_SCHEDULER.cancel(payload["job_id"])
+                if not cancelled:
+                    self.send_json(409, {"cancelled": False, "error": "Job is no longer pending or running."})
+                    return
+                append_audit_event("native_action_pending_cancelled")
+                self.send_json(200, {"cancelled": True})
                 return
             if self.path == "/api/v1/actions/history/clear":
                 if not isinstance(payload, dict) or set(payload) != {"expected_revision"}:
