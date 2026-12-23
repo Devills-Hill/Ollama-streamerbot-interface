@@ -4251,6 +4251,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(500, {"error": "Queue policies could not be reset safely."})
                         return
                     QUEUE_POLICY_RECOVERY.update({"status": "reset_pending_restart", "category": None})
+                    QUEUE_POLICY_RECOVERY_TARGET.clear()
                 append_audit_event("native_action_queue_policy_reset")
                 self.send_json(200, {"reset": True, "restart_required": True})
                 return
