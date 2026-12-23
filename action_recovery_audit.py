@@ -205,6 +205,10 @@ class RecoveryAuditAnchorStore:
                     raise OSError("Recovery anchor parent path changed before replacement.")
                 os.replace(temp_name, self.path.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
                 temp_name = None
+                parent_after = self.path.parent.lstat()
+                if (stat.S_ISLNK(parent_after.st_mode) or
+                        (parent_after.st_dev, parent_after.st_ino) != (parent_opened.st_dev, parent_opened.st_ino)):
+                    raise OSError("Recovery anchor parent path changed during replacement.")
                 os.fsync(parent_fd)
             except OSError:
                 self._degraded = True
