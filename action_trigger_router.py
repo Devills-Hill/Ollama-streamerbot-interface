@@ -40,7 +40,11 @@ class NativeActionTriggerRouter:
         if trigger.get("type") not in accepted:
             return False
         config = trigger.get("config", {})
-        if not isinstance(config, Mapping) or set(config) - {"platform", "channel_id", "actor_id", "message_contains"}:
+        common_keys = {"platform", "channel_id", "actor_id", "message_contains"}
+        reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
+                       "maximum_cost", "user_input_contains"}
+        allowed = common_keys | (reward_keys if event.event_type == "channel.reward_redemption" else set())
+        if not isinstance(config, Mapping) or set(config) - allowed:
             return False
         checks = {
             "platform": event.platform,
@@ -56,6 +60,30 @@ class NativeActionTriggerRouter:
             needle = config["message_contains"]
             if not isinstance(text, str) or not isinstance(needle, str) or needle.casefold() not in text.casefold():
                 return False
+        if event.event_type == "channel.reward_redemption":
+            reward = event.data.get("reward")
+            if not isinstance(reward, Mapping):
+                return False
+            for key, actual in (("reward_id", reward.get("id")),
+                                ("reward_title", reward.get("title")),
+                                ("status", event.data.get("status"))):
+                expected = config.get(key)
+                if expected is not None and expected != actual:
+                    return False
+            cost = reward.get("cost")
+            if ("minimum_cost" in config or "maximum_cost" in config) and (
+                    isinstance(cost, bool) or not isinstance(cost, int)):
+                return False
+            if "minimum_cost" in config and cost < config["minimum_cost"]:
+                return False
+            if "maximum_cost" in config and cost > config["maximum_cost"]:
+                return False
+            if "user_input_contains" in config:
+                user_input = event.data.get("user_input")
+                needle = config["user_input_contains"]
+                if (not isinstance(user_input, str) or not isinstance(needle, str)
+                        or needle.casefold() not in user_input.casefold()):
+                    return False
         return True
 
     def route(self, event: NormalizedEvent, definitions: list[dict[str, Any]]) -> list[tuple[str, ExecutionContext]]:
