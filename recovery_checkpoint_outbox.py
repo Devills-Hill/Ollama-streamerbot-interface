@@ -249,12 +249,12 @@ def inspect_pre_restore_evidence(directory, limit=16):
             or (current.st_dev, current.st_ino) != (opened.st_dev, opened.st_ino)):
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                 "category": "data_directory_changed", **inventory_limits}
-except OSError:
+    except OSError:
     return {"status": "unavailable", "items": [], "count": None, "truncated": False,
             "category": "data_directory_scan_failed", **inventory_limits}
-finally:
+    finally:
     os.close(directory_fd)
-return {"status": "detected" if count else "clear", "items": items, "count": count,
+    return {"status": "detected" if count else "clear", "items": items, "count": count,
         "truncated": truncated, "scanned_entries": scanned_entries, **inventory_limits}
 
 
