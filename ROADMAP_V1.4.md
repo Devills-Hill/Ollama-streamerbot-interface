@@ -447,3 +447,12 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Reconfirmed the recursive `develop` tree is complete (`truncated: false`) and the test runner uses the isolated container path with networking disabled and source mounted read-only.
 - [ ] The test runner has not been executed: the remote GitHub connector cannot inspect or run the user's local Docker image/host. The repository's documented local validation remains required.
 - [ ] Historical file contents/blobs remain unscanned; commit subjects alone cannot establish that old content is absent. A full historical object scan still requires a local clone.
+
+
+### December 23, 2026 — Historical metadata search
+- [x] Queried GitHub's repository-scoped commit search for the retired product name, old service port, former class identifier and former repository identifier.
+- [x] The old service port, class identifier and former repository identifier returned no matching commit subjects.
+- [ ] The retired product name still appears in 20 historical commit subjects, including commits that introduced and later removed legacy files. These are immutable historical metadata, not current tracked-file content.
+- [ ] Removing those historical subjects would require rewriting published Git history and force-updating branches/tags; this is intentionally not performed as part of routine cleanup.
+- [ ] The repository slug itself also remains unchanged. A repository rename and any history rewrite require an explicit repository-level decision.
+- [ ] Continue historical blob inspection where the GitHub API exposes individual commit trees/blobs; complete object-database verification and local test execution still require a local clone/checkout. No GitHub Actions were used.
