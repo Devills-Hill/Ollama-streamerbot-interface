@@ -563,3 +563,17 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_persistence_failure_degrades_outbox_and_blocks_future_delivery_and_mutation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "outbox.json"
+            box = RecoveryCheckpointOutbox(path)
+            with patch("recovery_checkpoint_outbox.os.fsync", side_effect=OSError("injected fsync failure")):
+                with self.assertRaises(OSError):
+                    box.enqueue(CHECKPOINT)
+            snapshot = box.snapshot()
+            self.assertEqual(snapshot["status"], "degraded")
+            self.assertTrue(snapshot["storage_degraded"])
+            self.assertIsNone(box.claim_due())
+            with self.assertRaises(OSError):
+                box.enqueue(CHECKPOINT)
