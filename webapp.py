@@ -46,7 +46,7 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
-from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
+from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
@@ -4724,6 +4724,19 @@ class Handler(BaseHTTPRequestHandler):
                                 DATA_DIR, active_path, payload["filename"],
                                 final_preview["sha256"], final_preview["active_sha256"],
                             )
+                    except JournalRestoreTemporaryCleanupError as exc:
+                        LOG.error("Invocation journal restore failed before installation and its temporary file could not be removed.")
+                        append_audit_event("native_action_invocation_journal_restore_temp_cleanup_failed")
+                        self.send_json(503, {
+                            "error": "Journal installation was not attempted, but a restore temporary file could not be removed. Keep the application stopped and preserve this file for manual inspection.",
+                            "installation_attempted": False,
+                            "temporary_file": exc.filename,
+                            "operation_error": exc.operation_error,
+                            "cleanup_error": exc.cleanup_error,
+                            "restart_required": True,
+                            "replayed": False,
+                        })
+                        return
                     except JournalRestoreDurabilityUncertain as exc:
                         LOG.error("Invocation journal replacement is visible but directory durability is uncertain.")
                         append_audit_event("native_action_invocation_journal_restore_durability_uncertain")
