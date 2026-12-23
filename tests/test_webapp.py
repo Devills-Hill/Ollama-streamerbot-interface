@@ -3541,6 +3541,20 @@ class InterruptedInvocationRecoveryApiTests(unittest.TestCase):
                                      "job_ids": ["job-pending"]}).encode())
                 self.assertTrue(captured["status"].startswith("409 "))
 
+    def test_unavailable_journal_diagnostics_distinguish_storage_failure(self):
+        journal = webapp.UnavailableActionInvocationJournal("storage_unavailable")
+        headers = {"Content-Type": "application/json"}
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations", headers=headers)
+            self.assertTrue(captured["status"].startswith("200 "))
+            payload = json.loads(body)
+            self.assertEqual(payload["status"], "unavailable")
+            self.assertEqual(payload["category"], "storage_unavailable")
+            self.assertEqual(payload["recovery"]["status"], "unavailable")
+            self.assertFalse(payload["replayed"])
+            self.assertEqual(payload["records"], [])
+
     def test_dashboard_exposes_review_only_recovery_controls(self):
         root = Path(__file__).resolve().parents[1]
         html = (root / "web" / "index.html").read_text(encoding="utf-8")
