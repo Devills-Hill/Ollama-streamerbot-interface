@@ -336,3 +336,9 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Updated the planner to use the canonical `mode` field and updated regression fixtures to match the real profile schema.
 - [x] Added a regression test using a normalized persisted profile to prove an enabled `fixed_template` command profile requests the documented subscription.
 - [ ] Focused tests and live Streamer.bot subscription acknowledgement still need execution/verification. This repairs subscription planning only; command response dispatch remains disabled and delivery identity remains unverified. Python passthrough remains active. No GitHub Actions were used.
+
+
+### December 23, 2026 — Fail closed on unsupported subscription modes
+- [x] Tightened native command subscription eligibility to the three supported response modes (`ai_prompt`, `fixed_template`, `built_in`). Missing or unknown mode values no longer trigger a provider subscription; `observe_only` remains unsubscribed.
+- [x] Added regression cases for unknown and missing mode values in addition to the canonical persisted-profile test.
+- [ ] Execute focused tests and verify provider subscription/unsubscription acknowledgement on a connected Streamer.bot instance. This remains subscription planning only; no native response dispatch or Python passthrough retirement. No GitHub Actions were used.
