@@ -1359,3 +1359,8 @@
 ### December 23, 2026 — V1.4 dispatch policy foundation
 - [x] Add a transport-independent eligibility gate for disabled/observe-only profiles, explicit permission checks, profile/per-user cooldowns and rolling rate limits.
 - [ ] Live worker integration, provider role mapping verification, event deduplication, output delivery, browser acceptance and test execution remain outstanding. Legacy passthrough remains required.
+
+
+### December 23, 2026 — V1.4 asynchronous dispatch foundation
+- [x] Add a bounded asynchronous handoff primitive with mandatory provider event identity and duplicate suppression; snapshot queued context to avoid mutation races.
+- [ ] Runtime worker integration, verified provider identity, persistent idempotency, delivery, diagnostics and UI acceptance remain outstanding. Legacy passthrough remains in place.
