@@ -180,6 +180,23 @@ def _process_recovery_checkpoint_outbox_once() -> bool:
 def _start_recovery_checkpoint_outbox_worker() -> None:
     if not RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
         return
+    # Validate every retained pending/delivered/exhausted checkpoint against
+    # the current local audit chain before allowing restored state to publish.
+    try:
+        integrity = RECOVERY_CHECKPOINT_OUTBOX.verify_against_audit(
+            RECOVERY_AUDIT_STORE.verify_checkpoint
+        )
+        if integrity.get("status") != "verified":
+            LOG.error("External checkpoint outbox does not match the local recovery audit chain; delivery is blocked.")
+            return
+        # Queue the newest local head before starting the worker. This lets a
+        # newer local checkpoint supersede an older valid pending prefix and
+        # removes the startup race that could publish restored stale state.
+        RECOVERY_CHECKPOINT_OUTBOX.enqueue(RECOVERY_AUDIT_STORE.export_checkpoint())
+    except (OSError, ValueError, RecoveryAuditIntegrityError, RuntimeError):
+        LOG.error("Latest recovery checkpoint could not be validated or queued at startup; delivery is blocked.")
+        return
+
     def run() -> None:
         while True:
             try:
@@ -188,11 +205,6 @@ def _start_recovery_checkpoint_outbox_worker() -> None:
                 LOG.warning("External checkpoint outbox is unavailable; retry worker remains active.")
             time.sleep(5)
     threading.Thread(target=run, name="recovery-checkpoint-outbox", daemon=True).start()
-    try:
-        RECOVERY_CHECKPOINT_OUTBOX.enqueue(RECOVERY_AUDIT_STORE.export_checkpoint())
-    except (OSError, ValueError, RecoveryAuditIntegrityError):
-        LOG.warning("Latest recovery checkpoint could not be queued at startup.")
-
 
 _start_recovery_checkpoint_outbox_worker()
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/models"))
