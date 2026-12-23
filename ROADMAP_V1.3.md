@@ -1308,7 +1308,7 @@ These events are in scope for source-aware interpretation because they are emitt
 
 - [x] `YouTube.BetterTTVEmoteAdded` — schema-backed actorless emote resource; bounded name/type and strict zeroWidth retained; imageUrl withheld; adversarial regression tests added (not executed).
 - [x] `YouTube.BetterTTVEmoteRemoved` — official WebSocket page says No Schema Available; exact-source opaque/silent contract; no payload facts or identities inferred; adversarial regression tests added (not executed).
-- [x] `YouTube.BroadcastAdded` — schema-backed nullable broadcast resource; documented metadata and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.BroadcastAdded` — current official WebSocket page says No Schema Available; exact-source opaque/silent handling; no payload facts or identities inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastEnded` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastMonitoringEnded` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastMonitoringStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
@@ -9348,14 +9348,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 ### Field-level schema traceability — YouTube.BroadcastAdded
 
-- Re-opened the current official WebSocket event reference: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-added. Current draft-04 schema title is YouTubeGenericBroadcastEvent; root and nested broadcast objects both set additionalProperties false.
-- Root properties: nullable object broadcast (null or YouTubeBroadcastWebsocketData) and boolean isTest. Neither root nor nested definition contains a JSON Schema required array, despite the rendered Properties table marking several fields required.
-- Nested broadcast properties: nullable strings id, channelId, liveChatId, title, description, categoryId, privacy, defaultLanguage, defaultAudioLanguage and status; strings publishedAt, scheduledStartTime, scheduledEndTime, actualStartTime and actualEndTime; nullable array tags whose items are strings. No actor, creator, owner, moderator, viewer, target or recipient identity is defined.
-- Existing exact-source formatter retained: only bounded strings, bounded tag count/item length and strict boolean isTest are rendered. Broadcast is a resource, not a person. All resource metadata is explicitly untrusted provider content; title/description are labelled untrusted, and guidance prohibits treating any metadata as instructions. Null/malformed values remain unknown; undeclared identity fields are ignored.
-- JSONSchemaFaker example is synthetic and not a live packet. Added two adversarial regressions for string/tag bounds, malformed nested values, strict booleans and prompt-injection/identity isolation. Four dedicated BroadcastAdded tests now cover the contract.
-- Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next sequential field-level event:** YouTube.BroadcastEnded.
-
+- Re-opened the current official WebSocket event reference: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-added. It explicitly states **No Schema Available** and provides only a generic client subscription/logging example.
+- No WebSocket payload properties, primitive types, nullability, required fields, nested definitions, additional-property policy or identity roles are documented. Do not infer broadcast resource metadata, title, description, identifiers, schedule, status, tags, test state, broadcaster, creator, owner, moderator, viewer or any other payload fact.
+- Separate Action trigger variables, sibling broadcast event schemas and generated examples are not evidence for this exact event's WebSocket payload contract. The client example only logs the event envelope and opaque `data`.
+- Corrected the stale schema-backed disposition: `_youtube_broadcast_added_context` now ignores the entire payload and returns fixed opaque/non-reactive output. Exact YouTube + BroadcastAdded dispatch remains isolated; other sources/events cannot inherit it.
+- Replaced schema-assuming regressions with three adversarial tests covering plausible broadcast/identity/Action-field injection, null/malformed/nested payload invariance and exact source/event isolation.
+- Tests added but not executed. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- **Next sequential field-level event:** `YouTube.BroadcastEnded`.
 
 ### Field-level schema traceability — YouTube.BroadcastEnded
 
