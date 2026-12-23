@@ -3160,7 +3160,10 @@ class QueuePolicyLiveReconciliationTests(unittest.TestCase):
         self.assertIn('"/api/v1/actions/queues/policy-reconcile"',source)
         self.assertIn('"RECONCILE_SAVED_QUEUE_POLICIES"',source)
         self.assertIn('recovery.get("category") != "live_persistence_mismatch"',source)
-        self.assertIn("scheduler.configure_many(saved)",source)
+        self.assertIn("scheduler.configure_many(list(saved_by_id.values()))",source)
+        self.assertIn("saved_by_id.update(recovery_target)",source)
+        self.assertIn("QUEUE_POLICY_RECOVERY_TARGET[queue_id]",source)
+        self.assertIn("Reconcile the saved queue policy before making further changes.",source)
         self.assertIn('native_action_queue_policy_reconciled',source)
 
     def test_dashboard_only_offers_reconciliation_for_live_mismatch(self):
