@@ -258,7 +258,10 @@ def read_coordinated_recovery_transaction(path: str | Path) -> dict:
         return {"status": "unavailable", "restart_required": True, "category": "unsafe_or_oversized_marker"}
     if os.name == "posix" and stat.S_IMODE(before.st_mode) & 0o077:
         return {"status": "unavailable", "restart_required": True, "category": "unsafe_marker_permissions"}
-    fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        return {"status": "unavailable", "restart_required": True, "category": "marker_unreadable"}
     try:
         opened = os.fstat(fd)
         if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
@@ -267,6 +270,8 @@ def read_coordinated_recovery_transaction(path: str | Path) -> dict:
         after = os.fstat(fd)
         if len(raw) != opened.st_size or len(raw) > _TRANSACTION_MAX_BYTES or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns):
             raise OSError("Coordinated recovery marker changed during read.")
+    except OSError:
+        return {"status": "unavailable", "restart_required": True, "category": "marker_unreadable"}
     finally:
         os.close(fd)
     try:
