@@ -86,6 +86,8 @@ The webhook request carries a canonical JSON body and an X-Invocation-Checkpoint
 
 The receiver should store each checkpoint append-only and idempotently by checkpoint_id. Repeated delivery of the same checkpoint is expected after timeout, process restart, or uncertain acknowledgement. A successful 2xx response should be returned only after the receiver has committed the checkpoint according to its own durability policy.
 
+**Cryptographic trust boundary:** HMAC-SHA256 uses a shared secret. It authenticates a request to a receiver that knows that secret, but it is not a public-key signature, does not provide non-repudiation, and cannot independently prove to a third party which party created a checkpoint because both sender and receiver possess the verification secret. Protect and rotate the secret out of band. The receiver's append-only, monotonic checkpoint history and independently retained head fingerprints provide the current external continuity control. If independently verifiable authorship or non-repudiation becomes a requirement, add a separately managed asymmetric signing key and key-rotation/recovery procedure; do not describe the current HMAC as a digital signature.
+
 Compare the received checkpoint's sequence and head hash with the dashboard's exported recovery-audit checkpoint. A later sequence is a newer chain head; it does not invalidate a previously retained matching prefix. Keep an external copy of the checkpoint/head fingerprint so a local chain suffix truncation can be detected.
 
 ## 6. Routine retention
