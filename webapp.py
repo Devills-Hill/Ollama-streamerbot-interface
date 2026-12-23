@@ -48,7 +48,7 @@ from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
 from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, JournalEvidenceChecksumMismatch, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, inspect_pre_restore_backups, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
-from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditIntegrityError
+from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditIntegrityError, preserve_unavailable_anchor_evidence
 from recovery_checkpoint_webhook import CheckpointWebhookPublisher
 from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox, inspect_pre_restore_evidence
 from action_queue import QueueSchedulerError
@@ -196,6 +196,10 @@ def _start_recovery_checkpoint_outbox_worker() -> None:
     # the operator temporarily disabled the webhook.
     try:
         if RECOVERY_AUDIT_ANCHOR is None:
+            global RECOVERY_AUDIT_ANCHOR_EVIDENCE
+            RECOVERY_AUDIT_ANCHOR_EVIDENCE = preserve_unavailable_anchor_evidence(
+                DATA_DIR / "recovery-audit-checkpoint-anchor.json"
+            )
             LOG.error("Recovery audit checkpoint anchor is unavailable; delivery is blocked.")
             return
         anchor_state = RECOVERY_AUDIT_ANCHOR.verify(RECOVERY_AUDIT_STORE)
