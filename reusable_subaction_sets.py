@@ -162,10 +162,13 @@ class ReusableSubactionSetStore:
         destination.parent.mkdir(parents=True, exist_ok=True)
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
         fd = os.open(destination, flags, 0o600)
+        created = os.fstat(fd)
+        descriptor_owned = True
         try:
             if os.name == "posix":
                 os.fchmod(fd, 0o600)
             with os.fdopen(fd, "wb") as handle:
+                descriptor_owned = False
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
@@ -178,8 +181,16 @@ class ReusableSubactionSetStore:
             except OSError:
                 pass
         except BaseException:
+            if descriptor_owned:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
             try:
-                destination.unlink()
+                current = destination.lstat()
+                if (stat.S_ISREG(current.st_mode)
+                        and (current.st_dev, current.st_ino) == (created.st_dev, created.st_ino)):
+                    destination.unlink()
             except OSError:
                 pass
             raise
@@ -242,14 +253,27 @@ class ReusableSubactionSetStore:
                 active_status = "missing"
             except OSError:
                 return {"active_status": "unreadable", "backup_status": "unreadable", "recoverable": False}
-            if not self.backup_path.exists():
+            try:
+                backup_info = self.backup_path.lstat()
+            except FileNotFoundError:
                 backup, backup_status = None, "missing"
+            except OSError:
+                backup, backup_status = None, "unreadable"
             else:
-                try:
-                    backup = ReusableSubactionSetStore(self.backup_path).snapshot()
-                    backup_status = "healthy"
-                except (OSError, ValueError):
-                    backup, backup_status = None, "corrupt"
+                if not stat.S_ISREG(backup_info.st_mode):
+                    backup, backup_status = None, "unsafe_file_type"
+                elif os.name == "posix" and backup_info.st_mode & 0o077:
+                    backup, backup_status = None, "unsafe_permissions"
+                elif backup_info.st_size > MAX_BUNDLE_BYTES + 64 * 1024:
+                    backup, backup_status = None, "oversized"
+                else:
+                    try:
+                        backup = ReusableSubactionSetStore(self.backup_path).snapshot()
+                        backup_status = "healthy"
+                    except OSError:
+                        backup, backup_status = None, "unreadable"
+                    except ValueError:
+                        backup, backup_status = None, "corrupt"
             return {"active_status": active_status, "active_fingerprint": fingerprint,
                     "backup_status": backup_status, "backup_set_count": len(backup["sets"]) if backup else 0,
                     "backup_revision": backup["revision"] if backup else None,
