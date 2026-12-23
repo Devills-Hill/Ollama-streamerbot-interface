@@ -385,3 +385,11 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Fixed `BoundedDispatchQueue.run_one()` so an empty non-blocking poll returns `False`, matching `process_one()` instead of leaking `queue.Empty` to a worker loop.
 - [x] Added a regression test asserting empty polling is a normal idle condition and does not invoke the handler.
 - [ ] Execute queue/service tests and stress concurrent consumers before runtime integration. The live Command.Triggered observer still deliberately stops before dispatch because a verified provider delivery/idempotency ID is not established; do not substitute the generic event `id`. Python passthrough remains active. No GitHub Actions.
+
+
+### December 23, 2026 — Official provider identity contract review
+- [x] Reviewed the official Streamer.bot WebSocket schemas for `Command.Triggered`, `Application.CommandAdded`, `Application.CommandUpdated` and the base event envelope; recorded the findings in `docs/V1.4_COMMAND_REDEEM_CONTRACT_INVENTORY.md`.
+- [x] Confirmed that the root `Command.Triggered.data.id` has no documented delivery-ID uniqueness/idempotency guarantee; the nested `user.id` is viewer identity. Application command lifecycle `id` values identify command resources, not individual trigger deliveries.
+- [x] Kept the live observer in no-output mode. No field, timestamp or locally generated fingerprint is being misrepresented as a provider delivery ID.
+- [ ] Obtain a sanitized live command event from the deployed Streamer.bot version and authoritative confirmation of delivery identity/replay semantics. Until then, do not connect `NativeDispatchService` to public output.
+- [ ] Continue with redeem schema verification independently; no redeem dispatch is authorized by this command-event finding. Queue/service tests remain unexecuted in this session, and no live dispatch or Python passthrough retirement has occurred. No GitHub Actions were used.
