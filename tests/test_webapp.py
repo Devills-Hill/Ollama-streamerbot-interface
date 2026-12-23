@@ -260,9 +260,13 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('id="actions-recovery-audit-archive-restore"', html)
         self.assertIn('id="actions-recovery-coordinated-preview"', html)
         self.assertIn('id="actions-recovery-coordinated-apply"', html)
+        self.assertIn('id="actions-recovery-coordinated-inspection"', html)
+        self.assertIn("Read-only diagnostics compare the durable progress marker", html)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply', script)
         self.assertIn("state.coordinated_recovery", script)
+        self.assertIn("state.coordinated_recovery_inspection", script)
+        self.assertIn("automatic_resume:inspection.automatic_resume", script)
         self.assertIn("checkpoint delivery is blocked", script)
         self.assertIn("state.audit_chain_evidence", script)
         self.assertIn("Recovery audit-chain evidence", script)
@@ -357,6 +361,11 @@ class DashboardActivityTests(unittest.TestCase):
                 "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery")
         self.assertTrue(captured["status"].startswith("200 "), body.decode())
         self.assertEqual(json.loads(body)["outbox_evidence"], inventory)
+        inspection = json.loads(body)["coordinated_recovery_inspection"]
+        self.assertIn(inspection["disposition"], {"clear", "restart_required", "completed", "operator_review_required", "marker_unavailable"})
+        self.assertIn("automatic_resume", inspection)
+        self.assertFalse(inspection["automatic_resume"])
+        self.assertFalse(inspection["automatic_repair"])
 
     def test_checkpoint_outbox_backup_export_endpoint(self):
         outbox = Mock()
