@@ -5420,6 +5420,7 @@ void initialiseDashboardAccess();
  };
  const pasteEditorItem=(kind,items,index)=>{
   const clip=state.clipboard;if(!clip||clip.kind!==kind)return false;
+  clearInsertionTarget();
   const item=regenerateClipboardIds(JSON.parse(JSON.stringify(clip.item)),kind);
   items.splice(index,0,item);
   if(clip.mode==="cut")state.clipboard=null;
