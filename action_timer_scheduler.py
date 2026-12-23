@@ -151,8 +151,10 @@ class NativeActionTimerScheduler:
                     })
                     # The worker rechecks this stop-aware guard before any
                     # action side effect, even if shutdown races submission.
-                    def timer_safety_check(base=safety):
-                        return not self._stop.is_set() and base() is True
+                    def timer_safety_check(base=safety, expected_generation=generation):
+                        with self._lock:
+                            current = expected_generation == self._generation and not self._stop.is_set()
+                        return current and base() is True
                     try:
                         if not self._stop.is_set():
                             self.submit(action_id, safety_check=timer_safety_check, context=context)
