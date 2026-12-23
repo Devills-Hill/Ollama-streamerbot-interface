@@ -3904,3 +3904,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Verify the incomplete transaction marker remains `not_started`, preserved evidence and unrelated operator data remain intact, and the abandoned temporary artifact is neither promoted nor deleted.
 - [x] Document that this deterministic process-level test does not establish power-loss durability.
 - [ ] Execute focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
+
+
+## Native Actions — pinned restore descriptor cleanup — December 23, 2026
+
+- [x] Ensure the pinned outbox parent-directory descriptor is closed in a `finally` path even when cleanup of the owned restore temporary file raises.
+- [x] Add fault-injection coverage combining replacement failure and owned-temp unlink failure; verify directory descriptors are closed and the abandoned temp remains for inspection.
+- [x] Document the resource-cleanup boundary in the recovery runbook.
+- [ ] Execute focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
