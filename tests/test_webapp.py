@@ -3554,6 +3554,7 @@ class InterruptedInvocationRecoveryApiTests(unittest.TestCase):
             self.assertEqual(payload["recovery"]["status"], "unavailable")
             self.assertFalse(payload["replayed"])
             self.assertEqual(payload["records"], [])
+            self.assertEqual(payload["evidence"]["status"], "not_attempted")
 
     def test_dashboard_exposes_review_only_recovery_controls(self):
         root = Path(__file__).resolve().parents[1]
@@ -3571,3 +3572,24 @@ class InterruptedInvocationRecoveryApiTests(unittest.TestCase):
         self.assertIn('"ACKNOWLEDGE_INTERRUPTED_INVOCATIONS"', source)
         self.assertIn('"replayed": False', source)
         self.assertNotIn("retry_failed", source[source.index('if self.path == "/api/v1/actions/invocations/acknowledge":'):source.index('if self.path == "/api/v1/actions/pending/cancel":')])
+
+
+class JournalEvidenceDiagnosticsApiTests(unittest.TestCase):
+    def test_unavailable_diagnostics_include_only_safe_evidence_metadata(self):
+        evidence = {
+            "status": "preserved",
+            "filename": "native_action_invocations-test.evidence",
+            "size_bytes": 42,
+            "sha256": "a" * 64,
+            "source_unchanged": True,
+        }
+        journal = webapp.UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
+        headers = {"Content-Type": "application/json"}
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations", headers=headers)
+            self.assertTrue(captured["status"].startswith("200 "))
+            payload = json.loads(body)
+            self.assertEqual(payload["evidence"], evidence)
+            self.assertEqual(payload["records"], [])
+            self.assertFalse(payload["replayed"])
