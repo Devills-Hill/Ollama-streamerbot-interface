@@ -2575,3 +2575,11 @@ class NativeActionsHealthEndpointContractTests(unittest.TestCase):
         self.assertIn('api("/api/v1/actions/health")', js)
         self.assertIn("History persistence", js)
         self.assertIn("History writes", js)
+
+
+class ActionsQueueHealthDashboardTests(unittest.TestCase):
+    def test_dashboard_health_panel_renders_queue_degradation_fields(self):
+        root = Path(webapp.__file__).parent
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        for field in ("oldest_pending_age_seconds", "oldest_running_age_seconds", "pending_over_120_seconds", "running_over_300_seconds", "worker_threads_alive", "retained_job_records", "degraded_reasons"):
+            with self.subTest(field=field): self.assertIn(field, script)
