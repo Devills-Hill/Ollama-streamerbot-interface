@@ -3953,3 +3953,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute focused inventory/API tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
 
 - [x] Follow-up review corrected the regex escaping in the bounded restore-temp inventory matcher; verified the source now matches generated filenames using literal dots.
+
+## Native Actions — restore-temp inventory race and partial-result clarity — December 23, 2026
+
+- [x] Add regression coverage proving a data-directory substitution during inventory traversal is rejected and reported unavailable.
+- [x] Reject boolean scan limits explicitly.
+- [x] Update the dashboard to distinguish a complete clear result from a truncated scan, including the number of entries examined and both independent truncation limits.
+- [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
