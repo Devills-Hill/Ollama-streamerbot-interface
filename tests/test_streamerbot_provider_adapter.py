@@ -112,5 +112,36 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
         self.assertNotIn("sensitive", result.detail)
 
 
+    def test_viewer_lookup_returns_normalized_identity_and_prefers_login(self):
+        self.connection.connected = threading.Event()
+        self.connection.connected.set()
+        self.connection.request.return_value = {"viewers": [
+            {"id": "123456", "type": "twitch", "login": "ExampleUser", "display": "ExampleUser"},
+            {"id": "777", "type": "kick", "login": "exampleuser", "display": "ExampleUser"},
+        ]}
+        identity = self.adapter.resolve_viewer("EXAMPLEUSER", "twitch")
+        self.assertEqual(identity.provider, "streamerbot")
+        self.assertEqual(identity.platform, "twitch")
+        self.assertEqual(identity.user_id, "123456")
+        self.assertEqual(identity.login, "ExampleUser")
+
+    def test_viewer_lookup_rejects_ambiguous_display_and_invalid_catalog(self):
+        self.connection.connected = threading.Event()
+        self.connection.connected.set()
+        self.connection.request.return_value = {"viewers": [
+            {"id": "123", "type": "twitch", "login": "first", "display": "Shared"},
+            {"id": "456", "type": "twitch", "login": "second", "display": "Shared"},
+        ]}
+        with self.assertRaises(LookupError):
+            self.adapter.resolve_viewer("Shared", "twitch")
+        self.connection.request.return_value = {"viewers": "invalid"}
+        with self.assertRaises(RuntimeError):
+            self.adapter.resolve_viewer("Shared", "twitch")
+
+    def test_viewer_lookup_fails_closed_for_unsupported_platform(self):
+        with self.assertRaises(NotImplementedError):
+            self.adapter.resolve_viewer("ExampleUser", "kick")
+
+
 if __name__ == "__main__":
     unittest.main()
