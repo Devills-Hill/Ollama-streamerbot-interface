@@ -44,6 +44,69 @@ def _validate_checkpoint(value):
     return dict(value)
 
 
+def inspect_pre_restore_evidence(directory, limit=16):
+    """Inventory pre-restore evidence names and metadata without opening contents."""
+    root = Path(directory)
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 64:
+        raise ValueError("Evidence inventory limit is invalid.")
+    try:
+        before = root.lstat()
+    except FileNotFoundError:
+        return {"status": "clear", "items": [], "count": 0, "truncated": False}
+    if stat.S_ISLNK(before.st_mode) or not stat.S_ISDIR(before.st_mode):
+        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                "category": "unsafe_recovery_directory"}
+    if os.name == "posix" and stat.S_IMODE(before.st_mode) & 0o077:
+        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                "category": "recovery_directory_permissions"}
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        directory_fd = os.open(root, flags)
+    except OSError:
+        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                "category": "recovery_directory_unavailable"}
+    items = []
+    count = 0
+    truncated = False
+    try:
+        opened = os.fstat(directory_fd)
+        if (not stat.S_ISDIR(opened.st_mode)
+                or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino)):
+            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                    "category": "recovery_directory_changed"}
+        if os.name == "posix" and stat.S_IMODE(opened.st_mode) & 0o077:
+            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                    "category": "recovery_directory_permissions"}
+        with os.scandir(directory_fd) as entries:
+            for entry in entries:
+                name = entry.name
+                if not re.fullmatch(r"recovery-checkpoint-outbox-pre-restore-[0-9a-f]{16}\\.evidence", name):
+                    continue
+                try:
+                    info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                except OSError:
+                    continue
+                if not stat.S_ISREG(info.st_mode):
+                    continue
+                count += 1
+                if len(items) < limit:
+                    items.append({
+                        "filename": name,
+                        "size_bytes": info.st_size,
+                        "modified_at": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(),
+                        "category": "preserved_pre_restore_evidence_unverified",
+                    })
+                else:
+                    truncated = True
+    except OSError:
+        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                "category": "recovery_directory_scan_failed"}
+    finally:
+        os.close(directory_fd)
+    return {"status": "detected" if count else "clear", "items": items, "count": count,
+            "truncated": truncated}
+
+
 class RecoveryCheckpointOutbox:
     """Persist the newest checkpoint and bounded delivery-attempt history."""
 
