@@ -14777,6 +14777,13 @@ def test_elgato_control_center_device_renamed_is_opaque_and_source_isolated():
     result = event_context_from_data(payload, "ControlCenterDeviceRenamed", "Elgato")
     assert "OPAQUE EVENT: Elgato.ControlCenterDeviceRenamed" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "opaque and silent", "generated JSONSchemaFaker examples",
+        "sibling event contracts are not WebSocket payload schema",
+    ):
+        assert phrase in result
     for secret in (
         "renamed", "True", "Private old name", "Private new name",
         "Private previous", "Private current", "Private device",
