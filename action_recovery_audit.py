@@ -1,0 +1,176 @@
+"""Independent hash-chained audit trail for native invocation journal recovery."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import stat
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+MAX_RECORDS = 5000
+MAX_BYTES = 4 * 1024 * 1024
+GENESIS = "0" * 64
+
+
+def _canonical(value: dict) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+class RecoveryAuditIntegrityError(ValueError):
+    pass
+
+
+class RecoveryAuditStore:
+    """Append-only, independently stored hash chain; never silently repairs a damaged tail."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    @staticmethod
+    def _safe_metadata(metadata: dict | None) -> dict:
+        if metadata is None:
+            metadata = {}
+        if not isinstance(metadata, dict) or len(metadata) > 12:
+            raise ValueError("Recovery audit metadata is invalid.")
+        allowed = {"filename", "sha256", "preview_id", "active_sha256", "backup_filename",
+                   "backup_sha256", "candidate_filename", "candidate_sha256", "outcome",
+                   "error_category", "replayed"}
+        if set(metadata) - allowed:
+            raise ValueError("Recovery audit metadata contains unsupported fields.")
+        result = {}
+        for key, value in metadata.items():
+            if key == "replayed":
+                if value is not False:
+                    raise ValueError("Recovery audit replay marker must be false.")
+                result[key] = False
+                continue
+            if not isinstance(value, str) or not 1 <= len(value) <= 160:
+                raise ValueError("Recovery audit metadata value is invalid.")
+            if key.endswith("sha256") or key == "preview_id":
+                if len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+                    raise ValueError("Recovery audit digest is invalid.")
+            if key.endswith("filename") and (Path(value).name != value or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-" for ch in value)):
+                raise ValueError("Recovery audit filename is invalid.")
+            result[key] = value
+        return result
+
+    def _read_locked(self) -> dict:
+        try:
+            before = self.path.lstat()
+        except FileNotFoundError:
+            return {"status": "healthy", "records": [], "head": GENESIS, "next_sequence": 1}
+        if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
+            raise RecoveryAuditIntegrityError("Recovery audit path is not a regular file.")
+        if stat.S_IMODE(before.st_mode) & 0o077:
+            raise RecoveryAuditIntegrityError("Recovery audit permissions are unsafe.")
+        if before.st_size > MAX_BYTES:
+            raise RecoveryAuditIntegrityError("Recovery audit exceeds its size limit.")
+        fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            opened = os.fstat(fd)
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery audit changed before reading.")
+            chunks = []
+            remaining = MAX_BYTES + 1
+            while remaining:
+                chunk = os.read(fd, min(65536, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            payload = b"".join(chunks)
+            after = os.fstat(fd)
+            if len(payload) > MAX_BYTES or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) or len(payload) != opened.st_size:
+                raise RecoveryAuditIntegrityError("Recovery audit changed during reading.")
+        finally:
+            os.close(fd)
+        if payload and not payload.endswith(b"\n"):
+            raise RecoveryAuditIntegrityError("Recovery audit has an incomplete final record.")
+        records = []
+        previous = GENESIS
+        lines = payload.splitlines()
+        if len(lines) > MAX_RECORDS:
+            raise RecoveryAuditIntegrityError("Recovery audit record limit exceeded.")
+        for sequence, line in enumerate(lines, 1):
+            try:
+                entry = json.loads(line)
+                if not isinstance(entry, dict) or set(entry) != {"sequence", "previous_hash", "timestamp", "event", "metadata", "hash"}:
+                    raise ValueError
+                if entry["sequence"] != sequence or entry["previous_hash"] != previous:
+                    raise ValueError
+                if not isinstance(entry["timestamp"], str) or len(entry["timestamp"]) > 64:
+                    raise ValueError
+                if not isinstance(entry["event"], str) or not entry["event"].startswith("native_action_invocation_"):
+                    raise ValueError
+                metadata = self._safe_metadata(entry["metadata"])
+                unsigned = {key: entry[key] for key in ("sequence", "previous_hash", "timestamp", "event", "metadata")}
+                digest = hashlib.sha256(_canonical(unsigned)).hexdigest()
+                if entry["hash"] != digest or metadata != entry["metadata"]:
+                    raise ValueError
+            except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+                raise RecoveryAuditIntegrityError(f"Recovery audit chain failed at record {sequence}.") from exc
+            previous = digest
+            records.append(entry)
+        return {"status": "healthy", "records": records, "head": previous, "next_sequence": len(records) + 1}
+
+    def append(self, event: str, metadata: dict | None = None) -> dict:
+        if not isinstance(event, str) or not event.startswith("native_action_invocation_") or len(event) > 64:
+            raise ValueError("Unsupported recovery audit event.")
+        safe = self._safe_metadata(metadata)
+        with self._lock:
+            snapshot = self._read_locked()
+            records = snapshot["records"]
+            if len(records) >= MAX_RECORDS:
+                raise OSError("Recovery audit capacity reached; operator intervention required.")
+            record = {
+                "sequence": snapshot["next_sequence"],
+                "previous_hash": snapshot["head"],
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "event": event,
+                "metadata": safe,
+            }
+            record["hash"] = hashlib.sha256(_canonical(record)).hexdigest()
+            encoded = _canonical(record) + b"\n"
+            current_size = self.path.stat().st_size if self.path.exists() else 0
+            if current_size + len(encoded) > MAX_BYTES:
+                raise OSError("Recovery audit capacity reached; operator intervention required.")
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+            fd = os.open(self.path, flags, 0o600)
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) & 0o077:
+                    raise RecoveryAuditIntegrityError("Recovery audit file is unsafe.")
+                if info.st_size != current_size:
+                    raise RecoveryAuditIntegrityError("Recovery audit changed before append.")
+                os.fchmod(fd, 0o600)
+                view = memoryview(encoded)
+                while view:
+                    written = os.write(fd, view)
+                    if written <= 0:
+                        raise OSError("Recovery audit append was incomplete.")
+                    view = view[written:]
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            return {"sequence": record["sequence"], "hash": record["hash"]}
+
+    def snapshot(self, limit: int = 100) -> dict:
+        bounded = max(1, min(int(limit), 100))
+        with self._lock:
+            state = self._read_locked()
+        records = state["records"][-bounded:]
+        return {
+            "status": state["status"],
+            "records": [{"timestamp": item["timestamp"], "event": item["event"],
+                         "metadata": item["metadata"], "sequence": item["sequence"],
+                         "hash": item["hash"], "previous_hash": item["previous_hash"]}
+                        for item in records],
+            "retained": len(state["records"]),
+            "head": state["head"],
+            "integrity": "verified",
+            "replayed": False,
+        }
