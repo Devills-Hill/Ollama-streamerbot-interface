@@ -83,6 +83,29 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.scheduler.shutdown()
 
+    def test_injected_executor_registry_is_composed_without_overwriting_custom_handlers(self):
+        from action_execution import SubActionExecutorRegistry
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            custom_calls = []
+            registry = SubActionExecutorRegistry()
+            custom = lambda config, context, cancellation: custom_calls.append("custom")
+            registry.register("variable.set", custom)
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                executors=registry,
+            )
+            try:
+                self.assertIs(registry.get("variable.set"), custom)
+                self.assertTrue({"variable.increment", "random.number", "delay"}.issubset(
+                    set(registry.supported_types())
+                ))
+                registry.get("variable.set")({}, __import__("action_execution").ExecutionContext(),
+                                             __import__("threading").Event())
+                self.assertEqual(custom_calls, ["custom"])
+            finally:
+                service.scheduler.shutdown()
+
     def test_native_delay_honours_cancellation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
