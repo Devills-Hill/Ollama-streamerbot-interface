@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from action_definitions import ActionDefinitionStore
+from action_history import ActionExecutionHistoryStore
+from action_service import NativeActionService
+
+
+def definition():
+    return {
+        "schema_version": 1, "id": "native-test", "name": "Native test", "group": "Tests",
+        "description": "Service test", "enabled": True,
+        "options": {"enabled": True, "concurrent": False, "always_run": False,
+                    "exclude_from_history": False, "random_weight": 1, "queue": "default"},
+        "triggers": [], "subactions": [
+            {"id": "delay", "type": "delay", "enabled": True, "name": "Wait",
+             "config": {"milliseconds": 1}}
+        ],
+    }
+
+
+class NativeActionServiceTests(unittest.TestCase):
+    def test_submit_requires_runtime_safety_interlock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(definition(), 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                with self.assertRaises(PermissionError):
+                    service.submit("native-test", safety_check=lambda: False)
+            finally:
+                service.scheduler.shutdown()
+
+    def test_submission_uses_saved_definition_queue_and_records_fail_closed_result(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(definition(), 0)
+            history = ActionExecutionHistoryStore(Path(directory) / "history.json")
+            service = NativeActionService(store, history)
+            try:
+                job_id = service.submit("native-test", safety_check=lambda: True)
+                deadline = time.monotonic() + 2
+                while time.monotonic() < deadline:
+                    jobs = service.snapshot()["jobs"]
+                    job = next((item for item in jobs if item["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertIsNotNone(job)
+                self.assertEqual(job["status"], "completed")
+                records = history.snapshot()["records"]
+                self.assertEqual(records[0]["action_id"], "native-test")
+                self.assertEqual(records[0]["status"], "unsupported")
+            finally:
+                service.scheduler.shutdown()
+
+
+if __name__ == "__main__":
+    unittest.main()
