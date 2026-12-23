@@ -91,7 +91,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.command_redeem_profile_store = ProfileStore(self.data_dir / "command_redeem_profiles.json")
         self.action_definition_store = ActionDefinitionStore(self.data_dir / "action_definitions.json")
         self.action_execution_history = ActionExecutionHistoryStore(self.data_dir / "action_execution_history.json")
-        self.native_action_service = NativeActionService(self.action_definition_store, self.action_execution_history)
+        self.native_action_service = NativeActionService(
+            self.action_definition_store, self.action_execution_history,
+            chat_sender=self._send_native_action_chat,
+        )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
         self.on_log = on_log or logging.getLogger("localcast-ai-runtime").info
@@ -960,6 +963,29 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and settings.get("offline_mode") is not True
             and not emergency_stop_active(self.data_dir)
         )
+
+    def _send_native_action_chat(self, outbound: OutboundMessage, safety_check: Callable[[], bool]):
+        """Send one native action message through the active provider under current interlocks."""
+        from provider_contracts import DeliveryResult
+        if not isinstance(outbound, OutboundMessage) or not callable(safety_check):
+            raise ValueError("A validated outbound message and runtime safety check are required.")
+        with OUTBOUND_EFFECT_LOCK:
+            if safety_check() is not True or emergency_stop_active(self.data_dir):
+                return DeliveryResult("runtime", outbound.platform, "permanent_failure",
+                                      detail="Runtime safety interlocks blocked chat output.")
+            adapter = self._active_provider_adapter()
+            if adapter is None or not bool(getattr(adapter, "is_connected", False)):
+                return DeliveryResult("runtime", outbound.platform, "retryable_failure",
+                                      detail="The active chat provider is disconnected.")
+            try:
+                delivery = adapter.send_chat(outbound)
+            except Exception as exc:
+                return DeliveryResult(
+                    getattr(getattr(adapter, "identity", None), "provider", "runtime"),
+                    outbound.platform, "unknown",
+                    detail=f"Provider delivery failed ({type(exc).__name__}).",
+                )
+            return delivery
 
     def submit_native_action(self, action_id: str, *, context: Any | None = None) -> str:
         """Queue a saved native action only while all current runtime interlocks pass."""
