@@ -1511,3 +1511,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add focused catalogue metadata, detached-schema and API/UI regression tests.
 - [ ] Run focused Python tests and browser-check filtering, category changes, status labels and existing saved trigger editing. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
 - [ ] Full parity remains open: timer scheduling, manual trigger dispatch, full provider event catalogue and comprehensive Streamer.bot trigger behavior.
+
+### Native Actions — guarded manual trigger invocation — December 23, 2026
+
+- [x] Add an authenticated manual-trigger invocation endpoint accepting only a saved action ID and trigger ID.
+- [x] Resolve both IDs from the persisted action snapshot; require the trigger to be enabled and exactly type `manual`, and require the action to be enabled.
+- [x] Invoke through the runtime-owned native action service and its existing live-session, global execution, Offline-mode and emergency-stop interlocks.
+- [x] Pass explicit `event_type=manual` and `matched_trigger_types=[manual]` provenance; do not synthesize provider identity, actor IDs, delivery IDs or chat-command provenance.
+- [x] Add an editor control only for manual triggers; block invocation while the editor has unsaved drafts and require operator confirmation.
+- [x] Return the queued job ID and audit only a hashed action identifier.
+- [x] Add regression coverage for endpoint validation, saved-trigger checks, provenance and UI gating.
+- [ ] Run focused Python tests and browser-check enabled/disabled manual triggers, unsaved drafts, queue status and runtime safety denial. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+- [ ] Native timer scheduling remains unimplemented; manual trigger invocation does not make timer.interval executable.
