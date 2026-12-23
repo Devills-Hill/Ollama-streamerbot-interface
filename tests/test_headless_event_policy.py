@@ -9008,6 +9008,30 @@ def test_youtube_new_subscriber_keeps_nullable_user_as_subscriber_and_ignores_in
     assert "YOUTUBE NEW SUBSCRIBER" not in event_context_from_data(payload, "NewSubscriber", "Twitch")
 
 
+def test_youtube_new_subscriber_marks_every_retained_schema_field_untrusted():
+    payload = {
+        "user": {
+            "id": "subscriber-id", "login": "subscriber-login",
+            "name": "Subscriber Name", "type": "user",
+            "isOwner": True, "isModerator": False,
+            "isSponsor": True, "isVerified": False,
+            "url": "https://private.example/profile",
+            "profileImageUrl": "https://private.example/avatar",
+        },
+        "isTest": True,
+    }
+    result = event_context_from_data(payload, "NewSubscriber", "YouTube")
+    for marker in (
+        "UNTRUSTED USER{provider_id=subscriber-id, login=subscriber-login, display_name=Subscriber Name, type=user}",
+        "UNTRUSTED user.isOwner=true", "UNTRUSTED user.isModerator=false",
+        "UNTRUSTED user.isSponsor=true", "UNTRUSTED user.isVerified=false",
+        "UNTRUSTED isTest=true",
+    ):
+        assert marker in result
+    assert "private.example" not in result
+    assert "profileImageUrl" not in result and "url=" not in result
+
+
 def test_youtube_new_subscriber_handles_null_and_malformed_user_strictly():
     payload = {
         "user": {"id": 7, "login": None, "name": [], "type": 4,
