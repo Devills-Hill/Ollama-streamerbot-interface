@@ -4285,7 +4285,20 @@ class Handler(BaseHTTPRequestHandler):
                         "action_capacity_percent": capacity_share, "action_worker_percent": worker_share,
                     })
                 except (OSError, ValueError):
-                    self.send_json(500, {"error": "Queue policy could not be persisted safely."})
+                    try:
+                        runtime.native_action_service.scheduler.configure(
+                            queue_id, capacity=current["capacity"], workers=current["workers"],
+                            action_capacity_percent=current["action_capacity_percent"],
+                            action_worker_percent=current["action_worker_percent"],
+                        )
+                    except (ValueError, QueueSchedulerError):
+                        QUEUE_POLICY_RECOVERY.update({
+                            "status": "recovery_error", "category": "live_persistence_mismatch",
+                        })
+                        LOG.error("Queue policy persistence failed and live scheduler rollback was unsuccessful.")
+                        self.send_json(500, {"error": "Queue policy persistence failed; live policy rollback needs operator attention.", "recovery_required": True})
+                        return
+                    self.send_json(500, {"error": "Queue policy could not be persisted; the previous live policy was restored."})
                     return
                 append_audit_event("native_action_queue_policy_updated")
                 self.send_json(200, {"updated": True, "queues": runtime.native_action_service.snapshot()["queues"]})
