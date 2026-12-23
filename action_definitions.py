@@ -27,7 +27,7 @@ _ALLOWED_TRIGGER_TYPES = {
     "channel.reward_redemption", "timer.interval", "manual",
 }
 _ALLOWED_SUBACTION_TYPES = {
-    "chat.send", "chat.reply", "delay", "action.run", "variable.set",
+    "chat.send", "chat.reply", "moderation.timeout", "delay", "action.run", "variable.set",
     "variable.increment", "random.number", "log.write", "group",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
@@ -102,6 +102,15 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Chat reply requires a non-empty message of at most 500 characters.")
             if set(config) - {"message"}:
                 raise ValueError("Chat reply contains unsupported configuration fields.")
+        if kind == "moderation.timeout":
+            duration = config.get("duration_seconds")
+            if isinstance(duration, bool) or not isinstance(duration, int) or not 1 <= duration <= 1_209_600:
+                raise ValueError("Moderation timeout duration must be between 1 second and 14 days.")
+            reason = config.get("reason", "")
+            if not isinstance(reason, str) or len(reason) > 500:
+                raise ValueError("Moderation timeout reason must be text no longer than 500 characters.")
+            if set(config) - {"duration_seconds", "reason"}:
+                raise ValueError("Moderation timeout contains unsupported configuration fields.")
         if kind == "chat.send":
             message = config.get("message")
             if not isinstance(message, str) or not message.strip() or len(message) > 1000:
