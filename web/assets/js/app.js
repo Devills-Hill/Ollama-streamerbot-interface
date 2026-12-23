@@ -6181,6 +6181,20 @@ void initialiseDashboardAccess();
      const labels={healthy:"Saved queue policies restored successfully.",not_configured:"No saved queue policies; scheduler defaults are active.",not_checked:"Queue policy recovery has not been checked.",reset_pending_restart:"Saved queue policies reset; restart the runtime to apply defaults.",recovery_error:"Saved queue policies could not be restored ("+(recovery.category||"unknown error")+"). Scheduler defaults may be active."};
      recoveryNode.textContent=labels[recovery.status]||"Queue policy recovery status is unknown.";
      recoveryNode.dataset.status=recovery.status||"unknown";
+     const reconcileButton=$("actions-queue-policy-reconcile");
+     if(reconcileButton){
+      reconcileButton.hidden=recovery.status!=="recovery_error"||recovery.category!=="live_persistence_mismatch";
+      reconcileButton.onclick=async()=>{
+       if(!window.confirm("Apply the saved queue policies to the running scheduler without restarting? Every affected queue must be idle. No saved settings will be changed."))return;
+       reconcileButton.disabled=true;
+       try{
+        await api("/api/v1/actions/queues/policy-reconcile",{method:"POST",body:JSON.stringify({confirmation:"RECONCILE_SAVED_QUEUE_POLICIES"})});
+        if(queueStatus)queueStatus.textContent="Saved queue policies reconciled with the running scheduler.";
+        await refreshNativeQueues();
+       }catch(error){recoveryNode.textContent="Queue policy reconciliation failed: "+error.message}
+       finally{reconcileButton.disabled=false}
+      };
+     }
      const resetButton=$("actions-queue-policy-reset");
      if(resetButton){
       resetButton.hidden=recovery.status!=="recovery_error";
