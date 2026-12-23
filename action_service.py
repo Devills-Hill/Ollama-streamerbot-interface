@@ -1,8 +1,8 @@
 """Runtime-owned bridge from saved action definitions to bounded execution queues.
 
-Only reviewed local primitives and bounded nested-action invocation are registered.
-Provider output and other external side effects remain fail-closed until separately
-reviewed executors are added.
+Reviewed local primitives, bounded nested-action invocation and guarded provider chat
+output are registered. Provider delivery is injected by the runtime and rechecked
+against its safety interlocks at the transport boundary.
 """
 from __future__ import annotations
 
