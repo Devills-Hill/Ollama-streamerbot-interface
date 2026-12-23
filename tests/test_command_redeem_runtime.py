@@ -1,0 +1,68 @@
+"""Regression tests for the fail-closed native dispatch gate."""
+import unittest
+
+from command_redeem_runtime import DispatchGate
+
+
+def profile(**overrides):
+    value = {
+        "kind": "command", "id": "cmd:hello", "enabled": True,
+        "mode": "fixed_template", "permission": "everyone",
+        "cooldown_seconds": 0, "per_user_cooldown_seconds": 0,
+        "rate_limit_per_minute": 2,
+    }
+    value.update(overrides)
+    return value
+
+
+class DispatchGateTests(unittest.TestCase):
+    def test_disabled_and_observe_only_are_silent(self):
+        gate = DispatchGate()
+        self.assertEqual(gate.evaluate(profile(enabled=False), {})[1], "disabled")
+        self.assertEqual(gate.evaluate(profile(mode="observe_only"), {})[1], "observe_only")
+
+    def test_permission_policy_fails_closed_without_resolver(self):
+        gate = DispatchGate()
+        p = profile(permission="moderator")
+        self.assertEqual(gate.evaluate(p, {"user_id": "u"})[1], "permission_unverified")
+        self.assertEqual(gate.evaluate(p, {"user_id": "u"},
+                                      permission_resolver=lambda *_: False)[1],
+                         "permission_denied")
+        self.assertTrue(gate.evaluate(p, {"user_id": "u"},
+                                      permission_resolver=lambda *_: True, now=1)[0])
+
+    def test_profile_and_per_user_cooldowns(self):
+        gate = DispatchGate()
+        p = profile(cooldown_seconds=5, per_user_cooldown_seconds=10)
+        self.assertTrue(gate.evaluate(p, {"user_id": "alice"}, now=10)[0])
+        self.assertEqual(gate.evaluate(p, {"user_id": "bob"}, now=11)[1], "cooldown")
+        p["cooldown_seconds"] = 0
+        self.assertEqual(gate.evaluate(p, {"user_id": "alice"}, now=11)[1],
+                         "per_user_cooldown")
+        self.assertTrue(gate.evaluate(p, {"user_id": "bob"}, now=11)[0])
+
+    def test_missing_user_rejected_when_per_user_cooldown_enabled(self):
+        gate = DispatchGate()
+        self.assertEqual(gate.evaluate(
+            profile(per_user_cooldown_seconds=2), {}, now=1)[1],
+            "user_identity_missing")
+
+    def test_rate_limit_is_bounded_to_rolling_minute(self):
+        gate = DispatchGate()
+        p = profile(rate_limit_per_minute=2)
+        self.assertTrue(gate.evaluate(p, {}, now=1)[0])
+        self.assertTrue(gate.evaluate(p, {}, now=2)[0])
+        self.assertEqual(gate.evaluate(p, {}, now=3)[1], "rate_limit")
+        self.assertTrue(gate.evaluate(p, {}, now=62)[0])
+
+    def test_permission_resolver_exception_fails_closed(self):
+        gate = DispatchGate()
+        def broken(*_):
+            raise RuntimeError("unavailable")
+        self.assertEqual(gate.evaluate(profile(permission="vip"), {},
+                                            permission_resolver=broken)[1],
+                         "permission_unverified")
+
+
+if __name__ == "__main__":
+    unittest.main()
