@@ -109,6 +109,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             _bounded_text(config["variable"], "Random result variable", 64)
         if kind == "action.run":
             _validate_id(config.get("action_id"), "Nested action id")
+            if "arguments" in config:
+                _validate_json_object(config["arguments"], "Nested action arguments", max_bytes=8_192)
         if kind == "chat.send" or kind == "chat.reply":
             _bounded_text(config.get("message"), "Chat message", 4000)
         if kind == "group":
