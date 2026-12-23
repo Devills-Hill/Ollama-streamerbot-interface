@@ -225,6 +225,16 @@ class RecoveryAuditAnchorStoreTests(unittest.TestCase):
             self.anchor.snapshot()
         self.assertEqual(target.read_text(), "{}")
 
+    def test_temp_name_collision_is_never_deleted_as_owned_file(self):
+        self.audit_store.append("native_action_invocation_recovery_test", {})
+        checkpoint = self.audit_store.export_checkpoint()
+        collision = self.root / ("recovery-audit-checkpoint-anchor.json." + "01" * 8 + ".tmp")
+        collision.write_bytes(b"unowned")
+        with patch("action_recovery_audit.os.urandom", return_value=bytes.fromhex("01" * 8)):
+            with self.assertRaises(FileExistsError):
+                self.anchor.pin(checkpoint, self.audit_store)
+        self.assertEqual(collision.read_bytes(), b"unowned")
+
 
 if __name__ == "__main__":
     unittest.main()
