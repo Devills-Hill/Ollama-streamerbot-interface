@@ -688,5 +688,17 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             RecoveryCheckpointOutbox._validate_document(document)
 
 
+    def test_conflicting_checkpoint_at_latest_delivered_sequence_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            box.claim_due()
+            box.finish_attempt(True)
+            conflict = dict(CHECKPOINT, head="c" * 64, checkpoint_id="d" * 64)
+            with self.assertRaises(ValueError):
+                box.enqueue(conflict)
+            self.assertIsNone(box.snapshot()["pending"])
+
+
 if __name__ == "__main__":
     unittest.main()
