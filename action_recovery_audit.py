@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import stat
 import threading
 from datetime import datetime, timezone
@@ -100,11 +101,12 @@ class RecoveryAuditStore:
                 entry = json.loads(line)
                 if not isinstance(entry, dict) or set(entry) != {"sequence", "previous_hash", "timestamp", "event", "metadata", "hash"}:
                     raise ValueError
-                if entry["sequence"] != sequence or entry["previous_hash"] != previous:
+                if (not isinstance(entry["sequence"], int) or isinstance(entry["sequence"], bool)
+                        or entry["sequence"] != sequence or entry["previous_hash"] != previous):
                     raise ValueError
-                if not isinstance(entry["timestamp"], str) or len(entry["timestamp"]) > 64:
+                if not isinstance(entry["timestamp"], str) or not 1 <= len(entry["timestamp"]) <= 64:
                     raise ValueError
-                if not isinstance(entry["event"], str) or not entry["event"].startswith("native_action_invocation_"):
+                if not isinstance(entry["event"], str) or not re.fullmatch(r"native_action_invocation_[a-z0-9_]{1,48}", entry["event"]):
                     raise ValueError
                 metadata = self._safe_metadata(entry["metadata"])
                 unsigned = {key: entry[key] for key in ("sequence", "previous_hash", "timestamp", "event", "metadata")}
