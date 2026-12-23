@@ -6143,12 +6143,12 @@ def test_youtube_broadcast_monitoring_ended_keeps_broadcast_resource_separate_fr
     result = event_context_from_data(payload, "BroadcastMonitoringEnded", "YouTube")
     assert "YOUTUBE BROADCAST MONITORING ENDED" in result
     assert "broadcast is a resource, not a human identity" in result
-    assert "id=monitoring-ended-123" in result and "channelId=channel-456" in result
+    assert "UNTRUSTED broadcast_id=monitoring-ended-123" in result and "UNTRUSTED broadcast_channelId=channel-456" in result
     assert "UNTRUSTED broadcast_liveChatId=chat-789" in result and "UNTRUSTED broadcast_categoryId=gaming" in result
     assert "UNTRUSTED broadcast_actualEndTime=2026-12-21T22:59:00Z" in result
     assert "UNTRUSTED broadcast_title=Monitoring finished" in result
     assert "UNTRUSTED broadcast_description=Untrusted monitoring description" in result
-    assert "broadcast_tags=gaming, community" in result and "isTest=true" in result
+    assert "UNTRUSTED broadcast_tags=gaming, community" in result and "UNTRUSTED isTest=true" in result
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastMonitoringEnded", payload)
@@ -6181,6 +6181,35 @@ def test_youtube_broadcast_monitoring_ended_handles_null_malformed_resource_and_
         result = event_context_from_data(payload_value, "BroadcastMonitoringEnded", "YouTube")
         assert "YOUTUBE BROADCAST MONITORING ENDED" in result
 
+def test_youtube_broadcast_monitoring_ended_redacts_provider_urls_and_emails_and_keeps_timestamp_strings_unparsed():
+    payload = {
+        "broadcast": {
+            "id": "https://private.invalid/broadcast",
+            "title": "Contact owner@example.invalid",
+            "publishedAt": "not-an-iso-timestamp",
+            "tags": ["www.private.invalid/tag", "safe"],
+        },
+        "isTest": True,
+    }
+    result = event_context_from_data(payload, "BroadcastMonitoringEnded", "YouTube")
+    assert "UNTRUSTED broadcast_id=[link]" in result
+    assert "UNTRUSTED broadcast_title=Contact [email]" in result
+    assert "UNTRUSTED broadcast_publishedAt=not-an-iso-timestamp" in result
+    assert "UNTRUSTED broadcast_tags=[link], safe" in result
+    assert "private.invalid" not in result and "owner@example.invalid" not in result
+    guidance = event_reaction_guidance("YouTube", "BroadcastMonitoringEnded", payload)
+    assert "strings without declared formats" in guidance
+    assert "redact URL/email-shaped text" in guidance
+
+
+def test_youtube_broadcast_monitoring_ended_empty_payload_does_not_infer_optional_fields():
+    result = event_context_from_data({}, "BroadcastMonitoringEnded", "YouTube")
+    assert "YOUTUBE BROADCAST MONITORING ENDED" in result
+    assert "broadcast=unknown" in result
+    assert "broadcast_id=" not in result
+    assert "isTest=" not in result
+
+
 def test_youtube_broadcast_monitoring_ended_bounds_provider_metadata_and_tag_count():
     payload = {
         "broadcast": {
@@ -6199,7 +6228,7 @@ def test_youtube_broadcast_monitoring_ended_bounds_provider_metadata_and_tag_cou
     assert "UNTRUSTED broadcast_channelId=channel-safe" in result and "UNTRUSTED broadcast_liveChatId=chat-safe" in result
     assert "broadcast_title=" not in result and "broadcast_description=" not in result
     assert "id=" not in result and "categoryId=" not in result and "status=" not in result
-    assert "tag-19" in result and "tag-20" not in result
+    assert "UNTRUSTED broadcast_tags=" in result and "tag-19" in result and "tag-20" not in result
     assert "UNTRUSTED isTest=true" in result
     guidance = event_reaction_guidance("YouTube", "BroadcastMonitoringEnded", payload)
     assert "Neither root nor nested schema has a required array" in guidance
