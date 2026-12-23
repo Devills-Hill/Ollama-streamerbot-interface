@@ -111,6 +111,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
         self.assertEqual(mapped["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
+        self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
 
     def test_normalized_event_mapper_rejects_unreviewed_event_types(self):
         from provider_contracts import NormalizedEvent
