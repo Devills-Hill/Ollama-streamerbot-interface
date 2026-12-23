@@ -5063,6 +5063,12 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertEqual(restarted_outbox.export_backup()["document_sha256"], backup["document_sha256"])
             self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
             self.assertEqual(restarted_outbox.snapshot()["status"], "healthy")
+            with outbox_module._OUTBOX_PROCESS_LOCKS_GUARD:
+                restarted_key = str(restarted_outbox.path.with_name("recovery-checkpoint-outbox.lock").absolute())
+                os.close(restarted_outbox._process_lock_fd)
+                outbox_module._OUTBOX_PROCESS_LOCKS.pop(restarted_key, None)
+                outbox_module._OUTBOX_ACTIVE_INSTANCES.discard(restarted_outbox._process_lock_key)
+                restarted_outbox._process_lock_fd = -1
 
     def test_api_reports_owned_temp_cleanup_failure_without_touching_unrelated_files(self):
         from coordinated_recovery import read_coordinated_recovery_transaction
@@ -5185,6 +5191,12 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
             self.assertEqual(len(list(moved.glob(".recovery-checkpoint-outbox-restore-*.tmp"))), 1)
             self.assertEqual((moved / unrelated.name).read_bytes(), b"keep this unrelated evidence")
+            with outbox_module._OUTBOX_PROCESS_LOCKS_GUARD:
+                restarted_key = str(restarted_outbox.path.with_name("recovery-checkpoint-outbox.lock").absolute())
+                os.close(restarted_outbox._process_lock_fd)
+                outbox_module._OUTBOX_PROCESS_LOCKS.pop(restarted_key, None)
+                outbox_module._OUTBOX_ACTIVE_INSTANCES.discard(restarted_outbox._process_lock_key)
+                restarted_outbox._process_lock_fd = -1
 
     def _interrupted_outbox_fixture(self, root):
         from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery
