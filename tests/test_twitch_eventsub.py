@@ -261,6 +261,10 @@ class FakeSubscriptionClient:
         self.lifecycle = kwargs
         return [{"type": "stream.online"}, {"type": "stream.offline"}]
 
+    def subscribe_follows(self, **kwargs):
+        self.follow = kwargs
+        return {"type": "channel.follow"}
+
 
 class TwitchEventSubLifecycleTests(unittest.TestCase):
     def setUp(self):
@@ -301,6 +305,11 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         })
         self.assertEqual([item["type"] for item in result["stream_lifecycle"]],
                          ["stream.online", "stream.offline"])
+        self.assertEqual(self.subscriptions.follow, {
+            "broadcaster_user_id": "channel-1", "moderator_user_id": "bot-1",
+            "session_id": "session-1",
+        })
+        self.assertEqual(result["follows"]["type"], "channel.follow")
 
     def test_welcome_extracts_session_and_timeout(self):
         sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(self.welcome()))])
@@ -362,6 +371,19 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
                          ["stream.online", "stream.offline"])
         self.assertEqual([event.delivery_id for event in self.events],
                          ["stream-stream.online", "stream-stream.offline"])
+
+    def test_follow_notification_is_normalized_and_delivered(self):
+        frame = {
+            "metadata": {"message_id": "follow-1", "message_type": "notification",
+                         "subscription_type": "channel.follow"},
+            "payload": {"event": {"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                                  "user_login": "viewer", "user_name": "Viewer",
+                                  "followed_at": "2026-12-23T12:00:00Z"}},
+        }
+        self.client._handle_frame(frame)
+        self.assertEqual(self.events[-1].event_type, "channel.follow")
+        self.assertEqual(self.events[-1].actor_id, "viewer-1")
+        self.assertEqual(self.events[-1].delivery_id, "follow-1")
 
     def test_revocation_degrades_and_stops_client(self):
         frame = {
