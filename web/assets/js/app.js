@@ -6208,8 +6208,9 @@ void initialiseDashboardAccess();
     +(publisher.last_sequence!==null&&publisher.last_sequence!==undefined?" · last delivered sequence "+publisher.last_sequence:"")
     +(publisher.last_success_at?" · last success "+publisher.last_success_at:"")
     +(pending?.last_error_category?" · last error "+pending.last_error_category:"")
-    +(outbox.in_flight?" · delivery in progress":"");
-   if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured||outbox.status!=="healthy";
+    +(outbox.in_flight?" · delivery in progress":"")
+    +(outbox.restart_required?" · restart required before delivery resumes":"");
+   if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured||outbox.status!=="healthy"||outbox.restart_required===true;
    const deadLetterRoot=$("actions-recovery-checkpoint-dead-letter");
    if(deadLetterRoot){
     deadLetterRoot.replaceChildren();
