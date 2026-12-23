@@ -279,6 +279,66 @@ class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
             self.assertTrue(recovery["truncated"])
 
 
+class InterruptedCandidateTemporaryDiagnosticsTests(unittest.TestCase):
+    def test_inventory_reports_candidate_temp_without_opening_or_modifying_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            orphan = recovery / ".native-action-invocation-candidate-crash.tmp"
+            payload = b'{"partial":"candidate"}'
+            orphan.write_bytes(payload)
+            if os.name == "posix":
+                orphan.chmod(0o600)
+            inventory = journal_module.inspect_interrupted_candidate_temps(recovery)
+            self.assertEqual(inventory["status"], "detected")
+            self.assertEqual(inventory["items"][0]["filename"], orphan.name)
+            self.assertEqual(inventory["items"][0]["category"], "unverified")
+            self.assertEqual(orphan.read_bytes(), payload)
+
+    def test_inventory_ignores_published_candidates_and_unrelated_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory)
+            (recovery / "native_action_invocations-valid.candidate").write_bytes(b"candidate")
+            (recovery / ".native-action-invocation-other.tmp").write_bytes(b"unrelated")
+            inventory = journal_module.inspect_interrupted_candidate_temps(recovery)
+            self.assertEqual(inventory, {"status": "clear", "count": 0, "items": [], "truncated": False})
+
+    def test_inventory_classifies_symlinks_without_following_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory)
+            target = recovery / "target"
+            target.write_bytes(b"do not read")
+            orphan = recovery / ".native-action-invocation-candidate-link.tmp"
+            try:
+                orphan.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks unavailable")
+            inventory = journal_module.inspect_interrupted_candidate_temps(recovery)
+            self.assertEqual(inventory["items"][0]["category"], "not_regular")
+            self.assertIsNone(inventory["items"][0]["size_bytes"])
+            self.assertEqual(target.read_bytes(), b"do not read")
+
+    def test_inventory_is_bounded_and_signals_truncation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory)
+            for index in range(20):
+                (recovery / f".native-action-invocation-candidate-{index}.tmp").write_bytes(b"x")
+            inventory = journal_module.inspect_interrupted_candidate_temps(recovery)
+            self.assertEqual(inventory["count"], 16)
+            self.assertTrue(inventory["truncated"])
+
+    def test_startup_includes_candidate_temp_inventory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            orphan = recovery / ".native-action-invocation-candidate-crash.tmp"
+            orphan.write_bytes(b"partial")
+            snapshot = ActionInvocationJournal(root / "native_action_invocations.json").snapshot()
+            self.assertEqual(snapshot["recovery"]["orphaned_candidate_temps"]["items"][0]["filename"], orphan.name)
+
+
 class JournalStartupStatusTests(unittest.TestCase):
     def test_clean_startup_is_explicitly_reported_as_completed(self):
         with tempfile.TemporaryDirectory() as directory:
