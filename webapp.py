@@ -101,7 +101,7 @@ except OSError:
     backup_artifacts = inspect_pre_restore_backups(DATA_DIR / "journal-recovery")
     ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal(
         "storage_unavailable", recovery_artifacts=recovery_artifacts,
-        candidate_artifacts=candidate_artifacts
+        candidate_artifacts=candidate_artifacts, backup_artifacts=backup_artifacts
     )
 except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
     # Preserve a private, bounded evidence copy; never rewrite or delete the source.
@@ -109,7 +109,7 @@ except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
     recovery_artifacts = inspect_interrupted_restore_temps(DATA_DIR)
     candidate_artifacts = inspect_interrupted_candidate_temps(DATA_DIR / "journal-recovery")
     ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal(
-        "unsafe_or_invalid_document", evidence, recovery_artifacts, candidate_artifacts
+        "unsafe_or_invalid_document", evidence, recovery_artifacts, candidate_artifacts, backup_artifacts
     )
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
