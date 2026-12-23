@@ -46,7 +46,7 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
-from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
+from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
@@ -4665,6 +4665,28 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 try:
                     result = create_journal_restore_candidate(DATA_DIR, payload["filename"])
+                except JournalCandidateCleanupError as exc:
+                    LOG.error("Incomplete repair candidate temporary could not be removed.")
+                    append_audit_event("native_action_invocation_candidate_temp_cleanup_failed")
+                    self.send_json(503, {
+                        "error": "Candidate publication failed and its hidden temporary could not be removed. Temporary file: " + exc.filename + ". It is not a valid repair candidate and must not be previewed or installed.",
+                        "published": False,
+                        "temporary_file": exc.filename,
+                        "operation_error": exc.operation_error,
+                        "cleanup_error": exc.cleanup_error,
+                    })
+                    return
+                except JournalCandidateDurabilityUncertain as exc:
+                    LOG.error("Repair candidate is visible but directory durability is uncertain.")
+                    append_audit_event("native_action_invocation_candidate_durability_uncertain")
+                    self.send_json(503, {
+                        "error": "A complete repair candidate is visible, but directory durability was not confirmed. Verify the file and recovery directory before using it.",
+                        "published": True,
+                        "durability_confirmed": False,
+                        "filename": exc.filename,
+                        "sha256": exc.sha256,
+                    })
+                    return
                 except (OSError, ValueError, TypeError):
                     self.send_json(409, {"error": "A repair candidate could not be created safely."})
                     return
