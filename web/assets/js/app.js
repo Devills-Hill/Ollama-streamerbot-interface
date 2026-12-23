@@ -6339,6 +6339,66 @@ void initialiseDashboardAccess();
    if(pendingStatus)pendingStatus.textContent=jobs.length+" active job(s).";
   }catch(error){if(pendingStatus)pendingStatus.textContent="Pending jobs unavailable: "+error.message}
  };
+ const invocationRoot=$("actions-invocations-list"),invocationStatus=$("actions-invocations-status"),acknowledgeInvocationsButton=$("actions-invocations-acknowledge");
+ const refreshNativeInvocations=async()=>{
+  if(!invocationRoot)return;
+  if(invocationStatus)invocationStatus.textContent="Loading durable invocation journal…";
+  try{
+   const data=await api("/api/v1/actions/invocations");
+   invocationRoot.replaceChildren();
+   const records=Array.isArray(data.records)?data.records:[];
+   const interrupted=records.filter(item=>item.status==="interrupted");
+   const unacknowledged=interrupted.filter(item=>!item.acknowledged_at);
+   const summary=document.createElement("p");summary.className="muted";
+   summary.textContent=(data.interrupted_count??interrupted.length)+" interrupted · "+(data.unacknowledged_count??unacknowledged.length)+" awaiting operator acknowledgement · "+(data.retained??records.length)+" retained. Automatic replay: disabled.";
+   invocationRoot.append(summary);
+   for(const item of interrupted){
+    const row=document.createElement("div");row.className="card";row.style.margin="8px 0";
+    const heading=document.createElement("strong");heading.textContent="Action "+item.action_id;row.append(heading);
+    const detail=document.createElement("p");detail.className="muted";
+    detail.textContent="Queue "+item.queue_id+" · job "+item.job_id+" · created "+item.created_at+" · updated "+item.updated_at;
+    row.append(detail);
+    const state=document.createElement("p");state.className="muted";
+    state.textContent=item.acknowledged_at?"Reviewed by operator at "+item.acknowledged_at:"Unknown outcome — inspect the destination before taking further action.";
+    row.append(state);
+    if(!item.acknowledged_at){
+     const label=document.createElement("label");label.style.display="block";
+     const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.dataset.invocationJobId=item.job_id;
+     checkbox.addEventListener("change",syncInvocationAcknowledgementButton);
+     label.append(checkbox,document.createTextNode(" I have inspected this invocation and acknowledge its unknown outcome."));
+     row.append(label);
+    }
+    invocationRoot.append(row);
+   }
+   if(!interrupted.length)invocationRoot.append(document.createTextNode("No interrupted invocations are retained in the journal."));
+   if(data.recovery?.replayed!==false)invocationRoot.append(document.createTextNode(" Recovery replay status could not be verified."));
+   if(invocationStatus)invocationStatus.textContent="Journal revision "+data.revision+" · "+unacknowledged.length+" require review.";
+   syncInvocationAcknowledgementButton();
+  }catch(error){
+   invocationRoot.textContent="Invocation journal unavailable: "+error.message;
+   if(invocationStatus)invocationStatus.textContent="Recovery diagnostics unavailable.";
+   if(acknowledgeInvocationsButton)acknowledgeInvocationsButton.disabled=true;
+  }
+ };
+ function syncInvocationAcknowledgementButton(){
+  if(!acknowledgeInvocationsButton||!invocationRoot)return;
+  acknowledgeInvocationsButton.disabled=!invocationRoot.querySelector('input[data-invocation-job-id]:checked');
+ }
+ $("actions-invocations-refresh")?.addEventListener("click",()=>void refreshNativeInvocations());
+ acknowledgeInvocationsButton?.addEventListener("click",async()=>{
+  const jobIds=[...invocationRoot.querySelectorAll('input[data-invocation-job-id]:checked')].map(input=>input.dataset.invocationJobId);
+  if(!jobIds.length)return;
+  if(!window.confirm("Acknowledge "+jobIds.length+" interrupted invocation(s)? This records operator review only. It will NOT retry, resume or replay any action. Inspect external destination state before acknowledging."))return;
+  acknowledgeInvocationsButton.disabled=true;
+  try{
+   await api("/api/v1/actions/invocations/acknowledge",{method:"POST",body:JSON.stringify({confirmation:"ACKNOWLEDGE_INTERRUPTED_INVOCATIONS",job_ids:jobIds})});
+   if(invocationStatus)invocationStatus.textContent="Operator acknowledgement durably recorded. No action was replayed.";
+   await refreshNativeInvocations();
+  }catch(error){
+   if(invocationStatus)invocationStatus.textContent="Acknowledgement failed: "+error.message;
+   syncInvocationAcknowledgementButton();
+  }
+ });
  $("actions-queues-refresh")?.addEventListener("click",()=>{void refreshNativeQueues();void refreshNativeHealth()});
  $("actions-pending-refresh")?.addEventListener("click",()=>void refreshNativePending());
  let pendingRefreshTimer=null;
@@ -6352,7 +6412,7 @@ void initialiseDashboardAccess();
  document.querySelectorAll('[data-workspace-panel]').forEach(panel=>{
   if(["actions-queues","actions-pending"].includes(panel.id)){
    const observer=new MutationObserver(()=>{
-    if(!panel.hidden){void refreshNativeQueues();void refreshNativePending()}
+    if(!panel.hidden){void refreshNativeQueues();void refreshNativePending();if(panel.id==="actions-queues")void refreshNativeInvocations()}
     if(panel.id==="actions-pending")syncPendingRefresh();
    });
    observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
