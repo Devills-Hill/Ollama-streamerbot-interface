@@ -217,3 +217,35 @@ class ActionHistoryFailureIsolationTests(unittest.TestCase):
             action([], enabled=False)
         )
         self.assertEqual(result.status, ActionExecutionStatus.NOT_ENABLED)
+
+
+class ActionHistoryHealthDiagnosticsTests(unittest.TestCase):
+    def test_history_health_reports_failure_and_recovers_after_success(self):
+        class SwitchableHistory:
+            fail = True
+            def append(self, result):
+                if self.fail:
+                    raise OSError("private filesystem detail")
+        history = SwitchableHistory()
+        engine = ActionExecutionEngine(SubActionExecutorRegistry(), history_store=history)
+        definition = action([])
+        first = engine.execute(definition)
+        self.assertEqual(first.status, ActionExecutionStatus.COMPLETED)
+        degraded = engine.history_health()
+        self.assertEqual(degraded["status"], "degraded")
+        self.assertEqual(degraded["write_attempts"], 1)
+        self.assertEqual(degraded["write_failures"], 1)
+        self.assertEqual(degraded["last_failure_category"], "OSError")
+        self.assertNotIn("private filesystem detail", str(degraded))
+        history.fail = False
+        second = engine.execute(definition)
+        self.assertEqual(second.status, ActionExecutionStatus.COMPLETED)
+        healthy = engine.history_health()
+        self.assertEqual(healthy["status"], "healthy")
+        self.assertEqual(healthy["write_attempts"], 2)
+        self.assertEqual(healthy["write_failures"], 1)
+        self.assertIsNotNone(healthy["last_success_at"])
+
+    def test_history_health_reports_not_configured(self):
+        engine = ActionExecutionEngine(SubActionExecutorRegistry())
+        self.assertEqual(engine.history_health()["status"], "not_configured")
