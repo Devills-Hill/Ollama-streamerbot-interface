@@ -55,6 +55,23 @@ class DispatchGateTests(unittest.TestCase):
         self.assertEqual(gate.evaluate(p, {}, now=3)[1], "rate_limit")
         self.assertTrue(gate.evaluate(p, {}, now=62)[0])
 
+    def test_reservation_blocks_concurrent_event_and_release_restores_budget(self):
+        gate = DispatchGate()
+        p = profile(cooldown_seconds=10, rate_limit_per_minute=1)
+        accepted, reason, token = gate.reserve(p, {}, now=100)
+        self.assertEqual(reason, "reserved")
+        self.assertEqual(gate.evaluate(p, {}, now=101)[1], "cooldown")
+        self.assertTrue(gate.release(token))
+        self.assertTrue(gate.evaluate(p, {}, now=101)[0])
+
+    def test_commit_keeps_cooldown_and_rate_limit_consumed(self):
+        gate = DispatchGate()
+        p = profile(cooldown_seconds=10, rate_limit_per_minute=1)
+        accepted, _, token = gate.reserve(p, {}, now=100)
+        self.assertTrue(accepted)
+        self.assertTrue(gate.commit(token))
+        self.assertEqual(gate.evaluate(p, {}, now=101)[1], "cooldown")
+
     def test_permission_resolver_exception_fails_closed(self):
         gate = DispatchGate()
         def broken(*_):
