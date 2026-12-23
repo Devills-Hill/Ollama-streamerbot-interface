@@ -229,3 +229,88 @@ def render_template(template: str, context: dict[str, Any], random_values: dict[
             raise ValueError("Unknown template placeholder: " + name)
         return values[name]
     return pattern.sub(replace, template)
+
+
+class ProfileStore:
+    """Versioned atomic profile persistence with optimistic concurrency."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            value = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {"schema_version": 1, "revision": 0, "profiles": []}
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Stored command/redeem profiles are unreadable.") from exc
+        if (not isinstance(value, dict) or value.get("schema_version") != 1
+                or isinstance(value.get("revision"), bool) or not isinstance(value.get("revision"), int)
+                or value["revision"] < 0 or not isinstance(value.get("profiles"), list)
+                or len(value["profiles"]) > MAX_PROFILES):
+            raise ValueError("Stored command/redeem profile document is invalid.")
+        profiles = [validate_profile(item) for item in value["profiles"]]
+        identities = {(item["kind"], item["id"].casefold()) for item in profiles}
+        if len(identities) != len(profiles):
+            raise ValueError("Stored command/redeem profiles contain duplicate identities.")
+        return {"schema_version": 1, "revision": value["revision"], "profiles": profiles}
+
+    def _write(self, document: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".command-redeem-profiles-", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(document, handle, ensure_ascii=False, indent=2, allow_nan=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.path)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return self._read()
+
+    def save(self, profile: Any, expected_revision: Any) -> dict[str, Any]:
+        normalized = validate_profile(profile)
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            profiles = document["profiles"]
+            match = next((i for i, item in enumerate(profiles)
+                          if item["kind"] == normalized["kind"]
+                          and item["id"].casefold() == normalized["id"].casefold()), None)
+            if match is None and len(profiles) >= MAX_PROFILES:
+                raise ValueError("The maximum number of command/redeem profiles has been reached.")
+            if match is None:
+                profiles.append(normalized)
+            else:
+                profiles[match] = normalized
+            document["revision"] += 1
+            self._write(document)
+            return document
+
+    def delete(self, kind: Any, profile_id: Any, expected_revision: Any) -> dict[str, Any]:
+        if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+            raise ValueError("A valid profile kind and identity are required.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            remaining = [item for item in document["profiles"]
+                         if not (item["kind"] == kind and item["id"].casefold() == profile_id.casefold())]
+            if len(remaining) == len(document["profiles"]):
+                raise KeyError("profile_not_found")
+            document["profiles"] = remaining
+            document["revision"] += 1
+            self._write(document)
+            return document
