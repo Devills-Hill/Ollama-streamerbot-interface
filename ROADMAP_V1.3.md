@@ -9874,3 +9874,11 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Fixed missing `UNTRUSTED` labels on poll vote totals, option counts and option vote counts. All retained schema-derived values are marked untrusted; URLs and email addresses are redacted; no URLs are fetched.
 - Added exhaustive field-level regression coverage for poll fields, option values, broadcast metadata, negative integers, unformatted timestamp strings and URL/email redaction. Tests added but not run.
 - Next field-level reconciliation: `YouTube.PollUpdated`.
+
+#### Field-level audit reconciliation — `YouTube.PollUpdated`
+
+- Revalidated the exact official `YouTubeGenericPollEvent` draft-04 schema. Root and nested object definitions reject additional properties and contain no machine-readable `required` arrays, notwithstanding rendered Properties labels. Nullable question, event ID, options, option text and broadcast fields remain nullable; timestamps are strings without date-time format; vote totals and option votes are integers (signed values permitted by the unconstrained schema); `isTest` is boolean.
+- Role map: poll and broadcast resources only. No human actor, voter identity, moderator or broadcaster actor is defined. Injected identity-shaped properties and unsupported `winningOption` are ignored.
+- Existing policy already labels all retained schema-derived fields `UNTRUSTED`, redacts URLs/emails, and rejects boolean-as-integer values. No production policy change was necessary.
+- Added exhaustive field-level regression coverage for poll totals, option text/votes, event metadata, test marker and all broadcast metadata; includes negative integers, unformatted timestamp strings and URL/email redaction. Tests added but not run.
+- Next field-level reconciliation: `YouTube.PresentViewers`.
