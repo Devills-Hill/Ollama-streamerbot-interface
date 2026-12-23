@@ -269,3 +269,8 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] Added focused tests for observer metadata redaction, malformed/unavailable/ambiguous inputs, verified event catalog formats, subscription preservation, duplicate prevention and safe no-subscription cases.
 - [ ] Tests are committed but not executed in this environment. Runtime import/smoke test and live Streamer.bot acknowledgement validation remain outstanding.
 - [ ] No response dispatch is enabled; delivery identity remains unverified and the Python passthrough remains active. No GitHub Actions were used.
+
+
+## Follow-on architecture — V1.5 platform independence
+
+A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on initiative to make Streamer.bot optional and introduce direct platform adapters, beginning with a native Twitch implementation. V1.4 remains responsible for completing and validating the native Commands & Redeems domain using Streamer.bot as its initial event/output provider. Do not treat this V1.5 planning document as evidence that direct platform connectivity exists, and do not remove or bypass the V1.4 provider while the native replacement is incomplete. V1.5 must reuse V1.4's validated profiles, permissions, cooldowns, RNG, dispatch and safety boundaries rather than creating a parallel command engine.
