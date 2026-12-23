@@ -10092,3 +10092,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing adversarial field-level regression covers conflicting and nested identity/content injection, malformed values, prompt-injection content, output invariance, and exact-source isolation. A separate malformed-payload regression covers null, array, string and numeric payloads. These tests were added previously and were not executed during this audit.
 - Custom code invocation arguments, Action trigger variables, generated examples and sibling event contracts remain non-schema evidence. No live packet acceptance is claimed.
 - **Next field-level event:** `Custom.Event`.
+
+## Field-level schema traceability — Custom.Event
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/custom/event. The published draft-04 `CustomTrigger` schema defines an object with `additionalProperties: false`; `eventName` is nullable string, `useArgs` is nullable object, and `useArgs` is boolean. There is no machine-readable `required` array, notwithstanding the rendered property-table label that marks `useArgs` required. The JSONSchemaFaker payload is synthetic, not a live packet.
+- Exact contract key: `Custom.Event`. No actor, requester, target or broadcaster role is defined. `eventName` is bounded metadata only; `useArgs` is accepted only as a strict boolean; `args` is represented only as null/object/unknown and object contents remain entirely opaque. Undocumented top-level fields are ignored.
+- Field-level review found that the bounded `eventName` was previously inserted into context without explicit untrusted labeling or URL/email redaction. Updated the exact event renderer to label it `UNTRUSTED`, normalize whitespace, reject control characters, redact URLs/emails and retain the existing 120-character bound. No content from `args` is inspected or exposed.
+- Extended the schema-traceability regression with a hostile event name containing prompt-injection text, a URL and an email; assertions verify explicit untrusted labeling and redaction. Existing cases continue to cover nullable/invalid values, strict boolean typing, opaque nested args, ignored undocumented properties and exact source/event isolation.
+- Tests were added but not executed. No live packet acceptance is claimed.
+- **Next field-level event:** `DonorDrive.Donation`.
