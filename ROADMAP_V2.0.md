@@ -3618,3 +3618,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Update deterministic test fixtures to use correctly computed checkpoint identifiers.
 - [x] Add regression coverage proving tampered checkpoint content is rejected before persistence or network delivery.
 - [ ] Execute focused outbox, webhook and webapp test suites; verify compatibility with any deployed outbox backups containing older non-content-bound test/experimental records. No GitHub Actions.
+
+
+- [x] Bound externally supplied checkpoint sequence numbers to the recovery audit's maximum retained record sequence (5,000) at both outbox admission and webhook publishing.
+- [x] Add outbox and webhook regression tests for sequence values beyond the audit retention bound.
