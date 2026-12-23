@@ -9664,3 +9664,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added explicit empty-payload regression coverage because the schema has no required arrays; absent identities, timestamp and flags remain unknown/omitted. Existing regressions cover nullable nested identity values, malformed types, role separation, unsupported injected fields and exact-source isolation. JSONSchemaFaker's example is synthetic, not a live packet.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `Twitch.VipRemoved`.
+
+
+### V1.3 field-level audit reconciliation — `Twitch.VipRemoved`
+
+- Re-opened the exact official WebSocket page: https://docs.streamer.bot/api/websocket/events/twitch/vip-removed
+- **Conformance discrepancy found and fixed:** this event was incorrectly classified as having no official payload schema and its entire `data` object was discarded. The official page publishes schema `TwitchChannelModerateGenericUserEvent`, draft-04 object with `additionalProperties: false`.
+- Confirmed nullable `moderator`, `broadcaster` and `targetUser` references to `TwitchBaseUser`; nested `id`, `login` and `name` accept null or string, while `type` is a string. `createdAt` is an unformatted string; four Shared Chat/test fields are booleans. The machine-readable schema has no root or nested `required` arrays. JSONSchemaFaker's generated example is synthetic, not a live packet.
+- Implemented exact role mapping: `moderator` is the actor, `targetUser` is the person whose VIP status was removed, and `broadcaster` is channel context only. Null/missing/malformed identities remain unknown; only strict booleans and bounded string timestamp are retained. Undeclared reason/duration/actor/target fields are ignored.
+- Replaced opaque-payload regressions with schema-backed coverage for role separation, optional/missing fields, nullable identities, malformed values, strict booleans, unsupported injected fields and exact-source isolation.
+- Tests added/updated but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `Twitch.WarnedUser`.
