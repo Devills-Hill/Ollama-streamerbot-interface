@@ -454,3 +454,10 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Covers authenticated status and token redaction, unauthenticated status rejection, authenticated disconnect delegation, successful callback with exact configured redirect URI and stored PKCE verifier, cookie clearing and single-use state, plus rejection of a callback from the wrong browser session.
 - [ ] Tests have been committed but not executed in this remote GitHub-only session. No live Twitch authorization/revocation or browser automation has been performed.
 - [ ] HTTPS/reverse-proxy support remains intentionally unsupported by the current local HTTP same-origin initiation policy; do not enable Secure-cookie deployment until trusted-proxy/origin handling is designed and tested.
+
+
+### OAuth callback test refinement — December 23, 2026
+
+- [x] Expanded the handler integration suite to prove Twitch provider denial consumes the browser-bound state, clears the cookie, does not exchange a code and does not expose the provider error description.
+- [x] Tightened callback assertions to verify the exact stored PKCE verifier is passed to the exchange client and that consumed state cannot be reused.
+- [ ] The focused tests remain unexecuted; no test result is claimed.
