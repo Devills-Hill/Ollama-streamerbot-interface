@@ -329,3 +329,10 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Caller-supplied `context.random_values` are discarded; unconfigured profiles receive an empty RNG context. Configured RNG profiles fail closed if persistent RNG storage is unavailable or generation/cache validation fails.
 - [x] Added regression coverage for caller-value forgery, restart/retry reuse through the persistent roll store, and missing-store suppression.
 - [ ] This connects RNG only inside the transport-independent service primitive; the service is still not wired to live Streamer.bot events, inference or outbound delivery. The provider delivery ID remains unverified, so no runtime caller may supply the generic command `id` as a substitute. Focused tests remain unexecuted; no GitHub Actions were used.
+
+
+### December 23, 2026 — Fix command subscription profile-schema mismatch
+- [x] A fresh cross-module audit found the subscription planner was checking the obsolete `reaction_mode` property, while the canonical validated `ProfileStore` schema persists `mode`. Consequently, enabled profiles saved by the dashboard could fail to activate the Command.Triggered subscription.
+- [x] Updated the planner to use the canonical `mode` field and updated regression fixtures to match the real profile schema.
+- [x] Added a regression test using a normalized persisted profile to prove an enabled `fixed_template` command profile requests the documented subscription.
+- [ ] Focused tests and live Streamer.bot subscription acknowledgement still need execution/verification. This repairs subscription planning only; command response dispatch remains disabled and delivery identity remains unverified. Python passthrough remains active. No GitHub Actions were used.
