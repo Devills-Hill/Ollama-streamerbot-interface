@@ -2228,6 +2228,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"revision": document["revision"], "sets": document["sets"]})
             except (OSError, ValueError):
                 self.send_json(500, {"error": "Reusable sub-action sets could not be loaded safely."})
+        elif self.path == "/api/v1/actions/subaction-sets/export":
+            try:
+                self.send_json(200, REUSABLE_SUBACTION_SET_STORE.export_bundle())
+            except (OSError, ValueError):
+                self.send_json(500, {"error": "Reusable sub-action sets could not be exported safely."})
         elif self.path == "/api/v1/character/profiles":
             self.send_json(200, {"characters": list_named_characters(DATA_DIR)})
         elif self.path == "/api/v1/character/profile":
@@ -4149,6 +4154,15 @@ class Handler(BaseHTTPRequestHandler):
                     "action_id_hash": hashlib.sha256(payload["action_id"].encode("utf-8")).hexdigest()[:16],
                 })
                 self.send_json(200, {"deleted": True, "revision": stored["revision"], "actions": stored["actions"]})
+                return
+            if self.path == "/api/v1/actions/subaction-sets/import":
+                if not isinstance(payload, dict) or set(payload) != {"bundle", "expected_revision", "conflict"}:
+                    raise ValueError("Reusable set import requires a package, revision and conflict mode.")
+                result = REUSABLE_SUBACTION_SET_STORE.import_bundle(
+                    payload["bundle"], payload["expected_revision"], payload["conflict"])
+                append_audit_event("native_reusable_subaction_sets_imported", {
+                    "imported": result["imported"], "replaced": result["replaced"], "skipped": result["skipped"]})
+                self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/subaction-sets/save":
                 if not isinstance(payload, dict) or set(payload) != {"set", "expected_revision"}:
