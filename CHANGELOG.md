@@ -1,3 +1,10 @@
+## V1.3 — Elgato.CameraHubWebcamrDisconnected field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Strengthened the exact-source contract with explicit absent-schema details and whole-payload suppression; the event remains opaque, silent and non-reactive.
+- Expanded regression assertions for connection state, disconnect reason, device/identity injection, malformed inputs, source isolation and separation from Action variables/generated examples. Tests not run.
+- Next sequential field-level audit: Elgato.CameraHubWebcamSaturationChanged.
+
 ## V1.3 — Elgato.CameraHubWebcamPanChanged field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
