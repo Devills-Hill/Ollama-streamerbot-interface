@@ -601,11 +601,15 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
         if os.name == "posix" and source_info.st_mode & 0o077:
             raise PermissionError("Journal evidence permissions are too broad.")
         chunks = []
-        while True:
-            part = os.read(source_fd, 65536)
+        total = 0
+        while total <= MAX_BYTES:
+            part = os.read(source_fd, min(65536, MAX_BYTES + 1 - total))
             if not part:
                 break
             chunks.append(part)
+            total += len(part)
+        if total > MAX_BYTES:
+            raise ValueError("Journal evidence exceeds its size limit.")
         payload = b"".join(chunks)
         source_after = os.fstat(source_fd)
         if ((source_after.st_ino, source_after.st_size, source_after.st_mtime_ns)
@@ -651,11 +655,15 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                 if not stat.S_ISREG(current_info.st_mode) or current_info.st_size > MAX_BYTES:
                     raise ValueError("Active journal became unsafe before installation.")
                 current_chunks = []
-                while True:
-                    part = os.read(current_fd, 65536)
+                current_total = 0
+                while current_total <= MAX_BYTES:
+                    part = os.read(current_fd, min(65536, MAX_BYTES + 1 - current_total))
                     if not part:
                         break
                     current_chunks.append(part)
+                    current_total += len(part)
+                if current_total > MAX_BYTES:
+                    raise ValueError("Active journal exceeds its size limit.")
                 current_bytes = b"".join(current_chunks)
                 if len(current_bytes) != current_info.st_size:
                     raise ValueError("Active journal changed before installation.")
@@ -678,11 +686,15 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                 if not stat.S_ISREG(final_info.st_mode) or final_info.st_size > MAX_BYTES:
                     raise ValueError("Active journal became unsafe before installation.")
                 final_chunks = []
-                while True:
-                    part = os.read(final_fd, 65536)
+                final_total = 0
+                while final_total <= MAX_BYTES:
+                    part = os.read(final_fd, min(65536, MAX_BYTES + 1 - final_total))
                     if not part:
                         break
                     final_chunks.append(part)
+                    final_total += len(part)
+                if final_total > MAX_BYTES:
+                    raise ValueError("Active journal exceeds its size limit.")
                 final_bytes = b"".join(final_chunks)
                 if len(final_bytes) != final_info.st_size:
                     raise ValueError("Active journal changed before installation.")
