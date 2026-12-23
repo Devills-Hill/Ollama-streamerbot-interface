@@ -4223,3 +4223,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Confirm each boundary resets the per-action draft history so snapshots from one action cannot be applied to another action or across a persisted server revision.
 - [x] Add regression coverage for new-draft initialization, action selection, successful save and confirmed deletion history resets.
 - [ ] Execute focused undo/redo tests and browser-check create/edit/undo/redo/save, action switching, and deletion. Current behavior intentionally treats new-action creation and persisted deletion as history boundaries rather than pretending server-side deletion is locally undoable. No GitHub Actions.
+
+
+## Native Actions — partial-save undo/redo consistency — December 24, 2026
+
+- [x] Audit the multi-action save flow when one or more definitions persist successfully before a later request fails.
+- [x] Preserve server-confirmed versions for successfully saved definitions and retain unsaved local drafts after a partial failure.
+- [x] Reset the selected action's undo/redo history only when that selected action crossed the persistence boundary; retain its history when it remains an unsaved draft.
+- [x] Add source-contract regression coverage for partial-save reconciliation and conditional history reset.
+- [ ] Execute focused tests and browser-check partial save failures with both the selected action saved and a different action saved, verifying undo/redo never crosses a persisted revision. No GitHub Actions.
