@@ -1,0 +1,125 @@
+"""Provider-neutral contracts shared by streaming-platform adapters and domain services.
+
+Provider payloads must be validated and translated at the adapter boundary. This
+module intentionally imports no provider transport or SDK modules.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Protocol, runtime_checkable
+import re
+
+CONTRACT_VERSION = 1
+MAX_ID = 256
+MAX_EVENT_TYPE = 96
+MAX_TEXT = 4096
+
+
+def _bounded_text(value: Any, label: str, maximum: int = MAX_ID, *, optional: bool = False) -> str | None:
+    if optional and value is None:
+        return None
+    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+        raise ValueError(f"{label} must be a non-empty string of at most {maximum} characters.")
+    if any(ord(char) < 32 for char in value):
+        raise ValueError(f"{label} contains control characters.")
+    return value.strip()
+
+
+@dataclass(frozen=True)
+class ProviderIdentity:
+    provider: str
+    platform: str
+    account_id: str
+
+    def __post_init__(self) -> None:
+        for field in ("provider", "platform", "account_id"):
+            object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
+
+
+@dataclass(frozen=True)
+class NormalizedEvent:
+    provider: str
+    platform: str
+    event_type: str
+    channel_id: str
+    actor_id: str | None
+    occurred_at: str | None
+    delivery_id: str | None
+    data: dict[str, Any]
+    version: int = CONTRACT_VERSION
+
+    def __post_init__(self) -> None:
+        for field in ("provider", "platform", "channel_id"):
+            object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
+        object.__setattr__(self, "event_type", _bounded_text(self.event_type, "event_type", MAX_EVENT_TYPE))
+        object.__setattr__(self, "actor_id", _bounded_text(self.actor_id, "actor_id", optional=True))
+        object.__setattr__(self, "occurred_at", _bounded_text(self.occurred_at, "occurred_at", 80, optional=True))
+        object.__setattr__(self, "delivery_id", _bounded_text(self.delivery_id, "delivery_id", optional=True))
+        if isinstance(self.version, bool) or self.version != CONTRACT_VERSION:
+            raise ValueError("Unsupported normalized event contract version.")
+        if not isinstance(self.data, dict):
+            raise ValueError("data must be an object.")
+        # Validate serializability and bound the event before it enters shared services.
+        import json
+        try:
+            encoded = json.dumps(self.data, ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("data must contain finite JSON-compatible values.") from exc
+        if len(encoded.encode("utf-8")) > MAX_TEXT * 4:
+            raise ValueError("data exceeds the normalized event size limit.")
+        object.__setattr__(self, "data", dict(self.data))
+
+    @property
+    def deduplication_key(self) -> str | None:
+        """Return provider-scoped identity only when the adapter supplied a real delivery ID."""
+        if self.delivery_id is None:
+            return None
+        return f"{self.provider}:{self.platform}:{self.delivery_id}"
+
+
+@dataclass(frozen=True)
+class Capability:
+    name: str
+    state: str
+    reason: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "name", _bounded_text(self.name, "name", MAX_EVENT_TYPE))
+        if self.state not in {"supported", "unsupported", "unknown"}:
+            raise ValueError("Capability state must be supported, unsupported or unknown.")
+        if not isinstance(self.reason, str) or len(self.reason) > 512:
+            raise ValueError("Capability reason must be bounded text.")
+
+
+@dataclass(frozen=True)
+class DeliveryResult:
+    provider: str
+    platform: str
+    status: str
+    delivery_id: str | None = None
+    detail: str = ""
+
+    def __post_init__(self) -> None:
+        for field in ("provider", "platform"):
+            object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
+        if self.status not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}:
+            raise ValueError("Invalid delivery status.")
+        object.__setattr__(self, "delivery_id", _bounded_text(self.delivery_id, "delivery_id", optional=True))
+        if not isinstance(self.detail, str) or len(self.detail) > 512:
+            raise ValueError("Delivery detail must be bounded text.")
+
+
+@runtime_checkable
+class ProviderAdapter(Protocol):
+    """Minimal lifecycle contract; implementations own provider-specific details."""
+
+    @property
+    def identity(self) -> ProviderIdentity: ...
+
+    def connect(self) -> None: ...
+
+    def disconnect(self) -> None: ...
+
+    def capabilities(self) -> list[Capability]: ...
+
+    def send_chat(self, channel_id: str, message: str) -> DeliveryResult: ...
