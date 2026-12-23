@@ -1043,3 +1043,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add definition validation, router matching and dashboard regression coverage.
 - [ ] Tests are committed but have not been executed in this remote session. Browser verification and live EventSub acceptance remain outstanding. No GitHub Actions.
 - [ ] Next: add typed filters for raid and follow triggers, then implement additional provider-specific sub-actions under explicit capability and authorization gates.
+
+
+### Native Actions — typed Follow and Raid trigger filters — December 23, 2026
+
+- [x] Add strict Follow trigger configuration for optional platform, target channel and follower identity.
+- [x] Add strict Raid trigger configuration for optional target channel, source channel and bounded minimum/maximum viewer counts.
+- [x] Route Follow and Raid filters against normalized provider identity and raid source/viewer metadata; malformed or unsupported fields fail closed.
+- [x] Add dedicated typed dashboard editors for Follow identity filters and Raid source/viewer filters.
+- [x] Add definition validation, router matching and dashboard contract regression coverage.
+- [ ] Tests have been committed but have not been executed in this remote session. Browser verification and live provider acceptance remain outstanding. No GitHub Actions.
+- [ ] Next: review and complete lifecycle trigger semantics, then continue native moderation and provider-specific sub-actions under explicit capability and authorization gates.
