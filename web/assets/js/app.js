@@ -5485,7 +5485,7 @@ void initialiseDashboardAccess();
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
  const appendStep=(items,type,value)=>{
   let config={};
-  if(type==="chat.send"||type==="chat.reply")config={message:value||" "};
+  if(type==="chat.send"||type==="chat.reply")config={message:value||""};
   else if(type==="delay")config={milliseconds:Number(value)};
   else if(type==="random.number")config={minimum:0,maximum:Number(value)};
   else if(type==="variable.set")config={name:value||"value",value:""};
