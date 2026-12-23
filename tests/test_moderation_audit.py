@@ -59,6 +59,7 @@ class ModerationAuditFingerprintSecurityTests(unittest.TestCase):
             self.assertTrue(key_path.is_file())
             self.assertEqual(key_path.stat().st_mode & 0o777, 0o600)
             self.assertEqual(first["target_fingerprint"], second["target_fingerprint"])
+            self.assertEqual(first["fingerprint_scheme"], "hmac-sha256-v1")
             self.assertNotEqual(first["target_fingerprint"], "known-user-id")
             self.assertNotIn("known-user-id", audit_path.read_text(encoding="utf-8"))
 
