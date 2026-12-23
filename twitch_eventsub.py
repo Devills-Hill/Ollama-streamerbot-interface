@@ -364,6 +364,11 @@ def normalize_chat_notification(frame: dict[str, Any], *,
     if not isinstance(text, str) or len(text) > 4096:
         raise TwitchEventSubError("EventSub chat text is invalid.")
     actor_id = event.get("chatter_user_id")
+    chat_message_id = event.get("message_id")
+    if chat_message_id is not None and (
+        not isinstance(chat_message_id, str) or not chat_message_id.strip() or len(chat_message_id) > 256
+    ):
+        raise TwitchEventSubError("EventSub chat message identity is invalid.")
     login = event.get("chatter_user_login")
     display_name = event.get("chatter_user_name")
     if not isinstance(actor_id, str) or not actor_id or len(actor_id) > 256:
@@ -380,6 +385,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         occurred_at=timestamp, delivery_id=delivery_id,
         data={
             "message": text,
+            "message_id": chat_message_id,
             "user": login or display_name or actor_id,
             "user_id": actor_id,
             "user_login": login,
