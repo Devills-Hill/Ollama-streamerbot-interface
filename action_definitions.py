@@ -103,7 +103,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             _bounded_text(config.get("name"), "Variable name", 64)
             amount = config.get("amount", 1)
             if (isinstance(amount, bool) or not isinstance(amount, (int, float))
-                    or not math.isfinite(amount)):
+                    or (isinstance(amount, float) and not math.isfinite(amount))):
                 raise ValueError("Variable increment amount must be a finite number.")
         if kind == "random.number" and "variable" in config:
             _bounded_text(config["variable"], "Random result variable", 64)
