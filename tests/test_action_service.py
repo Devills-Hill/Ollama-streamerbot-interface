@@ -607,6 +607,26 @@ class NativeActionServiceTests(unittest.TestCase):
                 service.scheduler.shutdown()
 
 
+class QueueHealthDiagnosticsTests(unittest.TestCase):
+    def test_health_snapshot_reports_queue_ages_workers_and_retention(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(definition(), 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                service.scheduler.pause()
+                service.submit("native-test", safety_check=lambda: True)
+                snapshot = service.health_snapshot()["scheduler"]
+                self.assertEqual(snapshot["pending_jobs"], 1)
+                self.assertGreaterEqual(snapshot["oldest_pending_age_seconds"], 0)
+                self.assertEqual(snapshot["pending_over_120_seconds"], 0)
+                self.assertEqual(snapshot["worker_threads_alive"], snapshot["worker_threads_expected"])
+                self.assertEqual(snapshot["retention_capacity"], 2000)
+                self.assertEqual(snapshot["status"], "running")
+            finally:
+                service.shutdown(wait=True)
+
+
 if __name__ == "__main__":
     unittest.main()
 
