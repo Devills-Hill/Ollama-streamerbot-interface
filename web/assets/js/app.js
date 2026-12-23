@@ -1049,6 +1049,48 @@ $("dashboard-refresh").onclick=refreshLiveDashboard;
 async function connectRuntimeEvents(){while(hasDashboardSession()){try{const response=await fetch("/api/v1/events",{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});if(!response.ok||!response.body)throw new Error("Runtime event stream unavailable");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";while(hasDashboardSession()){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const frames=buffer.split("\n\n");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("\n").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download);if(Array.isArray(payload.inference_gpu_uuids))window.dashboardInferenceGpuUuids=payload.inference_gpu_uuids;if(payload.gpu_telemetry)renderDashboardGpuTelemetry(payload.gpu_telemetry,window.dashboardInferenceGpuUuids||[])}}}}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
 async function loadSettings(){const {settings}=await api("/api/v1/settings");const eventKeys=["stream_events_json","event_response_events_json","event_reaction_guidance_json","event_reaction_cooldowns_json"];const behaviourKeys=["deduplicate_events","event_dedup_window_seconds","stream_memory_max_topics","proactive_quiet_period_seconds","proactive_cooldown_seconds","proactive_max_per_hour"];const connectionKeys=["bot_login","stream_url","send_platform"];savedStreamerBotConnectionExpectedValues=Object.fromEntries(connectionKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));savedStreamEventExpectedValues=Object.fromEntries(eventKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));savedStreamBehaviourExpectedValues=Object.fromEntries(behaviourKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));$("offline-mode").checked=settings.offline_mode??false;acceptOfflineModeState();$("consent-prompts-enabled").checked=settings.consent_prompts_enabled===true;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;acceptActionSettings();updateActionSettingsSaveState();$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;savedCharacterGuidanceIsSet=Object.prototype.hasOwnProperty.call(settings,"custom_instructions");savedViewerRetentionIsSet=Object.prototype.hasOwnProperty.call(settings,"viewer_memory_retention_days");savedCharacterGuidance=$("custom-instructions").value;savedViewerRetention=Number($("viewer-memory-retention").value);updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;acceptStreamerBotConnectionState();acceptStreamEventSettings();acceptStreamBehaviourSettings();updateStreamEventSaveState();updateStreamBehaviourSaveState();acceptPersonalityEditorState();acceptLegacyModelControls();}
 
+let twitchCredentialRevision="none";
+async function refreshTwitchCredentialStatus(){
+ const status=$("twitch-credentials-status");
+ if(!status)return;
+ status.textContent="Checking saved application credentials…";
+ try{
+  const result=await api("/api/v1/twitch/credentials/status",{feedback:false});
+  if(typeof result.configured!=="boolean"||typeof result.source!=="string"||typeof result.credential_revision!=="string")throw new Error("The credential status response is invalid.");
+  twitchCredentialRevision=result.credential_revision;
+  status.textContent=result.configured?"Application credentials configured ("+result.source+"). The secret is never displayed.":"No application credentials configured.";
+ }catch(error){status.textContent="Could not load credential status: "+error.message}
+}
+async function saveTwitchCredentials(){
+ const clientId=$("twitch-client-id").value.trim(),clientSecret=$("twitch-client-secret").value;
+ const status=$("twitch-credentials-status");
+ if(!clientId||!clientSecret){status.textContent="Enter both the Client ID and Client Secret.";return}
+ const button=$("twitch-credentials-save");button.disabled=true;
+ try{
+  const result=await api("/api/v1/twitch/credentials",{method:"POST",body:JSON.stringify({client_id:clientId,client_secret:clientSecret,expected_revision:twitchCredentialRevision})});
+  twitchCredentialRevision=result.credential_revision;
+  $("twitch-client-secret").value="";
+  status.textContent="Application credentials saved securely. Secret cleared from this form.";
+ }catch(error){status.textContent="Credential save failed: "+error.message}
+ finally{button.disabled=false}
+}
+async function clearTwitchCredentials(){
+ const status=$("twitch-credentials-status");
+ if(!window.confirm("Clear the dashboard-stored Twitch application credentials? Environment-provided credentials, if present, will remain available."))return;
+ const button=$("twitch-credentials-clear");button.disabled=true;
+ try{
+  const result=await api("/api/v1/twitch/credentials",{method:"POST",body:JSON.stringify({clear:true,expected_revision:twitchCredentialRevision})});
+  twitchCredentialRevision=result.credential_revision;
+  $("twitch-client-id").value="";$("twitch-client-secret").value="";
+  status.textContent=result.configured?"Dashboard credentials cleared; environment credentials remain active.":"Dashboard credentials cleared.";
+ }catch(error){status.textContent="Credential clear failed: "+error.message}
+ finally{button.disabled=false}
+}
+$("twitch-credentials-save")?.addEventListener("click",saveTwitchCredentials);
+$("twitch-credentials-clear")?.addEventListener("click",clearTwitchCredentials);
+$("twitch-credentials-refresh")?.addEventListener("click",refreshTwitchCredentialStatus);
+
+
 let savedModelIdentifier=null,modelIdentifierSaving=false,modelIdentifierSaveError="";
 let savedInferenceTimeout=null,inferenceTimeoutSaving=false,inferenceTimeoutSaveError="";
 function acceptLegacyModelControls(){
@@ -1295,6 +1337,7 @@ async function unlockDashboard(){
  accessToken=token;button.disabled=true;button.textContent="Connecting…";$("login-error").textContent="Checking token with the backend…";
  try{
   await loadSettings();
+  void refreshTwitchCredentialStatus();
   $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
   activateTab(sessionStorage.getItem("nr5-active-tab")||"dashboard");if(accessToken)localStorage.setItem("nr5-token",accessToken);
   $("login-error").textContent="";
