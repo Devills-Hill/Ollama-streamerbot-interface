@@ -3078,3 +3078,6 @@ Recovery boundary: evidence preservation is not repair. The application remains 
 - [ ] Execute journal and webapp tests locally; perform a full operator workflow with malformed source, manually repaired candidate, stale candidate, stale active journal and restart verification. No GitHub Actions.
 
 Operator workflow: create a separate candidate, repair it manually while retaining the original evidence, preview its validated metadata, explicitly confirm installation, then restart the application. The original evidence is not promoted or modified. A successful disk installation does not clear the current process's restart-required state.
+
+- [x] Anchor candidate/evidence reads to a verified private recovery-directory descriptor and re-check candidate bytes immediately before atomic installation.
+- [x] Return the exact relative candidate path and assert the dashboard exposes candidate creation, validation and restore controls.
