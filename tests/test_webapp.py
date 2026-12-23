@@ -369,9 +369,9 @@ class DashboardActivityTests(unittest.TestCase):
             active.write_bytes(original)
             active.chmod(0o600)
             sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
-            with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", sentinel), \\
-                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR", root / "recovery-checkpoint-outbox-recovery"), \\
-                 patch.object(webapp, "append_audit_event"), \\
+            with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", sentinel), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR", root / "recovery-checkpoint-outbox-recovery"), \
+                 patch.object(webapp, "append_audit_event"), \
                  patch.object(webapp, "WEB_AUTH_MODE", "lan"):
                 captured, body = WaitressWSGIAdapterTests._request(
                     "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview",
