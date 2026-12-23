@@ -424,3 +424,13 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] Callback, connected-status and disconnect routes remain intentionally absent. Do not claim a completed connection: the callback must enforce local Host/origin, strict query parsing, cookie binding, state consumption and exact configured redirect URI reuse before code exchange.
 - [ ] No dashboard connect button is wired yet. The endpoint requires the dashboard's existing authenticated API request and a same-origin Origin header; deployment must configure a reachable local callback URI and matching Twitch developer-console redirect.
 - [ ] Handler-level tests and all repository tests remain unexecuted. No live Twitch authorization or EventSub connection was performed. No GitHub Actions were used.
+
+
+## Browser OAuth callback integration — December 23, 2026
+
+- [x] Added the exact local Twitch OAuth callback route before the dashboard bearer-token gate; the route remains protected by local Host validation, strict callback parsing, the single-use state transaction and the HttpOnly browser-session binding.
+- [x] Callback validates the request Host against the fixed configured redirect host/port and exchanges only the validated authorization code using the stored PKCE verifier and the exact configured redirect URI.
+- [x] Provider denial consumes the matching state transaction without attempting token exchange. Success and failure responses are bounded, do not expose provider descriptions, codes, state or tokens, and clear the browser binding cookie.
+- [x] Callback responses use the existing no-store, nosniff JSON response boundary; audit events record only coarse outcome names.
+- [ ] Dashboard connect/status/disconnect controls and handler-level callback regression tests remain outstanding. Automated tests, local validation and live Twitch authorization have not been executed.
+- [ ] Multi-process transaction-store locking and deployment-specific TLS/proxy configuration remain deployment considerations; the callback currently accepts only the configured local callback host model.
