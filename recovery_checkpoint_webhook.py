@@ -73,7 +73,7 @@ class CheckpointWebhookPublisher:
         sequence = checkpoint["sequence"]
         checkpoint_id = checkpoint["checkpoint_id"]
         if (type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1
-                or type(sequence) is not int or sequence < 0):
+                or type(sequence) is not int or sequence < 0 or sequence > MAX_CHECKPOINT_SEQUENCE):
             raise ValueError("Checkpoint schema or sequence is invalid.")
         if not isinstance(checkpoint["head"], str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint["head"]):
             raise ValueError("Checkpoint head is invalid.")
