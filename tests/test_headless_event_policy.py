@@ -8864,6 +8864,55 @@ def test_youtube_poll_updated_rejects_malformed_values_and_withholds_urls():
         assert "YOUTUBE POLL UPDATED" in event_context_from_data(value, "PollUpdated", "YouTube")
 
 
+
+def test_youtube_poll_updated_marks_every_retained_schema_field_untrusted():
+    payload = {
+        "question": "Choose https://private.invalid or owner@example.invalid",
+        "totalVotes": -4, "totalOptions": 3,
+        "options": [{"text": "Map A", "votes": -2},
+                    {"text": "Map B", "votes": 5}],
+        "eventId": "poll-update-id", "publishedAt": "not-a-formatted-date",
+        "isTest": True,
+        "broadcast": {
+            "id": "broadcast-id", "channelId": "channel-id",
+            "liveChatId": "chat-id", "categoryId": "category-id",
+            "privacy": "public", "defaultLanguage": "en",
+            "defaultAudioLanguage": "en-US", "status": "live",
+            "publishedAt": "published", "scheduledStartTime": "scheduled-start",
+            "scheduledEndTime": "scheduled-end", "actualStartTime": "actual-start",
+            "actualEndTime": "actual-end", "title": "Poll broadcast",
+            "description": "Untrusted description", "tags": ["gaming", "polls"],
+        },
+    }
+    result = event_context_from_data(payload, "PollUpdated", "YouTube")
+    for marker in (
+        "UNTRUSTED poll.question=Choose [link] or [email]",
+        "UNTRUSTED poll.totalVotes=-4", "UNTRUSTED poll.totalOptions=3",
+        "option[0]{UNTRUSTED text=Map A, UNTRUSTED votes=-2}",
+        "option[1]{UNTRUSTED text=Map B, UNTRUSTED votes=5}",
+        "UNTRUSTED eventId=poll-update-id",
+        "UNTRUSTED publishedAt=not-a-formatted-date", "UNTRUSTED isTest=true",
+        "UNTRUSTED broadcast.id=broadcast-id",
+        "UNTRUSTED broadcast.channelId=channel-id",
+        "UNTRUSTED broadcast.liveChatId=chat-id",
+        "UNTRUSTED broadcast.categoryId=category-id",
+        "UNTRUSTED broadcast.privacy=public",
+        "UNTRUSTED broadcast.defaultLanguage=en",
+        "UNTRUSTED broadcast.defaultAudioLanguage=en-US",
+        "UNTRUSTED broadcast.status=live",
+        "UNTRUSTED broadcast.publishedAt=published",
+        "UNTRUSTED broadcast.scheduledStartTime=scheduled-start",
+        "UNTRUSTED broadcast.scheduledEndTime=scheduled-end",
+        "UNTRUSTED broadcast.actualStartTime=actual-start",
+        "UNTRUSTED broadcast.actualEndTime=actual-end",
+        "UNTRUSTED broadcast.title=Poll broadcast",
+        "UNTRUSTED broadcast.description=Untrusted description",
+        "UNTRUSTED broadcast.tags=gaming, polls",
+    ):
+        assert marker in result
+    assert "private.invalid" not in result and "owner@example.invalid" not in result
+    assert "winningOption" not in result
+
 def test_youtube_poll_started_extracts_documented_poll_and_broadcast_facts_only():
     payload = {
         "question": "Choose a category",
