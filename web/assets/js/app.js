@@ -5645,7 +5645,18 @@ void initialiseDashboardAccess();
      const random=make("input");random.type="checkbox";random.checked=step.config.random===true;const randomLabel=make("label","Choose children randomly (weighted) ");randomLabel.prepend(random);row.append(randomLabel);
      random.addEventListener("change",()=>{step.config.random=random.checked;markDirty()});
      const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will be added inside "+step.name+".")});row.append(addChild);
-    }else{
+    }else if(step.type==="condition"){
+      const conditionName=make("input");conditionName.value=step.name||"Condition";conditionName.maxLength=160;conditionName.setAttribute("aria-label","Condition name");conditionName.addEventListener("input",()=>{step.name=conditionName.value;markDirty()});row.append(make("label","Condition name"),conditionName);
+      const source=make("select");[["variable","Execution variable"],["argument","Event argument"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;source.append(option)});source.value=step.config.source||"variable";
+      const variable=make("input");variable.maxLength=64;variable.value=step.config.name||"";variable.setAttribute("aria-label","Condition value name");
+      const operator=make("select");[["equals","Equals"],["not_equals","Does not equal"],["contains","Contains"],["greater_than","Greater than"],["greater_or_equal","Greater than or equal"],["less_than","Less than"],["less_or_equal","Less than or equal"],["truthy","Is truthy"],["falsy","Is falsy"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;operator.append(option)});operator.value=step.config.operator||"equals";
+      const expected=make("textarea");expected.rows=2;expected.value=JSON.stringify(step.config.value??"",null,2);expected.setAttribute("aria-label","Condition comparison value as JSON");
+      row.append(make("label","Value source"),source,make("label","Value name"),variable,make("label","Operator"),operator);
+      if(!["truthy","falsy"].includes(operator.value))row.append(make("label","Compare against (JSON scalar)"),expected);
+      operator.addEventListener("change",()=>{expected.hidden=["truthy","falsy"].includes(operator.value);markDirty()});
+      const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will run only when this condition matches.")});row.append(addChild);
+      readStepConfig=()=>{const result={source:source.value,name:variable.value,operator:operator.value};if(!["truthy","falsy"].includes(operator.value))result.value=JSON.parse(expected.value);return result};
+     }else{
      const name=make("input");name.value=step.name||step.type;name.maxLength=160;name.setAttribute("aria-label","Sub-action name");name.addEventListener("input",()=>{step.name=name.value;markDirty()});row.append(name);
      let readStepConfig;
      if(step.type==="moderation.ban"){
@@ -5710,7 +5721,7 @@ void initialiseDashboardAccess();
      }
      const apply=make("button","Apply step config","secondary");apply.type="button";apply.addEventListener("click",()=>{try{step.config=readStepConfig();markDirty();status("Sub-action configuration updated in the draft.")}catch(error){status("Invalid sub-action configuration: "+error.message)}});row.append(apply);
     }
-    steps.append(row);if(step.type==="group"&&step.children)renderSteps(step.children,depth+1);
+    steps.append(row);if((step.type==="group"||step.type==="condition")&&step.children)renderSteps(step.children,depth+1);
    });
   };
   renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
@@ -5975,7 +5986,8 @@ void initialiseDashboardAccess();
   "variable.increment":{purpose:"Adds a numeric amount to an execution variable.",settings:"Variable name and finite numeric increment amount.",requirements:"The existing value must be numeric; writes remain scoped to this execution."},
   "log.write":{purpose:"Writes a diagnostic message to the application log.",settings:"Message template and Debug, Information, Warning or Error severity.",requirements:"Writes only to the application logger; arbitrary file paths are not supported."},
   "action.run":{purpose:"Runs another saved native action inline as a nested action.",settings:"Select the target action ID and optional validated argument object.",requirements:"Target must exist and be enabled; cycles, nesting depth, shared step budget and deadline are enforced."},
-  "group":{purpose:"Organizes steps into a nested sequential or weighted-random group.",settings:"Group name and optional random selection mode; child weights control selection probability.",requirements:"Nested depth and shared execution budgets are bounded; empty or all-disabled random groups have no side effects."}
+  "group":{purpose:"Organizes steps into a nested sequential or weighted-random group.",settings:"Group name and optional random selection mode; child weights control selection probability.",requirements:"Nested depth and shared execution budgets are bounded; empty or all-disabled random groups have no side effects."},
+  "condition":{purpose:"Runs nested steps only when a typed variable or event argument satisfies a condition.",settings:"Choose variable or argument source, exact name, comparison operator and an optional scalar value.",requirements:"Missing values and incompatible comparisons fail closed; nested steps share execution limits and cancellation."}
  };
  const renderSubactionHelp=type=>{
   const node=byId("actions-step-help"),help=subactionHelp[type];
