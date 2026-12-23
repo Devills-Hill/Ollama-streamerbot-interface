@@ -24,6 +24,16 @@ class QueuePolicyStoreTests(unittest.TestCase):
                 with self.subTest(value=value), self.assertRaises(ValueError):
                     store.save({"id":"default","capacity":100,"workers":8,"action_capacity_percent":value,"action_worker_percent":50})
 
+    def test_reset_atomically_replaces_invalid_policy_with_empty_defaults(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"policies.json"
+            path.write_text("{invalid")
+            path.chmod(0o600)
+            store=QueuePolicyStore(path)
+            self.assertEqual(store.reset(), {"schema_version":1,"queues":[]})
+            self.assertEqual(store.snapshot(), {"schema_version":1,"queues":[]})
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
     def test_rejects_symlink_and_permissive_policy_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); target=root/"target"; target.write_text('{"schema_version":1,"queues":[]}')
