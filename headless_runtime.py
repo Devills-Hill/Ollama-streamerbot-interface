@@ -29,6 +29,8 @@ from twitch_app_token import TwitchAppTokenProvider
 from twitch_helix import TwitchHelixClient
 from command_redeem_profiles import ProfileStore
 from action_definitions import ActionDefinitionStore
+from action_history import ActionExecutionHistoryStore
+from action_service import NativeActionService
 from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
 from streamerbot_protocol import StreamerBotProtocol
@@ -86,6 +88,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.viewer_memory_file = self.data_dir / "viewer_memory.json"
         self.command_redeem_profile_store = ProfileStore(self.data_dir / "command_redeem_profiles.json")
         self.action_definition_store = ActionDefinitionStore(self.data_dir / "action_definitions.json")
+        self.action_execution_history = ActionExecutionHistoryStore(self.data_dir / "action_execution_history.json")
+        self.native_action_service = NativeActionService(self.action_definition_store, self.action_execution_history)
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
         self.on_log = on_log or logging.getLogger("localcast-ai-runtime").info
@@ -793,6 +797,29 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 target=discover, name="localcast-capability-discovery", daemon=True
             )
             self.capability_thread.start()
+
+    def submit_native_action(self, action_id: str, *, context: Any | None = None) -> str:
+        """Queue a saved native action only while all current runtime interlocks pass."""
+        generation = self.session_generation
+
+        def safety_check() -> bool:
+            settings = self.settings_provider()
+            with self._lock:
+                current_generation = self.session_generation
+                connected = self.connected.is_set()
+                live = self.stream_live.is_set() and self.stream_state == "live"
+            return (
+                current_generation == generation
+                and connected
+                and live
+                and settings.get("action_execution_enabled") is True
+                and settings.get("offline_mode") is not True
+                and not emergency_stop_active(self.data_dir)
+            )
+
+        return self.native_action_service.submit(
+            action_id, safety_check=safety_check, context=context,
+        )
 
     def execute_allowed_action(self, action_id: str, confirmation: str) -> dict[str, Any]:
         """Run one explicitly allowlisted, discovered Streamer.bot action with no caller arguments."""
