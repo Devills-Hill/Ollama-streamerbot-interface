@@ -5706,3 +5706,13 @@ class ReusableSubactionSetHealthApiTests(unittest.TestCase):
         self.assertIn('self.path == "/api/v1/actions/subaction-sets/health"', source)
         self.assertIn('REUSABLE_SUBACTION_SET_STORE.inspect()', source)
         self.assertIn('"set_count": len(document["sets"])', (Path(webapp.__file__).parent / "reusable_subaction_sets.py").read_text(encoding="utf-8"))
+
+
+class ReusableSubactionSetRecoveryApiContractTests(unittest.TestCase):
+    def test_recovery_routes_require_fingerprint_confirmation_and_audit(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/subaction-sets/recovery/preview"', source)
+        self.assertIn('"/api/v1/actions/subaction-sets/recovery/restore"', source)
+        self.assertIn('"expected_fingerprint", "confirmation"', source)
+        self.assertIn('"RESTORE_LAST_GOOD_REUSABLE_SETS"', (Path(webapp.__file__).parent / "reusable_subaction_sets.py").read_text(encoding="utf-8"))
+        self.assertIn('native_reusable_subaction_sets_restored', source)
