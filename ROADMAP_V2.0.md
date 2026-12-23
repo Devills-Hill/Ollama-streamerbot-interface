@@ -3673,3 +3673,16 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage for anchor mismatch with webhook delivery disabled.
 
 - [x] Distinguish an unavailable/corrupt anchor store from an externally supplied checkpoint that simply does not match the active chain at the pin API boundary.
+
+
+## Native Actions — evidence-preserving recovery of the trusted audit anchor — December 23, 2026
+
+- [x] Add bounded evidence preservation for a damaged or unavailable local recovery-chain anchor.
+- [x] Copy only a regular, private, bounded anchor file without following symlinks or modifying the source.
+- [x] Publish evidence with exclusive creation, owner-only permissions, file synchronization and directory synchronization.
+- [x] Expose only safe evidence metadata (filename, size and SHA-256) in recovery diagnostics.
+- [x] Explain that preserved bytes are unverified forensic evidence, not a trusted anchor or an automatically usable repair candidate.
+- [x] Keep checkpoint delivery blocked when the anchor is unavailable; never silently reset or replace it.
+- [x] Add regression coverage for successful preservation, source immutability, symlink/oversize rejection and missing-file handling.
+- [ ] Add an operator-controlled anchor candidate/restore workflow requiring an independently retained external checkpoint, exact preview binding, evidence backup and restart.
+- [ ] Execute focused tests and validate filesystem durability in the deployment environment.
