@@ -1369,3 +1369,8 @@
 ### December 23, 2026 — V1.4 dispatch orchestration foundation
 - [x] Add a validated orchestration service that normalizes profiles, bounds typed context and applies eligibility checks before handler handoff.
 - [ ] No live event intake, inference or output is connected. Provider event identity and schema acceptance remain prerequisites; legacy passthrough stays active.
+
+
+### December 23, 2026 — Command identity matching foundation
+- [x] Add backend catalog normalization and conservative exact-trigger matching to canonical per-command profile identity, with ambiguity and collision rejection.
+- [ ] UI discovery still needs to expose identity provenance and distinguish provider-ID-backed entries from name-only fallback entries. No live event or output path is connected.
