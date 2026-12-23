@@ -35,7 +35,7 @@ _ALLOWED_SUBACTION_TYPES = {
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
-_ALLOWED_STEP_FIELDS = {"id", "type", "enabled", "name", "config", "children", "weight"}
+_ALLOWED_STEP_FIELDS = {"id", "type", "enabled", "name", "config", "children", "else_children", "weight"}
 
 
 def _bounded_text(value: Any, label: str, maximum: int, *, allow_empty: bool = False) -> str:
@@ -204,8 +204,14 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if "children" not in raw:
                 raise ValueError("Condition sub-actions require an ordered children list.")
             step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+            if "else_children" in raw:
+                raise ValueError("Only condition steps may define an else branch.")
         elif "children" in raw:
             raise ValueError("Only group and condition steps may contain children.")
+        if kind == "condition" and "else_children" in raw:
+            step["else_children"] = _validate_steps(raw["else_children"], depth=depth + 1, count=count)
+        elif kind != "condition" and "else_children" in raw:
+            raise ValueError("Only condition steps may contain an else branch.")
         result.append(step)
     return result
 
