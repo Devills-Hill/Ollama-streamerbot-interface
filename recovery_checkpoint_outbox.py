@@ -136,111 +136,114 @@ def inspect_pre_restore_evidence(directory, limit=16):
         except Exception:
             os.close(scan_fd)
             raise
-        with entries:
-            for entry in entries:
-                name = entry.name
-                if not re.fullmatch(r"recovery-checkpoint-outbox-pre-restore-[0-9a-f]{16}\.evidence", name):
-                    continue
-                try:
-                    info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
-                except FileNotFoundError:
-                    # The entry may have been removed after scandir yielded it.
-                    continue
-                except OSError:
-                    # Do not report a clean inventory when a matching entry
-                    # could not be inspected for a reason other than removal.
-                    raise
-                if not stat.S_ISREG(info.st_mode):
-                    continue
-                count += 1
-                if len(items) < limit:
-                    items.append({
-                        "filename": name,
-                        "size_bytes": info.st_size,
-                        "modified_at": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(),
-                        "category": "preserved_pre_restore_evidence_unverified",
-                    })
-                else:
-                    truncated = True
-    except OSError:
-        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                "category": "recovery_directory_scan_failed"}
-    finally:
-        os.close(directory_fd)
-    return {"status": "detected" if count else "clear", "items": items, "count": count,
-            "truncated": truncated}
-
-
-def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
-    """Read-only, bounded metadata inventory of abandoned outbox restore temporary files."""
-    root = Path(directory)
-    display_limit = limit
-    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 64:
-        raise ValueError("Restore temporary inventory limit is invalid.")
-    if not isinstance(scan_limit, int) or isinstance(scan_limit, bool) or not 1 <= scan_limit <= 10000:
-        raise ValueError("Restore temporary scan limit is invalid.")
-    inventory_limits = {"display_limit": display_limit, "scan_limit": scan_limit}
-    try:
-        before = root.lstat()
-    except FileNotFoundError:
-        return {"status": "clear", "items": [], "count": 0, "truncated": False, "scanned_entries": 0, **inventory_limits}
-    except OSError:
-        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                "category": "data_directory_unavailable", **inventory_limits}
-    if stat.S_ISLNK(before.st_mode) or not stat.S_ISDIR(before.st_mode):
-        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                "category": "unsafe_data_directory", **inventory_limits}
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    try:
-        directory_fd = os.open(root, flags)
-    except OSError:
-        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                "category": "data_directory_unavailable", **inventory_limits}
-    items = []
-    count = 0
-    scanned_entries = 0
-    truncated = False
-    try:
-        opened = os.fstat(directory_fd)
-        if (not stat.S_ISDIR(opened.st_mode)
-                or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino)):
-            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                    "category": "data_directory_changed", **inventory_limits}
-        scan_fd = os.dup(directory_fd)
         try:
-            entries = os.scandir(scan_fd)
-        except Exception:
+            with entries:
+                    for entry in entries:
+                    name = entry.name
+                    if not re.fullmatch(r"recovery-checkpoint-outbox-pre-restore-[0-9a-f]{16}\.evidence", name):
+                        continue
+                    try:
+                        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                    except FileNotFoundError:
+                        # The entry may have been removed after scandir yielded it.
+                        continue
+                    except OSError:
+                        # Do not report a clean inventory when a matching entry
+                        # could not be inspected for a reason other than removal.
+                        raise
+                    if not stat.S_ISREG(info.st_mode):
+                        continue
+                    count += 1
+                    if len(items) < limit:
+                        items.append({
+                            "filename": name,
+                            "size_bytes": info.st_size,
+                            "modified_at": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(),
+                            "category": "preserved_pre_restore_evidence_unverified",
+                        })
+                    else:
+                        truncated = True
+        except OSError:
+            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                    "category": "recovery_directory_scan_failed"}
+        finally:
+            os.close(directory_fd)
+        return {"status": "detected" if count else "clear", "items": items, "count": count,
+                "truncated": truncated}
+
+
+    def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
+        """Read-only, bounded metadata inventory of abandoned outbox restore temporary files."""
+        root = Path(directory)
+        display_limit = limit
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 64:
+            raise ValueError("Restore temporary inventory limit is invalid.")
+        if not isinstance(scan_limit, int) or isinstance(scan_limit, bool) or not 1 <= scan_limit <= 10000:
+            raise ValueError("Restore temporary scan limit is invalid.")
+        inventory_limits = {"display_limit": display_limit, "scan_limit": scan_limit}
+        try:
+            before = root.lstat()
+        except FileNotFoundError:
+            return {"status": "clear", "items": [], "count": 0, "truncated": False, "scanned_entries": 0, **inventory_limits}
+        except OSError:
+            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                    "category": "data_directory_unavailable", **inventory_limits}
+        if stat.S_ISLNK(before.st_mode) or not stat.S_ISDIR(before.st_mode):
+            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                    "category": "unsafe_data_directory", **inventory_limits}
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            directory_fd = os.open(root, flags)
+        except OSError:
+            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                    "category": "data_directory_unavailable", **inventory_limits}
+        items = []
+        count = 0
+        scanned_entries = 0
+        truncated = False
+        try:
+            opened = os.fstat(directory_fd)
+            if (not stat.S_ISDIR(opened.st_mode)
+                    or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino)):
+                return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                        "category": "data_directory_changed", **inventory_limits}
+            scan_fd = os.dup(directory_fd)
+            try:
+                entries = os.scandir(scan_fd)
+            except Exception:
+                os.close(scan_fd)
+                raise
+            with entries:
+                for entry in entries:
+                    if scanned_entries >= scan_limit:
+                        truncated = True
+                        break
+                    scanned_entries += 1
+                    name = entry.name
+                    if not re.fullmatch(r"\.recovery-checkpoint-outbox-restore-[0-9a-f]{32}\.tmp", name):
+                        continue
+                    try:
+                        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                    except FileNotFoundError:
+                        # Concurrent removal after enumeration is harmless.
+                        continue
+                    except OSError:
+                        # An uninspectable matching entry makes the inventory incomplete.
+                        raise
+                    if not stat.S_ISREG(info.st_mode):
+                        continue
+                    count += 1
+                    if len(items) < limit:
+                        items.append({
+                            "filename": name,
+                            "size_bytes": info.st_size,
+                            "modified_at": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(),
+                            "category": "abandoned_restore_temporary_unverified",
+                        })
+                    else:
+                        truncated = True
+        finally:
             os.close(scan_fd)
-            raise
-        with entries:
-            for entry in entries:
-                if scanned_entries >= scan_limit:
-                    truncated = True
-                    break
-                scanned_entries += 1
-                name = entry.name
-                if not re.fullmatch(r"\.recovery-checkpoint-outbox-restore-[0-9a-f]{32}\.tmp", name):
-                    continue
-                try:
-                    info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
-                except FileNotFoundError:
-                    # Concurrent removal after enumeration is harmless.
-                    continue
-                except OSError:
-                    # An uninspectable matching entry makes the inventory incomplete.
-                    raise
-                if not stat.S_ISREG(info.st_mode):
-                    continue
-                count += 1
-                if len(items) < limit:
-                    items.append({
-                        "filename": name,
-                        "size_bytes": info.st_size,
-                        "modified_at": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(),
-                        "category": "abandoned_restore_temporary_unverified",
-                    })
-                else:
-                    truncated = True
         current = root.lstat()
         if (stat.S_ISLNK(current.st_mode) or not stat.S_ISDIR(current.st_mode)
                 or (current.st_dev, current.st_ino) != (opened.st_dev, opened.st_ino)):
