@@ -1389,6 +1389,31 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.event_reaction_in_flight.discard(event_key)
             self._log(f"Optional event reaction worker could not start: {type(exc).__name__}.")
 
+    def _provider_adapter_for_output(self) -> StreamerBotProviderAdapter | None:
+        """Return the active adapter, adopting legacy injected connections for compatibility."""
+        with self._lock:
+            if self.provider_adapter is not None:
+                return self.provider_adapter
+            connection = self.connection
+            if connection is None:
+                return None
+            adapter = StreamerBotProviderAdapter(
+                connection,
+                instance_id=f"runtime-output-{self._connection_generation}",
+                on_event=lambda _event: None,
+                on_log=self._log,
+            )
+            self.provider_adapter = adapter
+            try:
+                self.provider_registry.register(adapter)
+            except ValueError:
+                # A concurrent caller may already have registered this same adapter identity.
+                existing = self.provider_registry.get(adapter.identity)
+                if existing is not adapter:
+                    self.provider_adapter = existing
+                    return existing
+            return adapter
+
     def _send_runtime_message(
         self, answer: str, generation: int, expected_activity: float | None = None,
         allow_offline: bool = False, offline_test: bool = False,
@@ -1619,7 +1644,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         or connection is not self.connection):
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     return False
-                adapter = self.provider_adapter
+                adapter = self._provider_adapter_for_output()
                 if adapter is None:
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     return False
@@ -2474,7 +2499,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         if platform not in {"twitch", "youtube", "kick"}:
                             self._record_usage(record_delivery_failure, len(chunks) - index)
                             raise ValueError("Unsupported chat output platform.")
-                        adapter = self.provider_adapter
+                        adapter = self._provider_adapter_for_output()
                         if adapter is None:
                             self._record_usage(record_delivery_failure)
                             return ""
