@@ -23,6 +23,7 @@ from character_continuity import load_curiosity_context, read_curiosity_store_fi
 from streamerbot_connection import StreamerBotConnection
 from streamerbot_provider_adapter import StreamerBotProviderAdapter
 from provider_registry import ProviderRegistry
+from provider_contracts import OutboundMessage
 from command_redeem_profiles import ProfileStore
 from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
@@ -1618,11 +1619,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         or connection is not self.connection):
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     return False
+                adapter = self.provider_adapter
+                if adapter is None:
+                    self._record_usage(record_suppressed_output, len(chunks) - index)
+                    return False
                 try:
-                    connection.request(
-                        "SendMessage", timeout=10,
+                    delivery = adapter.send_chat(OutboundMessage(
                         platform=platform, bot=True, internal=False, message=chunk,
-                    )
+                    ))
+                    if delivery.status != "sent":
+                        raise RuntimeError(
+                            f"Chat delivery was not confirmed ({delivery.status})."
+                        )
                 except Exception:
                     self._record_usage(record_delivery_failure)
                     raise
@@ -2466,8 +2474,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         if platform not in {"twitch", "youtube", "kick"}:
                             self._record_usage(record_delivery_failure, len(chunks) - index)
                             raise ValueError("Unsupported chat output platform.")
+                        adapter = self.provider_adapter
+                        if adapter is None:
+                            self._record_usage(record_delivery_failure)
+                            return ""
                         try:
-                            connection.request("SendMessage", timeout=10, **payload)
+                            delivery = adapter.send_chat(OutboundMessage(
+                                platform=platform, bot=payload["bot"],
+                                internal=payload["internal"], message=chunk,
+                            ))
+                            if delivery.status != "sent":
+                                raise RuntimeError(
+                                    f"Chat delivery was not confirmed ({delivery.status})."
+                                )
                         except Exception:
                             self._record_usage(record_delivery_failure)
                             raise
