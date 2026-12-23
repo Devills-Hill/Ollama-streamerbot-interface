@@ -54,6 +54,7 @@ class RecoveryCheckpointOutbox:
         self._inflight = False
         self._inflight_checkpoint_id = None
         self._inflight_entry = None
+        self._restore_restart_required = False
         self._document = self._load()
 
     @staticmethod
@@ -110,8 +111,8 @@ class RecoveryCheckpointOutbox:
         _parse_time(entry["updated_at"])
         if entry["state"] not in {"pending", "delivered", "exhausted"}:
             raise ValueError("Outbox state is invalid.")
-        if entry["state"] == "pending" and entry["attempts"] >= MAX_ATTEMPTS:
-            raise ValueError("Pending outbox item exceeded the global attempt bound.")
+        if entry["state"] == "pending" and entry["attempts"] >= 100:
+            raise ValueError("Pending outbox item exceeded the maximum configured attempt bound.")
         if entry["last_error_category"] is not None and entry["last_error_category"] not in {
             "timeout", "network_error", "receiver_rejected", "receiver_unavailable", "redirect_rejected", "storage_error", "unknown"
         }:
@@ -170,7 +171,7 @@ class RecoveryCheckpointOutbox:
 
     def claim_due(self, now=None):
         with self._lock:
-            if self._inflight:
+            if self._inflight or self._restore_restart_required:
                 return None
             entry = self._document["pending"]
             if entry is None or entry["state"] != "pending":
@@ -374,6 +375,7 @@ class RecoveryCheckpointOutbox:
             self._inflight = False
             self._inflight_checkpoint_id = None
             self._inflight_entry = None
+            self._restore_restart_required = True
             return {
                 "restored": True, "revision": document["revision"],
                 "active_backup": {"filename": backup_name, "size_bytes": len(active_bytes),
@@ -392,6 +394,7 @@ class RecoveryCheckpointOutbox:
                 "history_retained": len(self._document["history"]),
                 "max_attempts": self.max_attempts,
                 "in_flight": self._inflight,
+                "restart_required": self._restore_restart_required,
             }
 
  
