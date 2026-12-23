@@ -4476,3 +4476,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Return HTTP 503 for reusable-set list and export reads when storage is unavailable or a bounded process lock cannot be acquired, rather than misreporting a server fault.
 - [x] Add regression coverage for active-store permission classification and API read-outage response contracts.
 - [ ] Execute focused store/API tests and browser acceptance for permission changes, lock contention across all read endpoints, interrupted writes and recovery retry. No GitHub Actions.
+
+
+## Native Actions — interrupted atomic writes and restore permission enforcement — December 24, 2026
+
+- [x] Close the temporary-file descriptor if secure-mode setup or file-object handoff fails before atomic publication.
+- [x] Preserve temporary-file cleanup on pre-publication failures; keep atomic replacement and best-effort directory durability semantics unchanged.
+- [x] Enforce the same POSIX active-store permission policy during restore as recovery preview and health inspection; direct restore calls cannot bypass an unsafe-permission diagnosis.
+- [x] Add regression coverage for descriptor closure/temp cleanup after mode-setup failure and rejection of unsafe-permission restore attempts.
+- [ ] Execute focused store/API tests and browser acceptance for fsync/replace interruption, descriptor cleanup, direct restore permission bypass and recovery retry. No GitHub Actions.
