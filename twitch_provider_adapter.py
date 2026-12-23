@@ -1,0 +1,104 @@
+"""Native Twitch provider adapter composing EventSub input and Helix chat output."""
+from __future__ import annotations
+
+from typing import Callable
+
+from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
+from twitch_chat_sender import TwitchChatSender
+from twitch_eventsub import TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient
+from twitch_user_oauth import TwitchUserOAuthClient
+from twitch_credentials import read_twitch_credentials
+
+
+class NativeTwitchProviderAdapter:
+    """Provider lifecycle boundary; callbacks must enqueue and return promptly."""
+
+    PROVIDER_KEY = "twitch"
+
+    def __init__(
+        self,
+        *,
+        data_dir,
+        broadcaster_user_id: str,
+        on_event: Callable[[NormalizedEvent], None],
+        on_status=None,
+        oauth_client: TwitchUserOAuthClient | None = None,
+        subscription_client=None,
+        websocket_client=None,
+        chat_sender=None,
+    ):
+        if not isinstance(broadcaster_user_id, str) or not broadcaster_user_id.strip() or len(broadcaster_user_id) > 256:
+            raise ValueError("A verified Twitch broadcaster user ID is required.")
+        if not callable(on_event):
+            raise ValueError("A normalized event callback is required.")
+        self.data_dir = data_dir
+        self.broadcaster_user_id = broadcaster_user_id.strip()
+        self.on_event = on_event
+        self.on_status = on_status or (lambda _state, _detail="": None)
+        self.oauth = oauth_client or TwitchUserOAuthClient(data_dir)
+        credentials = read_twitch_credentials(data_dir)
+        if credentials is None:
+            raise ValueError("Twitch application credentials are not configured.")
+        self.client_id = credentials["client_id"]
+        self._subscription_client = subscription_client or TwitchEventSubSubscriptionClient(
+            self.client_id, self.oauth
+        )
+        self._chat_sender = chat_sender or TwitchChatSender(
+            self.client_id, self.oauth, self.broadcaster_user_id
+        )
+        self._websocket = websocket_client
+        self._identity = ProviderIdentity(
+            provider=self.PROVIDER_KEY,
+            platform="twitch",
+            account_id=self.broadcaster_user_id,
+        )
+
+    @property
+    def identity(self) -> ProviderIdentity:
+        return self._identity
+
+    @property
+    def is_connected(self) -> bool:
+        return self._websocket is not None and self._websocket.state in {
+            "connected", "reconnecting", "handoff"
+        }
+
+    @property
+    def state(self) -> str:
+        return self._websocket.state if self._websocket is not None else "stopped"
+
+    def connect(self) -> None:
+        status = self.oauth.store.status()
+        bot_user_id = status.get("user_id") if isinstance(status, dict) else None
+        scopes = status.get("scopes", []) if isinstance(status, dict) else []
+        if not status.get("connected") or not isinstance(bot_user_id, str) or not bot_user_id:
+            raise RuntimeError("A Twitch bot account must be connected before starting native chat.")
+        if not {"user:read:chat", "user:write:chat"}.issubset(set(scopes)):
+            raise RuntimeError("The Twitch bot account is missing required chat permissions.")
+        if self._websocket is None:
+            self._websocket = TwitchEventSubWebSocketClient(
+                broadcaster_user_id=self.broadcaster_user_id,
+                bot_user_id=bot_user_id,
+                subscription_client=self._subscription_client,
+                on_event=self.on_event,
+                on_status=self.on_status,
+            )
+        elif self._websocket.bot_user_id != bot_user_id:
+            raise RuntimeError("The authorized Twitch bot identity changed; rebuild the provider adapter.")
+        self._websocket.start()
+
+    def disconnect(self) -> None:
+        if self._websocket is not None:
+            self._websocket.stop()
+
+    def capabilities(self) -> list[Capability]:
+        connected = self.is_connected
+        return [
+            Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
+            Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
+            Capability("stream.lifecycle", "unsupported", "Native stream.online/offline subscriptions are not configured."),
+            Capability("chat.moderation", "unsupported", "No moderation transport is enabled."),
+        ]
+
+    def send_chat(self, message: OutboundMessage) -> DeliveryResult:
+        return self._chat_sender.send_chat(message)
