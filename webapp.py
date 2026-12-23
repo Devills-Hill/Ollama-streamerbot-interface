@@ -1252,6 +1252,13 @@ def _queue_policy_repair_preview(saved_queues: list[dict], live_queues: list[dic
     }
 
 
+def _queue_policy_preview_id(saved_queues: list[dict], live_queues: list[dict], direction: str) -> str:
+    """Bind a repair confirmation to the exact saved/live snapshot that was previewed."""
+    payload = {"saved": saved_queues, "live": live_queues, "direction": direction}
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def _queue_policy_drift(saved_queues: list[dict], live_queues: list[dict]) -> list[dict]:
     """Compare durable queue policy with the live scheduler without mutating either."""
     fields = ("capacity", "workers", "action_capacity_percent", "action_worker_percent")
@@ -2371,6 +2378,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(200, {
                         "drift_status": "detected" if _queue_policy_drift(saved, live) else "clear",
                         "preview": preview,
+                        "preview_id": _queue_policy_preview_id(saved, live, direction),
                         "generated_at": datetime.now(timezone.utc).isoformat(),
                     })
             except ValueError as exc:
@@ -4394,8 +4402,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(200, {"reset": True, "restart_required": True})
                     return
             if self.path == "/api/v1/actions/queues/policy-apply-saved":
-                if payload != {"confirmation": "APPLY_SAVED_QUEUE_POLICIES"}:
-                    self.send_json(400, {"error": "Exact saved-policy application confirmation is required."})
+                if (not isinstance(payload, dict) or set(payload) != {"confirmation", "preview_id"}
+                        or payload.get("confirmation") != "APPLY_SAVED_QUEUE_POLICIES"
+                        or not isinstance(payload.get("preview_id"), str)
+                        or not re.fullmatch(r"[a-f0-9]{64}", payload["preview_id"])):
+                    self.send_json(400, {"error": "A valid preview-bound saved-policy confirmation is required."})
                     return
                 with QUEUE_POLICY_LOCK:
                     with RUNTIME_LOCK:
@@ -4410,6 +4421,9 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         saved = QUEUE_POLICY_STORE.snapshot()["queues"]
                         live = runtime.native_action_service.snapshot()["queues"]
+                        if not secrets.compare_digest(payload["preview_id"], _queue_policy_preview_id(saved, live, "saved_to_runtime")):
+                            self.send_json(409, {"error": "Queue policies changed after preview. Generate a new preview before confirming."})
+                            return
                         if not _queue_policy_drift(saved, live):
                             self.send_json(409, {"error": "No saved/live queue policy drift is currently detected."})
                             return
@@ -4439,8 +4453,11 @@ class Handler(BaseHTTPRequestHandler):
                     })
                     return
             if self.path == "/api/v1/actions/queues/policy-adopt-live":
-                if payload != {"confirmation": "ADOPT_LIVE_QUEUE_POLICIES"}:
-                    self.send_json(400, {"error": "Exact live-policy adoption confirmation is required."})
+                if (not isinstance(payload, dict) or set(payload) != {"confirmation", "preview_id"}
+                        or payload.get("confirmation") != "ADOPT_LIVE_QUEUE_POLICIES"
+                        or not isinstance(payload.get("preview_id"), str)
+                        or not re.fullmatch(r"[a-f0-9]{64}", payload["preview_id"])):
+                    self.send_json(400, {"error": "A valid preview-bound live-policy confirmation is required."})
                     return
                 with QUEUE_POLICY_LOCK:
                     with RUNTIME_LOCK:
@@ -4455,6 +4472,9 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         live = runtime.native_action_service.snapshot()["queues"]
                         saved = QUEUE_POLICY_STORE.snapshot()["queues"]
+                        if not secrets.compare_digest(payload["preview_id"], _queue_policy_preview_id(saved, live, "live_to_saved")):
+                            self.send_json(409, {"error": "Queue policies changed after preview. Generate a new preview before confirming."})
+                            return
                         if not _queue_policy_drift(saved, live):
                             self.send_json(409, {"error": "No saved/live queue policy drift is currently detected."})
                             return
