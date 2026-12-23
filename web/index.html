@@ -257,7 +257,7 @@
 <div class="card" style="margin:12px 0;padding:14px">
  <h3>Checkpoint delivery outbox backup &amp; restore</h3>
  <div id="actions-recovery-outbox-evidence-inventory" class="muted" aria-live="polite"></div>
- <p class="muted">Export a portable, checksum-verified backup of the pending checkpoint and bounded delivery history. Restore replaces the current outbox only after validation, a fresh preview and explicit confirmation. The current outbox is preserved as a private evidence file first. Restored pending delivery is not sent by the restore operation itself.</p>
+ <p class="muted">Export a portable, checksum-verified backup of the pending checkpoint and bounded delivery history. Restore replaces the current outbox only after validation, a fresh preview and explicit confirmation. If the active outbox is unavailable, a verified backup can still be previewed; the unreadable active bytes are preserved as a private evidence file before replacement. Restored pending delivery is not sent by the restore operation itself and requires a backend restart.</p>
  <div class="row" style="gap:8px;align-items:center;margin:8px 0"><button type="button" id="actions-recovery-outbox-export">Export outbox backup</button><span id="actions-recovery-outbox-export-status" class="muted" role="status" aria-live="polite"></span></div>
  <label for="actions-recovery-outbox-backup-input">Outbox backup JSON</label>
  <textarea id="actions-recovery-outbox-backup-input" rows="7" maxlength="300000" style="width:100%;font-family:monospace" placeholder="Paste a previously exported outbox backup JSON"></textarea>
