@@ -1403,3 +1403,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep operations draft-only and compatible with existing undo/redo and explicit save.
 - [x] Add regression coverage for controls, recursive enablement, duplicate placement and ID regeneration.
 - [ ] Browser-check nested selection combinations, duplicate ordering, enabled-state persistence, undo/redo and save; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+### Native Actions — action-group organization and bulk management — December 23, 2026
+
+- [x] Add a live group filter alongside the existing action search.
+- [x] Add collapsible action-group headings with visible action counts; collapse state remains browser-local.
+- [x] Add action multi-selection and select-visible / clear-selection controls.
+- [x] Add bulk enable and disable for selected actions.
+- [x] Add bulk move-to-group with bounded group-name validation.
+- [x] Add group rename that updates every action in the selected group without changing action IDs or workflows.
+- [x] Keep group edits in the existing unsaved draft and explicit-save workflow.
+- [x] Add regression coverage for group filtering, collapse, selection and bulk group operations.
+- [ ] Browser-check group filtering/collapse, mixed selections, rename/move, undo/redo and save; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
