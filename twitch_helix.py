@@ -9,6 +9,7 @@ from provider_contracts import ViewerIdentity
 from twitch_app_token import TwitchAppTokenProvider, TwitchTokenError
 
 USERS_URL = "https://api.twitch.tv/helix/users"
+STREAMS_URL = "https://api.twitch.tv/helix/streams"
 _TIMEOUT = (5, 15)
 _MAX_LOOKUPS = 100
 _MAX_RESPONSE_BYTES = 1_048_576
@@ -121,6 +122,56 @@ class TwitchHelixClient:
             except (KeyError, TypeError, ValueError):
                 raise TwitchHelixRequestError("Twitch user lookup returned an invalid user record.") from None
         return users
+
+    def get_streams(self, *, user_ids: Iterable[str]) -> list[dict[str, Any]]:
+        """Return the current live streams for the requested broadcaster IDs."""
+        ids = self._values(user_ids, "user ID")
+        if not ids or len(ids) > 100:
+            raise ValueError("Between 1 and 100 Twitch user IDs are required.")
+        try:
+            token = self._tokens.get_access_token()
+            response = self._session.get(
+                STREAMS_URL,
+                params=[("user_id", value) for value in ids],
+                headers={"Authorization": f"Bearer {token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT,
+            )
+        except TwitchTokenError:
+            raise
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch stream lookup could not reach the API.") from None
+        status = response.status_code
+        if status == 401:
+            self._tokens.invalidate()
+            raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
+        if status == 429:
+            raise TwitchHelixRateLimitError("Twitch stream lookup is rate limited.")
+        if status >= 500:
+            raise TwitchHelixTransientError("Twitch stream lookup is temporarily unavailable.")
+        if status != 200:
+            raise TwitchHelixRequestError("Twitch stream lookup was rejected.")
+        content = getattr(response, "content", None)
+        if isinstance(content, (bytes, bytearray)) and len(content) > _MAX_RESPONSE_BYTES:
+            raise TwitchHelixRequestError("Twitch stream lookup returned an oversized response.")
+        try:
+            payload: Any = response.json()
+        except (ValueError, TypeError):
+            raise TwitchHelixRequestError("Twitch stream lookup returned invalid JSON.") from None
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise TwitchHelixRequestError("Twitch stream lookup returned an invalid response.")
+        if len(payload["data"]) > len(ids):
+            raise TwitchHelixRequestError("Twitch stream lookup returned too many records.")
+        streams = []
+        for item in payload["data"]:
+            if not isinstance(item, dict):
+                raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
+            user_id, stream_id, started_at = item.get("user_id"), item.get("id"), item.get("started_at")
+            if (not isinstance(user_id, str) or user_id not in ids
+                    or not isinstance(stream_id, str) or not stream_id
+                    or not isinstance(started_at, str) or len(started_at) > 80):
+                raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
+            streams.append({"user_id": user_id, "stream_id": stream_id, "started_at": started_at})
+        return streams
 
     def resolve_viewer(self, login: str) -> ViewerIdentity | None:
         if not isinstance(login, str) or not login.strip():
