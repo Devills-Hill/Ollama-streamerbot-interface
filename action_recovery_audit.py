@@ -91,6 +91,126 @@ class RecoveryAuditAnchorStore:
             raise RecoveryAuditIntegrityError("Recovery checkpoint anchor document is invalid.") from exc
         return document
 
+    def _active_fingerprint(self) -> dict:
+        try:
+            before = self.path.lstat()
+        except FileNotFoundError:
+            return {"exists": False, "sha256": None, "size_bytes": 0}
+        if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor path is unsafe.")
+        if stat.S_IMODE(before.st_mode) & 0o077 or before.st_size > 8192:
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor permissions or size are unsafe.")
+        fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            opened = os.fstat(fd)
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint anchor changed before reading.")
+            chunks = []
+            remaining = 8193
+            while remaining:
+                chunk = os.read(fd, min(4096, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            payload = b"".join(chunks)
+            after = os.fstat(fd)
+            identity = lambda item: (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
+            if len(payload) != opened.st_size or len(payload) > 8192 or identity(after) != identity(opened):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint anchor changed during reading.")
+        finally:
+            os.close(fd)
+        return {"exists": True, "sha256": hashlib.sha256(payload).hexdigest(),
+                "size_bytes": len(payload), "payload": payload}
+
+    def preview_restore(self, checkpoint: dict, audit_store: "RecoveryAuditStore") -> dict:
+        verified = audit_store.verify_checkpoint(checkpoint)
+        if verified.get("matched") is not True or verified.get("checkpoint_is_current") is not True:
+            raise RecoveryAuditIntegrityError("External checkpoint must match the current local audit head.")
+        with self._lock:
+            try:
+                self._read_locked()
+            except RecoveryAuditIntegrityError:
+                pass
+            else:
+                raise RecoveryAuditIntegrityError("Anchor restoration is only available when the active anchor is unavailable.")
+            active = self._active_fingerprint()
+        preview_material = {
+            "checkpoint_id": checkpoint["checkpoint_id"],
+            "active_exists": active["exists"],
+            "active_sha256": active["sha256"],
+            "active_size": active["size_bytes"],
+        }
+        preview_id = hashlib.sha256(_canonical(preview_material)).hexdigest()
+        return {"preview_id": preview_id, "checkpoint_sequence": checkpoint["sequence"],
+                "checkpoint_head": checkpoint["head"], "active_anchor_exists": active["exists"],
+                "active_anchor_sha256": active["sha256"], "active_anchor_size_bytes": active["size_bytes"],
+                "evidence_required": active["exists"], "restart_required": True, "replayed": False}
+
+    def restore(self, checkpoint: dict, preview_id: str, audit_store: "RecoveryAuditStore",
+                confirmed: bool = False) -> dict:
+        if confirmed is not True or not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
+            raise ValueError("Exact anchor restore confirmation and preview identifier are required.")
+        with self._lock:
+            preview = self.preview_restore(checkpoint, audit_store)
+            if not hmac.compare_digest(preview["preview_id"], preview_id):
+                raise RecoveryAuditIntegrityError("Anchor restore preview is stale.")
+            active = self._active_fingerprint()
+            evidence = {"status": "not_present"}
+            if active["exists"]:
+                evidence = preserve_unavailable_anchor_evidence(self.path)
+                if evidence.get("status") != "preserved":
+                    raise OSError("Active anchor evidence could not be durably preserved.")
+            current = self._active_fingerprint()
+            if (current["exists"] != active["exists"] or current["sha256"] != active["sha256"]
+                    or current["size_bytes"] != active["size_bytes"]):
+                raise RecoveryAuditIntegrityError("Active anchor changed after evidence preservation.")
+            document = {"schema_version": 1, "checkpoint": dict(checkpoint),
+                        "pinned_at": datetime.now(timezone.utc).isoformat()}
+            encoded = _canonical(document) + b"\\n"
+            if len(encoded) > 8192:
+                raise ValueError("Recovery checkpoint anchor exceeds its size limit.")
+            temp = None
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                parent_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    candidate = self.path.with_name(self.path.name + "." + os.urandom(8).hex() + ".restore.tmp")
+                    fd = os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                    temp = candidate
+                    try:
+                        view = memoryview(encoded)
+                        while view:
+                            written = os.write(fd, view)
+                            if written <= 0:
+                                raise OSError("Anchor restore write was incomplete.")
+                            view = view[written:]
+                        os.fsync(fd)
+                    finally:
+                        os.close(fd)
+                    latest = self._active_fingerprint()
+                    if (latest["exists"] != active["exists"] or latest["sha256"] != active["sha256"]
+                            or latest["size_bytes"] != active["size_bytes"]):
+                        raise RecoveryAuditIntegrityError("Active anchor changed immediately before replacement.")
+                    os.replace(temp, self.path)
+                    temp = None
+                    os.fsync(parent_fd)
+                finally:
+                    os.close(parent_fd)
+            except OSError:
+                self._degraded = True
+                raise
+            finally:
+                if temp is not None:
+                    try:
+                        temp.unlink()
+                    except FileNotFoundError:
+                        pass
+                    except OSError:
+                        self._degraded = True
+            return {"restored": True, "anchor": self.snapshot(), "evidence": evidence,
+                    "restart_required": True, "replayed": False}
+
     def snapshot(self) -> dict:
         with self._lock:
             if self._degraded:
