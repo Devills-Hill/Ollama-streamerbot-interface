@@ -2933,7 +2933,10 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Expose journal-enabled and journal-degraded flags in scheduler lifecycle diagnostics.
 - [x] Add scheduler integration tests for pending/running/terminal persistence and fail-closed behavior when the running transition cannot be written.
 - [ ] Add authenticated dashboard/API diagnostics for interrupted records and an operator acknowledgement/reconciliation workflow; do not allow automatic replay.
-- [ ] Harden crash consistency for terminal-write failures and retention/pruning coordination between in-memory jobs and durable records.
+- [x] Harden journal commit durability: require POSIX parent-directory fsync after atomic replace; uncertain post-replace failures remain fail-closed and are reconciled as interrupted when the durable state is still pending/running.
+- [x] Coordinate journal retention with active invocation safety: evict terminal records first, never prune pending/running records, and reject new admissions when the bounded journal is full of active records.
+- [x] Persist pending-job cancellation during scheduler shutdown as well as explicit cancellation; surface journal degradation if terminal persistence fails.
+- [ ] Add further process-kill fault-injection coverage for crashes around atomic replace and directory fsync; execute journal/scheduler tests locally.
 - [ ] Execute scheduler/journal integration tests and process-kill/restart tests locally. No GitHub Actions.
 
 **Operational caveat:** the scheduler refuses to start an action if the durable running transition cannot be written. If terminal persistence fails after an action has run, the in-memory result remains available and journal health is marked degraded; on restart the durable record remains pending/running and is conservatively classified as interrupted.
