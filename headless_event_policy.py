@@ -5405,7 +5405,15 @@ def _custom_event_context(data: dict | None) -> str:
         return "CUSTOM EVENT: eventName=unknown; useArgs=unknown; args=unknown. The payload is malformed; no public reaction is authorized."
     event_name = data.get("eventName")
     if isinstance(event_name, str):
-        event_name = event_name.strip()[:120] or "unknown"
+        event_name = " ".join(event_name.strip().split())
+        if not event_name or any(ord(char) < 32 for char in event_name):
+            event_name = "unknown"
+        else:
+            event_name = re.sub(
+                r"(?i)\\bhttps?://\\S+|\\bwww\\.\\S+|\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b",
+                "[redacted]",
+                event_name,
+            )[:120]
     else:
         event_name = "unknown"
     use_args = data.get("useArgs")
@@ -5413,7 +5421,7 @@ def _custom_event_context(data: dict | None) -> str:
     args = data.get("args")
     args_state = "object supplied (contents withheld as untrusted)" if isinstance(args, dict) else "null" if args is None and "args" in data else "unknown"
     return (
-        f"CUSTOM EVENT: eventName={event_name}; useArgs={use_args_text}; args={args_state}. "
+        f"CUSTOM EVENT: UNTRUSTED eventName={event_name}; useArgs={use_args_text}; args={args_state}. "
         "Official CustomTrigger JSON Schema (draft-04) defines eventName as null or string, "
         "useArgs as boolean, and args as null or object; additionalProperties is false. "
         "The schema itself has no required array (the rendered property label for useArgs "
