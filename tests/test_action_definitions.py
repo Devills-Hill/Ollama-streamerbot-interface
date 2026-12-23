@@ -777,3 +777,33 @@ class ConditionalElseBranchSchemaTests(unittest.TestCase):
         }]
         with self.assertRaises(ValueError):
             validate_action_definition(definition)
+
+
+class ConditionalElseBranchSafetyTests(unittest.TestCase):
+    def _condition(self, true_steps, else_steps):
+        return {
+            "id": "branch", "type": "condition", "enabled": True,
+            "name": "Branch",
+            "config": {"source": "variable", "name": "flag", "operator": "truthy"},
+            "children": true_steps, "else_children": else_steps,
+        }
+
+    def test_permanent_ban_in_else_branch_still_requires_command_only_trigger(self):
+        definition = sample_action()
+        definition["subactions"] = [self._condition([], [{
+            "id": "ban", "type": "moderation.ban", "enabled": True,
+            "name": "Ban", "config": {"operator_confirmed": True},
+        }])]
+        with self.assertRaisesRegex(ValueError, "chat-command triggers only"):
+            validate_action_definition(definition)
+
+    def test_ids_must_be_unique_across_true_and_else_branches(self):
+        definition = sample_action()
+        definition["subactions"] = [self._condition(
+            [{"id": "shared", "type": "log.write", "enabled": True,
+              "name": "True", "config": {"message": "true"}}],
+            [{"id": "shared", "type": "log.write", "enabled": True,
+              "name": "Else", "config": {"message": "else"}}],
+        )]
+        with self.assertRaisesRegex(ValueError, "ids must be unique"):
+            validate_action_definition(definition)
