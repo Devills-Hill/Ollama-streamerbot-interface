@@ -4148,3 +4148,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Prune both bulk-action selections and reusable-set selections against the surviving recursive TRUE/ELSE/group tree after structural removal, including when a selected parent contains selected descendants.
 - [x] Keep the reusable-set save control synchronized with the surviving selection.
 - [ ] Browser-check nested parent removal, cut/paste, bulk delete and reusable-set selection across TRUE/ELSE branches. No GitHub Actions.
+
+## Native Actions — ancestor-aware recursive duplication — December 24, 2026
+
+- [x] Audit bulk duplication when both a nested parent and one or more descendants are selected.
+- [x] Duplicate a selected group/condition as one complete recursive subtree and skip separately duplicating its selected descendants; descendants remain independently duplicable when their ancestors are not selected.
+- [x] Preserve fresh IDs throughout copied TRUE and ELSE descendants.
+- [ ] Browser-check bulk duplication for parent-only, descendant-only and parent-plus-descendant selections, then save/reload and verify structure and ID uniqueness. No GitHub Actions.
