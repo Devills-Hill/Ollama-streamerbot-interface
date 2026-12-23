@@ -3198,9 +3198,9 @@ class QueuePolicyDriftDetectionTests(unittest.TestCase):
         self.assertEqual([item["kind"] for item in drift],["saved_queue_missing_live","live_policy_not_saved"])
         self.assertEqual([item["queue_id"] for item in drift],["alerts","custom"])
 
-    def test_policy_drift_diagnostics_are_bounded(self):
-        saved=[{"id":f"q{index}","capacity":20,"workers":2,"action_capacity_percent":30,"action_worker_percent":40} for index in range(40)]
-        self.assertEqual(len(webapp._queue_policy_drift(saved,[])),32)
+    def test_policy_drift_diagnostics_cover_bounded_saved_and_live_queue_sets(self):
+        saved=[{"id":f"q{index}","capacity":20,"workers":2,"action_capacity_percent":30,"action_worker_percent":40} for index in range(70)]
+        self.assertEqual(len(webapp._queue_policy_drift(saved,[])),64)
 
     def test_policy_health_endpoint_computes_drift_without_mutating_recovery_state(self):
         source=(Path(webapp.__file__).parent/"webapp.py").read_text(encoding="utf-8")
