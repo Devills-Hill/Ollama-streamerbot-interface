@@ -415,11 +415,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if self.stop_event.is_set():
                     raise RuntimeError("The previous chatbot session is still shutting down; retry shortly.")
                 return
-        self.native_action_service.start()
         settings = self.settings_provider()
         if settings.get("provider_mode", "compatibility") == "native_twitch":
             self._start_native_twitch_locked(settings)
             return
+        self.native_action_service.start()
         streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
         streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
         configured_url = str(settings.get("stream_url") or "").strip()
@@ -525,9 +525,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.capability_status = "connecting"
         self.connection = None
         self.provider_adapter = None
-        self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
-        self.worker.start()
-        self.native_twitch_adapter = NativeTwitchProviderAdapter(
+        native_adapter = NativeTwitchProviderAdapter(
             data_dir=self.data_dir,
             broadcaster_user_id=broadcaster_id.strip(),
             on_event=self.queue_normalized_provider_event,
@@ -535,7 +533,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 state, detail, generation,
             ),
         )
-        identity = self.provider_registry.register(self.native_twitch_adapter)
+        self.native_action_service.start()
+        self.native_twitch_adapter = native_adapter
+        identity = self.provider_registry.register(native_adapter)
+        self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
+        self.worker.start()
         self._runtime_start_settings = {
             "provider_mode": "native_twitch",
             "twitch_broadcaster_user_id": broadcaster_id.strip(),
