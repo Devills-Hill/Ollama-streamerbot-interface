@@ -1257,9 +1257,12 @@ class PreRestoreBackupChecksumVerificationTests(unittest.TestCase):
             payload = b"active journal bytes"
             active.write_bytes(payload)
             digest = hashlib.sha256(payload).hexdigest()
-            result = journal_module._preserve_active_journal_snapshot(
-                active, root, digest, recovery_directory_fd=os.open(
-                    recovery, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)))
+            recovery_fd = os.open(recovery, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                result = journal_module._preserve_active_journal_snapshot(
+                    active, root, digest, recovery_directory_fd=recovery_fd)
+            finally:
+                os.close(recovery_fd)
             self.assertTrue(result["filename"].endswith(digest + ".evidence"))
             item = journal_module.inspect_pre_restore_backups(recovery)["items"][0]
             self.assertEqual(item["checksum_status"], "verified")
