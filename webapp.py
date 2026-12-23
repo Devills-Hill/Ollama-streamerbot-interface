@@ -899,6 +899,8 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
                 raise ValueError("twitch_broadcaster_user_id must be bounded text without control characters")
             if value and not value.isdigit():
                 raise ValueError("twitch_broadcaster_user_id must be the numeric Twitch user ID")
+            if not value and current.get("provider_mode", "compatibility") == "native_twitch":
+                raise ValueError("A broadcaster user ID is required while native Twitch is selected")
         if key == "provider_mode" and value == "native_twitch":
             broadcaster = payload.get("twitch_broadcaster_user_id", current.get("twitch_broadcaster_user_id", ""))
             if not isinstance(broadcaster, str) or not broadcaster.strip().isdigit():
