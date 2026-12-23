@@ -5456,4 +5456,50 @@ void initialiseDashboardAccess();
  });
  document.querySelector('[data-tab-link="actions"],#tab-actions')?.addEventListener("click",()=>{if(!state.loaded){state.loaded=true;void load()}});
  state.loaded=false;
+
+ // Curated Core reference browser. Catalogue entries remain documentation-only.
+ const catalogueState={records:[],category:"all",loaded:false};
+ const catalogueRoot=byId("actions-catalogue-results");
+ const catalogueSearch=byId("actions-catalogue-search");
+ const categoryRoot=byId("actions-catalogue-categories");
+ const renderCatalogue=()=>{
+  if(!catalogueRoot)return;
+  const query=(catalogueSearch?.value||"").trim().toLowerCase();
+  const records=catalogueState.records.filter(item=>(catalogueState.category==="all"||item.category===catalogueState.category)&&
+   (item.title.toLowerCase().includes(query)||item.key.toLowerCase().includes(query)||item.category.toLowerCase().includes(query)));
+  catalogueRoot.replaceChildren();
+  if(!records.length){catalogueRoot.textContent="No reference entries match this search.";return;}
+  const grouped=new Map();
+  for(const item of records){if(!grouped.has(item.category))grouped.set(item.category,[]);grouped.get(item.category).push(item);}
+  for(const [category,items] of grouped){
+   const heading=document.createElement("h4");heading.textContent=category.replaceAll("-"," ").replace(/\b\w/g,c=>c.toUpperCase());catalogueRoot.append(heading);
+   const list=document.createElement("div");list.className="actions-reference-list";
+   for(const item of items){
+    const row=document.createElement("div");row.className="actions-reference-item";row.setAttribute("role","listitem");
+    const title=document.createElement("strong");title.textContent=item.title;
+    const key=document.createElement("code");key.textContent=item.key;
+    const badge=document.createElement("span");badge.className="muted";badge.textContent="Reference only · not executable";
+    row.append(title,key,badge);list.append(row);
+   }
+   catalogueRoot.append(list);
+  }
+ };
+ const renderCatalogueCategories=()=>{
+  if(!categoryRoot)return;
+  const categories=[...new Set(catalogueState.records.map(item=>item.category))].sort();
+  categoryRoot.replaceChildren();
+  const all=document.createElement("button");all.type="button";all.className="secondary";all.textContent="All categories";all.addEventListener("click",()=>{catalogueState.category="all";renderCatalogue()});categoryRoot.append(all);
+  for(const category of categories){const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=category;button.addEventListener("click",()=>{catalogueState.category=category;renderCatalogue()});categoryRoot.append(button)}
+ };
+ const loadCatalogue=async()=>{
+  if(catalogueState.loaded||!catalogueRoot)return;
+  catalogueState.loaded=true;
+  try{
+   const data=await api("/api/v1/actions/catalogue/core");
+   catalogueState.records=Array.isArray(data.records)?data.records.filter(item=>item&&typeof item.title==="string"&&typeof item.key==="string"&&typeof item.category==="string"):[];
+   renderCatalogueCategories();renderCatalogue();
+  }catch(error){catalogueRoot.textContent="Core reference catalogue could not be loaded: "+error.message;catalogueState.loaded=false}
+ };
+ catalogueSearch?.addEventListener("input",renderCatalogue);
+ document.querySelector(".actions-reference-browser")?.addEventListener("toggle",event=>{if(event.currentTarget.open)void loadCatalogue()});
 })();
