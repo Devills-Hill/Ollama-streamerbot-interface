@@ -6,7 +6,6 @@ provider payloads, subscribe to events, or bypass application safety controls.
 from __future__ import annotations
 
 import threading
-from typing import Iterable
 
 from provider_contracts import ProviderAdapter, ProviderIdentity
 
@@ -30,6 +29,18 @@ class ProviderRegistry:
                 raise ValueError("A provider adapter is already registered for this account.")
             self._adapters[key] = adapter
         return identity
+
+    def connect(self, identity: ProviderIdentity) -> None:
+        adapter = self.get(identity)
+        if adapter is None:
+            raise KeyError("Provider adapter is not registered.")
+        adapter.connect()
+
+    def disconnect(self, identity: ProviderIdentity) -> None:
+        adapter = self.get(identity)
+        if adapter is None:
+            raise KeyError("Provider adapter is not registered.")
+        adapter.disconnect()
 
     def unregister(self, identity: ProviderIdentity, *, disconnect: bool = True) -> bool:
         key = self._key(identity)
