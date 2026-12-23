@@ -4155,3 +4155,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Duplicate a selected group/condition as one complete recursive subtree and skip separately duplicating its selected descendants; descendants remain independently duplicable when their ancestors are not selected.
 - [x] Preserve fresh IDs throughout copied TRUE and ELSE descendants.
 - [ ] Browser-check bulk duplication for parent-only, descendant-only and parent-plus-descendant selections, then save/reload and verify structure and ID uniqueness. No GitHub Actions.
+
+## Native Actions — editor selection lifecycle consistency — December 24, 2026
+
+- [x] Audit bulk-selection and reusable-set selection state across action transitions.
+- [x] Clear trigger, sub-action and reusable-set selections when selecting, creating, duplicating, deleting or reloading an action, preventing stale bulk controls from targeting a different draft.
+- [x] Preserve the current editor selection and insertion destination when the operator cancels the unsaved-draft confirmation for New Action.
+- [ ] Browser-check action switching, cancelled creation, creation, duplication, deletion and reload with nested selections active. No GitHub Actions.
