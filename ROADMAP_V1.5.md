@@ -421,7 +421,7 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Initiation reuses a valid HttpOnly browser-binding cookie or issues a new 256-bit opaque cookie with HttpOnly, SameSite=Lax, narrow path and explicit deployment-controlled Secure policy.
 - [x] Creates a bounded single-use state/PKCE transaction bound to that browser cookie and returns only the Twitch authorization URL and expiry; no access/refresh token is returned to the browser.
 - [x] Added an application-credential preflight before transaction creation so a misconfigured app does not leave an orphan pending state.
-- [ ] Callback, connected-status and disconnect routes remain intentionally absent. Do not claim a completed connection: the callback must enforce local Host/origin, strict query parsing, cookie binding, state consumption and exact configured redirect URI reuse before code exchange.
+- [x] Callback, connected-status and disconnect routes were subsequently implemented; see the later callback and dashboard lifecycle sections below.
 - [ ] No dashboard connect button is wired yet. The endpoint requires the dashboard's existing authenticated API request and a same-origin Origin header; deployment must configure a reachable local callback URI and matching Twitch developer-console redirect.
 - [ ] Handler-level tests and all repository tests remain unexecuted. No live Twitch authorization or EventSub connection was performed. No GitHub Actions were used.
 
@@ -432,7 +432,7 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Callback validates the request Host against the fixed configured redirect host/port and exchanges only the validated authorization code using the stored PKCE verifier and the exact configured redirect URI.
 - [x] Provider denial consumes the matching state transaction without attempting token exchange. Success and failure responses are bounded, do not expose provider descriptions, codes, state or tokens, and clear the browser binding cookie.
 - [x] Callback responses use the existing no-store, nosniff JSON response boundary; audit events record only coarse outcome names.
-- [ ] Dashboard connect/status/disconnect controls and handler-level callback regression tests remain outstanding. Automated tests, local validation and live Twitch authorization have not been executed.
+- [x] Dashboard connect/status/disconnect controls were subsequently implemented; see the lifecycle section below. Handler-level callback tests were added in `tests/test_twitch_oauth_webapp.py`.
 - [ ] Multi-process transaction-store locking and deployment-specific TLS/proxy configuration remain deployment considerations; the callback currently accepts only the configured local callback host model.
 
 
@@ -442,6 +442,15 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added authenticated same-origin `POST /api/v1/twitch/oauth/disconnect`. It performs remote token revocation before clearing local token storage; on revocation failure the local grant is retained and the API returns a generic failure.
 - [x] Added a Native Twitch bot account card in Stream & Integrations with connect, refresh-status and revoke/disconnect controls. Connect validates the returned authorization URL before navigating; disconnect requires explicit confirmation.
 - [x] Dashboard initialization refreshes account status independently of other panels. The UI distinguishes application credentials from the separately authorized bot account.
-- [ ] Handler-level API tests and browser interaction tests remain outstanding; automated tests have not been executed.
+- [x] Added HTTP handler regression tests for authenticated status, unauthenticated status rejection, disconnect, successful browser-bound callback and wrong-session rejection in `tests/test_twitch_oauth_webapp.py`.
+- [ ] Browser automation tests and the automated Python test suite remain unexecuted.
 - [ ] No live Twitch authorization, token refresh/revocation or EventSub/chat transport acceptance has been performed. The OAuth grant currently provides chat scopes only; native chat and EventSub are still separate implementation phases.
 - [ ] The callback uses the local HTTP deployment model currently enforced by the initiation handler. HTTPS/reverse-proxy support needs an explicit trusted-proxy and origin policy before enabling Secure-cookie deployments. No GitHub Actions were used.
+
+
+## Twitch OAuth handler regression coverage — December 23, 2026
+
+- [x] Added an offline HTTP-server integration test module for the actual dashboard handler routes.
+- [x] Covers authenticated status and token redaction, unauthenticated status rejection, authenticated disconnect delegation, successful callback with exact configured redirect URI and stored PKCE verifier, cookie clearing and single-use state, plus rejection of a callback from the wrong browser session.
+- [ ] Tests have been committed but not executed in this remote GitHub-only session. No live Twitch authorization/revocation or browser automation has been performed.
+- [ ] HTTPS/reverse-proxy support remains intentionally unsupported by the current local HTTP same-origin initiation policy; do not enable Secure-cookie deployment until trusted-proxy/origin handling is designed and tested.
