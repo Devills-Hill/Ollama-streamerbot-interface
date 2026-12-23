@@ -148,6 +148,7 @@ class ActionDefinitionTests(unittest.TestCase):
         for config in (
             {"message": ""},
             {"message": "x" * 1001},
+            {"message": "x" * 501, "platform": "twitch"},
             {"message": "hello", "platform": ["twitch"]},
             {"message": "hello", "platform": "discord"},
             {"message": "hello", "unknown": True},
