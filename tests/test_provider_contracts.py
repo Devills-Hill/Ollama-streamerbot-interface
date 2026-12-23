@@ -1,7 +1,7 @@
 import unittest
 
 from provider_contracts import (
-    Capability, DeliveryResult, NormalizedEvent, ProviderIdentity,
+    Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity,
 )
 
 
@@ -49,6 +49,17 @@ class ProviderContractTests(unittest.TestCase):
         self.assertEqual(result.status, "sent")
         with self.assertRaises(ValueError):
             DeliveryResult("native", "twitch", "maybe")
+
+
+    def test_outbound_message_validates_platform_and_bounded_text(self):
+        message = OutboundMessage(platform="twitch", message="hello")
+        self.assertEqual(message.message, "hello")
+        with self.assertRaises(ValueError):
+            OutboundMessage(platform="unknown", message="hello")
+        with self.assertRaises(ValueError):
+            OutboundMessage(platform="twitch", message=" ")
+        with self.assertRaises(ValueError):
+            OutboundMessage(platform="twitch", message="x" * 4097)
 
 
 if __name__ == "__main__":
