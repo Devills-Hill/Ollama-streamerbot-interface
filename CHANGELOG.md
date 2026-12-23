@@ -1,3 +1,8 @@
+## V1.3 — YouTube.UserTimedout field-level traceability
+- Revalidated exact draft-04 schema, nullability, integer duration and moderator/target/broadcast roles; no machine-readable required arrays.
+- Fixed event-specific URL/email redaction regex and expanded untrusted-field, optional-field and integer-boundary regression coverage.
+- Tests not run. YouTube inventory is complete; next source/event follows remaining-provider alphabetical roadmap order.
+
 ## V1.3 — YouTube.UserBanned field-level traceability
 - Revalidated draft-04 root/user/broadcast schemas: no machine-readable required arrays; moderator, targetUser and broadcast roles remain distinct.
 - Confirmed retained identity, role, resource and event values are untrusted; profile/image URLs are withheld and URL/email-shaped values are redacted.
