@@ -660,6 +660,36 @@ class ActionDefinitionStore:
             self._write(document)
             return document
 
+
+    def duplicate(self, action_id: Any, new_id: Any, expected_revision: Any) -> dict[str, Any]:
+        """Create a disabled copy with a fresh stable ID in one revision-checked write."""
+        _validate_id(action_id, "Action id")
+        _validate_id(new_id, "New action id")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            source = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if source is None:
+                raise KeyError("action_not_found")
+            if any(item["id"].casefold() == new_id.casefold() for item in document["actions"]):
+                raise ValueError("The new action ID is already in use.")
+            if len(document["actions"]) >= MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            duplicate = json.loads(json.dumps(source, ensure_ascii=False, allow_nan=False))
+            duplicate["id"] = new_id
+            duplicate["name"] = _bounded_text(source["name"][:_NAME_MAX - 7] + " (Copy)",
+                                               "Action name", _NAME_MAX)
+            duplicate["enabled"] = False
+            duplicate["options"]["enabled"] = False
+            document["actions"].append(validate_action_definition(duplicate))
+            document["revision"] += 1
+            self._write(document)
+            return document
+
     def delete(self, action_id: Any, expected_revision: Any) -> dict[str, Any]:
         _validate_id(action_id, "Action id")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
