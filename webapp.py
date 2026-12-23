@@ -4314,6 +4314,9 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         saved = QUEUE_POLICY_STORE.snapshot()["queues"]
                         live = runtime.native_action_service.snapshot()["queues"]
+                        if not _queue_policy_drift(saved, live):
+                            self.send_json(409, {"error": "No saved/live queue policy drift is currently detected."})
+                            return
                         saved_by_id = {item["id"]: item for item in saved}
                         policies = []
                         defaults = {"capacity": 100, "workers": 1, "action_capacity_percent": 25, "action_worker_percent": 50}
@@ -4349,6 +4352,10 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     try:
                         live = runtime.native_action_service.snapshot()["queues"]
+                        saved = QUEUE_POLICY_STORE.snapshot()["queues"]
+                        if not _queue_policy_drift(saved, live):
+                            self.send_json(409, {"error": "No saved/live queue policy drift is currently detected."})
+                            return
                         policies = [{
                             "id": item["id"], "capacity": item["capacity"], "workers": item["workers"],
                             "action_capacity_percent": item["action_capacity_percent"],
