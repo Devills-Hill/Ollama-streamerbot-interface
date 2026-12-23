@@ -63,6 +63,8 @@ class TwitchChatSender:
                     "broadcaster_id": self.broadcaster_user_id,
                     "sender_id": bot_user_id,
                     "message": message.message,
+                    **({"reply_parent_message_id": message.reply_parent_message_id}
+                       if message.reply_parent_message_id is not None else {}),
                 },
                 timeout=_TIMEOUT,
             )
