@@ -12,6 +12,42 @@ from pathlib import Path
 
 MAX_BYTES = 256 * 1024
 MAX_HISTORY = 100
+
+# The outbox is a single-writer component. Hold an advisory process lock for
+# the lifetime of the process; never unlink the lock file (which would permit
+# inode-split locking during concurrent startup).
+_OUTBOX_PROCESS_LOCKS = {}
+_OUTBOX_PROCESS_LOCKS_GUARD = threading.Lock()
+
+
+def _acquire_outbox_process_lock(path):
+    lock_path = Path(path).with_name("recovery-checkpoint-outbox.lock")
+    key = str(lock_path.absolute())
+    with _OUTBOX_PROCESS_LOCKS_GUARD:
+        if key in _OUTBOX_PROCESS_LOCKS:
+            return _OUTBOX_PROCESS_LOCKS[key]
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(lock_path, flags, 0o600)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise OSError("Outbox process lock is not a regular file.")
+            if os.name == "posix":
+                if stat.S_IMODE(info.st_mode) & 0o077:
+                    raise OSError("Outbox process lock permissions are too broad.")
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            else:
+                import msvcrt
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        except Exception:
+            os.close(fd)
+            raise
+        _OUTBOX_PROCESS_LOCKS[key] = fd
+        return fd
+
 MAX_ATTEMPTS = 12
 BASE_BACKOFF_SECONDS = 5
 MAX_BACKOFF_SECONDS = 3600
@@ -118,6 +154,7 @@ class RecoveryCheckpointOutbox:
 
     def __init__(self, path, max_attempts=MAX_ATTEMPTS):
         self.path = Path(path)
+        self._process_lock_fd = _acquire_outbox_process_lock(self.path)
         self.max_attempts = max(1, min(int(max_attempts), 100))
         self._lock = threading.RLock()
         self._inflight = False
@@ -530,6 +567,13 @@ class UnavailableRecoveryCheckpointOutbox:
     def __init__(self, category, path=None):
         self.category = category if category in {"storage_unavailable", "integrity_or_schema_error"} else "unavailable"
         self.path = Path(path) if path is not None else None
+        self._process_lock_fd = None
+        self._process_lock_error = None
+        if self.path is not None:
+            try:
+                self._process_lock_fd = _acquire_outbox_process_lock(self.path)
+            except OSError:
+                self._process_lock_error = "process_lock_unavailable"
         self._restore_restart_required = False
         self._restore_degraded = False
         self._lock = threading.RLock()
@@ -645,8 +689,8 @@ class UnavailableRecoveryCheckpointOutbox:
         if len(payload) > MAX_BYTES:
             raise ValueError("Restored outbox exceeds its storage limit.")
         with self._lock:
-            if self.path is None or self._restore_degraded or self._restore_restart_required:
-                raise OSError("Outbox recovery cannot proceed in the current process.")
+            if self.path is None or self._process_lock_error or self._restore_degraded or self._restore_restart_required:
+                raise OSError("Outbox recovery cannot proceed while storage ownership is unavailable or restart is required.")
             parent_fd = self._open_parent_directory()
             recovery_fd = -1
             evidence_fd = -1
@@ -767,7 +811,8 @@ class UnavailableRecoveryCheckpointOutbox:
     def snapshot(self):
         return {
             "status": "degraded" if self._restore_degraded else ("restored_restart_required" if self._restore_restart_required else "unavailable"),
-            "category": self.category,
+            "category": self._process_lock_error or self.category,
+            "process_lock": "unavailable" if self._process_lock_error else "held",
             "revision": None,
             "pending": None,
             "history": [],
