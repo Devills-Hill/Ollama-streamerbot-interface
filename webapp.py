@@ -2498,6 +2498,16 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {"error": "Invocation journal is unavailable or failed integrity validation."})
+        elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit":
+            try:
+                query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
+                limit = max(1, min(int(query.get("limit", ["50"])[0]), 100))
+                records = [item for item in read_recent_audit_events(100)
+                           if item.get("event", "").startswith("native_action_invocation_")]
+                self.send_json(200, {"records": records[-limit:], "retained": len(records[-limit:]),
+                                     "limit": limit, "replayed": False})
+            except (ValueError, OSError, UnicodeError, json.JSONDecodeError):
+                self.send_json(400, {"error": "Recovery transaction audit is unavailable or the limit is invalid."})
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
                 query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
