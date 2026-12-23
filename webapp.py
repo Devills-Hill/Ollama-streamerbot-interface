@@ -4276,7 +4276,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(500, {"error": "Saved queue policies could not be reconciled safely."})
                     return
                 with RUNTIME_LOCK:
-                    QUEUE_POLICY_RECOVERY = {"status": "healthy" if saved else "not_configured", "category": None}
+                    QUEUE_POLICY_RECOVERY.update({"status": "healthy" if saved else "not_configured", "category": None})
                 append_audit_event("native_action_queue_policy_reconciled")
                 self.send_json(200, {
                     "reconciled": True,
