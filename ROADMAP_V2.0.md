@@ -4127,3 +4127,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Resolve deeply nested TRUE/group and ELSE destinations consistently, with ELSE accepted only for condition nodes.
 - [x] Consume and clear both one-shot target markers on every insertion attempt, including stale-target fallback to the action root.
 - [ ] Browser-check all three insertion controls at root and multiple nested TRUE/ELSE levels, including stale targets after deleting a parent. No GitHub Actions.
+
+## Native Actions — reusable-set nested insertion correction — December 24, 2026
+
+- [x] Audit reusable-set insertion against the shared nested insertion-target resolver.
+- [x] Insert copied reusable steps into the currently selected root, group/TRUE, or condition ELSE destination rather than always appending at action root.
+- [x] Preserve fresh recursive IDs across copied TRUE and ELSE descendants before insertion.
+- [ ] Browser-check reusable-set insertion at root and nested TRUE/ELSE levels; save/reload and verify branch placement and ID uniqueness. No GitHub Actions.
