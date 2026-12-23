@@ -63,7 +63,9 @@ class ActionInvocationJournal:
             if (not isinstance(item, dict) or not isinstance(item.get("job_id"), str)
                     or not isinstance(item.get("action_id"), str)
                     or not isinstance(item.get("queue_id"), str)
-                    or item.get("status") not in {"pending", "running"} | TERMINAL):
+                    or not isinstance(item.get("status"), str)
+                    or item.get("status") not in {"pending", "running"} | TERMINAL
+                    or ("acknowledged_at" in item and not isinstance(item.get("acknowledged_at"), str))):
                 raise ValueError("Invocation journal record is invalid.")
         return doc
 
