@@ -244,6 +244,9 @@ class NativeTwitchModerationAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             oauth = FakeOAuth()
             oauth.store.status.return_value["scopes"].append(MODERATION_SCOPE)
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
             sender = Mock()
             sender.timeout_user.return_value = __import__("provider_contracts").DeliveryResult(
                 "twitch", "twitch", "sent", detail="confirmed")
