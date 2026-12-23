@@ -1,0 +1,124 @@
+"""Reusable, validated native sub-action sets with revisioned persistence."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+
+from action_definitions import _validate_steps
+
+MAX_SETS = 200
+MAX_SET_BYTES = 256 * 1024
+
+
+def validate_subaction_set(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict) or set(value) - {"schema_version", "id", "name", "description", "subactions"}:
+        raise ValueError("Reusable sub-action set contains unsupported fields.")
+    if value.get("schema_version", 1) != 1:
+        raise ValueError("Unsupported reusable sub-action set schema version.")
+    set_id, name = value.get("id"), value.get("name")
+    description = value.get("description", "")
+    if not isinstance(set_id, str) or not set_id or len(set_id) > 128 or not set_id.replace("-", "").replace("_", "").isalnum():
+        raise ValueError("Reusable set ID is invalid.")
+    if not isinstance(name, str) or not name.strip() or len(name) > 160:
+        raise ValueError("Reusable set name must be 1–160 characters.")
+    if not isinstance(description, str) or len(description) > 2000:
+        raise ValueError("Reusable set description must be at most 2000 characters.")
+    steps = _validate_steps(value.get("subactions"))
+    ids: list[str] = []
+    def collect(items: list[dict[str, Any]]) -> None:
+        for step in items:
+            ids.append(step["id"].casefold())
+            collect(step.get("children", []))
+    collect(steps)
+    if len(ids) != len(set(ids)):
+        raise ValueError("Reusable set sub-action IDs must be unique.")
+    normalized = {"schema_version": 1, "id": set_id, "name": name.strip(),
+                  "description": description.strip(), "subactions": steps}
+    if len(json.dumps(normalized, ensure_ascii=False).encode("utf-8")) > MAX_SET_BYTES:
+        raise ValueError("Reusable sub-action set exceeds the storage limit.")
+    return normalized
+
+
+class ReusableSubactionSetStore:
+    """Atomic revision-checked CRUD store; sets are templates, never executable alone."""
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {"schema_version": 1, "revision": 0, "sets": []}
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Reusable sub-action sets are unreadable.") from exc
+        if (not isinstance(raw, dict) or raw.get("schema_version") != 1
+                or isinstance(raw.get("revision"), bool) or not isinstance(raw.get("revision"), int)
+                or raw["revision"] < 0 or not isinstance(raw.get("sets"), list)
+                or len(raw["sets"]) > MAX_SETS):
+            raise ValueError("Reusable sub-action set document is invalid.")
+        sets = [validate_subaction_set(item) for item in raw["sets"]]
+        ids = [item["id"].casefold() for item in sets]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Reusable sub-action set IDs must be unique.")
+        return {"schema_version": 1, "revision": raw["revision"], "sets": sets}
+
+    def _write(self, document: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".native-subaction-sets-", dir=self.path.parent)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(document, handle, ensure_ascii=False, separators=(",", ":"))
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.path)
+            try:
+                os.chmod(self.path, 0o600)
+            except OSError:
+                pass
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return self._read()
+
+    def save(self, value: Any, expected_revision: Any) -> dict[str, Any]:
+        item = validate_subaction_set(value)
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            items = [entry for entry in document["sets"] if entry["id"].casefold() != item["id"].casefold()]
+            if len(items) == len(document["sets"]) and len(items) >= MAX_SETS:
+                raise ValueError("Reusable sub-action set limit reached.")
+            items.append(item)
+            document = {"schema_version": 1, "revision": document["revision"] + 1, "sets": items}
+            self._write(document)
+            return document
+
+    def delete(self, set_id: Any, expected_revision: Any) -> dict[str, Any]:
+        if not isinstance(set_id, str) or not set_id:
+            raise ValueError("Reusable set ID is invalid.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            items = [entry for entry in document["sets"] if entry["id"].casefold() != set_id.casefold()]
+            if len(items) == len(document["sets"]):
+                raise KeyError("set_not_found")
+            document = {"schema_version": 1, "revision": document["revision"] + 1, "sets": items}
+            self._write(document)
+            return document
