@@ -17,7 +17,7 @@
 - Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema.
 - Expanded regression coverage for adversarial tint/color/device/identity/settings/content values, malformed/null payloads and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - [x] `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged` — field-level schema traceability refreshed.
-- Next sequential field-level audit: `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged` follow-up inventory check, then continue with the next unchecked Elgato event in catalogue order.
+- Next sequential field-level audit: `Elgato.CameraHubWebcamMirrored`.
 
 ## Latest field-level traceability audit — `Elgato.CameraHubWebcamLiveWhiteBalanceChanged`
 
