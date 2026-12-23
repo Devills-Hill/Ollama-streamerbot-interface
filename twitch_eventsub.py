@@ -514,6 +514,8 @@ class TwitchEventSubWebSocketClient:
         self.bot_user_id = bot_user_id
         self.subscription_client = subscription_client
         self.broadcaster_subscription_client = broadcaster_subscription_client
+        self.broadcaster_subscriptions_status = "not_configured"
+        self.broadcaster_subscriptions_error = ""
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
         self._factory = websocket_factory
@@ -704,12 +706,23 @@ class TwitchEventSubWebSocketClient:
                 broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
             )
         if self.broadcaster_subscription_client is not None:
-            result["reward_redemptions"] = self.broadcaster_subscription_client.subscribe_reward_redemptions(
-                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
-            )
-            result["channel_subscriptions"] = self.broadcaster_subscription_client.subscribe_channel_subscriptions(
-                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
-            )
+            try:
+                result["reward_redemptions"] = self.broadcaster_subscription_client.subscribe_reward_redemptions(
+                    broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
+                )
+                result["channel_subscriptions"] = self.broadcaster_subscription_client.subscribe_channel_subscriptions(
+                    broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
+                )
+                self.broadcaster_subscriptions_status = "enabled"
+                self.broadcaster_subscriptions_error = ""
+            except Exception as exc:
+                # Broadcaster-only event permissions are optional to the bot's
+                # chat/follow/raid connection; never take that transport down.
+                self.broadcaster_subscriptions_status = "unavailable"
+                self.broadcaster_subscriptions_error = type(exc).__name__
+                result["broadcaster_subscriptions"] = {
+                    "status": "unavailable", "reason": type(exc).__name__,
+                }
         self._session_id = session_id
         return result
 
