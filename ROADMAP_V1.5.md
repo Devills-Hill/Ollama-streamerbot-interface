@@ -332,9 +332,9 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added authenticated, origin-checked `POST /api/v1/twitch/credentials` with revision conflict protection, private-file persistence and explicit clear behavior.
 - [x] Added dashboard fields and save/clear/refresh controls. The secret input is cleared after a successful save; the browser never receives a stored secret.
 - [x] Environment-provided credentials remain supported. Clearing dashboard storage does not delete or override environment configuration.
-- [ ] Dashboard controls currently manage application credentials only; they do not complete broadcaster/bot OAuth consent, configure native viewer lookup selection, or establish EventSub/chat connectivity.
+- [x] Dashboard controls manage application credentials and the separate native viewer-lookup selection. They do not complete broadcaster/bot OAuth consent or establish EventSub/chat connectivity.
 - [ ] Credential API and browser integration tests have not been executed. Add focused endpoint tests and verify that unauthenticated, cross-origin, stale-revision and malformed requests cannot change credential storage.
-- [ ] Next: add explicit native viewer-lookup source selection/status and connect the selection to persisted settings. Then begin native Twitch user OAuth only after its exact required roles/scopes and callback/deployment model are documented. No GitHub Actions were used.
+- [x] Added explicit native viewer-lookup source selection and persisted setting; see the December 23 source-selection section below.\n- [ ] Next: document native Twitch user OAuth only after its exact required roles/scopes and callback/deployment model are established. No GitHub Actions were used.
 
 
 ## Native Twitch viewer-lookup source selection — December 23, 2026
