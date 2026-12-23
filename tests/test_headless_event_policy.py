@@ -14141,6 +14141,13 @@ def test_elgato_camera_hub_webcam_white_balance_changed_is_opaque_and_source_iso
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamWhiteBalanceChanged" in result
     assert "no published WebSocket payload schema" in result
+    for boundary in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "ignore the entire data object",
+        "generated examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert boundary in result
     for secret in (
         "5600", "-12", "warm", "cool", "manual", "3200", "0.008",
         "800", "Private camera", "private-camera-id", "Private webcam",
