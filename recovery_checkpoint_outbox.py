@@ -18,6 +18,7 @@ MAX_HISTORY = 100
 # inode-split locking during concurrent startup).
 _OUTBOX_PROCESS_LOCKS = {}
 _OUTBOX_PROCESS_LOCKS_GUARD = threading.Lock()
+_OUTBOX_ACTIVE_INSTANCES = set()
 
 
 def _acquire_outbox_process_lock(path):
@@ -154,7 +155,12 @@ class RecoveryCheckpointOutbox:
 
     def __init__(self, path, max_attempts=MAX_ATTEMPTS):
         self.path = Path(path)
-        self._process_lock_fd = _acquire_outbox_process_lock(self.path)
+        self._process_lock_key = str(self.path.absolute())
+        with _OUTBOX_PROCESS_LOCKS_GUARD:
+            if self._process_lock_key in _OUTBOX_ACTIVE_INSTANCES:
+                raise BlockingIOError("This process already owns an outbox instance for the data path.")
+            self._process_lock_fd = _acquire_outbox_process_lock(self.path)
+            _OUTBOX_ACTIVE_INSTANCES.add(self._process_lock_key)
         self.max_attempts = max(1, min(int(max_attempts), 100))
         self._lock = threading.RLock()
         self._inflight = False
@@ -162,7 +168,12 @@ class RecoveryCheckpointOutbox:
         self._inflight_entry = None
         self._restore_restart_required = False
         self._restore_degraded = False
-        self._document = self._load()
+        try:
+            self._document = self._load()
+        except Exception:
+            with _OUTBOX_PROCESS_LOCKS_GUARD:
+                _OUTBOX_ACTIVE_INSTANCES.discard(self._process_lock_key)
+            raise
 
     @staticmethod
     def _empty():
@@ -570,9 +581,14 @@ class UnavailableRecoveryCheckpointOutbox:
         self.path = Path(path) if path is not None else None
         self._process_lock_fd = None
         self._process_lock_error = None
+        self._process_lock_key = str(self.path.absolute()) if self.path is not None else None
         if self.path is not None:
             try:
-                self._process_lock_fd = _acquire_outbox_process_lock(self.path)
+                with _OUTBOX_PROCESS_LOCKS_GUARD:
+                    if self._process_lock_key in _OUTBOX_ACTIVE_INSTANCES:
+                        raise BlockingIOError("This process already owns an outbox instance for the data path.")
+                    self._process_lock_fd = _acquire_outbox_process_lock(self.path)
+                    _OUTBOX_ACTIVE_INSTANCES.add(self._process_lock_key)
             except OSError:
                 self._process_lock_error = "process_lock_unavailable"
         self._restore_restart_required = False
