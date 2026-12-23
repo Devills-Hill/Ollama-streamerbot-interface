@@ -180,3 +180,21 @@ class ActionInvocationJournal:
             doc = self._read()
             return {"revision": doc["revision"], "records": [dict(r) for r in doc["records"]],
                     "retained": len(doc["records"]), "recovery": dict(self._recovery)}
+
+
+class UnavailableActionInvocationJournal:
+    """Fail-closed sentinel used when the durable journal cannot be opened safely."""
+
+    unavailable = True
+
+    def __init__(self, category: str = "storage_unavailable") -> None:
+        self.category = category if category in {"unsafe_or_invalid_document", "storage_unavailable"} else "storage_unavailable"
+
+    def record(self, job_id: str, action_id: str, queue_id: str, status: str) -> dict[str, Any]:
+        raise OSError("Durable invocation journal is unavailable.")
+
+    def acknowledge_interrupted(self, job_ids: list[str]) -> dict[str, Any]:
+        raise OSError("Durable invocation journal is unavailable.")
+
+    def snapshot(self) -> dict[str, Any]:
+        raise OSError("Durable invocation journal is unavailable.")
