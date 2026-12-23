@@ -1090,3 +1090,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Add focused transport, OAuth callback, adapter, action-service and webapp regression tests; tests are not yet executed.
 - [ ] Verify OAuth callback/browser behavior and moderator membership with a controlled account. No live moderation call has been made.
 - [ ] Add further moderation operations only with separate schemas, permissions, audit treatment and response verification. No GitHub Actions.
+
+
+#### Twitch timeout moderation — integration and verification update
+
+- [x] Wire the dedicated moderator OAuth grant into the native Twitch adapter without changing chat or broadcaster OAuth scopes.
+- [x] Register the timeout executor in the native action service and route it through the runtime's outbound side-effect lock and current safety callback.
+- [x] Add regression coverage for Helix timeout response identity, missing scope, invalid duration, ambiguous network outcomes, trusted event actor targeting, and isolated OAuth route/store configuration.
+- [x] Expose the timeout action in the Actions sub-action selector and add duration/reason controls; dashboard JavaScript was syntax-parsed successfully.
+- [ ] Python test suite remains unexecuted; no live Twitch authorization or moderation request has been performed.
+- [ ] Browser-level OAuth callback and controlled moderator membership acceptance remain release gates. No GitHub Actions.
