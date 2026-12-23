@@ -25,6 +25,7 @@ class NativeActionTimerScheduler:
         self.active_check = active_check
         self.poll_seconds = float(poll_seconds)
         self._lock = threading.RLock()
+        self._tick_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._deadlines: dict[tuple[str, str], float] = {}
@@ -67,60 +68,97 @@ class NativeActionTimerScheduler:
         self._deadlines[key] = now + interval + jitter
 
     def _tick(self) -> None:
-        with self._lock:
-            now = time.monotonic()
+        # Serialize timer iterations without holding the state lock across
+        # definition reads, callbacks or queue submission.
+        with self._tick_lock:
+            with self._lock:
+                if self._stop.is_set() or self._safety_check is None:
+                    return
+                safety = self._safety_check
             snapshot = self.definitions.snapshot()
+            now = time.monotonic()
             active: set[tuple[str, str]] = set()
             for action in snapshot.get("actions", []):
+                if self._stop.is_set():
+                    break
                 if not isinstance(action, Mapping) or action.get("enabled") is not True:
                     continue
-                if action.get("options", {}).get("enabled") is not True:
+                options = action.get("options", {})
+                if not isinstance(options, Mapping) or options.get("enabled") is not True:
                     continue
                 action_id = action.get("id")
                 for trigger in action.get("triggers", []):
+                    if self._stop.is_set():
+                        break
                     if not isinstance(trigger, Mapping) or trigger.get("type") != "timer.interval" or trigger.get("enabled") is not True:
                         continue
+                    config = trigger.get("config", {})
+                    if not isinstance(config, Mapping):
+                        continue
                     trigger_id = trigger.get("id")
-                    interval = trigger.get("config", {}).get("interval_seconds")
+                    interval = config.get("interval_seconds")
                     if (not isinstance(action_id, str) or not isinstance(trigger_id, str)
                             or isinstance(interval, bool) or not isinstance(interval, int)
                             or not 5 <= interval <= 86400):
                         continue
                     key = (action_id, trigger_id)
                     active.add(key)
-                    due = self._deadlines.get(key)
-                    if due is None:
-                        self._schedule_next(key, now, interval)
+                    with self._lock:
+                        due = self._deadlines.get(key)
+                        if due is None:
+                            self._schedule_next(key, now, interval)
+                            continue
+                        if now < due:
+                            continue
+                    if self._stop.is_set():
+                        break
+                    try:
+                        if safety() is not True:
+                            with self._lock:
+                                self._deadlines[key] = time.monotonic() + min(interval, 5)
+                            continue
+                    except Exception as exc:
+                        with self._lock:
+                            self._last_error = type(exc).__name__
+                            self._deadlines[key] = time.monotonic() + min(interval, 5)
                         continue
-                    if now < due:
-                        continue
-                    safety = self._safety_check
-                    if safety is None or safety() is not True:
-                        self._deadlines[key] = now + min(interval, 5)
-                        continue
+                    if self._stop.is_set():
+                        break
                     if self.active_check is not None:
                         try:
                             if self.active_check(action_id) is True:
-                                self._skipped_overlaps += 1
-                                self._schedule_next(key, now, interval)
+                                with self._lock:
+                                    self._skipped_overlaps += 1
+                                    self._schedule_next(key, time.monotonic(), interval)
                                 continue
                         except Exception as exc:
-                            self._last_error = type(exc).__name__
-                            self._deadlines[key] = now + min(interval, 5)
+                            with self._lock:
+                                self._last_error = type(exc).__name__
+                                self._deadlines[key] = time.monotonic() + min(interval, 5)
                             continue
+                    if self._stop.is_set():
+                        break
                     context = ExecutionContext(arguments={
                         "event_type": "timer.interval",
                         "matched_trigger_types": ["timer.interval"],
                         "trigger_id": trigger_id,
                     })
+                    # The worker rechecks this stop-aware guard before any
+                    # action side effect, even if shutdown races submission.
+                    def timer_safety_check(base=safety):
+                        return not self._stop.is_set() and base() is True
                     try:
-                        self.submit(action_id, safety_check=safety, context=context)
+                        if not self._stop.is_set():
+                            self.submit(action_id, safety_check=timer_safety_check, context=context)
                     except Exception as exc:
-                        self._last_error = type(exc).__name__
-                    # Never burst/catch up after delays, queue pauses or downtime.
-                    self._schedule_next(key, now, interval)
-            self._deadlines = {key: value for key, value in self._deadlines.items() if key in active}
-            self._jitter_by_trigger = {key: value for key, value in self._jitter_by_trigger.items() if key in active}
+                        with self._lock:
+                            self._last_error = type(exc).__name__
+                    with self._lock:
+                        self._schedule_next(key, time.monotonic(), interval)
+            with self._lock:
+                if not self._stop.is_set():
+                    self._deadlines = {key: value for key, value in self._deadlines.items() if key in active}
+                    self._jitter_by_trigger = {key: value for key, value in self._jitter_by_trigger.items() if key in active}
 
     def stop(self, *, timeout: float = 2.0) -> None:
         with self._lock:
