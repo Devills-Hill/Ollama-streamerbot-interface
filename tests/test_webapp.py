@@ -2761,3 +2761,21 @@ class NativeActionSubactionHelpTests(unittest.TestCase):
         self.assertIn('["Requirements",help.requirements]', script)
         self.assertIn('row.append(helpDetails)', script)
         self.assertIn('renderSubactionHelp(byId("actions-step-type").value)', script)
+
+
+class NativeActionUndoRedoTests(unittest.TestCase):
+    def test_editor_exposes_undo_redo_and_bounded_draft_history(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-undo"', page)
+        self.assertIn('id="actions-redo"', page)
+        self.assertIn('undoStack:[],redoStack:[],lastSnapshot:null', script)
+        self.assertIn('if(state.undoStack.length>100)state.undoStack.shift()', script)
+        self.assertIn('const undoDraft=()=>', script)
+        self.assertIn('const redoDraft=()=>', script)
+        self.assertIn('const restoreDraftSnapshot=', script)
+        self.assertIn('resetDraftHistory();render();status("Loaded "', script)
+        self.assertIn('state.actions=data.actions;state.dirty=false;resetDraftHistory()', script)
+        self.assertIn('byId("actions-undo").addEventListener("click",undoDraft)', script)
+        self.assertIn('byId("actions-redo").addEventListener("click",redoDraft)', script)
