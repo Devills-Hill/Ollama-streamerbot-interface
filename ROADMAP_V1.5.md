@@ -631,3 +631,6 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] No execution engine, queue scheduler, pending list or execution history is connected. The editor cannot invoke workflows.
 - [ ] Tests are committed but unexecuted in this remote GitHub-only session; browser interaction checks remain open. No GitHub Actions were used.
 - [ ] Next: improve typed trigger/sub-action configuration editors and nested group authoring before implementing any execution engine.
+
+
+- [x] Follow-up editor fix: field edits are mirrored into the draft model immediately, so filtering the action list does not discard unsaved field changes; failed initial loads can be retried by reopening the Actions tab.
