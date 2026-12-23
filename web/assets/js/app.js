@@ -6506,6 +6506,35 @@ void initialiseDashboardAccess();
      evidenceRoot.textContent="No preserved pre-restore outbox evidence files detected.";
     }
    }
+   const restoreTempInventory=state.outbox_restore_temps||{};
+   const restoreTempRoot=$("actions-recovery-outbox-temp-inventory");
+   if(restoreTempRoot){
+    restoreTempRoot.replaceChildren();
+    if(restoreTempInventory.status==="detected"){
+     const heading=document.createElement("strong");
+     heading.textContent="Abandoned outbox restore temporary files detected ("+(restoreTempInventory.count??restoreTempInventory.items?.length??0)+")";
+     restoreTempRoot.append(heading);
+     const note=document.createElement("p");note.className="muted";
+     note.textContent="These exact-name temporary artifacts may be remnants of interrupted restores. Inventory is metadata-only: files are not opened, promoted, deleted or modified. Preserve and inspect them before manual recovery.";
+     restoreTempRoot.append(note);
+     for(const item of restoreTempInventory.items||[]){
+      const row=document.createElement("p");row.className="muted";
+      row.textContent=item.filename+" · "+(item.size_bytes??"unknown")+" bytes · "+(item.modified_at||"timestamp unavailable")+" · "+(item.category||"unverified");
+      restoreTempRoot.append(row);
+     }
+     if(restoreTempInventory.truncated===true){
+      const limit=document.createElement("p");limit.className="muted";
+      limit.textContent="Inventory capped at 16 files; additional matching temporary files may exist.";
+      restoreTempRoot.append(limit);
+     }
+    }else if(restoreTempInventory.status==="unavailable"){
+     const note=document.createElement("p");note.className="muted";
+     note.textContent="Abandoned restore temporary-file inventory unavailable ("+(restoreTempInventory.category||"unknown")+"). No automatic cleanup or recovery was attempted.";
+     restoreTempRoot.append(note);
+    }else{
+     restoreTempRoot.textContent="No abandoned outbox restore temporary files detected at startup.";
+    }
+   }
    const anchorEvidence=state.anchor_evidence||{};
    if(evidenceRoot&&anchorEvidence.status!=="not_attempted"){
     const section=document.createElement("section");section.className="card";
