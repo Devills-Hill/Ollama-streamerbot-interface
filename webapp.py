@@ -46,6 +46,7 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
+from action_invocation_journal import ActionInvocationJournal
 from moderation_audit import ModerationAuditStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
@@ -90,7 +91,8 @@ ACTION_EXECUTION_HISTORY = ActionExecutionHistoryStore(DATA_DIR / "action_execut
 MODERATION_AUDIT = ModerationAuditStore(DATA_DIR / "moderation_audit.json")
 QUEUE_POLICY_STORE = QueuePolicyStore(DATA_DIR / "native_action_queue_policies.json")
 QUEUE_POLICY_LOCK = threading.RLock()
-ACTION_QUEUE_SCHEDULER = ActionQueueScheduler()
+ACTION_INVOCATION_JOURNAL = ActionInvocationJournal(DATA_DIR / "native_action_invocations.json")
+ACTION_QUEUE_SCHEDULER = ActionQueueScheduler(invocation_journal=ACTION_INVOCATION_JOURNAL)
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
 TWITCH_OAUTH_COOKIE_SECURE = os.environ.get("TWITCH_OAUTH_COOKIE_SECURE", "false").strip().lower() == "true"
