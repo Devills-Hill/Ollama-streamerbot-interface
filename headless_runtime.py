@@ -531,7 +531,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             broadcaster_user_id=broadcaster_id.strip(),
             broadcaster_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-broadcaster-user-token.json",
-                required_scopes=frozenset({"channel:read:subscriptions"}),
+                required_scopes=frozenset({"channel:read:subscriptions", "channel:read:redemptions"}),
             ),
             on_event=self.queue_normalized_provider_event,
             on_status=lambda state, detail="": self._native_twitch_status(
