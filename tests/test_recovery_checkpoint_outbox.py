@@ -207,6 +207,22 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 sentinel.preview_restore(backup)
 
+    def test_unavailable_restore_never_deletes_unowned_temp_collision(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "recovery-checkpoint-outbox.json"
+            backup = RecoveryCheckpointOutbox(root / "source.json").export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            collision = root / (".recovery-checkpoint-outbox-restore-" + "1" * 32 + ".tmp")
+            collision.write_bytes(b"unowned")
+            with patch("recovery_checkpoint_outbox.secrets.token_hex", return_value="1" * 32):
+                with self.assertRaises(FileExistsError):
+                    sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertEqual(collision.read_bytes(), b"unowned")
+            self.assertEqual(active.exists(), False)
+
     def test_unavailable_restore_replace_failure_keeps_original_and_evidence(self):
         from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
         with tempfile.TemporaryDirectory() as directory:
