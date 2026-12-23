@@ -11828,8 +11828,13 @@ def test_elgato_camera_hub_prompter_selected_chapter_changed_is_opaque_and_sourc
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubPrompterSelectedChapterChanged", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated examples", "sibling event contracts", "opaque and silent",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterSelectedChapterChanged"
     )
@@ -12429,7 +12434,13 @@ def test_elgato_camera_hub_webcam_auto_white_balance_enabled_is_opaque_and_sourc
         payload, "CameraHubWebcamAutoWhiteBalanceEnabled", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoWhiteBalanceEnabled" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "No payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "identity roles" in result
+    assert "Ignore the entire data object" in result
     for secret in (
         "True", "automatic", "continuous", "5600", "12", "manual",
         "Private lens", "private-lens-id", "Private webcam", "private-webcam-id",
