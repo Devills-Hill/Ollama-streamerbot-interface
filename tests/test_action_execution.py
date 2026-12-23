@@ -144,5 +144,27 @@ class ExecutionContextScopeIntegrationTests(unittest.TestCase):
         self.assertFalse(parent.lookup("child_only").found)
 
 
+class ExecutionHistoryIntegrationTests(unittest.TestCase):
+    def test_engine_appends_completed_and_disabled_results_when_store_is_supplied(self):
+        import tempfile
+        from pathlib import Path
+        from action_history import ActionExecutionHistoryStore
+        with tempfile.TemporaryDirectory() as directory:
+            history = ActionExecutionHistoryStore(Path(directory) / "history.json")
+            registry = SubActionExecutorRegistry()
+            registry.register("noop", lambda config, context, cancel: None)
+            engine = ActionExecutionEngine(registry, history_store=history)
+            engine.execute(action([step("one", "noop")]))
+            engine.execute(action([], enabled=False))
+            snapshot = history.snapshot()
+            self.assertEqual(snapshot["retained"], 2)
+            self.assertEqual(snapshot["records"][0]["status"], "not_enabled")
+            self.assertEqual(snapshot["records"][1]["status"], "completed")
+
+    def test_engine_rejects_invalid_history_store(self):
+        with self.assertRaises(ValueError):
+            ActionExecutionEngine(SubActionExecutorRegistry(), history_store=object())
+
+
 if __name__ == "__main__":
     unittest.main()
