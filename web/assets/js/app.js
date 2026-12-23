@@ -5448,13 +5448,14 @@ void initialiseDashboardAccess();
   let target=action.subactions;
   const elseId=state.targetElseId,groupId=state.targetGroupId;
   state.targetElseId=null;state.targetGroupId=null;
-  if(elseId){const parent=findNestedStep(action.subactions,elseId);if(parent?.type==="condition"){if(!Array.isArray(parent.else_children))parent.else_children=[];return parent.else_children}return target}
-  if(groupId){const parent=findNestedStep(action.subactions,groupId);if(parent&&Array.isArray(parent.children))return parent.children}
+  if(elseId){const parent=findNestedStep(action.subactions,elseId);if(parent?.type==="condition"){if(!Array.isArray(parent.else_children))parent.else_children=[];return parent.else_children}status("The selected ELSE insertion target no longer exists. Choose a branch again.");return null}
+  if(groupId){const parent=findNestedStep(action.subactions,groupId);if(parent&&Array.isArray(parent.children))return parent.children;status("The selected group insertion target no longer exists. Choose a group again.");return null}
   return target;
  };
  const quickAddStep=type=>{
   const action=selected();if(!action)return;
-  appendStep(consumeInsertionTarget(action),type,"");markDirty();renderDetail();
+  const destination=consumeInsertionTarget(action);if(!destination)return;
+  appendStep(destination,type,"");markDirty();renderDetail();
  };
 
  const setEnabled=enabled=>{
@@ -5893,8 +5894,9 @@ void initialiseDashboardAccess();
  const insertSelectedSubactionSet=()=>{
   const action=selected(),item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
   if(!action||!item)return;
+  const destination=consumeInsertionTarget(action);if(!destination)return;
   const copies=JSON.parse(JSON.stringify(item.subactions));regenerateSubactionIds(copies);
-  consumeInsertionTarget(action).push(...copies);markDirty();renderDetail();
+  destination.push(...copies);markDirty();renderDetail();
   status("Inserted "+copies.length+" sub-action(s) from "+item.name+" with fresh IDs at the selected branch. Save the action to persist the insertion.");
  };
  const deleteSelectedSubactionSet=async()=>{
@@ -6049,11 +6051,13 @@ void initialiseDashboardAccess();
  renderSubactionHelp(byId("actions-step-type").value);
  byId("actions-add-step").addEventListener("click",()=>{
   const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();
-  appendStep(consumeInsertionTarget(a),type,value);byId("actions-step-value").value="";markDirty();renderDetail();
+  const destination=consumeInsertionTarget(a);if(!destination)return;
+  appendStep(destination,type,value);byId("actions-step-value").value="";markDirty();renderDetail();
  });
  byId("actions-add-group").addEventListener("click",()=>{
   const a=selected();if(!a)return;const group={id:"group-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"group",enabled:true,name:"New group",config:{random:false},children:[]};
-  consumeInsertionTarget(a).push(group);markDirty();renderDetail();
+  const destination=consumeInsertionTarget(a);if(!destination)return;
+  destination.push(group);markDirty();renderDetail();
  });
  renderQuickAdd();
  document.querySelector('[data-tab-link="actions"],#tab-actions')?.addEventListener("click",()=>{if(!state.loaded){state.loaded=true;void load()}});
