@@ -126,6 +126,7 @@ class ActionDefinitionTests(unittest.TestCase):
         self.assertEqual(normalized["triggers"][0]["config"]["minimum_cost"], 100)
         for config in (
             {"status": "pending"},
+            {"status": ["unfulfilled"]},
             {"minimum_cost": True},
             {"maximum_cost": 10_000_001},
             {"minimum_cost": 501, "maximum_cost": 500},
