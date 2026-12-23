@@ -128,6 +128,8 @@ class RecoveryAuditAnchorStore:
         if verified.get("matched") is not True or verified.get("checkpoint_is_current") is not True:
             raise RecoveryAuditIntegrityError("External checkpoint must match the current local audit head.")
         with self._lock:
+            if self._degraded:
+                raise RecoveryAuditIntegrityError("Anchor restoration requires a fresh process after a persistence failure.")
             try:
                 self._read_locked()
             except RecoveryAuditIntegrityError:
@@ -167,7 +169,7 @@ class RecoveryAuditAnchorStore:
                 raise RecoveryAuditIntegrityError("Active anchor changed after evidence preservation.")
             document = {"schema_version": 1, "checkpoint": dict(checkpoint),
                         "pinned_at": datetime.now(timezone.utc).isoformat()}
-            encoded = _canonical(document) + b"\\n"
+            encoded = _canonical(document) + b"\n"
             if len(encoded) > 8192:
                 raise ValueError("Recovery checkpoint anchor exceeds its size limit.")
             temp = None
