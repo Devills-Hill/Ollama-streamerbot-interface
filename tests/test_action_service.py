@@ -156,6 +156,59 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.scheduler.shutdown()
 
+    def test_indirect_nested_action_cycle_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            first = definition()
+            first["subactions"] = [{
+                "id": "to-second", "type": "action.run", "enabled": True,
+                "name": "Second", "config": {"action_id": "second"},
+            }]
+            second = definition()
+            second.update({"id": "second", "name": "Second"})
+            second["subactions"] = [{
+                "id": "to-first", "type": "action.run", "enabled": True,
+                "name": "First", "config": {"action_id": "native-test"},
+            }]
+            store.save(first, 0)
+            store.save(second, 1)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                result = service.engine.execute(first)
+                self.assertEqual(result.status.value, "failed")
+                self.assertEqual(result.steps[0].status.value, "failed")
+            finally:
+                service.scheduler.shutdown()
+
+    def test_nested_action_observes_parent_cancellation(self):
+        import threading
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            parent = definition()
+            parent["subactions"] = [{
+                "id": "nested", "type": "action.run", "enabled": True,
+                "name": "Run child", "config": {"action_id": "slow-child"},
+            }]
+            child = definition()
+            child.update({"id": "slow-child", "name": "Slow child"})
+            child["subactions"] = [{
+                "id": "delay", "type": "delay", "enabled": True,
+                "name": "Wait", "config": {"milliseconds": 5000},
+            }]
+            store.save(parent, 0)
+            store.save(child, 1)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            cancellation = threading.Event()
+            timer = threading.Timer(0.03, cancellation.set)
+            timer.start()
+            try:
+                result = service.engine.execute(parent, context=ExecutionContext(), cancellation=cancellation)
+                self.assertEqual(result.status.value, "cancelled")
+            finally:
+                timer.cancel()
+                service.scheduler.shutdown()
+
     def test_nested_actions_share_the_root_step_budget(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
