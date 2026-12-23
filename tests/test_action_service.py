@@ -874,3 +874,22 @@ class NativeActionServiceShutdownDiagnosticsTests(unittest.TestCase):
                 release.set()
                 service.shutdown(cancel_pending=True, wait=True, timeout=2)
 
+
+
+class InvocationJournalHealthDiagnosticsTests(unittest.TestCase):
+    def test_health_exposes_restart_required_for_unavailable_journal(self):
+        from action_invocation_journal import UnavailableActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                invocation_journal=UnavailableActionInvocationJournal(),
+            )
+            try:
+                scheduler = service.health_snapshot()["scheduler"]
+                self.assertTrue(scheduler["invocation_journal_enabled"])
+                self.assertTrue(scheduler["invocation_journal_degraded"])
+                self.assertTrue(scheduler["invocation_journal_recovery_requires_restart"])
+                self.assertIn("invocation_journal_recovery_requires_restart", scheduler["degraded_reasons"])
+            finally:
+                service.shutdown()
