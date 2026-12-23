@@ -146,6 +146,35 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             "scopes": sorted(REQUIRED_CHAT_SCOPES), "expires_in": 3600,
         }
 
+    def test_broadcaster_grant_uses_separate_scope_and_private_store(self):
+        required = frozenset({"channel:read:subscriptions"})
+        broadcaster = TwitchUserOAuthClient(
+            self.root, session=self.session, clock=self.clock,
+            token_file="twitch-broadcaster-user-token.json", required_scopes=required,
+        )
+        url = broadcaster.authorization_url(
+            redirect_uri="http://localhost:8080/api/v1/twitch/oauth/callback",
+            state="b" * 43, code_challenge="c" * 43,
+        )
+        self.assertIn("channel%3Aread%3Asubscriptions", url)
+        self.assertNotIn("user%3Awrite%3Achat", url)
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "broadcaster-access", "refresh_token": "broadcaster-refresh",
+            "expires_in": 3600, "scope": ["channel:read:subscriptions"],
+        })
+        self.session.get.return_value = FakeResponse(payload={
+            "client_id": "client-id", "user_id": "123", "login": "channel",
+            "scopes": ["channel:read:subscriptions"], "expires_in": 3600,
+        })
+        result = broadcaster.exchange_code(
+            code="broadcaster-code", redirect_uri="http://localhost/callback", verifier="v" * 64,
+        )
+        self.assertTrue(result["connected"])
+        self.assertEqual(broadcaster.store.path.name, "twitch-broadcaster-user-token.json")
+        self.assertEqual(broadcaster.store.read()["user_id"], "123")
+        self.assertIsNone(self.client.store.read())
+        self.assertEqual(broadcaster.store.status()["missing_required_scopes"], [])
+
     def test_authorization_url_requests_only_minimum_scopes_and_s256(self):
         url = self.client.authorization_url(
             redirect_uri="http://localhost:8080/api/v1/twitch/oauth/callback",
