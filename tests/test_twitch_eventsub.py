@@ -54,12 +54,6 @@ class TwitchEventSubTests(unittest.TestCase):
             }},
         }
 
-    def test_stop_is_safe_when_called_from_worker_thread(self):
-        client = self.make_client([])
-        client._thread = threading.current_thread()
-        client.stop()
-        self.assertEqual(client.state, "stopped")
-
     def test_parse_validates_json_envelope_and_frame_size(self):
         parsed = parse_eventsub_frame(json.dumps(self.frame()))
         self.assertEqual(parsed["metadata"]["message_id"], "delivery-1")
@@ -175,6 +169,11 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             websocket_factory=lambda *args, **kwargs: FakeSocket(),
             clock=lambda: 100.0, sleeper=lambda delay: None,
         )
+
+    def test_stop_is_safe_when_called_from_worker_thread(self):
+        self.client._thread = threading.current_thread()
+        self.client.stop()
+        self.assertEqual(self.client.state, "stopped")
 
     def welcome(self):
         return {
