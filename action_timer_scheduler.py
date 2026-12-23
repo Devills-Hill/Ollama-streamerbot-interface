@@ -33,6 +33,7 @@ class NativeActionTimerScheduler:
         self._safety_check: Callable[[], bool] | None = None
         self._last_error = ""
         self._skipped_overlaps = 0
+        self._generation = 0
 
     def start(self, safety_check: Callable[[], bool]) -> None:
         if not callable(safety_check):
@@ -40,6 +41,7 @@ class NativeActionTimerScheduler:
         with self._lock:
             if self._thread and self._thread.is_alive():
                 return
+            self._generation += 1
             self._stop.clear()
             self._safety_check = safety_check
             self._deadlines.clear()
@@ -75,6 +77,7 @@ class NativeActionTimerScheduler:
                 if self._stop.is_set() or self._safety_check is None:
                     return
                 safety = self._safety_check
+                generation = self._generation
             snapshot = self.definitions.snapshot()
             now = time.monotonic()
             active: set[tuple[str, str]] = set()
