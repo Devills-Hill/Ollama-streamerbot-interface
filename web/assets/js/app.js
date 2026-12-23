@@ -5340,7 +5340,7 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,targetElseId:null,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,saveAllInFlight:false,targetElseId:null,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
@@ -5464,8 +5464,8 @@ void initialiseDashboardAccess();
   byId("actions-save").disabled=!enabled;
   byId("actions-undo").disabled=!enabled||state.undoStack.length===0;
   byId("actions-redo").disabled=!enabled||state.redoStack.length===0;
-  byId("actions-delete").disabled=!enabled||!selected();
-  byId("actions-duplicate").disabled=!enabled||!selected()||state.dirty;
+  byId("actions-delete").disabled=!enabled||state.saveAllInFlight||!selected();
+  byId("actions-duplicate").disabled=!enabled||state.saveAllInFlight||!selected()||state.dirty;
   byId("actions-run").disabled=!enabled||state.dirty||!selected()?.id||selected()?.enabled!==true;
  };
  const draftSnapshot=()=>{const action=selected();return action?JSON.stringify(action):null};
@@ -5953,6 +5953,8 @@ void initialiseDashboardAccess();
    local.forEach(action=>{if(!mergedIds.has(action.id)&&!baselineById.has(action.id))merged.push(action)});
    return merged;
   };
+  state.saveAllInFlight=true;
+  byId("actions-delete").disabled=true;byId("actions-duplicate").disabled=true;
   byId("actions-save-all").disabled=true;
   try{
    for(const draft of drafts){
@@ -5979,9 +5981,10 @@ void initialiseDashboardAccess();
    else updateUndoRedo();
    render();
    status("Saved "+saved+" definition(s) before the next save failed: "+error.message+" Concurrent edits and remaining unsaved drafts were preserved.");
-  }finally{byId("actions-save-all").disabled=false}
+  }finally{state.saveAllInFlight=false;byId("actions-save-all").disabled=false;byId("actions-delete").disabled=!selected();byId("actions-duplicate").disabled=!selected()||state.dirty}
  };
  const remove=async()=>{
+  if(state.saveAllInFlight){status("Deletion is paused until Save All finishes.");return}
   const a=selected();if(!a||!window.confirm("Delete the saved action definition '"+a.name+"'? This does not execute or affect any external workflow."))return;
   try{const data=await api("/api/v1/actions/definitions/delete",{method:"POST",body:JSON.stringify({action_id:a.id,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.selectedId=state.actions[0]?.id||null;state.dirty=false;clearInsertionTarget();clearEditorSelections();resetDraftHistory();render();status("Action definition deleted.");}
   catch(error){status(error.status===409?"Another edit changed the action store. Reload before deleting.":"Delete failed: "+error.message)}
@@ -5997,6 +6000,7 @@ void initialiseDashboardAccess();
  byId("actions-subaction-set-search").addEventListener("input",renderSubactionSets);
  byId("actions-subaction-set-category-filter").addEventListener("change",renderSubactionSets);
  const duplicate=async()=>{
+   if(state.saveAllInFlight){status("Duplication is paused until Save All finishes.");return}
    const action=selected();if(!action||state.dirty)return;
    if(!window.confirm("Create a disabled copy of \""+action.name+"\"? The copy retains its triggers and steps but cannot run until deliberately enabled."))return;
    const newId="action-"+crypto.randomUUID().replaceAll("-","");
