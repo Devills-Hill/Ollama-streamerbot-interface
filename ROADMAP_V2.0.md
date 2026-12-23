@@ -3661,3 +3661,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Make anchor persistence failures sticky for the process and report anchor storage/integrity unavailability without allowing delivery to proceed.
 - [x] Keep operator pinning and delivery diagnostics usable without exposing anchor contents beyond bounded checkpoint metadata.
 - [x] Cover anchor dashboard control wiring and API status reporting.
+
+- [x] Add a regression test proving a randomly generated temporary-name collision never causes cleanup of an unowned file.
