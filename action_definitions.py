@@ -27,7 +27,7 @@ _ALLOWED_TRIGGER_TYPES = {
     "channel.reward_redemption", "timer.interval", "manual",
 }
 _ALLOWED_SUBACTION_TYPES = {
-    "chat.send", "chat.reply", "moderation.timeout", "delay", "action.run", "variable.set",
+    "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
     "variable.increment", "random.number", "log.write", "group",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
@@ -102,6 +102,14 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Chat reply requires a non-empty message of at most 500 characters.")
             if set(config) - {"message"}:
                 raise ValueError("Chat reply contains unsupported configuration fields.")
+        if kind == "moderation.ban":
+            reason = config.get("reason", "")
+            if not isinstance(reason, str) or len(reason) > 500:
+                raise ValueError("Ban reason must be text no longer than 500 characters.")
+            if set(config) - {"reason"}:
+                raise ValueError("Ban contains unsupported configuration fields.")
+        if kind == "moderation.unban" and config:
+            raise ValueError("Unban does not accept configuration fields; its target comes from the triggering event.")
         if kind == "moderation.timeout":
             duration = config.get("duration_seconds")
             if isinstance(duration, bool) or not isinstance(duration, int) or not 1 <= duration <= 1_209_600:
