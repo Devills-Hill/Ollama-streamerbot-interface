@@ -43,6 +43,7 @@ class ModerationAuditStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "audit.json"
             path.write_text('{"schema_version":99}')
+            path.chmod(0o600)
             with self.assertRaises(ValueError):
                 ModerationAuditStore(path).snapshot()
 
@@ -69,5 +70,18 @@ class ModerationAuditFingerprintSecurityTests(unittest.TestCase):
                 "records": [{"id": "a" * 32, "timestamp": "now", "operation": [],
                     "target_fingerprint": "b" * 16, "status": "sent"}]
             }), encoding="utf-8")
+            path.chmod(0o600)
             with self.assertRaises(ValueError):
                 ModerationAuditStore(path).snapshot()
+
+
+    def test_refuses_audit_file_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            external = root / "external.json"
+            external.write_text('{"schema_version":1,"revision":0,"records":[]}', encoding="utf-8")
+            external.chmod(0o600)
+            link = root / "audit.json"
+            link.symlink_to(external)
+            with self.assertRaises(OSError):
+                ModerationAuditStore(link).snapshot()
