@@ -211,6 +211,29 @@ class RecoveryCheckpointOutbox:
             self._document["revision"] += 1
             self._save()
 
+
+    def requeue_exhausted(self, checkpoint_id, confirmed=False):
+        if confirmed is not True:
+            raise ValueError("Explicit operator confirmation is required.")
+        if not isinstance(checkpoint_id, str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint_id):
+            raise ValueError("Checkpoint identifier is invalid.")
+        with self._lock:
+            if self._document["pending"] is not None:
+                raise RuntimeError("A checkpoint is already pending.")
+            match = next((item for item in reversed(self._document["history"])
+                          if item["checkpoint"]["checkpoint_id"] == checkpoint_id and item["state"] == "exhausted"), None)
+            if match is None:
+                raise ValueError("No matching exhausted checkpoint was found.")
+            now = _utcnow().isoformat()
+            self._document["pending"] = {
+                "checkpoint": dict(match["checkpoint"]), "attempts": 0,
+                "next_attempt_at": now, "state": "pending",
+                "last_error_category": None, "updated_at": now,
+            }
+            self._document["revision"] += 1
+            self._save()
+            return {"queued": True, "checkpoint_id": checkpoint_id, "sequence": match["checkpoint"]["sequence"]}
+
     def snapshot(self):
         with self._lock:
             pending = self._document["pending"]
