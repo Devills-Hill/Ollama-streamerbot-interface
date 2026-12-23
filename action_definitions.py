@@ -419,7 +419,7 @@ class ActionDefinitionStore:
                               target_group: Any = None) -> dict[str, Any]:
         if not isinstance(bundle, dict) or set(bundle) != {"format", "schema_version", "group", "actions"}:
             raise ValueError("Action group package has an invalid structure.")
-        if bundle.get("format") != "native-action-group" or bundle.get("schema_version") != 1:
+        if bundle.get("format") != "native-action-group" or isinstance(bundle.get("schema_version"), bool) or bundle.get("schema_version") != 1:
             raise ValueError("Unsupported action group package format or schema version.")
         source_group = _bounded_text(bundle.get("group"), "Package group", 80)
         incoming_raw = bundle.get("actions")
@@ -431,7 +431,7 @@ class ActionDefinitionStore:
         ids = [item["id"].casefold() for item in incoming]
         if len(set(ids)) != len(ids):
             raise ValueError("Action group package contains duplicate action IDs.")
-        if conflict not in {"skip", "replace"}:
+        if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
             raise ValueError("Conflict policy must be skip or replace.")
         destination = _bounded_text(target_group if target_group is not None else source_group,
                                     "Target group", 80)
@@ -466,7 +466,7 @@ class ActionDefinitionStore:
                      conflict: str = "skip", target_group: Any = None) -> dict[str, Any]:
         if not isinstance(bundle, dict) or set(bundle) != {"format", "schema_version", "group", "actions"}:
             raise ValueError("Action group package has an invalid structure.")
-        if bundle.get("format") != "native-action-group" or bundle.get("schema_version") != 1:
+        if bundle.get("format") != "native-action-group" or isinstance(bundle.get("schema_version"), bool) or bundle.get("schema_version") != 1:
             raise ValueError("Unsupported action group package format or schema version.")
         source_group = _bounded_text(bundle.get("group"), "Package group", 80)
         incoming_raw = bundle.get("actions")
@@ -478,7 +478,7 @@ class ActionDefinitionStore:
         ids = [item["id"].casefold() for item in incoming]
         if len(set(ids)) != len(ids):
             raise ValueError("Action group package contains duplicate action IDs.")
-        if conflict not in {"skip", "replace"}:
+        if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
             raise ValueError("Conflict policy must be skip or replace.")
         destination = _bounded_text(target_group if target_group is not None else source_group,
                                     "Target group", 80)
