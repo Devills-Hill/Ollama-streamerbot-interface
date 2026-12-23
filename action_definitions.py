@@ -364,6 +364,68 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
             "description": description, "enabled": enabled, "options": normalized_options,
             "triggers": normalized_triggers, "subactions": steps}
 
+    def export_group(self, group: Any) -> dict[str, Any]:
+        group_name = _bounded_text(group, "Action group", 80)
+        with self._lock:
+            document = self._read()
+            actions = [item for item in document["actions"] if item["group"] == group_name]
+            if not actions:
+                raise KeyError("group_not_found")
+            return {"format": "native-action-group", "schema_version": 1,
+                    "group": group_name, "actions": actions}
+
+    def import_group(self, bundle: Any, expected_revision: Any, *,
+                     conflict: str = "skip", target_group: Any = None) -> dict[str, Any]:
+        if not isinstance(bundle, dict) or set(bundle) != {"format", "schema_version", "group", "actions"}:
+            raise ValueError("Action group package has an invalid structure.")
+        if bundle.get("format") != "native-action-group" or bundle.get("schema_version") != 1:
+            raise ValueError("Unsupported action group package format or schema version.")
+        source_group = _bounded_text(bundle.get("group"), "Package group", 80)
+        incoming_raw = bundle.get("actions")
+        if not isinstance(incoming_raw, list) or not incoming_raw or len(incoming_raw) > MAX_ACTIONS:
+            raise ValueError("Action group package must contain 1–2000 actions.")
+        incoming = [validate_action_definition(item) for item in incoming_raw]
+        if any(item["group"] != source_group for item in incoming):
+            raise ValueError("Every packaged action must belong to the declared group.")
+        ids = [item["id"].casefold() for item in incoming]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Action group package contains duplicate action IDs.")
+        if conflict not in {"skip", "replace"}:
+            raise ValueError("Conflict policy must be skip or replace.")
+        destination = _bounded_text(target_group if target_group is not None else source_group,
+                                    "Target group", 80)
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            existing = {item["id"].casefold(): index for index, item in enumerate(document["actions"])}
+            added = replaced = skipped = 0
+            result = list(document["actions"])
+            for item in incoming:
+                candidate = dict(item)
+                candidate["group"] = destination
+                index = existing.get(candidate["id"].casefold())
+                if index is None:
+                    if len(result) >= MAX_ACTIONS:
+                        raise ValueError("Import would exceed the maximum number of action definitions.")
+                    result.append(candidate)
+                    existing[candidate["id"].casefold()] = len(result) - 1
+                    added += 1
+                elif conflict == "replace":
+                    result[index] = candidate
+                    replaced += 1
+                else:
+                    skipped += 1
+            if added or replaced:
+                document["actions"] = result
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "actions": document["actions"],
+                    "imported": added, "replaced": replaced, "skipped": skipped,
+                    "group": destination}
+
 
 class ActionDefinitionStore:
     """Atomic versioned action store with revision-checked CRUD operations."""
