@@ -755,3 +755,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Queue configuration is currently in-memory and resets on process restart; per-action queue options, blocking semantics parity, Always Run policy, priority/fairness, queue deletion and durable pending state remain outstanding.
 - [ ] Running cancellation is cooperative: an executor must observe its cancellation event. Tests and browser verification are committed but not executed in this remote-only session. No GitHub Actions were used.
 - [ ] Next: create the runtime-owned native execution service that validates saved definitions, checks global/emergency/stream/session permissions, then submits jobs to this scheduler and connects the durable history store.
+
+
+### Native Actions runtime bridge — 2026-12-23
+- [x] Add `NativeActionService` to resolve saved, enabled definitions and submit them to the bounded queue scheduler.
+- [x] Re-check runtime safety immediately before worker execution; reject submissions when the runtime interlock fails.
+- [x] Connect the service to the headless runtime's session generation, connected/live state, global action switch, Offline mode and emergency stop.
+- [x] Route execution results into the existing privacy-conscious durable history store.
+- [x] Keep the executor registry empty by default: unsupported sub-actions fail closed and no public side effects are enabled by this bridge.
+- [x] Add focused service tests and include the module in the container image.
+- [ ] Add reviewed native executors one capability at a time, beginning with non-public internal operations; only then design guarded chat output.
+- [ ] Add a manual invocation API/UI that invokes the runtime-owned service and exposes queue job IDs, cancellation and result state without bypassing runtime interlocks.
+- [ ] Execute the test suite locally and perform browser/container verification; remote commits do not establish test success.
