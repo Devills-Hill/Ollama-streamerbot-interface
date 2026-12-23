@@ -32,7 +32,10 @@ class NativeActionService:
             raise ValueError("A native action history store is required.")
         self.definitions = definitions
         self.history = history
+        self._owns_scheduler = scheduler is None
         self.scheduler = scheduler or ActionQueueScheduler()
+        self._scheduler_lock = threading.RLock()
+        self._scheduler_stopped = False
         self.executors = executors or SubActionExecutorRegistry()
         self._register_safe_native_executors()
         self.engine = ActionExecutionEngine(self.executors, history_store=self.history)
@@ -151,7 +154,31 @@ class NativeActionService:
                 raise PermissionError("Runtime safety interlocks changed before execution.")
             return self.engine.execute(action, context=frozen_context, cancellation=cancellation)
 
-        return self.scheduler.submit(action_id, run, queue_id=queue_id)
+        with self._scheduler_lock:
+            if self._scheduler_stopped:
+                raise QueueSchedulerError("Native action service is stopped.")
+            return self.scheduler.submit(
+                action_id, run, queue_id=queue_id,
+                allow_concurrent=action.get("options", {}).get("concurrent") is True,
+            )
+
+    def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
+        with self._scheduler_lock:
+            if self._scheduler_stopped:
+                return
+            self._scheduler_stopped = True
+            scheduler = self.scheduler
+        scheduler.shutdown(cancel_pending=cancel_pending, wait=wait, timeout=timeout)
+
+    def start(self) -> None:
+        """Restart an owned scheduler after runtime stop; injected schedulers stay caller-owned."""
+        with self._scheduler_lock:
+            if not self._scheduler_stopped:
+                return
+            if not self._owns_scheduler:
+                raise QueueSchedulerError("An injected scheduler must be replaced by its owner before restart.")
+            self.scheduler = ActionQueueScheduler()
+            self._scheduler_stopped = False
 
     def snapshot(self) -> dict[str, Any]:
         return self.scheduler.snapshot()
