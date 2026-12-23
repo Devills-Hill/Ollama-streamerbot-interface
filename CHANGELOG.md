@@ -78,3 +78,5 @@
 - Revalidated the official draft-04 schema, exact no-human-role boundary, nullable poll resources and unformatted timestamp strings.
 - Fixed missing UNTRUSTED labels on total vote/option counts and option/winning-option vote counts; expanded retained-field regression coverage.
 - Tests added but not run. No builds, runtime validation, deployments or GitHub Actions. Next: YouTube.PollStarted.
+
+- V1.3 `YouTube.PollStarted` field-level audit: revalidated the exact `YouTubeGenericPollEvent` schema, nullable resource boundaries, absent machine-readable required arrays, string-only timestamps and integer/boolean types. Fixed missing `UNTRUSTED` labels on poll totals and option votes; added exhaustive retained-field regression coverage. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next: `YouTube.PollUpdated`.
