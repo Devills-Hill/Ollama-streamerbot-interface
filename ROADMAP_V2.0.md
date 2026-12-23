@@ -3360,3 +3360,4 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] For stronger protection against complete suffix truncation or full-disk compromise, operators should retain the displayed chain-head fingerprint outside the application data directory; the local hash chain alone is not an external trust anchor.
 
 - [x] Make audit append persistence fail-closed for the lifetime of the process after any write/fsync uncertainty; keep verified reads available, expose `write_state=degraded`, and reject subsequent recovery-audit writes rather than extending a possibly uncertain chain.
+- [x] Strictly validate sequence integer types and event-name syntax; fsync the parent directory when the independent audit file is first created, and keep the writer degraded if file or directory synchronization fails.
