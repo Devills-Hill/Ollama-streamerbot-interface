@@ -1724,7 +1724,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
             set_emergency_stop(Path(directory), False)
             runtime.connection.request.side_effect = RuntimeError("transport unavailable")
-            with self.assertRaisesRegex(RuntimeError, "transport unavailable"):
+            with self.assertRaisesRegex(RuntimeError, "delivery was not confirmed"):
                 runtime._send_runtime_message("failed reply", runtime.session_generation)
             totals = read_analytics(Path(directory))["totals"]
             self.assertEqual(totals["suppressed_messages"], 1)
