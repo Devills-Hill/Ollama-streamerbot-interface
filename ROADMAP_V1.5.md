@@ -971,3 +971,5 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add tests for reward normalization, malformed reward cost, wrong broadcaster, WebSocket delivery, adapter mapping and guarded runtime action dispatch.
 - [ ] Tests are committed but have not been executed in this remote session. No live Twitch OAuth/EventSub acceptance or browser interaction test has been performed. Existing broadcaster grants must be reauthorized to add the redemption scope, then the native runtime restarted. No GitHub Actions.
 - [ ] Next: add reward-specific trigger filters and fulfil/cancel handling only after the required moderation/update permissions and safe side-effect contract are designed; continue native Actions output executors and full trigger configuration UI.
+
+- [x] Final regression fixtures also verify that the broadcaster EventSub client sends the separate broadcaster user token on subscription-creation requests and that both broadcaster scopes are mandatory in the independent grant.
