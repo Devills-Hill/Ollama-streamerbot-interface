@@ -101,3 +101,23 @@ class ReusableSubactionSetPortabilityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.import_bundle(bundle, 0)
             self.assertEqual(store.snapshot()["revision"], 0)
+
+
+class ReusableSubactionSetMetadataTests(unittest.TestCase):
+    def test_category_and_tags_are_normalized(self):
+        value = sample_set()
+        value["category"] = "  Community  "
+        value["tags"] = [" Greeting ", "CHAT", "greeting"]
+        normalized = validate_subaction_set(value)
+        self.assertEqual(normalized["category"], "Community")
+        self.assertEqual(normalized["tags"], ["greeting", "chat"])
+
+    def test_rejects_invalid_category_and_tags(self):
+        value = sample_set()
+        value["category"] = ""
+        with self.assertRaises(ValueError):
+            validate_subaction_set(value)
+        value = sample_set()
+        value["tags"] = ["valid", 4]
+        with self.assertRaises(ValueError):
+            validate_subaction_set(value)
