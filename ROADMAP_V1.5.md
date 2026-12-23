@@ -482,3 +482,11 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Adds lifecycle fixtures for welcome, invalid first message, ping/pong, notification callback, reconnect URL preservation and revocation.
 - [ ] Runtime ownership, broadcaster identity configuration, bounded queue integration and dashboard connection status are not wired yet.
 - [ ] Test modules have not been executed. No live socket, Twitch subscription or account was used. Reconnection/backoff behavior still requires deterministic end-to-end fixture validation and Twitch CLI mock-server acceptance. No GitHub Actions.
+
+
+### EventSub welcome-window hardening — December 23, 2026
+
+- [x] Twitch documents a 10-second default window to create a subscription after the welcome frame. The Helix subscription request now has explicit connect/read timeouts of 3/5 seconds, keeping its configured network wait below that window.
+- [x] Added a regression assertion for the subscription timeout contract.
+- [ ] Runtime startup/stop ownership and normalized queue delivery are still not integrated. The existing event consumer still assumes the compatibility transport is connected; do not mark native runtime operation complete until that lifecycle dependency is removed.
+- [ ] Tests remain unexecuted; no live Twitch or mock-server session has been run.
