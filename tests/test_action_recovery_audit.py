@@ -115,6 +115,12 @@ class RecoveryAuditStoreTests(unittest.TestCase):
         modified["schema_version"] = True
         with self.assertRaises(ValueError):
             self.store.verify_checkpoint(modified)
+        modified = dict(checkpoint)
+        modified["created_at"] = "not-a-timestamp"
+        unsigned = {key: modified[key] for key in ("schema_version", "sequence", "head", "created_at")}
+        modified["checkpoint_id"] = hashlib.sha256(audit._canonical(unsigned)).hexdigest()
+        with self.assertRaises(ValueError):
+            self.store.verify_checkpoint(modified)
 
     def test_genesis_checkpoint_verifies_empty_audit(self):
         checkpoint = self.store.export_checkpoint()
