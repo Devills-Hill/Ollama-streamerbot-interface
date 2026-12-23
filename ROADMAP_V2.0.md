@@ -4113,3 +4113,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Reject duplicate IDs shared across TRUE and ELSE branches, including nested groups.
 - [x] Add regression coverage for cross-branch duplicate rejection and valid nested ELSE preservation.
 - [ ] Execute focused reusable-set tests and browser-check insertion of deeply nested reusable sets. No GitHub Actions.
+
+## Native Actions — ELSE-branch group insertion correction — December 23, 2026
+
+- [x] Audit the dedicated Add Group control separately from Add Step and quick-add branch targeting.
+- [x] Fix Add Group so a pending ELSE-branch target receives the new group instead of silently appending it to the action root.
+- [x] Validate the target is still a condition before creating or using its ELSE branch; clear the one-shot target after the operation.
+- [ ] Browser-check adding groups at root, inside TRUE branches, inside ELSE branches and inside nested ELSE branches; save and reopen the action to confirm placement. No GitHub Actions.
