@@ -112,6 +112,8 @@ class CoordinatedRecoveryApplyTests(CoordinatedRecoveryPreviewTests):
         transaction = __import__("coordinated_recovery").read_coordinated_recovery_transaction(marker)
         self.assertEqual(transaction["status"], "completed")
         self.assertTrue(transaction["restart_required"])
+        with self.assertRaises(RecoveryAuditIntegrityError):
+            self.audit.append("native_action_invocation_after_restore", {"outcome": "blocked"})
 
     def test_apply_rejects_stale_preview_before_writing_transaction_marker(self):
         marker = self.root / "coordinated-recovery-transaction.json"
