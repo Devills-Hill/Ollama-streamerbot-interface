@@ -399,26 +399,36 @@ class ActionExecutionEngine:
                         except (TypeError, ValueError):
                             outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison is invalid."
                         else:
+                            def record_skipped(items: list[Any]) -> None:
+                                for child in items:
+                                    if not isinstance(child, Mapping):
+                                        continue
+                                    skipped_at = time.monotonic()
+                                    records.append(StepExecutionRecord(
+                                        str(child.get("id", "")), str(child.get("type", "")),
+                                        StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
+                                    ))
+                                    for branch_name in ("children", "else_children"):
+                                        nested = child.get(branch_name)
+                                        if isinstance(nested, list):
+                                            record_skipped(nested)
+                            else_children = step.get("else_children", [])
                             if matched:
+                                if isinstance(else_children, list):
+                                    record_skipped(else_children)
                                 outcome_status, outcome_error = self._run_sequence(
                                     children, context, cancellation, deadline,
                                     counter, records, depth=depth + 1,
                                 )
                             else:
-                                def record_skipped(items: list[Any]) -> None:
-                                    for child in items:
-                                        if not isinstance(child, Mapping):
-                                            continue
-                                        skipped_at = time.monotonic()
-                                        records.append(StepExecutionRecord(
-                                            str(child.get("id", "")), str(child.get("type", "")),
-                                            StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
-                                        ))
-                                        nested = child.get("children")
-                                        if isinstance(nested, list):
-                                            record_skipped(nested)
                                 record_skipped(children)
-                                outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
+                                if isinstance(else_children, list):
+                                    outcome_status, outcome_error = self._run_sequence(
+                                        else_children, context, cancellation, deadline,
+                                        counter, records, depth=depth + 1,
+                                    )
+                                else:
+                                    outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                 elif config.get("random", False) is True:
                     eligible = [child for child in children
                                 if isinstance(child, Mapping) and child.get("enabled", True) is True]
