@@ -1208,3 +1208,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add regression coverage for uninitialized, healthy, corrupt and symlinked stores, including the no-path-leak boundary.
 - [ ] Execute focused Python tests and browser-check health rendering; tests remain committed but unexecuted in this remote session.
 - [ ] Confirm disk-space and permission diagnostics on the deployment's actual persistent volume. A read-only preflight is advisory; only a real atomic write can prove end-to-end write success. No GitHub Actions.
+
+
+### Native Actions — queue degradation and stalled-work diagnostics — December 23, 2026
+
+- [x] Extend runtime health with oldest pending/running ages, threshold counts, worker availability, retained job records and retention capacity.
+- [x] Flag bounded degradation reasons for pending jobs older than 120 seconds, running jobs older than 300 seconds, missing workers and metadata nearing retention capacity.
+- [x] Surface queue diagnostics in Actions → Queues Runtime Health without exposing runner callables, exception details or execution arguments.
+- [x] Correct retention pruning so timed-out, unsupported and disabled terminal outcomes can also be evicted.
+- [x] Add scheduler, service-health and dashboard contract regression coverage.
+- [ ] Execute focused Python tests and browser-check stalled/healthy states; tests remain committed but unexecuted in this remote session.
+- [ ] Validate alert thresholds against real workloads; diagnostics do not automatically cancel or retry jobs. No GitHub Actions.
