@@ -3018,3 +3018,21 @@ class NativeTriggerCatalogueApiTests(unittest.TestCase):
         self.assertIn('api("/api/v1/actions/definitions/triggers/catalogue"', script)
         self.assertIn("renderTriggerCatalogue", script)
         self.assertIn('item.status==="configuration_only"', script)
+
+
+class NativeManualTriggerInvocationTests(unittest.TestCase):
+    def test_manual_trigger_endpoint_requires_saved_enabled_manual_trigger(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/native/trigger"', source)
+        self.assertIn('trigger.get("type") != "manual"', source)
+        self.assertIn('trigger.get("enabled") is not True', source)
+        self.assertIn('"matched_trigger_types": ["manual"]', source)
+        self.assertIn('runtime.submit_native_action(action_id, context=context)', source)
+        self.assertIn('"/api/v1/actions/native/trigger"', script)
+        self.assertIn("Invoke manual trigger", script)
+        self.assertIn("if(trigger.type!==\"manual\"||state.dirty)return", script)
+        route = source[source.index('if self.path == "/api/v1/actions/native/trigger":'):
+                       source.index('if self.path == "/api/v1/actions/native/execute":')]
+        self.assertNotIn("dispatch_event", route)
+        self.assertNotIn("submit_native_action(action_id)", route)
