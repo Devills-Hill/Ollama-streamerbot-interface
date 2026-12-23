@@ -127,5 +127,56 @@ class ActionInvocationJournalTests(unittest.TestCase):
 
 
 
+    def test_atomic_replace_failure_preserves_previous_durable_record(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "journal.json"
+            journal = ActionInvocationJournal(path)
+            journal.record("job-1", "action-a", "default", "pending")
+            with patch("action_invocation_journal.os.replace", side_effect=OSError("replace failed")):
+                with self.assertRaises(OSError):
+                    journal.record("job-1", "action-a", "default", "running")
+            recovered = ActionInvocationJournal(path)
+            records = recovered.snapshot()["records"]
+            self.assertEqual(records[0]["status"], "interrupted")
+            self.assertFalse(recovered.snapshot()["recovery"]["replayed"])
+
+    def test_directory_fsync_failure_after_replace_is_recovered_as_interrupted(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "journal.json"
+            journal = ActionInvocationJournal(path)
+            journal.record("job-1", "action-a", "default", "pending")
+            real_fsync = os.fsync
+            calls = {"count": 0}
+            def fail_directory_sync(fd):
+                calls["count"] += 1
+                if calls["count"] == 2:
+                    raise OSError("directory sync failed")
+                return real_fsync(fd)
+            with patch("action_invocation_journal.os.fsync", side_effect=fail_directory_sync):
+                with self.assertRaises(OSError):
+                    journal.record("job-1", "action-a", "default", "running")
+            recovered = ActionInvocationJournal(path)
+            record = recovered.snapshot()["records"][0]
+            self.assertEqual(record["status"], "interrupted")
+            self.assertFalse(recovered.snapshot()["recovery"]["replayed"])
+
+    def test_file_fsync_failure_does_not_replace_previous_record(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "journal.json"
+            journal = ActionInvocationJournal(path)
+            journal.record("job-1", "action-a", "default", "pending")
+            with patch("action_invocation_journal.os.fsync", side_effect=OSError("file sync failed")):
+                with self.assertRaises(OSError):
+                    journal.record("job-1", "action-a", "default", "running")
+            recovered = ActionInvocationJournal(path)
+            record = recovered.snapshot()["records"][0]
+            self.assertEqual(record["status"], "interrupted")
+            self.assertFalse(recovered.snapshot()["recovery"]["replayed"])
+
+
+
 if __name__ == "__main__":
     unittest.main()
