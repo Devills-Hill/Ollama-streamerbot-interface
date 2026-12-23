@@ -5326,7 +5326,7 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,selectedTriggerIds:new Set(),selectedSubactionIds:new Set()};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set()};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
@@ -5446,20 +5446,22 @@ void initialiseDashboardAccess();
 
  const render=()=>{
   const list=byId("actions-list");list.replaceChildren();
-  const query=(byId("actions-search").value||"").trim().toLowerCase();
-  const grouped=new Map();
-  state.actions.filter(a=>(a.name+" "+a.group+" "+a.id).toLowerCase().includes(query)).forEach(a=>{if(!grouped.has(a.group))grouped.set(a.group,[]);grouped.get(a.group).push(a)});
+  const query=(byId("actions-search").value||"").trim().toLowerCase(),picker=byId("actions-group-filter"),prior=picker.value;
+  const groups=[...new Set(state.actions.map(a=>a.group))].sort((a,b)=>a.localeCompare(b));
+  picker.replaceChildren();const all=make("option","All groups");all.value="";picker.append(all);groups.forEach(group=>{const option=make("option",group);option.value=group;picker.append(option)});picker.value=groups.includes(prior)?prior:"";
+  const visible=state.actions.filter(a=>(a.name+" "+a.group+" "+a.id).toLowerCase().includes(query)&&(!picker.value||a.group===picker.value));
+  const grouped=new Map();visible.forEach(a=>{if(!grouped.has(a.group))grouped.set(a.group,[]);grouped.get(a.group).push(a)});
   [...grouped.keys()].sort().forEach(group=>{
-   list.append(make("h4",group));
-   grouped.get(group).sort((a,b)=>a.name.localeCompare(b.name)).forEach(a=>{
-    const button=make("button",a.name+(a.enabled?"":" (disabled)"));button.type="button";button.className="secondary";button.style.display="block";button.style.width="100%";button.style.margin="3px 0";button.setAttribute("aria-pressed",String(a.id===state.selectedId));
-    button.addEventListener("click",()=>select(a.id));list.append(button);
-   });
+   const heading=make("button",(state.collapsedActionGroups.has(group)?"▸ ":"▾ ")+group+" ("+grouped.get(group).length+")");heading.type="button";heading.className="secondary";heading.style.display="block";heading.style.width="100%";heading.setAttribute("aria-expanded",String(!state.collapsedActionGroups.has(group)));heading.addEventListener("click",()=>{if(state.collapsedActionGroups.has(group))state.collapsedActionGroups.delete(group);else state.collapsedActionGroups.add(group);render()});list.append(heading);
+   if(state.collapsedActionGroups.has(group))return;
+   grouped.get(group).sort((a,b)=>a.name.localeCompare(b.name)).forEach(a=>{const row=make("div");row.style.display="flex";row.style.alignItems="center";row.style.gap="6px";const check=make("input");check.type="checkbox";check.checked=state.selectedActionIds.has(a.id);check.setAttribute("aria-label","Select action "+a.name);check.addEventListener("change",()=>{if(check.checked)state.selectedActionIds.add(a.id);else state.selectedActionIds.delete(a.id);refreshActionSelection()});const button=make("button",a.name+(a.enabled?"":" (disabled)"));button.type="button";button.className="secondary";button.style.flex="1";button.setAttribute("aria-pressed",String(a.id===state.selectedId));button.addEventListener("click",()=>select(a.id));row.append(check,button);list.append(row)});
   });
-  if(!state.actions.length)list.textContent="No saved actions. Create one to begin.";
-  renderDetail();
-  byId("actions-revision").textContent="Revision "+state.revision;
+  if(!state.actions.length)list.textContent="No saved actions. Create one to begin.";else if(!visible.length)list.textContent="No actions match this search and group filter.";
+  refreshActionSelection();renderDetail();byId("actions-revision").textContent="Revision "+state.revision;
  };
+ const refreshActionSelection=()=>{const count=state.selectedActionIds.size;byId("actions-selection-status").textContent=count+" action(s) selected.";byId("actions-clear-selection").disabled=!count;["actions-enable-selected","actions-disable-selected","actions-move-selected-group"].forEach(id=>byId(id).disabled=!count);byId("actions-rename-group").disabled=!byId("actions-group-filter").value};
+ const operateSelectedActions=operation=>{const ids=[...state.selectedActionIds],items=state.actions.filter(a=>ids.includes(a.id));if(!items.length)return;if(operation==="move"){const target=window.prompt("Move selected actions to which group?","General");if(target===null)return;const group=target.trim();if(!group||group.length>80){status("Group name must contain 1–80 characters.");return}items.forEach(a=>a.group=group)}else items.forEach(a=>a.enabled=operation==="enable");markDirty();render();status(items.length+" selected action(s) updated. Save to persist.")};
+ const renameCurrentActionGroup=()=>{const old=byId("actions-group-filter").value;if(!old)return;const next=window.prompt("Rename group "+old+" to:",old);if(next===null)return;const group=next.trim();if(!group||group.length>80){status("Group name must contain 1–80 characters.");return}const affected=state.actions.filter(a=>a.group===old);affected.forEach(a=>a.group=group);state.collapsedActionGroups.delete(old);markDirty();render();byId("actions-group-filter").value=group;status("Renamed "+affected.length+" action(s) in group.")};
  const renderDetail=()=>{
   const a=selected();setEnabled(Boolean(a));renderQuickAdd();refreshClipboardControls();refreshBulkControls();
   const triggers=byId("actions-triggers"),steps=byId("actions-subactions");triggers.replaceChildren();steps.replaceChildren();
@@ -5860,6 +5862,13 @@ void initialiseDashboardAccess();
   finally{byId("actions-run").disabled=state.dirty||!selected()}
  });
  byId("actions-search").addEventListener("input",render);
+ byId("actions-group-filter").addEventListener("change",render);
+ byId("actions-select-visible").addEventListener("click",()=>{const q=(byId("actions-search").value||"").trim().toLowerCase(),g=byId("actions-group-filter").value;state.actions.filter(a=>(a.name+" "+a.group+" "+a.id).toLowerCase().includes(q)&&(!g||a.group===g)).forEach(a=>state.selectedActionIds.add(a.id));render()});
+ byId("actions-clear-selection").addEventListener("click",()=>{state.selectedActionIds.clear();render()});
+ byId("actions-enable-selected").addEventListener("click",()=>operateSelectedActions("enable"));
+ byId("actions-disable-selected").addEventListener("click",()=>operateSelectedActions("disable"));
+ byId("actions-move-selected-group").addEventListener("click",()=>operateSelectedActions("move"));
+ byId("actions-rename-group").addEventListener("click",renameCurrentActionGroup);
  const syncDraftField=event=>{
   const a=selected();if(!a)return;const id=event.currentTarget.id;const value=event.currentTarget.type==="checkbox"?event.currentTarget.checked:event.currentTarget.value;
   if(id==="actions-name")a.name=value;
