@@ -3505,7 +3505,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage for symlinked parent rejection, unowned temporary-file collision, replacement failure preserving original/evidence, and post-replacement directory-fsync uncertainty requiring restart.
 - [x] Update operator runbook with descriptor-pinning and failure-boundary behavior.
 - [ ] Execute focused outbox/webapp tests locally and verify filesystem-specific dir_fd, O_NOFOLLOW, atomic replace and fsync behavior on supported deployment filesystems. No GitHub Actions.
-- [ ] Consider cross-process locking if multiple application processes are ever permitted to mutate the same data directory; current transaction lock is process-local.
+- [x] Enforce single-process outbox ownership with a lifetime advisory lock file, reject a second process, expose lock conflicts as fail-closed diagnostics, and disable unavailable-outbox restore when another process owns the data directory.
 
 
 - [x] Recheck the pathname identity against the pinned parent directory before and after atomic installation; a detected directory substitution fails closed and requires a fresh process.
@@ -3520,3 +3520,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Distinguish post-replacement directory durability uncertainty in the restore API (replacement_visible, durability_confirmed, restart_required, replayed:false) rather than reporting it as an ordinary pre-install failure.
 - [x] Add API regression coverage for post-replacement durability uncertainty and verify the installed document is visible but the live sentinel remains degraded.
 - [ ] Execute focused outbox/webapp tests locally; inspect evidence outcomes on supported deployment filesystems and validate restart recovery. No GitHub Actions.
+
+
+**Checkpoint outbox single-process ownership**
+- [x] Add a lifetime advisory lock on a dedicated, no-follow lock file; keep its descriptor open for the process lifetime and never unlink the lock file.
+- [x] Reject a second process attempting to own the same outbox data path, preventing independent in-memory writers from racing atomic replacements.
+- [x] Keep the dashboard available when another process owns the lock, expose the safe process_lock_unavailable category, and refuse unavailable-outbox restore while ownership cannot be acquired.
+- [x] Add subprocess regression coverage for second-writer rejection, lock-file symlink rejection and sentinel behavior when another process holds the lock.
+- [x] Document the single-writer deployment contract and safe lock-conflict recovery in the operator runbook.
+- [ ] Execute focused outbox/webapp tests locally and verify advisory-lock behavior on supported deployment filesystems and process supervisors. No GitHub Actions.
