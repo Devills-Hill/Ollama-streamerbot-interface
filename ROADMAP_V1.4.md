@@ -174,12 +174,12 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] Added authenticated GET/POST API surfaces for profile listing, save, delete and offline preview. Preview is explicitly no-send; fixed templates render allowlisted placeholders and AI profiles expose prompt/context only (no inference is implied).
 - [x] Added the Stream → STREAM & INTEGRATIONS → Commands & Redeems navigation entry and a first profile editor for discovered commands, per-item prompt/template, enabled state, permission/cooldown and one named integer RNG source.
 - [x] The UI explicitly states that live dispatch is not connected yet and the legacy passthrough must remain in place. Manual/fabricated reward creation was removed; redeem profiles must wait for real observed events.
-- [ ] Add profile-store/API/UI integration tests and execute all new tests in the local/container test workflow.
+- [ ] Add API/UI integration tests and execute all new tests in the local/container test workflow. New domain tests are committed but have not been executed in this session.
 
 ### Remaining delivery status
-- [ ] Profile persistence/API, discovery API, offline preview API and diagnostics API.
+- [x] Profile persistence/API and no-send offline preview API; [ ] discovery API expansion and bounded diagnostics/history API.
 - [ ] Live typed command/redeem dispatch, event subscription reconciliation, reconnect/deduplication and guarded output integration.
-- [ ] Stream navigation entry and complete Commands & Redeems dashboard editor.
+- [x] Stream navigation entry and initial Commands & Redeems profile editor; [ ] complete responsive/accessibility polish, observed-redeem editor and full diagnostics/history.
 - [ ] Legacy migration/import as disabled drafts, live parity acceptance and eventual passthrough retirement.
 - [ ] Execute the focused tests and the project's relevant existing test batches in the repository's local/container workflow; no GitHub Actions.
 - [ ] Do not mark the feature complete or remove the legacy script until all acceptance criteria and controlled live-instance checks pass.
