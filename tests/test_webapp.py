@@ -4856,6 +4856,8 @@ class CoordinatedRecoveryApplyApiTests(unittest.TestCase):
                 "target": {
                     "archive_sha256": archive["archive_sha256"],
                     "checkpoint_id": checkpoint["checkpoint_id"],
+                    "audit_action": "keep_existing",
+                    "audit_active_sha256": __import__("hashlib").sha256(audit_path.read_bytes()).hexdigest(),
                     "input_outbox_document_sha256": backup["document_sha256"],
                     "installed_outbox_document_sha256": backup["document_sha256"],
                 },
