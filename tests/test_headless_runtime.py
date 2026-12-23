@@ -33,6 +33,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertLess(source.index("self.session_generation += 1"),
                         source.index("self.native_action_service.shutdown"))
 
+    def test_native_action_safety_check_fails_closed_for_session_and_stream_changes(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {
+                "action_execution_enabled": True, "offline_mode": False,
+            },
+            data_dir=Path(tempfile.mkdtemp(prefix="native-action-safety-test-")),
+        )
+        generation = runtime.session_generation
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        self.assertTrue(runtime._native_action_safety_check(generation))
+        runtime.session_generation += 1
+        self.assertFalse(runtime._native_action_safety_check(generation))
+        self.assertFalse(runtime._native_action_safety_check(runtime.session_generation))
+        runtime.stream_live.clear()
+        self.assertFalse(runtime._native_action_safety_check(runtime.session_generation))
+        runtime.native_action_service.shutdown()
+
     def test_chat_chunks_delegate_to_shared_word_aware_policy(self):
         chunks = HeadlessChatbotRuntime._chat_chunks("alpha beta gamma delta", limit=10)
         self.assertEqual(chunks, ["alpha beta", "gamma", "delta"])
