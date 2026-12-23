@@ -533,10 +533,11 @@ class ActionQueueScheduler:
                                 except Exception:
                                     self._journal_degraded = True
                             job.finished_at = time.monotonic()
-                for job_id in tuple(queue.running):
-                    job = self._jobs.get(job_id)
-                    if job:
-                        job.cancellation.set()
+                if cancel_pending:
+                    for job_id in tuple(queue.running):
+                        job = self._jobs.get(job_id)
+                        if job:
+                            job.cancellation.set()
             self._condition.notify_all()
         if wait:
             deadline = time.monotonic() + max(0.0, min(float(timeout), 30.0))
