@@ -157,8 +157,9 @@ class RecoveryAuditAnchorStore:
                 parent_info = self.path.parent.lstat()
                 if stat.S_ISLNK(parent_info.st_mode) or not stat.S_ISDIR(parent_info.st_mode):
                     raise OSError("Recovery checkpoint anchor parent is unsafe.")
-                temp = self.path.with_name(self.path.name + "." + os.urandom(8).hex() + ".tmp")
-                fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                candidate_temp = self.path.with_name(self.path.name + "." + os.urandom(8).hex() + ".tmp")
+                fd = os.open(candidate_temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                temp = candidate_temp
                 try:
                     view = memoryview(encoded)
                     while view:
