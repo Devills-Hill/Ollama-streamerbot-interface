@@ -36,6 +36,32 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual(result.stdout.strip(), "locked")
             self.assertEqual(owner.snapshot()["status"], "healthy")
 
+    def test_unavailable_sentinel_reports_lock_owned_by_another_process(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "recovery-checkpoint-outbox.json"
+            script = (
+                "import sys; from recovery_checkpoint_outbox import RecoveryCheckpointOutbox; "
+                "RecoveryCheckpointOutbox(sys.argv[1]); print('ready', flush=True); sys.stdin.readline()"
+            )
+            process = subprocess.Popen(
+                [sys.executable, "-c", script, str(path)],
+                cwd=str(Path(__file__).resolve().parents[1]),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            try:
+                self.assertEqual(process.stdout.readline().strip(), "ready")
+                sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", path)
+                self.assertEqual(sentinel.snapshot()["process_lock"], "unavailable")
+                self.assertEqual(sentinel.snapshot()["category"], "process_lock_unavailable")
+                with self.assertRaises(OSError):
+                    sentinel.restore_backup({}, "a" * 64, confirmed=True)
+            finally:
+                process.stdin.close()
+                process.wait(timeout=10)
+                if process.returncode not in (0, None):
+                    self.fail(process.stderr.read())
+
     def test_outbox_process_lock_rejects_symlink_lock_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
