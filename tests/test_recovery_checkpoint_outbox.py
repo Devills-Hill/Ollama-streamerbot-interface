@@ -8,7 +8,7 @@ from unittest.mock import patch
 from datetime import datetime, timezone
 from pathlib import Path
 
-from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, inspect_pre_restore_evidence
+from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, inspect_pre_restore_evidence, inspect_interrupted_restore_temps
 
 def make_checkpoint(sequence=2, head="a" * 64, created_at="2026-12-23T12:00:00+00:00"):
     import hashlib
@@ -133,6 +133,38 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             result = inspect_pre_restore_evidence(link)
             self.assertEqual(result["status"], "unavailable")
             self.assertEqual(result["category"], "unsafe_recovery_directory")
+
+
+    def test_interrupted_restore_temp_inventory_is_read_only_and_bounded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            names = [".recovery-checkpoint-outbox-restore-" + format(index, "024x") + ".tmp" for index in range(18)]
+            for name in names:
+                (root / name).write_bytes(b"unfinished restore bytes")
+            unrelated = root / ".recovery-checkpoint-outbox-restore-not-a-token.tmp"
+            unrelated.write_bytes(b"unrelated")
+            before = {name: (root / name).read_bytes() for name in names}
+            result = inspect_interrupted_restore_temps(root)
+            self.assertEqual(result["status"], "detected")
+            self.assertEqual(result["count"], 18)
+            self.assertEqual(len(result["items"]), 16)
+            self.assertTrue(result["truncated"])
+            self.assertEqual(result["items"][0]["category"], "abandoned_restore_temporary_unverified")
+            self.assertEqual({name: (root / name).read_bytes() for name in names}, before)
+            self.assertEqual(unrelated.read_bytes(), b"unrelated")
+
+    def test_interrupted_restore_temp_inventory_reports_missing_and_unsafe_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "missing"
+            self.assertEqual(inspect_interrupted_restore_temps(missing)["status"], "clear")
+            actual = Path(directory) / "actual"
+            actual.mkdir()
+            link = Path(directory) / "link"
+            link.symlink_to(actual, target_is_directory=True)
+            result = inspect_interrupted_restore_temps(link)
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(result["category"], "unsafe_data_directory")
+
 
     def test_persists_pending_checkpoint_across_restart_and_delivers(self):
         with tempfile.TemporaryDirectory() as directory:
