@@ -9697,4 +9697,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Reconciled the helper against the complete schema: every retained provider-controlled field including identifiers, timestamps, tags and `isTest` is labelled untrusted; URL/email-shaped strings are redacted; timestamp strings are not parsed; string and tag bounds remain enforced. No actor/person roles are defined; channel/broadcast identifiers remain resource context only.
 - Added adversarial regressions for URL/email redaction, unformatted timestamp preservation, optional empty payload, all-field trust labelling and existing malformed/bounds/source-isolation coverage. JSONSchemaFaker sample is synthetic, not a live packet.
 - Tests added/updated but not executed; no live packet acceptance is claimed.
-- **Next sequential field-level audit reconciliation:** `YouTube.BroadcastMonitoringStarted`.
+- **Next sequential field-level audit reconciliation:** `YouTube.BroadcastRemoved`.
+
+
+
+### V1.3 field-level audit reconciliation — `YouTube.BroadcastMonitoringStarted`
+
+- Re-opened the exact official WebSocket reference: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-monitoring-started
+- Confirmed draft-04 `YouTubeGenericBroadcastEvent`; root and nested broadcast objects both set `additionalProperties:false`. `broadcast` is nullable/optional and `isTest` is optional boolean. Nested nullable strings: `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `defaultLanguage`, `defaultAudioLanguage`, `status`. `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime` are strings without declared formats. `tags` is nullable array of strings. Neither root nor nested machine-readable schema has a `required` array, notwithstanding rendered Properties labels.
+- Reconciled the helper to the exact schema. Every retained provider-controlled value, including all resource identifiers, metadata, timestamps, tags and `isTest`, is explicitly labelled untrusted. URL/email-shaped text is redacted; timestamp strings are not parsed; string and tag bounds remain enforced. No human identity is defined and no creator, owner, moderator, viewer or broadcaster role is inferred.
+- Added adversarial regressions for URL/email redaction, unformatted timestamp preservation, optional empty payloads and all-field trust labelling. Existing malformed/nullability, role isolation, bounds and source isolation coverage retained. JSONSchemaFaker sample is synthetic, not a live packet.
+- Tests added/updated but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.BroadcastRemoved`.
