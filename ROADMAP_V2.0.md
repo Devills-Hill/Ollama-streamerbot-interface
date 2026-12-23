@@ -3850,3 +3850,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute the coordinated-recovery unit and API suites, plus focused audit/outbox regression suites, in a local environment; record exact results. No GitHub Actions.
 - [ ] Extend fault injection to evidence-file write/fsync, component directory-fsync, temporary-file cleanup and parent-directory substitution failures through the HTTP boundary.
 - [ ] Validate crash and power-loss behavior on the actual deployment filesystem before treating recovery continuation as operationally accepted.
+
+
+## Native Actions — continuation evidence-preservation API fault coverage — December 23, 2026
+
+- [x] Inject evidence-file fsync failure through the confirmed continuation API; assert HTTP 503, restart-required/no-replay, unchanged active component and unchanged transaction progress.
+- [x] Inject evidence-directory fsync failure through the confirmed continuation API; assert HTTP 503, unchanged active component/progress and preservation of the complete evidence copy.
+- [x] Document that these injected errors validate application-level fail-closed handling but do not establish power-loss durability.
+- [ ] Add API-boundary injection for temporary-file cleanup failures and parent-directory substitution during continuation; verify actual installed component state after a fresh process.
+- [ ] Run focused coordinated recovery, outbox, audit and webapp tests locally and record exact results. No GitHub Actions.
+- [ ] Validate crash/power-loss semantics on the deployment filesystem before operational acceptance.
