@@ -3185,3 +3185,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add dashboard regression assertions for the warning and safe handling guidance.
 - [ ] Execute journal, API and dashboard tests locally; inspect behavior on the deployment filesystem. No GitHub Actions.
 
+
+
+### Native Actions — preserve restore-artifact visibility during journal failure — December 23, 2026
+
+- [x] Make the bounded restore-temporary inventory callable independently of successful journal initialization.
+- [x] Include the inventory in the fail-closed unavailable-journal sentinel for both storage failures and invalid/corrupt journal documents.
+- [x] Keep operator visibility available when the primary journal cannot be read; distinguish detected artifacts from an unavailable directory scan.
+- [x] Display the same safe artifact inventory and non-interference warning in the dashboard's unavailable-journal state.
+- [x] Add regression coverage for symlink classification without following targets, oversized-file classification from metadata, unavailable-sentinel retention, and startup wiring.
+- [ ] Execute journal and dashboard tests locally and verify diagnostics on deployment storage. No GitHub Actions.
+
