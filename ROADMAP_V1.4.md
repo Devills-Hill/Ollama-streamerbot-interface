@@ -2,7 +2,7 @@
 
 > Status: planning baseline. Items below are planned, not implemented or release-accepted.
 > Branch: `develop`
-> Scope: native Streamer.bot Commands & Redeems experience and retirement of the external Python passthrough. This roadmap is for the single repository `Devills-Hill/Ollama-streamerbot-interface`.
+> Scope: native Streamer.bot Commands & Redeems experience and retirement of the external Python passthrough. This roadmap is for the single repository `the project repository`.
 
 ## V1.4 — Native Commands & Redeems workspace
 
@@ -143,7 +143,7 @@ The native Commands & Redeems system must be able to generate random values itse
 
 ### Explicit constraints
 
-- Work only in `Devills-Hill/Ollama-streamerbot-interface`.
+- Work only in `the project repository`.
 - Do not introduce or use GitHub Actions. Use the project's existing local/manual and container-based validation workflow.
 - Do not remove generic Events & reactions or the general runtime-reply API unless a separate usage audit proves they are obsolete.
 - Do not claim implementation or acceptance until code, tests and controlled runtime checks actually establish it.
