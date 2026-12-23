@@ -1631,3 +1631,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add regression coverage for configured admission limits, invalid percentages and active-queue reconfiguration.
 - [ ] Add authenticated dashboard controls and persisted per-queue policy settings; current configuration is supplied through the trusted scheduler configure interface and resets to defaults when recreated.
 - [ ] Execute focused queue/service tests and stress tests locally. No GitHub Actions.
+
+
+### Native Actions — dashboard queue policy controls — December 23, 2026
+
+- [x] Add an authenticated, origin-checked API to configure per-action slot and worker shares for an existing named queue.
+- [x] Preserve each queue's capacity and worker count while changing only its share percentages.
+- [x] Reject malformed payloads, booleans, invalid percentages, unknown queues and changes while jobs are active.
+- [x] Add per-queue dashboard controls with current policy visibility and immediate refresh after a successful update.
+- [ ] Persist queue policies across runtime recreation and application restarts; current controls update the live scheduler only.
+- [ ] Execute focused API, queue and browser tests, then verify policy behavior under concurrent load. Tests are committed but unexecuted in this remote session. No GitHub Actions.
