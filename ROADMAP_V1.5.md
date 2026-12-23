@@ -1500,3 +1500,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Explicitly explain that the test never queues or executes the action.
 - [x] Add regression coverage for matcher behavior and ensure the API route cannot invoke execution.
 - [ ] Run focused router/webapp tests and browser-check event fixtures, invalid JSON, matching/non-matching results and disabled-trigger behavior. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+### Native Actions — searchable categorized trigger catalogue — December 23, 2026
+
+- [x] Add a machine-readable trigger catalogue with stable type IDs, display names, categories, descriptions and typed field metadata.
+- [x] Mark runtime support explicitly, including the offline lifecycle safety gate and configuration-only timer/manual entries.
+- [x] Expose the catalogue through the authenticated dashboard API and package it in the application image.
+- [x] Add trigger search and category filtering to the Actions editor.
+- [x] Preserve the selected trigger type while filtering; show status/description and prevent adding configuration-only trigger types as if they were executable.
+- [x] Add focused catalogue metadata, detached-schema and API/UI regression tests.
+- [ ] Run focused Python tests and browser-check filtering, category changes, status labels and existing saved trigger editing. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+- [ ] Full parity remains open: timer scheduling, manual trigger dispatch, full provider event catalogue and comprehensive Streamer.bot trigger behavior.
