@@ -3895,3 +3895,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Add fresh-process-style inspection after coordinated-continuation parent substitution: release the simulated process-owned outbox lock, reopen the preserved original directory, and verify the durable outbox and incomplete transaction marker remain intact.
 - [x] Correct restart-test lock bookkeeping by removing the closed descriptor from the process-local lock registry before reopening.
+
+
+## Native Actions — continuation cleanup-failure restart inspection — December 23, 2026
+
+- [x] Add a fresh-process-style API fault test for failure to remove the exact owned restore temporary file.
+- [x] Reopen the preserved original data directory after releasing the simulated process lock and verify the active outbox remains healthy and byte-identical.
+- [x] Verify the incomplete transaction marker remains `not_started`, preserved evidence and unrelated operator data remain intact, and the abandoned temporary artifact is neither promoted nor deleted.
+- [x] Document that this deterministic process-level test does not establish power-loss durability.
+- [ ] Execute focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
