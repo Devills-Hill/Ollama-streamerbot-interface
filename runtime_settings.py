@@ -81,6 +81,8 @@ class Settings:
     stream_url: str = "ws://127.0.0.1:8080/"
     stream_password: str = ""
     native_twitch_viewer_lookup_enabled: bool = False
+    provider_mode: str = "compatibility"
+    twitch_broadcaster_user_id: str = ""
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
     event_response_events_json: str = "{}"
     event_reaction_cooldowns_json: str = "{}"
@@ -171,6 +173,7 @@ class Settings:
                     sanitized[key] = value
             candidate = cls(**sanitized)
             enum_fields = {
+                "provider_mode": {"compatibility", "native_twitch"},
                 "personality_state": {"auto", "curious", "excited", "playful", "sarcastic",
                                       "thoughtful", "confused", "angry", "sad"},
                 "personality_preset": {"Balanced companion", "Quiet observer"},
@@ -181,6 +184,9 @@ class Settings:
             for field, choices in enum_fields.items():
                 if getattr(candidate, field) not in choices:
                     setattr(candidate, field, getattr(defaults, field))
+            if (len(candidate.twitch_broadcaster_user_id) > 256
+                    or any(ord(char) < 32 for char in candidate.twitch_broadcaster_user_id)):
+                candidate.twitch_broadcaster_user_id = ""
             for field in ("personality_intensity", "trait_curiosity", "trait_humour",
                           "trait_enthusiasm", "trait_sarcasm", "trait_friendliness",
                           "trait_eccentricity", "humour_level"):
