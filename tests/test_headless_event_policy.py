@@ -12206,6 +12206,14 @@ def test_elgato_camera_hub_webcam_auto_exposure_enabled_is_opaque_and_source_iso
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
+    assert "No Schema Available" in result
+    assert "Ignore the entire data object" in result
+    for phrase in (
+        "No Schema Available", "subscription/logging", "no payload properties",
+        "required fields", "primitive types", "nullability", "identity roles",
+        "generated examples", "sibling event contracts", "prohibit public reaction",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamAutoExposureEnabled"
     )
