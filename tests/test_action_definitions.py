@@ -221,6 +221,33 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_action_definition(action)
 
+    def test_chat_message_and_command_trigger_filters_are_typed_and_bounded(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "message", "type": "chat.message", "enabled": True,
+            "config": {"message_contains": "hello", "platform": "twitch"},
+        }, {
+            "id": "command", "type": "chat.command", "enabled": True,
+            "config": {"command": "!hello", "case_sensitive": True},
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["triggers"][1]["config"]["command"], "!hello")
+        self.assertTrue(normalized["triggers"][1]["config"]["case_sensitive"])
+        for trigger_type, config in (
+            ("chat.message", {"message_contains": "x" * 501}),
+            ("chat.message", {"regex": ".*"}),
+            ("chat.command", {"command": "hello"}),
+            ("chat.command", {"command": "!two words"}),
+            ("chat.command", {"command": "!hello", "case_sensitive": "yes"}),
+            ("chat.command", {"command": "!hello", "extra": True}),
+        ):
+            action["triggers"] = [{
+                "id": "bad", "type": trigger_type, "enabled": True, "config": config,
+            }]
+            with self.subTest(trigger_type=trigger_type, config=config):
+                with self.assertRaises(ValueError):
+                    validate_action_definition(action)
+
     def test_store_revision_checked_create_update_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
