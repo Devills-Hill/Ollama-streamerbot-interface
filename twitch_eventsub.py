@@ -308,9 +308,16 @@ class TwitchEventSubWebSocketClient:
                     raise TwitchEventSubError("Twitch welcome session is invalid.")
                 return session_id, timeout
             if old_socket is not None:
-                old_frame = self._read_json(old_socket)
-                if old_frame is not None:
-                    self._handle_frame(old_frame)
+                try:
+                    old_frame = self._read_json(old_socket)
+                except TwitchEventSubTransientError:
+                    # The old session may close while Twitch is handing over
+                    # to the replacement. Its closure must not invalidate a
+                    # replacement that is still within its welcome deadline.
+                    old_socket = None
+                else:
+                    if old_frame is not None:
+                        self._handle_frame(old_frame)
             self._sleep(0.01)
         raise TwitchEventSubTransientError("Twitch EventSub welcome deadline expired.")
 
