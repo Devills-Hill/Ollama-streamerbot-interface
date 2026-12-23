@@ -72,6 +72,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.event_queue.task_done()
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_stream_lifecycle_events_update_runtime_authority(self):
+        from datetime import datetime, timezone
+        runtime = self.make_runtime()
+        generation = runtime.session_generation
+        online = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "source": "Twitch", "type": "StreamOnline", "delivery_id": "online-1",
+            "data": {"meta": {"provider": "twitch", "channel_id": "channel-1",
+                              "delivery_id": "online-1"},
+                     "stream": {"broadcaster_user_id": "channel-1", "stream_id": "stream-1"}},
+        }
+        runtime._handle_event(online, generation)
+        self.assertEqual(runtime.stream_state, "live")
+        self.assertEqual(runtime.stream_state_source, "native_twitch_event")
+        self.assertTrue(runtime.stream_live.is_set())
+        offline = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "source": "Twitch", "type": "StreamOffline", "delivery_id": "offline-1",
+            "data": {"meta": {"provider": "twitch", "channel_id": "channel-1",
+                              "delivery_id": "offline-1"},
+                     "stream": {"broadcaster_user_id": "channel-1"}},
+        }
+        runtime._handle_event(offline, runtime.session_generation)
+        self.assertEqual(runtime.stream_state, "offline")
+        self.assertEqual(runtime.stream_state_source, "native_twitch_event")
+        self.assertFalse(runtime.stream_live.is_set())
+        runtime.native_action_service.shutdown()
+
     def test_chat_chunks_delegate_to_shared_word_aware_policy(self):
         chunks = HeadlessChatbotRuntime._chat_chunks("alpha beta gamma delta", limit=10)
         self.assertEqual(chunks, ["alpha beta", "gamma", "delta"])
