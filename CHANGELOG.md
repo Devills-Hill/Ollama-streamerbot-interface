@@ -1,3 +1,10 @@
+## V1.3 — Elgato.CameraHubWebcamLiveWhiteBalanceChanged field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Fixed a missing exact-source handler referenced by the dispatcher; the complete payload is ignored and the event remains opaque, silent and non-reactive.
+- Expanded adversarial regression assertions for the documentation boundary, whole-payload suppression, malformed inputs and source isolation. Tests not run.
+- Next sequential field-level audit: Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged.
+
 ## V1.3 — Elgato.CameraHubWebcamLiveShutterSpeedChanged field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
