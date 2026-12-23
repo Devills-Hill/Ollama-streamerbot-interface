@@ -894,3 +894,36 @@ class InvocationJournalHealthDiagnosticsTests(unittest.TestCase):
                 self.assertIn("invocation_journal_recovery_requires_restart", scheduler["degraded_reasons"])
             finally:
                 service.shutdown()
+
+
+class NativeActionServiceJournalInjectionTests(unittest.TestCase):
+    def test_service_constructs_scheduler_with_injected_durable_journal(self):
+        from action_invocation_journal import ActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "invocations.json")
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                invocation_journal=journal,
+            )
+            try:
+                self.assertIs(service.scheduler._invocation_journal, journal)
+                self.assertTrue(service.health_snapshot()["scheduler"]["invocation_journal_enabled"])
+                self.assertFalse(service.health_snapshot()["scheduler"]["invocation_journal_degraded"])
+            finally:
+                service.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+    def test_scheduler_and_journal_cannot_be_ambiguous(self):
+        from action_invocation_journal import ActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            scheduler = ActionQueueScheduler()
+            try:
+                with self.assertRaises(ValueError):
+                    NativeActionService(
+                        ActionDefinitionStore(Path(directory) / "actions.json"),
+                        ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                        scheduler=scheduler,
+                        invocation_journal=ActionInvocationJournal(Path(directory) / "invocations.json"),
+                    )
+            finally:
+                scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
