@@ -226,9 +226,23 @@ class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
             root = Path(directory)
             orphan = root / ".action-invocations-restore-large.tmp"
             orphan.write_bytes(b"x" * (journal_module.MAX_BYTES + 1))
-            inventory = inspect_interrupted_restore_temps(root)
+            inventory = journal_module.inspect_interrupted_restore_temps(root)
             self.assertEqual(inventory["items"][0]["category"], "oversized")
             self.assertEqual(inventory["items"][0]["size_bytes"], journal_module.MAX_BYTES + 1)
+
+    def test_inventory_ignores_regular_invocation_temporary_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            unrelated = root / ".action-invocations-write.tmp"
+            unrelated.write_bytes(b"not a restore temp")
+            inventory = journal_module.inspect_interrupted_restore_temps(root)
+            self.assertEqual(inventory, {"status": "clear", "count": 0, "items": []})
+            self.assertTrue(unrelated.exists())
+
+    def test_inventory_reports_directory_scan_failure_without_guessing(self):
+        with patch.object(journal_module.os, "scandir", side_effect=PermissionError("denied")):
+            inventory = journal_module.inspect_interrupted_restore_temps("/unavailable")
+        self.assertEqual(inventory, {"status": "unavailable", "count": 0, "items": []})
 
     def test_unavailable_journal_retains_bounded_artifact_inventory(self):
         inventory = {"status": "detected", "count": 1, "items": [
