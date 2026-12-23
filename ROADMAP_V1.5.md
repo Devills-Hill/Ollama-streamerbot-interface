@@ -1476,5 +1476,6 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add integrity-checked, revision-guarded full-store restore with strict action validation, duplicate-ID rejection and atomic replacement.
 - [x] Add dashboard recovery controls with explicit confirmation and a 5 MiB file limit.
 - [x] Raise request-body limits only for package preview/import and restore routes, retaining bounded limits and the existing 64 KiB default elsewhere.
+- [x] Cap full-store backup export and restore payloads at 40 MiB; reject oversized snapshots before generating or applying recovery files.
 - [x] Add regression coverage for checksum tampering, legacy compatibility, backup generation, restore integrity, stale revisions and UI/API wiring.
 - [ ] Run focused Python tests and browser-check package checksum failures, backup download, restore confirmation and stale-revision handling. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
