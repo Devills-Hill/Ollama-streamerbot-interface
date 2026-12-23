@@ -318,12 +318,16 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             def subscribe_channel_subscriptions(self, **kwargs):
                 self.calls.append(kwargs)
                 return {"channel.subscribe": {"status": "enabled"}}
+            def subscribe_reward_redemptions(self, **kwargs):
+                self.calls.append(kwargs)
+                return {"status": "enabled"}
         broadcaster = BroadcasterSubscriptions()
         self.client.broadcaster_subscription_client = broadcaster
         result = self.client._subscribe("session-1")
-        self.assertEqual(broadcaster.calls, [{
-            "broadcaster_user_id": "channel-1", "session_id": "session-1",
-        }])
+        self.assertEqual(broadcaster.calls, [
+            {"broadcaster_user_id": "channel-1", "session_id": "session-1"},
+            {"broadcaster_user_id": "channel-1", "session_id": "session-1"},
+        ])
         self.assertIn("channel_subscriptions", result)
 
     def test_subscription_notification_is_broadcaster_bound_and_normalized(self):
