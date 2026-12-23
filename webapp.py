@@ -208,7 +208,7 @@ def _start_recovery_checkpoint_outbox_worker() -> None:
             return
         try:
             RECOVERY_AUDIT_STORE.snapshot(limit=1)
-        except RecoveryAuditIntegrityError:
+        except (RecoveryAuditIntegrityError, OSError):
             RECOVERY_AUDIT_CHAIN_EVIDENCE = preserve_unavailable_audit_evidence(
                 DATA_DIR / "invocation-recovery-audit.jsonl"
             )
