@@ -546,6 +546,16 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
         os.close(directory_fd)
 
 
+class JournalRestoreDurabilityUncertain(OSError):
+    """Atomic replacement occurred, but parent-directory durability was not confirmed."""
+
+    def __init__(self, filename: str, sha256: str, active_backup: dict[str, Any] | None) -> None:
+        super().__init__("Journal replacement occurred but directory durability is uncertain.")
+        self.filename = filename
+        self.sha256 = sha256
+        self.active_backup = dict(active_backup) if active_backup else None
+
+
 def restore_journal_evidence(directory: str | Path, active_path: str | Path, filename: str,
                              expected_evidence_sha256: str, expected_active_sha256: str) -> dict[str, Any]:
     """Install a validated evidence copy only after preview-bound operator confirmation.
@@ -635,6 +645,9 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
         raise ValueError("Restored journal exceeds its size limit.")
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, temp = tempfile.mkstemp(prefix=".action-invocations-restore-", suffix=".tmp", dir=str(target.parent))
+    replacement_completed = False
+    active_backup = None
+    restored_sha256 = hashlib.sha256(payload).hexdigest()
     try:
         if hasattr(os, "fchmod"):
             os.fchmod(fd, 0o600)
@@ -704,19 +717,27 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
         if final_hash != expected_active_sha256:
             raise ValueError("Active journal changed after its forensic backup.")
         os.replace(temp, target)
+        replacement_completed = True
         if os.name == "posix":
             directory_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
             try:
                 os.fsync(directory_fd)
             finally:
                 os.close(directory_fd)
-    except Exception:
+    except Exception as exc:
+        if replacement_completed:
+            # The new file is visible, but a failed directory fsync means its
+            # survival across power loss cannot be asserted. Preserve the backup
+            # and report this distinct post-replacement state to the operator.
+            raise JournalRestoreDurabilityUncertain(
+                filename, restored_sha256, active_backup
+            ) from exc
         try:
             os.unlink(temp)
         except OSError:
             pass
         raise
-    return {"restored": True, "filename": filename, "sha256": hashlib.sha256(payload).hexdigest(),
+    return {"restored": True, "filename": filename, "sha256": restored_sha256,
             "interrupted_count": changed, "retained": len(doc["records"]),
             "restart_required": True, "replayed": False,
             "active_backup": active_backup}
