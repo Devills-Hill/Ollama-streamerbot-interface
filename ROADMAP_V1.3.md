@@ -2021,6 +2021,13 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Added dedicated context and reaction guidance plus two adversarial tests for injected fields, malformed/null payloads, source isolation and public-reaction suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Field-level schema traceability reconciliation — `Elgato.CameraHubWebcamAutoExposureDisabled`
+- Re-opened the exact official WebSocket page: **No Schema Available**; the client example only subscribes and logs event metadata/data.
+- Confirmed there are no documented payload properties, required fields, primitive types, nullability rules or identity roles. Exact-source handling ignores the entire `data` object.
+- Auto-exposure state/value, exposure lock, brightness, shutter speed, ISO, webcam/camera/device details, media properties, prompter/channel data, identities, content and timestamp remain unknown. Action trigger variables, generated examples and sibling contracts are not schema evidence.
+- Strengthened event context and reaction guidance to record the exact documentation disposition and whole-payload suppression; expanded adversarial tests to assert those traceability facts for ordinary and malformed/null payloads.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
 - [x] `Elgato.CameraHubWebcamAutoExposureDisabled` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 - [x] `Elgato.CameraHubWebcamAutoExposureEnabled` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 # LocalCast AI — V1.3 Event Identity and Complete Event Coverage Roadmap
