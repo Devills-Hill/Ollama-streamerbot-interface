@@ -63,6 +63,22 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id},
             },
         }
+    if event.event_type in {
+        "channel.subscribe", "channel.subscription.gift",
+        "channel.subscription.message", "channel.subscription.end",
+    }:
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch subscription event has an invalid broadcaster identity.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": "Subscription",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "subscription": data,
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id, "event_type": event.event_type},
+            },
+        }
     if event.event_type in STREAM_EVENT_TYPES:
         expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
         if event.data.get("broadcaster_user_id") != event.channel_id:
@@ -119,6 +135,7 @@ class NativeTwitchProviderAdapter:
         on_event: Callable[[NormalizedEvent], None],
         on_status=None,
         oauth_client: TwitchUserOAuthClient | None = None,
+        broadcaster_oauth_client=None,
         subscription_client=None,
         websocket_client=None,
         chat_sender=None,
@@ -132,6 +149,7 @@ class NativeTwitchProviderAdapter:
         self.on_event = on_event
         self.on_status = on_status or (lambda _state, _detail="": None)
         self.oauth = oauth_client or TwitchUserOAuthClient(data_dir)
+        self.broadcaster_oauth = broadcaster_oauth_client
         credentials = read_twitch_credentials(data_dir)
         if credentials is None:
             raise ValueError("Twitch application credentials are not configured.")
@@ -139,6 +157,7 @@ class NativeTwitchProviderAdapter:
         self._subscription_client = subscription_client or TwitchEventSubSubscriptionClient(
             self.client_id, self.oauth
         )
+        self._broadcaster_subscription_client = None
         self._chat_sender = chat_sender or TwitchChatSender(
             self.client_id, self.oauth, self.broadcaster_user_id
         )
@@ -172,11 +191,22 @@ class NativeTwitchProviderAdapter:
         from twitch_user_oauth import REQUIRED_CHAT_SCOPES
         if not REQUIRED_CHAT_SCOPES.issubset(set(scopes)):
             raise RuntimeError("The Twitch bot account is missing required chat and follow permissions.")
+        broadcaster_subscription_client = None
+        if self.broadcaster_oauth is not None:
+            broadcaster_status = self.broadcaster_oauth.store.status()
+            if (broadcaster_status.get("connected")
+                    and broadcaster_status.get("user_id") == self.broadcaster_user_id
+                    and not broadcaster_status.get("missing_required_scopes")):
+                self._broadcaster_subscription_client = TwitchEventSubSubscriptionClient(
+                    self.client_id, self.broadcaster_oauth
+                )
+                broadcaster_subscription_client = self._broadcaster_subscription_client
         if self._websocket is None:
             self._websocket = TwitchEventSubWebSocketClient(
                 broadcaster_user_id=self.broadcaster_user_id,
                 bot_user_id=bot_user_id,
                 subscription_client=self._subscription_client,
+                broadcaster_subscription_client=broadcaster_subscription_client,
                 on_event=self.on_event,
                 on_status=self.on_status,
             )
@@ -196,6 +226,7 @@ class NativeTwitchProviderAdapter:
             Capability("stream.lifecycle", "supported", "EventSub stream.online and stream.offline subscriptions are enabled."),
             Capability("channel.follow", "supported", "EventSub channel.follow v2 uses the authorized moderator account."),
             Capability("channel.raid", "supported", "EventSub channel.raid v1 is subscribed for the configured target broadcaster; Twitch requires no event-specific scope."),
+            Capability("channel.subscription", "supported" if self._broadcaster_subscription_client else "unknown", "Broadcaster-owned subscription events require the broadcaster account to authorize channel:read:subscriptions."),
             Capability("chat.moderation", "unsupported", "No moderation transport is enabled."),
         ]
 
