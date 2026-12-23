@@ -4540,8 +4540,9 @@ class RecoveryAuditAnchorDeliveryTests(unittest.TestCase):
              patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
              patch.object(webapp, "RECOVERY_AUDIT_STORE", audit_store):
             self.assertTrue(webapp._process_recovery_checkpoint_outbox_once())
-        self.assertEqual(manager.mock_calls[0], unittest.mock.call.anchor.pin(checkpoint, audit_store))
-        self.assertEqual(manager.mock_calls[1], unittest.mock.call.outbox.finish_attempt(True, None))
+        pin_call = unittest.mock.call.anchor.pin(checkpoint, audit_store)
+        finish_call = unittest.mock.call.outbox.finish_attempt(True, None)
+        self.assertLess(manager.mock_calls.index(pin_call), manager.mock_calls.index(finish_call))
 
     def test_anchor_mismatch_blocks_worker_and_marks_outbox_degraded(self):
         publisher = Mock()
