@@ -5633,9 +5633,10 @@ void initialiseDashboardAccess();
      const regenerateIds=node=>{
       node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
       if(Array.isArray(node.children))node.children.forEach(regenerateIds);
+      if(Array.isArray(node.else_children))node.else_children.forEach(regenerateIds);
      };
      regenerateIds(clone);items.splice(index+1,0,clone);markDirty();renderDetail();
-     status("Sub-action duplicated, including nested children, with fresh IDs.");
+     status("Sub-action duplicated, including true and else branches, with fresh IDs.");
     });
     remove.addEventListener("click",()=>{items.splice(index,1);markDirty();renderDetail()});
     const enabled=make("input");enabled.type="checkbox";enabled.checked=step.enabled;const label=make("label","Enabled ");label.prepend(enabled);controls.append(label);enabled.addEventListener("change",()=>{step.enabled=enabled.checked;markDirty()});
