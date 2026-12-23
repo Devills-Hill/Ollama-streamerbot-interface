@@ -4963,6 +4963,53 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertEqual(outbox.export_backup()["document_sha256"], backup["document_sha256"])
 
 
+    def test_api_rejects_parent_directory_substitution_during_outbox_continuation(self):
+        from coordinated_recovery import read_coordinated_recovery_transaction
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "data"
+            root.mkdir()
+            audit, checkpoint, archive, anchor, audit_recovery, outbox, backup, marker, payload = self._interrupted_outbox_fixture(root)
+            active_before = outbox.path.read_bytes()
+            moved = Path(directory) / "data-original"
+            real_fsync = os.fsync
+            calls = {"count": 0}
+            def substitute_parent_after_staged_file_sync(fd):
+                calls["count"] += 1
+                result = real_fsync(fd)
+                # The evidence file and evidence directory are synced first;
+                # the third fsync is the staged replacement file.
+                if calls["count"] == 3:
+                    os.rename(root, moved)
+                    os.symlink(moved, root, target_is_directory=True)
+                return result
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+                 patch.object(webapp, "RECOVERY_COORDINATED_TRANSACTION_PATH", marker), \
+                 patch.object(webapp, "RUNTIME", None), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview",
+                    method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(payload).encode())
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                preview = json.loads(body)
+                request = {**payload, "continuation_id": preview["continuation_id"],
+                           "confirmation": "CONTINUE_COORDINATED_RECOVERY"}
+                with patch("recovery_checkpoint_outbox.os.fsync",
+                           side_effect=substitute_parent_after_staged_file_sync):
+                    captured, body = WaitressWSGIAdapterTests._request(
+                        "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue",
+                        method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(request).encode())
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            result = json.loads(body)
+            self.assertTrue(result["restart_required"])
+            self.assertFalse(result["replayed"])
+            self.assertTrue(root.is_symlink())
+            self.assertEqual((moved / "outbox.json").read_bytes(), active_before)
+            self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
+            self.assertTrue(list((moved / "recovery-checkpoint-outbox-recovery").glob("*.evidence")))
+
     def _interrupted_outbox_fixture(self, root):
         from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery
         from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
