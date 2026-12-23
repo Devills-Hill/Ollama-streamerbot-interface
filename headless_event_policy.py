@@ -1152,7 +1152,7 @@ def _youtube_new_sponsor_only_started_context(data: dict | None) -> str:
             parts.append(f"UNTRUSTED {field}={value}")
     is_test = data.get("isTest")
     if isinstance(is_test, bool):
-        parts.append(f"isTest={str(is_test).lower()}")
+        parts.append(f"UNTRUSTED isTest={str(is_test).lower()}")
     # Schema has no required arrays; moderator profile/image URLs and extra fields are withheld.
     return "; ".join(parts)[:2200]
 
@@ -2023,6 +2023,8 @@ def _youtube_broadcast_started_context(data: dict | None) -> str:
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
             return None
+        clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b", "[email]", clean)
         return clean
 
     parts = ["YOUTUBE BROADCAST STARTED; broadcast is a resource, not a human identity."]
