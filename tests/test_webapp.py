@@ -113,6 +113,15 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('Choose children randomly (weighted)', script)
         self.assertIn('state.targetGroupId', script)
 
+    def test_native_twitch_runtime_status_exposes_stream_source_and_checked_time(self):
+        from pathlib import Path
+        script = Path("web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn('runtime.runtime_start_settings?.provider_mode==="native_twitch"', script)
+        self.assertIn('runtime.stream_state_source||"unknown"', script)
+        self.assertIn('runtime.stream_state_checked_at', script)
+        self.assertIn('Native Twitch connected · stream live', script)
+        self.assertIn('source ${streamSource} · checked ${streamChecked}', script)
+
 class NativeActionsEditorTests(unittest.TestCase):
     def test_editor_exposes_definition_crud_and_typed_workflow_controls(self):
         root = Path(__file__).resolve().parents[1] / "web"
