@@ -414,19 +414,37 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
 
 
 
+class JournalCandidateCleanupError(OSError):
+    """An incomplete hidden candidate temporary could not be removed."""
+
+    def __init__(self, filename: str, operation_error: str, cleanup_error: str) -> None:
+        super().__init__("Repair candidate temporary cleanup failed.")
+        self.filename = filename
+        self.operation_error = operation_error
+        self.cleanup_error = cleanup_error
+
+
+class JournalCandidateDurabilityUncertain(OSError):
+    """A complete candidate was published but directory durability is uncertain."""
+
+    def __init__(self, filename: str, sha256: str) -> None:
+        super().__init__("Repair candidate is visible but directory durability is uncertain.")
+        self.filename = filename
+        self.sha256 = sha256
+
+
 def create_journal_restore_candidate(directory: str | Path, evidence_filename: str) -> dict[str, Any]:
-    """Create a separate editable working copy; never modify preserved evidence."""
+    """Atomically publish a complete candidate; incomplete copies stay hidden as .tmp files."""
     if (not isinstance(evidence_filename, str) or not evidence_filename.startswith("native_action_invocations-")
             or not evidence_filename.endswith(".evidence") or Path(evidence_filename).name != evidence_filename):
         raise ValueError("Invalid preserved journal evidence filename.")
     root = Path(directory) / "journal-recovery"
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     directory_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     try:
         directory_info = os.fstat(directory_fd)
         if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
             raise PermissionError("Journal recovery directory is not private.")
-        source_fd = os.open(evidence_filename, flags, dir_fd=directory_fd)
+        source_fd = os.open(evidence_filename, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=directory_fd)
         try:
             info = os.fstat(source_fd)
             if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
@@ -434,21 +452,31 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
             if os.name == "posix" and info.st_mode & 0o077:
                 raise PermissionError("Preserved evidence permissions are too broad.")
             chunks = []
-            while True:
-                part = os.read(source_fd, 65536)
+            total = 0
+            while total <= MAX_BYTES:
+                part = os.read(source_fd, min(65536, MAX_BYTES + 1 - total))
                 if not part:
                     break
                 chunks.append(part)
+                total += len(part)
             payload = b"".join(chunks)
             after = os.fstat(source_fd)
-            if ((after.st_ino, after.st_size, after.st_mtime_ns) != (info.st_ino, info.st_size, info.st_mtime_ns)
-                    or len(payload) != info.st_size):
-                raise OSError("Preserved evidence changed while copying.")
+            if (total > MAX_BYTES or (after.st_ino, after.st_size, after.st_mtime_ns)
+                    != (info.st_ino, info.st_size, info.st_mtime_ns) or len(payload) != info.st_size):
+                raise OSError("Preserved evidence changed or exceeded its limit while copying.")
         finally:
             os.close(source_fd)
-        name = f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex}.candidate"
-        destination_fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
-                                 0o600, dir_fd=directory_fd)
+
+        token = uuid.uuid4().hex
+        name = f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{token}.candidate"
+        temp_name = f".native-action-invocation-candidate-{token}.tmp"
+        destination_fd = os.open(
+            temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o600, dir_fd=directory_fd,
+        )
+        descriptor_open = True
+        published = False
+        digest = hashlib.sha256(payload).hexdigest()
         try:
             view = memoryview(payload)
             while view:
@@ -457,13 +485,35 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
                     raise OSError("Candidate copy did not complete.")
                 view = view[written:]
             os.fsync(destination_fd)
-        finally:
             os.close(destination_fd)
-        if os.name == "posix":
-            os.fsync(directory_fd)
+            descriptor_open = False
+            os.rename(temp_name, name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+            published = True
+            if os.name == "posix":
+                try:
+                    os.fsync(directory_fd)
+                except OSError as exc:
+                    raise JournalCandidateDurabilityUncertain(name, digest) from exc
+        except JournalCandidateDurabilityUncertain:
+            raise
+        except Exception as exc:
+            if descriptor_open:
+                try:
+                    os.close(destination_fd)
+                except OSError:
+                    pass
+            if not published:
+                try:
+                    os.unlink(temp_name, dir_fd=directory_fd)
+                except FileNotFoundError:
+                    pass
+                except OSError as cleanup_exc:
+                    raise JournalCandidateCleanupError(
+                        temp_name, type(exc).__name__, type(cleanup_exc).__name__
+                    ) from exc
+            raise
         return {"status": "created", "filename": name, "relative_path": "journal-recovery/" + name,
-                "size_bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
-                "evidence_unchanged": True}
+                "size_bytes": len(payload), "sha256": digest, "evidence_unchanged": True}
     finally:
         os.close(directory_fd)
 
