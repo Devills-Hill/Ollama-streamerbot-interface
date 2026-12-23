@@ -81,6 +81,31 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 adapter.connect()
             self.assertEqual(socket.started, 0)
 
+    def test_broadcaster_grant_is_composed_only_for_matching_authorized_channel(self):
+        with tempfile.TemporaryDirectory() as root:
+            broadcaster_oauth = Mock()
+            broadcaster_oauth.store.status.return_value = {
+                "connected": True, "user_id": "channel-1", "scopes": ["channel:read:subscriptions"],
+                "missing_required_scopes": [],
+            }
+            adapter = self.make_adapter(root, socket=FakeSocket())
+            adapter.broadcaster_oauth = broadcaster_oauth
+            adapter.connect()
+            self.assertIsNotNone(adapter._broadcaster_subscription_client)
+            self.assertIs(adapter._broadcaster_subscription_client.token_provider, broadcaster_oauth)
+
+    def test_broadcaster_grant_for_different_channel_is_not_used(self):
+        with tempfile.TemporaryDirectory() as root:
+            broadcaster_oauth = Mock()
+            broadcaster_oauth.store.status.return_value = {
+                "connected": True, "user_id": "other-channel",
+                "scopes": ["channel:read:subscriptions"], "missing_required_scopes": [],
+            }
+            adapter = self.make_adapter(root, socket=FakeSocket())
+            adapter.broadcaster_oauth = broadcaster_oauth
+            adapter.connect()
+            self.assertIsNone(adapter._broadcaster_subscription_client)
+
     def test_send_chat_delegates_to_native_sender(self):
         with tempfile.TemporaryDirectory() as root:
             sender = Mock()
