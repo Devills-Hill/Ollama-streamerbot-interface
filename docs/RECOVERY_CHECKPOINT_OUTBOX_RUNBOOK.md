@@ -306,3 +306,10 @@ The API regression suite also exercises evidence-preservation failures through t
 - Evidence-directory fsync failure returns the same fail-closed response; the complete evidence copy remains available and the active outbox is not replaced.
 
 These are injected process-level filesystem errors, not proof of power-loss durability. Temporary-file cleanup and parent-directory substitution still require dedicated boundary coverage through the API and validation on the deployment filesystem.
+
+
+### Outbox restore parent-directory substitution protection
+
+The operator-controlled outbox restore now stages the normalized backup through an exclusively created temporary file relative to a pinned parent-directory descriptor. It verifies that the parent pathname still resolves to the same directory immediately before and after descriptor-relative atomic replacement, then synchronizes the pinned directory. A path substitution detected before replacement aborts installation, cleans up only the temporary file it created, and leaves the active outbox untouched. Any uncertainty is restart-required and fail-closed.
+
+A regression test substitutes the parent pathname with a symlink after the staged file has been synchronized but before replacement. It verifies that replacement is refused and the original outbox bytes remain intact. This is a process-level race test; it does not replace testing on the deployment filesystem or API-boundary injection.
