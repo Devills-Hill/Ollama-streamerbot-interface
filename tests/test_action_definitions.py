@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -446,6 +447,36 @@ class ActionGroupImportPreviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.preview_group_import(bundle)
             self.assertFalse(store.path.exists())
+
+    def test_exported_package_detects_tampering_and_legacy_packages_remain_readable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            package = store.export_group("Chat")
+            self.assertEqual(package["integrity"]["algorithm"], "sha256")
+            verified = store.preview_group_import(package)
+            self.assertTrue(verified["integrity_verified"])
+            tampered = json.loads(json.dumps(package))
+            tampered["actions"][0]["name"] = "Changed after export"
+            with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                store.preview_group_import(tampered)
+            legacy = dict(package)
+            legacy.pop("integrity")
+            preview = store.preview_group_import(legacy)
+            self.assertFalse(preview["integrity_verified"])
+            self.assertEqual(preview["integrity_status"], "legacy_unverified")
+
+    def test_full_store_backup_is_integrity_checked_and_matches_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            self.assertEqual(backup["format"], "native-action-store-backup")
+            self.assertEqual(backup["revision"], 1)
+            payload = {key: value for key, value in backup.items() if key != "integrity"}
+            encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                                 separators=(",", ":"), allow_nan=False).encode("utf-8")
+            self.assertEqual(backup["integrity"]["digest"], hashlib.sha256(encoded).hexdigest())
 
     def test_preview_rejects_unknown_conflict_policy(self):
         with tempfile.TemporaryDirectory() as directory:
