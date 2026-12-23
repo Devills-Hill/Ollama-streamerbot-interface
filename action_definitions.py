@@ -385,19 +385,25 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
     steps = _validate_steps(value.get("subactions", []))
     def contains_permanent_ban(items: list[dict[str, Any]]) -> bool:
         for item in items:
-            if item["type"] == "moderation.ban" or ("children" in item and contains_permanent_ban(item["children"])):
+            if item["type"] == "moderation.ban":
                 return True
+            for branch in ("children", "else_children"):
+                nested = item.get(branch)
+                if isinstance(nested, list) and contains_permanent_ban(nested):
+                    return True
         return False
     if contains_permanent_ban(steps):
         active_triggers = [trigger for trigger in normalized_triggers if trigger["enabled"]]
         if (not active_triggers or any(trigger["type"] != "chat.command" for trigger in active_triggers)):
             raise ValueError("Permanent ban actions require explicit chat-command triggers only; broad event triggers are not allowed.")
-    all_ids = [step["id"] for step in steps]
+    all_ids: list[str] = []
     def collect(items: list[dict[str, Any]]) -> None:
         for item in items:
-            if "children" in item:
-                all_ids.extend(child["id"] for child in item["children"])
-                collect(item["children"])
+            all_ids.append(item["id"])
+            for branch in ("children", "else_children"):
+                nested = item.get(branch)
+                if isinstance(nested, list):
+                    collect(nested)
     collect(steps)
     if len({item.casefold() for item in all_ids}) != len(all_ids):
         raise ValueError("Sub-action ids must be unique within an action.")
