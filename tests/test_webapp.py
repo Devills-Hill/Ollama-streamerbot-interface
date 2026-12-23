@@ -5716,3 +5716,13 @@ class ReusableSubactionSetRecoveryApiContractTests(unittest.TestCase):
         self.assertIn('"expected_fingerprint", "confirmation"', source)
         self.assertIn('"RESTORE_LAST_GOOD_REUSABLE_SETS"', (Path(webapp.__file__).parent / "reusable_subaction_sets.py").read_text(encoding="utf-8"))
         self.assertIn('native_reusable_subaction_sets_restored', source)
+
+
+class ReusableSubactionSetRecoveryPanelTests(unittest.TestCase):
+    def test_dashboard_exposes_explicit_inspect_and_confirmed_restore_controls(self):
+        source = (Path(webapp.__file__).parent / "web" / "index.html").read_text(encoding="utf-8")
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-subaction-set-recovery-inspect"', source)
+        self.assertIn('id="actions-subaction-set-recovery-restore"', source)
+        self.assertIn("RESTORE_LAST_GOOD_REUSABLE_SETS", script)
+        self.assertIn("evidence_file", script)
