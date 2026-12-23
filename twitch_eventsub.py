@@ -271,7 +271,7 @@ class TwitchEventSubWebSocketClient:
             return sock.recv_data(control_frame=True)
         except websocket.WebSocketTimeoutException:
             return None
-        except (TimeoutError, socket.timeout):
+        except TimeoutError:
             return None
 
     def _read_json(self, sock):
@@ -422,16 +422,13 @@ class TwitchEventSubWebSocketClient:
                     self._sleep(min(30.0, backoff) + random.random() * 0.25)
                     backoff = min(30.0, backoff * 2)
             finally:
-                if candidate is not None and candidate is not self._socket:
+                if candidate is not None:
                     try:
                         candidate.close()
                     except Exception:
                         pass
-                if candidate is not None and self._stop.is_set():
-                    try:
-                        candidate.close()
-                    except Exception:
-                        pass
+                if candidate is self._socket:
+                    self._socket = None
         self._set_state("stopped")
 
 
