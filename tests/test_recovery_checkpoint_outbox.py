@@ -960,6 +960,10 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
                     os.fstat(fd)
             abandoned = list(Path(directory).glob(".recovery-checkpoint-outbox-restore-*.tmp"))
             self.assertEqual(len(abandoned), 1)
+            inventory = inspect_interrupted_restore_temps(directory)
+            self.assertEqual(inventory["status"], "detected")
+            self.assertEqual(inventory["count"], 1)
+            self.assertEqual(inventory["items"][0]["filename"], abandoned[0].name)
 
 
 if __name__ == "__main__":
