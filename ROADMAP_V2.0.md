@@ -3990,3 +3990,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Explicitly close the duplicated scan descriptor if `os.scandir()` fails before returning an iterator.
 - [x] Add regression coverage for candidate-stat failure and scan-iterator initialization failure.
 - [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
+
+## Native Actions — restore-temp inventory API failure visibility — December 23, 2026
+
+- [x] Verify the diagnostics API preserves an unavailable inventory and its safe failure category rather than presenting it as clear.
+- [x] Add an API regression for scan failure propagation.
+- [x] Add explicit coverage for the benign concurrent-removal race.
+- [x] Consolidate duplicate runbook wording while retaining the documented failure semantics.
+- [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
