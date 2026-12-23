@@ -501,7 +501,7 @@ class JournalRestoreStrictValidationTests(unittest.TestCase):
                     journal_restore_preview(root, root / "active.json", candidate.name)
 
     def test_rejects_boolean_schema_and_revision_overflow(self):
-        for field, value in (("schema_version", True), ("revision", 2**63 - 1)):
+        for field, value in (("schema_version", True), ("schema_version", 1.0), ("revision", 2**63 - 1)):
             with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 document = self._base()
