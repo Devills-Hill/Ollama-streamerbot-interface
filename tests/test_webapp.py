@@ -2289,6 +2289,32 @@ class CommandRedeemEditorContractTests(unittest.TestCase):
 
 
 
+class NativeActionQueueApiTests(unittest.TestCase):
+    def test_queue_snapshot_is_authenticated(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('self.path == "/api/v1/actions/queues"', source)
+        self.assertIn("ACTION_QUEUE_SCHEDULER.snapshot()", source)
+        self.assertLess(source.index("if not self.authorized()"), source.index('self.path == "/api/v1/actions/queues"'))
+
+    def test_queue_mutations_require_authentication_and_same_origin(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/queues/pause"', source)
+        self.assertIn('"/api/v1/actions/queues/resume"', source)
+        self.assertIn('"/api/v1/actions/pending/cancel"', source)
+        self.assertIn("if not self.mutation_origin_allowed():", source)
+        self.assertIn('ACTION_QUEUE_SCHEDULER.cancel(payload["job_id"])', source)
+
+    def test_queue_and_pending_panels_are_wired_to_authenticated_api(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-queues-refresh"', html)
+        self.assertIn('id="actions-pending-refresh"', html)
+        self.assertIn('api("/api/v1/actions/queues")', script)
+        self.assertIn('api("/api/v1/actions/pending/cancel"', script)
+        self.assertIn('api("/api/v1/actions/queues/"+(queue.paused?"resume":"pause")', script)
+
+
 if __name__ == "__main__":
     unittest.main()
 
