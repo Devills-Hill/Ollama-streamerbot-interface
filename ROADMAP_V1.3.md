@@ -9825,3 +9825,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - JSONSchemaFaker sample is synthetic, not a live packet; the separate New Sponsor Action trigger variables are not WebSocket schema.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.NewSponsorOnlyEnded`.
+
+### V1.3 field-level audit reconciliation — `YouTube.NewSponsorOnlyEnded` (trust-boundary verification)
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/new-sponsor-only-ended. Confirmed draft-04 schema title `YouTubeSponsorEvent`, root and nested `additionalProperties:false`; no root or nested JSON Schema `required` arrays. Root fields are nullable `moderator`, nullable `eventId`, string `publishedAt`, nullable `broadcast` and boolean `isTest`.
+- `YouTubeBaseUser`: nullable `id/login/name/url/profileImageUrl`, string `type`, four boolean role flags. `YouTubeBroadcastWebsocketData`: nullable resource strings, five timestamp-like strings with no declared date-time format, and nullable string-array `tags`. The JSONSchemaFaker sample is synthetic, not a live packet.
+- Role map is exact: `data.moderator` is the documented moderator actor; `data.broadcast` is separate channel/resource context only. No user, gifter, recipient, broadcaster-person or target role is defined. Sponsor Only Ended Action trigger variables are not WebSocket schema.
+- Reconciled the existing implementation against every schema field: retained moderator identity/role flags, broadcast metadata/timestamps/tags, event ID, event timestamp and `isTest` are all explicitly `UNTRUSTED`; moderator profile/image URLs are withheld and URL/email-shaped text redacted. Strict booleans and bounded strings reject malformed values; timestamp-like strings remain unparsed; null/malformed identities remain unknown.
+- Added a field-by-field trust-label regression asserting every retained schema-backed value is marked untrusted. Existing adversarial tests cover nullable values, malformed types, injected non-schema roles, redaction and exact source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.NewSponsorOnlyStarted`.
