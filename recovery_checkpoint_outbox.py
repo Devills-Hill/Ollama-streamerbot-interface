@@ -693,13 +693,14 @@ class UnavailableRecoveryCheckpointOutbox:
                     if self._active_snapshot(parent_fd)[1] != active:
                         raise RuntimeError("Unavailable active outbox changed after evidence preservation.")
 
-                temp_name = ".recovery-checkpoint-outbox-restore-" + secrets.token_hex(16) + ".tmp"
+                candidate_temp_name = ".recovery-checkpoint-outbox-restore-" + secrets.token_hex(16) + ".tmp"
                 temp_fd = os.open(
-                    temp_name,
+                    candidate_temp_name,
                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
                     0o600,
                     dir_fd=parent_fd,
                 )
+                temp_name = candidate_temp_name
                 view = memoryview(payload)
                 while view:
                     written = os.write(temp_fd, view)
