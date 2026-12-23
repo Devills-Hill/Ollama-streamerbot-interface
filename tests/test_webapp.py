@@ -2821,6 +2821,21 @@ class NativeActionBulkOrganizationTests(unittest.TestCase):
         self.assertIn('markDirty();renderDetail();status("Bulk "+operation', script)
 
 
+class NativeActionGroupManagementTests(unittest.TestCase):
+    def test_action_list_supports_group_filter_collapse_multiselect_and_bulk_management(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        for control in ("actions-group-filter", "actions-select-visible", "actions-clear-selection", "actions-enable-selected", "actions-disable-selected", "actions-move-selected-group", "actions-rename-group", "actions-selection-status"):
+            self.assertIn(control, page)
+        self.assertIn("selectedActionIds:new Set()", script)
+        self.assertIn("collapsedActionGroups:new Set()", script)
+        self.assertIn("aria-expanded", script)
+        self.assertIn("operateSelectedActions", script)
+        self.assertIn("renameCurrentActionGroup", script)
+        self.assertIn("affected.forEach(a=>a.group=group)", script)
+
+
 class NativeActionBulkEnableDuplicateTests(unittest.TestCase):
     def test_bulk_enable_disable_duplicate_controls_and_recursive_id_regeneration(self):
         root = Path(webapp.__file__).parent
