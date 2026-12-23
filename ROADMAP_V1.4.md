@@ -426,3 +426,10 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Extended the direct content scan through 122 of 219 text-like tracked blobs.
 - [x] Removed stale checkout paths from `test-results/environment.txt` and `test-results/summary.txt`; these are historical generated reports, not runtime configuration.
 - [ ] Continue the remaining text-like files. Historical Git objects and the repository's own current name are outside this working-tree content pass.
+
+### December 23, 2026 — Complete tracked text-file content scan
+- [x] Completed direct content scanning of all 219 text-like tracked blobs on `develop` (the recursive tree was not truncated); no remaining matches for the retired provider branding, former service port, or old repository identifier were found in the final 97 files.
+- [x] Replaced the final stale test-fixture port reference with a neutral local test port. The fixture still verifies that retired settings are ignored when loading old configuration.
+- [x] The current tracked text-file content pass is complete. This does not scan historical Git objects, binary asset contents, external deployment copies, or GitHub's repository slug/URL.
+- [ ] Run the project's local/container test suite and deployment validation; neither has been executed as part of this remote content audit. No GitHub Actions were used.
+- [ ] Historical commit objects and the repository's own current name remain separate unresolved cleanup decisions; no history rewrite or repository rename has been performed.
