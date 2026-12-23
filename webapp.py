@@ -5244,6 +5244,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview":
+                if RECOVERY_AUDIT_ANCHOR is None or RECOVERY_AUDIT_ARCHIVE_RECOVERY is None:
+                    self.send_json(503, {"error": "The trusted anchor or audit recovery service is unavailable."})
+                    return
                 if not isinstance(payload, dict) or set(payload) != {"archive", "checkpoint", "outbox_backup"}:
                     self.send_json(400, {"error": "The original archive, checkpoint and outbox backup are required."})
                     return
@@ -5268,6 +5271,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve":
+                if RECOVERY_AUDIT_ANCHOR is None or RECOVERY_AUDIT_ARCHIVE_RECOVERY is None:
+                    self.send_json(503, {"error": "The trusted anchor or audit recovery service is unavailable."})
+                    return
                 if (not isinstance(payload, dict)
                         or set(payload) != {"archive", "checkpoint", "outbox_backup", "resolution_id", "confirmation"}
                         or payload.get("confirmation") != "FINALIZE_COORDINATED_RECOVERY"):
