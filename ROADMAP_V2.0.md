@@ -3880,3 +3880,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Assert HTTP 503, restart-required/no-replay, unchanged original outbox bytes, preserved evidence, and unchanged transaction component marker.
 - [ ] Add temporary-file cleanup failure injection through the API and verify no unrelated files are removed.
 - [ ] Run focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
+
+
+## Native Actions — continuation temporary-file cleanup API fault — December 23, 2026
+
+- [x] Inject failure while removing the exact restore temporary file through the coordinated-continuation API.
+- [x] Assert HTTP 503, restart-required/no-replay, unchanged active outbox and transaction progress, and preservation of an unrelated operator evidence file.
+- [x] Assert only the owned temporary artifact remains for manual inspection; no broad cleanup is attempted.
+- [ ] Execute focused tests locally and validate cleanup semantics on the deployment filesystem. No GitHub Actions.
