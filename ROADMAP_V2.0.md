@@ -3782,3 +3782,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Require the runtime stopped and native action queues idle before coordinated apply; block application writes, audit appends, runtime start and checkpoint delivery across the restart boundary.
 
 - [x] Permit newer pending/exhausted outbox checkpoints only when a healthy active audit chain verifies them; reject delivered checkpoints newer than the independent anchor and reject unprovable newer items when the audit chain is damaged.
+
+
+## Native Actions — interrupted coordinated recovery inspection — December 23, 2026
+
+- [x] Add a read-only transaction inspection function that reports marker disposition, recorded per-component progress, current audit-chain verification against the pinned anchor, anchor health, and bounded outbox ownership/health metadata.
+- [x] Distinguish recorded progress from current component verification; a not_started marker is not proof that no replacement occurred.
+- [x] Expose inspection through the checkpoint delivery diagnostics API and dashboard.
+- [x] Explicitly report that automatic resume, automatic repair and replay are disabled.
+- [x] Document preservation and investigation steps for operator_review_required and marker_unavailable states.
+- [ ] Implement a separate preview-bound operator resolution workflow that proves each component's current state before advancing an interrupted transaction; no marker editing or blind retry.
+- [ ] Execute focused inspection, coordinated recovery and webapp tests; inject crashes between each component replacement and marker update. No GitHub Actions.
