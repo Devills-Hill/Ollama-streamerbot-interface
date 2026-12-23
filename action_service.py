@@ -132,6 +132,8 @@ class NativeActionService:
                 return StepExecutionOutcome("Chat message configuration is invalid.")
             if not isinstance(platform, str) or platform.casefold() not in {"twitch", "youtube", "kick"}:
                 return StepExecutionOutcome("Chat output platform is invalid.")
+            if platform.casefold() == "twitch" and len(template) > 500:
+                return StepExecutionOutcome("Twitch chat messages cannot exceed 500 characters.")
             try:
                 message = interpolate_template(template, context.arguments, context.variables)
                 outbound = OutboundMessage(platform=platform, message=message, bot=True, internal=False)
