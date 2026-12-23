@@ -70,6 +70,8 @@ class ActionQueueScheduler:
         self._queues: dict[str, _Queue] = {
             DEFAULT_QUEUE_ID: _Queue(DEFAULT_QUEUE_ID, default_capacity, default_workers)
         }
+        # Rotate queue priority so busy early queues cannot monopolize workers.
+        self._queue_order: deque[str] = deque([DEFAULT_QUEUE_ID])
         self._jobs: dict[str, _Job] = {}
         self._stopping = False
         self._drain_on_shutdown = False
@@ -102,6 +104,8 @@ class ActionQueueScheduler:
             if queue_id not in self._queues and len(self._queues) >= MAX_QUEUES:
                 raise ValueError("Maximum number of queues reached.")
             current = self._queues.get(queue_id)
+            if current is None:
+                self._queue_order.append(queue_id)
             if current and (current.pending or current.running):
                 raise QueueSchedulerError("Cannot reconfigure a queue while it has active jobs.")
             paused = current.paused if current else False
@@ -171,8 +175,12 @@ class ActionQueueScheduler:
                 while selected is None:
                     if self._stopping and (not self._drain_on_shutdown or not any(queue.pending for queue in self._queues.values())):
                         return
-                    for queue in self._queues.values():
-                        if queue.paused or len(queue.running) >= queue.workers or not queue.pending:
+                    # Rotate queue priority on each worker selection for bounded fairness.
+                    for _ in range(len(self._queue_order)):
+                        queue_id = self._queue_order.popleft()
+                        self._queue_order.append(queue_id)
+                        queue = self._queues.get(queue_id)
+                        if queue is None or queue.paused or len(queue.running) >= queue.workers or not queue.pending:
                             continue
                         for _ in range(len(queue.pending)):
                             job_id = queue.pending.popleft()
