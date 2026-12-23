@@ -4766,3 +4766,48 @@ class CoordinatedRecoveryPreviewApiTests(unittest.TestCase):
             self.assertTrue(preview["restart_required"])
             self.assertEqual(active_audit.read_bytes(), b'{"broken":')
             self.assertIsNotNone(outbox.snapshot()["pending"])
+
+
+class CoordinatedRecoveryApplyApiTests(unittest.TestCase):
+    def test_api_applies_only_the_previewed_plan_and_returns_restart_boundary(self):
+        from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery
+        from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
+        from coordinated_recovery import build_coordinated_recovery_preview
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit_path = root / "invocation-recovery-audit.jsonl"
+            audit = RecoveryAuditStore(audit_path)
+            audit.append("native_action_invocation_apply_test", {"outcome": "completed"})
+            checkpoint = audit.export_checkpoint()
+            archive = audit.export_archive(checkpoint)
+            anchor = RecoveryAuditAnchorStore(root / "anchor.json")
+            anchor.pin(checkpoint, audit)
+            audit_recovery = RecoveryAuditArchiveRecovery(audit_path, anchor)
+            outbox = RecoveryCheckpointOutbox(root / "outbox.json")
+            backup = outbox.export_backup()
+            preview = build_coordinated_recovery_preview(
+                archive, checkpoint, backup, audit_store=audit,
+                archive_recovery=audit_recovery, anchor_store=anchor, outbox=outbox,
+            )
+            marker = root / "coordinated-recovery-transaction.json"
+            payload = json.dumps({
+                "archive": archive, "checkpoint": checkpoint, "outbox_backup": backup,
+                "preview_id": preview["preview_id"], "confirmation": "APPLY_COORDINATED_RECOVERY",
+            }).encode()
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+                 patch.object(webapp, "RECOVERY_COORDINATED_TRANSACTION_PATH", marker), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply",
+                    method="POST", headers={"Content-Type": "application/json"}, body=payload)
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            result = json.loads(body)
+            self.assertEqual(result["status"], "completed")
+            self.assertTrue(result["restart_required"])
+            self.assertFalse(result["atomic_across_files"])
+            self.assertEqual(result["components"], {"audit_chain": "kept", "checkpoint_outbox": "kept"})
+            from coordinated_recovery import read_coordinated_recovery_transaction
+            self.assertEqual(read_coordinated_recovery_transaction(marker)["status"], "completed")
