@@ -300,3 +300,15 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added `tests/test_twitch_app_token.py` for caching, expiry, invalidation, credential rotation, missing credentials, sanitized failures, malformed responses and concurrent access.
 - [ ] Tests have been added but not executed. The provider is not yet wired to Helix requests or a dashboard credential workflow.
 - [ ] Next: implement the Helix client using this token provider, with explicit response/error mapping and mocked HTTP contract tests. Keep OAuth user-consent flows separate; this app token is only for server-to-server endpoints that accept application tokens.
+
+
+## Native Twitch Helix viewer lookup — December 23, 2026
+
+- [x] Added `twitch_helix.py` using the official Helix Get Users endpoint and the in-memory application token provider.
+- [x] Supports lookup by login or stable user ID, including batches bounded to Twitch's documented maximum of 100 combined values.
+- [x] Sends the required Bearer authorization and matching Client-Id headers; request parameters are passed separately for correct URL encoding.
+- [x] Maps only stable ID, login and display name into `ViewerIdentity`; response email or other fields are not retained.
+- [x] Maps unauthorized responses to token invalidation/authentication errors, rate limits separately, server/network failures to transient errors, and malformed/unexpected responses to sanitized request errors.
+- [x] Added `tests/test_twitch_helix.py` for headers, parameters, mapping, empty results, count limits, auth invalidation, 429/5xx, malformed/oversized responses and redaction.
+- [ ] Mocked tests have been added but not executed. The Helix client is not yet wired into runtime viewer resolution or dashboard configuration.
+- [ ] Next: integrate native resolver behind an explicit provider selection/fallback policy, then add credential management UI and validate the focused test suite locally. No GitHub Actions were used.
