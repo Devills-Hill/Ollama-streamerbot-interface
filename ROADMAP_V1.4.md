@@ -440,3 +440,10 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Confirmed the history is substantially larger than the current tracked-file set, so checking commit subjects is not a substitute for scanning historical trees/blobs.
 - [ ] Historical blob/content audit remains incomplete. The remote GitHub connector does not provide a local object database or a complete packfile export, so a true all-object scan requires a local clone and scripted traversal of reachable Git objects.
 - [ ] Continue with a local clone-based historical scan and run the project's documented local test/deployment checks. No GitHub Actions were used.
+
+
+### December 23, 2026 — Extended historical commit-subject review
+- [x] Extended the commit-subject review from the latest 300 to the latest 600 commits reachable from `develop`; no retired-provider branding, former service port, or old repository identifier appeared in the additional 300 subjects reviewed.
+- [x] Reconfirmed the recursive `develop` tree is complete (`truncated: false`) and the test runner uses the isolated container path with networking disabled and source mounted read-only.
+- [ ] The test runner has not been executed: the remote GitHub connector cannot inspect or run the user's local Docker image/host. The repository's documented local validation remains required.
+- [ ] Historical file contents/blobs remain unscanned; commit subjects alone cannot establish that old content is absent. A full historical object scan still requires a local clone.
