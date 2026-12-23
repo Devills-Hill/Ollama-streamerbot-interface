@@ -15636,6 +15636,14 @@ def test_elgato_studio_preview_volume_mute_changed_is_opaque_and_source_isolated
     )
     assert "OPAQUE EVENT: Elgato.StudioPreviewVolumeMuteChanged" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated JSONSchemaFaker examples", "sibling event contracts",
+        "not WebSocket payload schema", "opaque and silent",
+    ):
+        assert phrase in result
     for secret in (
         "True", "muted", "unmuted", "0.65", "-12.5", "65",
         "private-channel", "private-input", "private-output", "private-source",
