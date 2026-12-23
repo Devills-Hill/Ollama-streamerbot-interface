@@ -3462,3 +3462,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 **Evidence inventory review**
 - [x] Keep the pinned recovery-directory descriptor separate from the descriptor owned by os.scandir, so the no-follow metadata checks continue using a live directory handle throughout enumeration.
 - [x] Add dashboard regression assertions for the evidence inventory panel and its unverified-evidence warning.
+
+
+- [x] Refresh the read-only evidence inventory after both successful restores and failed restore attempts, because a failed atomic installation may still leave a fully synchronized forensic backup.
