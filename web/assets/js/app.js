@@ -5914,7 +5914,12 @@ void initialiseDashboardAccess();
   if(file.size>2*1024*1024){status("Import package exceeds the 2 MiB upload limit.");return}
   let bundle;try{bundle=JSON.parse(await file.text())}catch(_){status("Import file is not valid JSON.");return}
   const conflict=byId("actions-import-conflict").value;
-  if(!window.confirm("Import reusable templates using the '"+conflict+"' conflict policy? This changes the template library only; existing actions are not modified."))return;
+  const existingById=new Map(state.sets.map(item=>[String(item.id).toLowerCase(),item]));
+  const conflicts=Array.isArray(bundle?.sets)?bundle.sets.filter(item=>item&&typeof item.id==="string"&&existingById.has(item.id.toLowerCase())).map(item=>existingById.get(item.id.toLowerCase())):[];
+  const conflictSummary=conflict==="replace"&&conflicts.length
+   ?" This will replace "+conflicts.length+" existing template(s): "+conflicts.slice(0,8).map(item=>item.name).join(", ")+(conflicts.length>8?" and "+(conflicts.length-8)+" more.":".")+" Existing library IDs will be preserved."
+   :conflicts.length?" "+conflicts.length+" conflicting template(s) will be skipped; existing content will remain unchanged.":" No existing template IDs conflict with this package.";
+  if(!window.confirm("Import reusable templates using the '"+conflict+"' conflict policy?"+conflictSummary+" This changes the template library only; existing actions are not modified."))return;
   try{
    const result=await api("/api/v1/actions/subaction-sets/import",{method:"POST",body:JSON.stringify({bundle,expected_revision:state.setsRevision,conflict})});
    state.setsRevision=result.revision;state.sets=result.sets;input.value="";renderSubactionSets();
