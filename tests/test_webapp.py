@@ -3101,3 +3101,31 @@ class QueuePolicyRecoveryDiagnosticsTests(unittest.TestCase):
         self.assertIn("unsafe_or_invalid_document",source)
         self.assertIn("storage_unavailable",source)
         self.assertNotIn("QUEUE_POLICY_STORE.path",source)
+
+
+class QueuePolicyRecoveryResetTests(unittest.TestCase):
+    def test_reset_requires_explicit_confirmation_and_recovery_error(self):
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "QUEUE_POLICY_RECOVERY", {"status": "recovery_error", "category": "invalid_json"}), patch.object(webapp.QUEUE_POLICY_STORE, "reset", return_value={"schema_version": 1, "queues": []}) as reset:
+            captured, body = WaitressWSGIAdapterTests._request("/api/v1/actions/queues/policy-reset", method="POST", headers={"Content-Type": "application/json"}, body=json.dumps({"confirmation": "RESET_SAVED_QUEUE_POLICIES"}).encode())
+        self.assertTrue(captured["status"].startswith("200 "))
+        self.assertEqual(json.loads(body), {"reset": True, "restart_required": True})
+        reset.assert_called_once_with()
+
+    def test_reset_rejects_missing_confirmation_and_healthy_state(self):
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "QUEUE_POLICY_RECOVERY", {"status": "recovery_error", "category": "invalid_json"}), patch.object(webapp.QUEUE_POLICY_STORE, "reset") as reset:
+            captured, _ = WaitressWSGIAdapterTests._request("/api/v1/actions/queues/policy-reset", method="POST", headers={"Content-Type": "application/json"}, body=b"{}")
+        self.assertTrue(captured["status"].startswith("400 "))
+        reset.assert_not_called()
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "QUEUE_POLICY_RECOVERY", {"status": "healthy", "category": None}), patch.object(webapp.QUEUE_POLICY_STORE, "reset") as reset:
+            captured, _ = WaitressWSGIAdapterTests._request("/api/v1/actions/queues/policy-reset", method="POST", headers={"Content-Type": "application/json"}, body=json.dumps({"confirmation": "RESET_SAVED_QUEUE_POLICIES"}).encode())
+        self.assertTrue(captured["status"].startswith("409 "))
+        reset.assert_not_called()
+
+    def test_dashboard_exposes_confirmed_reset_only_for_recovery_errors(self):
+        root=Path(__file__).resolve().parents[1]
+        html=(root/"web"/"index.html").read_text(encoding="utf-8")
+        script=(root/"web"/"assets"/"js"/"app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-queue-policy-reset"',html)
+        self.assertIn('api("/api/v1/actions/queues/policy-reset"',script)
+        self.assertIn('recovery.status!=="recovery_error"',script)
+        self.assertIn("restart_required",script)
