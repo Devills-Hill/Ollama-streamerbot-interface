@@ -607,10 +607,15 @@ def journal_restore_preview(directory: str | Path, active_path: str | Path, file
 
 
 def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
-                                       expected_sha256: str | None) -> dict[str, Any] | None:
+                                       expected_sha256: str | None,
+                                       *, active_directory_fd: int | None = None) -> dict[str, Any] | None:
     """Preserve the exact active bytes before replacement; never alter the source."""
     try:
-        source_fd = os.open(active_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        source_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        if active_directory_fd is None:
+            source_fd = os.open(active_path, source_flags)
+        else:
+            source_fd = os.open(active_path.name, source_flags, dir_fd=active_directory_fd)
     except FileNotFoundError:
         if expected_sha256 is not None:
             raise ValueError("Active journal disappeared before backup.")
@@ -796,117 +801,115 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
     encoded = json.dumps(doc, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("utf-8")
     if len(encoded) > MAX_BYTES:
         raise ValueError("Restored journal exceeds its size limit.")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp = tempfile.mkstemp(prefix=".action-invocations-restore-", suffix=".tmp", dir=str(target.parent))
-    replacement_completed = False
-    active_backup = None
-    restored_sha256 = hashlib.sha256(encoded).hexdigest()
-    descriptor_open = True
+    # Pin the active journal's parent directory before creating or replacing
+    # anything. All installation-time opens, cleanup and rename are relative to
+    # this descriptor, so a concurrent pathname/symlink swap cannot redirect it.
+    target_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    target_directory_fd = os.open(target.parent, target_flags)
     try:
-        if hasattr(os, "fchmod"):
-            os.fchmod(fd, 0o600)
-        stream = os.fdopen(fd, "wb")
-        descriptor_open = False
-        with stream:
-            stream.write(encoded)
-            stream.flush()
-            os.fsync(stream.fileno())
-        # Recheck the active source after the replacement file is durable, as
-        # close as possible to the atomic swap, to reject operator edits made
-        # while the candidate was being prepared.
+        target_directory_info = os.fstat(target_directory_fd)
+        if not stat.S_ISDIR(target_directory_info.st_mode):
+            raise ValueError("Active journal parent is not a directory.")
+        temp_name = f".action-invocations-restore-{uuid.uuid4().hex}.tmp"
+        fd = os.open(
+            temp_name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o600,
+            dir_fd=target_directory_fd,
+        )
+        replacement_completed = False
+        active_backup = None
+        restored_sha256 = hashlib.sha256(encoded).hexdigest()
+        descriptor_open = True
         try:
-            current_fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-        except FileNotFoundError:
-            current_active_hash = None
-        else:
-            try:
-                current_info = os.fstat(current_fd)
-                if not stat.S_ISREG(current_info.st_mode) or current_info.st_size > MAX_BYTES:
-                    raise ValueError("Active journal became unsafe before installation.")
-                current_chunks = []
-                current_total = 0
-                while current_total <= MAX_BYTES:
-                    part = os.read(current_fd, min(65536, MAX_BYTES + 1 - current_total))
-                    if not part:
-                        break
-                    current_chunks.append(part)
-                    current_total += len(part)
-                if current_total > MAX_BYTES:
-                    raise ValueError("Active journal exceeds its size limit.")
-                current_bytes = b"".join(current_chunks)
-                if len(current_bytes) != current_info.st_size:
-                    raise ValueError("Active journal changed before installation.")
-                current_active_hash = hashlib.sha256(current_bytes).hexdigest()
-            finally:
-                os.close(current_fd)
-        if current_active_hash != expected_active_sha256:
-            raise ValueError("Active journal changed immediately before installation.")
-        # Keep a second forensic copy of the exact active bytes being replaced.
-        # This protects changes made after the initial startup evidence capture.
-        active_backup = _preserve_active_journal_snapshot(target, directory, expected_active_sha256)
-        # The backup is durable now; make one final fingerprint check before swap.
-        try:
-            final_fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-        except FileNotFoundError:
-            final_hash = None
-        else:
-            try:
-                final_info = os.fstat(final_fd)
-                if not stat.S_ISREG(final_info.st_mode) or final_info.st_size > MAX_BYTES:
-                    raise ValueError("Active journal became unsafe before installation.")
-                final_chunks = []
-                final_total = 0
-                while final_total <= MAX_BYTES:
-                    part = os.read(final_fd, min(65536, MAX_BYTES + 1 - final_total))
-                    if not part:
-                        break
-                    final_chunks.append(part)
-                    final_total += len(part)
-                if final_total > MAX_BYTES:
-                    raise ValueError("Active journal exceeds its size limit.")
-                final_bytes = b"".join(final_chunks)
-                if len(final_bytes) != final_info.st_size:
-                    raise ValueError("Active journal changed before installation.")
-                final_hash = hashlib.sha256(final_bytes).hexdigest()
-            finally:
-                os.close(final_fd)
-        if final_hash != expected_active_sha256:
-            raise ValueError("Active journal changed after its forensic backup.")
-        os.replace(temp, target)
-        replacement_completed = True
-        if os.name == "posix":
-            directory_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
-    except Exception as exc:
-        if replacement_completed:
-            # The new file is visible, but a failed directory fsync means its
-            # survival across power loss cannot be asserted. Preserve the backup
-            # and report this distinct post-replacement state to the operator.
-            raise JournalRestoreDurabilityUncertain(
-                filename, restored_sha256, active_backup
-            ) from exc
-        if descriptor_open:
-            try:
-                os.close(fd)
-            except OSError:
-                pass
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            stream = os.fdopen(fd, "wb")
             descriptor_open = False
-        try:
-            os.unlink(temp)
-        except FileNotFoundError:
-            pass
-        except OSError as cleanup_exc:
-            raise JournalRestoreTemporaryCleanupError(
-                Path(temp).name, type(exc).__name__, type(cleanup_exc).__name__
-            ) from exc
-        raise
-    return {"restored": True, "filename": filename, "sha256": restored_sha256,
-            "interrupted_count": changed, "retained": len(doc["records"]),
-            "restart_required": True, "replayed": False,
-            "active_backup": active_backup}
+            with stream:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+
+            def active_hash_from_pinned_directory() -> str | None:
+                try:
+                    current_fd = os.open(
+                        target.name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+                        dir_fd=target_directory_fd,
+                    )
+                except FileNotFoundError:
+                    return None
+                try:
+                    current_info = os.fstat(current_fd)
+                    if not stat.S_ISREG(current_info.st_mode) or current_info.st_size > MAX_BYTES:
+                        raise ValueError("Active journal became unsafe before installation.")
+                    current_chunks = []
+                    current_total = 0
+                    while current_total <= MAX_BYTES:
+                        part = os.read(current_fd, min(65536, MAX_BYTES + 1 - current_total))
+                        if not part:
+                            break
+                        current_chunks.append(part)
+                        current_total += len(part)
+                    if current_total > MAX_BYTES:
+                        raise ValueError("Active journal exceeds its size limit.")
+                    current_bytes = b"".join(current_chunks)
+                    current_after = os.fstat(current_fd)
+                    if (len(current_bytes) != current_info.st_size
+                            or (current_after.st_ino, current_after.st_size, current_after.st_mtime_ns)
+                            != (current_info.st_ino, current_info.st_size, current_info.st_mtime_ns)):
+                        raise ValueError("Active journal changed during final verification.")
+                    return hashlib.sha256(current_bytes).hexdigest()
+                finally:
+                    os.close(current_fd)
+
+            if active_hash_from_pinned_directory() != expected_active_sha256:
+                raise ValueError("Active journal changed immediately before installation.")
+            # Preserve the exact bytes from this same pinned parent directory.
+            active_backup = _preserve_active_journal_snapshot(
+                target, directory, expected_active_sha256,
+                active_directory_fd=target_directory_fd,
+            )
+            if active_hash_from_pinned_directory() != expected_active_sha256:
+                raise ValueError("Active journal changed after its forensic backup.")
+
+            os.replace(
+                temp_name, target.name,
+                src_dir_fd=target_directory_fd,
+                dst_dir_fd=target_directory_fd,
+            )
+            replacement_completed = True
+            if os.name == "posix":
+                os.fsync(target_directory_fd)
+        except Exception as exc:
+            if replacement_completed:
+                raise JournalRestoreDurabilityUncertain(
+                    filename, restored_sha256, active_backup
+                ) from exc
+            if descriptor_open:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+                descriptor_open = False
+            try:
+                os.unlink(temp_name, dir_fd=target_directory_fd)
+                if os.name == "posix":
+                    os.fsync(target_directory_fd)
+            except FileNotFoundError:
+                pass
+            except OSError as cleanup_exc:
+                raise JournalRestoreTemporaryCleanupError(
+                    temp_name, type(exc).__name__, type(cleanup_exc).__name__
+                ) from exc
+            raise
+        return {"restored": True, "filename": filename, "sha256": restored_sha256,
+                "interrupted_count": changed, "retained": len(doc["records"]),
+                "restart_required": True, "replayed": False,
+                "active_backup": active_backup}
+    finally:
+        os.close(target_directory_fd)
+
 
 
 class UnavailableActionInvocationJournal:
