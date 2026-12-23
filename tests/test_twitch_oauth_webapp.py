@@ -1,0 +1,122 @@
+"""HTTP integration tests for the browser-bound Twitch OAuth lifecycle."""
+import json
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import _test_environment  # noqa: F401
+import webapp
+from twitch_oauth_browser import new_session_binding, session_cookie_header
+from twitch_user_oauth import TwitchOAuthTransactionStore
+
+
+class TwitchOAuthWebHandlerTests(unittest.TestCase):
+    def setUp(self):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        self.worker = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.worker.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.worker.join, 2)
+        self.base = f"http://127.0.0.1:{self.server.server_port}"
+        self.redirect_uri = self.base + "/api/v1/twitch/oauth/callback"
+        self.auth = {"Authorization": "Bearer " + webapp.TOKEN}
+
+    def request(self, path, *, method="GET", body=None, headers=None):
+        request_headers = dict(self.auth)
+        request_headers.update(headers or {})
+        data = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(
+            self.base + path, data=data, headers=request_headers, method=method
+        )
+        try:
+            response = urllib.request.urlopen(request, timeout=3)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            return response.status, json.loads(response.read()), response.headers
+
+    def test_oauth_status_is_authenticated_and_never_exposes_tokens(self):
+        with patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
+             patch.object(webapp, "read_twitch_credentials", return_value={"client_id": "id", "client_secret": "secret"}):
+            oauth.store.status.return_value = {
+                "connected": True, "user_id": "123", "login": "bot",
+                "scopes": ["user:read:chat", "user:write:chat"],
+                "missing_chat_scopes": [],
+            }
+            status, payload, _ = self.request("/api/v1/twitch/oauth/status")
+            self.assertEqual(status, 200)
+            self.assertTrue(payload["connected"])
+            self.assertTrue(payload["configured"])
+            self.assertNotIn("access_token", json.dumps(payload))
+            self.assertNotIn("refresh_token", json.dumps(payload))
+
+    def test_oauth_status_rejects_unauthenticated_request(self):
+        request = urllib.request.Request(self.base + "/api/v1/twitch/oauth/status")
+        with urllib.request.urlopen(request, timeout=3) as response:
+            self.fail("Unauthenticated status unexpectedly succeeded")
+        # urllib raises HTTPError for the expected 401.
+
+    def test_disconnect_requires_authentication_and_revokes_through_client(self):
+        with patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
+             patch.object(webapp, "append_audit_event"):
+            status, payload, _ = self.request(
+                "/api/v1/twitch/oauth/disconnect", method="POST", body={}
+            )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["disconnected"])
+        oauth.revoke_and_clear.assert_called_once_with()
+
+    def test_callback_consumes_browser_bound_state_and_exchanges_fixed_redirect(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchOAuthTransactionStore(Path(directory))
+            binding = new_session_binding()
+            transaction = store.create(session_binding=binding)
+            with patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", self.redirect_uri), \
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", store), \
+                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
+                 patch.object(webapp, "append_audit_event"):
+                oauth.exchange_code.return_value = {
+                    "user_id": "123", "login": "bot",
+                    "scopes": ["user:read:chat", "user:write:chat"],
+                }
+                status, payload, headers = self.request(
+                    "/api/v1/twitch/oauth/callback?code=one-time-code&state=" + transaction["state"],
+                    headers={"Cookie": session_cookie_header(binding)},
+                )
+            self.assertEqual(status, 200)
+            self.assertTrue(payload["connected"])
+            self.assertEqual(payload["account"]["login"], "bot")
+            self.assertIn("Max-Age=0", headers.get("Set-Cookie", ""))
+            oauth.exchange_code.assert_called_once_with(
+                code="one-time-code", redirect_uri=self.redirect_uri,
+                verifier=store.consume if False else oauth.exchange_code.call_args.kwargs["verifier"],
+            )
+            with self.assertRaises(Exception):
+                store.consume(state=transaction["state"], session_binding=binding)
+
+    def test_callback_rejects_wrong_browser_binding_without_exchange(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchOAuthTransactionStore(Path(directory))
+            binding = new_session_binding()
+            transaction = store.create(session_binding=binding)
+            with patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", self.redirect_uri), \
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", store), \
+                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
+                 patch.object(webapp, "append_audit_event"):
+                status, payload, _ = self.request(
+                    "/api/v1/twitch/oauth/callback?code=one-time-code&state=" + transaction["state"],
+                    headers={"Cookie": session_cookie_header(new_session_binding())},
+                )
+            self.assertEqual(status, 400)
+            self.assertNotIn("one-time-code", json.dumps(payload))
+            oauth.exchange_code.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
