@@ -106,6 +106,8 @@ class RecoveryCheckpointOutbox:
         _parse_time(entry["updated_at"])
         if entry["state"] not in {"pending", "delivered", "exhausted"}:
             raise ValueError("Outbox state is invalid.")
+        if entry["state"] == "pending" and entry["attempts"] >= MAX_ATTEMPTS:
+            raise ValueError("Pending outbox item exceeded the global attempt bound.")
         if entry["last_error_category"] is not None and entry["last_error_category"] not in {
             "timeout", "network_error", "receiver_rejected", "receiver_unavailable", "redirect_rejected", "storage_error", "unknown"
         }:
@@ -238,6 +240,7 @@ class RecoveryCheckpointOutbox:
         with self._lock:
             pending = self._document["pending"]
             return {
+                "status": "healthy",
                 "revision": self._document["revision"],
                 "pending": dict(pending) if pending else None,
                 "history": [dict(item) for item in self._document["history"][-20:]],
@@ -245,3 +248,34 @@ class RecoveryCheckpointOutbox:
                 "max_attempts": self.max_attempts,
                 "in_flight": self._inflight,
             }
+
+ 
+class UnavailableRecoveryCheckpointOutbox:
+    """Fail-closed sentinel that keeps dashboard diagnostics available."""
+
+    def __init__(self, category):
+        self.category = category if category in {"storage_unavailable", "integrity_or_schema_error"} else "unavailable"
+
+    def enqueue(self, checkpoint):
+        raise OSError("Recovery checkpoint outbox is unavailable.")
+
+    def claim_due(self, now=None):
+        return None
+
+    def finish_attempt(self, success, error_category=None, now=None):
+        raise OSError("Recovery checkpoint outbox is unavailable.")
+
+    def requeue_exhausted(self, checkpoint_id, confirmed=False):
+        raise OSError("Recovery checkpoint outbox is unavailable.")
+
+    def snapshot(self):
+        return {
+            "status": "unavailable",
+            "category": self.category,
+            "revision": None,
+            "pending": None,
+            "history": [],
+            "history_retained": 0,
+            "max_attempts": MAX_ATTEMPTS,
+            "in_flight": False,
+        }
