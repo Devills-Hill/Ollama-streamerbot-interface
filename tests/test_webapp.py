@@ -364,14 +364,19 @@ class DashboardActivityTests(unittest.TestCase):
         inventory = {"status": "detected", "count": 1, "truncated": False,
                      "items": [{"filename": "recovery-checkpoint-outbox-pre-restore-" + "a" * 16 + ".evidence",
                                 "size_bytes": 64, "category": "preserved_pre_restore_evidence_unverified"}]}
+        temp_inventory = {"status": "detected", "count": 1, "truncated": False,
+                          "items": [{"filename": ".recovery-checkpoint-outbox-restore-" + "b" * 24 + ".tmp",
+                                     "size_bytes": 128, "category": "abandoned_restore_temporary_unverified"}]}
         with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
              patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
              patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY", inventory), \
+             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX_RESTORE_TEMP_INVENTORY", temp_inventory), \
              patch.object(webapp, "WEB_AUTH_MODE", "lan"):
             captured, body = WaitressWSGIAdapterTests._request(
                 "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery")
         self.assertTrue(captured["status"].startswith("200 "), body.decode())
         self.assertEqual(json.loads(body)["outbox_evidence"], inventory)
+        self.assertEqual(json.loads(body)["outbox_restore_temps"], temp_inventory)
         inspection = json.loads(body)["coordinated_recovery_inspection"]
         self.assertIn(inspection["disposition"], {"clear", "restart_required", "completed", "operator_review_required", "marker_unavailable"})
         self.assertIn("automatic_resume", inspection)
