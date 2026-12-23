@@ -103,6 +103,10 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         if kind == "chat.send" or kind == "chat.reply":
             _bounded_text(config.get("message"), "Chat message", 4000)
         if kind == "group":
+            random_selection = config.get("random", False)
+            if not isinstance(random_selection, bool):
+                raise ValueError("Group random selection must be a boolean.")
+            config["random"] = random_selection
             if "children" not in raw:
                 raise ValueError("Group sub-actions require an ordered children list.")
             step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
