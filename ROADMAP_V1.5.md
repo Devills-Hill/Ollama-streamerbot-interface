@@ -498,3 +498,11 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added a regression test for calling stop from the worker thread, where joining the current thread must be avoided.
 - [ ] Native transport ownership and provider-independent runtime readiness remain open. No runtime native chat integration is claimed.
 - [ ] Tests are committed but have not been executed. No live Twitch connection was attempted. No GitHub Actions.
+
+
+### Provider-independent event-consumer gate — December 23, 2026
+
+- [x] Event queue consumption now checks whether the runtime session is active and the event generation is current, rather than requiring the compatibility transport's connected flag.
+- [x] Added a focused regression test proving a current event is eligible while a provider transport is disconnected, while stale generations and stopped runtimes remain rejected.
+- [ ] Native EventSub must still be wired into the normalized bounded queue; provider lifecycle ownership, stream-state source reconciliation and native outbound delivery remain open.
+- [ ] Tests have not been executed. No live Twitch session or GitHub Actions.
