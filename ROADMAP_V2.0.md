@@ -4066,3 +4066,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Correct the condition editor so `exists` and `not_exists` never serialize a comparison operand, matching the strict definition schema.
 - [x] Keep the comparison field hidden when switching into any operand-free operator, and restore it for operators that require a value.
 - [ ] Browser-check switching between all operand-free operators and scalar/list comparison operators; execute focused definition/execution tests locally. No GitHub Actions.
+
+
+## Native Actions — conditional else branches — December 23, 2026
+
+- [x] Extend condition definitions with an optional, recursively validated `else_children` branch.
+- [x] Execute the true branch only on a match and the else branch only on a non-match.
+- [x] Record the unselected branch as skipped in execution history, including nested descendants.
+- [x] Add editor controls to target true-branch or else-branch sub-actions and display the else branch distinctly.
+- [x] Keep branch steps within the shared nesting and total-sub-action bounds.
+- [x] Add schema and execution regression tests for both branch outcomes and invalid branch placement.
+- [ ] Execute focused definition/execution tests and browser-check branch editing and history display locally. No GitHub Actions.
