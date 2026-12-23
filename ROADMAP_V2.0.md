@@ -3912,3 +3912,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add fault-injection coverage combining replacement failure and owned-temp unlink failure; verify directory descriptors are closed and the abandoned temp remains for inspection.
 - [x] Document the resource-cleanup boundary in the recovery runbook.
 - [ ] Execute focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
+
+- [x] Close simulated fresh-process outbox ownership descriptors after restart assertions in both API restart-boundary tests, avoiding process-local lock registry and file-descriptor leakage across the test suite.
