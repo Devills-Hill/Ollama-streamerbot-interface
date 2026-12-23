@@ -170,6 +170,43 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         self.assertEqual(snapshot["missed_tick_policy"], "skip_without_catch_up")
         self.assertFalse(snapshot["deadlines_persisted"])
 
+    def test_submit_callback_can_read_scheduler_snapshot_without_lock_blocking(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+        observed = []
+        def submit(*args, **kwargs):
+            reader = threading.Thread(target=lambda: observed.append(scheduler.snapshot()["status"]))
+            reader.start()
+            reader.join(0.5)
+            self.assertFalse(reader.is_alive(), "snapshot blocked behind timer callback")
+        scheduler = NativeActionTimerScheduler(Store(), submit)
+        scheduler._safety_check = lambda: True
+        scheduler._tick()
+        scheduler._deadlines[("timer-action", "timer-trigger")] = time.monotonic() - 1
+        scheduler._tick()
+        self.assertEqual(observed, ["stopped"])
+
+    def test_stop_invalidates_queued_timer_safety_guard_even_after_restart(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+        captured = []
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: captured.append(kwargs["safety_check"]))
+        scheduler.start(lambda: True)
+        try:
+            scheduler._tick()
+            scheduler._deadlines[("timer-action", "timer-trigger")] = time.monotonic() - 1
+            scheduler._tick()
+            self.assertEqual(len(captured), 1)
+        finally:
+            scheduler.stop()
+        scheduler.start(lambda: True)
+        try:
+            self.assertFalse(captured[0]())
+        finally:
+            scheduler.stop()
+
     def test_stop_joins_scheduler_thread(self):
         class Store:
             def snapshot(self):
