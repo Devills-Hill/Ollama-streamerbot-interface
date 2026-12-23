@@ -384,10 +384,14 @@ class ModerationBanDefinitionTests(unittest.TestCase):
     def test_ban_reason_is_bounded_and_unban_rejects_configuration(self):
         action = sample_action()
         action["subactions"] = [{"id": "ban", "type": "moderation.ban", "enabled": True,
-            "name": "Ban", "config": {"reason": "Repeated harassment"}}]
+            "name": "Ban", "config": {"reason": "Repeated harassment", "operator_confirmed": True}}]
         self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["reason"],
                          "Repeated harassment")
-        action["subactions"][0]["config"] = {"reason": "x" * 501}
+        action["subactions"][0]["config"] = {"reason": "x" * 501, "operator_confirmed": True}
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action["subactions"] = [{"id": "ban", "type": "moderation.ban", "enabled": True,
+            "name": "Ban", "config": {"reason": "", "operator_confirmed": False}}]
         with self.assertRaises(ValueError):
             validate_action_definition(action)
         action["subactions"] = [{"id": "unban", "type": "moderation.unban", "enabled": True,
