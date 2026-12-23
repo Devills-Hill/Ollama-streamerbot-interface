@@ -329,3 +329,7 @@ After a cleanup failure, the restart-boundary regression test reopens the preser
 ### Pinned directory descriptor cleanup
 
 The restore helper closes its pinned parent-directory descriptor even when removal of its exact owned temporary file fails. A focused regression test injects both replacement and temporary cleanup failures, then verifies the descriptor is closed while the abandoned temporary artifact remains available for inspection. This prevents a repeated recovery failure from leaking directory descriptors in a long-lived process.
+
+### Startup inventory of abandoned restore temporary files
+
+At startup, the application performs a bounded, read-only scan of the data directory for exact generated names matching `.recovery-checkpoint-outbox-restore-<24 lowercase hex>.tmp`. The delivery diagnostics API and dashboard show up to 16 matching regular files with filename, size, modification time and an unverified-artifact category. The scanner pins the directory without following symlinks and does not open file contents, promote, rename, delete or modify any artifact. A detected file is not proof that it is valid or safe to resume; preserve the data directory and inspect it alongside the active outbox, transaction marker and evidence copies. The inventory is a startup snapshot and is refreshed by restarting the application.
