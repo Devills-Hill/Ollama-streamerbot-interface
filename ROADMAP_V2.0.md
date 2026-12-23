@@ -3406,3 +3406,17 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add unit tests for restart persistence, successful completion, exponential backoff, superseding pending checkpoints, attempt exhaustion, symlink rejection and corrupt documents.
 - [ ] Execute outbox, webhook, recovery-audit and webapp tests locally; test power-loss boundaries and receiver outage/restart recovery on deployment storage. No GitHub Actions.
 - [ ] Consider operator-configurable retry ceiling/retention and an explicit dead-letter requeue workflow after observing deployment behavior.
+
+
+### Native Actions — recovery checkpoint outbox dead-letter and integrity recovery — December 23, 2026
+
+- [x] Keep the application dashboard available when the external checkpoint outbox is corrupt, unsafe or unavailable; use a fail-closed diagnostic sentinel and never overwrite damaged state automatically.
+- [x] Surface outbox integrity/storage unavailability in the dashboard and disable external delivery/requeue controls while unavailable.
+- [x] Preserve bounded exhausted-delivery history and expose an explicit operator-confirmed requeue operation for a selected checkpoint.
+- [x] Require exact confirmation and checkpoint fingerprint for dead-letter requeue; refuse when another checkpoint is pending.
+- [x] Keep the original checkpoint immutable; a requeue starts a fresh bounded delivery cycle and never modifies the recovery audit chain.
+- [x] Fix the supersession race where an older in-flight delivery could otherwise overwrite a newer pending checkpoint; retain the newer item and record the older terminal outcome separately.
+- [x] Enforce persisted outbox state invariants: only pending state may occupy the active slot and terminal entries only appear in history.
+- [x] Add unit/API regression coverage for in-flight supersession, operator-confirmed requeue, unavailable sentinel behavior and the requeue endpoint.
+- [ ] Execute outbox, webhook, recovery-audit and webapp tests locally; inject corrupt/partial outbox files and exercise deployment filesystem failure/restart boundaries. No GitHub Actions.
+- [ ] Add a documented operator backup/restore procedure for outbox evidence and evaluate whether exhausted history should support export before bounded eviction.
