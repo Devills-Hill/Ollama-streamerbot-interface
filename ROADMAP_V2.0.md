@@ -3217,3 +3217,15 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add API regression coverage for the retained temporary-file cleanup failure response.
 - [ ] Execute journal and webapp tests locally; verify descriptor and crash behavior on deployment storage. No GitHub Actions.
 
+
+
+### Native Actions — atomic repair-candidate publication — December 23, 2026
+
+- [x] Copy preserved evidence into an exclusively created hidden .tmp file in the private recovery directory; bound source reads and validate source identity/size while copying.
+- [x] Publish the final .candidate name only after the complete temporary has been written and file-fsynced, using same-directory atomic rename.
+- [x] Remove incomplete hidden temporaries after pre-publication write, fsync, or rename failures; report a dedicated safe diagnostic if cleanup itself fails. Never leave a partial file with a valid .candidate suffix.
+- [x] Distinguish a complete, visible candidate whose directory fsync failed from a failed unpublished candidate; expose filename/hash and unconfirmed durability to the operator.
+- [x] Add deterministic regression tests for partial writes, file fsync failure, cleanup failure, rename failure and post-rename directory-fsync uncertainty.
+- [x] Add API regression tests for both candidate cleanup failure and visible-candidate durability uncertainty.
+- [ ] Execute journal and webapp tests locally; verify same-directory rename and directory-fsync behavior on deployment storage. No GitHub Actions.
+
