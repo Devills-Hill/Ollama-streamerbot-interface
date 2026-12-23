@@ -327,5 +327,65 @@ class RecoveryAuditAnchorEvidenceTests(unittest.TestCase):
         self.assertEqual(result, {"status": "not_present", "source_unchanged": True})
 
 
+
+class RecoveryAuditArchiveRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.active_path = self.root / "invocation-recovery-audit.jsonl"
+        self.anchor_path = self.root / "recovery-audit-checkpoint-anchor.json"
+        self.source = audit.RecoveryAuditStore(self.root / "source-audit.jsonl")
+        self.source.append("native_action_invocation_recovery_test", {"outcome": "one"})
+        self.checkpoint = self.source.export_checkpoint()
+        self.anchor = audit.RecoveryAuditAnchorStore(self.anchor_path)
+        self.anchor.pin(self.checkpoint, self.source)
+        self.archive = self.source.export_archive()
+        self.active_path.write_bytes(b'{"damaged":')
+        self.active_path.chmod(0o600)
+        self.recovery = audit.RecoveryAuditArchiveRecovery(self.active_path, self.anchor)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_preview_restore_preserves_damaged_chain_and_requires_restart(self):
+        preview = self.recovery.preview_restore(self.archive, self.checkpoint)
+        self.assertEqual(preview["record_count"], 1)
+        result = self.recovery.restore(self.archive, self.checkpoint, preview["preview_id"], confirmed=True)
+        self.assertTrue(result["restored"])
+        self.assertTrue(result["restart_required"])
+        self.assertFalse(result["replayed"])
+        self.assertEqual(result["evidence"]["status"], "preserved")
+        evidence = self.root / "recovery-audit-chain-recovery" / result["evidence"]["filename"]
+        self.assertEqual(evidence.read_bytes(), b'{"damaged":')
+        restored = audit.RecoveryAuditStore(self.active_path)
+        self.assertEqual(restored.snapshot()["head"], self.checkpoint["head"])
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.recovery.preview_restore(self.archive, self.checkpoint)
+
+    def test_restore_rejects_archive_fork_and_stale_preview(self):
+        preview = self.recovery.preview_restore(self.archive, self.checkpoint)
+        tampered = json.loads(json.dumps(self.archive))
+        tampered["records"][0]["event"] = "native_action_invocation_forged"
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.recovery.restore(tampered, self.checkpoint, preview["preview_id"], confirmed=True)
+        self.active_path.write_bytes(b'{"different":')
+        self.active_path.chmod(0o600)
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.recovery.restore(self.archive, self.checkpoint, preview["preview_id"], confirmed=True)
+
+    def test_restore_requires_checkpoint_from_pinned_anchor(self):
+        other = audit.RecoveryAuditStore(self.root / "other.jsonl")
+        other.append("native_action_invocation_other_chain", {})
+        other_checkpoint = other.export_checkpoint()
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.recovery.preview_restore(self.archive, other_checkpoint)
+
+    def test_archive_export_is_content_bound_and_validated(self):
+        self.assertEqual(audit._validate_recovery_archive(self.archive)["head"], self.checkpoint["head"])
+        tampered = dict(self.archive)
+        tampered["head"] = "f" * 64
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            audit._validate_recovery_archive(tampered)
+
 if __name__ == "__main__":
     unittest.main()
