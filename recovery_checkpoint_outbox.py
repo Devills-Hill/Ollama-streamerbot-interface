@@ -357,7 +357,25 @@ class RecoveryCheckpointOutbox:
                 self._document["pending"] = None if entry["state"] in {"delivered", "exhausted"} else entry
             elif entry["state"] in {"delivered", "exhausted"}:
                 self._document["history"].append(entry)
-                self._document["history"] = self._document["history"][-MAX_HISTORY:]
+                if len(self._document["history"]) > MAX_HISTORY:
+                    delivered_entries = [
+                        item for item in self._document["history"]
+                        if item["state"] == "delivered"
+                    ]
+                    latest_delivered_entry = max(
+                        delivered_entries,
+                        key=lambda item: item["checkpoint"]["sequence"],
+                        default=None,
+                    )
+                    retained = self._document["history"]
+                    if latest_delivered_entry is not None:
+                        retained = [
+                            item for item in retained
+                            if item is not latest_delivered_entry
+                        ][-(MAX_HISTORY - 1):] + [latest_delivered_entry]
+                    else:
+                        retained = retained[-MAX_HISTORY:]
+                    self._document["history"] = retained
             # A newer pending checkpoint is never overwritten by an older
             # in-flight attempt completing out of order.
             self._document["revision"] += 1
