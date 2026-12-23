@@ -1,5 +1,17 @@
 # LocalCast AI — V1.3 Event Identity and Complete Event Coverage Roadmap
 
+## Latest field-level traceability audit — `Elgato.ControlCenterDeviceRenamed`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/control-center-device-renamed
+- Documentation explicitly states **No Schema Available**; the client example only subscribes and logs `event.source`, `event.type` and `data`.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
+- Rename state, old/new or previous/current names, device identity/name/type/model/manufacturer/serial/firmware/capabilities, configuration, connection/power state, location, network/host/IP/port, owner/user/broadcaster, camera/light/accessory, content and timestamp remain unknown.
+- Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not WebSocket payload schema.
+- Regression assertions cover the documentation boundary, whole-payload suppression, adversarial rename/name/device/identity/configuration/location/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.ControlCenterDeviceRenamed` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.ControlCenterDeviceTemperatureChanged`.
+
+
 **Status:** In progress — sequential event-contract implementation is underway on `develop`. Existing V1.2 identity mappings remain partial and are being re-audited.  
 **Target branch:** `develop`  
 **Stable baseline:** V1.2.0 on `main`  
