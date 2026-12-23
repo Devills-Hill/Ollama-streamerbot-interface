@@ -5458,9 +5458,22 @@ void initialiseDashboardAccess();
   });
   if(!a.triggers.length)triggers.textContent="No triggers assigned.";
   const renderSteps=(items,depth=0)=>{
+   let draggedIndex=null;
    items.forEach((step,index)=>{
     const row=make("div");row.style.marginLeft=(depth*14)+"px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="6px";row.style.display="grid";row.style.gap="6px";
-    row.append(make("strong",(index+1)+". "+step.type+" — "+(step.name||step.id)));
+    const dragHandle=make("strong","↕ "+(index+1)+". "+step.type+" — "+(step.name||step.id));
+    dragHandle.draggable=true;dragHandle.tabIndex=0;dragHandle.setAttribute("role","button");dragHandle.setAttribute("aria-label","Drag to reorder "+(step.name||step.type));dragHandle.title="Drag this handle to reorder within this group. Keyboard users can use the move buttons.";
+    dragHandle.addEventListener("dragstart",event=>{draggedIndex=index;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",String(index));});
+    dragHandle.addEventListener("dragend",()=>{draggedIndex=null});
+    row.addEventListener("dragover",event=>{if(draggedIndex!==null){event.preventDefault();event.dataTransfer.dropEffect="move"}});
+    row.addEventListener("drop",event=>{
+     event.preventDefault();event.stopPropagation();
+     const from=Number(event.dataTransfer.getData("text/plain"));
+     if(!Number.isInteger(from)||from<0||from>=items.length||from===index)return;
+     const moved=items.splice(from,1)[0];const destination=from<index?index-1:index;
+     items.splice(destination,0,moved);draggedIndex=null;markDirty();renderDetail();
+    });
+    row.append(dragHandle);
     const controls=make("div");const up=make("button","↑","secondary"),down=make("button","↓","secondary"),duplicate=make("button","Duplicate","secondary"),remove=make("button","Delete","secondary");
     [up,down,duplicate,remove].forEach(b=>{b.type="button";controls.append(b)});
     up.disabled=index===0;down.disabled=index===items.length-1;
