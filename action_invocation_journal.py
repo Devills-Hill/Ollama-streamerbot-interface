@@ -111,6 +111,36 @@ def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
     }
 
 
+def inspect_interrupted_candidate_temps(directory: str | Path) -> dict[str, Any]:
+    """Report hidden candidate-copy temporaries without opening or changing them."""
+    found = []
+    truncated = False
+    try:
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                if not (entry.name.startswith(".native-action-invocation-candidate-")
+                        and entry.name.endswith(".tmp")):
+                    continue
+                if len(found) >= 16:
+                    truncated = True
+                    break
+                try:
+                    info = entry.stat(follow_symlinks=False)
+                    if not stat.S_ISREG(info.st_mode):
+                        category, size = "not_regular", None
+                    elif info.st_size > MAX_BYTES:
+                        category, size = "oversized", info.st_size
+                    else:
+                        category, size = "unverified", info.st_size
+                except OSError:
+                    category, size = "unavailable", None
+                found.append({"filename": entry.name, "size_bytes": size, "category": category})
+    except OSError:
+        return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+    return {"status": "detected" if found else "clear", "count": len(found),
+            "items": found, "truncated": truncated}
+
+
 class ActionInvocationJournal:
     """Atomic bounded state journal. Stores metadata only, never arguments or configs."""
 
@@ -122,6 +152,7 @@ class ActionInvocationJournal:
         self._lock = threading.RLock()
         self._recovery = self.reconcile_startup()
         self._recovery["orphaned_restore_temps"] = inspect_interrupted_restore_temps(self.path.parent)
+        self._recovery["orphaned_candidate_temps"] = inspect_interrupted_candidate_temps(self.path.parent / "journal-recovery")
         self._recovery["initialization_complete"] = True
         self._recovery["initialized_at"] = _now()
 
@@ -864,10 +895,12 @@ class UnavailableActionInvocationJournal:
         category: str = "storage_unavailable",
         evidence: dict[str, Any] | None = None,
         recovery_artifacts: dict[str, Any] | None = None,
+        candidate_artifacts: dict[str, Any] | None = None,
     ) -> None:
         self.category = category if category in {"unsafe_or_invalid_document", "storage_unavailable"} else "storage_unavailable"
         self.evidence = dict(evidence or {"status": "not_attempted"})
         self.recovery_artifacts = dict(recovery_artifacts or {"status": "not_attempted", "count": 0, "items": [], "truncated": False})
+        self.candidate_artifacts = dict(candidate_artifacts or {"status": "not_attempted", "count": 0, "items": [], "truncated": False})
 
     def record(self, job_id: str, action_id: str, queue_id: str, status: str) -> dict[str, Any]:
         raise OSError("Durable invocation journal is unavailable.")
@@ -890,5 +923,6 @@ class UnavailableActionInvocationJournal:
                 "interrupted_job_ids": [],
                 "replayed": False,
                 "orphaned_restore_temps": dict(self.recovery_artifacts),
+                "orphaned_candidate_temps": dict(self.candidate_artifacts),
             },
         }
