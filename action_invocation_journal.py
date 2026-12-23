@@ -294,8 +294,8 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
 def inspect_journal_evidence(directory: str | Path, filename: str, *, max_records: int = MAX_RECORDS) -> dict[str, Any]:
     """Validate a named evidence copy and return a non-sensitive restore preview."""
     if (not isinstance(filename, str) or not filename.startswith("native_action_invocations-")
-            or not filename.endswith(".evidence") or Path(filename).name != filename
-            or len(filename) > 160):
+            or not (filename.endswith(".evidence") or filename.endswith(".candidate"))
+            or Path(filename).name != filename or len(filename) > 160):
         raise ValueError("Invalid journal evidence filename.")
     root = Path(directory) / "journal-recovery"
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
@@ -324,7 +324,8 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
         doc = json.loads(payload.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("Journal evidence is not valid UTF-8 JSON.") from exc
-    if (not isinstance(doc, dict) or doc.get("schema_version") != SCHEMA_VERSION
+    if (not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "records"}
+            or isinstance(doc.get("schema_version"), bool) or doc.get("schema_version") != SCHEMA_VERSION
             or isinstance(doc.get("revision"), bool) or not isinstance(doc.get("revision"), int)
             or doc["revision"] < 0 or not isinstance(doc.get("records"), list)
             or len(doc["records"]) > max_records):
@@ -347,6 +348,60 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
             "size_bytes": len(payload), "revision": doc["revision"], "retained": len(doc["records"]),
             "status_counts": counts, "active_outcomes_to_mark_interrupted": counts.get("pending", 0) + counts.get("running", 0),
             "valid": True}
+
+
+
+def create_journal_restore_candidate(directory: str | Path, evidence_filename: str) -> dict[str, Any]:
+    """Create a separate editable working copy; never modify preserved evidence."""
+    if (not isinstance(evidence_filename, str) or not evidence_filename.startswith("native_action_invocations-")
+            or not evidence_filename.endswith(".evidence") or Path(evidence_filename).name != evidence_filename):
+        raise ValueError("Invalid preserved journal evidence filename.")
+    root = Path(directory) / "journal-recovery"
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    directory_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        directory_info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        source_fd = os.open(evidence_filename, flags, dir_fd=directory_fd)
+        try:
+            info = os.fstat(source_fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+                raise ValueError("Preserved evidence is unsafe or oversized.")
+            if os.name == "posix" and info.st_mode & 0o077:
+                raise PermissionError("Preserved evidence permissions are too broad.")
+            chunks = []
+            while True:
+                part = os.read(source_fd, 65536)
+                if not part:
+                    break
+                chunks.append(part)
+            payload = b"".join(chunks)
+            after = os.fstat(source_fd)
+            if ((after.st_ino, after.st_size, after.st_mtime_ns) != (info.st_ino, info.st_size, info.st_mtime_ns)
+                    or len(payload) != info.st_size):
+                raise OSError("Preserved evidence changed while copying.")
+        finally:
+            os.close(source_fd)
+        name = f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex}.candidate"
+        destination_fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                                 0o600, dir_fd=directory_fd)
+        try:
+            view = memoryview(payload)
+            while view:
+                written = os.write(destination_fd, view)
+                if written <= 0:
+                    raise OSError("Candidate copy did not complete.")
+                view = view[written:]
+            os.fsync(destination_fd)
+        finally:
+            os.close(destination_fd)
+        if os.name == "posix":
+            os.fsync(directory_fd)
+        return {"status": "created", "filename": name, "size_bytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(), "evidence_unchanged": True}
+    finally:
+        os.close(directory_fd)
 
 
 def journal_restore_preview(directory: str | Path, active_path: str | Path, filename: str) -> dict[str, Any]:
