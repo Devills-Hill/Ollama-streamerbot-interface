@@ -3506,3 +3506,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Update operator runbook with descriptor-pinning and failure-boundary behavior.
 - [ ] Execute focused outbox/webapp tests locally and verify filesystem-specific dir_fd, O_NOFOLLOW, atomic replace and fsync behavior on supported deployment filesystems. No GitHub Actions.
 - [ ] Consider cross-process locking if multiple application processes are ever permitted to mutate the same data directory; current transaction lock is process-local.
+
+
+- [x] Recheck the pathname identity against the pinned parent directory before and after atomic installation; a detected directory substitution fails closed and requires a fresh process.
+- [x] Add a fault-injection regression that swaps the parent pathname during replacement and verifies installation remains confined to the pinned directory while the live sentinel becomes degraded.
