@@ -30,6 +30,7 @@ class NativeActionTimerScheduler:
         self._thread: threading.Thread | None = None
         self._deadlines: dict[tuple[str, str], float] = {}
         self._jitter_by_trigger: dict[tuple[str, str], float] = {}
+        self._interval_by_trigger: dict[tuple[str, str], int] = {}
         self._safety_check: Callable[[], bool] | None = None
         self._last_error = ""
         self._skipped_overlaps = 0
@@ -48,6 +49,7 @@ class NativeActionTimerScheduler:
             self._safety_check = safety_check
             self._deadlines.clear()
             self._jitter_by_trigger.clear()
+            self._interval_by_trigger.clear()
             self._thread = threading.Thread(target=self._run, name="native-action-timers", daemon=True)
             self._thread.start()
 
@@ -70,6 +72,7 @@ class NativeActionTimerScheduler:
     def _schedule_next(self, key: tuple[str, str], now: float, interval: int) -> None:
         jitter = self._jitter_for_interval(interval)
         self._jitter_by_trigger[key] = round(jitter, 3)
+        self._interval_by_trigger[key] = interval
         self._deadlines[key] = now + interval + jitter
 
     def _tick(self) -> None:
@@ -111,7 +114,11 @@ class NativeActionTimerScheduler:
                     active.add(key)
                     with self._lock:
                         due = self._deadlines.get(key)
-                        if due is None:
+                        scheduled_interval = self._interval_by_trigger.get(key)
+                        if due is None or scheduled_interval != interval:
+                            # Editing an interval on an existing trigger ID must
+                            # never inherit a deadline calculated for its old
+                            # cadence. Start a fresh full interval instead.
                             self._schedule_next(key, now, interval)
                             continue
                         if now < due:
@@ -167,6 +174,7 @@ class NativeActionTimerScheduler:
                 if not self._stop.is_set():
                     self._deadlines = {key: value for key, value in self._deadlines.items() if key in active}
                     self._jitter_by_trigger = {key: value for key, value in self._jitter_by_trigger.items() if key in active}
+                    self._interval_by_trigger = {key: value for key, value in self._interval_by_trigger.items() if key in active}
 
     def stop(self, *, timeout: float = 2.0) -> None:
         with self._lock:
@@ -179,6 +187,7 @@ class NativeActionTimerScheduler:
                 self._thread = None
                 self._deadlines.clear()
                 self._jitter_by_trigger.clear()
+                self._interval_by_trigger.clear()
                 self._safety_check = None
 
     def snapshot(self) -> dict[str, Any]:
@@ -187,6 +196,7 @@ class NativeActionTimerScheduler:
             running = bool(thread and thread.is_alive() and not self._stop.is_set())
             deadlines = dict(self._deadlines)
             jitters = dict(self._jitter_by_trigger)
+            intervals = dict(self._interval_by_trigger)
             last_error = self._last_error
             skipped_overlaps = self._skipped_overlaps
         now = time.monotonic()
@@ -197,6 +207,7 @@ class NativeActionTimerScheduler:
                 "trigger_id": trigger_id,
                 "next_fire_in_seconds": round(max(0.0, deadline - now), 2),
                 "jitter_seconds": jitters.get((action_id, trigger_id), 0.0),
+                "interval_seconds": intervals.get((action_id, trigger_id)),
             })
         return {
             "status": "running" if running else "stopped",
