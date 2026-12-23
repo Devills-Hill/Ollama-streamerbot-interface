@@ -5245,6 +5245,18 @@ class Handler(BaseHTTPRequestHandler):
                 if RECOVERY_AUDIT_ANCHOR is None or RECOVERY_AUDIT_ARCHIVE_RECOVERY is None:
                     self.send_json(503, {"error": "The trusted anchor or audit recovery service is unavailable."})
                     return
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                    if runtime is not None:
+                        runtime_state = runtime.snapshot()
+                        service = getattr(runtime, "native_action_service", None)
+                        scheduler = getattr(service, "scheduler", None)
+                        queue_state = scheduler.lifecycle_snapshot() if scheduler is not None else {}
+                        if (runtime_state.get("running") is True
+                                or queue_state.get("pending_jobs", 0) > 0
+                                or queue_state.get("running_jobs", 0) > 0):
+                            self.send_json(409, {"error": "Stop the runtime and allow all native action jobs to finish before coordinated recovery."})
+                            return
                 try:
                     result = apply_coordinated_recovery(
                         payload["archive"], payload["checkpoint"], payload["outbox_backup"],
