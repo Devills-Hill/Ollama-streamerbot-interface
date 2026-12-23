@@ -347,3 +347,12 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 ### December 23, 2026 — Subscription deactivation regression coverage
 - [x] Added regression coverage proving disabled and observe-only command profiles do not request the native Command.Triggered subscription, while preserving the configured baseline subscriptions. This protects the profile-disable/delete reconciliation path from accidentally retaining a command subscription.
 - [ ] Execute the focused test suite and verify that a live Streamer.bot Subscribe acknowledgement removes the event after the final eligible profile is disabled/deleted. No response dispatch is enabled; Python passthrough remains active. No GitHub Actions were used.
+
+
+### December 23, 2026 — Transactional dispatch throttling
+- [x] Replaced immediate throttle consumption in the native dispatch service with reservation/commit/release semantics. A pending reservation blocks concurrent events for the same profile/user and counts against the rolling rate limit while processing is in flight.
+- [x] Successful handler completion commits cooldown and rate-limit accounting.
+- [x] RNG-store absence, RNG generation failure and handler exceptions release the reservation, so failed processing does not permanently consume cooldown or burst capacity.
+- [x] Kept the existing `evaluate()` API as a compatibility wrapper that reserves and immediately commits; the orchestration service uses the explicit transactional API.
+- [x] Added regression coverage for concurrent reservation blocking, explicit commit, rollback, and service-level rollback after RNG or handler failure.
+- [ ] Execute the focused test suites and add concurrency stress coverage before treating this primitive as validated. The service remains an isolated primitive and is not connected to live event dispatch or output delivery. Python passthrough remains active. No GitHub Actions were used.
