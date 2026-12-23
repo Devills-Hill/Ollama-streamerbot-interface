@@ -289,3 +289,53 @@ class LiveProgressObserverTests(unittest.TestCase):
         self.assertEqual(updates[0]["action_id"], "test-action")
         self.assertEqual(updates[0]["depth"], 1)
         self.assertNotIn("arguments", updates[0])
+
+
+class ConditionalActionExecutionTests(unittest.TestCase):
+    def test_condition_executes_children_when_variable_matches(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "score",
+                       "operator": "greater_or_equal", "value": 10},
+            "children": [step("inside", "test", {"value": "yes"})],
+        }])
+        context = ExecutionContext(variables={"score": 12})
+        result = ActionExecutionEngine(registry).execute(definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["yes"])
+        self.assertEqual(next(record for record in result.steps if record.step_id == "condition").status,
+                         StepExecutionStatus.COMPLETED)
+
+    def test_condition_skips_children_when_comparison_is_false(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "argument", "name": "viewer", "operator": "equals", "value": "owner"},
+            "children": [step("inside", "test")],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(arguments={"viewer": "guest"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+        self.assertEqual(next(record for record in result.steps if record.step_id == "inside").status,
+                         StepExecutionStatus.SKIPPED)
+
+    def test_condition_fails_closed_for_missing_or_incomparable_values(self):
+        registry = SubActionExecutorRegistry()
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "missing", "operator": "greater_than", "value": 1},
+            "children": [],
+        }])
+        result = ActionExecutionEngine(registry).execute(definition)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        definition["subactions"][0]["config"]["operator"] = "greater_than"
+        definition["subactions"][0]["config"]["name"] = "text"
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"text": "abc"}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
