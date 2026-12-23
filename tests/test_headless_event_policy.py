@@ -14091,6 +14091,13 @@ def test_elgato_camera_hub_webcam_white_balance_tint_changed_is_opaque_and_sourc
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamWhiteBalanceTintChanged" in result
     assert "no published WebSocket payload schema" in result
+    for boundary in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "ignore the entire data object",
+        "generated examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert boundary in result
     for secret in (
         "-12", "green", "magenta", "100", "25", "kelvin", "5600",
         "manual", "3200", "0.008", "800", "Private camera",
