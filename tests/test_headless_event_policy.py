@@ -7138,6 +7138,18 @@ def test_twitch_vip_added_keeps_moderator_target_and_channel_distinct():
     assert "TWITCH VIP ADDED" not in other_source
 
 
+
+def test_twitch_vip_added_keeps_absent_optional_schema_fields_unknown():
+    # The published JSON Schema contains no root or nested required arrays.
+    result = event_context_from_data({}, "VipAdded", "Twitch")
+    assert "MODERATOR/ACTOR=unknown" in result
+    assert "NEW VIP/TARGET=unknown" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=" not in result
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        assert f"{field}=" not in result
+
+
 def test_twitch_vip_added_preserves_unknown_roles_and_rejects_malformed_facts():
     payload = {
         "moderator": None, "targetUser": {"id": 123, "login": None, "name": " "},
