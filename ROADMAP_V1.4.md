@@ -420,3 +420,9 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Expanded the direct `develop`-branch file-content audit to 74 of 219 text-like tracked blobs (the remaining tracked blob is a binary asset excluded from text scanning).
 - [x] Found and removed obsolete repository/checkout wording and literal legacy volume names from `docs/DEVELOPMENT_TESTING_AND_VERIFICATION.md`; the guide now describes the retained volumes without exposing the retired branding.
 - [ ] Continue scanning the remaining text-like tracked blobs, then validate deployment references and decide separately whether the repository's own name should change.
+
+
+### December 23, 2026 — Continued tracked-file scan
+- [x] Extended the direct content scan through 122 of 219 text-like tracked blobs.
+- [x] Removed stale checkout paths from `test-results/environment.txt` and `test-results/summary.txt`; these are historical generated reports, not runtime configuration.
+- [ ] Continue the remaining text-like files. Historical Git objects and the repository's own current name are outside this working-tree content pass.
