@@ -199,9 +199,11 @@ def _start_recovery_checkpoint_outbox_worker() -> None:
             LOG.error("Recovery audit checkpoint anchor is unavailable; delivery is blocked.")
             return
         anchor_state = RECOVERY_AUDIT_ANCHOR.verify(RECOVERY_AUDIT_STORE)
-        if anchor_state.get("status") == "mismatch":
-            RECOVERY_CHECKPOINT_OUTBOX.mark_checkpoint_integrity_degraded()
-            LOG.error("The active recovery audit chain does not match its independently retained checkpoint anchor.")
+        if anchor_state.get("status") not in {"not_pinned", "verified"}:
+            mark_degraded = getattr(RECOVERY_CHECKPOINT_OUTBOX, "mark_checkpoint_integrity_degraded", None)
+            if callable(mark_degraded):
+                mark_degraded()
+            LOG.error("The independent recovery audit checkpoint anchor is unavailable or does not match the active chain; delivery is blocked.")
             return
         integrity = RECOVERY_CHECKPOINT_OUTBOX.verify_against_audit(
             RECOVERY_AUDIT_STORE.verify_checkpoint
