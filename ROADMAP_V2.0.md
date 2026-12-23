@@ -3663,3 +3663,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Cover anchor dashboard control wiring and API status reporting.
 
 - [x] Add a regression test proving a randomly generated temporary-name collision never causes cleanup of an unowned file.
+
+- [x] Exclude the independent trusted checkpoint anchor from ordinary application-data backup exports and preserve the currently installed anchor across application backup restores, preventing a routine backup rollback from silently rolling back the trust watermark.
+- [x] Add backup/export and restore-preservation regression tests for the trusted anchor.
