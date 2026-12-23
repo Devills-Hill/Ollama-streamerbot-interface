@@ -3775,6 +3775,57 @@ class InvocationJournalCandidateApiTests(unittest.TestCase):
                 self.assertEqual((root / "journal-recovery" / candidate["filename"]).read_bytes(), original)
 
 
+    def test_candidate_api_reports_incomplete_hidden_temp_cleanup_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "corrupt.json"
+            source.write_text('{"schema_version":999,"revision":0,"records":[]}')
+            evidence = webapp.preserve_corrupt_journal_evidence(source)
+            journal = webapp.UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
+            error = webapp.JournalCandidateCleanupError(
+                ".native-action-invocation-candidate-test.tmp", "OSError", "PermissionError")
+            headers = {"Content-Type": "application/json"}
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+                 patch.object(webapp, "DATA_DIR", root), \
+                 patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal), \
+                 patch.object(webapp, "create_journal_restore_candidate", side_effect=error), \
+                 patch.object(webapp, "append_audit_event"):
+                payload = {"confirmation": "CREATE_JOURNAL_REPAIR_CANDIDATE",
+                           "filename": evidence["filename"]}
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore-candidate", method="POST",
+                    headers=headers, body=json.dumps(payload).encode())
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            response = json.loads(body)
+            self.assertFalse(response["published"])
+            self.assertEqual(response["temporary_file"], error.filename)
+            self.assertIn("not a valid repair candidate", response["error"])
+
+    def test_candidate_api_reports_visible_candidate_with_uncertain_durability(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "corrupt.json"
+            source.write_text('{"schema_version":999,"revision":0,"records":[]}')
+            evidence = webapp.preserve_corrupt_journal_evidence(source)
+            journal = webapp.UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
+            error = webapp.JournalCandidateDurabilityUncertain("native_action_invocations-test.candidate", "abc123")
+            headers = {"Content-Type": "application/json"}
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+                 patch.object(webapp, "DATA_DIR", root), \
+                 patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal), \
+                 patch.object(webapp, "create_journal_restore_candidate", side_effect=error), \
+                 patch.object(webapp, "append_audit_event"):
+                payload = {"confirmation": "CREATE_JOURNAL_REPAIR_CANDIDATE",
+                           "filename": evidence["filename"]}
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore-candidate", method="POST",
+                    headers=headers, body=json.dumps(payload).encode())
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            response = json.loads(body)
+            self.assertTrue(response["published"])
+            self.assertFalse(response["durability_confirmed"])
+            self.assertEqual(response["filename"], error.filename)
+
 class InvocationJournalRestoreDrainTests(unittest.TestCase):
     def test_incomplete_runtime_shutdown_prevents_journal_installation(self):
         with tempfile.TemporaryDirectory() as directory:
