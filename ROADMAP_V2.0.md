@@ -2932,7 +2932,7 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Persist terminal outcomes after execution and persist pending-job cancellation.
 - [x] Expose journal-enabled and journal-degraded flags in scheduler lifecycle diagnostics.
 - [x] Add scheduler integration tests for pending/running/terminal persistence and fail-closed behavior when the running transition cannot be written.
-- [ ] Add authenticated dashboard/API diagnostics for interrupted records and an operator acknowledgement/reconciliation workflow; do not allow automatic replay.
+- [x] Add authenticated dashboard/API diagnostics for interrupted records and an operator acknowledgement workflow; acknowledgement is review-only and never permits automatic replay (details below).
 - [x] Harden journal commit durability: require POSIX parent-directory fsync after atomic replace; uncertain post-replace failures remain fail-closed and are reconciled as interrupted when the durable state is still pending/running.
 - [x] Coordinate journal retention with active invocation safety: evict terminal records first, never prune pending/running records, and reject new admissions when the bounded journal is full of active records.
 - [x] Persist pending-job cancellation during scheduler shutdown as well as explicit cancellation; surface journal degradation if terminal persistence fails.
@@ -2953,7 +2953,18 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep the control plane available if the journal file is missing unsafe/corrupt; expose journal diagnostics as unavailable and fail closed on all new action admissions rather than silently resetting the journal.
 - [x] Surface journal-enabled/degraded state in scheduler health and keep the degraded flag sticky after admission or pre-execution persistence failures; expose all retained interrupted records within the journal's bounded retention.
 - [x] Add journal, scheduler, authenticated WSGI API and dashboard source regression coverage for acknowledgement and no-replay behavior.
-- [ ] Harden crash consistency for terminal-write failures and retention/pruning coordination between in-memory jobs and durable records.
+- [x] Harden crash consistency for terminal-write failures and retention/pruning coordination between in-memory jobs and durable records (see crash-failure coverage below).
 - [ ] Execute journal, scheduler and WSGI integration tests plus process-kill/restart tests locally. No GitHub Actions.
 
 **Operator rule:** acknowledgement means the operator has inspected the uncertain external outcome. It is not proof that the action succeeded or failed, and it does not authorize an automatic retry.
+
+
+### Native Actions — journal crash-failure injection coverage — December 23, 2026
+
+- [x] Inject atomic replacement failure and verify the previous durable pending record remains intact and is classified as interrupted on restart.
+- [x] Inject file-data fsync failure before replacement and verify no running transition is committed and restart does not replay the invocation.
+- [x] Inject parent-directory fsync failure after replacement and verify the possibly committed running transition is conservatively classified as interrupted on restart.
+- [x] Assert all injected crash paths explicitly report no replay.
+- [ ] Execute these fault-injection tests and the complete scheduler/journal/WSGI suites locally; verify process-kill/restart behavior on the supported deployment filesystem. No GitHub Actions.
+
+Crash semantics: a persistence exception can mean either the old or new directory entry is durable. Recovery deliberately treats either retained pending or running state as interrupted, so no uncertain invocation is replayed.
