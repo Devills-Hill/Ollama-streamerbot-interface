@@ -262,6 +262,8 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('id="actions-recovery-coordinated-apply"', html)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply', script)
+        self.assertIn("state.coordinated_recovery", script)
+        self.assertIn("checkpoint delivery is blocked", script)
         self.assertIn("state.audit_chain_evidence", script)
         self.assertIn("Recovery audit-chain evidence", script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/archive/restore/preview', script)
