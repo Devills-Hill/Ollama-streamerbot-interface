@@ -5847,14 +5847,16 @@ void initialiseDashboardAccess();
   if(Array.isArray(node.children))regenerateSubactionIds(node.children);
   if(Array.isArray(node.else_children))regenerateSubactionIds(node.else_children);
  });
- const collectSelectedSetSteps=(items)=>{
+ // Emit only the highest selected node on each path. Selecting a parent
+ // includes its complete subtree; selected descendants must not be emitted twice.
+ const collectSelectedSetSteps=(items,selectedIds=state.selectedSetStepIds)=>{
   const result=[];
   (items||[]).forEach(step=>{
-   if(state.selectedSetStepIds.has(step.id)){result.push(JSON.parse(JSON.stringify(step)));return}
+   if(selectedIds.has(step.id)){result.push(JSON.parse(JSON.stringify(step)));return}
    if(step.type==="group"||step.type==="condition"){
     const shell=JSON.parse(JSON.stringify(step));
-    shell.children=collectSelectedSetSteps(step.children||[]);
-    if(step.type==="condition")shell.else_children=collectSelectedSetSteps(step.else_children||[]);
+    shell.children=collectSelectedSetSteps(step.children||[],selectedIds);
+    if(step.type==="condition")shell.else_children=collectSelectedSetSteps(step.else_children||[],selectedIds);
     if(shell.children.length||(Array.isArray(shell.else_children)&&shell.else_children.length))result.push(shell);
    }
   });
