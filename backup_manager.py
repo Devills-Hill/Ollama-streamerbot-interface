@@ -72,7 +72,7 @@ def _source_files(data_dir: Path, backup_root: Path):
                 continue
             relative = resolved.relative_to(root).as_posix()
             if (relative == _MANIFEST_NAME or relative.startswith("backups/")
-                    or relative in {"web-ui-token", "runtime.log", "obs-websocket-secret", "emergency-stop.json", "allowed-networks.json"}):
+                    or relative in {"web-ui-token", "runtime.log", "obs-websocket-secret", "emergency-stop.json", "allowed-networks.json", "recovery-audit-checkpoint-anchor.json"}):
                 continue
             size = path.stat().st_size
             total += size
@@ -395,7 +395,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                             relative = PurePosixPath(record["path"])
                             # Dashboard authentication and the current emergency-stop
                             # state are local security controls, not restorable snapshot data.
-                            if record["path"] in {"web-ui-token", "emergency-stop.json", "allowed-networks.json", "runtime.log"}:
+                            if record["path"] in {"web-ui-token", "emergency-stop.json", "allowed-networks.json", "runtime.log", "recovery-audit-checkpoint-anchor.json"}:
                                 continue
                             target = stage.joinpath(*relative.parts)
                             target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -428,7 +428,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                         if candidate.is_symlink():
                             raise ValueError("Restore refused because application data contains a symbolic link.")
 
-                preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}
+                preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", "recovery-audit-checkpoint-anchor.json", stage.name, rollback.name}
                 for child in list(data_dir.iterdir()):
                     if child.name in preserved:
                         continue
