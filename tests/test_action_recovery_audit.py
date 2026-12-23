@@ -359,6 +359,9 @@ class RecoveryAuditArchiveRecoveryTests(unittest.TestCase):
         self.assertEqual(evidence.read_bytes(), b'{"damaged":')
         restored = audit.RecoveryAuditStore(self.active_path)
         self.assertEqual(restored.snapshot()["head"], self.checkpoint["head"])
+        restored.require_restart_after_restore()
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            restored.append("native_action_invocation_must_wait_for_restart", {})
         with self.assertRaises(audit.RecoveryAuditIntegrityError):
             self.recovery.preview_restore(self.archive, self.checkpoint)
 
