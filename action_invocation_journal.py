@@ -27,6 +27,52 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+
+def _parse_utc_timestamp(value: Any) -> datetime:
+    if not isinstance(value, str) or not 1 <= len(value) <= 64:
+        raise ValueError("Invocation journal timestamp is invalid.")
+    try:
+        parsed = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+    except ValueError as exc:
+        raise ValueError("Invocation journal timestamp is invalid.") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+        raise ValueError("Invocation journal timestamps must include UTC timezone.")
+    return parsed.astimezone(timezone.utc)
+
+
+def _validate_document(doc: Any, max_records: int = MAX_RECORDS) -> dict[str, Any]:
+    if (not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "records"}
+            or isinstance(doc.get("schema_version"), bool) or doc.get("schema_version") != SCHEMA_VERSION
+            or isinstance(doc.get("revision"), bool) or not isinstance(doc.get("revision"), int)
+            or not 0 <= doc["revision"] <= 2**63 - 1
+            or not isinstance(doc.get("records"), list) or len(doc["records"]) > max_records):
+        raise ValueError("Invocation journal schema is invalid.")
+    seen: set[str] = set()
+    required = {"job_id", "action_id", "queue_id", "status", "created_at", "updated_at"}
+    allowed = required | {"acknowledged_at"}
+    for item in doc["records"]:
+        if not isinstance(item, dict) or not required.issubset(item) or set(item) - allowed:
+            raise ValueError("Invocation journal record fields are invalid.")
+        limits = {"job_id": 64, "action_id": 128, "queue_id": 64, "status": 16}
+        for key, limit in limits.items():
+            value = item.get(key)
+            if not isinstance(value, str) or not 1 <= len(value) <= limit:
+                raise ValueError("Invocation journal record metadata is invalid.")
+        if item["status"] not in {"pending", "running"} | TERMINAL or item["job_id"] in seen:
+            raise ValueError("Invocation journal status or identity is invalid.")
+        seen.add(item["job_id"])
+        created = _parse_utc_timestamp(item["created_at"])
+        updated = _parse_utc_timestamp(item["updated_at"])
+        if updated < created:
+            raise ValueError("Invocation journal record timestamps are out of order.")
+        if "acknowledged_at" in item:
+            if item["status"] != "interrupted":
+                raise ValueError("Only interrupted invocations may be acknowledged.")
+            acknowledged = _parse_utc_timestamp(item["acknowledged_at"])
+            if acknowledged < updated:
+                raise ValueError("Invocation acknowledgement timestamp is out of order.")
+    return doc
+
 class ActionInvocationJournal:
     """Atomic bounded state journal. Stores metadata only, never arguments or configs."""
 
@@ -66,20 +112,7 @@ class ActionInvocationJournal:
         finally:
             if fd >= 0:
                 os.close(fd)
-        if (not isinstance(doc, dict) or doc.get("schema_version") != SCHEMA_VERSION
-                or isinstance(doc.get("revision"), bool) or not isinstance(doc.get("revision"), int)
-                or doc["revision"] < 0 or not isinstance(doc.get("records"), list)
-                or len(doc["records"]) > self.max_records):
-            raise ValueError("Invocation journal schema is invalid.")
-        for item in doc["records"]:
-            if (not isinstance(item, dict) or not isinstance(item.get("job_id"), str)
-                    or not isinstance(item.get("action_id"), str)
-                    or not isinstance(item.get("queue_id"), str)
-                    or not isinstance(item.get("status"), str)
-                    or item.get("status") not in {"pending", "running"} | TERMINAL
-                    or ("acknowledged_at" in item and not isinstance(item.get("acknowledged_at"), str))):
-                raise ValueError("Invocation journal record is invalid.")
-        return doc
+        return _validate_document(doc, self.max_records)
 
     def _write(self, doc: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -331,23 +364,8 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
         doc = json.loads(payload.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("Journal evidence is not valid UTF-8 JSON.") from exc
-    if (not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "records"}
-            or isinstance(doc.get("schema_version"), bool) or doc.get("schema_version") != SCHEMA_VERSION
-            or isinstance(doc.get("revision"), bool) or not isinstance(doc.get("revision"), int)
-            or doc["revision"] < 0 or not isinstance(doc.get("records"), list)
-            or len(doc["records"]) > max_records):
-        raise ValueError("Journal evidence schema is invalid.")
-    seen = set()
-    for item in doc["records"]:
-        if (not isinstance(item, dict) or set(item) - {"job_id", "action_id", "queue_id", "status", "created_at", "updated_at", "acknowledged_at"}
-                or any(not isinstance(item.get(key), str) or not 1 <= len(item[key]) <= limit
-                       for key, limit in (("job_id", 64), ("action_id", 128), ("queue_id", 64),
-                                          ("status", 16), ("created_at", 64), ("updated_at", 64)))
-                or item["status"] not in {"pending", "running"} | TERMINAL
-                or ("acknowledged_at" in item and (not isinstance(item["acknowledged_at"], str) or len(item["acknowledged_at"]) > 64))
-                or item["job_id"] in seen):
-            raise ValueError("Journal evidence contains an invalid or duplicate record.")
-        seen.add(item["job_id"])
+    _validate_document(doc, max_records)
+    seen = {item["job_id"] for item in doc["records"]}
     counts = {}
     for item in doc["records"]:
         counts[item["status"]] = counts.get(item["status"], 0) + 1
