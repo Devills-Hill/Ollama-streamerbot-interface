@@ -2338,6 +2338,8 @@ class Handler(BaseHTTPRequestHandler):
             body_limit = 42 * 1024 * 1024
         elif self.path in {"/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview"}:
             body_limit = 300 * 1024
+        elif self.path in {"/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview"}:
+            body_limit = 5 * 1024 * 1024
         if length <= 0 or length > body_limit:
             raise ValueError("Request body is empty or too large")
         body = self.rfile.read(length)
