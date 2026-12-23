@@ -5636,3 +5636,39 @@ void initialiseDashboardAccess();
   }
  });
 })();
+
+
+async function refreshTwitchBroadcasterOAuthStatus(){
+ const status=$("twitch-broadcaster-oauth-status");if(!status)return;
+ status.textContent="Checking broadcaster authorization…";
+ try{
+  const result=await api("/api/v1/twitch/oauth/broadcaster/status",{feedback:false});
+  if(typeof result.connected!=="boolean"||typeof result.configured!=="boolean")throw new Error("The broadcaster status response is invalid.");
+  status.textContent=result.connected
+   ?"Connected as "+result.login+" (ID "+result.user_id+"). "+(result.missing_required_scopes?.length?"Missing: "+result.missing_required_scopes.join(", "):"Subscription permission granted.") 
+   :(result.configured?"Application credentials ready; broadcaster authorization required.":"Configure Twitch application credentials first.");
+  $("twitch-broadcaster-oauth-connect").disabled=!result.configured||result.connected;
+  $("twitch-broadcaster-oauth-disconnect").disabled=!result.connected;
+ }catch(error){status.textContent="Could not load broadcaster authorization: "+error.message}
+}
+async function connectTwitchBroadcasterOAuth(){
+ const button=$("twitch-broadcaster-oauth-connect"),status=$("twitch-broadcaster-oauth-status");
+ button.disabled=true;status.textContent="Starting broadcaster authorization…";
+ try{
+  const result=await api("/api/v1/twitch/oauth/broadcaster/connect",{method:"POST",body:"{}"});
+  if(typeof result.authorization_url!=="string"||!result.authorization_url.startsWith("https://id.twitch.tv/oauth2/authorize?"))throw new Error("The authorization URL was invalid.");
+  window.location.assign(result.authorization_url);
+ }catch(error){status.textContent="Could not start broadcaster authorization: "+error.message;button.disabled=false}
+}
+async function disconnectTwitchBroadcasterOAuth(){
+ if(!window.confirm("Revoke the broadcaster account authorization and disconnect subscription notifications?"))return;
+ const button=$("twitch-broadcaster-oauth-disconnect"),status=$("twitch-broadcaster-oauth-status");button.disabled=true;
+ try{
+  await api("/api/v1/twitch/oauth/broadcaster/disconnect",{method:"POST",body:"{}"});
+  status.textContent="Broadcaster authorization revoked and disconnected.";
+  await refreshTwitchBroadcasterOAuthStatus();
+ }catch(error){status.textContent="Could not disconnect broadcaster authorization: "+error.message;button.disabled=false}
+}
+$("twitch-broadcaster-oauth-connect")?.addEventListener("click",connectTwitchBroadcasterOAuth);
+$("twitch-broadcaster-oauth-refresh")?.addEventListener("click",refreshTwitchBroadcasterOAuthStatus);
+$("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwitchBroadcasterOAuth);
