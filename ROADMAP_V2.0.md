@@ -2879,3 +2879,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Update both dashboard repair flows to fetch and display the preview before presenting the final confirmation dialog.
 - [x] Add regression coverage for exact field previews, new/reset/remove operations, busy queues, digest changes, volatile queue activity, stale-preview guards and dashboard wiring.
 - [ ] Execute focused webapp tests and browser validation; verify stale-preview rejection under concurrent policy edits and busy-queue changes in a running deployment. No GitHub Actions.
+
+
+### Native Actions — end-to-end queue-policy repair workflow regression coverage — December 23, 2026
+
+- [x] Exercise the authenticated WSGI preview and repair routes against a real `ActionQueueScheduler` and a temporary on-disk `QueuePolicyStore`.
+- [x] Verify saved-to-runtime preview and repair updates live scheduler values while leaving the durable saved document unchanged.
+- [x] Verify a saved-policy edit after preview causes preview-bound confirmation to return HTTP 409 without changing the live scheduler.
+- [x] Hold a real scheduler job running, verify the preview reports the busy queue, and verify repair is rejected atomically without changing its policy.
+- [x] Verify live-to-saved preview and repair persist the scheduler's actual policy while leaving the live scheduler unchanged.
+- [ ] Execute the focused integration tests in a local project environment and validate browser confirmation flows against a running deployment. No GitHub Actions.
