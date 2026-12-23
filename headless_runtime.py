@@ -94,6 +94,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.native_action_service = NativeActionService(
             self.action_definition_store, self.action_execution_history,
             chat_sender=self._send_native_action_chat,
+            moderation_timeout=self._timeout_native_action_user,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
@@ -535,6 +536,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             broadcaster_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-broadcaster-user-token.json",
                 required_scopes=frozenset({"channel:read:subscriptions", "channel:read:redemptions"}),
+            ),
+            moderation_oauth_client=TwitchUserOAuthClient(
+                self.data_dir, token_file="twitch-moderation-user-token.json",
+                required_scopes=frozenset({"moderator:manage:banned_users"}),
             ),
             on_event=self.queue_normalized_provider_event,
             on_status=lambda state, detail="": self._native_twitch_status(
@@ -1000,6 +1005,30 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     detail=f"Provider delivery failed ({type(exc).__name__}).",
                 )
             return delivery
+
+    def _timeout_native_action_user(self, user_id: str, duration_seconds: int, reason: str,
+                                   safety_check: Callable[[], bool]):
+        """Perform one authorized timeout under the outbound side-effect lock."""
+        from provider_contracts import DeliveryResult
+        if not callable(safety_check):
+            raise ValueError("A runtime safety check is required.")
+        with OUTBOUND_EFFECT_LOCK:
+            if safety_check() is not True or emergency_stop_active(self.data_dir):
+                return DeliveryResult("runtime", "twitch", "permanent_failure",
+                                      detail="Runtime safety interlocks blocked moderation.")
+            adapter = self._active_provider_adapter()
+            if adapter is None or not bool(getattr(adapter, "is_connected", False)):
+                return DeliveryResult("runtime", "twitch", "retryable_failure",
+                                      detail="The active Twitch provider is disconnected.")
+            moderator = getattr(adapter, "timeout_user", None)
+            if not callable(moderator):
+                return DeliveryResult("runtime", "twitch", "permanent_failure",
+                                      detail="The active provider does not support moderation.")
+            try:
+                return moderator(user_id, duration_seconds, reason)
+            except Exception as exc:
+                return DeliveryResult("twitch", "twitch", "unknown",
+                                      detail=f"Moderation outcome is unknown ({type(exc).__name__}); do not retry automatically.")
 
     def submit_native_action(self, action_id: str, *, context: Any | None = None) -> str:
         """Queue a saved native action only while all current runtime interlocks pass."""
