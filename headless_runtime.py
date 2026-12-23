@@ -507,7 +507,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _start_native_twitch_locked(self, settings: dict[str, Any]) -> None:
         broadcaster_id = settings.get("twitch_broadcaster_user_id")
-        if not isinstance(broadcaster_id, str) or not broadcaster_id.strip():
+        if not isinstance(broadcaster_id, str) or not broadcaster_id.strip().isdigit():
             raise ValueError("Configure the Twitch broadcaster user ID before selecting native Twitch.")
         self.stop_event.clear()
         with self._lock:
