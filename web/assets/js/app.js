@@ -5428,6 +5428,32 @@ void initialiseDashboardAccess();
        row.append(make("p","Replies use the verified message ID from the triggering Twitch chat event."));
        readStepConfig=()=>({message:message.value});
       }
+     }else if(step.type==="delay"){
+      const milliseconds=make("input");milliseconds.type="number";milliseconds.min="0";milliseconds.max="3600000";milliseconds.step="1";milliseconds.value=String(step.config.milliseconds??0);milliseconds.setAttribute("aria-label","Delay milliseconds");row.append(make("label","Delay duration (milliseconds)"),milliseconds);
+      readStepConfig=()=>({milliseconds:Number(milliseconds.value)});
+     }else if(step.type==="variable.set"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"value";variableName.setAttribute("aria-label","Variable name");
+      const variableValue=make("textarea");variableValue.rows=3;variableValue.value=JSON.stringify(step.config.value??"",null,2);variableValue.setAttribute("aria-label","Variable value as JSON");
+      row.append(make("label","Variable name"),variableName,make("label","Value (valid JSON: strings, numbers, booleans, arrays, objects or null)"),variableValue);
+      readStepConfig=()=>({name:variableName.value,value:JSON.parse(variableValue.value)});
+     }else if(step.type==="variable.increment"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
+      const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label","Increment amount");
+      row.append(make("label","Variable name"),variableName,make("label","Increment by"),amount);
+      readStepConfig=()=>({name:variableName.value,amount:Number(amount.value)});
+     }else if(step.type==="random.number"){
+      const minimum=make("input");minimum.type="number";minimum.step="1";minimum.min="-1000000000";minimum.max="1000000000";minimum.value=String(step.config.minimum??1);minimum.setAttribute("aria-label","Minimum random number");
+      const maximum=make("input");maximum.type="number";maximum.step="1";maximum.min="-1000000000";maximum.max="1000000000";maximum.value=String(step.config.maximum??100);maximum.setAttribute("aria-label","Maximum random number");
+      const target=make("input");target.maxLength=64;target.value=step.config.variable||"random_number";target.setAttribute("aria-label","Random result variable");
+      row.append(make("label","Minimum (inclusive)"),minimum,make("label","Maximum (inclusive)"),maximum,make("label","Store result in variable"),target);
+      readStepConfig=()=>({minimum:Number(minimum.value),maximum:Number(maximum.value),variable:target.value});
+     }else if(step.type==="action.run"){
+      const target=make("select");target.setAttribute("aria-label","Action to run");
+      state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;target.append(option)});
+      target.value=step.config.action_id||"";
+      const args=make("textarea");args.rows=3;args.value=JSON.stringify(step.config.arguments||{},null,2);args.setAttribute("aria-label","Nested action arguments JSON");
+      row.append(make("label","Action to run"),target,make("label","Arguments (JSON object)"),args);
+      readStepConfig=()=>{const parsed=JSON.parse(args.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Arguments must be a JSON object.");return {action_id:target.value,arguments:parsed}};
      }else{
       const config=make("textarea");config.rows=3;config.value=JSON.stringify(step.config,null,2);config.setAttribute("aria-label","Sub-action configuration JSON");row.append(config);
       readStepConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};
