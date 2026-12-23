@@ -15816,6 +15816,14 @@ def test_elgato_studio_snapshot_taken_is_opaque_and_source_isolated():
     result = event_context_from_data(payload, "StudioSnapshotTaken", "Elgato")
     assert "OPAQUE EVENT: Elgato.StudioSnapshotTaken" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated JSONSchemaFaker examples", "sibling event contracts",
+        "not WebSocket payload schema", "opaque and silent",
+    ):
+        assert phrase in result
     for secret in (
         "True", "private-image-data", "private-snapshot.png",
         "/private/snapshot.png", "png", "3840", "2160", "4k", "high",
