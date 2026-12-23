@@ -1591,3 +1591,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add regression coverage for callback lock isolation, stale queued timer authorization after restart, and concurrent service start/shutdown ordering.
 - [ ] Execute focused timer scheduler, queue and action service tests; run threaded stress tests and browser/runtime stop-start checks. Tests are committed but not executed in this remote session. No GitHub Actions.
 - [ ] Validate non-cooperative callbacks and worker shutdown timeouts in a local runtime; a timed-out timer worker remains fenced from side effects by its generation-bound safety callback.
+
+### Native Actions — queue shutdown and non-cooperative worker diagnostics — December 23, 2026
+
+- [x] Add a synchronized queue lifecycle snapshot for stop/drain state, live worker count, pending/running counts and incomplete shutdown.
+- [x] Record whether a bounded shutdown wait timed out, without falsely marking a still-running non-cooperative worker as stopped.
+- [x] Preserve running job status as running until its worker actually exits; pending jobs are cancelled immediately when cancel-pending shutdown is requested.
+- [x] Make repeated service shutdown calls retry worker joins after an earlier timeout instead of returning early.
+- [x] Report service lifecycle as stopping until all worker threads exit; expose incomplete/timeout/drain diagnostics to runtime health.
+- [x] Display shutdown state and previous timeout in the Actions runtime health panel.
+- [x] Add regression coverage for non-cooperative workers, pending cancellation, bounded timeout, eventual worker exit and repeated shutdown joins.
+- [ ] Execute focused queue/service/webapp tests and local threaded stress tests; verify process shutdown behavior under a genuinely non-cooperative executor. Tests are committed but unexecuted in this remote session. No GitHub Actions.
