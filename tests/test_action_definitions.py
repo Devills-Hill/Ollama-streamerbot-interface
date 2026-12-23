@@ -114,6 +114,28 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(action)
 
+    def test_reward_redemption_trigger_filters_are_typed_and_bounded(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "reward-trigger", "type": "channel.reward_redemption", "enabled": True,
+            "config": {"reward_id": "reward-1", "status": "unfulfilled",
+                       "minimum_cost": 100, "maximum_cost": 500,
+                       "user_input_contains": "hello"},
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["triggers"][0]["config"]["minimum_cost"], 100)
+        for config in (
+            {"status": "pending"},
+            {"minimum_cost": True},
+            {"maximum_cost": 10_000_001},
+            {"minimum_cost": 501, "maximum_cost": 500},
+            {"reward_id": ""},
+            {"unknown_filter": "x"},
+        ):
+            action["triggers"][0]["config"] = config
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+
     def test_store_revision_checked_create_update_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
