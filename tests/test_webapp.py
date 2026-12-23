@@ -2453,6 +2453,17 @@ class NativeActionTimerOverlapDashboardTests(unittest.TestCase):
         self.assertIn('line("Timer ticks skipped (action already active)"', dashboard)
 
 
+
+class NativeActionTimerRestartPolicyDashboardTests(unittest.TestCase):
+    def test_restart_and_missed_tick_policy_are_visible(self):
+        import pathlib
+        root = pathlib.Path(__file__).resolve().parents[1]
+        dashboard = (root / "web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn('line("Timer restart policy"', dashboard)
+        self.assertIn('line("Missed ticks"', dashboard)
+        self.assertIn('line("Persisted deadlines"', dashboard)
+
+
 if __name__ == "__main__":
     unittest.main()
 
