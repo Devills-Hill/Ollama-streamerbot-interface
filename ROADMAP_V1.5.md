@@ -887,3 +887,20 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 
 - [x] Harden lifecycle type parsing against non-string/unhashable JSON values and make trigger routing skip malformed action snapshots rather than raising.
 - [x] Add regression fixtures for malformed lifecycle types and malformed action snapshot structures.
+
+
+### Runtime-owned native Twitch provider selection — December 23, 2026
+- [x] Add persisted provider selection with a compatibility default and an explicit native Twitch mode; settings validation requires a numeric broadcaster user ID for native mode.
+- [x] Add dashboard controls for provider selection and broadcaster identity. Both settings use optimistic expected-value checks and are marked runtime-restart-bound.
+- [x] Start the native Twitch adapter through ProviderRegistry when native mode is selected; do not construct or connect the compatibility transport in that mode.
+- [x] Wire native normalized EventSub callbacks into the existing bounded runtime queue and bind callbacks/status changes to a connection generation.
+- [x] Expose native provider connection status and declared capabilities to the runtime; reset connection/live authority and discard queued work on reconnect/failure/stop boundaries.
+- [x] Stop/unregister the native adapter through the registry lifecycle and preserve the existing emergency stop, runtime generation, stream-live, Offline mode and global action execution gates.
+- [x] Route runtime-generated chat output through the active provider adapter so native Twitch mode can use Helix Send Chat Message instead of requiring a compatibility connection.
+- [x] Package provider registry, adapter, EventSub, OAuth, credential, token, Helix and chat sender modules in the application container image.
+- [x] Add regression coverage for native-vs-compatibility startup selection, missing broadcaster configuration, settings persistence/validation, dashboard controls and restart metadata.
+- [ ] Native mode requires saved Twitch application credentials and a connected bot OAuth identity with the required chat scopes. No live OAuth/EventSub/Helix test has been performed.
+- [ ] If the channel is already live when EventSub starts, the runtime currently waits for a lifecycle notification rather than querying current stream status; add authoritative startup stream reconciliation before public output is enabled.
+- [ ] Runtime status and capability dashboard presentation still needs native-provider-specific labels; some older dashboard copy is compatibility-oriented.
+- [ ] Native command/redeem event schemas, chat command parsing, follow/subscription/raid/reward triggers, timer triggers, offline-trigger safety semantics and complete Actions sub-action output execution remain open.
+- [ ] Tests are committed but not executed in this remote session. Perform local unit tests, container build, browser interaction and controlled native Twitch acceptance before enabling this mode on a live channel. No GitHub Actions.
