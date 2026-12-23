@@ -6,6 +6,11 @@ from command_redeem_queue import BoundedDispatchQueue
 
 
 class BoundedDispatchQueueTests(unittest.TestCase):
+    def test_empty_generic_worker_poll_returns_false(self):
+        dispatch = BoundedDispatchQueue()
+        self.assertFalse(dispatch.run_one(lambda _: self.fail("no event expected")))
+        self.assertEqual(dispatch.size, 0)
+
     def test_requires_verified_provider_event_id(self):
         dispatch = BoundedDispatchQueue()
         self.assertEqual(dispatch.submit("", {}, {})[1], "provider_event_id_required")
