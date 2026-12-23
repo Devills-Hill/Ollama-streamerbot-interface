@@ -4354,3 +4354,15 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Bound collision retries; if unique IDs cannot be allocated, abort insertion before mutating the action draft and report the failure.
 - [x] Add editor contract coverage for whole-tree reservation, recursive branch traversal, collision checks and fail-closed exhaustion.
 - [ ] Execute focused reusable-set and editor tests; browser-check insertion into root, nested groups, true/ELSE branches and deliberately colliding existing IDs. Confirm no partial insertion on failure. No GitHub Actions.
+
+
+## Native Actions — reusable-set import identity, conflict disclosure and atomicity — December 24, 2026
+
+- [x] Audit the reusable-set import path: validate every incoming template and reject duplicate incoming IDs before acquiring the store lock or writing.
+- [x] Preserve the existing case-insensitive library ID (including its original spelling) when an explicitly selected `replace` import updates that template's content.
+- [x] Keep `skip` conflicts as a true no-op for existing content and revision when no new templates are added.
+- [x] Keep merge publication atomic through the store's temporary-file write and replace path; injected write failures leave the previous library file and revision unchanged.
+- [x] Add regression coverage for identity preservation, skip semantics, invalid-late-item all-or-nothing validation and failed-write preservation.
+- [x] Improve browser confirmation: disclose the number and names of existing templates that `replace` will overwrite, explain that IDs remain stable, and state that `skip` preserves conflicting content.
+- [x] Add dashboard contract coverage for conflict disclosure before import confirmation.
+- [ ] Execute focused store/API/editor tests and browser-check skip, replace, mixed add/replace, stale revision, invalid package and disk-write failure behavior. No GitHub Actions.
