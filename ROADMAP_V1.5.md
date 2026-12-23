@@ -1028,7 +1028,7 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 ### Native Actions — typed chat message and command triggers — December 23, 2026
 - [x] Add strict typed configuration for `chat.message` substring filters and `chat.command` exact command-token filters, including optional provider/platform, channel and actor constraints.
 - [x] Route native chat command triggers from normalized chat message events; match the first whitespace-delimited command token, case-insensitive by default with an explicit case-sensitive option.
-- [x] Keep unsupported filter fields and malformed command tokens fail-closed; enforce bounded strings and boolean case sensitivity at definition save.
+- [x] Keep unsupported filter fields and malformed command tokens fail-closed; enforce bounded strings and boolean case sensitivity at definition save. Normalize the earlier `contains` draft key to `message_contains` for compatibility.
 - [x] Add dedicated dashboard controls for chat message and command trigger filters rather than raw JSON.
 - [x] Add definition validation, router behavior and dashboard regression coverage.
 - [ ] Tests have been committed but not executed in this remote session. Browser verification and live provider acceptance remain outstanding. No GitHub Actions.
