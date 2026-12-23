@@ -2409,7 +2409,7 @@ class Handler(BaseHTTPRequestHandler):
                 status = oauth_client.store.status()
                 status["configured"] = read_twitch_credentials(DATA_DIR) is not None
                 if oauth_client is TWITCH_BROADCASTER_OAUTH:
-                    status["required_scope"] = "channel:read:subscriptions"
+                    status["required_scopes"] = ["channel:read:subscriptions", "channel:read:redemptions"]
                 self.send_json(200, status)
             except (OSError, ValueError, TypeError):
                 self.send_json(500, {"error": "Twitch account status could not be read safely."})
