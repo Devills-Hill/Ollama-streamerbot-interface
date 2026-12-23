@@ -146,3 +146,26 @@ class CoordinatedRecoveryApplyTests(CoordinatedRecoveryPreviewTests):
                 archive_recovery=self.audit_recovery, anchor_store=self.anchor, outbox=self.outbox,
             )
         self.assertEqual(__import__("coordinated_recovery").read_coordinated_recovery_transaction(marker)["status"], "applying")
+
+
+class CoordinatedRecoveryNewerPendingTests(CoordinatedRecoveryPreviewTests):
+    def test_newer_pending_checkpoint_is_verified_against_healthy_active_audit(self):
+        self.audit.append("native_action_invocation_after_anchor", {"outcome": "completed"})
+        newer = self.audit.export_checkpoint()
+        self.outbox.enqueue(newer)
+        backup = self.outbox.export_backup()
+        result = self.preview(backup)
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["plan"]["audit_chain"], "keep_existing")
+        self.assertEqual(result["plan"]["pending_checkpoint_reconciliation"], "not_required")
+        self.assertEqual(result["plan"]["trusted_sequence"], self.checkpoint["sequence"])
+
+    def test_delivered_checkpoint_newer_than_anchor_is_rejected(self):
+        self.audit.append("native_action_invocation_after_anchor", {"outcome": "completed"})
+        newer = self.audit.export_checkpoint()
+        self.outbox.enqueue(newer)
+        claimed = self.outbox.claim_due()
+        self.assertIsNotNone(claimed)
+        self.outbox.finish_attempt(True)
+        with self.assertRaises(RecoveryAuditIntegrityError):
+            self.preview(self.outbox.export_backup())
