@@ -5331,7 +5331,7 @@ void initialiseDashboardAccess();
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
  const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
  const setEnabled=enabled=>{
-  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
+  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
   byId("actions-save").disabled=!enabled;
   byId("actions-delete").disabled=!enabled||!selected();
   byId("actions-run").disabled=!enabled||state.dirty||!selected()?.id||selected()?.enabled!==true;
@@ -5359,7 +5359,7 @@ void initialiseDashboardAccess();
   if(!a){triggers.textContent="Create or select an action.";steps.textContent="Create or select an action.";return}
   byId("actions-name").value=a.name;byId("actions-group").value=a.group;byId("actions-queue").value=a.options.queue;
   byId("actions-enabled").checked=a.enabled;byId("actions-concurrent").checked=a.options.concurrent;
-  byId("actions-always-run").checked=a.options.always_run;byId("actions-exclude-history").checked=a.options.exclude_from_history;byId("actions-weight").value=a.options.random_weight;
+  byId("actions-always-run").checked=a.options.always_run;byId("actions-exclude-history").checked=a.options.exclude_from_history;byId("actions-offline-safe").checked=a.options.offline_safe===true;byId("actions-weight").value=a.options.random_weight;
   a.triggers.forEach((trigger,index)=>{
    const row=make("div");row.style.display="grid";row.style.gap="6px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";
    const heading=make("strong",trigger.type+" · "+trigger.id);row.append(heading);
@@ -5530,13 +5530,13 @@ void initialiseDashboardAccess();
  const newAction=()=>{state.targetGroupId=null;
   if(state.dirty&&!window.confirm("Discard the unsaved action draft?"))return;
   const id="action-"+crypto.randomUUID().replaceAll("-","").slice(0,20);
-  state.actions.push({schema_version:1,id,name:"New action",group:"Default",description:"",enabled:false,options:{enabled:false,concurrent:false,always_run:false,exclude_from_history:false,random_weight:1,queue:"default"},triggers:[],subactions:[]});
+  state.actions.push({schema_version:1,id,name:"New action",group:"Default",description:"",enabled:false,options:{enabled:false,concurrent:false,always_run:false,exclude_from_history:false,offline_safe:false,random_weight:1,queue:"default"},triggers:[],subactions:[]});
   state.selectedId=id;state.dirty=true;render();status("New unsaved action draft. It remains disabled and cannot execute.");
  };
  const save=async()=>{
   const a=selected();if(!a)return;
   a.name=byId("actions-name").value.trim();a.group=byId("actions-group").value.trim()||"Default";a.enabled=byId("actions-enabled").checked;
-  a.options={enabled:a.enabled,concurrent:byId("actions-concurrent").checked,always_run:byId("actions-always-run").checked,exclude_from_history:byId("actions-exclude-history").checked,random_weight:Number(byId("actions-weight").value),queue:byId("actions-queue").value.trim()||"default"};
+  a.options={enabled:a.enabled,concurrent:byId("actions-concurrent").checked,always_run:byId("actions-always-run").checked,exclude_from_history:byId("actions-exclude-history").checked,offline_safe:byId("actions-offline-safe").checked,random_weight:Number(byId("actions-weight").value),queue:byId("actions-queue").value.trim()||"default"};
   try{const data=await api("/api/v1/actions/definitions/save",{method:"POST",body:JSON.stringify({action:a,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.dirty=false;render();status("Action saved. Definitions are stored only; no action was queued or executed.");}
   catch(error){status(error.status===409?"Another edit changed the action store. Reload before continuing.":"Save failed: "+error.message)}
  };
@@ -5566,10 +5566,11 @@ void initialiseDashboardAccess();
   else if(id==="actions-concurrent")a.options.concurrent=value;
   else if(id==="actions-always-run")a.options.always_run=value;
   else if(id==="actions-exclude-history")a.options.exclude_from_history=value;
+  else if(id==="actions-offline-safe")a.options.offline_safe=value;
   else if(id==="actions-weight")a.options.random_weight=Number(value);
   markDirty();
  };
- ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight"].forEach(id=>byId(id).addEventListener("input",syncDraftField));
+ ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight"].forEach(id=>byId(id).addEventListener("input",syncDraftField));
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
  const appendStep=(items,type,value)=>{
   let config={};
