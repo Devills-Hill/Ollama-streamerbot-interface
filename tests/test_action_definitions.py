@@ -365,3 +365,16 @@ class OfflineSafeOptionTests(unittest.TestCase):
         action["options"]["offline_safe"] = "yes"
         with self.assertRaises(ValueError):
             validate_action_definition(action)
+
+
+class ModerationTimeoutDefinitionTests(unittest.TestCase):
+    def test_timeout_schema_bounds_duration_and_rejects_arbitrary_target(self):
+        action = sample_action()
+        action["subactions"] = [{"id": "timeout", "type": "moderation.timeout", "enabled": True,
+            "name": "Timeout", "config": {"duration_seconds": 300, "reason": "Rule violation"}}]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["duration_seconds"], 300)
+        for config in ({"duration_seconds": 0}, {"duration_seconds": 1_209_601},
+                       {"duration_seconds": True}, {"duration_seconds": 60, "user_id": "arbitrary"}):
+            action["subactions"][0]["config"] = config
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
