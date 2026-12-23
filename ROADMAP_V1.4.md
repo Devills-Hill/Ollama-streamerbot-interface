@@ -218,3 +218,12 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] Add service-level tests for profile validation, kind mismatch, suppression, permission fail-closed behavior, context bounds, duplicate IDs and handler failure isolation.
 - [ ] This remains a transport-independent orchestration primitive. The Streamer.bot callback, profile lookup, authoritative delivery ID, inference and outbound transport are not connected. Do not treat this as live feature parity.
 - [ ] Test execution remains pending local/container access; no GitHub Actions were used.
+
+
+### December 23, 2026 — Conservative command catalog correlation
+- [x] Add a dedicated catalog normalizer for the already validated `GetCommands` response, preserving provider ID provenance and explicit name-only fallback identity.
+- [x] Resolve `Command.Triggered` to a discovered command only through an exact, case-insensitive match on the documented `command` field, then select the profile by canonical provider ID where present.
+- [x] Reject duplicate provider IDs, ambiguous command labels, malformed catalog entries and collisions caused by bounded identity normalization.
+- [x] Do not treat the event's `name` field as a command alias: its command semantics have not been verified by a sanitized live packet. Name-only catalog entries remain explicitly marked as fallback identities.
+- [ ] This is a conservative matching primitive, not proof of deployed-instance correlation. A sanitized live `Command.Triggered` sample and version-specific acceptance are still required before connecting it to runtime dispatch.
+- [ ] Tests are committed but unexecuted; no GitHub Actions were used.
