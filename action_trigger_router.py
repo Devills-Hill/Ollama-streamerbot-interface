@@ -50,6 +50,10 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"command", "case_sensitive"}
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {"tier", "is_gift"}
+        elif trigger.get("type") == "channel.raid":
+            allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") == "channel.follow":
+            allowed = common_keys
         else:
             reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
                            "maximum_cost", "user_input_contains"}
@@ -80,6 +84,18 @@ class NativeActionTriggerRouter:
                 if actual != command:
                     return False
             elif actual.casefold() != command.casefold():
+                return False
+        if trigger.get("type") == "channel.raid":
+            source_id = event.data.get("from_broadcaster_user_id")
+            viewers = event.data.get("viewers")
+            if "source_channel_id" in config and source_id != config["source_channel_id"]:
+                return False
+            if ("minimum_viewers" in config or "maximum_viewers" in config) and (
+                    isinstance(viewers, bool) or not isinstance(viewers, int)):
+                return False
+            if "minimum_viewers" in config and viewers < config["minimum_viewers"]:
+                return False
+            if "maximum_viewers" in config and viewers > config["maximum_viewers"]:
                 return False
         if trigger.get("type") == "channel.subscription":
             tier = event.data.get("tier")
