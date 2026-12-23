@@ -5230,6 +5230,9 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, TypeError, KeyError):
                     self.send_json(400, {"error": "One or more coordinated recovery documents failed schema or integrity validation."})
                     return
+                except RuntimeError:
+                    self.send_json(409, {"error": "A recovery operation or delivery is already active; coordinated preview must be retried after it settles."})
+                    return
                 except OSError:
                     self.send_json(503, {"error": "Active recovery state could not be safely inspected; coordinated preview is unavailable."})
                     return
