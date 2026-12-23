@@ -58,6 +58,23 @@ class DashboardActivityTests(unittest.TestCase):
 
 
 
+
+class NativeActionsEditorTests(unittest.TestCase):
+    def test_editor_exposes_definition_crud_and_typed_workflow_controls(self):
+        root = Path(__file__).resolve().parents[1] / "web"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        script = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        for control in ("actions-new", "actions-save", "actions-delete", "actions-name",
+                        "actions-group", "actions-trigger-type", "actions-add-trigger",
+                        "actions-step-type", "actions-add-step", "actions-subactions"):
+            with self.subTest(control=control):
+                self.assertIn(f'id="{control}"', html)
+        self.assertIn('api("/api/v1/actions/definitions"', script)
+        self.assertIn('api("/api/v1/actions/definitions/save"', script)
+        self.assertIn('api("/api/v1/actions/definitions/delete"', script)
+        self.assertIn("no action was queued or executed", script)
+        self.assertIn("expected_revision:state.revision", script)
+
 class NativeActionDefinitionApiContractTests(unittest.TestCase):
     def test_action_definition_routes_are_authenticated_and_revision_checked(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
