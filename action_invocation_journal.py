@@ -119,7 +119,7 @@ class ActionInvocationJournal:
                     raise ValueError("Invocation identity cannot change.")
                 if existing["status"] in TERMINAL:
                     raise ValueError("Terminal invocation records are immutable.")
-                allowed = {"pending": {"running", "cancelled", "interrupted"},
+                allowed = {"pending": {"running", "failed", "cancelled", "interrupted"},
                            "running": TERMINAL}
                 if status not in allowed.get(existing["status"], set()):
                     raise ValueError("Invalid invocation state transition.")
