@@ -1,0 +1,85 @@
+"""Tests for opt-in native command subscription planning."""
+import unittest
+
+from command_redeem_subscriptions import plan_native_command_subscriptions
+
+
+class CommandSubscriptionPlannerTests(unittest.TestCase):
+    def setUp(self):
+        self.configured = {"Twitch": ["ChatMessage", "StreamOnline"]}
+        self.catalog = {"Command": [{"name": "Triggered"}, {"name": "Cooldown"}]}
+
+    def test_no_enabled_command_profiles_preserves_subscriptions(self):
+        self.assertEqual(
+            plan_native_command_subscriptions(
+                self.configured, [{"kind": "command", "enabled": False}], self.catalog
+            ),
+            self.configured,
+        )
+
+    def test_enabled_command_adds_only_verified_triggered_event(self):
+        result = plan_native_command_subscriptions(
+            self.configured,
+            [{"kind": "command", "enabled": True, "mode": "fixed_template"}],
+            self.catalog,
+        )
+        self.assertEqual(result["Twitch"], self.configured["Twitch"])
+        self.assertEqual(result["Command"], ["Triggered"])
+
+    def test_existing_subscription_is_not_duplicated(self):
+        configured = {"command": ["triggered", "Cooldown"]}
+        result = plan_native_command_subscriptions(
+            configured,
+            [{"kind": "command", "enabled": True, "mode": "ai_prompt"}],
+            self.catalog,
+        )
+        self.assertEqual(result["command"], ["triggered", "Cooldown"])
+
+    def test_observe_only_or_redeem_profile_does_not_add_subscription(self):
+        for profile in (
+            {"kind": "command", "enabled": True, "mode": "observe_only"},
+            {"kind": "redeem", "enabled": True, "mode": "fixed_template"},
+        ):
+            with self.subTest(profile=profile):
+                self.assertEqual(
+                    plan_native_command_subscriptions(self.configured, [profile], self.catalog),
+                    self.configured,
+                )
+
+    def test_unadvertised_event_does_not_add_subscription(self):
+        result = plan_native_command_subscriptions(
+            self.configured,
+            [{"kind": "command", "enabled": True, "mode": "fixed_template"}],
+            {"Command": ["Cooldown"]},
+        )
+        self.assertEqual(result, self.configured)
+
+    def test_malformed_catalog_fails_closed(self):
+        result = plan_native_command_subscriptions(
+            self.configured,
+            [{"kind": "command", "enabled": True, "mode": "fixed_template"}],
+            {"Command": ["Triggered", None]},
+        )
+        self.assertEqual(result, self.configured)
+
+    def test_malformed_configured_subscriptions_are_rejected(self):
+        with self.assertRaises(ValueError):
+            plan_native_command_subscriptions(
+                {"Twitch": "ChatMessage"},
+                [{"kind": "command", "enabled": True, "mode": "fixed_template"}],
+                self.catalog,
+            )
+
+    def test_planner_does_not_mutate_input(self):
+        configured = {"Twitch": ["ChatMessage"]}
+        snapshot = {"Twitch": ["ChatMessage"]}
+        plan_native_command_subscriptions(
+            configured,
+            [{"kind": "command", "enabled": True, "mode": "fixed_template"}],
+            self.catalog,
+        )
+        self.assertEqual(configured, snapshot)
+
+
+if __name__ == "__main__":
+    unittest.main()
