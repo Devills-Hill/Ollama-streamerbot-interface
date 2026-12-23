@@ -384,3 +384,36 @@ class ConditionalTypeSafetyTests(unittest.TestCase):
             definition, context=ExecutionContext(variables={"values": [True]}))
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(calls, [])
+
+class ConditionalStringOperatorExecutionTests(unittest.TestCase):
+    def test_starts_with_and_ends_with_match_text(self):
+        for operator, actual, expected in (
+            ("starts_with", "hello world", "hello"),
+            ("ends_with", "hello world", "world"),
+        ):
+            with self.subTest(operator=operator):
+                registry = SubActionExecutorRegistry()
+                calls = []
+                registry.register("test", lambda config, context, cancel: calls.append(True))
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "message",
+                               "operator": operator, "value": expected},
+                    "children": [step("inside", "test")],
+                }])
+                result = ActionExecutionEngine(registry).execute(
+                    definition, context=ExecutionContext(variables={"message": actual}))
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(calls, [True])
+
+    def test_string_operators_fail_closed_for_non_text_values(self):
+        registry = SubActionExecutorRegistry()
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "value",
+                       "operator": "starts_with", "value": "1"},
+            "children": [],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"value": 1}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
