@@ -3103,3 +3103,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 **Critical integration finding:** the dashboard restore flow already left the current in-memory journal unavailable and required restart, but the runtime-owned `NativeActionService` previously created its own scheduler without receiving the durable journal. The runtime now receives the startup-validated journal and passes it into the service, ensuring admission is durably journaled after restart as well as before it.
 
 - [x] Remove the unused duplicate global scheduler so the application has no orphan scheduler competing for journal ownership; the runtime-owned scheduler is the single execution scheduler.
+
+- [x] Make confirmed restore stop the live runtime and its scheduler, verify that all workers and pending/running jobs have drained, and revalidate the preview after shutdown before installing. The UI explains that confirmation performs this shutdown and a process restart is still required.
+- [x] Remove the unused duplicate global scheduler; only the runtime-owned scheduler participates in native action execution and durable journal admission.
