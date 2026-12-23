@@ -368,10 +368,10 @@ class NativeActionService:
         with self._lifecycle_lock:
             self.timer_scheduler.stop(timeout=min(timeout, 2.0))
             with self._scheduler_lock:
-                if self._scheduler_stopped:
-                    return
                 self._scheduler_stopped = True
                 scheduler = self.scheduler
+            # Repeated shutdown calls are allowed to finish joining workers
+            # after an earlier bounded wait timed out.
             scheduler.shutdown(cancel_pending=cancel_pending, wait=wait, timeout=timeout)
 
     def start(self, *, timer_safety_check: Callable[[], bool] | None = None) -> None:
@@ -401,11 +401,15 @@ class NativeActionService:
         running_ages = [max(0.0, now - job["started_at_monotonic"]) for job in jobs if job.get("status") == "running" and isinstance(job.get("started_at_monotonic"), (int, float))]
         pending_total = sum(item.get("pending", 0) for item in queues)
         running_total = sum(item.get("running", 0) for item in queues)
-        workers_alive = sum(1 for worker in self.scheduler._workers if worker.is_alive())
+        lifecycle = self.scheduler.lifecycle_snapshot()
+        workers_alive = lifecycle["workers_alive"]
         retained = len(jobs)
         with self._scheduler_lock:
-            scheduler_status = "stopped" if self._scheduler_stopped else "running"
+            service_stopped = self._scheduler_stopped
+        scheduler_status = "stopped" if service_stopped and not lifecycle["shutdown_incomplete"] else ("stopping" if lifecycle["shutdown_incomplete"] else "running")
         degraded_reasons = []
+        if lifecycle["shutdown_incomplete"]: degraded_reasons.append("shutdown_incomplete")
+        if lifecycle["last_shutdown_wait_timed_out"]: degraded_reasons.append("shutdown_wait_timed_out")
         if pending_ages and max(pending_ages) >= 120: degraded_reasons.append("pending_jobs_over_120_seconds")
         if running_ages and max(running_ages) >= 300: degraded_reasons.append("running_jobs_over_300_seconds")
         if workers_alive < len(self.scheduler._workers) and scheduler_status == "running": degraded_reasons.append("worker_threads_unavailable")
@@ -424,7 +428,10 @@ class NativeActionService:
                 "pending_over_120_seconds": sum(1 for age in pending_ages if age >= 120),
                 "running_over_300_seconds": sum(1 for age in running_ages if age >= 300),
                 "worker_threads_alive": workers_alive,
-                "worker_threads_expected": len(self.scheduler._workers),
+                "worker_threads_expected": lifecycle["workers_expected"],
+                "shutdown_incomplete": lifecycle["shutdown_incomplete"],
+                "last_shutdown_wait_timed_out": lifecycle["last_shutdown_wait_timed_out"],
+                "draining": lifecycle["draining"],
                 "retained_job_records": retained,
                 "retention_capacity": 2000,
                 "retained_job_counts": counts,
