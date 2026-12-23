@@ -5448,7 +5448,13 @@ void initialiseDashboardAccess();
     readConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};
    }
    const actions=make("div");const apply=make("button","Apply trigger filters","secondary");apply.type="button";apply.addEventListener("click",()=>{try{trigger.config=readConfig();markDirty();status("Trigger filters updated in the draft.")}catch(error){status("Invalid trigger configuration: "+error.message)}});
-   const remove=make("button","Remove trigger","secondary");remove.type="button";remove.addEventListener("click",()=>{a.triggers.splice(index,1);markDirty();renderDetail()});actions.append(apply,remove);row.append(actions);triggers.append(row);
+   const up=make("button","Move up","secondary"),down=make("button","Move down","secondary"),duplicate=make("button","Duplicate trigger","secondary"),remove=make("button","Remove trigger","secondary");
+   [up,down,duplicate,remove].forEach(button=>{button.type="button";actions.append(button)});
+   up.disabled=index===0;down.disabled=index===a.triggers.length-1;
+   up.addEventListener("click",()=>{[a.triggers[index-1],a.triggers[index]]=[a.triggers[index],a.triggers[index-1]];markDirty();renderDetail()});
+   down.addEventListener("click",()=>{[a.triggers[index+1],a.triggers[index]]=[a.triggers[index],a.triggers[index+1]];markDirty();renderDetail()});
+   duplicate.addEventListener("click",()=>{const copy=JSON.parse(JSON.stringify(trigger));copy.id="trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16);a.triggers.splice(index+1,0,copy);markDirty();renderDetail();status("Trigger duplicated. Review its filters before saving.")});
+   remove.addEventListener("click",()=>{a.triggers.splice(index,1);markDirty();renderDetail()});actions.append(apply);row.append(actions);triggers.append(row);
   });
   if(!a.triggers.length)triggers.textContent="No triggers assigned.";
   const renderSteps=(items,depth=0)=>{
