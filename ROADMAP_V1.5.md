@@ -996,3 +996,4 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add regression coverage for message/platform validation, interpolation, provider dispatch, safety changes between queue and send, ambiguous delivery non-retry and dashboard controls.
 - [ ] Tests have been committed but not executed in this remote session. Run focused action service/definition/runtime/webapp tests and browser acceptance locally before enabling public output in a live channel. No GitHub Actions.
 - [ ] Next: implement chat.reply semantics and typed editors for remaining sub-actions; then continue provider-neutral output coverage and full Actions parity.
+- [x] Apply Twitch's 500-character outbound message bound both to saved definitions and again after variable interpolation at execution time; oversized dynamic messages are rejected before reaching the provider. Regression coverage added.
