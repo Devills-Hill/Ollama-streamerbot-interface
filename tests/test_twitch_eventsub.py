@@ -7,7 +7,8 @@ import websocket
 from twitch_eventsub import (
     EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
-    normalize_chat_notification, parse_eventsub_frame,
+    normalize_chat_notification, normalize_stream_lifecycle_notification,
+    build_stream_lifecycle_subscription, parse_eventsub_frame,
     TwitchEventSubWebSocketClient, _ReconnectRequested,
 )
 
@@ -97,6 +98,70 @@ class TwitchEventSubTests(unittest.TestCase):
         frame["metadata"].pop("message_id")
         with self.assertRaises(TwitchEventSubError):
             normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
+
+    def test_stream_lifecycle_subscription_body_is_broadcaster_scoped(self):
+        for event_type in ("stream.online", "stream.offline"):
+            body = build_stream_lifecycle_subscription(
+                event_type=event_type, broadcaster_user_id="channel-1", session_id="session-1",
+            )
+            self.assertEqual(body["type"], event_type)
+            self.assertEqual(body["version"], "1")
+            self.assertEqual(body["condition"], {"broadcaster_user_id": "channel-1"})
+            self.assertEqual(body["transport"], {
+                "method": "websocket", "session_id": "session-1",
+            })
+        with self.assertRaises(ValueError):
+            build_stream_lifecycle_subscription(
+                event_type="channel.follow", broadcaster_user_id="channel-1",
+                session_id="session-1",
+            )
+
+    def test_stream_lifecycle_notification_normalizes_delivery_and_channel(self):
+        for event_type in ("stream.online", "stream.offline"):
+            frame = {
+                "metadata": {"message_id": "stream-delivery", "message_type": "notification",
+                             "subscription_type": event_type,
+                             "message_timestamp": "2026-12-23T12:00:00Z"},
+                "payload": {"event": {
+                    "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "broadcaster",
+                    "broadcaster_user_name": "Broadcaster",
+                    "id": "stream-1",
+                    "started_at": "2026-12-23T11:59:00Z",
+                }},
+            }
+            event = normalize_stream_lifecycle_notification(
+                frame, broadcaster_user_id="channel-1",
+            )
+            self.assertEqual(event.event_type, event_type)
+            self.assertEqual(event.delivery_id, "stream-delivery")
+            self.assertEqual(event.channel_id, "channel-1")
+        frame["payload"]["event"]["broadcaster_user_id"] = "other"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_stream_lifecycle_notification(frame, broadcaster_user_id="channel-1")
+
+    def test_stream_lifecycle_subscriptions_are_created_for_both_event_types(self):
+        class SequenceSession:
+            def __init__(self):
+                self.calls = []
+            def post(self, url, **kwargs):
+                self.calls.append(kwargs["json"])
+                kind = kwargs["json"]["type"]
+                return FakeResponse(payload={"data": [{
+                    "id": "sub-" + kind, "status": "enabled", "type": kind,
+                    "transport": {"session_id": "session-1"},
+                }]})
+        session = SequenceSession()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+        )
+        results = client.subscribe_stream_lifecycle(
+            broadcaster_user_id="channel-1", session_id="session-1",
+        )
+        self.assertEqual([item["type"] for item in results],
+                         ["stream.online", "stream.offline"])
+        self.assertEqual([item["type"] for item in session.calls],
+                         ["stream.online", "stream.offline"])
 
     def test_subscription_uses_user_token_and_checks_enabled_ack(self):
         session = FakeSession(FakeResponse())
