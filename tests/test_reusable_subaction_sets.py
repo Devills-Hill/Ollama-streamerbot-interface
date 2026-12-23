@@ -199,6 +199,30 @@ class ReusableSubactionSetElseBranchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_subaction_set(value)
 
+    def test_rejects_case_insensitive_duplicate_ids_across_nested_group_and_else(self):
+        value = sample_set()
+        value["subactions"].append({
+            "id": "decision", "type": "condition", "enabled": True,
+            "name": "Branch", "config": {
+                "source": "variable", "name": "approved",
+                "operator": "equals", "value": True,
+            },
+            "children": [{
+                "id": "Shared-Step", "type": "group", "enabled": True,
+                "name": "True group", "config": {"random": False},
+                "children": [{
+                    "id": "true-leaf", "type": "delay", "enabled": True,
+                    "name": "True wait", "config": {"milliseconds": 10},
+                }],
+            }],
+            "else_children": [{
+                "id": "shared-step", "type": "delay", "enabled": True,
+                "name": "Else wait", "config": {"milliseconds": 20},
+            }],
+        })
+        with self.assertRaisesRegex(ValueError, "IDs must be unique"):
+            validate_subaction_set(value)
+
     def test_preserves_unique_ids_in_nested_else_branches(self):
         value = sample_set()
         value["subactions"].append({
