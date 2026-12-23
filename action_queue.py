@@ -193,7 +193,17 @@ class ActionQueueScheduler:
             queue, job = selected
             try:
                 job.result = job.runner(job.cancellation)
-                job.status = "cancelled" if job.cancellation.is_set() else "completed"
+                if job.cancellation.is_set():
+                    job.status = "cancelled"
+                else:
+                    execution_status = getattr(getattr(job.result, "status", None), "value",
+                                               getattr(job.result, "status", None))
+                    if execution_status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
+                        job.status = execution_status
+                        if execution_status != "completed":
+                            job.error = "Action execution did not complete successfully."
+                    else:
+                        job.status = "completed"
             except Exception:
                 job.status = "cancelled" if job.cancellation.is_set() else "failed"
                 job.error = "Action execution failed."
