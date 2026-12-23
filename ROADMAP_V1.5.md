@@ -1436,3 +1436,6 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep group deletion non-destructive: no action definition is deleted by the group operation.
 - [x] Add regression coverage for ordering, fresh IDs, and safe reassignment.
 - [ ] Browser-check group ordering persistence, duplicate nested workflows, reassignment, filtering, and save; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+- [x] Add an explicit save-all operation so group-wide rename, reassignment and duplicated definitions can be persisted across the full action collection with sequential revision checks.
+- [x] Preserve remaining drafts and report partial progress if a later definition save fails.
+
