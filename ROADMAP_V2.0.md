@@ -3962,3 +3962,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
 - [x] Add dashboard-source regression coverage for scanned-entry counts and truncated-but-clear inventory messaging.
 - [x] Add an API integration regression proving a newly created abandoned restore temp is detected by the next diagnostics request without restarting the application, while file bytes remain unchanged.
+
+## Native Actions — expose effective restore-temp inventory limits — December 23, 2026
+
+- [x] Include the actual display and scan-work limits in inventory responses, including clear and unavailable states.
+- [x] Render limit values from the API rather than duplicating hard-coded values in the dashboard.
+- [x] Add regression coverage for non-default limits.
+- [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
