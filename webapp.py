@@ -49,6 +49,7 @@ from moderation_audit import ModerationAuditStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import NormalizedEvent
+from trigger_catalogue import get_trigger_catalogue
 from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
 from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, session_cookie_header, validate_redirect_uri)
 from twitch_user_oauth import TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError
@@ -2238,6 +2239,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, ACTION_DEFINITION_STORE.export_backup())
             except (OSError, ValueError):
                 self.send_json(500, {"error": "Native action backup could not be exported safely."})
+        elif self.path == "/api/v1/actions/definitions/triggers/catalogue":
+            self.send_json(200, {"triggers": get_trigger_catalogue()})
         elif self.path == "/api/v1/actions/definitions":
             try:
                 document = ACTION_DEFINITION_STORE.snapshot()
