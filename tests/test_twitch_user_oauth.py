@@ -1,0 +1,212 @@
+import base64
+import hashlib
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock
+
+from twitch_credentials import save_twitch_credentials
+from twitch_user_oauth import (
+    REQUIRED_CHAT_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
+    TwitchUserOAuthError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,
+)
+
+
+class FakeResponse:
+    def __init__(self, status=200, payload=None):
+        self.status_code = status
+        self.payload = payload or {}
+
+    def json(self):
+        return self.payload
+
+
+class TwitchOAuthTransactionTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.clock = Mock(return_value=1000)
+
+    def test_state_is_bound_to_session_pkce_and_single_use(self):
+        store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
+        created = store.create(session_binding="s" * 48)
+        self.assertEqual(len(created["state"]), 43)
+        self.assertEqual(created["code_challenge_method"], "S256")
+        record = json.loads(store.path.read_text())
+        expected = base64.urlsafe_b64encode(hashlib.sha256(record["verifier"].encode()).digest()).rstrip(b"=").decode()
+        self.assertEqual(created["code_challenge"], expected)
+        self.assertEqual(store.consume(state=created["state"], session_binding="s" * 48), record["verifier"])
+        with self.assertRaises(TwitchUserOAuthError):
+            store.consume(state=created["state"], session_binding="s" * 48)
+
+    def test_state_rejects_wrong_session_and_expiry_and_is_consumed(self):
+        store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
+        created = store.create(session_binding="a" * 48)
+        with self.assertRaises(TwitchUserOAuthError):
+            store.consume(state=created["state"], session_binding="b" * 48)
+        self.assertFalse(store.path.exists())
+        created = store.create(session_binding="a" * 48)
+        self.clock.return_value = 2000
+        with self.assertRaises(TwitchUserOAuthError):
+            store.consume(state=created["state"], session_binding="a" * 48)
+
+    def test_rejects_weak_session_binding(self):
+        with self.assertRaises(ValueError):
+            TwitchOAuthTransactionStore(self.root).create(session_binding="short")
+
+
+class TwitchUserTokenStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.store = TwitchUserTokenStore(self.root)
+        self.record = {
+            "access_token": "access-secret", "refresh_token": "refresh-secret",
+            "expires_at": 2000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        }
+
+    def test_private_atomic_storage_status_and_clear(self):
+        self.store.save(self.record)
+        self.assertEqual(self.store.read(), self.record)
+        self.assertEqual(os.stat(self.store.path).st_mode & 0o777, 0o600)
+        status = self.store.status()
+        self.assertEqual(status["login"], "botlogin")
+        self.assertEqual(status["missing_chat_scopes"], [])
+        self.assertNotIn("access_token", status)
+        self.store.clear()
+        self.assertFalse(self.store.path.exists())
+
+    def test_rejects_incomplete_or_invalid_token_records(self):
+        with self.assertRaises(ValueError):
+            self.store.save({"access_token": "secret"})
+        bad = dict(self.record, expires_at=True)
+        with self.assertRaises(ValueError):
+            self.store.save(bad)
+
+    def test_refuses_symlink(self):
+        target = self.root / "target"
+        target.write_text("{}")
+        self.store.path.symlink_to(target)
+        with self.assertRaises(ValueError):
+            self.store.save(self.record)
+
+
+class TwitchUserOAuthClientTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "client-secret"})
+        self.session = Mock()
+        self.clock = Mock(return_value=1000)
+        self.client = TwitchUserOAuthClient(self.root, session=self.session, clock=self.clock)
+        self.validated = {
+            "client_id": "client-id", "user_id": "123", "login": "botlogin",
+            "scopes": sorted(REQUIRED_CHAT_SCOPES), "expires_in": 3600,
+        }
+
+    def test_authorization_url_requests_only_minimum_scopes_and_s256(self):
+        url = self.client.authorization_url(
+            redirect_uri="http://localhost:8080/api/v1/twitch/oauth/callback",
+            state="s" * 43, code_challenge="c" * 43,
+        )
+        self.assertIn("user%3Aread%3Achat", url)
+        self.assertIn("user%3Awrite%3Achat", url)
+        self.assertIn("code_challenge_method=S256", url)
+        self.assertNotIn("user%3Aread%3Aemail", url)
+
+    def test_exchange_validates_identity_and_stores_only_minimum_metadata(self):
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "access-secret", "refresh_token": "refresh-secret",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = FakeResponse(payload=self.validated)
+        result = self.client.exchange_code(code="auth-code", redirect_uri="http://localhost/callback", verifier="v" * 64)
+        self.assertTrue(result["connected"])
+        self.assertEqual(result["user_id"], "123")
+        self.assertEqual(self.client.store.read()["access_token"], "access-secret")
+        self.assertEqual(self.session.post.call_args.kwargs["data"]["code_verifier"], "v" * 64)
+
+    def test_exchange_rejects_wrong_client_or_missing_scopes_without_persisting(self):
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "access", "refresh_token": "refresh", "expires_in": 3600,
+            "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = FakeResponse(payload=dict(self.validated, client_id="other"))
+        with self.assertRaises(TwitchUserOAuthError):
+            self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
+        self.assertIsNone(self.client.store.read())
+        self.session.get.return_value = FakeResponse(payload=dict(self.validated, scopes=["user:read:chat"]))
+        with self.assertRaises(TwitchUserOAuthError):
+            self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
+
+    def test_exchange_failure_is_sanitized(self):
+        self.session.post.return_value = FakeResponse(status=400, payload={"message": "secret detail"})
+        with self.assertRaises(TwitchUserOAuthError) as caught:
+            self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
+        self.assertNotIn("secret detail", str(caught.exception))
+
+    def test_valid_token_reused_without_network(self):
+        self.client.store.save({
+            "access_token": "still-valid", "refresh_token": "refresh",
+            "expires_at": 5000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.assertEqual(self.client.get_valid_access_token(), "still-valid")
+        self.session.post.assert_not_called()
+
+    def test_expired_token_refresh_rotates_pair_and_validates_account(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1050, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "new-access", "refresh_token": "new-refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = FakeResponse(payload=self.validated)
+        self.assertEqual(self.client.get_valid_access_token(), "new-access")
+        stored = self.client.store.read()
+        self.assertEqual(stored["refresh_token"], "new-refresh")
+        self.assertEqual(self.session.post.call_args.kwargs["data"]["grant_type"], "refresh_token")
+
+    def test_refresh_rejects_changed_bot_identity(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1001, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "new-access", "refresh_token": "new-refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = FakeResponse(payload=dict(self.validated, user_id="999"))
+        with self.assertRaises(TwitchUserOAuthError):
+            self.client.get_valid_access_token()
+        self.assertIsNone(self.client.store.read())
+
+    def test_revoke_clears_only_after_remote_success(self):
+        self.client.store.save({
+            "access_token": "access", "refresh_token": "refresh",
+            "expires_at": 2000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(status=204)
+        self.client.revoke_and_clear()
+        self.assertIsNone(self.client.store.read())
+        self.assertEqual(self.session.post.call_args.kwargs["data"]["token"], "access")
+
+    def test_revoke_failure_retains_local_token(self):
+        self.client.store.save({
+            "access_token": "access", "refresh_token": "refresh",
+            "expires_at": 2000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(status=500)
+        with self.assertRaises(TwitchUserOAuthError):
+            self.client.revoke_and_clear()
+        self.assertIsNotNone(self.client.store.read())
+
+
+if __name__ == "__main__":
+    unittest.main()
