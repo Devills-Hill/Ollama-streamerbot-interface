@@ -3566,3 +3566,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add deterministic fsync-failure regression coverage proving degraded state blocks another claim and exposes uncertain remote outcome.
 - [x] Document the remote-acceptance/local-acknowledgement crash boundary in the operator runbook.
 - [ ] Execute focused outbox/webhook/webapp suites and verify receiver idempotency and restart behavior on deployment storage. No GitHub Actions.
+
+
+### Native Actions — explicit external checkpoint acknowledgement contract — December 23, 2026
+
+- [x] Send immutable `checkpoint_id` as the HTTP `Idempotency-Key` on every checkpoint delivery attempt.
+- [x] Require a matching `X-Invocation-Checkpoint-Ack` response header before treating any 2xx response as delivered.
+- [x] Treat missing and mismatched acknowledgements as retryable failed attempts; preserve bounded retry/exhaustion behavior.
+- [x] Validate checkpoint identifiers before network transmission and compare acknowledgement values using constant-time digest comparison.
+- [x] Add sender regression tests for matching, missing, mismatched and invalid identifiers.
+- [x] Document the receiver's durable deduplication and acknowledgement obligations.
+- [ ] Execute focused webhook/outbox/webapp tests and validate against a real idempotent receiver before enabling this stricter contract in production. No GitHub Actions.
