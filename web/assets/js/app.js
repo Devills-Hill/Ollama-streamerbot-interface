@@ -5556,4 +5556,70 @@ void initialiseDashboardAccess();
   }catch(error){if(historyStatus)historyStatus.textContent="History was not cleared: "+error.message}
  });
  document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshActionHistory());
+
+ // Native queue and pending-job inspection. Enqueue remains runtime-owned;
+ // this UI only controls queues and cancels jobs already submitted internally.
+ const queueRoot=$("actions-queue-list"),pendingRoot=$("actions-pending-list");
+ const queueStatus=$("actions-queues-status"),pendingStatus=$("actions-pending-status");
+ const appendText=(parent,text,className)=>{
+  const node=document.createElement("span");node.textContent=text;if(className)node.className=className;parent.append(node);return node;
+ };
+ const refreshNativeQueues=async()=>{
+  if(!queueRoot)return;
+  if(queueStatus)queueStatus.textContent="Loading…";
+  try{
+   const data=await api("/api/v1/actions/queues");
+   queueRoot.replaceChildren();
+   for(const queue of Array.isArray(data.queues)?data.queues:[]){
+    const card=document.createElement("section");card.className="card";card.style.margin="8px 0";
+    const title=document.createElement("strong");title.textContent=queue.id;card.append(title);
+    appendText(card," · "+(queue.paused?"Paused":"Running")+" · "+queue.pending+" pending · "+queue.running+" running · capacity "+queue.capacity+" · workers "+queue.workers,"muted");
+    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=queue.paused?"Resume":"Pause";
+    button.addEventListener("click",async()=>{
+     button.disabled=true;
+     try{await api("/api/v1/actions/queues/"+(queue.paused?"resume":"pause"),{method:"POST",body:JSON.stringify({queue_id:queue.id})});await refreshNativeQueues();await refreshNativePending()}
+     catch(error){if(queueStatus)queueStatus.textContent="Queue update failed: "+error.message}
+     finally{button.disabled=false}
+    });
+    card.append(button);queueRoot.append(card);
+   }
+   if(!queueRoot.childElementCount)queueRoot.textContent="No queues are configured.";
+   if(queueStatus)queueStatus.textContent="Queue status refreshed.";
+  }catch(error){if(queueStatus)queueStatus.textContent="Queue status unavailable: "+error.message}
+ };
+ const refreshNativePending=async()=>{
+  if(!pendingRoot)return;
+  if(pendingStatus)pendingStatus.textContent="Loading…";
+  try{
+   const data=await api("/api/v1/actions/queues");
+   const jobs=Array.isArray(data.jobs)?data.jobs.filter(job=>["pending","running"].includes(job.status)):[];
+   pendingRoot.replaceChildren();
+   if(!jobs.length)pendingRoot.textContent="No pending or running native action executions.";
+   for(const job of jobs){
+    const row=document.createElement("section");row.className="card";row.style.margin="8px 0";
+    const title=document.createElement("strong");title.textContent=job.action_id||"Unknown action";row.append(title);
+    appendText(row," · "+job.status+" · queue "+job.queue_id,"muted");
+    const id=document.createElement("div");id.className="muted";id.textContent="Job "+job.id;row.append(id);
+    if(job.status==="pending"||job.status==="running"){
+     const cancel=document.createElement("button");cancel.type="button";cancel.className="danger";cancel.textContent="Cancel";
+     cancel.addEventListener("click",async()=>{
+      cancel.disabled=true;
+      try{await api("/api/v1/actions/pending/cancel",{method:"POST",body:JSON.stringify({job_id:job.id})});await refreshNativePending();await refreshNativeQueues()}
+      catch(error){if(pendingStatus)pendingStatus.textContent="Cancellation failed: "+error.message;cancel.disabled=false}
+     });
+     row.append(cancel);
+    }
+    pendingRoot.append(row);
+   }
+   if(pendingStatus)pendingStatus.textContent=jobs.length+" active job(s).";
+  }catch(error){if(pendingStatus)pendingStatus.textContent="Pending jobs unavailable: "+error.message}
+ };
+ $("actions-queues-refresh")?.addEventListener("click",()=>void refreshNativeQueues());
+ $("actions-pending-refresh")?.addEventListener("click",()=>void refreshNativePending());
+ document.querySelectorAll('[data-workspace-panel]').forEach(panel=>{
+  if(["actions-queues","actions-pending"].includes(panel.id)){
+   const observer=new MutationObserver(()=>{if(!panel.hidden){void refreshNativeQueues();void refreshNativePending()}});
+   observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
+  }
+ });
 })();
