@@ -72,6 +72,13 @@ class ActionInvocationJournalTests(unittest.TestCase):
 
 
 
+    def test_pending_invocation_can_be_marked_failed_before_runner_start(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            journal.record("not-started", "action-a", "default", "pending")
+            result = journal.record("not-started", "action-a", "default", "failed")
+            self.assertEqual(result["status"], "failed")
+
     def test_operator_acknowledgement_is_metadata_only_and_never_replays(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "journal.json"
