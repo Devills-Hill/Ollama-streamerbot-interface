@@ -422,6 +422,40 @@ class PermanentBanTriggerScopeTests(unittest.TestCase):
             validate_action_definition(action)
 
 
+class ActionGroupImportPreviewTests(unittest.TestCase):
+    def test_preview_reports_add_replace_skip_without_mutating_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            bundle = store.export_group("Chat")
+            before = store.snapshot()
+            preview = store.preview_group_import(bundle, conflict="replace", target_group="Imported")
+            self.assertTrue(preview["valid"])
+            self.assertEqual(preview["revision"], before["revision"])
+            self.assertEqual(preview["imported"], 0)
+            self.assertEqual(preview["replaced"], 1)
+            self.assertEqual(preview["actions"][0]["outcome"], "replace")
+            self.assertEqual(store.snapshot(), before)
+
+    def test_preview_rejects_invalid_package_without_creating_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            bundle = {"format": "native-action-group", "schema_version": 1,
+                      "group": "Chat", "actions": [sample_action()]}
+            bundle["actions"][0]["subactions"][0]["type"] = "arbitrary.code"
+            with self.assertRaises(ValueError):
+                store.preview_group_import(bundle)
+            self.assertFalse(store.path.exists())
+
+    def test_preview_rejects_unknown_conflict_policy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            bundle = {"format": "native-action-group", "schema_version": 1,
+                      "group": "Chat", "actions": [sample_action()]}
+            with self.assertRaisesRegex(ValueError, "Conflict policy"):
+                store.preview_group_import(bundle, conflict="merge")
+
+
 class ActionGroupPortabilityTests(unittest.TestCase):
     def test_group_export_import_round_trip_and_retarget(self):
         with tempfile.TemporaryDirectory() as directory:
