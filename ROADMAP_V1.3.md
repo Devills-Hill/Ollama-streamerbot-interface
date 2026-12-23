@@ -9255,6 +9255,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - The separate Upcoming Ad Action trigger variables `adLength`, `minutes`, `nextAdAt` and `snoozesLeft` are not WebSocket payload schema. Generated examples and sibling event contracts are not schema. No ad schedule, duration, countdown, snooze count, broadcaster/requestor/user identity, timestamp or other payload fact is established.
 - Expanded regression assertions cover official documentation traceability, whole-payload suppression, plausible Action-variable and identity injection, malformed/null/non-object payloads, nested/trigger-shaped injection, payload invariance and exact source/event isolation. Tests added but not executed.
 
+### Field-level audit reconciliation — `Twitch.UserBanned` (schema-backed)
+
+- Re-opened the [official Twitch.UserBanned WebSocket page](https://docs.streamer.bot/api/websocket/events/twitch/user-banned). It still publishes draft-04 `TwitchChannelModerateBanEvent`: root and nested `TwitchBaseUser` objects set `additionalProperties: false`; neither declares a JSON Schema `required` array. The root fields remain moderator, broadcaster, targetUser, createdAt, reason and the four strict booleans. Nullable identity members and nullable reason match the current implementation.
+- Reconfirmed role separation: `moderator` is actor, `targetUser` is banned target, and `broadcaster` is channel context only. `createdAt` remains an unformatted string; synthetic JSONSchemaFaker values are not live packet evidence. No undeclared aliases or Action trigger variables are imported.
+- Reconciliation found one implementation mismatch: the audit described a 1,000-character input-processing bound before normalization/redaction, but the formatter previously normalized and redacted the full reason before applying its output cap. Corrected the formatter to slice the untrusted reason to 1,000 characters before normalization and URL/email redaction; the 240-character emitted reason cap remains.
+- Strengthened the regression to assert the bounded prefix is what reaches output and that a URL beyond the 1,000-character processing boundary is not emitted. Tests added/updated but not executed.
+
 ### Field-level schema traceability — `Twitch.VipAdded` (schema-backed)
 
 - Re-opened the current official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/vip-added. It publishes draft-04 schema `TwitchChannelModerateGenericUserEvent`; the root object sets `additionalProperties: false`.
