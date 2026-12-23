@@ -113,6 +113,22 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
 
+    def test_normalized_stream_lifecycle_event_maps_to_runtime_contract(self):
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        for kind, expected in (("stream.online", "StreamOnline"),
+                               ("stream.offline", "StreamOffline")):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type=kind,
+                channel_id="channel-1", actor_id=None,
+                occurred_at="2026-12-23T12:00:00Z",
+                delivery_id="delivery-" + kind,
+                data={"broadcaster_user_id": "channel-1", "stream_id": "stream-1"},
+            )
+            mapped = normalized_twitch_event_to_runtime(event)
+            self.assertEqual(mapped["type"], expected)
+            self.assertEqual(mapped["data"]["meta"]["provider"], "twitch")
+            self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
+
     def test_normalized_event_mapper_rejects_unreviewed_event_types(self):
         from provider_contracts import NormalizedEvent
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
