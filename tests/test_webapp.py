@@ -4439,7 +4439,7 @@ class RecoveryCheckpointStartupOrderingTests(unittest.TestCase):
         publisher = Mock()
         publisher.snapshot.return_value = {"configured": True}
         outbox = Mock()
-        outbox.verify_against_audit.side_effect = lambda verifier: (
+        outbox.verify_against_audit.side_effect = lambda verifier, trusted_checkpoint=None: (
             calls.append("verify") or {"status": "verified"}
         )
         outbox.enqueue.side_effect = lambda checkpoint: calls.append("enqueue")
