@@ -2918,6 +2918,40 @@ class NativeActionShutdownHealthDashboardTests(unittest.TestCase):
         self.assertIn('line("Queue shutdown mode"', dashboard)
 
 
+    def test_outbox_backup_export_reports_degraded_state(self):
+        outbox = Mock()
+        outbox.export_backup.side_effect = OSError("degraded")
+        outbox.snapshot.return_value = {
+            "status": "degraded", "storage_degraded": True, "restart_required": True,
+        }
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/backup")
+        self.assertTrue(captured["status"].startswith("503 "), body.decode())
+        result = json.loads(body)
+        self.assertEqual(result["outbox_status"], "degraded")
+        self.assertTrue(result["storage_degraded"])
+        self.assertTrue(result["restart_required"])
+        self.assertFalse(result["replayed"])
+
+    def test_outbox_preview_reports_degraded_state(self):
+        outbox = Mock()
+        outbox.preview_restore.side_effect = OSError("degraded")
+        outbox.snapshot.return_value = {
+            "status": "degraded", "storage_degraded": True, "restart_required": True,
+        }
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview",
+                method="POST", headers={"Content-Type": "application/json"},
+                body=json.dumps({"backup": {"schema_version": 1}}).encode())
+        self.assertTrue(captured["status"].startswith("503 "), body.decode())
+        result = json.loads(body)
+        self.assertEqual(result["outbox_status"], "degraded")
+        self.assertTrue(result["storage_degraded"])
+        self.assertTrue(result["restart_required"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
