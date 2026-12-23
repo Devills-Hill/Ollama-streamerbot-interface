@@ -120,3 +120,18 @@ A successful HTTP status alone is not sufficient to mark a checkpoint delivered.
 5. For a duplicate delivery with the same identifier and identical content, return the same acknowledgement without applying the checkpoint twice. Reject reuse of an identifier with different content.
 
 The sender treats a missing or mismatched acknowledgement as a failed delivery and retries within the outbox's bounded retry policy. This is a stronger acknowledgement contract, but it does not create exactly-once network delivery: the receiver must implement durable deduplication, and an acknowledgement lost in transit can still cause a duplicate request.
+
+
+## Receiver sequence and chain-head monotonicity
+
+The receiver must maintain a durable latest accepted pair of `(sequence, head)`, in addition to its idempotency records. Apply these rules atomically with checkpoint acceptance:
+
+1. If the incoming sequence is lower than the durable latest sequence, reject it as stale. Never replace or roll back the latest accepted head.
+2. If the sequence equals the latest sequence and the head matches, treat it as the same logical chain checkpoint. Return the acknowledgement for the incoming `checkpoint_id` only after confirming the existing durable record. The `created_at` field participates in the checkpoint ID, so a fresh export of an unchanged audit head can have a different ID.
+3. If the sequence equals the latest sequence but the head differs, reject it as a fork/integrity conflict and raise an operator-visible alert. Do not acknowledge it as an ordinary duplicate.
+4. If the incoming sequence is greater, validate and durably append/accept it, then atomically advance the latest pair. Sequence gaps are permitted: the local outbox intentionally coalesces pending checkpoints, so the receiver must not require every intermediate sequence.
+5. For a previously seen `checkpoint_id`, identical content receives the same acknowledgement; reuse of that ID with different content is rejected.
+
+The acknowledgement remains `X-Invocation-Checkpoint-Ack: <incoming checkpoint_id>`. A matching acknowledgement proves only that the receiver claims to have durably accepted that exact checkpoint identifier. It does not by itself prove monotonicity; monotonic sequence/head enforcement is a receiver responsibility and must be verified independently. Preserve the receiver's accepted checkpoint history and latest pair across restarts.
+
+The sender also prevents stale enqueue/requeue locally and treats a regenerated checkpoint with the same sequence and head as already represented. These protections reduce accidental regression but cannot protect against a receiver that ignores the monotonicity contract.
