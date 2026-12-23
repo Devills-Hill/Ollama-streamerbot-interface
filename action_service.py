@@ -177,6 +177,8 @@ class NativeActionService:
                 return
             if not self._owns_scheduler:
                 raise QueueSchedulerError("An injected scheduler must be replaced by its owner before restart.")
+            if not self.scheduler.is_stopped:
+                raise QueueSchedulerError("The previous scheduler still has workers shutting down.")
             self.scheduler = ActionQueueScheduler()
             self._scheduler_stopped = False
 
