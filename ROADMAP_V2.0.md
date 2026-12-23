@@ -3206,3 +3206,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage for symlink classification, oversized metadata-only classification, unrelated invocation-temp exclusion, scan failure, bounded/truncated inventories and unavailable-journal retention.
 - [ ] Execute journal and dashboard tests locally and verify on deployment storage. No GitHub Actions.
 
+
+
+### Native Actions — restore temporary-file failure handling — December 23, 2026
+
+- [x] Track ownership of the restore temporary-file descriptor explicitly; close it if permission hardening fails before a file object takes ownership.
+- [x] Remove incomplete restore temporary files on pre-installation failures where cleanup succeeds.
+- [x] Distinguish cleanup failure from ordinary restore failure and report the retained generated filename plus safe exception categories; confirm installation was not attempted and replay did not occur.
+- [x] Add fault-injection regression tests for initial temporary-file fsync failure, permission-hardening failure, and cleanup failure; verify the active journal remains unchanged.
+- [x] Add API regression coverage for the retained temporary-file cleanup failure response.
+- [ ] Execute journal and webapp tests locally; verify descriptor and crash behavior on deployment storage. No GitHub Actions.
+
