@@ -472,6 +472,48 @@ class ActionDefinitionStore:
                                     "digest": _canonical_package_digest(package)}
             return package
 
+    def restore_backup(self, bundle: Any, expected_revision: Any) -> dict[str, Any]:
+        fields = {"format", "schema_version", "revision", "actions", "integrity"}
+        if not isinstance(bundle, dict) or set(bundle) != fields:
+            raise ValueError("Action store backup has an invalid structure.")
+        if (bundle.get("format") != "native-action-store-backup"
+                or isinstance(bundle.get("schema_version"), bool)
+                or bundle.get("schema_version") != 1
+                or isinstance(bundle.get("revision"), bool)
+                or not isinstance(bundle.get("revision"), int) or bundle["revision"] < 0):
+            raise ValueError("Unsupported action store backup format or revision.")
+        integrity = bundle["integrity"]
+        if (not isinstance(integrity, dict) or set(integrity) != {"algorithm", "digest"}
+                or integrity.get("algorithm") != "sha256"
+                or not isinstance(integrity.get("digest"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
+            raise ValueError("Action store backup integrity metadata is invalid.")
+        payload = {key: value for key, value in bundle.items() if key != "integrity"}
+        try:
+            expected_digest = _canonical_package_digest(payload)
+        except (TypeError, ValueError, UnicodeError) as exc:
+            raise ValueError("Action store backup cannot be canonicalized.") from exc
+        if not hmac.compare_digest(expected_digest, integrity["digest"]):
+            raise ValueError("Action store backup integrity check failed.")
+        raw_actions = bundle["actions"]
+        if not isinstance(raw_actions, list) or len(raw_actions) > MAX_ACTIONS:
+            raise ValueError("Action store backup action list is invalid.")
+        actions = [validate_action_definition(item) for item in raw_actions]
+        ids = [item["id"].casefold() for item in actions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Action store backup contains duplicate action IDs.")
+        if (isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
+                or expected_revision < 0):
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            restored = {"schema_version": ACTION_STORE_SCHEMA_VERSION,
+                        "revision": document["revision"] + 1, "actions": actions}
+            self._write(restored)
+            return restored
+
     def preview_group_import(self, bundle: Any, *, conflict: str = "skip",
                               target_group: Any = None) -> dict[str, Any]:
         source_group, incoming, integrity_verified = _validated_group_package(bundle)
