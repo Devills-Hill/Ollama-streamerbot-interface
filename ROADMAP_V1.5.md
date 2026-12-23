@@ -1100,3 +1100,17 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Expose the timeout action in the Actions sub-action selector and add duration/reason controls; dashboard JavaScript was syntax-parsed successfully.
 - [ ] Python test suite remains unexecuted; no live Twitch authorization or moderation request has been performed.
 - [ ] Browser-level OAuth callback and controlled moderator membership acceptance remain release gates. No GitHub Actions.
+
+
+### Native Actions — Twitch permanent ban and unban — December 23, 2026
+
+- [x] Add permanent ban through Twitch Helix moderation bans with no duration field; require a verified 200 response matching broadcaster, moderator and target identities.
+- [x] Add unban through the Helix DELETE operation; accept only the documented 204 No Content acknowledgement.
+- [x] Reuse the dedicated moderator OAuth grant and existing least-privilege scope; no new scopes or credentials are requested.
+- [x] Add strict `moderation.ban` and `moderation.unban` action schemas. Ban reason is bounded; unban accepts no configuration fields.
+- [x] Derive both targets only from the normalized triggering event's trusted `actor_id`; caller-supplied user IDs are rejected.
+- [x] Route both operations through the native provider adapter and runtime outbound-effect lock with the current safety callback.
+- [x] Add structured Actions editors and regression coverage for transport acknowledgements, ambiguous timeouts, schema validation, actor targeting and dashboard controls.
+- [ ] Execute focused Python tests and full regression suite locally; tests are committed but not executed in this remote session.
+- [ ] Verify OAuth callback/browser behavior and controlled moderator membership. No live ban or unban request has been made.
+- [ ] Review audit visibility and add explicit operator confirmation for permanent ban before production enablement. No GitHub Actions.
