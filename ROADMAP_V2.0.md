@@ -3287,3 +3287,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Display retained pre-install backups in the dashboard and explicitly state they are preserved, unverified, never automatically promoted or deleted.
 - [x] Add regression coverage for startup discovery, no-follow handling, filtering, bounded inventory and unsafe recovery directories.
 - [ ] Execute journal, webapp and dashboard tests locally; verify inventory behavior on deployment storage. No GitHub Actions.
+
+
+### Native Actions — forensic pre-restore backup checksum verification — December 23, 2026
+
+- [x] New pre-install forensic backup filenames embed the SHA-256 digest of the exact bytes copied, creating a durable checksum reference without a separate sidecar file.
+- [x] Startup inventory opens matching backups read-only through a pinned private recovery-directory descriptor, rejects symlinks/non-regular/unsafe files, and hashes content with a strict size bound.
+- [x] Verify embedded digests and distinguish matching, mismatching, legacy-unanchored, oversized and unreadable evidence; detect concurrent file changes during hashing.
+- [x] Legacy backups without embedded digests are hashed and labelled computed-but-unanchored, never falsely reported as verified.
+- [x] Dashboard displays checksum status and computed SHA-256 while preserving all evidence without modification or automatic cleanup.
+- [x] Add regression coverage for matching digests, tampering, legacy evidence, and read-only preservation.
+- [ ] Execute journal, webapp and dashboard test suites locally and validate behavior on deployment storage. No GitHub Actions.
