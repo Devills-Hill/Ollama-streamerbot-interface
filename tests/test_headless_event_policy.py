@@ -15237,6 +15237,13 @@ def test_elgato_stream_deck_mcp_connected_is_opaque_and_source_isolated():
     result = event_context_from_data(payload, "StreamDeckMcpConnected", "Elgato")
     assert "OPAQUE EVENT: Elgato.StreamDeckMcpConnected" in result
     assert "no published WebSocket payload schema" in result
+    for boundary in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated JSONSchemaFaker examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert boundary in result
     for secret in (
         "connected", "True", "private-time", "private-server", "Private MCP server",
         "private-client", "Private client", "private-device", "Private Stream Deck",
