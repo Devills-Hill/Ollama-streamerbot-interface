@@ -665,8 +665,12 @@ def preview_coordinated_recovery_continuation(
 
         audit_fingerprint = archive_recovery._active_fingerprint()
         if target["audit_action"] == "keep_existing":
+            try:
+                audit_verified = audit_store.verify_checkpoint(trusted).get("matched") is True
+            except Exception:
+                audit_verified = False
             audit_matches = (
-                audit_store.verify_checkpoint(trusted).get("matched") is True
+                audit_verified
                 and (audit_fingerprint.get("sha256") or hashlib.sha256(b"coordinated-audit-file-absent").hexdigest())
                     == target["audit_active_sha256"]
             )
