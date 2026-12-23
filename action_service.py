@@ -39,9 +39,6 @@ class NativeActionService:
 
     def _register_safe_native_executors(self) -> None:
         """Register deterministic, local-only primitives; no external side effects."""
-        if self.executors.supported_types():
-            return
-
         def set_variable(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -99,7 +96,8 @@ class NativeActionService:
             ("random.number", random_number),
             ("delay", delay),
         ):
-            self.executors.register(kind, executor)
+            if self.executors.get(kind) is None:
+                self.executors.register(kind, executor)
 
     def submit(
         self,
