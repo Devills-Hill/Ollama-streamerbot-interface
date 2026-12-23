@@ -2922,3 +2922,18 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Execute journal tests and crash/restart integration tests locally. No GitHub Actions.
 
 **Recovery semantics:** an interrupted invocation has an unknown external outcome. It is never automatically retried; an operator must inspect destination state before deciding whether a new invocation is safe.
+
+
+### Native Actions — scheduler-integrated durable invocation journal — December 23, 2026
+
+- [x] Instantiate the durable invocation journal in the application data directory and inject it into the native action scheduler.
+- [x] Persist a pending record before a submitted job becomes visible to scheduler workers; admission fails closed if this write fails.
+- [x] Persist the running transition before invoking the trusted runner; a failed durable start write prevents runner execution and external side effects.
+- [x] Persist terminal outcomes after execution and persist pending-job cancellation.
+- [x] Expose journal-enabled and journal-degraded flags in scheduler lifecycle diagnostics.
+- [x] Add scheduler integration tests for pending/running/terminal persistence and fail-closed behavior when the running transition cannot be written.
+- [ ] Add authenticated dashboard/API diagnostics for interrupted records and an operator acknowledgement/reconciliation workflow; do not allow automatic replay.
+- [ ] Harden crash consistency for terminal-write failures and retention/pruning coordination between in-memory jobs and durable records.
+- [ ] Execute scheduler/journal integration tests and process-kill/restart tests locally. No GitHub Actions.
+
+**Operational caveat:** the scheduler refuses to start an action if the durable running transition cannot be written. If terminal persistence fails after an action has run, the in-memory result remains available and journal health is marked degraded; on restart the durable record remains pending/running and is conservatively classified as interrupted.
