@@ -2406,7 +2406,7 @@ class Handler(BaseHTTPRequestHandler):
                     "revision": snapshot["revision"],
                     "retained": snapshot["retained"],
                     "recovery": snapshot["recovery"],
-                    "records": records[-500:],
+                    "records": records,
                     "interrupted_count": sum(1 for item in records if item["status"] == "interrupted"),
                     "unacknowledged_count": sum(1 for item in records if item["status"] == "interrupted" and not item.get("acknowledged_at")),
                     "replayed": False,
