@@ -381,6 +381,17 @@ class WebSettingsTests(unittest.TestCase):
         self.assertEqual(inventory["native_twitch_viewer_lookup_enabled"]["apply_mode"], "next_viewer_lookup")
         self.assertIn("each Twitch viewer lookup", inventory["native_twitch_viewer_lookup_enabled"]["apply_description"])
 
+    def test_saved_native_twitch_lookup_selection_is_visible_to_runtime_settings_provider(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"):
+                candidate = webapp.validate_settings(
+                    {"native_twitch_viewer_lookup_enabled": True}, current_settings={}
+                )
+                webapp.atomic_save_settings(candidate)
+                # The runtime is constructed with settings_provider=webapp.safe_settings.
+                self.assertIs(webapp.safe_settings()["native_twitch_viewer_lookup_enabled"], True)
+
     def test_twitch_viewer_lookup_dashboard_exposes_opt_in_and_explicit_scope(self):
         root = Path(__file__).resolve().parents[1] / "web"
         html = (root / "index.html").read_text(encoding="utf-8")
