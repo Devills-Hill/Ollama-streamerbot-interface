@@ -471,3 +471,52 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
         )
         self.assertEqual(retry_preview["status"], "already_complete")
         self.assertIsNone(retry_preview["repair_component"])
+
+
+    def test_marker_directory_sync_uncertainty_keeps_installed_component_for_fresh_process_verification(self):
+        import coordinated_recovery as recovery_module
+        from coordinated_recovery import _write_transaction_marker, read_coordinated_recovery_transaction
+        marker = self.root / "coordinated-recovery-transaction.json"
+        backup = self.outbox.export_backup()
+        self.outbox.enqueue(self.checkpoint)
+        now = datetime.now(timezone.utc).isoformat()
+        document = {
+            "schema_version": 2, "transaction_id": "d" * 32, "preview_id": "e" * 64,
+            "boot_id": "f" * 32, "status": "applying", "started_at": now, "updated_at": now,
+            "target": {
+                "archive_sha256": self.archive["archive_sha256"],
+                "checkpoint_id": self.checkpoint["checkpoint_id"],
+                "audit_action": "keep_existing",
+                "audit_active_sha256": hashlib.sha256(self.audit_path.read_bytes()).hexdigest(),
+                "input_outbox_document_sha256": backup["document_sha256"],
+                "installed_outbox_document_sha256": backup["document_sha256"],
+            },
+            "components": {"audit_chain": "kept", "checkpoint_outbox": "not_started"},
+            "error_category": "component_restore_failed",
+        }
+        _write_transaction_marker(marker, document)
+        preview = preview_coordinated_recovery_continuation(
+            self.archive, self.checkpoint, backup, marker_path=marker,
+            audit_store=self.audit, archive_recovery=self.audit_recovery,
+            anchor_store=self.anchor, outbox=self.outbox,
+        )
+        real_write = recovery_module._write_transaction_marker
+        def publish_then_report_uncertain(path, updated):
+            real_write(path, updated)
+            raise OSError("injected post-publication directory sync uncertainty")
+        with patch("coordinated_recovery._write_transaction_marker", side_effect=publish_then_report_uncertain):
+            with self.assertRaises(OSError):
+                continue_coordinated_recovery(
+                    self.archive, self.checkpoint, backup, preview["continuation_id"],
+                    confirmed=True, marker_path=marker, audit_store=self.audit,
+                    archive_recovery=self.audit_recovery, anchor_store=self.anchor, outbox=self.outbox,
+                )
+        self.assertEqual(read_coordinated_recovery_transaction(marker)["components"]["checkpoint_outbox"], "installed")
+        with patch.object(recovery_module, "_PROCESS_BOOT_ID", "1" * 32):
+            after_restart = preview_coordinated_recovery_continuation(
+                self.archive, self.checkpoint, backup, marker_path=marker,
+                audit_store=self.audit, archive_recovery=self.audit_recovery,
+                anchor_store=self.anchor, outbox=self.outbox,
+            )
+        self.assertEqual(after_restart["status"], "already_complete")
+        self.assertIsNone(after_restart["repair_component"])
