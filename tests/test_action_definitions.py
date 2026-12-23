@@ -353,3 +353,15 @@ class StreamLifecycleTriggerConfigTests(unittest.TestCase):
                         "enabled": True, "config": config}], "subactions": []}
                 with self.assertRaises(ValueError):
                     validate_action_definition(definition)
+
+
+class OfflineSafeOptionTests(unittest.TestCase):
+    def test_offline_safe_defaults_false_and_requires_boolean(self):
+        action = sample_action()
+        normalized = validate_action_definition(action)
+        self.assertIs(normalized["options"]["offline_safe"], False)
+        action["options"]["offline_safe"] = True
+        self.assertIs(validate_action_definition(action)["options"]["offline_safe"], True)
+        action["options"]["offline_safe"] = "yes"
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
