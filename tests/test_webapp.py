@@ -3082,3 +3082,22 @@ class NativeManualTriggerInvocationTests(unittest.TestCase):
                        source.index('if self.path == "/api/v1/actions/native/execute":')]
         self.assertNotIn("dispatch_event", route)
         self.assertNotIn("submit_native_action(action_id)", route)
+
+
+class QueuePolicyRecoveryDiagnosticsTests(unittest.TestCase):
+    def test_recovery_status_is_exposed_through_authenticated_dashboard_api(self):
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "QUEUE_POLICY_RECOVERY", {"status": "recovery_error", "category": "invalid_json"}):
+            captured, body = WaitressWSGIAdapterTests._request("/api/v1/actions/queues/policy-health")
+        self.assertTrue(captured["status"].startswith("200 "))
+        self.assertEqual(json.loads(body), {"status": "recovery_error", "category": "invalid_json"})
+
+    def test_dashboard_explains_recovery_states_without_exposing_file_paths(self):
+        root=Path(__file__).resolve().parents[1]
+        html=(root/"web"/"index.html").read_text(encoding="utf-8")
+        script=(root/"web"/"assets"/"js"/"app.js").read_text(encoding="utf-8")
+        source=(root/"webapp.py").read_text(encoding="utf-8")
+        self.assertIn("actions-queue-policy-recovery",html)
+        self.assertIn('api("/api/v1/actions/queues/policy-health")',script)
+        self.assertIn("unsafe_or_invalid_document",source)
+        self.assertIn("storage_unavailable",source)
+        self.assertNotIn("QUEUE_POLICY_STORE.path",source)
