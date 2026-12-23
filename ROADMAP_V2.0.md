@@ -3111,3 +3111,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage for both healthy and unavailable journal identity across in-process scheduler recreation, including rejection of work after restart with an unavailable journal.
 
 - [x] Before restoration, verify the live runtime scheduler references the exact unavailable journal sentinel; reject restoration if the runtime is attached to any other journal.
+
+- [x] Convert runtime-stop, drain, and restoration exceptions into a bounded fail-closed conflict response without exposing exception details.
