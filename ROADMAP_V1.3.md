@@ -8,6 +8,17 @@
 
 > This roadmap replaces the former broad V1.3 product-gap plan. Other candidate work remains in `FUTURE_IDEAS.md`. This V1.3 release is deliberately focused on correctness and exhaustive coverage of Streamer.bot events. No GitHub Actions.
 
+## Latest field-level traceability audit — `Elgato.ControlCenterConnected`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/control-center-connected
+- Documentation explicitly states **No Schema Available**. The client example only subscribes and logs `event.source`, `event.type` and `data`.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
+- Connection state/time, Control Center instance, device list/count/names/identifiers/types/model/manufacturer/serial/firmware, network/host/IP/port, settings/configuration, camera/webcam/light/accessory, user/owner/broadcaster, content and timestamp remain unknown.
+- Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not WebSocket payload schema.
+- Regression assertions cover the documentation boundary, whole-payload suppression, adversarial connection/device/network/settings/identity/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.ControlCenterConnected` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.ControlCenterDeviceAdded`.
+
 ## Latest field-level traceability audit — `Elgato.CameraHubWebcamZoomChanged`
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-zoom-changed
