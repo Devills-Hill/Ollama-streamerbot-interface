@@ -10,10 +10,20 @@ from pathlib import Path
 
 from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, inspect_pre_restore_evidence
 
-CHECKPOINT = {
-    "schema_version": 1, "sequence": 2, "head": "a" * 64,
-    "created_at": "2026-12-23T12:00:00+00:00", "checkpoint_id": "b" * 64,
-}
+def make_checkpoint(sequence=2, head="a" * 64, created_at="2026-12-23T12:00:00+00:00"):
+    import hashlib
+    import json
+    unsigned = {
+        "schema_version": 1, "sequence": sequence, "head": head,
+        "created_at": created_at,
+    }
+    checkpoint_id = hashlib.sha256(
+        json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    return {**unsigned, "checkpoint_id": checkpoint_id}
+
+
+CHECKPOINT = make_checkpoint()
 
 
 class RecoveryCheckpointOutboxTests(unittest.TestCase):
@@ -151,7 +161,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
             box.enqueue(CHECKPOINT)
-            newer = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            newer = make_checkpoint(3, "c" * 64)
             self.assertTrue(box.enqueue(newer))
             self.assertEqual(box.snapshot()["pending"]["checkpoint"]["sequence"], 3)
 
@@ -185,7 +195,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
             box.enqueue(CHECKPOINT)
             in_flight = box.claim_due()
-            newer = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            newer = make_checkpoint(3, "c" * 64)
             box.enqueue(newer)
             box.finish_attempt(True)
             snapshot = box.snapshot()
@@ -505,7 +515,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 box.preview_restore(tampered)
             preview = box.preview_restore(backup)
-            newer = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            newer = make_checkpoint(3, "c" * 64)
             box.enqueue(newer)
             with self.assertRaises(RuntimeError):
                 box.restore_backup(backup, preview["preview_id"], confirmed=True)
@@ -640,7 +650,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
     def test_older_checkpoint_cannot_be_enqueued_after_newer_delivery(self):
         with tempfile.TemporaryDirectory() as directory:
             box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
-            newer = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            newer = make_checkpoint(3, "c" * 64)
             box.enqueue(newer)
             box.claim_due()
             box.finish_attempt(True)
@@ -651,7 +661,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
             box.enqueue(CHECKPOINT)
-            conflict = dict(CHECKPOINT, head="c" * 64, checkpoint_id="d" * 64)
+            conflict = make_checkpoint(2, "c" * 64)
             with self.assertRaises(ValueError):
                 box.enqueue(conflict)
             self.assertEqual(box.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
@@ -662,7 +672,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             box.enqueue(CHECKPOINT)
             box.claim_due()
             box.finish_attempt(False, "network_error")
-            newer = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            newer = make_checkpoint(3, "c" * 64)
             box.enqueue(newer)
             box.claim_due()
             box.finish_attempt(True)
@@ -672,7 +682,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
 
     def test_restore_validation_rejects_pending_checkpoint_behind_delivered_history(self):
         delivered = {
-            "checkpoint": dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64),
+            "checkpoint": make_checkpoint(3, "c" * 64),
             "attempts": 1, "next_attempt_at": "2026-12-23T12:00:00+00:00",
             "state": "delivered", "last_error_category": None,
             "updated_at": "2026-12-23T12:00:00+00:00",
@@ -694,7 +704,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             box.enqueue(CHECKPOINT)
             box.claim_due()
             box.finish_attempt(True)
-            conflict = dict(CHECKPOINT, head="c" * 64, checkpoint_id="d" * 64)
+            conflict = make_checkpoint(2, "c" * 64)
             with self.assertRaises(ValueError):
                 box.enqueue(conflict)
             self.assertIsNone(box.snapshot()["pending"])
@@ -723,7 +733,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
             box.enqueue(CHECKPOINT)
-            fork = dict(CHECKPOINT, head="c" * 64, checkpoint_id="d" * 64)
+            fork = make_checkpoint(2, "c" * 64)
             with self.assertRaises(ValueError):
                 box.enqueue(fork)
 
@@ -731,11 +741,11 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
     def test_bounded_history_retains_latest_delivered_sequence_watermark(self):
         with tempfile.TemporaryDirectory() as directory:
             box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json", max_attempts=1)
-            delivered = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            delivered = make_checkpoint(3, "c" * 64)
             box.enqueue(delivered)
             box.claim_due()
             box.finish_attempt(True)
-            exhausted = dict(CHECKPOINT, sequence=4, head="e" * 64, checkpoint_id="f" * 64)
+            exhausted = make_checkpoint(4, "e" * 64)
             for _ in range(101):
                 box.enqueue(exhausted)
                 box.claim_due()
