@@ -289,3 +289,14 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added `tests/test_twitch_credentials.py` for round-trip storage, file permissions, environment fallback, precedence, clearing, validation, symlink rejection and malformed-file handling.
 - [ ] Execute the focused credential tests and the existing credential/configuration regression tests locally. They have been added but are not claimed as run.
 - [ ] Dashboard credential management, OAuth token acquisition/expiry handling, native Helix viewer lookup and mocked HTTP contract tests remain outstanding. No GitHub Actions were used.
+
+
+## Twitch application token lifecycle — December 23, 2026
+
+- [x] Added `twitch_app_token.py` using the official Client Credentials grant endpoint and the existing private credential store.
+- [x] Access tokens are cached only in memory, keyed to the credential pair, and expire early using a monotonic clock safety margin. Credential changes and explicit invalidation force reacquisition.
+- [x] Concurrent callers serialize acquisition so they share one token request rather than creating a request burst.
+- [x] Token requests have bounded connect/read timeouts. Non-success responses, malformed payloads and transport failures produce sanitized errors without response bodies or credential material.
+- [x] Added `tests/test_twitch_app_token.py` for caching, expiry, invalidation, credential rotation, missing credentials, sanitized failures, malformed responses and concurrent access.
+- [ ] Tests have been added but not executed. The provider is not yet wired to Helix requests or a dashboard credential workflow.
+- [ ] Next: implement the Helix client using this token provider, with explicit response/error mapping and mocked HTTP contract tests. Keep OAuth user-consent flows separate; this app token is only for server-to-server endpoints that accept application tokens.
