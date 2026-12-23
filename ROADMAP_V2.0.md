@@ -3113,3 +3113,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Before restoration, verify the live runtime scheduler references the exact unavailable journal sentinel; reject restoration if the runtime is attached to any other journal.
 
 - [x] Convert runtime-stop, drain, and restoration exceptions into a bounded fail-closed conflict response without exposing exception details.
+
+- [x] Make the subprocess acceptance fixture inspect retained terminal scheduler records so completion is asserted after the worker exits, not only while the job is active.
