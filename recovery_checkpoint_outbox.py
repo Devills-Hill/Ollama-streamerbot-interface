@@ -622,7 +622,7 @@ class RecoveryCheckpointOutbox:
         parent.mkdir(parents=True, exist_ok=True)
         flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
         directory_fd = os.open(parent, flags)
-        temp_name = ".recovery-checkpoint-outbox-restore-" + secrets.token_hex(12) + ".tmp"
+        temp_name = ".recovery-checkpoint-outbox-restore-" + secrets.token_hex(16) + ".tmp"
         fd = -1
         replaced = False
         try:
