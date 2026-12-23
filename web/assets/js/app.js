@@ -6522,17 +6522,24 @@ void initialiseDashboardAccess();
       row.textContent=item.filename+" · "+(item.size_bytes??"unknown")+" bytes · "+(item.modified_at||"timestamp unavailable")+" · "+(item.category||"unverified");
       restoreTempRoot.append(row);
      }
+     const scanned=document.createElement("p");scanned.className="muted";
+     scanned.textContent="Directory entries examined: "+(restoreTempInventory.scanned_entries??"unknown")+".";
+     restoreTempRoot.append(scanned);
      if(restoreTempInventory.truncated===true){
       const limit=document.createElement("p");limit.className="muted";
-      limit.textContent="Inventory capped at 16 files; additional matching temporary files may exist.";
+      limit.textContent="Inventory is partial: the 16-file display limit or 4,096-entry scan-work limit was reached. Additional matching temporary files may exist.";
       restoreTempRoot.append(limit);
      }
+    }else if(restoreTempInventory.status==="clear"&&restoreTempInventory.truncated===true){
+     const note=document.createElement("p");note.className="muted";
+     note.textContent="No matching files were found in the entries examined ("+(restoreTempInventory.scanned_entries??"unknown")+"), but the 4,096-entry scan-work limit was reached. Additional files may exist; this is not a complete clean inventory.";
+     restoreTempRoot.append(note);
     }else if(restoreTempInventory.status==="unavailable"){
      const note=document.createElement("p");note.className="muted";
      note.textContent="Abandoned restore temporary-file inventory unavailable ("+(restoreTempInventory.category||"unknown")+"). No automatic cleanup or recovery was attempted.";
      restoreTempRoot.append(note);
     }else{
-     restoreTempRoot.textContent="No abandoned outbox restore temporary files detected at startup.";
+     restoreTempRoot.textContent="No abandoned outbox restore temporary files detected in the scanned directory entries.";
     }
    }
    const anchorEvidence=state.anchor_evidence||{};
