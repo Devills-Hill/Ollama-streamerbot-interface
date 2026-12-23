@@ -1614,6 +1614,22 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(queued["data"]["message"]["message"], "hello")
         self.assertEqual(generation, runtime.session_generation)
         self.assertNotIn("raw", queued)
+        adapter = runtime.provider_adapter
+        self.assertIsNotNone(adapter)
+        self.assertIs(runtime.provider_registry.get(adapter.identity), adapter)
+
+        runtime.stop()
+        connection.stop.assert_called_once_with()
+        self.assertIsNone(runtime.provider_adapter)
+        self.assertEqual(runtime.provider_registry.snapshot(), ())
+        # A late callback from the previous transport generation must be ignored.
+        connection_class.call_args.kwargs["on_event"]({
+            "timestamp": "2026-12-23T12:01:00Z",
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {"message": {"message": "late"}},
+        })
+        self.assertTrue(runtime.event_queue.empty())
 
     def test_streamerbot_environment_host_and_port_are_used_as_default_url(self):
         runtime = self.make_runtime()
