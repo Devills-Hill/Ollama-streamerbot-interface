@@ -415,6 +415,53 @@ class ActionDefinitionStore:
             return {"format": "native-action-group", "schema_version": 1,
                     "group": group_name, "actions": actions}
 
+    def preview_group_import(self, bundle: Any, *, conflict: str = "skip",
+                              target_group: Any = None) -> dict[str, Any]:
+        if not isinstance(bundle, dict) or set(bundle) != {"format", "schema_version", "group", "actions"}:
+            raise ValueError("Action group package has an invalid structure.")
+        if bundle.get("format") != "native-action-group" or bundle.get("schema_version") != 1:
+            raise ValueError("Unsupported action group package format or schema version.")
+        source_group = _bounded_text(bundle.get("group"), "Package group", 80)
+        incoming_raw = bundle.get("actions")
+        if not isinstance(incoming_raw, list) or not incoming_raw or len(incoming_raw) > MAX_ACTIONS:
+            raise ValueError("Action group package must contain 1–2000 actions.")
+        incoming = [validate_action_definition(item) for item in incoming_raw]
+        if any(item["group"] != source_group for item in incoming):
+            raise ValueError("Every packaged action must belong to the declared group.")
+        ids = [item["id"].casefold() for item in incoming]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Action group package contains duplicate action IDs.")
+        if conflict not in {"skip", "replace"}:
+            raise ValueError("Conflict policy must be skip or replace.")
+        destination = _bounded_text(target_group if target_group is not None else source_group,
+                                    "Target group", 80)
+        with self._lock:
+            document = self._read()
+            existing = {item["id"].casefold(): item for item in document["actions"]}
+            added = replaced = skipped = 0
+            summaries = []
+            for item in incoming:
+                current = existing.get(item["id"].casefold())
+                outcome = "add" if current is None else ("replace" if conflict == "replace" else "skip")
+                if outcome == "add":
+                    added += 1
+                elif outcome == "replace":
+                    replaced += 1
+                else:
+                    skipped += 1
+                summaries.append({
+                    "id": item["id"], "name": item["name"], "outcome": outcome,
+                    "trigger_count": len(item["triggers"]),
+                    "subaction_count": len(item["subactions"]),
+                    "enabled": item["enabled"],
+                })
+            if len(document["actions"]) + added > MAX_ACTIONS:
+                raise ValueError("Import would exceed the maximum number of action definitions.")
+            return {"valid": True, "revision": document["revision"], "source_group": source_group,
+                    "target_group": destination, "conflict": conflict,
+                    "action_count": len(incoming), "imported": added, "replaced": replaced,
+                    "skipped": skipped, "actions": summaries}
+
     def import_group(self, bundle: Any, expected_revision: Any, *,
                      conflict: str = "skip", target_group: Any = None) -> dict[str, Any]:
         if not isinstance(bundle, dict) or set(bundle) != {"format", "schema_version", "group", "actions"}:
