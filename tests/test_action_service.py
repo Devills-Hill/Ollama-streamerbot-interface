@@ -116,7 +116,11 @@ class NativeActionServiceTests(unittest.TestCase):
                 chat_sender=sender,
             )
             try:
-                job_id = service.submit("native-test", safety_check=lambda: False)
+                checks = {"count": 0}
+                def safety_check():
+                    checks["count"] += 1
+                    return checks["count"] == 1
+                job_id = service.submit("native-test", safety_check=safety_check)
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
