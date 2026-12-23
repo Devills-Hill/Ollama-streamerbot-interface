@@ -5579,14 +5579,23 @@ void initialiseDashboardAccess();
  };
  const renderSubactionSets=()=>{
   const picker=byId("actions-subaction-set-picker");if(!picker)return;
-  const previous=picker.value;picker.replaceChildren();
-  const placeholder=make("option","Choose a reusable set…");placeholder.value="";picker.append(placeholder);
-  state.sets.forEach(item=>{const option=make("option",item.name+" · "+item.subactions.length+" step(s)");option.value=item.id;picker.append(option)});
-  picker.value=state.sets.some(item=>item.id===previous)?previous:"";
-  byId("actions-insert-subaction-set").disabled=!selected()||!picker.value;
-  byId("actions-delete-subaction-set").disabled=!picker.value;
-  const current=state.sets.find(item=>item.id===picker.value);byId("actions-edit-set-name").value=current?.name||"";byId("actions-edit-set-description").value=current?.description||"";
-  byId("actions-edit-set-name").disabled=!current;byId("actions-edit-set-description").disabled=!current;byId("actions-update-subaction-set").disabled=!current;
+  const previous=picker.value,query=byId("actions-subaction-set-search").value.trim().toLocaleLowerCase(),category=byId("actions-subaction-set-category-filter").value;
+  const categoryFilter=byId("actions-subaction-set-category-filter"),oldCategory=categoryFilter.value,categories=[...new Set(state.sets.map(item=>item.category||"General"))].sort((a,b)=>a.localeCompare(b));
+  categoryFilter.replaceChildren(make("option","All categories"));categoryFilter.firstChild.value="";
+  categories.forEach(value=>{const option=make("option",value);option.value=value;categoryFilter.append(option)});categoryFilter.value=categories.includes(oldCategory)?oldCategory:"";
+  picker.replaceChildren();const placeholder=make("option","Choose a reusable set…");placeholder.value="";picker.append(placeholder);
+  const visible=state.sets.filter(item=>{
+   const haystack=[item.name,item.description,item.category,...(item.tags||[])].join(" ").toLocaleLowerCase();
+   return (!query||haystack.includes(query))&&(!categoryFilter.value||(item.category||"General")===categoryFilter.value);
+  });
+  visible.forEach(item=>{const labels=(item.tags||[]).length?" · "+item.tags.join(", "):"";const option=make("option",item.name+" · "+item.subactions.length+" step(s)"+labels);option.value=item.id;picker.append(option)});
+  picker.value=visible.some(item=>item.id===previous)?previous:"";
+  byId("actions-insert-subaction-set").disabled=!selected()||!picker.value;byId("actions-delete-subaction-set").disabled=!picker.value;
+  const current=state.sets.find(item=>item.id===picker.value);
+  byId("actions-edit-set-name").value=current?.name||"";byId("actions-edit-set-description").value=current?.description||"";
+  byId("actions-edit-set-category").value=current?.category||"General";byId("actions-edit-set-tags").value=(current?.tags||[]).join(", ");
+  ["actions-edit-set-name","actions-edit-set-description","actions-edit-set-category","actions-edit-set-tags"].forEach(id=>byId(id).disabled=!current);
+  byId("actions-update-subaction-set").disabled=!current;
  };
  const loadSubactionSets=async()=>{
   try{const data=await api("/api/v1/actions/subaction-sets",{feedback:false});state.setsRevision=data.revision;state.sets=Array.isArray(data.sets)?data.sets:[];renderSubactionSets()}
@@ -5614,7 +5623,7 @@ void initialiseDashboardAccess();
   if(!steps.length){status("Select one or more sub-actions to save.");return}
   const name=window.prompt("Name this selected sub-action set:");if(name===null)return;
   if(!name.trim()){status("A reusable set name is required.");return}
-  const value={schema_version:1,id:"set-"+crypto.randomUUID().replaceAll("-","").slice(0,20),name:name.trim(),description:"Selected from action: "+action.name,subactions:steps};
+  const value={schema_version:1,id:"set-"+crypto.randomUUID().replaceAll("-","").slice(0,20),name:name.trim(),description:"Selected from action: "+action.name,category:"General",tags:[],subactions:steps};
   try{
    const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
    state.setsRevision=data.revision;state.sets=data.sets;state.selectedSetStepIds.clear();renderSubactionSets();renderDetail();
@@ -5627,7 +5636,7 @@ void initialiseDashboardAccess();
   if(!action.subactions.length){status("Add at least one sub-action before saving a reusable set.");return}
   const name=window.prompt("Name this reusable sub-action set:");if(name===null)return;
   if(!name.trim()){status("A reusable set name is required.");return}
-  const value={schema_version:1,id:"set-"+crypto.randomUUID().replaceAll("-","").slice(0,20),name:name.trim(),description:"Saved from action: "+action.name,subactions:JSON.parse(JSON.stringify(action.subactions))};
+  const value={schema_version:1,id:"set-"+crypto.randomUUID().replaceAll("-","").slice(0,20),name:name.trim(),description:"Saved from action: "+action.name,category:"General",tags:[],subactions:JSON.parse(JSON.stringify(action.subactions))};
   try{
    const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
    state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();
@@ -5661,10 +5670,10 @@ void initialiseDashboardAccess();
   const action=selected();
   const selectedSteps=action?collectSelectedSetSteps(action.subactions):[];
   const subactions=selectedSteps.length?selectedSteps:(action?JSON.parse(JSON.stringify(action.subactions)):JSON.parse(JSON.stringify(item.subactions)));
-  const name=byId("actions-edit-set-name").value.trim(),description=byId("actions-edit-set-description").value.trim();
+  const name=byId("actions-edit-set-name").value.trim(),description=byId("actions-edit-set-description").value.trim(),category=byId("actions-edit-set-category").value.trim()||"General",tags=byId("actions-edit-set-tags").value.split(",").map(tag=>tag.trim()).filter(Boolean);
   if(!name){status("A reusable set name is required.");return}
   if(!subactions.length){status("A reusable set must contain at least one sub-action.");return}
-  const value={schema_version:1,id:item.id,name,description,subactions};
+  const value={schema_version:1,id:item.id,name,description,category,tags,subactions};
   try{
    const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
    state.setsRevision=data.revision;state.sets=data.sets;state.selectedSetStepIds.clear();renderSubactionSets();
@@ -5713,6 +5722,8 @@ void initialiseDashboardAccess();
  byId("actions-export-subaction-sets").addEventListener("click",()=>void exportSubactionSets());
  byId("actions-import-subaction-sets-button").addEventListener("click",()=>void importSubactionSets());
  byId("actions-subaction-set-picker").addEventListener("change",renderSubactionSets);
+ byId("actions-subaction-set-search").addEventListener("input",renderSubactionSets);
+ byId("actions-subaction-set-category-filter").addEventListener("change",renderSubactionSets);
  byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);
  byId("actions-run").addEventListener("click",async()=>{
   const a=selected();if(!a||state.dirty)return;
