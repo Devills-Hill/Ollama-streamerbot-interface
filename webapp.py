@@ -4684,20 +4684,38 @@ class Handler(BaseHTTPRequestHandler):
                             or not is_candidate):
                         self.send_json(409, {"error": "A separate validated repair candidate is required."})
                         return
-                    if RUNTIME is not None:
-                        self.send_json(409, {"error": "Stop and close the application runtime before restoring the journal."})
-                        return
+                    active_path = DATA_DIR / "native_action_invocations.json"
                     try:
-                        preview = journal_restore_preview(DATA_DIR, DATA_DIR / "native_action_invocations.json", payload["filename"])
+                        preview = journal_restore_preview(DATA_DIR, active_path, payload["filename"])
                         if preview["preview_id"] != payload["preview_id"]:
                             self.send_json(409, {"error": "Journal evidence or active journal changed after preview. Refresh the preview."})
                             return
+                        # Stop the runtime-owned scheduler before replacing its durable
+                        # journal. The scheduler is intentionally not restartable in this
+                        # process; only a fresh application process may resume admissions.
+                        runtime = RUNTIME
+                        if runtime is not None:
+                            runtime.stop()
+                            runtime_state = runtime.snapshot()
+                            scheduler = runtime.native_action_service.scheduler
+                            lifecycle = scheduler.lifecycle_snapshot()
+                            if (runtime_state.get("running") is True or not scheduler.is_stopped
+                                    or lifecycle.get("pending_jobs", 0) or lifecycle.get("running_jobs", 0)
+                                    or lifecycle.get("workers_alive", 0)):
+                                self.send_json(409, {"error": "Runtime shutdown is incomplete; journal installation was not attempted. Resolve active workers and retry after refreshing the preview."})
+                                return
+                        # Shutdown can take time; bind confirmation to a second fresh
+                        # read so edits during shutdown invalidate this confirmation.
+                        final_preview = journal_restore_preview(DATA_DIR, active_path, payload["filename"])
+                        if final_preview["preview_id"] != payload["preview_id"]:
+                            self.send_json(409, {"error": "Journal evidence or active journal changed while stopping the runtime. Refresh the preview."})
+                            return
                         result = restore_journal_evidence(
-                            DATA_DIR, DATA_DIR / "native_action_invocations.json", payload["filename"],
-                            preview["sha256"], preview["active_sha256"],
+                            DATA_DIR, active_path, payload["filename"],
+                            final_preview["sha256"], final_preview["active_sha256"],
                         )
-                    except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
-                        self.send_json(409, {"error": "Validated journal restoration failed safely. The preserved evidence remains unchanged."})
+                    except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError, RuntimeError):
+                        self.send_json(409, {"error": "Validated journal restoration failed safely. The preserved evidence remains unchanged; restart is still required."})
                         return
                 append_audit_event("native_action_invocation_journal_restored")
                 self.send_json(200, result)
