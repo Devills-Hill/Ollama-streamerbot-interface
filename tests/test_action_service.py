@@ -849,3 +849,28 @@ class NativeActionServiceLifecycleRaceTests(unittest.TestCase):
         except Exception as exc:
             errors.append(type(exc).__name__)
 
+class NativeActionServiceShutdownDiagnosticsTests(unittest.TestCase):
+    def test_timed_out_shutdown_is_reported_and_second_call_joins_workers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            started, release = threading.Event(), threading.Event()
+            try:
+                service.scheduler.submit("uncooperative", lambda cancel: (started.set(), release.wait(3)))
+                self.assertTrue(started.wait(1))
+                service.shutdown(cancel_pending=True, wait=True, timeout=0.01)
+                snapshot = service.health_snapshot()["scheduler"]
+                self.assertEqual(snapshot["lifecycle"], "stopping")
+                self.assertTrue(snapshot["shutdown_incomplete"])
+                self.assertTrue(snapshot["last_shutdown_wait_timed_out"])
+                self.assertEqual(snapshot["running_jobs"], 1)
+                release.set()
+                service.shutdown(cancel_pending=True, wait=True, timeout=2)
+                snapshot = service.health_snapshot()["scheduler"]
+                self.assertEqual(snapshot["lifecycle"], "stopped")
+                self.assertFalse(snapshot["shutdown_incomplete"])
+                self.assertEqual(snapshot["worker_threads_alive"], 0)
+            finally:
+                release.set()
+                service.shutdown(cancel_pending=True, wait=True, timeout=2)
+
