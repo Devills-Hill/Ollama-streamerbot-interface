@@ -5716,6 +5716,10 @@ class ReusableSubactionSetRecoveryApiContractTests(unittest.TestCase):
         self.assertIn('"expected_fingerprint", "confirmation"', source)
         self.assertIn('"RESTORE_LAST_GOOD_REUSABLE_SETS"', (Path(webapp.__file__).parent / "reusable_subaction_sets.py").read_text(encoding="utf-8"))
         self.assertIn('native_reusable_subaction_sets_restored', source)
+        self.assertIn("Reusable sub-action storage diagnostics are temporarily unavailable.", source)
+        self.assertIn("Reusable sub-action recovery preview is temporarily unavailable.", source)
+        self.assertIn("Reusable-set recovery could not safely access storage or preserve evidence.", source)
+        self.assertIn("A valid preview fingerprint and exact recovery confirmation are required.", source)
 
 
 class ReusableSubactionSetRecoveryPanelTests(unittest.TestCase):
