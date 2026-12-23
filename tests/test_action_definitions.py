@@ -308,3 +308,26 @@ class NativeSubscriptionTriggerConfigTests(unittest.TestCase):
                     "enabled": True, "config": config}], "subactions": []}
             with self.assertRaises(ValueError):
                 validate_action_definition(definition)
+
+
+class FollowRaidTriggerConfigTests(unittest.TestCase):
+    def _definition(self, trigger_type, config):
+        return {"id": "event-filter", "name": "Event filter", "enabled": True,
+            "options": {"enabled": True}, "triggers": [{"id": "event-trigger",
+            "type": trigger_type, "enabled": True, "config": config}], "subactions": []}
+
+    def test_follow_accepts_only_common_identity_filters(self):
+        action = self._definition("channel.follow", {"channel_id": "channel-1", "actor_id": "viewer-1"})
+        self.assertEqual(validate_action_definition(action)["triggers"][0]["config"], action["triggers"][0]["config"])
+        with self.assertRaises(ValueError):
+            validate_action_definition(self._definition("channel.follow", {"minimum_viewers": 5}))
+
+    def test_raid_viewer_bounds_and_source_channel_are_validated(self):
+        config = {"source_channel_id": "raider-1", "minimum_viewers": 5, "maximum_viewers": 50}
+        action = self._definition("channel.raid", config)
+        self.assertEqual(validate_action_definition(action)["triggers"][0]["config"], config)
+        for invalid in ({"minimum_viewers": True}, {"maximum_viewers": -1},
+                        {"minimum_viewers": 9, "maximum_viewers": 2},
+                        {"source_channel_id": ""}, {"unknown": 1}):
+            with self.assertRaises(ValueError):
+                validate_action_definition(self._definition("channel.raid", invalid))
