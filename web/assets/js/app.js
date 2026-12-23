@@ -5390,6 +5390,18 @@ void initialiseDashboardAccess();
      });
      return result;
     };
+   }else if(trigger.type==="channel.follow"){
+    const draft={...trigger.config};
+    const field=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]||"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    field("Platform filter (optional)","platform",40);field("Channel ID filter (optional)","channel_id");field("Follower ID filter (optional)","actor_id");
+    readConfig=()=>{const result={};["platform","channel_id","actor_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});return result};
+   }else if(trigger.type==="channel.raid"){
+    const draft={...trigger.config};
+    const field=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=256;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    field("Platform filter (optional)","platform");field("Target channel ID filter (optional)","channel_id");field("Raiding channel ID (optional)","source_channel_id");
+    const numberField=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max="10000000";input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
+    numberField("Minimum viewers (optional)","minimum_viewers");numberField("Maximum viewers (optional)","maximum_viewers");
+    readConfig=()=>{const result={};["platform","channel_id","source_channel_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});["minimum_viewers","maximum_viewers"].forEach(key=>{if(draft[key]!==undefined&&draft[key]!=="")result[key]=draft[key]});return result};
    }else if(trigger.type==="channel.subscription"){
     const draft={...trigger.config};
     const field=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=key==="tier"?4:256;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
