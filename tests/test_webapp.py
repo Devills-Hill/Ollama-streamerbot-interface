@@ -389,6 +389,10 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/delivery', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry', script)
         self.assertIn("recovery_checkpoint_webhook.py", dockerfile)
+        self.assertIn("recovery_checkpoint_outbox.py", dockerfile)
+        self.assertIn("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/backup", script)
+        self.assertIn("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", script)
+        self.assertIn("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", script)
         self.assertIn("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL", compose)
         self.assertIn("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET", env_example)
 
