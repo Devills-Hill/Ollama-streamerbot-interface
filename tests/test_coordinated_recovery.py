@@ -169,3 +169,33 @@ class CoordinatedRecoveryNewerPendingTests(CoordinatedRecoveryPreviewTests):
         self.outbox.finish_attempt(True)
         with self.assertRaises(RecoveryAuditIntegrityError):
             self.preview(self.outbox.export_backup())
+
+
+class CoordinatedRecoveryMarkerTests(unittest.TestCase):
+    def test_completed_marker_requires_restart_only_in_creating_process(self):
+        from coordinated_recovery import _write_transaction_marker, read_coordinated_recovery_transaction
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "coordinated-recovery-transaction.json"
+            now = datetime.now(timezone.utc).isoformat()
+            _write_transaction_marker(marker, {
+                "schema_version": 1, "transaction_id": "c" * 32, "preview_id": "d" * 64,
+                "boot_id": __import__("coordinated_recovery")._PROCESS_BOOT_ID,
+                "status": "completed", "started_at": now, "updated_at": now,
+                "components": {"audit_chain": "kept", "checkpoint_outbox": "kept"},
+                "error_category": None,
+            })
+            self.assertTrue(read_coordinated_recovery_transaction(marker)["restart_required"])
+            document = json.loads(marker.read_text())
+            document["boot_id"] = "e" * 32
+            _write_transaction_marker(marker, document)
+            self.assertFalse(read_coordinated_recovery_transaction(marker)["restart_required"])
+
+    def test_corrupt_transaction_marker_fails_closed(self):
+        from coordinated_recovery import read_coordinated_recovery_transaction
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "coordinated-recovery-transaction.json"
+            marker.write_text("{broken")
+            marker.chmod(0o600)
+            state = read_coordinated_recovery_transaction(marker)
+            self.assertEqual(state["status"], "unavailable")
+            self.assertTrue(state["restart_required"])
