@@ -1,5 +1,6 @@
 """Tests for bounded, non-blocking typed dispatch handoff."""
 import unittest
+import threading
 
 from command_redeem_queue import BoundedDispatchQueue
 
@@ -23,6 +24,28 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertEqual(dispatch.submit("event-1", {}, {})[1], "duplicate")
         self.assertTrue(dispatch.submit("event-2", {}, {})[0])
         self.assertTrue(dispatch.submit("event-1", {}, {})[0])
+
+    def test_concurrent_submit_of_same_id_enqueues_exactly_once(self):
+        dispatch = BoundedDispatchQueue(maxsize=8)
+        barrier = threading.Barrier(8)
+        results = []
+        result_lock = threading.Lock()
+
+        def submit():
+            barrier.wait()
+            result = dispatch.submit("one-delivery", {}, {})
+            with result_lock:
+                results.append(result)
+
+        workers = [threading.Thread(target=submit) for _ in range(8)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=2)
+        self.assertTrue(all(not worker.is_alive() for worker in workers))
+        self.assertEqual(sum(1 for ok, _ in results if ok), 1)
+        self.assertEqual(sum(1 for ok, reason in results if reason == "duplicate"), 7)
+        self.assertEqual(dispatch.size, 1)
 
     def test_pending_ids_are_not_evicted_from_duplicate_cache(self):
         dispatch = BoundedDispatchQueue(maxsize=4, dedupe_entries=1)
