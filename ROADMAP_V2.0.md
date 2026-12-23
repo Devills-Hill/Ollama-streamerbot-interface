@@ -3115,3 +3115,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Convert runtime-stop, drain, and restoration exceptions into a bounded fail-closed conflict response without exposing exception details.
 
 - [x] Make the subprocess acceptance fixture inspect retained terminal scheduler records so completion is asserted after the worker exits, not only while the job is active.
+
+- [x] Isolate dashboard token configuration in the subprocess restart fixtures so process-boundary tests do not depend on test discovery/import order.
