@@ -48,7 +48,7 @@ class CheckpointWebhookPublisherTests(unittest.TestCase):
 
     def test_delivers_canonical_checkpoint_with_hmac_and_no_redirects(self):
         publisher = CheckpointWebhookPublisher("https://example.com/hook", "s" * 32)
-        response = Mock(status_code=204)
+        response = Mock(status_code=204, headers={"X-Invocation-Checkpoint-Ack": CHECKPOINT["checkpoint_id"]})
         with patch("recovery_checkpoint_webhook.requests.post", return_value=response) as post:
             state = publisher.publish(CHECKPOINT)
         args, kwargs = post.call_args
@@ -61,6 +61,7 @@ class CheckpointWebhookPublisherTests(unittest.TestCase):
         self.assertEqual(kwargs["data"], expected)
         self.assertEqual(kwargs["headers"]["X-Invocation-Checkpoint-Signature"], "sha256=" + signature)
         self.assertFalse(kwargs["allow_redirects"])
+        self.assertEqual(kwargs["headers"]["Idempotency-Key"], CHECKPOINT["checkpoint_id"])
         self.assertEqual(state["delivery_state"], "delivered")
         self.assertEqual(state["last_sequence"], 3)
         self.assertEqual(state["last_checkpoint_id"], "b" * 64)
@@ -92,6 +93,32 @@ class CheckpointWebhookPublisherTests(unittest.TestCase):
         self.assertEqual(state["delivery_state"], "failed")
         self.assertEqual(state["last_error_category"], "receiver_unavailable")
         self.assertIsNone(state["last_success_at"])
+
+
+    def test_success_status_without_checkpoint_ack_is_not_delivery(self):
+        publisher = CheckpointWebhookPublisher("https://example.com/hook", "s" * 32)
+        with patch("recovery_checkpoint_webhook.requests.post", return_value=Mock(status_code=204, headers={})):
+            state = publisher.publish(CHECKPOINT)
+        self.assertEqual(state["delivery_state"], "failed")
+        self.assertEqual(state["last_error_category"], "acknowledgement_missing")
+        self.assertIsNone(state["last_success_at"])
+
+    def test_mismatched_checkpoint_ack_is_not_delivery(self):
+        publisher = CheckpointWebhookPublisher("https://example.com/hook", "s" * 32)
+        with patch("recovery_checkpoint_webhook.requests.post", return_value=Mock(
+            status_code=200, headers={"X-Invocation-Checkpoint-Ack": "c" * 64}
+        )):
+            state = publisher.publish(CHECKPOINT)
+        self.assertEqual(state["delivery_state"], "failed")
+        self.assertEqual(state["last_error_category"], "acknowledgement_mismatch")
+        self.assertIsNone(state["last_success_at"])
+
+    def test_invalid_checkpoint_id_is_rejected_before_network(self):
+        publisher = CheckpointWebhookPublisher("https://example.com/hook", "s" * 32)
+        with patch("recovery_checkpoint_webhook.requests.post") as post:
+            with self.assertRaises(ValueError):
+                publisher.publish({"checkpoint_id": "not-a-digest"})
+        post.assert_not_called()
 
 
 if __name__ == "__main__":
