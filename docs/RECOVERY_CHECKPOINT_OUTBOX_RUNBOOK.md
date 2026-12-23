@@ -347,3 +347,5 @@ The live restore-temp inventory is bounded in both output size and scan work: at
 A clear inventory with `truncated: true` is not proof that no abandoned temporary files exist: the scan-work limit may have been reached before the full directory was examined. The dashboard identifies this partial-result state separately and reports how many entries were examined. If the data-directory path changes during traversal, the inventory is discarded and reported unavailable.
 
 Operational check: after an interrupted restore or continuation, refresh the checkpoint-delivery diagnostics panel. The endpoint rescans the current data directory, so a newly abandoned `.recovery-checkpoint-outbox-restore-<32 hex>.tmp` file should be listed without restarting. This inventory is metadata-only and leaves file contents unchanged.
+
+Inventory responses include their effective `display_limit` and `scan_limit`; dashboard wording uses those returned values rather than assuming defaults. Defaults are 16 displayed files and 4,096 examined directory entries per request.
