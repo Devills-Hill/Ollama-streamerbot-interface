@@ -4747,10 +4747,10 @@ class CoordinatedRecoveryPreviewApiTests(unittest.TestCase):
             payload = json.dumps({
                 "archive": archive, "checkpoint": checkpoint, "outbox_backup": backup,
             }).encode()
-            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit_store), \\
-                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
-                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \\
-                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \\
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit_store), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
                  patch.object(webapp, "WEB_AUTH_MODE", "lan"):
                 captured, body = WaitressWSGIAdapterTests._request(
                     "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview",
