@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence)
+from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 
 
 class ActionInvocationJournalTests(unittest.TestCase):
@@ -324,3 +324,27 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 journal_restore_preview(root, active, evidence_path.name)
             self.assertEqual(active.read_text(), "corrupt")
+
+
+class JournalRepairCandidateTests(unittest.TestCase):
+    def test_candidate_is_separate_private_copy_and_evidence_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "bad.json"
+            original = b'{"schema_version":999,"revision":0,"records":[]}'
+            source.write_bytes(original)
+            evidence = preserve_corrupt_journal_evidence(source)
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            self.assertEqual(candidate["status"], "created")
+            candidate_path = root / "journal-recovery" / candidate["filename"]
+            self.assertTrue(candidate["filename"].endswith(".candidate"))
+            self.assertEqual(candidate_path.read_bytes(), original)
+            self.assertEqual((root / "journal-recovery" / evidence["filename"]).read_bytes(), original)
+            self.assertEqual(source.read_bytes(), original)
+            if os.name == "posix":
+                self.assertEqual(candidate_path.stat().st_mode & 0o777, 0o600)
+
+    def test_candidate_creation_rejects_non_evidence_filename(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                create_journal_restore_candidate(directory, "../outside.evidence")
