@@ -5,6 +5,7 @@ an explicitly reviewed executor is supplied by the application runtime.
 """
 from __future__ import annotations
 
+import logging
 import random
 import threading
 import time
@@ -172,6 +173,17 @@ class ActionExecutionEngine:
             raise ValueError("history_store must provide an append(result) method.")
         self.history_store = history_store
 
+    def _append_history_safely(self, result: ActionExecutionResult) -> None:
+        """History persistence must never disguise or reverse an action's real outcome."""
+        if self.history_store is None:
+            return
+        try:
+            self.history_store.append(result)
+        except Exception:
+            logging.getLogger("native_actions.history").exception(
+                "Action history persistence failed; execution outcome is unchanged."
+            )
+
     def execute(
         self,
         action: Mapping[str, Any],
@@ -183,8 +195,7 @@ class ActionExecutionEngine:
         action_id = str(action.get("id", ""))
         if action.get("enabled") is not True or action.get("options", {}).get("enabled") is not True:
             result = ActionExecutionResult(action_id, ActionExecutionStatus.NOT_ENABLED, started, time.monotonic(), ())
-            if self.history_store is not None:
-                self.history_store.append(result)
+            self._append_history_safely(result)
             return result
         if context is None:
             context = ExecutionContext()
@@ -229,8 +240,7 @@ class ActionExecutionEngine:
                 budget.action_stack.pop()
         if owns_budget:
             context.metadata.pop(budget_key, None)
-        if self.history_store is not None:
-            self.history_store.append(result)
+        self._append_history_safely(result)
         return result
 
     def _run_sequence(
