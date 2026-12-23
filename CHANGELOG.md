@@ -1,3 +1,8 @@
+## V1.3 — YouTube.StatisticsUpdated field-level traceability
+- Revalidated the aggregate metrics and broadcast-resource schema; no human actor or broadcaster-person role is defined.
+- Corrected trust labeling so all six integer metrics and isTest are explicitly untrusted; retained strict types, redaction and resource separation.
+- Added regression coverage for all metric labels and exact-source isolation. Tests not run; next audit: YouTube.SuperChat.
+
 ## V1.3 — YouTube.SevenTVEmoteRemoved field-level traceability
 - Revalidated the draft-04 emote resource schema, nullable strings, optional boolean discrepancy and actorless role map.
 - Confirmed retained name/type/zeroWidth values are untrusted; imageUrl is withheld and URL/email-shaped text is redacted.
