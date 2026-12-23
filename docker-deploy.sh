@@ -61,8 +61,8 @@ recover_incomplete_deployment() {
   PREVIOUS_APP_COMMIT="$(read_state_value previous_app_commit || true)"
   CHECKPOINT="$(read_state_value checkpoint || true)"
   STAMP="$(read_state_value started_at || true)"
-  [[ "$CANDIDATE_IMAGE" =~ ^ollama-streamerbot-interface-backend:release-[a-f0-9]{7,40}-[0-9]{8}T[0-9]{6}Z$ ]] || fail "Candidate image reference in deployment state is invalid."
-  [[ "$ROLLBACK_IMAGE" =~ ^ollama-streamerbot-interface-backend:rollback-[0-9]{8}T[0-9]{6}Z$ ]] || fail "Rollback image reference in deployment state is invalid."
+  [[ "$CANDIDATE_IMAGE" =~ ^[a-z0-9][a-z0-9._/-]*:release-[a-f0-9]{7,40}-[0-9]{8}T[0-9]{6}Z$ ]] || fail "Candidate image reference in deployment state is invalid."
+  [[ "$ROLLBACK_IMAGE" =~ ^[a-z0-9][a-z0-9._/-]*:rollback-[0-9]{8}T[0-9]{6}Z$ ]] || fail "Rollback image reference in deployment state is invalid."
   docker image inspect "$ROLLBACK_IMAGE" >/dev/null 2>&1 || fail "The retained rollback image is missing; no container or volume was changed."
   command -v git >/dev/null 2>&1 || fail "Git is required for safe recovery."
   [[ "$(git branch --show-current)" == "main" ]] || fail "Run recovery from the stable main branch so the previous Compose configuration is used."
@@ -70,7 +70,7 @@ recover_incomplete_deployment() {
   command -v docker >/dev/null 2>&1 || fail "Docker Engine is not installed."
   docker info >/dev/null 2>&1 || fail "Docker Engine is unavailable or the current user lacks permission."
   docker compose version >/dev/null 2>&1 || fail "Docker Compose plugin is unavailable."
-  export COMPOSE_PROJECT_NAME="ollama-streamerbot-interface"
+  export COMPOSE_PROJECT_NAME="$(basename "$ROOT_DIR")"
   docker compose config --quiet
   PREVIOUS_BACKEND_CONTAINER="$BACKEND_CONTAINER"
   docker inspect "$PREVIOUS_BACKEND_CONTAINER" >/dev/null 2>&1 || PREVIOUS_BACKEND_CONTAINER="$LEGACY_BACKEND_CONTAINER"
@@ -105,7 +105,7 @@ fi
 
 # Production updates are deliberately pinned to the stable main branch.
 command -v git >/dev/null 2>&1 || fail "Git is required to update this checkout."
-[[ -d .git ]] || fail "Run this script from the Ollama-streamerbot-interface Git checkout."
+[[ -d .git ]] || fail "Run this script from the application Git checkout."
 BRANCH="$(git branch --show-current)"
 [[ "$BRANCH" == "main" ]] || fail "Expected branch 'main'; current branch is '${BRANCH:-detached}'. Switch to main first."
 
@@ -222,7 +222,7 @@ PREVIOUS_APP_VERSION="${PREVIOUS_APP_VERSION:-unknown}"
 PREVIOUS_APP_BRANCH="${PREVIOUS_APP_BRANCH:-unknown}"
 PREVIOUS_APP_COMMIT="${PREVIOUS_APP_COMMIT:-unknown}"
 
-IMAGE_NAME="ollama-streamerbot-interface-backend"
+IMAGE_NAME="localcast-ai-backend"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 CANDIDATE_TAG="release-${APP_COMMIT:0:12}-${STAMP}"
 ROLLBACK_TAG="rollback-${STAMP}"
