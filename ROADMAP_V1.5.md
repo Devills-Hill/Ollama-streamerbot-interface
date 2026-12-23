@@ -1519,6 +1519,7 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Invoke through the runtime-owned native action service and its existing live-session, global execution, Offline-mode and emergency-stop interlocks.
 - [x] Pass explicit `event_type=manual` and `matched_trigger_types=[manual]` provenance; do not synthesize provider identity, actor IDs, delivery IDs or chat-command provenance.
 - [x] Add an editor control only for manual triggers; block invocation while the editor has unsaved drafts and require operator confirmation.
+- [x] Promote the manual trigger catalogue entry from configuration-only to supported now that the guarded invocation path exists; timer.interval remains configuration-only.
 - [x] Return the queued job ID and audit only a hashed action identifier.
 - [x] Add regression coverage for endpoint validation, saved-trigger checks, provenance and UI gating.
 - [ ] Run focused Python tests and browser-check enabled/disabled manual triggers, unsaved drafts, queue status and runtime safety denial. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
