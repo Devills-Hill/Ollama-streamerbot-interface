@@ -5340,7 +5340,7 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,saveAllInFlight:false,targetElseId:null,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,saveAllInFlight:false,targetElseId:null,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,setsWriteInFlight:false,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
@@ -5792,6 +5792,12 @@ void initialiseDashboardAccess();
   await loadSubactionSets();
   await loadTriggerCatalogue();
  };
+ const withSubactionSetWrite=async operation=>{
+  if(state.setsWriteInFlight){status("A reusable-set change is already in progress.");return}
+  state.setsWriteInFlight=true;renderSubactionSets();
+  try{return await operation()}
+  finally{state.setsWriteInFlight=false;renderSubactionSets()}
+ };
  const renderSubactionSets=()=>{
   const picker=byId("actions-subaction-set-picker");if(!picker)return;
   const previous=picker.value,query=byId("actions-subaction-set-search").value.trim().toLocaleLowerCase(),category=byId("actions-subaction-set-category-filter").value;
@@ -5805,7 +5811,7 @@ void initialiseDashboardAccess();
   });
   visible.forEach(item=>{const labels=(item.tags||[]).length?" · "+item.tags.join(", "):"";const option=make("option",item.name+" · "+item.subactions.length+" step(s)"+labels);option.value=item.id;picker.append(option)});
   picker.value=visible.some(item=>item.id===previous)?previous:"";
-  byId("actions-insert-subaction-set").disabled=!selected()||!picker.value;byId("actions-delete-subaction-set").disabled=!picker.value;
+  byId("actions-insert-subaction-set").disabled=state.setsWriteInFlight||!selected()||!picker.value;byId("actions-delete-subaction-set").disabled=state.setsWriteInFlight||!picker.value;["actions-save-subaction-set","actions-save-selected-subaction-set","actions-update-subaction-set","actions-import-subaction-sets-button","actions-subaction-set-picker","actions-edit-set-name","actions-edit-set-description","actions-edit-set-category","actions-edit-set-tags","actions-import-subaction-sets","actions-import-conflict"].forEach(id=>{const node=byId(id);if(node)node.disabled=state.setsWriteInFlight});
   const current=state.sets.find(item=>item.id===picker.value);
   byId("actions-edit-set-name").value=current?.name||"";byId("actions-edit-set-description").value=current?.description||"";
   byId("actions-edit-set-category").value=current?.category||"General";byId("actions-edit-set-tags").value=(current?.tags||[]).join(", ");
@@ -5991,13 +5997,13 @@ void initialiseDashboardAccess();
   try{const data=await api("/api/v1/actions/definitions/delete",{method:"POST",body:JSON.stringify({action_id:a.id,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.selectedId=state.actions[0]?.id||null;state.dirty=false;clearInsertionTarget();clearEditorSelections();resetDraftHistory();render();status("Action definition deleted.");}
   catch(error){status(error.status===409?"Another edit changed the action store. Reload before deleting.":"Delete failed: "+error.message)}
  };
- byId("actions-save-subaction-set").addEventListener("click",()=>void saveSelectedSubactionSet());
- byId("actions-save-selected-subaction-set").addEventListener("click",()=>void saveSelectedStepsAsSet());
+ byId("actions-save-subaction-set").addEventListener("click",()=>void withSubactionSetWrite(saveSelectedSubactionSet));
+ byId("actions-save-selected-subaction-set").addEventListener("click",()=>void withSubactionSetWrite(saveSelectedStepsAsSet));
  byId("actions-insert-subaction-set").addEventListener("click",insertSelectedSubactionSet);
- byId("actions-delete-subaction-set").addEventListener("click",()=>void deleteSelectedSubactionSet());
- byId("actions-update-subaction-set").addEventListener("click",()=>void updateSelectedSubactionSet());
+ byId("actions-delete-subaction-set").addEventListener("click",()=>void withSubactionSetWrite(deleteSelectedSubactionSet));
+ byId("actions-update-subaction-set").addEventListener("click",()=>void withSubactionSetWrite(updateSelectedSubactionSet));
  byId("actions-export-subaction-sets").addEventListener("click",()=>void exportSubactionSets());
- byId("actions-import-subaction-sets-button").addEventListener("click",()=>void importSubactionSets());
+ byId("actions-import-subaction-sets-button").addEventListener("click",()=>void withSubactionSetWrite(importSubactionSets));
  byId("actions-subaction-set-picker").addEventListener("change",renderSubactionSets);
  byId("actions-subaction-set-search").addEventListener("input",renderSubactionSets);
  byId("actions-subaction-set-category-filter").addEventListener("change",renderSubactionSets);
