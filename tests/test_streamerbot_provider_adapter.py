@@ -55,6 +55,11 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
         self.assertEqual(self.events, [])
         self.assertEqual(len(self.logs), 2)
 
+    def test_chat_reply_capability_is_explicitly_unsupported(self):
+        capabilities = self.adapter.capabilities()
+        reply = next(item for item in capabilities if item.name == "chat.reply")
+        self.assertEqual(reply.state, "unsupported")
+
     def test_capability_is_unknown_until_catalog_is_available(self):
         self.assertEqual(self.adapter.capabilities()[0].state, "unknown")
         self.connection.discovered = {"GetEvents": {"status": "ok", "events": []}}
