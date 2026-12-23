@@ -139,8 +139,20 @@ class ActionQueueScheduler:
             if queue_id not in self._queues:
                 raise ValueError("Unknown queue.")
             queue = self._queues[queue_id]
-            while len(queue.pending) + len(queue.running) >= queue.capacity:
+            while True:
+                queue_load = len(queue.pending) + len(queue.running)
+                action_load = sum(
+                    1 for job_id in (*queue.pending, *queue.running)
+                    if (job := self._jobs.get(job_id)) is not None
+                    and job.action_id == action_id
+                    and job.status in {"pending", "running"}
+                )
+                action_capacity = max(1, (queue.capacity + 3) // 4)
+                if queue_load < queue.capacity and action_load < action_capacity:
+                    break
                 if not block:
+                    if action_load >= action_capacity:
+                        raise QueueFullError("Action has reached its reserved queue share.")
                     raise QueueFullError("Queue is full.")
                 remaining = None if deadline is None else deadline - time.monotonic()
                 if remaining is not None and remaining <= 0:
@@ -175,7 +187,16 @@ class ActionQueueScheduler:
             job = self._jobs.get(job_id)
             if job is None or job.status != "pending":
                 continue
+            active_for_action = sum(
+                1 for running_id in queue.running
+                if (running := self._jobs.get(running_id)) is not None
+                and running.action_id == job.action_id
+                and running.status == "running"
+            )
+            action_worker_limit = max(1, (queue.workers + 1) // 2)
             if not job.allow_concurrent and job.action_id in self._active_serial_actions:
+                continue
+            if job.allow_concurrent and active_for_action >= action_worker_limit:
                 continue
             eligible.append((job_id, job))
         if not eligible:
