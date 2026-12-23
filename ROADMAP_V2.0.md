@@ -3951,3 +3951,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Recheck the data-directory pathname identity after scanning; discard results if the directory was substituted during the scan.
 - [x] Add a regression test for the scan-work limit.
 - [ ] Execute focused inventory/API tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
+
+- [x] Follow-up review corrected the regex escaping in the bounded restore-temp inventory matcher; verified the source now matches generated filenames using literal dots.
