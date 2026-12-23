@@ -1,3 +1,11 @@
+## Development update — Shopify policy return indentation follow-up — 2026-12-23
+
+- Follow-up inspection of the Shopify dispatcher repair found the two moved `return` statements had lost their function-block indentation, and an extra displaced `OrderCreated` return remained after the SpeechToText branch.
+- Corrected both Shopify return indents and removed the duplicate misplaced return. The `OrderCreated` and `OrderPaid` branches now each own exactly one policy return.
+- Source fix commit: d2428eceec18a0d1c1b55932f98564e8bfdd0180.
+- Full local compilation and runtime validation are still pending the user's next check; no passing test or runtime claim is made.
+- No GitHub Actions are used.
+
 ## Development update — Shopify policy indentation repair — 2026-12-23
 
 - The next container compile check exposed an `IndentationError` in the exact-source policy dispatcher. Inspection showed two empty Shopify branches (`OrderCreated` and `OrderPaid`) and their intended opaque-policy return strings displaced beneath the `SpeechToText.Log` branch.
