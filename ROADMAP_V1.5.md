@@ -1653,3 +1653,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add storage round-trip, validation and unsafe-file regression tests.
 - [ ] Execute focused storage, queue and web API tests and verify restart recovery in a running deployment.
 - [ ] Add operator-visible recovery diagnostics for rejected policy files. No GitHub Actions.
+
+
+### Native Actions — queue policy recovery diagnostics — December 23, 2026
+
+- [x] Distinguish missing policy file, successfully restored policies and recovery errors.
+- [x] Classify permission, invalid JSON, unsafe/invalid document and storage failures without exposing paths or raw OS details.
+- [x] Expose authenticated read-only recovery status endpoint.
+- [x] Display recovery status and safe category in Actions → Queues.
+- [x] Add regression coverage for endpoint and dashboard diagnostics.
+- [ ] Execute focused web/API and policy-store tests; validate corrupt-file and permission failures in a running deployment. No GitHub Actions.
