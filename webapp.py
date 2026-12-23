@@ -51,7 +51,7 @@ from moderation_audit import ModerationAuditStore
 from action_recovery_audit import (RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery, RecoveryAuditIntegrityError, preserve_unavailable_anchor_evidence, preserve_unavailable_audit_evidence)
 from recovery_checkpoint_webhook import CheckpointWebhookPublisher
 from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox, inspect_pre_restore_evidence
-from coordinated_recovery import (build_coordinated_recovery_preview, apply_coordinated_recovery, read_coordinated_recovery_transaction)
+from coordinated_recovery import (build_coordinated_recovery_preview, apply_coordinated_recovery, read_coordinated_recovery_transaction, inspect_coordinated_recovery_transaction)
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
 from action_trigger_router import NativeActionTriggerRouter
@@ -2673,6 +2673,12 @@ class Handler(BaseHTTPRequestHandler):
                 "audit_chain_evidence": RECOVERY_AUDIT_CHAIN_EVIDENCE,
                 "outbox_evidence": RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY,
                 "coordinated_recovery": read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH),
+                "coordinated_recovery_inspection": inspect_coordinated_recovery_transaction(
+                    RECOVERY_COORDINATED_TRANSACTION_PATH,
+                    audit_store=RECOVERY_AUDIT_STORE,
+                    anchor_store=RECOVERY_AUDIT_ANCHOR,
+                    outbox=RECOVERY_CHECKPOINT_OUTBOX,
+                ),
             })
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/archive":
             try:
