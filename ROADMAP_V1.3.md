@@ -9855,3 +9855,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added exhaustive field-level regression coverage for all retained schema-backed values, supplementing existing nullable/malformed-type, injected-role and exact-source isolation tests.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.PollClosed`.
+
+
+### V1.3 field-level audit reconciliation — `YouTube.PollClosed` (trust-boundary correction)
+
+- Re-opened the exact official WebSocket page: https://docs.streamer.bot/api/websocket/events/youtube/poll-closed. Confirmed draft-04 `YouTubePollClosedEvent`; root, `YouTubePollOptionData` and `YouTubeBroadcastWebsocketData` reject additional properties and contain no machine-readable JSON Schema `required` arrays. Rendered Properties “required” labels are not treated as machine-readable requiredness.
+- Root fields: nullable question, integer totalVotes/totalOptions, nullable options array, nullable eventId, string publishedAt, nullable broadcast, boolean isTest and nullable winningOption. Poll options contain nullable text and integer votes. Broadcast has nullable resource/metadata strings, five timestamp-like strings without declared date-time formats and nullable string-array tags.
+- Role map: this poll-result event defines no human actor, voter identity, moderator or broadcaster-person role. Broadcast is channel/resource context only; injected identity-shaped properties are ignored. `winningOption` uses the same poll-option shape.
+- **Trust-boundary discrepancy found and fixed:** numeric `totalVotes`, `totalOptions` and option/winning-option `votes` were emitted without explicit `UNTRUSTED` labels. They now carry the same untrusted marker as every retained provider-controlled string, boolean, timestamp and broadcast value. Signed integers remain accepted and booleans rejected; nullable/malformed values remain unknown. URL/email-shaped text is redacted; no URL is fetched.
+- JSONSchemaFaker output is synthetic, not a live packet. Poll Closed Action trigger variables are not WebSocket schema.
+- Added exhaustive retained-field regression coverage, including all numeric values and broadcast resource metadata. Existing adversarial tests cover URL/email redaction, malformed/null values, injected identities and exact-source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.PollStarted`.
