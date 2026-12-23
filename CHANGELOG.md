@@ -1,3 +1,8 @@
+## V1.3 — Application.ActionDeleted field-level traceability
+- Revalidated draft-04 ApplicationActionEvent fields and the absence of a machine-readable required array; action resource only, with no human deleter role.
+- Fixed over-escaped URL/email redaction in the shared Application action formatter. Added all-field UNTRUSTED, redaction and injected-role regression coverage.
+- Tests not run. Next sequential event: Application.ActionUpdated.
+
 ## V1.3 — YouTube.UserTimedout field-level traceability
 - Revalidated exact draft-04 schema, nullability, integer duration and moderator/target/broadcast roles; no machine-readable required arrays.
 - Fixed event-specific URL/email redaction regex and expanded untrusted-field, optional-field and integer-boundary regression coverage.
