@@ -3637,3 +3637,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Surface checkpoint-integrity degradation distinctly in the Actions dashboard and disable unsafe outbox mutations while it is active.
 - [x] Add dashboard regression coverage for the chain-mismatch warning and evidence-preservation guidance.
+
+- [x] Keep the explicit, preview-bound operator backup-restore path available when only checkpoint-to-audit integrity validation is degraded; delivery and ordinary mutations remain blocked until a fresh process verifies the restored state.
+- [x] Preserve dashboard restore controls for this narrowly scoped recovery case and add regression coverage.
