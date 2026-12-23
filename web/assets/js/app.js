@@ -5435,7 +5435,7 @@ void initialiseDashboardAccess();
       readStepConfig=()=>({message:message.value,level:level.value});
      }else if(step.type==="delay"){
       const milliseconds=make("input");milliseconds.type="number";milliseconds.min="0";milliseconds.max="3600000";milliseconds.step="1";milliseconds.value=String(step.config.milliseconds??0);milliseconds.setAttribute("aria-label","Delay milliseconds");row.append(make("label","Delay duration (milliseconds)"),milliseconds);
-      readStepConfig=()=>({milliseconds:Number(milliseconds.value)});
+      readStepConfig=()=>{if(!milliseconds.value.trim())throw new Error("Enter a delay duration.");return {milliseconds:Number(milliseconds.value)}};
      }else if(step.type==="variable.set"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"value";variableName.setAttribute("aria-label","Variable name");
       const variableValue=make("textarea");variableValue.rows=3;variableValue.value=JSON.stringify(step.config.value??"",null,2);variableValue.setAttribute("aria-label","Variable value as JSON");
@@ -5445,13 +5445,13 @@ void initialiseDashboardAccess();
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label","Increment amount");
       row.append(make("label","Variable name"),variableName,make("label","Increment by"),amount);
-      readStepConfig=()=>({name:variableName.value,amount:Number(amount.value)});
+      readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
      }else if(step.type==="random.number"){
       const minimum=make("input");minimum.type="number";minimum.step="1";minimum.min="-1000000000";minimum.max="1000000000";minimum.value=String(step.config.minimum??1);minimum.setAttribute("aria-label","Minimum random number");
       const maximum=make("input");maximum.type="number";maximum.step="1";maximum.min="-1000000000";maximum.max="1000000000";maximum.value=String(step.config.maximum??100);maximum.setAttribute("aria-label","Maximum random number");
       const target=make("input");target.maxLength=64;target.value=step.config.variable||"random_number";target.setAttribute("aria-label","Random result variable");
       row.append(make("label","Minimum (inclusive)"),minimum,make("label","Maximum (inclusive)"),maximum,make("label","Store result in variable"),target);
-      readStepConfig=()=>({minimum:Number(minimum.value),maximum:Number(maximum.value),variable:target.value});
+      readStepConfig=()=>{if(!minimum.value.trim()||!maximum.value.trim())throw new Error("Enter both random number bounds.");return {minimum:Number(minimum.value),maximum:Number(maximum.value),variable:target.value}};
      }else if(step.type==="action.run"){
       const target=make("select");target.setAttribute("aria-label","Action to run");
       state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;target.append(option)});
@@ -5522,8 +5522,8 @@ void initialiseDashboardAccess();
  const appendStep=(items,type,value)=>{
   let config={};
   if(type==="chat.send"||type==="chat.reply")config={message:value||""};
-  else if(type==="delay")config={milliseconds:Number(value)};
-  else if(type==="random.number")config={minimum:0,maximum:Number(value)};
+  else if(type==="delay")config={milliseconds:Number(value||0)};
+  else if(type==="random.number")config={minimum:0,maximum:Number(value||0)};
   else if(type==="variable.set")config={name:value||"value",value:""};
   else if(type==="action.run")config={action_id:value};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
