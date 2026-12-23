@@ -348,6 +348,23 @@ class TwitchEventSubSubscriptionClient:
         body = build_raid_subscription(broadcaster_user_id=broadcaster_user_id, session_id=session_id)
         return self._create_subscription(body, expected_type=RAID_EVENT_TYPE, session_id=session_id)
 
+    def subscribe_channel_subscriptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        """Create broadcaster-authorized subscription notifications on this WebSocket."""
+        results = {}
+        for event_type in (
+            "channel.subscribe", "channel.subscription.gift",
+            "channel.subscription.message", "channel.subscription.end",
+        ):
+            body = {
+                "type": event_type, "version": "1",
+                "condition": {"broadcaster_user_id": broadcaster_user_id},
+                "transport": {"method": "websocket", "session_id": session_id},
+            }
+            results[event_type] = self._create_subscription(
+                body, expected_type=event_type, session_id=session_id,
+            )
+        return results
+
     def subscribe_stream_lifecycle(self, *, broadcaster_user_id: str,
                                    session_id: str) -> list[dict[str, str]]:
         results = []
@@ -371,6 +388,7 @@ class TwitchEventSubWebSocketClient:
 
     def __init__(self, *, broadcaster_user_id: str, bot_user_id: str,
                  subscription_client: TwitchEventSubSubscriptionClient,
+                 broadcaster_subscription_client=None,
                  on_event, on_status=None, websocket_factory=None,
                  clock=None, sleeper=None):
         import time
@@ -379,6 +397,7 @@ class TwitchEventSubWebSocketClient:
         self.broadcaster_user_id = broadcaster_user_id
         self.bot_user_id = bot_user_id
         self.subscription_client = subscription_client
+        self.broadcaster_subscription_client = broadcaster_subscription_client
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
         self._factory = websocket_factory
@@ -562,6 +581,10 @@ class TwitchEventSubWebSocketClient:
         raids = getattr(self.subscription_client, "subscribe_raids", None)
         if callable(raids):
             result["raids"] = raids(
+                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
+            )
+        if self.broadcaster_subscription_client is not None:
+            result["channel_subscriptions"] = self.broadcaster_subscription_client.subscribe_channel_subscriptions(
                 broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
             )
         self._session_id = session_id
