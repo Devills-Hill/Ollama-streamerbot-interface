@@ -3144,3 +3144,9 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add fault-injection regression coverage proving a partial backup is cleaned up and the active journal plus original evidence remain unchanged.
 - [x] Add fault-injection regression tests for file-fsync and directory-fsync failures, proving complete but durability-uncertain backups are retained for operator inspection.
 - [ ] Execute journal restore fault-injection tests locally; verify uncertain fully-written backups and directory metadata on the deployment filesystem. No GitHub Actions.
+
+
+- [x] Bound forensic active-journal backup reads to the journal maximum even if the source grows after its initial fstat; reject growth before allocating an unbounded copy.
+- [x] Apply the same bounded-read rule to restore-candidate reads and both final active-journal fingerprint checks, so concurrent file growth cannot cause unbounded memory consumption during recovery.
+- [x] Add a fault-injection regression test simulating an active journal that grows beyond the configured maximum while its forensic backup is being read.
+- [ ] Execute journal restore tests locally and exercise concurrent file-growth cases on the deployment filesystem. No GitHub Actions.
