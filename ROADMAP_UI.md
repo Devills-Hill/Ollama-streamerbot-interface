@@ -1389,3 +1389,6 @@
 ### December 23, 2026 — Native command event observation
 - [x] Runtime now observes and correlates incoming `Command.Triggered` events against the discovered command catalog and saved profiles, without sending output.
 - [ ] UI still needs bounded observation/acknowledgement diagnostics and clear delivery-identity status. Do not expose raw event payloads. Live responses remain disabled pending verified provider delivery identity.
+
+
+> December 23, 2026 V1.4 runtime import integrity repair: restored the two native command modules imported by the headless runtime after branch inspection found them missing. The observer remains no-output and the subscription planner only adds the documented command event when an enabled response-capable profile and validated catalog entry both exist. Focused tests and runtime import/smoke validation are still required; no live response path is enabled and the Python passthrough remains active.
