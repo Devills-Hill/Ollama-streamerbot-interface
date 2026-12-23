@@ -1,0 +1,88 @@
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+from action_definitions import ActionDefinitionStore
+from action_timer_scheduler import NativeActionTimerScheduler
+
+
+def action(interval=5, enabled=True):
+    return {
+        "schema_version": 1, "id": "timer-action", "name": "Timer action",
+        "group": "Timers", "description": "", "enabled": enabled,
+        "options": {"enabled": enabled, "concurrent": False, "always_run": False,
+                    "exclude_from_history": False, "offline_safe": False,
+                    "random_weight": 1, "queue": "default"},
+        "triggers": [{"id": "timer-trigger", "type": "timer.interval", "enabled": True,
+                      "config": {"interval_seconds": interval}}],
+        "subactions": [{"id": "log", "type": "log.write", "enabled": True,
+                        "name": "Tick", "config": {"message": "tick", "level": "info"}}],
+    }
+
+
+class NativeActionTimerSchedulerTests(unittest.TestCase):
+    def test_interval_validation_rejects_bool_and_out_of_bounds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            for value in (True, 4, 86401, "5"):
+                item = action(value)
+                with self.assertRaises(ValueError):
+                    store.save(item, 0)
+
+    def test_scheduler_queues_only_after_full_interval_and_never_catches_up(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+        submitted = []
+        safety = lambda: True
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: submitted.append((args, kwargs)) or "job")
+        scheduler._safety_check = safety
+        scheduler._tick()
+        self.assertEqual(submitted, [])
+        key = ("timer-action", "timer-trigger")
+        scheduler._deadlines[key] = time.monotonic() - 1
+        scheduler._tick()
+        self.assertEqual(len(submitted), 1)
+        self.assertEqual(submitted[0][1]["context"].arguments.snapshot()["event_type"], "timer.interval")
+        self.assertGreater(scheduler._deadlines[key], time.monotonic())
+
+    def test_disabled_actions_and_triggers_are_not_scheduled(self):
+        class Store:
+            def snapshot(self):
+                item = action()
+                item["enabled"] = False
+                return {"actions": [item]}
+        submitted = []
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: submitted.append(args))
+        scheduler._safety_check = lambda: True
+        scheduler._tick()
+        self.assertEqual(submitted, [])
+        self.assertEqual(scheduler.snapshot()["tracked_triggers"], 0)
+
+    def test_runtime_safety_denial_does_not_queue(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+        submitted = []
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: submitted.append(args))
+        scheduler._safety_check = lambda: False
+        scheduler._tick()
+        key = ("timer-action", "timer-trigger")
+        scheduler._deadlines[key] = time.monotonic() - 1
+        scheduler._tick()
+        self.assertEqual(submitted, [])
+
+    def test_stop_joins_scheduler_thread(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": []}
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: "job", poll_seconds=0.1)
+        scheduler.start(lambda: True)
+        scheduler.stop()
+        self.assertEqual(scheduler.snapshot()["status"], "stopped")
+
+
+if __name__ == "__main__":
+    unittest.main()
