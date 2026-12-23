@@ -3020,3 +3020,15 @@ Recovery boundary: an unavailable journal is not evidence that there were no int
 - [ ] Execute scheduler/journal/API tests locally and verify the full repair-and-restart procedure. No GitHub Actions.
 
 Safety boundary: the running scheduler never hot-swaps an unavailable or degraded journal. A repaired file alone does not reopen admissions; only a new process startup can establish a fresh validated journal and scheduler pair. No interrupted invocation is replayed.
+
+
+### Native Actions — dashboard restart-required journal recovery warning — December 23, 2026
+
+- [x] Carry the scheduler's explicit journal-recovery restart requirement into the native Actions service health snapshot.
+- [x] Include the restart requirement in scheduler degraded reasons so health consumers cannot mistake journal recovery for a generic warning.
+- [x] Show a prominent accessible Runtime Health warning explaining that file repair alone does not reopen admissions and that application restart is required.
+- [x] State the safety behavior in the warning: new actions remain blocked and interrupted invocations are reconciled without replay.
+- [x] Add service health regression coverage for unavailable journal state and restart-required diagnostics.
+- [ ] Execute action-service and browser/dashboard tests locally; verify warning clears only after a fresh process starts with a valid journal. No GitHub Actions.
+
+Operator procedure: stop the application, verify/repair or restore the durable invocation journal, then restart. Do not remove the journal merely to clear the warning; doing so could discard evidence of unknown external outcomes.
