@@ -339,6 +339,8 @@ class RecoveryCheckpointOutbox:
             raise ValueError("Restore preview identifier is invalid.")
         document, _ = self._validate_backup(backup)
         with self._lock:
+            if self._inflight:
+                raise RuntimeError("Checkpoint delivery is in flight; wait for it to finish before restoring.")
             preview = self.preview_restore(backup)
             if not hmac.compare_digest(preview["preview_id"], preview_id):
                 raise RuntimeError("Outbox restore preview is stale.")
