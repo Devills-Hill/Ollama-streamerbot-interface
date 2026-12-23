@@ -24,6 +24,28 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_service_shutdown_rejects_submissions_and_owned_scheduler_restarts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(definition(), 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            original = service.scheduler
+            service.shutdown(cancel_pending=True, wait=True)
+            self.assertTrue(original.is_stopped)
+            with self.assertRaises(Exception):
+                service.submit("native-test", safety_check=lambda: True)
+            service.start()
+            self.assertIsNot(service.scheduler, original)
+            job_id = service.submit("native-test", safety_check=lambda: True)
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                job = next((item for item in service.snapshot()["jobs"] if item["id"] == job_id), None)
+                if job and job["status"] in {"completed", "failed", "cancelled"}:
+                    break
+                time.sleep(0.01)
+            self.assertEqual(job["status"], "completed")
+            service.shutdown()
+
     def test_submit_requires_runtime_safety_interlock(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
