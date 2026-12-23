@@ -147,3 +147,19 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_subscription_trigger_matches_tier_and_gift_status(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift", channel_id="channel-1",
+            actor_id="gifter-1", occurred_at="2026-12-23T12:30:00Z",
+            delivery_id="gift-1", data={"broadcaster_user_id": "channel-1",
+                "tier": "2000", "is_gift": True})
+        matching = [action("gift-tier-two", "channel.subscription",
+            config={"tier": "2000", "is_gift": True})]
+        self.assertEqual([item[0] for item in router.route(event, matching)], ["gift-tier-two"])
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("not-gift", "channel.subscription", config={"is_gift": False})]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("wrong-tier", "channel.subscription", config={"tier": "3000"})]), [])
