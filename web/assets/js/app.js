@@ -5340,7 +5340,7 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,saveAllInFlight:false,targetElseId:null,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,setsWriteInFlight:false,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,saveAllInFlight:false,targetElseId:null,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,setsWriteInFlight:false,setsLoadGeneration:0,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
@@ -5794,9 +5794,9 @@ void initialiseDashboardAccess();
  };
  const withSubactionSetWrite=async operation=>{
   if(state.setsWriteInFlight){status("A reusable-set change is already in progress.");return}
-  state.setsWriteInFlight=true;renderSubactionSets();
+  state.setsWriteInFlight=true;state.setsLoadGeneration++;renderSubactionSets();
   try{return await operation()}
-  finally{state.setsWriteInFlight=false;renderSubactionSets()}
+  finally{state.setsWriteInFlight=false;state.setsLoadGeneration++;renderSubactionSets()}
  };
  const renderSubactionSets=()=>{
   const picker=byId("actions-subaction-set-picker");if(!picker)return;
@@ -5819,8 +5819,16 @@ void initialiseDashboardAccess();
   byId("actions-update-subaction-set").disabled=!current;
  };
  const loadSubactionSets=async()=>{
-  try{const data=await api("/api/v1/actions/subaction-sets",{feedback:false});state.setsRevision=data.revision;state.sets=Array.isArray(data.sets)?data.sets:[];renderSubactionSets()}
-  catch(error){status("Reusable sub-action sets unavailable: "+error.message)}
+  if(state.setsWriteInFlight)return;
+  const generation=++state.setsLoadGeneration;
+  try{
+   const data=await api("/api/v1/actions/subaction-sets",{feedback:false});
+   if(generation!==state.setsLoadGeneration||state.setsWriteInFlight)return;
+   if(!Number.isInteger(data.revision)||!Array.isArray(data.sets))throw new Error("Invalid reusable-set response.");
+   state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();
+  }catch(error){
+   if(generation===state.setsLoadGeneration&&!state.setsWriteInFlight)status("Reusable sub-action sets unavailable: "+error.message);
+  }
  };
  const regenerateSubactionIds=items=>items.forEach(node=>{
   node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
