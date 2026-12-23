@@ -506,3 +506,11 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added a focused regression test proving a current event is eligible while a provider transport is disconnected, while stale generations and stopped runtimes remain rejected.
 - [ ] Native EventSub must still be wired into the normalized bounded queue; provider lifecycle ownership, stream-state source reconciliation and native outbound delivery remain open.
 - [ ] Tests have not been executed. No live Twitch session or GitHub Actions.
+
+
+### EventSub reconnect handoff resilience — December 23, 2026
+
+- [x] Hardened the replacement-session welcome wait: if the previous WebSocket closes while Twitch is handing over to the reconnect URL, the new session continues waiting for its own welcome instead of treating the old socket closure as a failed reconnect.
+- [x] Added a fixture regression test covering an old-session close frame followed by a valid replacement welcome.
+- [ ] EventSub lifecycle tests remain unexecuted; reconnect behavior still needs deterministic end-to-end fixture validation and Twitch CLI/mock acceptance.
+- [ ] Runtime ownership, native event queue integration, native chat delivery and provider-independent stream-state/output gates remain open. No live Twitch connection was attempted; no GitHub Actions were used.
