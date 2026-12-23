@@ -554,6 +554,59 @@ class RecoveryCheckpointOutbox:
             if fd >= 0:
                 os.close(fd)
 
+    def _save_restore_document_pinned(self, document):
+        """Install a restored outbox through a pinned parent-directory descriptor."""
+        import secrets
+        parent = self.path.parent
+        parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        directory_fd = os.open(parent, flags)
+        temp_name = ".recovery-checkpoint-outbox-restore-" + secrets.token_hex(12) + ".tmp"
+        fd = -1
+        replaced = False
+        try:
+            pinned = os.fstat(directory_fd)
+            if not stat.S_ISDIR(pinned.st_mode):
+                raise OSError("Checkpoint outbox parent is not a directory.")
+            payload = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\\n").encode()
+            if len(payload) > MAX_BYTES:
+                raise ValueError("Outbox capacity exceeded.")
+            fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                         0o600, dir_fd=directory_fd)
+            if os.name == "posix":
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as handle:
+                fd = -1
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            current_fd = os.open(parent, flags)
+            try:
+                current = os.fstat(current_fd)
+                if (pinned.st_dev, pinned.st_ino) != (current.st_dev, current.st_ino):
+                    raise OSError("Checkpoint outbox parent changed before replacement.")
+            finally:
+                os.close(current_fd)
+            os.replace(temp_name, self.path.name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+            replaced = True
+            current_fd = os.open(parent, flags)
+            try:
+                current = os.fstat(current_fd)
+                if (pinned.st_dev, pinned.st_ino) != (current.st_dev, current.st_ino):
+                    raise OSError("Checkpoint outbox parent changed after replacement.")
+            finally:
+                os.close(current_fd)
+            os.fsync(directory_fd)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+            if not replaced:
+                try:
+                    os.unlink(temp_name, dir_fd=directory_fd)
+                except FileNotFoundError:
+                    pass
+            os.close(directory_fd)
+
     def restore_backup(self, backup, preview_id, confirmed=False):
         import hashlib
         import hmac
@@ -605,7 +658,7 @@ class RecoveryCheckpointOutbox:
             writer._document = document
             writer._storage_degraded = False
             try:
-                writer._save()
+                writer._save_restore_document_pinned(document)
             except OSError:
                 # The replacement may be visible even when directory fsync
                 # fails. Keep this process fail-closed until a fresh startup
