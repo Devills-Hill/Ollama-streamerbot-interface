@@ -5461,11 +5461,20 @@ void initialiseDashboardAccess();
    items.forEach((step,index)=>{
     const row=make("div");row.style.marginLeft=(depth*14)+"px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="6px";row.style.display="grid";row.style.gap="6px";
     row.append(make("strong",(index+1)+". "+step.type+" — "+(step.name||step.id)));
-    const controls=make("div");const up=make("button","↑","secondary"),down=make("button","↓","secondary"),remove=make("button","Delete","secondary");
-    [up,down,remove].forEach(b=>{b.type="button";controls.append(b)});
+    const controls=make("div");const up=make("button","↑","secondary"),down=make("button","↓","secondary"),duplicate=make("button","Duplicate","secondary"),remove=make("button","Delete","secondary");
+    [up,down,duplicate,remove].forEach(b=>{b.type="button";controls.append(b)});
     up.disabled=index===0;down.disabled=index===items.length-1;
     up.addEventListener("click",()=>{[items[index-1],items[index]]=[items[index],items[index-1]];markDirty();renderDetail()});
     down.addEventListener("click",()=>{[items[index+1],items[index]]=[items[index],items[index+1]];markDirty();renderDetail()});
+    duplicate.addEventListener("click",()=>{
+     const clone=JSON.parse(JSON.stringify(step));
+     const regenerateIds=node=>{
+      node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
+      if(Array.isArray(node.children))node.children.forEach(regenerateIds);
+     };
+     regenerateIds(clone);items.splice(index+1,0,clone);markDirty();renderDetail();
+     status("Sub-action duplicated, including nested children, with fresh IDs.");
+    });
     remove.addEventListener("click",()=>{items.splice(index,1);markDirty();renderDetail()});
     const enabled=make("input");enabled.type="checkbox";enabled.checked=step.enabled;const label=make("label","Enabled ");label.prepend(enabled);controls.append(label);enabled.addEventListener("change",()=>{step.enabled=enabled.checked;markDirty()});
     row.append(controls);
