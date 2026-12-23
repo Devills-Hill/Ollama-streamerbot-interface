@@ -85,6 +85,8 @@ class NativeActionsEditorTests(unittest.TestCase):
         self.assertIn('api("/api/v1/actions/definitions/save"', script)
         self.assertIn('api("/api/v1/actions/definitions/delete"', script)
         self.assertIn("no action was queued or executed", script)
+        self.assertIn('id="actions-run"', html)
+        self.assertIn('api("/api/v1/actions/native/execute"', script)
         self.assertIn("expected_revision:state.revision", script)
 
 class NativeActionDefinitionApiContractTests(unittest.TestCase):
