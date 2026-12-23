@@ -372,3 +372,10 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Explicit retry release refuses to remove an ID while its event is still pending, preventing a concurrent caller from enqueueing a second copy during processing.
 - [x] Added regression coverage for pending-ID eviction protection and concurrent submissions of the same delivery ID (exactly one enqueue expected).
 - [ ] Execute focused queue/service suites and add worker-level stress tests. This remains process-local deduplication; restart durability, provider identity scope, and exactly-once outbound delivery are not established. No live dispatch integration; Python passthrough remains active. No GitHub Actions were used.
+
+
+### December 23, 2026 — Queue lifecycle regression follow-up
+- [x] Corrected the older dedupe-eviction test to reflect the new invariant: pending IDs remain duplicates until their work completes; only completed historical IDs are eligible for bounded eviction.
+- [x] Generic `run_one()` now releases the delivery ID after a handler exception, allowing a transient failure to be retried. Successful generic worker processing retains the ID in the historical dedupe cache.
+- [x] Added regression coverage for same-ID retry after a generic worker failure.
+- [ ] Execute queue and service tests in the project's local/container workflow; tests have not been run in this session. Multi-worker stress and process-restart durability remain outstanding. The service is still not wired into the live WebSocket dispatcher or outbound delivery; Python passthrough remains active. No GitHub Actions.
