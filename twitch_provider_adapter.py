@@ -63,6 +63,27 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id},
             },
         }
+    if event.event_type == "channel.reward_redemption":
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch reward redemption has an invalid broadcaster identity.")
+        user_id, login, display = data.get("user_id"), data.get("user_login"), data.get("user_name")
+        reward = data.get("reward")
+        if (not all(isinstance(value, str) and value.strip() for value in (user_id, login, display))
+                or not isinstance(reward, dict)):
+            raise ValueError("Normalized Twitch reward redemption is incomplete.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": "RewardRedemption",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "redemption": data,
+                "user": {"userId": user_id, "userLogin": login, "userName": display},
+                "reward": dict(reward),
+                "user_input": data.get("user_input", ""),
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id},
+            },
+        }
     if event.event_type in {
         "channel.subscribe", "channel.subscription.gift",
         "channel.subscription.message", "channel.subscription.end",
