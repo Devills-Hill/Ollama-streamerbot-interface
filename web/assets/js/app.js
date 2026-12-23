@@ -1098,7 +1098,7 @@ async function refreshTwitchOAuthStatus(){
   status.textContent=result.connected
    ?"Connected as "+result.login+" (ID "+result.user_id+"). Scopes: "+(Array.isArray(result.scopes)?result.scopes.join(", "):"unavailable")+"."
    :(result.configured?"Application credentials ready; no bot account connected.":"Configure Twitch application credentials first.");
-  $("twitch-oauth-connect").disabled=!result.configured||result.connected;
+  $("twitch-oauth-connect").disabled=!result.configured||(result.connected&&!(result.missing_required_scopes?.length));
   $("twitch-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load Twitch account status: "+error.message}
 }
