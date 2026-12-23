@@ -522,3 +522,15 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added a focused fixture asserting the exception is classified as transient, so the reconnect handoff can tolerate old-session termination consistently.
 - [ ] Runtime ownership, native queue integration and provider-independent stream-state/output gates remain open. The generic event-reaction pipeline still intentionally retains its existing safety checks; do not remove its compatibility connection checks until a provider-neutral stream-state and delivery authority is available.
 - [ ] Tests remain unexecuted; no live Twitch or mock-server connection was attempted. No GitHub Actions were used.
+
+
+## Native Twitch Helix chat sender — December 23, 2026
+
+- [x] Added `twitch_chat_sender.py` as a transport-only implementation of Helix Send Chat Message using the separately authorized bot user token and the configured broadcaster ID.
+- [x] Sender derives the sender ID from the validated OAuth token-store identity, requires `user:write:chat`, and keeps broadcaster and bot identities distinct.
+- [x] Maps confirmed `is_sent` acknowledgements to `sent`, policy/auth rejection to non-retryable outcomes, rate-limit/server failures to retryable outcomes, and request timeouts or ambiguous acknowledgements to `unknown` to avoid duplicate public messages.
+- [x] Bounds message and response sizes, applies explicit network timeouts, and returns sanitized diagnostics without token, response-body or exception text leakage.
+- [x] Added offline fixture tests for successful delivery identity/headers/body, rejected acknowledgement, missing scope, timeout ambiguity, rate limiting and platform rejection in `tests/test_twitch_chat_sender.py`.
+- [ ] Tests have been committed but not executed in this remote GitHub-only session. No live Twitch chat message has been sent.
+- [ ] The sender is not yet registered as a runtime provider adapter or wired to the final runtime output interlock. Runtime-owned provider lifecycle, broadcaster configuration/verification, native event queue integration, and provider-independent stream-state/output gates remain open. No GitHub Actions were used.
+- [ ] Next: integrate the sender behind a native Twitch provider adapter while retaining the existing final safety interlock, and add tests proving native output is impossible when stream state, permissions, emergency stop or session generation are invalid.
