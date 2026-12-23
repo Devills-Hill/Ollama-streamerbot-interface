@@ -3671,3 +3671,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Run trusted-anchor startup validation even when the external webhook is not configured, so temporarily disabling delivery cannot bypass rollback detection.
 - [x] Add regression coverage for anchor mismatch with webhook delivery disabled.
+
+- [x] Distinguish an unavailable/corrupt anchor store from an externally supplied checkpoint that simply does not match the active chain at the pin API boundary.
