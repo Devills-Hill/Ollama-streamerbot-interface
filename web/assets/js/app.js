@@ -6229,6 +6229,7 @@ void initialiseDashboardAccess();
    const pending=outbox.pending;
    if(outbox.status==="unavailable"&&outbox.process_lock==="unavailable")checkpointDeliveryStatus.textContent="Outbox ownership lock unavailable · another process may already own this data directory, or the lock file is unsafe. Do not start a second writer or attempt restore; stop the other process and inspect the lock file before restarting.";
    else if(outbox.status==="unavailable")checkpointDeliveryStatus.textContent="Outbox unavailable · "+(outbox.category||"unknown")+" · delivery is fail-closed. A verified external backup can now be previewed and restored below; the unreadable active file is preserved as evidence before replacement.";
+   else if(outbox.status==="degraded"&&outbox.storage_degraded===true)checkpointDeliveryStatus.textContent="Outbox storage persistence failed · in-memory and on-disk state may differ. Backup export, restore and delivery are blocked. Keep the process stopped and restart only after inspecting the outbox and filesystem.";
    else if(outbox.status==="degraded")checkpointDeliveryStatus.textContent="Outbox restore durability uncertain · preserve active evidence and restart only after inspecting storage. Mutations and delivery are blocked.";
    else if(outbox.status==="restored_restart_required")checkpointDeliveryStatus.textContent="Verified backup installed over the unavailable outbox. Restart the backend before delivery resumes; no checkpoint was sent or replayed by restore.";
    else if(!publisher.configured)checkpointDeliveryStatus.textContent="Not configured · set the HTTPS receiver URL and HMAC secret in the private environment file.";
@@ -6241,7 +6242,11 @@ void initialiseDashboardAccess();
     +(pending?.last_error_category?" · last error "+pending.last_error_category:"")
     +(outbox.in_flight?" · delivery in progress":"")
     +(outbox.restart_required?" · restart required before delivery resumes":"");
+   const outboxMutationBlocked=outbox.status==="degraded"||outbox.status==="restored_restart_required"||outbox.process_lock==="unavailable";
    if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured||outbox.status!=="healthy"||outbox.restart_required===true;
+   if(outboxExportButton)outboxExportButton.disabled=outboxMutationBlocked;
+   if(outboxPreviewButton)outboxPreviewButton.disabled=outboxMutationBlocked;
+   if(outboxRestoreButton)outboxRestoreButton.disabled=outboxMutationBlocked||!validatedOutboxBackup||!validatedOutboxPreview;
    const deadLetterRoot=$("actions-recovery-checkpoint-dead-letter");
    if(deadLetterRoot){
     deadLetterRoot.replaceChildren();
