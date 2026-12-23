@@ -1186,6 +1186,72 @@ def get_runtime():
                 LOG.warning("Native action queue policy recovery failed: storage unavailable.")
         return RUNTIME
 
+def _queue_policy_repair_preview(saved_queues: list[dict], live_queues: list[dict], direction: str) -> dict:
+    """Build a bounded, read-only before/after plan for one repair direction."""
+    fields = ("capacity", "workers", "action_capacity_percent", "action_worker_percent")
+    defaults = {"capacity": 100, "workers": 1, "action_capacity_percent": 25, "action_worker_percent": 50}
+    saved_by_id = {item["id"]: item for item in saved_queues}
+    live_by_id = {item["id"]: item for item in live_queues}
+    changes = []
+    if direction == "saved_to_runtime":
+        for queue_id in sorted(set(saved_by_id) | set(live_by_id)):
+            saved = saved_by_id.get(queue_id)
+            live = live_by_id.get(queue_id)
+            target = saved if saved is not None else defaults
+            current = live if live is not None else {}
+            field_changes = [
+                {"field": field, "before": current.get(field), "after": target[field]}
+                for field in fields if current.get(field) != target[field]
+            ]
+            if field_changes:
+                changes.append({
+                    "queue_id": queue_id,
+                    "operation": "create" if live is None else ("reset_to_defaults" if saved is None else "update"),
+                    "fields": field_changes,
+                    "pending": live.get("pending", 0) if live else 0,
+                    "running": live.get("running", 0) if live else 0,
+                    "paused": bool(live.get("paused", False)) if live else False,
+                })
+        requires_idle = True
+    elif direction == "live_to_saved":
+        for queue_id in sorted(set(saved_by_id) | set(live_by_id)):
+            saved = saved_by_id.get(queue_id)
+            live = live_by_id.get(queue_id)
+            if live is None:
+                changes.append({
+                    "queue_id": queue_id, "operation": "remove_saved_policy",
+                    "fields": [{"field": field, "before": saved[field], "after": None} for field in fields],
+                    "pending": 0, "running": 0, "paused": False,
+                })
+                continue
+            baseline = saved if saved is not None else defaults
+            field_changes = [
+                {"field": field, "before": baseline[field], "after": live[field]}
+                for field in fields if baseline[field] != live[field]
+            ]
+            if field_changes:
+                changes.append({
+                    "queue_id": queue_id,
+                    "operation": "create_saved_policy" if saved is None else "update_saved_policy",
+                    "fields": field_changes,
+                    "pending": live.get("pending", 0),
+                    "running": live.get("running", 0),
+                    "paused": bool(live.get("paused", False)),
+                })
+        requires_idle = False
+    else:
+        raise ValueError("Unknown queue policy repair direction.")
+    return {
+        "direction": direction,
+        "change_count": len(changes),
+        "changes": changes[:64],
+        "requires_idle_queues": requires_idle,
+        "blocked_queue_ids": [
+            item["queue_id"] for item in changes if requires_idle and (item["pending"] or item["running"])
+        ][:64],
+    }
+
+
 def _queue_policy_drift(saved_queues: list[dict], live_queues: list[dict]) -> list[dict]:
     """Compare durable queue policy with the live scheduler without mutating either."""
     fields = ("capacity", "workers", "action_capacity_percent", "action_worker_percent")
@@ -2282,6 +2348,35 @@ class Handler(BaseHTTPRequestHandler):
                     "drift": [],
                 })
             self.send_json(200, recovery)
+        elif urlsplit(self.path).path == "/api/v1/actions/queues/policy-preview":
+            try:
+                query = parse_qs(urlsplit(self.path).query, strict_parsing=True)
+                direction_values = query.get("direction", [])
+                if len(direction_values) != 1:
+                    raise ValueError("Specify exactly one queue policy preview direction.")
+                direction = direction_values[0]
+                with QUEUE_POLICY_LOCK:
+                    with RUNTIME_LOCK:
+                        runtime = RUNTIME
+                        recovery = dict(QUEUE_POLICY_RECOVERY)
+                    if runtime is None:
+                        self.send_json(409, {"error": "Start the runtime before previewing queue policy repairs."})
+                        return
+                    if recovery.get("status") == "recovery_error":
+                        self.send_json(409, {"error": "Resolve the existing queue policy recovery state before previewing a repair."})
+                        return
+                    saved = QUEUE_POLICY_STORE.snapshot()["queues"]
+                    live = runtime.native_action_service.snapshot()["queues"]
+                    preview = _queue_policy_repair_preview(saved, live, direction)
+                    self.send_json(200, {
+                        "drift_status": "detected" if _queue_policy_drift(saved, live) else "clear",
+                        "preview": preview,
+                        "generated_at": datetime.now(timezone.utc).isoformat(),
+                    })
+            except ValueError as exc:
+                self.send_json(400, {"error": str(exc)[:200]})
+            except (OSError, UnicodeError, json.JSONDecodeError):
+                self.send_json(500, {"error": "Queue policy preview is unavailable because saved settings could not be read safely."})
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
                 query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
