@@ -721,3 +721,32 @@ class ConditionalExistenceOperatorSchemaTests(unittest.TestCase):
             }]
             with self.subTest(operator=operator), self.assertRaises(ValueError):
                 validate_action_definition(definition)
+
+
+class ConditionalMembershipOperatorSchemaTests(unittest.TestCase):
+    def test_membership_operators_accept_bounded_scalar_lists(self):
+        for operator in ("one_of", "not_one_of"):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Membership",
+                "config": {"source": "variable", "name": "role", "operator": operator,
+                           "value": ["vip", "moderator", None, 2, False]},
+                "children": [],
+            }]
+            normalized = validate_action_definition(definition)
+            self.assertEqual(normalized["subactions"][0]["config"]["value"],
+                             ["vip", "moderator", None, 2, False])
+
+    def test_membership_operators_reject_nested_values_and_oversized_lists(self):
+        for value in ([{"role": "vip"}], [["vip"]], list(range(101))):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Membership",
+                "config": {"source": "variable", "name": "role", "operator": "one_of",
+                           "value": value},
+                "children": [],
+            }]
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_action_definition(definition)
