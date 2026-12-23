@@ -16312,6 +16312,15 @@ def event_reaction_guidance(
         return "For this " + category + " status event (" + readable + "), report only supplied state and never claim recovery until confirmed."
     if "command" in name:
         return "For this " + category + " command event, acknowledge its actual purpose and supplied arguments without exposing internal commands or secrets."
+    if str(source or "").strip().casefold() == "elgato" and name == "wavelinkfilteradded":
+        return (
+            "Elgato.WaveLinkFilterAdded has no published WebSocket payload schema; the official event page "
+            "states No Schema Available and shows empty schema/example objects. Keep it opaque, silent and "
+            "non-reactive: ignore the entire data object and do not infer filter identity, name, type, "
+            "position, enabled/bypass state, settings, audio routing, device, profile, user, broadcaster, "
+            "timestamp or any other fact. Action trigger variables and sibling Wave Link event contracts "
+            "are not this event payload schema. No public reaction or side effect is authorized."
+        )
     return (
         "For this " + category + " event (" + readable + "), infer its purpose only from the event name and payload, "
         "then create a brief relevant in-character acknowledgement. Use supplied names and values only; never invent "
