@@ -2277,6 +2277,8 @@ class Handler(BaseHTTPRequestHandler):
             body_limit = 3 * 1024 * 1024
         elif self.path in {"/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview"}:
             body_limit = 42 * 1024 * 1024
+        elif self.path in {"/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview"}:
+            body_limit = 300 * 1024
         if length <= 0 or length > body_limit:
             raise ValueError("Request body is empty or too large")
         body = self.rfile.read(length)
@@ -2568,6 +2570,11 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {"error": "Invocation journal is unavailable or failed integrity validation."})
+        elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/backup":
+            try:
+                self.send_json(200, RECOVERY_CHECKPOINT_OUTBOX.export_backup())
+            except (OSError, ValueError):
+                self.send_json(503, {"error": "Checkpoint outbox backup could not be exported safely."})
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery":
             self.send_json(200, {
                 "publisher": RECOVERY_CHECKPOINT_PUBLISHER.snapshot(),
@@ -3093,7 +3100,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4980,6 +4987,45 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
                 return
 
+
+            if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview":
+                if not isinstance(payload, dict) or set(payload) != {"backup"}:
+                    self.send_json(400, {"error": "Exactly one outbox backup document is required."})
+                    return
+                try:
+                    self.send_json(200, RECOVERY_CHECKPOINT_OUTBOX.preview_restore(payload["backup"]))
+                except (ValueError, TypeError, KeyError):
+                    self.send_json(400, {"error": "Checkpoint outbox backup failed schema or integrity validation."})
+                except OSError:
+                    self.send_json(503, {"error": "Active checkpoint outbox is unavailable; restore preview cannot be bound safely."})
+                return
+            if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore":
+                if (not isinstance(payload, dict) or set(payload) != {"backup", "preview_id", "confirmation"}
+                        or payload.get("confirmation") != "RESTORE_VALIDATED_CHECKPOINT_OUTBOX"):
+                    self.send_json(400, {"error": "Validated backup, preview_id and exact restore confirmation are required."})
+                    return
+                try:
+                    result = RECOVERY_CHECKPOINT_OUTBOX.restore_backup(
+                        payload["backup"], payload["preview_id"], confirmed=True
+                    )
+                except RuntimeError:
+                    self.send_json(409, {"error": "Checkpoint outbox changed after preview; generate a new preview."})
+                    return
+                except (ValueError, TypeError, KeyError):
+                    self.send_json(400, {"error": "Checkpoint outbox backup failed validation or confirmation."})
+                    return
+                except OSError:
+                    self.send_json(503, {"error": "Checkpoint outbox could not be installed safely; preserve the active backup and inspect storage."})
+                    return
+                try:
+                    append_audit_event("native_action_invocation_outbox_restored", {
+                        "backup_sha256": payload["backup"]["document_sha256"],
+                        "outcome": "outbox_restored", "replayed": False,
+                    })
+                except Exception:
+                    LOG.error("Outbox restore completed but its follow-up audit notification failed.")
+                self.send_json(200, result)
+                return
             if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue":
                 if (not isinstance(payload, dict) or set(payload) != {"confirmation", "checkpoint_id"}
                         or payload.get("confirmation") != "REQUEUE_EXHAUSTED_RECOVERY_CHECKPOINT"):
