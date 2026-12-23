@@ -312,3 +312,15 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added `tests/test_twitch_helix.py` for headers, parameters, mapping, empty results, count limits, auth invalidation, 429/5xx, malformed/oversized responses and redaction.
 - [ ] Mocked tests have been added but not executed. The Helix client is not yet wired into runtime viewer resolution or dashboard configuration.
 - [ ] Next: integrate native resolver behind an explicit provider selection/fallback policy, then add credential management UI and validate the focused test suite locally. No GitHub Actions were used.
+
+
+## Runtime integration of native Twitch viewer lookup — December 23, 2026
+
+- [x] Added an explicit `native_twitch_viewer_lookup_enabled` runtime setting gate. The default/absent setting preserves the existing compatibility-provider lookup path.
+- [x] When explicitly enabled, runtime viewer resolution uses the native Helix client and secure application credential/token providers; it no longer requires a compatibility-provider connection for this operation.
+- [x] Native resolution can find users who are not present in the current active-viewer list.
+- [x] A native not-found result fails closed and does not silently fall back to the compatibility viewer catalogue, avoiding mixed identity-source semantics.
+- [x] Runtime integration tests cover native resolution without a compatibility connection and no-fallback behavior for missing users.
+- [ ] Native lookup is not enabled by default and no dashboard control has been added. Credential configuration still uses the private file/environment mechanism.
+- [ ] Tests have been added but not executed. Validate credential/token/Helix/runtime test modules locally before enabling this setting in a release.
+- [ ] Next: add authenticated dashboard credential management and an explicit source selector/status display, then execute the focused tests and fix any failures. No GitHub Actions were used.
