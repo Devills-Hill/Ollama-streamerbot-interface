@@ -283,6 +283,21 @@ bash restore.sh /secure/path/localcast-ai-backup
 
 Never use `docker compose down -v` as a routine stop/update command. The `-v` option removes named volumes.
 
+### External invocation-recovery checkpoints
+
+The independent invocation-recovery audit can automatically publish a signed chain-head checkpoint to an operator-controlled HTTPS receiver. This is optional and disabled unless both environment variables are configured in `.env`:
+
+```dotenv
+RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL=https://your-controlled-receiver.example/checkpoints
+RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET=<private-random-secret-at-least-32-bytes>
+```
+
+Keep the secret private and use a receiver you control. The backend sends a small JSON document containing the checkpoint and schema identifier. The `X-Invocation-Checkpoint-Signature` header contains an HMAC-SHA256 signature over the exact request body (`sha256=<hex>`); the receiver must verify it with the same secret using a constant-time comparison. Requests use TLS, bounded connect/read timeouts, and redirects are not followed. The destination URL and secret are never returned by dashboard APIs or included in delivery diagnostics.
+
+Every new invocation-recovery audit event triggers a best-effort checkpoint delivery after the local hash-chain append is durable. A remote outage does not undo or block local audit persistence. Failed deliveries are visible in **Actions → History → Invocation journal recovery audit** and can be retried explicitly from the dashboard. The receiver should store checkpoints append-only and independently; HTTP success confirms receipt by the endpoint, not durable retention unless that receiver guarantees it.
+
+This mechanism sends chain-head checkpoints, not the full audit log. Continue retaining exported checkpoint files outside the application's control. The HMAC authenticates deliveries to the configured receiver; it does not prevent an attacker with access to both the application configuration and receiver secret from forging deliveries.
+
 ## Troubleshooting
 
 ### The dashboard does not open
