@@ -14835,6 +14835,13 @@ def test_elgato_control_center_device_temperature_changed_is_opaque_and_source_i
     )
     assert "OPAQUE EVENT: Elgato.ControlCenterDeviceTemperatureChanged" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "opaque and silent", "generated JSONSchemaFaker examples",
+        "sibling event contracts are not WebSocket payload schema",
+    ):
+        assert phrase in result
     for secret in (
         "91.7", "197.06", "C", "celsius", "private-sensor", "80",
         "overheating", "Private Light", "private-device-id", "Private device",
