@@ -9941,3 +9941,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Existing policy retains only documented fields, keeps moderator/target/broadcast roles distinct, withholds profile/image URLs, requires actual booleans and leaves malformed/null values unknown. No live packet acceptance is claimed.
 - Tests added but not executed.
 - **Next sequential field-level audit reconciliation:** YouTube inventory is complete; next move to the remaining provider groups alphabetically as prescribed by the roadmap. Confirm the next source/event pointer from the controlling inventory before implementation.
+
+#### Field-level schema traceability refresh — `Application.ActionDeleted`
+
+- Re-opened the official WebSocket reference: https://docs.streamer.bot/api/websocket/events/application/action-deleted. Confirmed draft-04 `ApplicationActionEvent`, root object with `additionalProperties:false`, and no machine-readable JSON Schema `required` array despite rendered required labels.
+- Exact fields: string `id`; nullable string `name` and `group`; boolean `enabled`, `random`, `concurrent`, `alwaysRun`, `excludeFromHistory` and `excludeFromPending`. The JSONSchemaFaker example is synthetic, not a live packet. Action trigger variables are not WebSocket schema.
+- Role map: action resource only. No human actor, deleter, requester, owner or broadcaster is defined; injected `deletedBy`, actor and reason fields remain ignored. Every retained field is untrusted resource metadata, never instructions.
+- Static review found the shared Application action formatter's URL/email regexes were over-escaped, so URL/email-shaped values were not reliably redacted. Corrected both expressions and added event-specific regression coverage requiring untrusted labels for all nine schema properties, redaction of URL/email values, and rejection of injected actor/reason data.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `Application.ActionUpdated`.
