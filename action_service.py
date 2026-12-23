@@ -6,6 +6,7 @@ against its safety interlocks at the transport boundary.
 """
 from __future__ import annotations
 
+import logging
 import random
 import threading
 import time
@@ -99,6 +100,26 @@ class NativeActionService:
                     return None
                 cancellation.wait(min(remaining, 0.05))
 
+        def write_log(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            template = config.get("message")
+            level = config.get("level", "info")
+            levels = {
+                "debug": logging.DEBUG, "info": logging.INFO,
+                "warning": logging.WARNING, "error": logging.ERROR,
+            }
+            if not isinstance(template, str) or not template.strip() or len(template) > 2000 or level not in levels:
+                return StepExecutionOutcome("Log write configuration is invalid.")
+            try:
+                message = interpolate_template(template, context.arguments, context.variables)
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Log message interpolation failed.")
+            if len(message) > 2000 or cancellation.is_set():
+                return StepExecutionOutcome("Log message exceeds the supported limit or execution was cancelled.")
+            logging.getLogger("native_actions").log(levels[level], "%s", message)
+            return None
+
         def run_nested_action(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -180,6 +201,7 @@ class NativeActionService:
             ("random.number", random_number),
             ("delay", delay),
             ("action.run", run_nested_action),
+            ("log.write", write_log),
         ):
             if self.executors.get(kind) is None:
                 self.executors.register(kind, executor)
