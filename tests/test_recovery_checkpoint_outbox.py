@@ -138,6 +138,21 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 box.restore_backup(backup, preview["preview_id"], confirmed=True)
 
+    def test_uncertain_restore_write_fails_closed_until_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            backup = box.export_backup()
+            preview = box.preview_restore(backup)
+            with unittest.mock.patch.object(RecoveryCheckpointOutbox, "_save", side_effect=OSError("fsync")):
+                with self.assertRaises(OSError):
+                    box.restore_backup(backup, preview["preview_id"], confirmed=True)
+            snapshot = box.snapshot()
+            self.assertEqual(snapshot["status"], "degraded")
+            self.assertTrue(snapshot["restart_required"])
+            self.assertTrue(snapshot["recovery_required"])
+            self.assertIsNone(box.claim_due())
+
     def test_restore_refuses_while_delivery_is_in_flight(self):
         with tempfile.TemporaryDirectory() as directory:
             box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
