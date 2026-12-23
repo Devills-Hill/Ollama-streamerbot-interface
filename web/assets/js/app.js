@@ -5390,6 +5390,17 @@ void initialiseDashboardAccess();
      });
      return result;
     };
+   }else if(trigger.type==="channel.subscription"){
+    const draft={...trigger.config};
+    const field=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=key==="tier"?4:256;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    field("Platform filter (optional)","platform");field("Channel ID filter (optional)","channel_id");field("Actor ID filter (optional)","actor_id");
+    const tierWrap=make("label","Subscription tier (optional)");const tier=make("select");
+    [["","Any tier"],["1000","Tier 1"],["2000","Tier 2"],["3000","Tier 3"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;tier.append(option)});
+    tier.value=draft.tier||"";tier.addEventListener("change",()=>{draft.tier=tier.value});tierWrap.append(tier);row.append(tierWrap);
+    const gift=make("select");[["","Any subscription"],["true","Gifted"],["false","Not gifted"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;gift.append(option)});
+    gift.value=draft.is_gift===true?"true":draft.is_gift===false?"false":"";gift.addEventListener("change",()=>{draft.is_gift=gift.value===""?undefined:gift.value==="true"});
+    row.append(make("label","Gift status (optional)"),gift);
+    readConfig=()=>{const result={};["platform","channel_id","actor_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});if(draft.tier)result.tier=draft.tier;if(typeof draft.is_gift==="boolean")result.is_gift=draft.is_gift;return result};
    }else if(trigger.type==="chat.message"||trigger.type==="chat.command"){
     const draft={...trigger.config};
     const field=(label,key,placeholder="")=>{
