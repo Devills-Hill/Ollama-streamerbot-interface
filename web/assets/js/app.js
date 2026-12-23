@@ -6243,6 +6243,24 @@ void initialiseDashboardAccess();
      evidenceRoot.textContent="No preserved pre-restore outbox evidence files detected.";
     }
    }
+   const anchorEvidence=state.anchor_evidence||{};
+   if(evidenceRoot&&anchorEvidence.status!=="not_attempted"){
+    const section=document.createElement("section");section.className="card";
+    const title=document.createElement("strong");title.textContent="Recovery anchor evidence · "+(anchorEvidence.status||"unknown");section.append(title);
+    const explanation=document.createElement("p");explanation.className="muted";
+    explanation.textContent=anchorEvidence.status==="preserved"
+     ?"A private forensic copy of the damaged anchor was preserved. The original anchor remains untouched. This copy is unverified evidence, not a trusted anchor or a repair candidate. Export and retain it outside the application data directory before any recovery."
+     :anchorEvidence.status==="not_preserved"
+      ?"The anchor could not be preserved ("+(anchorEvidence.category||"unknown")+"). The original was not intentionally modified. Make a separate filesystem-level copy before attempting repair."
+      :"No damaged anchor file was present to preserve.";
+    section.append(explanation);
+    if(anchorEvidence.filename){
+     const detail=document.createElement("p");detail.className="muted";
+     detail.textContent=anchorEvidence.filename+" · "+(anchorEvidence.size_bytes??"unknown")+" bytes · SHA-256 "+(anchorEvidence.sha256||"unavailable");
+     section.append(detail);
+    }
+    evidenceRoot.append(section);
+   }
    const pending=outbox.pending;
    if(outbox.status==="unavailable"&&outbox.process_lock==="unavailable")checkpointDeliveryStatus.textContent="Outbox ownership lock unavailable · another process may already own this data directory, or the lock file is unsafe. Do not start a second writer or attempt restore; stop the other process and inspect the lock file before restarting.";
    else if(outbox.status==="unavailable")checkpointDeliveryStatus.textContent="Outbox unavailable · "+(outbox.category||"unknown")+" · delivery is fail-closed. A verified external backup can now be previewed and restored below; the unreadable active file is preserved as evidence before replacement.";
