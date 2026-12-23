@@ -6246,6 +6246,74 @@ void initialiseDashboardAccess();
   }catch(error){if(checkpointDeliveryStatus)checkpointDeliveryStatus.textContent="Checkpoint delivery retry failed: "+error.message}
   finally{checkpointDeliveryRetry.disabled=false}
  });
+
+ const outboxExportButton=$("actions-recovery-outbox-export");
+ const outboxExportStatus=$("actions-recovery-outbox-export-status");
+ const outboxInput=$("actions-recovery-outbox-backup-input");
+ const outboxPreviewButton=$("actions-recovery-outbox-preview");
+ const outboxRestoreButton=$("actions-recovery-outbox-restore");
+ const outboxRestoreStatus=$("actions-recovery-outbox-restore-status");
+ const outboxPreviewResult=$("actions-recovery-outbox-preview-result");
+ let validatedOutboxBackup=null,validatedOutboxPreview=null;
+ outboxExportButton?.addEventListener("click",async()=>{
+  outboxExportButton.disabled=true;
+  if(outboxExportStatus)outboxExportStatus.textContent="Exporting verified outbox…";
+  try{
+   const backup=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/backup");
+   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+   const url=URL.createObjectURL(blob),link=document.createElement("a");
+   link.href=url;link.download="recovery-checkpoint-outbox-backup.json";
+   document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+   if(outboxExportStatus)outboxExportStatus.textContent="Backup exported. Store it separately from the application data volume.";
+  }catch(error){if(outboxExportStatus)outboxExportStatus.textContent="Outbox export failed: "+error.message}
+  finally{outboxExportButton.disabled=false}
+ });
+ const clearOutboxRestorePreview=()=>{
+  validatedOutboxBackup=null;validatedOutboxPreview=null;
+  if(outboxRestoreButton)outboxRestoreButton.disabled=true;
+  if(outboxPreviewResult)outboxPreviewResult.textContent="";
+ };
+ outboxInput?.addEventListener("input",clearOutboxRestorePreview);
+ outboxPreviewButton?.addEventListener("click",async()=>{
+  outboxPreviewButton.disabled=true;clearOutboxRestorePreview();
+  if(outboxRestoreStatus)outboxRestoreStatus.textContent="Validating backup and comparing with active outbox…";
+  try{
+   let backup;try{backup=JSON.parse(outboxInput.value)}catch(_){throw new Error("Backup must be valid JSON.")}
+   const preview=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview",{
+    method:"POST",body:JSON.stringify({backup})
+   });
+   validatedOutboxBackup=backup;validatedOutboxPreview=preview;
+   if(outboxPreviewResult)outboxPreviewResult.textContent=JSON.stringify(preview,null,2);
+   if(outboxRestoreButton)outboxRestoreButton.disabled=false;
+   if(outboxRestoreStatus)outboxRestoreStatus.textContent="Backup integrity and schema verified. Review the preview before restoring.";
+  }catch(error){if(outboxRestoreStatus)outboxRestoreStatus.textContent="Outbox restore preview failed: "+error.message}
+  finally{outboxPreviewButton.disabled=false}
+ });
+ outboxRestoreButton?.addEventListener("click",async()=>{
+  if(!validatedOutboxBackup||!validatedOutboxPreview)return;
+  const preview=validatedOutboxPreview;
+  const summary="Restore checkpoint outbox revision "+preview.backup_revision+" over active revision "+preview.active_revision+"?\\n"+
+   "Backup history entries: "+preview.backup_history_count+". Pending checkpoint in backup: "+(preview.backup_pending?"yes":"no")+".\\n"+
+   "The active outbox will first be preserved as a private evidence file. This operation does not send or replay pending delivery.";
+  if(!window.confirm(summary))return;
+  outboxRestoreButton.disabled=true;
+  if(outboxRestoreStatus)outboxRestoreStatus.textContent="Preserving active outbox and installing validated backup…";
+  try{
+   const result=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore",{
+    method:"POST",body:JSON.stringify({
+     backup:validatedOutboxBackup,preview_id:preview.preview_id,
+     confirmation:"RESTORE_VALIDATED_CHECKPOINT_OUTBOX"
+    })
+   });
+   if(outboxPreviewResult)outboxPreviewResult.textContent=JSON.stringify(result,null,2);
+   if(outboxRestoreStatus)outboxRestoreStatus.textContent="Restored. Active outbox evidence: "+result.active_backup.filename+" · SHA-256 "+result.active_backup.sha256+". Pending delivery was not replayed; restart required.";
+   clearOutboxRestorePreview();
+   await refreshCheckpointDeliveryStatus();
+  }catch(error){
+   if(outboxRestoreStatus)outboxRestoreStatus.textContent="Outbox restore failed: "+error.message;
+   outboxRestoreButton.disabled=false;
+  }
+ });
  void refreshCheckpointDeliveryStatus();
  $("actions-invocation-recovery-audit-refresh")?.addEventListener("click",()=>void refreshInvocationRecoveryAudit());
  $("actions-moderation-audit-refresh")?.addEventListener("click",()=>void refreshModerationAudit());
