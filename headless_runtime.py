@@ -1389,7 +1389,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.event_reaction_in_flight.discard(event_key)
             self._log(f"Optional event reaction worker could not start: {type(exc).__name__}.")
 
-    def _provider_adapter_for_output(self) -> StreamerBotProviderAdapter | None:
+    def _active_provider_adapter(self) -> StreamerBotProviderAdapter | None:
         """Return the active adapter, adopting legacy injected connections for compatibility."""
         with self._lock:
             if self.provider_adapter is not None:
@@ -2149,41 +2149,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._current_viewer = ""
 
     def resolve_twitch_user_id(self, username: str) -> str:
-        """Resolve a Twitch login/display name through Streamer.bot's active-viewer API."""
+        """Resolve a Twitch viewer through the active provider adapter."""
         name = str(username or "").strip().lstrip("@")
         if not name or len(name) > 64:
             raise ValueError("A Twitch username is required to resolve the command viewer.")
-        connection = self.connection
-        if not self.connected.is_set() or connection is None:
-            raise ConnectionError("Streamer.bot is not connected; cannot resolve the command viewer.")
-        response = connection.request("GetActiveViewers", timeout=8)
-        viewers = response.get("viewers", [])
-        if not isinstance(viewers, list):
-            raise RuntimeError("Streamer.bot returned an invalid active-viewer list.")
-        needle = name.casefold()
-        matches = []
-        display_matches = []
-        for viewer in viewers:
-            if not isinstance(viewer, dict) or str(viewer.get("type", "")).casefold() != "twitch":
-                continue
-            user_id = str(viewer.get("id", "")).strip()
-            if not user_id.isdigit():
-                continue
-            login = str(viewer.get("login", "")).strip().casefold()
-            display = str(viewer.get("display", "")).strip().casefold()
-            if login == needle:
-                matches.append(user_id)
-            elif display == needle:
-                display_matches.append(user_id)
-        candidates = list(dict.fromkeys(matches or display_matches))
-        if len(candidates) == 1:
-            return candidates[0]
-        if len(candidates) > 1:
-            raise LookupError("Streamer.bot returned multiple Twitch viewers with that display name; use the Twitch login.")
-        raise LookupError(
-            f"Streamer.bot could not find Twitch viewer '{name}' in its active-viewer list. "
-            "Use the viewer's Twitch login and make sure they are present in chat."
-        )
+        if not self.connected.is_set():
+            raise ConnectionError("The provider is not connected; cannot resolve the command viewer.")
+        adapter = self._active_provider_adapter()
+        if adapter is None:
+            raise ConnectionError("No provider is available to resolve the command viewer.")
+        return adapter.resolve_viewer(name, "twitch").user_id
 
     @staticmethod
     def _pp_rng_joke_reply(measurement: int) -> str:
