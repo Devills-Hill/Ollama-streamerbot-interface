@@ -261,3 +261,11 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] Restored both modules with narrow, fail-closed contracts: observer only validates/correlates and emits bounded metadata; subscription planner preserves configured subscriptions and adds only Command.Triggered when an enabled non-observe-only command profile exists and the validated event catalog advertises it.
 - [ ] Add and run focused tests for both restored modules, verify exact GetEvents catalog shape against current protocol validation, and run a runtime import/smoke test before claiming the runtime path healthy.
 - [ ] This repair does not enable command responses, resolve delivery identity, or retire the Python passthrough. No GitHub Actions were used.
+
+
+### December 23, 2026 — GetEvents shape correction and focused regression coverage
+- [x] Corrected the subscription planner to consume the actual validated GetEvents shape (`events` as a category-keyed object whose values are arrays of event-name strings or `{name: ...}` descriptors). The previous planner expected a flat list, so it would silently fail to add the command subscription for the protocol's real response.
+- [x] Planner now preserves existing categories/events, rejects malformed configured subscription shapes, handles category/event casing, requires exactly one advertised Command.Triggered descriptor, and adds no subscription for disabled, observe-only or redeem-only profiles.
+- [x] Added focused tests for observer metadata redaction, malformed/unavailable/ambiguous inputs, verified event catalog formats, subscription preservation, duplicate prevention and safe no-subscription cases.
+- [ ] Tests are committed but not executed in this environment. Runtime import/smoke test and live Streamer.bot acknowledgement validation remain outstanding.
+- [ ] No response dispatch is enabled; delivery identity remains unverified and the Python passthrough remains active. No GitHub Actions were used.
