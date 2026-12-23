@@ -22,6 +22,7 @@ from personality import PersonalityEngine
 from character_continuity import load_curiosity_context, read_curiosity_store_file
 from streamerbot_connection import StreamerBotConnection
 from streamerbot_provider_adapter import StreamerBotProviderAdapter, normalized_twitch_event_to_runtime
+from twitch_provider_adapter import NativeTwitchProviderAdapter
 from provider_registry import ProviderRegistry
 from provider_contracts import NormalizedEvent, OutboundMessage
 from twitch_credentials import read_twitch_credentials
@@ -115,6 +116,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.reply_worker: threading.Thread | None = None
         self.connection: StreamerBotConnection | None = None
         self.provider_adapter: StreamerBotProviderAdapter | None = None
+        self.native_twitch_adapter: NativeTwitchProviderAdapter | None = None
         self.provider_registry = ProviderRegistry()
         self._native_twitch_helix_client: TwitchHelixClient | None = None
         self._native_twitch_credential_id = ""
@@ -415,6 +417,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
         self.native_action_service.start()
         settings = self.settings_provider()
+        if settings.get("provider_mode", "compatibility") == "native_twitch":
+            self._start_native_twitch_locked(settings)
+            return
         streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
         streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
         configured_url = str(settings.get("stream_url") or "").strip()
@@ -500,6 +505,89 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lifecycle_lock:
             self._stop_locked()
 
+    def _start_native_twitch_locked(self, settings: dict[str, Any]) -> None:
+        broadcaster_id = settings.get("twitch_broadcaster_user_id")
+        if not isinstance(broadcaster_id, str) or not broadcaster_id.strip():
+            raise ValueError("Configure the Twitch broadcaster user ID before selecting native Twitch.")
+        self.stop_event.clear()
+        with self._lock:
+            self._connection_generation += 1
+            generation = self._connection_generation
+            self.session_generation += 1
+            self.connected.clear()
+            self.stream_live.clear()
+            self.stream_state = "unknown"
+            self.stream_state_source = "none"
+            self.stream_state_checked_at = ""
+            self.stream_state_detail = "Waiting for native Twitch EventSub lifecycle confirmation."
+            self._stream_state_revision += 1
+            self.capabilities = {}
+            self.capability_status = "connecting"
+        self.connection = None
+        self.provider_adapter = None
+        self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
+        self.worker.start()
+        self.native_twitch_adapter = NativeTwitchProviderAdapter(
+            data_dir=self.data_dir,
+            broadcaster_user_id=broadcaster_id.strip(),
+            on_event=self.queue_normalized_provider_event,
+            on_status=lambda state, detail="": self._native_twitch_status(
+                state, detail, generation,
+            ),
+        )
+        identity = self.provider_registry.register(self.native_twitch_adapter)
+        self._runtime_start_settings = {
+            "provider_mode": "native_twitch",
+            "twitch_broadcaster_user_id": broadcaster_id.strip(),
+        }
+        self._runtime_connection_url_source = "native Twitch EventSub"
+        self._runtime_started_monotonic = time.monotonic()
+        self._last_response_at = ""
+        self._last_response_latency_ms = None
+        self._reset_stream_context()
+        self._ensure_background_workers()
+        try:
+            self.provider_registry.connect(identity)
+        except Exception:
+            self.provider_registry.unregister(identity)
+            self.native_twitch_adapter = None
+            self.stop_event.set()
+            self._discard_queued_events()
+            self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
+            raise
+        self._status("Starting native Twitch")
+
+    def _native_twitch_status(self, state: str, detail: str = "", generation: int | None = None) -> None:
+        with self._lock:
+            if generation is not None and generation != self._connection_generation:
+                return
+            normalized = state.casefold() if isinstance(state, str) else "unknown"
+            if normalized == "connected":
+                self.connected.set()
+                self.capability_status = "loaded"
+                self.capabilities = {
+                    item.name: {"status": item.status, "detail": item.detail}
+                    for item in self.native_twitch_adapter.capabilities()
+                } if self.native_twitch_adapter else {}
+                self._streamerbot_connected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            elif normalized in {"reconnecting", "handoff", "failed", "stopped"}:
+                self.connected.clear()
+                self.stream_live.clear()
+                self.stream_state = "unknown"
+                self.stream_state_source = "none"
+                self.stream_state_checked_at = ""
+                self.stream_state_detail = "Native Twitch connection changed; awaiting fresh lifecycle confirmation."
+                self._stream_state_revision += 1
+                self.session_generation += 1
+                self.capability_status = "not_loaded"
+                self.capabilities = {}
+                self._discard_queued_events()
+                self._discard_queued_replies()
+                self._reset_stream_context()
+        self._status("Native Twitch " + normalized)
+        if detail:
+            self._log("Native Twitch: " + detail[:160])
+
     def _stop_locked(self) -> None:
         # Invalidate execution interlocks before signalling scheduler shutdown so
         # a worker racing with Stop cannot pass its final pre-execution check.
@@ -519,6 +607,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
         self._discard_queued_events()
         self._discard_queued_replies()
+        native_adapter, self.native_twitch_adapter = self.native_twitch_adapter, None
+        if native_adapter:
+            self.provider_registry.unregister(native_adapter.identity)
         connection, self.connection = self.connection, None
         adapter, self.provider_adapter = self.provider_adapter, None
         if adapter:
