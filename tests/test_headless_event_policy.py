@@ -2180,7 +2180,8 @@ def test_twitch_poll_created_opaque_contract_handles_null_and_non_object_data():
     for payload in (None, {}, [], "untrusted"):
         result = event_context_from_data(payload, "PollCreated", "Twitch")
         assert "OPAQUE EVENT" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
+        assert "Ignore the entire data object" in result
         assert "Do not extract or infer a poll ID" in result
 
 
@@ -13975,7 +13976,13 @@ def test_elgato_camera_hub_webcamr_disconnected_is_opaque_and_source_isolated():
         payload, "CameraHubWebcamrDisconnected", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamrDisconnected" in result
-    assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "No payload properties", "required fields",
+        "primitive types", "nullability", "identity roles",
+        "Ignore the entire data object", "opaque, silent and non-reactive",
+        "Action trigger variables", "generated examples", "sibling event contracts",
+    ):
+        assert phrase in result
     for secret in (
         "False", "offline", "disconnected", "private disconnect reason",
         "private error", "connected", "Private camera", "private-camera-id",
