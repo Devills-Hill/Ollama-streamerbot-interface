@@ -455,6 +455,8 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", script)
         self.assertIn("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", script)
         self.assertIn("There was no pre-existing active outbox file to preserve", script)
+        self.assertIn("A verified external backup can now be previewed and restored below", script)
+        self.assertIn("restored_restart_required", script)
         self.assertIn("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL", compose)
         runbook = (root / "docs" / "RECOVERY_CHECKPOINT_OUTBOX_RUNBOOK.md").read_text(encoding="utf-8")
         readme = (root / "README.md").read_text(encoding="utf-8")
