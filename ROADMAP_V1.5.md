@@ -1344,3 +1344,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Bound favorites to 20 types and recent history to the latest 5 types; ignore stale type IDs no longer present in the editor catalogue.
 - [x] Add static dashboard regression coverage; no action definition is changed until the operator explicitly saves.
 - [ ] Browser-check favorite toggling, storage persistence, quick-add and nested-group insertion; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — contextual sub-action help — December 23, 2026
+
+- [x] Add selector-level help for each implemented native sub-action type.
+- [x] Document purpose, configuration and runtime requirements for chat, moderation, flow, variable, logging, nested action and group steps.
+- [x] Add expandable per-step help inside the workflow editor so existing steps remain self-documenting.
+- [x] Explain verified event identity, provider capabilities, authorization and safety gates where relevant.
+- [x] Keep documentation-only catalogue entries explicitly separate from executable native sub-actions.
+- [x] Add static regression coverage for all documented native types and help surfaces.
+- [ ] Browser-check help rendering, selector changes and nested step cards; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
