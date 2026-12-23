@@ -92,5 +92,34 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             sender.send_chat.assert_called_once_with(message)
 
 
+    def test_normalized_chat_event_maps_to_runtime_chat_contract_with_delivery_identity(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1", occurred_at="2026-12-23T12:00:00Z",
+            delivery_id="eventsub-message-1",
+            data={"message": "hello", "user_id": "viewer-1",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
+                  "message_type": "chat"},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["source"], "Twitch")
+        self.assertEqual(mapped["type"], "ChatMessage")
+        self.assertEqual(mapped["data"]["message"]["text"], "hello")
+        self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+        self.assertEqual(mapped["delivery_id"], "eventsub-message-1")
+        self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
+
+    def test_normalized_event_mapper_rejects_unreviewed_event_types(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+                                event_type="channel.follow", data={})
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(event)
+
+
 if __name__ == "__main__":
     unittest.main()
