@@ -44,6 +44,7 @@ from streamerbot_protocol import StreamerBotProtocol
 from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
+from moderation_audit import ModerationAuditStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
 from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, session_cookie_header, validate_redirect_uri)
@@ -79,6 +80,7 @@ DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
 COMMAND_REDEEM_PROFILE_STORE = ProfileStore(DATA_DIR / "command_redeem_profiles.json")
 ACTION_DEFINITION_STORE = ActionDefinitionStore(DATA_DIR / "action_definitions.json")
 ACTION_EXECUTION_HISTORY = ActionExecutionHistoryStore(DATA_DIR / "action_execution_history.json")
+MODERATION_AUDIT = ModerationAuditStore(DATA_DIR / "moderation_audit.json")
 ACTION_QUEUE_SCHEDULER = ActionQueueScheduler()
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
@@ -2191,6 +2193,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, snapshot)
             except (ValueError, OSError, UnicodeError, json.JSONDecodeError):
                 self.send_json(400, {"error": "Action history is invalid or the requested limit is out of range."})
+        elif urlsplit(self.path).path == "/api/v1/actions/moderation-audit":
+            try:
+                query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
+                raw_limit = query.get("limit", ["100"])[0]
+                limit = int(raw_limit)
+                self.send_json(200, MODERATION_AUDIT.snapshot(limit=limit))
+            except (ValueError, OSError, UnicodeError, json.JSONDecodeError):
+                self.send_json(400, {"error": "Moderation audit is invalid or the requested limit is out of range."})
         elif self.path == "/api/v1/actions/definitions":
             try:
                 document = ACTION_DEFINITION_STORE.snapshot()
