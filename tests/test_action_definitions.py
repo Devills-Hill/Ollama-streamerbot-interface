@@ -331,3 +331,25 @@ class FollowRaidTriggerConfigTests(unittest.TestCase):
                         {"source_channel_id": ""}, {"unknown": 1}):
             with self.assertRaises(ValueError):
                 validate_action_definition(self._definition("channel.raid", invalid))
+
+
+class StreamLifecycleTriggerConfigTests(unittest.TestCase):
+    def test_stream_lifecycle_accepts_only_bounded_identity_filters(self):
+        for trigger_type in ("stream.online", "stream.offline"):
+            definition = {"id": "stream-filter", "name": "Stream filter",
+                "enabled": True, "options": {"enabled": True},
+                "triggers": [{"id": "stream-trigger", "type": trigger_type,
+                    "enabled": True, "config": {"platform": "twitch", "channel_id": "channel-1"}}],
+                "subactions": []}
+            normalized = validate_action_definition(definition)
+            self.assertEqual(normalized["triggers"][0]["config"]["channel_id"], "channel-1")
+
+    def test_stream_lifecycle_rejects_unknown_and_invalid_identity_filters(self):
+        for trigger_type in ("stream.online", "stream.offline"):
+            for config in ({"unexpected": "value"}, {"channel_id": ""}, {"platform": 42}):
+                definition = {"id": "stream-filter", "name": "Stream filter",
+                    "enabled": True, "options": {"enabled": True},
+                    "triggers": [{"id": "stream-trigger", "type": trigger_type,
+                        "enabled": True, "config": config}], "subactions": []}
+                with self.assertRaises(ValueError):
+                    validate_action_definition(definition)
