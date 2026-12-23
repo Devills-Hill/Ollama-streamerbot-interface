@@ -5326,12 +5326,38 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
 
  const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
+ const regenerateClipboardIds=(item,kind)=>{
+  if(kind==="trigger")item.id="trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
+  else{
+   const visit=node=>{node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);if(Array.isArray(node.children))node.children.forEach(visit)};
+   visit(item);
+  }
+  return item;
+ };
+ const refreshClipboardControls=()=>{
+  const has=Boolean(state.clipboard&&selected());
+  ["actions-paste-trigger","actions-paste-subaction"].forEach(id=>{const node=byId(id);if(node)node.disabled=!has||state.clipboard.kind!==(id.endsWith("trigger")?"trigger":"subaction")});
+ };
+ const copyEditorItem=(kind,item,items,index,cut=false)=>{
+  state.clipboard={kind,mode:cut?"cut":"copy",item:JSON.parse(JSON.stringify(item))};
+  if(cut){items.splice(index,1);markDirty();renderDetail();status(kind==="trigger"?"Trigger cut. Paste it into another action or position.":"Sub-action cut with its nested children. Paste it into another position.");}
+  else{refreshClipboardControls();status(kind==="trigger"?"Trigger copied. Paste is available for trigger rows.":"Sub-action copied with its nested groups. Paste is available for sub-action rows.");}
+ };
+ const pasteEditorItem=(kind,items,index)=>{
+  const clip=state.clipboard;if(!clip||clip.kind!==kind)return false;
+  const item=regenerateClipboardIds(JSON.parse(JSON.stringify(clip.item)),kind);
+  items.splice(index,0,item);
+  if(clip.mode==="cut")state.clipboard=null;
+  markDirty();renderDetail();refreshClipboardControls();
+  status(kind==="trigger"?"Trigger pasted with a fresh ID. Review its settings before saving.":"Sub-action pasted with fresh IDs for every nested child. Review before saving.");
+  return true;
+ };
  const stepTypeLabels=()=>Array.from(byId("actions-step-type").options).map(option=>({type:option.value,label:option.textContent}));
  const readTypeList=(key,limit)=>{try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter(item=>typeof item==="string").slice(0,limit):[]}catch(_){return []}};
  state.favoriteTypes=readTypeList("native-action-favorite-types",20);
@@ -5396,7 +5422,7 @@ void initialiseDashboardAccess();
   byId("actions-revision").textContent="Revision "+state.revision;
  };
  const renderDetail=()=>{
-  const a=selected();setEnabled(Boolean(a));renderQuickAdd();
+  const a=selected();setEnabled(Boolean(a));renderQuickAdd();refreshClipboardControls();
   const triggers=byId("actions-triggers"),steps=byId("actions-subactions");triggers.replaceChildren();steps.replaceChildren();
   if(!a){triggers.textContent="Create or select an action.";steps.textContent="Create or select an action.";return}
   byId("actions-name").value=a.name;byId("actions-group").value=a.group;byId("actions-queue").value=a.options.queue;
@@ -5488,7 +5514,12 @@ void initialiseDashboardAccess();
     const config=make("textarea");config.rows=3;config.value=JSON.stringify(trigger.config,null,2);config.setAttribute("aria-label","Trigger configuration JSON");row.append(config);
     readConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};
    }
-   const actions=make("div");const apply=make("button","Apply trigger filters","secondary");apply.type="button";apply.addEventListener("click",()=>{try{trigger.config=readConfig();markDirty();status("Trigger filters updated in the draft.")}catch(error){status("Invalid trigger configuration: "+error.message)}});
+   const actions=make("div");const copyTrigger=make("button","Copy","secondary"),cutTrigger=make("button","Cut","secondary"),pasteTrigger=make("button","Paste after","secondary");
+   [copyTrigger,cutTrigger,pasteTrigger].forEach(button=>{button.type="button";actions.append(button)});
+   copyTrigger.addEventListener("click",()=>copyEditorItem("trigger",trigger,a.triggers,index,false));
+   cutTrigger.addEventListener("click",()=>copyEditorItem("trigger",trigger,a.triggers,index,true));
+   pasteTrigger.disabled=!state.clipboard||state.clipboard.kind!=="trigger";pasteTrigger.addEventListener("click",()=>pasteEditorItem("trigger",a.triggers,index+1));
+   const apply=make("button","Apply trigger filters","secondary");apply.type="button";apply.addEventListener("click",()=>{try{trigger.config=readConfig();markDirty();status("Trigger filters updated in the draft.")}catch(error){status("Invalid trigger configuration: "+error.message)}});
    const up=make("button","Move up","secondary"),down=make("button","Move down","secondary"),duplicate=make("button","Duplicate trigger","secondary"),remove=make("button","Remove trigger","secondary");
    [up,down,duplicate,remove].forEach(button=>{button.type="button";actions.append(button)});
    up.disabled=index===0;down.disabled=index===a.triggers.length-1;
@@ -5526,8 +5557,11 @@ void initialiseDashboardAccess();
     const chooseLabel=make("label","Include in reusable set ");chooseLabel.prepend(chooseStep);row.append(chooseLabel);
     chooseStep.addEventListener("change",()=>{if(chooseStep.checked)state.selectedSetStepIds.add(step.id);else state.selectedSetStepIds.delete(step.id);byId("actions-save-selected-subaction-set").disabled=state.selectedSetStepIds.size===0});
 
-    const controls=make("div");const up=make("button","↑","secondary"),down=make("button","↓","secondary"),duplicate=make("button","Duplicate","secondary"),remove=make("button","Delete","secondary");
-    [up,down,duplicate,remove].forEach(b=>{b.type="button";controls.append(b)});
+    const controls=make("div");const up=make("button","↑","secondary"),down=make("button","↓","secondary"),duplicate=make("button","Duplicate","secondary"),copyStep=make("button","Copy","secondary"),cutStep=make("button","Cut","secondary"),pasteStep=make("button","Paste after","secondary"),remove=make("button","Delete","secondary");
+    [up,down,duplicate,copyStep,cutStep,pasteStep,remove].forEach(b=>{b.type="button";controls.append(b)});
+    copyStep.addEventListener("click",()=>copyEditorItem("subaction",step,items,index,false));
+    cutStep.addEventListener("click",()=>copyEditorItem("subaction",step,items,index,true));
+    pasteStep.disabled=!state.clipboard||state.clipboard.kind!=="subaction";pasteStep.addEventListener("click",()=>pasteEditorItem("subaction",items,index+1));
     up.disabled=index===0;down.disabled=index===items.length-1;
     up.addEventListener("click",()=>{[items[index-1],items[index]]=[items[index],items[index-1]];markDirty();renderDetail()});
     down.addEventListener("click",()=>{[items[index+1],items[index]]=[items[index],items[index+1]];markDirty();renderDetail()});
@@ -5774,6 +5808,8 @@ void initialiseDashboardAccess();
  byId("actions-subaction-set-category-filter").addEventListener("change",renderSubactionSets);
  byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);
  byId("actions-undo").addEventListener("click",undoDraft);byId("actions-redo").addEventListener("click",redoDraft);
+ byId("actions-paste-trigger").addEventListener("click",()=>{const a=selected();if(a&&state.clipboard?.kind==="trigger")pasteEditorItem("trigger",a.triggers,a.triggers.length)});
+ byId("actions-paste-subaction").addEventListener("click",()=>{const a=selected();if(a&&state.clipboard?.kind==="subaction")pasteEditorItem("subaction",a.subactions,a.subactions.length)});
  byId("actions-run").addEventListener("click",async()=>{
   const a=selected();if(!a||state.dirty)return;
   if(!window.confirm("Queue the saved action '"+a.name+"' for execution? Runtime safety checks must pass and the action may perform its configured operations."))return;
