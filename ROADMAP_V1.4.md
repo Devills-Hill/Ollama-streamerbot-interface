@@ -401,3 +401,8 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Preserved exact unique command-label fallback only for older events that omit the root command ID.
 - [x] Explicitly kept command resource ID separate from invocation/delivery identity. The documented `% msgId %` action variable is not part of the WebSocket Command.Triggered schema and is not assumed to be available.
 - [ ] Execute focused tests and verify the deployed Streamer.bot version's live packet shape. A provider delivery/idempotency ID remains unverified, so the observer remains no-output and NativeDispatchService is not connected to public delivery. Python passthrough remains active. No GitHub Actions.
+
+### December 23, 2026 — Repository terminology cleanup
+- [x] Removed obsolete inference-provider branding from the active V1.4/V1.5 roadmaps and operator-facing setup instructions.
+- [x] Renamed the backend image identity and aligned the test image expectation; deployment project identity is derived from the checkout directory to preserve existing Compose volume naming for the current checkout.
+- [ ] Complete the tracked-file audit and operator validation of the renamed image/deployment path. The repository's immutable current URL still contains historical wording; changing that URL would require an explicit repository rename and is not included in this content cleanup.
