@@ -4283,3 +4283,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep the last known-good library intact when a stale or failed refresh completes.
 - [x] Add source-contract regression coverage for stale responses, overlapping writes and malformed read responses.
 - [ ] Execute focused tests and browser-check repeated Actions-tab loads while saving, updating, importing and deleting reusable sets. No GitHub Actions.
+
+
+## Native Actions — reusable-set editor selection isolation — December 24, 2026
+
+- [x] Audit reusable-set save/update completion handlers for editor selection changes while network requests are pending.
+- [x] Capture the source action identity before saving selected steps or updating a set from the current workflow.
+- [x] Clear selected-step state and rerender action details only when the operator is still editing the source action.
+- [x] Keep reusable-library revision/data updates independent of the currently selected action.
+- [x] Add regression coverage for switching actions while selected-step save or set update is in flight.
+- [ ] Execute focused tests and browser-check action switching during reusable-set save/update, then verify the new selection and its selected-step state remain intact. No GitHub Actions.
