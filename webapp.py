@@ -50,7 +50,7 @@ from action_invocation_journal import (ActionInvocationJournal, UnavailableActio
 from moderation_audit import ModerationAuditStore
 from action_recovery_audit import (RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery, RecoveryAuditIntegrityError, preserve_unavailable_anchor_evidence, preserve_unavailable_audit_evidence)
 from recovery_checkpoint_webhook import CheckpointWebhookPublisher
-from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox, inspect_pre_restore_evidence
+from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox, inspect_pre_restore_evidence, inspect_interrupted_restore_temps
 from coordinated_recovery import (build_coordinated_recovery_preview, apply_coordinated_recovery, read_coordinated_recovery_transaction, inspect_coordinated_recovery_transaction, preview_coordinated_recovery_resolution, finalize_coordinated_recovery_resolution, preview_coordinated_recovery_continuation, continue_coordinated_recovery)
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
@@ -167,6 +167,7 @@ RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR = DATA_DIR / "recovery-checkpoint-outbox
 RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY = inspect_pre_restore_evidence(
     RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR
 )
+RECOVERY_CHECKPOINT_OUTBOX_RESTORE_TEMP_INVENTORY = inspect_interrupted_restore_temps(DATA_DIR)
 RECOVERY_COORDINATED_TRANSACTION_PATH = DATA_DIR / "coordinated-recovery-transaction.json"
 RECOVERY_COORDINATED_TRANSACTION = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
 
@@ -2672,6 +2673,7 @@ class Handler(BaseHTTPRequestHandler):
                 "anchor_evidence": RECOVERY_AUDIT_ANCHOR_EVIDENCE,
                 "audit_chain_evidence": RECOVERY_AUDIT_CHAIN_EVIDENCE,
                 "outbox_evidence": RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY,
+                "outbox_restore_temps": RECOVERY_CHECKPOINT_OUTBOX_RESTORE_TEMP_INVENTORY,
                 "coordinated_recovery": read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH),
                 "coordinated_recovery_inspection": inspect_coordinated_recovery_transaction(
                     RECOVERY_COORDINATED_TRANSACTION_PATH,
