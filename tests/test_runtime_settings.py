@@ -12,6 +12,13 @@ class RuntimeSettingsTests(unittest.TestCase):
     def test_new_install_does_not_assume_a_legacy_twitch_bot_account(self):
         self.assertEqual(Settings().bot_login, "")
 
+    def test_native_twitch_viewer_lookup_defaults_off_and_persists(self):
+        self.assertFalse(Settings().native_twitch_viewer_lookup_enabled)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            Settings(native_twitch_viewer_lookup_enabled=True).save(config_file=path)
+            self.assertTrue(Settings.load(config_file=path).native_twitch_viewer_lookup_enabled)
+
     def test_default_settings_directory_uses_the_current_product_identity(self):
         self.assertEqual(APP_DIR.name, "localcast-ai")
         self.assertEqual(CONFIG_FILE, APP_DIR / "settings.json")
