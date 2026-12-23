@@ -3361,3 +3361,17 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Make audit append persistence fail-closed for the lifetime of the process after any write/fsync uncertainty; keep verified reads available, expose `write_state=degraded`, and reject subsequent recovery-audit writes rather than extending a possibly uncertain chain.
 - [x] Strictly validate sequence integer types and event-name syntax; fsync the parent directory when the independent audit file is first created, and keep the writer degraded if file or directory synchronization fails.
+
+
+### Native Actions — external recovery-audit checkpoints — December 23, 2026
+
+- [x] Add portable, versioned checkpoint documents containing the verified chain sequence, chain-head SHA-256 and timezone-aware creation timestamp.
+- [x] Bind checkpoint fields with a canonical SHA-256 fingerprint and strictly validate schema, exact fields, sequence bounds, digest encoding and timestamp timezone on import.
+- [x] Add an authenticated export API that only emits a checkpoint after the full local recovery audit chain validates.
+- [x] Add an authenticated, read-only verification API that compares an externally retained checkpoint against the local chain at its recorded sequence; distinguish a matching current head from a matching historical prefix and report truncation/mismatch.
+- [x] Add dashboard export as a JSON file and a paste/verify workflow for previously retained checkpoints.
+- [x] Explain the trust boundary: the checkpoint fingerprint is an unkeyed checksum, not a digital signature; protection depends on storing the exported checkpoint outside the application's control.
+- [x] Add tests for current-head and prefix verification, truncation/tampering, malformed schema/timestamps, genesis checkpoint, API export/verification, and dashboard controls.
+- [x] Bind appends to the file identity observed during verified chain reading; use exclusive creation when the chain file is initially absent and synchronize the parent directory after first creation.
+- [ ] Execute the recovery audit and webapp test suites locally; validate export/download behavior in supported browsers and perform crash/power-loss testing on deployment storage. No GitHub Actions.
+- [ ] Consider an independently managed signing key or remote append-only checkpoint destination if cryptographic authenticity beyond external file custody is required.
