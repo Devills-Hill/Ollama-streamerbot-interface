@@ -1,3 +1,14 @@
+## Latest field-level traceability audit — `Elgato.StudioRecordingFinished`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/studio-recording-finished
+- Documentation explicitly states **No Schema Available**; its client example only subscribes and logs `event.source`, `event.type` and `data`.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
+- Recording completion state, duration, file/path/name, format, quality, destination, storage, file size, media, Studio instance, device identity/details, scene, source, production state, owner/user/broadcaster, content, timestamp and all other payload facts remain unknown.
+- Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not WebSocket payload schema.
+- Regression assertions cover absent schema metadata, whole-payload suppression, generated-example/sibling-contract separation, adversarial completion/state/file/path/size/device/identity/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.StudioRecordingFinished` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.StudioSnapshotTaken`.
+
 ## Latest field-level traceability audit — `Elgato.StudioRecordingChanged`
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/studio-recording-changed
