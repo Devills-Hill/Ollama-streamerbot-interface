@@ -450,3 +450,17 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             preview = store.recovery_preview()
             self.assertEqual(preview["backup_status"], "missing")
             self.assertFalse(preview["recoverable"])
+
+
+    def test_explicit_recovery_can_restore_a_missing_active_library(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            store = ReusableSubactionSetStore(path)
+            store.save(sample_set(), 0)
+            store.save(dict(sample_set(), name="Second"), 1)
+            path.unlink()
+            preview = store.recovery_preview()
+            self.assertEqual(preview["active_status"], "missing")
+            self.assertTrue(preview["recoverable"])
+            store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+            self.assertEqual(store.snapshot()["sets"][0]["name"], sample_set()["name"])
