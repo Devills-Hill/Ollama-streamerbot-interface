@@ -1355,3 +1355,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep documentation-only catalogue entries explicitly separate from executable native sub-actions.
 - [x] Add static regression coverage for all documented native types and help surfaces.
 - [ ] Browser-check help rendering, selector changes and nested step cards; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — editor undo and redo — December 23, 2026
+
+- [x] Add per-selected-action draft undo and redo controls.
+- [x] Capture complete action snapshots so metadata, triggers, sub-actions, nested groups and configuration changes can be restored together.
+- [x] Bound undo and redo history to 100 snapshots per selected draft.
+- [x] Clear redo history when a new edit is made.
+- [x] Reset history when switching actions, loading definitions, creating a new draft, saving or deleting.
+- [x] Keep undo/redo draft-only: restored definitions remain unsaved and manual execution stays disabled until saved.
+- [x] Add regression coverage for UI controls, bounded snapshots, restore flow and lifecycle resets.
+- [ ] Browser-check mixed edits, nested group changes, undo/redo branching and save/reset behavior; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
