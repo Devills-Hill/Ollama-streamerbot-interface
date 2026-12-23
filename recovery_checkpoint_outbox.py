@@ -568,7 +568,7 @@ class RecoveryCheckpointOutbox:
             pinned = os.fstat(directory_fd)
             if not stat.S_ISDIR(pinned.st_mode):
                 raise OSError("Checkpoint outbox parent is not a directory.")
-            payload = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\\n").encode()
+            payload = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n").encode()
             if len(payload) > MAX_BYTES:
                 raise ValueError("Outbox capacity exceeded.")
             fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
