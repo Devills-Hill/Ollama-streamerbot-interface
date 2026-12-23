@@ -960,3 +960,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add tests for separate token storage/scope requests, isolated transaction namespaces, broadcaster-only status, broadcaster identity matching, subscription setup/normalization, malformed field rejection, runtime mapping and guarded Actions dispatch.
 - [ ] Tests are committed but have not been executed in this remote session. No live Twitch OAuth/EventSub acceptance or browser interaction test has been performed. Existing bot and broadcaster grants must be authorized separately; after connecting/revoking the broadcaster grant, restart the native runtime so EventSub subscriptions are reconciled. No GitHub Actions.
 - [ ] Next: native Channel Points reward redemption EventSub with broadcaster authorization (`channel:read:redemptions`), then complete event-specific trigger filter controls and native Actions output executors.
+
+
+### Native Twitch Channel Points reward redemptions — December 23, 2026
+- [x] Extend the isolated broadcaster OAuth grant to request and validate both `channel:read:subscriptions` and `channel:read:redemptions`; allow existing grants with missing newly-required scopes to be reauthorized from the dashboard.
+- [x] Add `channel.channel_points_custom_reward_redemption.add` v1 subscription using the broadcaster's own user token and exact broadcaster identity on the existing EventSub WebSocket.
+- [x] Validate broadcaster and redeemer identity, actual EventSub delivery ID, redemption ID/status/timestamp, bounded user input and reward ID/title/prompt/cost before normalization.
+- [x] Map redemptions into native `channel.reward_redemption` events and dispatch matching Actions triggers with the existing live-stream/session/action-enabled/Offline-mode/emergency-stop interlocks.
+- [x] Expose the redemption capability and update dashboard authorization guidance to list both broadcaster scopes.
+- [x] Add tests for reward normalization, malformed reward cost, wrong broadcaster, WebSocket delivery, adapter mapping and guarded runtime action dispatch.
+- [ ] Tests are committed but have not been executed in this remote session. No live Twitch OAuth/EventSub acceptance or browser interaction test has been performed. Existing broadcaster grants must be reauthorized to add the redemption scope, then the native runtime restarted. No GitHub Actions.
+- [ ] Next: add reward-specific trigger filters and fulfil/cancel handling only after the required moderation/update permissions and safe side-effect contract are designed; continue native Actions output executors and full trigger configuration UI.
