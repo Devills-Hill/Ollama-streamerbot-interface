@@ -3780,3 +3780,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute focused coordinated-recovery, recovery-audit, outbox and webapp test suites; validate injected crashes at every component boundary and filesystem durability. No GitHub Actions.
 
 - [x] Require the runtime stopped and native action queues idle before coordinated apply; block application writes, audit appends, runtime start and checkpoint delivery across the restart boundary.
+
+- [x] Permit newer pending/exhausted outbox checkpoints only when a healthy active audit chain verifies them; reject delivered checkpoints newer than the independent anchor and reject unprovable newer items when the audit chain is damaged.
