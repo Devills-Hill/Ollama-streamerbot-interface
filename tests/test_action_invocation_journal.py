@@ -1164,7 +1164,8 @@ class PreRestoreBackupInventoryTests(unittest.TestCase):
             self.assertEqual(inventory["status"], "detected")
             self.assertEqual(inventory["count"], 1)
             self.assertEqual(inventory["items"][0]["filename"], backup.name)
-            self.assertEqual(inventory["items"][0]["category"], "preserved_unverified")
+            self.assertEqual(inventory["items"][0]["category"], "legacy_checksum_unanchored")
+            self.assertEqual(inventory["items"][0]["checksum_status"], "computed_unanchored")
             self.assertEqual(backup.read_bytes(), b"forensic bytes")
             after = backup.stat()
             self.assertEqual((before.st_ino, before.st_size, before.st_mtime_ns),
@@ -1208,3 +1209,58 @@ class PreRestoreBackupInventoryTests(unittest.TestCase):
             if os.name == "posix":
                 real.chmod(0o755)
                 self.assertEqual(journal_module.inspect_pre_restore_backups(real)["status"], "unavailable")
+
+
+class PreRestoreBackupChecksumVerificationTests(unittest.TestCase):
+    def test_backup_filename_checksum_is_verified_without_modifying_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            payload = b"immutable forensic evidence"
+            expected = hashlib.sha256(payload).hexdigest()
+            backup = recovery / f"native_action_invocations-pre-restore-test-{expected}.evidence"
+            backup.write_bytes(payload)
+            backup.chmod(0o600)
+            before = backup.stat()
+            result = journal_module.inspect_pre_restore_backups(recovery)
+            item = result["items"][0]
+            self.assertEqual(item["checksum_status"], "verified")
+            self.assertEqual(item["category"], "checksum_match")
+            self.assertEqual(item["sha256"], expected)
+            self.assertEqual(backup.read_bytes(), payload)
+            after = backup.stat()
+            self.assertEqual((before.st_ino, before.st_size, before.st_mtime_ns),
+                             (after.st_ino, after.st_size, after.st_mtime_ns))
+
+    def test_modified_backup_is_reported_as_checksum_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            original = b"original evidence"
+            expected = hashlib.sha256(original).hexdigest()
+            backup = recovery / f"native_action_invocations-pre-restore-test-{expected}.evidence"
+            backup.write_bytes(b"tampered evidence")
+            backup.chmod(0o600)
+            item = journal_module.inspect_pre_restore_backups(recovery)["items"][0]
+            self.assertEqual(item["checksum_status"], "mismatch")
+            self.assertEqual(item["category"], "checksum_mismatch")
+            self.assertEqual(item["sha256"], hashlib.sha256(b"tampered evidence").hexdigest())
+
+    def test_new_active_backup_name_embeds_recorded_digest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            active = root / "active.json"
+            payload = b"active journal bytes"
+            active.write_bytes(payload)
+            digest = hashlib.sha256(payload).hexdigest()
+            result = journal_module._preserve_active_journal_snapshot(
+                active, root, digest, recovery_directory_fd=os.open(
+                    recovery, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)))
+            self.assertTrue(result["filename"].endswith(digest + ".evidence"))
+            item = journal_module.inspect_pre_restore_backups(recovery)["items"][0]
+            self.assertEqual(item["checksum_status"], "verified")
+            self.assertEqual(item["sha256"], digest)
