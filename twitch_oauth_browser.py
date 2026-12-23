@@ -78,6 +78,10 @@ def read_session_binding(cookie_headers: object) -> str:
         raise TwitchOAuthBrowserError("Twitch OAuth browser session is missing or invalid.")
     if len(headers) != 1 or len(headers[0]) > 8192:
         raise TwitchOAuthBrowserError("Twitch OAuth browser session is missing or invalid.")
+    cookie_parts = [part.strip() for part in headers[0].split(";")]
+    named_parts = [part for part in cookie_parts if part.split("=", 1)[0].strip() == SESSION_COOKIE_NAME]
+    if len(named_parts) != 1:
+        raise TwitchOAuthBrowserError("Twitch OAuth browser session is missing or invalid.")
     parsed = http.cookies.SimpleCookie()
     try:
         parsed.load(headers[0])
