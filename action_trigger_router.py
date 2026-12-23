@@ -40,7 +40,7 @@ class NativeActionTriggerRouter:
         if trigger.get("type") not in accepted:
             return False
         config = trigger.get("config", {})
-        if not isinstance(config, Mapping):
+        if not isinstance(config, Mapping) or set(config) - {"platform", "channel_id", "actor_id", "message_contains"}:
             return False
         checks = {
             "platform": event.platform,
