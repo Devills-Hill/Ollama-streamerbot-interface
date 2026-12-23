@@ -4429,3 +4429,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Abort recovery without replacing damaged active bytes when forensic evidence cannot be created or verified.
 - [x] Add regression coverage for backup/active write failures, evidence write failure, evidence symlink collision and independent concurrent writers.
 - [ ] Execute focused store/API tests and browser-check storage recovery under concurrent requests and interrupted filesystem writes. No GitHub Actions.
+
+
+## Native Actions — recovery API outage and interrupted-write semantics — December 24, 2026
+
+- [x] Make backup rotation read the active file through a bounded, no-follow descriptor and verify the opened inode matches the inspected regular file.
+- [x] Remove fallible permission changes after atomic replacement, avoiding a false failure response after publication has already committed.
+- [x] Keep directory fsync best-effort where unsupported; file contents are fsynced before atomic replacement.
+- [x] Convert recovery health and preview lock/storage failures into sanitized HTTP 503 responses rather than uncaught request-handler errors.
+- [x] Validate the exact confirmation and lowercase SHA-256 preview fingerprint at the API boundary; distinguish invalid requests, stale previews, healthy active stores and storage faults.
+- [x] Add regression coverage for bounded backup-copy failure behavior and API outage/error contracts.
+- [ ] Execute focused store/API tests and browser acceptance for lock contention, disk-full injection, interrupted active publication, corrupt backup and recovery retry. No GitHub Actions.
