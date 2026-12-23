@@ -176,3 +176,22 @@ Anchor restoration is available only when the active anchor cannot be validated.
 7. Restart the backend before resuming checkpoint delivery. The restore endpoint does not publish checkpoints, execute actions or replay invocations.
 
 If the current audit head does not match the independently trusted checkpoint, stop. Do not reset the audit chain or pin a new checkpoint generated from that suspect chain. Investigate the missing/divergent records and recover the audit chain first.
+
+
+## Recovery audit-chain archive and restoration
+
+The local recovery audit JSONL is the append-only record of invocation-recovery events. A checkpoint alone contains only a sequence and chain-head fingerprint; it cannot reconstruct missing records. Export the **complete recovery audit archive** regularly and retain it outside the application data directory, separately from the outbox backup and the external checkpoint. The archive is content-fingerprinted and every record's sequence, metadata, timestamp, previous hash and record hash is validated on import.
+
+If startup detects a damaged audit chain, delivery is blocked. The application attempts to preserve the exact active file as private forensic evidence under recovery-audit-chain-recovery; it does not truncate or repair the original. The dashboard reports the evidence filename, size and SHA-256. A preserved damaged file is never treated as a recovery candidate.
+
+To restore:
+
+1. First ensure the separate trusted anchor file is healthy and its checkpoint is independently retained. If the anchor itself is unavailable, recover it first using the anchor restoration procedure above.
+2. Obtain a complete archive exported from a previously healthy instance. Do not construct an archive from the damaged active file.
+3. Supply the external checkpoint whose full content exactly matches the separately pinned anchor. The candidate archive must contain that checkpoint's sequence and exact chain head. It may contain later records, but it cannot omit or fork the trusted prefix.
+4. In Actions → History → Invocation recovery audit, select the archive JSON file and provide the independently retained checkpoint in the checkpoint field. Preview the restore and review the archive digest, record count, trusted sequence and active-file fingerprint.
+5. Confirm **Restore audit chain** only after reviewing the preview. The preview binds the archive digest, trusted checkpoint and exact active-file state. Any changed input or active file invalidates it.
+6. The application preserves the active audit file as private evidence, writes the fully validated archive through an exclusive temporary file, fsyncs it, atomically replaces the active file using a pinned directory descriptor, and fsyncs the directory.
+7. Keep the application stopped and restart the backend. No action invocation is replayed. Startup must validate the restored chain against the independent anchor before checkpoint delivery can resume.
+
+If no archive contains the independently trusted checkpoint, do not pin a new checkpoint from the damaged chain and do not bypass the anchor. Preserve all available evidence and investigate the missing records. The external checkpoint proves a chain prefix; it does not contain the audit records needed to reconstruct that prefix.
