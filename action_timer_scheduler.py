@@ -50,48 +50,49 @@ class NativeActionTimerScheduler:
                 )
 
     def _tick(self) -> None:
-        now = time.monotonic()
-        snapshot = self.definitions.snapshot()
-        active: set[tuple[str, str]] = set()
-        for action in snapshot.get("actions", []):
-            if not isinstance(action, Mapping) or action.get("enabled") is not True:
-                continue
-            if action.get("options", {}).get("enabled") is not True:
-                continue
-            action_id = action.get("id")
-            for trigger in action.get("triggers", []):
-                if not isinstance(trigger, Mapping) or trigger.get("type") != "timer.interval" or trigger.get("enabled") is not True:
+        with self._lock:
+            now = time.monotonic()
+            snapshot = self.definitions.snapshot()
+            active: set[tuple[str, str]] = set()
+            for action in snapshot.get("actions", []):
+                if not isinstance(action, Mapping) or action.get("enabled") is not True:
                     continue
-                trigger_id = trigger.get("id")
-                interval = trigger.get("config", {}).get("interval_seconds")
-                if (not isinstance(action_id, str) or not isinstance(trigger_id, str)
-                        or isinstance(interval, bool) or not isinstance(interval, int)
-                        or not 5 <= interval <= 86400):
+                if action.get("options", {}).get("enabled") is not True:
                     continue
-                key = (action_id, trigger_id)
-                active.add(key)
-                due = self._deadlines.get(key)
-                if due is None:
+                action_id = action.get("id")
+                for trigger in action.get("triggers", []):
+                    if not isinstance(trigger, Mapping) or trigger.get("type") != "timer.interval" or trigger.get("enabled") is not True:
+                        continue
+                    trigger_id = trigger.get("id")
+                    interval = trigger.get("config", {}).get("interval_seconds")
+                    if (not isinstance(action_id, str) or not isinstance(trigger_id, str)
+                            or isinstance(interval, bool) or not isinstance(interval, int)
+                            or not 5 <= interval <= 86400):
+                        continue
+                    key = (action_id, trigger_id)
+                    active.add(key)
+                    due = self._deadlines.get(key)
+                    if due is None:
+                        self._deadlines[key] = now + interval
+                        continue
+                    if now < due:
+                        continue
+                    safety = self._safety_check
+                    if safety is None or safety() is not True:
+                        self._deadlines[key] = now + min(interval, 5)
+                        continue
+                    context = ExecutionContext(arguments={
+                        "event_type": "timer.interval",
+                        "matched_trigger_types": ["timer.interval"],
+                        "trigger_id": trigger_id,
+                    })
+                    try:
+                        self.submit(action_id, safety_check=safety, context=context)
+                    except Exception as exc:
+                        self._last_error = type(exc).__name__
+                    # Never burst/catch up after delays, queue pauses or downtime.
                     self._deadlines[key] = now + interval
-                    continue
-                if now < due:
-                    continue
-                safety = self._safety_check
-                if safety is None or safety() is not True:
-                    self._deadlines[key] = now + min(interval, 5)
-                    continue
-                context = ExecutionContext(arguments={
-                    "event_type": "timer.interval",
-                    "matched_trigger_types": ["timer.interval"],
-                    "trigger_id": trigger_id,
-                })
-                try:
-                    self.submit(action_id, safety_check=safety, context=context)
-                except Exception as exc:
-                    self._last_error = type(exc).__name__
-                # Never burst/catch up after delays, queue pauses or downtime.
-                self._deadlines[key] = now + interval
-        self._deadlines = {key: value for key, value in self._deadlines.items() if key in active}
+            self._deadlines = {key: value for key, value in self._deadlines.items() if key in active}
 
     def stop(self, *, timeout: float = 2.0) -> None:
         with self._lock:
