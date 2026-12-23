@@ -18,7 +18,7 @@ class CommandCatalogTests(unittest.TestCase):
         normalized = normalize_command_catalog(catalog)
         self.assertEqual(normalized[0]["identity_source"], "name_fallback")
         self.assertEqual(resolve_discovered_command_profile(
-            {"name": "!hello"}, catalog, profiles), profiles[0])
+            {"command": "!hello"}, catalog, profiles), profiles[0])
 
     def test_duplicate_names_are_ambiguous_even_with_distinct_ids(self):
         catalog = [{"id": "1", "name": "!hello"}, {"id": "2", "name": "!HELLO"}]
@@ -37,6 +37,20 @@ class CommandCatalogTests(unittest.TestCase):
         self.assertIsNone(resolve_discovered_command_profile(
             {"command": "!other"}, catalog, profiles))
         self.assertIsNone(resolve_discovered_command_profile({}, catalog, profiles))
+
+    def test_unverified_name_alias_is_not_used_for_event_matching(self):
+        catalog = [{"id": "1", "name": "!hello"}]
+        profiles = [{"kind": "command", "id": "streamerbot:command:1"}]
+        self.assertIsNone(resolve_discovered_command_profile(
+            {"name": "!hello"}, catalog, profiles))
+
+    def test_truncated_provider_ids_cannot_collide(self):
+        prefix = "x" * 161
+        with self.assertRaises(ValueError):
+            normalize_command_catalog([
+                {"id": prefix + "a", "name": "!a"},
+                {"id": prefix + "b", "name": "!b"},
+            ])
 
     def test_malformed_catalog_rejected(self):
         with self.assertRaises(ValueError):
