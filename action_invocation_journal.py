@@ -226,4 +226,17 @@ class UnavailableActionInvocationJournal:
         raise OSError("Durable invocation journal is unavailable.")
 
     def snapshot(self) -> dict[str, Any]:
-        raise OSError("Durable invocation journal is unavailable.")
+        return {
+            "status": "unavailable",
+            "category": self.category,
+            "revision": None,
+            "records": [],
+            "retained": 0,
+            "recovery": {
+                "status": "unavailable",
+                "category": self.category,
+                "interrupted_count": 0,
+                "interrupted_job_ids": [],
+                "replayed": False,
+            },
+        }
