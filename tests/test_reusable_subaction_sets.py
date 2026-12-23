@@ -553,6 +553,42 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             self.assertEqual(ReusableSubactionSetStore(path).snapshot()["revision"], 2)
 
 
+
+    def test_atomic_write_closes_descriptor_when_secure_mode_setup_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            destination = Path(directory) / "atomic.json"
+            original_mkstemp = reusable_subaction_sets.tempfile.mkstemp
+            captured = {}
+
+            def capture_descriptor(*args, **kwargs):
+                descriptor, temporary = original_mkstemp(*args, **kwargs)
+                captured["descriptor"] = descriptor
+                captured["temporary"] = temporary
+                return descriptor, temporary
+
+            with patch.object(reusable_subaction_sets.tempfile, "mkstemp", side_effect=capture_descriptor), \
+                 patch("os.fchmod", side_effect=OSError("simulated mode setup failure")):
+                with self.assertRaisesRegex(OSError, "mode setup failure"):
+                    store._atomic_write_bytes(destination, b"payload")
+            with self.assertRaises(OSError):
+                os.fstat(captured["descriptor"])
+            self.assertFalse(Path(captured["temporary"]).exists())
+            self.assertFalse(destination.exists())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX file modes required")
+    def test_restore_rejects_unsafe_active_permissions_even_with_valid_preview(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            store.save(dict(sample_set(), name="Newer"), 1)
+            store.path.write_bytes(b"{damaged")
+            store.path.chmod(0o644)
+            fingerprint = store.recovery_preview()["active_fingerprint"]
+            with self.assertRaisesRegex(ValueError, "unsafe permissions"):
+                store.restore_last_good(fingerprint, "RESTORE_LAST_GOOD_REUSABLE_SETS")
+            self.assertEqual(store.path.read_bytes(), b"{damaged")
+
     def test_backup_rotation_uses_bounded_no_follow_read(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ReusableSubactionSetStore(Path(directory) / "sets.json")
