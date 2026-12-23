@@ -172,44 +172,53 @@ class RecoveryAuditAnchorStore:
             encoded = _canonical(document) + b"\n"
             if len(encoded) > 8192:
                 raise ValueError("Recovery checkpoint anchor exceeds its size limit.")
-            temp = None
+            temp_name = None
+            parent_fd = None
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
+                parent_before = self.path.parent.lstat()
+                if stat.S_ISLNK(parent_before.st_mode) or not stat.S_ISDIR(parent_before.st_mode):
+                    raise OSError("Recovery anchor parent directory is unsafe.")
                 parent_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                parent_opened = os.fstat(parent_fd)
+                if (parent_opened.st_dev, parent_opened.st_ino) != (parent_before.st_dev, parent_before.st_ino):
+                    raise OSError("Recovery anchor parent changed while opening.")
+                temp_name = self.path.name + "." + os.urandom(8).hex() + ".restore.tmp"
+                fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=parent_fd)
                 try:
-                    candidate = self.path.with_name(self.path.name + "." + os.urandom(8).hex() + ".restore.tmp")
-                    fd = os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
-                    temp = candidate
-                    try:
-                        view = memoryview(encoded)
-                        while view:
-                            written = os.write(fd, view)
-                            if written <= 0:
-                                raise OSError("Anchor restore write was incomplete.")
-                            view = view[written:]
-                        os.fsync(fd)
-                    finally:
-                        os.close(fd)
-                    latest = self._active_fingerprint()
-                    if (latest["exists"] != active["exists"] or latest["sha256"] != active["sha256"]
-                            or latest["size_bytes"] != active["size_bytes"]):
-                        raise RecoveryAuditIntegrityError("Active anchor changed immediately before replacement.")
-                    os.replace(temp, self.path)
-                    temp = None
-                    os.fsync(parent_fd)
+                    view = memoryview(encoded)
+                    while view:
+                        written = os.write(fd, view)
+                        if written <= 0:
+                            raise OSError("Anchor restore write was incomplete.")
+                        view = view[written:]
+                    os.fsync(fd)
                 finally:
-                    os.close(parent_fd)
+                    os.close(fd)
+                latest = self._active_fingerprint()
+                if (latest["exists"] != active["exists"] or latest["sha256"] != active["sha256"]
+                        or latest["size_bytes"] != active["size_bytes"]):
+                    raise RecoveryAuditIntegrityError("Active anchor changed immediately before replacement.")
+                parent_latest = self.path.parent.lstat()
+                if (stat.S_ISLNK(parent_latest.st_mode) or
+                        (parent_latest.st_dev, parent_latest.st_ino) != (parent_opened.st_dev, parent_opened.st_ino)):
+                    raise OSError("Recovery anchor parent path changed before replacement.")
+                os.replace(temp_name, self.path.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+                temp_name = None
+                os.fsync(parent_fd)
             except OSError:
                 self._degraded = True
                 raise
             finally:
-                if temp is not None:
+                if temp_name is not None and parent_fd is not None:
                     try:
-                        temp.unlink()
+                        os.unlink(temp_name, dir_fd=parent_fd)
                     except FileNotFoundError:
                         pass
                     except OSError:
                         self._degraded = True
+                if parent_fd is not None:
+                    os.close(parent_fd)
             return {"restored": True, "anchor": self.snapshot(), "evidence": evidence,
                     "restart_required": True, "replayed": False}
 
