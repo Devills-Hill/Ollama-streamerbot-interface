@@ -743,7 +743,7 @@ class UnavailableRecoveryCheckpointOutbox:
     def enqueue(self, checkpoint):
         raise OSError("Recovery checkpoint outbox is unavailable.")
 
-    def verify_against_audit(self, verifier):
+    def verify_against_audit(self, verifier, trusted_checkpoint=None):
         return {"status": "unavailable", "verified": 0, "mismatches": 0}
 
     def claim_due(self, now=None):
