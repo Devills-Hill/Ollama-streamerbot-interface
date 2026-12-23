@@ -5,7 +5,8 @@ from typing import Callable
 
 from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
 from twitch_chat_sender import TwitchChatSender
-from twitch_eventsub import TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient
+from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient,
+                             STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
 from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_credentials import read_twitch_credentials
 
@@ -15,8 +16,21 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     """Map the reviewed Twitch chat contract to the runtime's legacy event envelope."""
     if not isinstance(event, NormalizedEvent):
         raise TypeError("event must be a NormalizedEvent.")
-    if event.provider != "twitch" or event.platform != "twitch" or event.event_type != "channel.chat.message":
-        raise ValueError("Only normalized Twitch channel chat messages are supported.")
+    if event.provider != "twitch" or event.platform != "twitch":
+        raise ValueError("Only normalized Twitch events are supported.")
+    if event.event_type in STREAM_EVENT_TYPES:
+        expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
+        if event.data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch lifecycle event has an invalid broadcaster identity.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": expected,
+            "delivery_id": event.delivery_id,
+            "data": {"meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                              "channel_id": event.channel_id},
+                     "stream": dict(event.data)},
+        }
+    if event.event_type != "channel.chat.message":
+        raise ValueError("Unsupported normalized Twitch event type.")
     data = event.data
     text = data.get("message")
     user_id = data.get("user_id")
@@ -133,7 +147,7 @@ class NativeTwitchProviderAdapter:
         return [
             Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
-            Capability("stream.lifecycle", "unsupported", "Native stream.online/offline subscriptions are not configured."),
+            Capability("stream.lifecycle", "supported", "EventSub stream.online and stream.offline subscriptions are enabled."),
             Capability("chat.moderation", "unsupported", "No moderation transport is enabled."),
         ]
 
