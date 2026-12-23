@@ -6178,7 +6178,7 @@ void initialiseDashboardAccess();
    if(recoveryNode){
     try{
      const recovery=await api("/api/v1/actions/queues/policy-health");
-     const labels={healthy:"Saved queue policies restored successfully.",not_configured:"No saved queue policies; scheduler defaults are active.",not_checked:"Queue policy recovery has not been checked.",recovery_error:"Saved queue policies could not be restored ("+(recovery.category||"unknown error")+"). Scheduler defaults may be active."};
+     const labels={healthy:"Saved queue policies restored successfully.",not_configured:"No saved queue policies; scheduler defaults are active.",not_checked:"Queue policy recovery has not been checked.",reset_pending_restart:"Saved queue policies reset; restart the runtime to apply defaults.",recovery_error:"Saved queue policies could not be restored ("+(recovery.category||"unknown error")+"). Scheduler defaults may be active."};
      recoveryNode.textContent=labels[recovery.status]||"Queue policy recovery status is unknown.";
      recoveryNode.dataset.status=recovery.status||"unknown";
      const resetButton=$("actions-queue-policy-reset");
