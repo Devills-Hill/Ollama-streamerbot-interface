@@ -543,3 +543,60 @@ class QueueShareConfigurationTests(unittest.TestCase):
         finally:
             release.set()
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+
+class ConfirmedFailureRetryTests(unittest.TestCase):
+    def test_failed_job_can_be_retried_only_with_explicit_confirmation(self):
+        from action_queue import QueueSchedulerError
+        scheduler = ActionQueueScheduler(default_capacity=8, default_workers=1)
+        calls = []
+        try:
+            def runner(cancel):
+                calls.append(len(calls) + 1)
+                if len(calls) == 1:
+                    raise RuntimeError("first attempt failed")
+            original_id = scheduler.submit("retryable-action", runner)
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                jobs = {job["id"]: job for job in scheduler.snapshot(include_completed=True)["jobs"]}
+                if jobs.get(original_id, {}).get("status") == "failed":
+                    break
+                time.sleep(0.01)
+            self.assertEqual(jobs[original_id]["status"], "failed")
+            with self.assertRaises(ValueError):
+                scheduler.retry_failed(original_id)
+            retry_id = scheduler.retry_failed(original_id, confirmed=True)
+            self.assertNotEqual(retry_id, original_id)
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                jobs = {job["id"]: job for job in scheduler.snapshot(include_completed=True)["jobs"]}
+                if jobs.get(retry_id, {}).get("status") == "completed":
+                    break
+                time.sleep(0.01)
+            self.assertEqual(jobs[original_id]["status"], "failed")
+            self.assertEqual(jobs[retry_id]["status"], "completed")
+            self.assertEqual(calls, [1, 2])
+        finally:
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+    def test_running_cancelled_and_successful_jobs_cannot_be_retried(self):
+        from action_queue import QueueSchedulerError
+        scheduler = ActionQueueScheduler(default_capacity=8, default_workers=1)
+        started, release = threading.Event(), threading.Event()
+        try:
+            running_id = scheduler.submit("running", lambda cancel: (started.set(), release.wait(2)))
+            self.assertTrue(started.wait(1))
+            with self.assertRaises(QueueSchedulerError):
+                scheduler.retry_failed(running_id, confirmed=True)
+            release.set()
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                running = {job["id"]: job for job in scheduler.snapshot(include_completed=True)["jobs"]}
+                if running.get(running_id, {}).get("status") == "completed":
+                    break
+                time.sleep(0.01)
+            with self.assertRaises(QueueSchedulerError):
+                scheduler.retry_failed(running_id, confirmed=True)
+        finally:
+            release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
