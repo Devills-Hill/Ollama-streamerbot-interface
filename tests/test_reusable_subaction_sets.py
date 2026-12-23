@@ -464,6 +464,68 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             self.assertTrue(preview["recoverable"])
             store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
             self.assertEqual(store.snapshot()["sets"][0]["name"], sample_set()["name"])
+
+    def test_backup_write_failure_leaves_active_library_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            active_before = store.path.read_bytes()
+            with patch.object(store, "_atomic_write_bytes", side_effect=OSError("disk full")):
+                with self.assertRaisesRegex(OSError, "disk full"):
+                    store.save(dict(sample_set(), name="Updated"), 1)
+            self.assertEqual(store.path.read_bytes(), active_before)
+            self.assertEqual(store.snapshot()["sets"][0]["name"], sample_set()["name"])
+
+    def test_active_publish_failure_keeps_old_active_and_valid_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            active_before = store.path.read_bytes()
+            real_write = store._atomic_write_bytes
+            calls = 0
+            def fail_active_publish(destination, payload):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError("disk full on active publish")
+                return real_write(destination, payload)
+            with patch.object(store, "_atomic_write_bytes", side_effect=fail_active_publish):
+                with self.assertRaisesRegex(OSError, "active publish"):
+                    store.save(dict(sample_set(), name="Updated"), 1)
+            self.assertEqual(store.path.read_bytes(), active_before)
+            self.assertEqual(ReusableSubactionSetStore(store.backup_path).snapshot()["sets"][0]["name"], sample_set()["name"])
+
+    def test_evidence_write_failure_aborts_recovery_without_changing_active_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            store.save(dict(sample_set(), name="Updated"), 1)
+            damaged = b"{broken but retained"
+            store.path.write_bytes(damaged)
+            preview = store.recovery_preview()
+            with patch.object(store, "_atomic_create_bytes", side_effect=OSError("disk full")):
+                with self.assertRaisesRegex(OSError, "preserved"):
+                    store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+            self.assertEqual(store.path.read_bytes(), damaged)
+            self.assertEqual(store.snapshot if False else store.recovery_preview()["active_status"], "corrupt")
+
+    def test_evidence_collision_with_symlink_aborts_without_following_or_replacing_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            store.save(dict(sample_set(), name="Updated"), 1)
+            damaged = b"{symlink collision"
+            store.path.write_bytes(damaged)
+            preview = store.recovery_preview()
+            evidence = store.path.with_name(store.path.name + ".corrupt-" + preview["active_fingerprint"] + ".evidence")
+            target = Path(directory) / "target"
+            target.write_bytes(damaged)
+            evidence.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+            self.assertTrue(evidence.is_symlink())
+            self.assertEqual(store.path.read_bytes(), damaged)
+
     def test_corrupt_active_bytes_are_preserved_as_verified_evidence_before_restore(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sets.json"
