@@ -135,5 +135,13 @@ class CheckpointWebhookPublisherTests(unittest.TestCase):
         post.assert_not_called()
 
 
+    def test_checkpoint_sequence_cannot_exceed_audit_record_limit(self):
+        publisher = CheckpointWebhookPublisher("https://example.com/hook", "s" * 32)
+        with patch("recovery_checkpoint_webhook.requests.post") as post:
+            with self.assertRaises(ValueError):
+                publisher.publish(make_checkpoint(5001))
+        post.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
