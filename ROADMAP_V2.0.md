@@ -4215,3 +4215,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Verify metadata input handlers synchronize draft values before recording undo history, so undo/redo covers name, group, queue, enabled state and execution options.
 - [x] Add focused source-contract regression coverage for metadata snapshots, recursive reusable-set selection pruning, trigger selection pruning and invalid nested insertion targets.
 - [ ] Execute the focused undo/redo regression test and browser-check metadata edits followed by undo/redo, including nested reusable-set selections. No GitHub Actions.
+
+
+## Native Actions — undo/redo draft lifecycle boundaries — December 24, 2026
+
+- [x] Audit undo/redo behavior when creating a new unsaved action, switching between actions, saving a definition and deleting a persisted definition.
+- [x] Confirm each boundary resets the per-action draft history so snapshots from one action cannot be applied to another action or across a persisted server revision.
+- [x] Add regression coverage for new-draft initialization, action selection, successful save and confirmed deletion history resets.
+- [ ] Execute focused undo/redo tests and browser-check create/edit/undo/redo/save, action switching, and deletion. Current behavior intentionally treats new-action creation and persisted deletion as history boundaries rather than pretending server-side deletion is locally undoable. No GitHub Actions.
