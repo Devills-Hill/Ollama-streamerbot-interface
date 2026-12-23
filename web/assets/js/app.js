@@ -5810,6 +5810,11 @@ void initialiseDashboardAccess();
     const row=document.createElement("section");row.className="card";row.style.margin="8px 0";
     const title=document.createElement("strong");title.textContent=job.action_id||"Unknown action";row.append(title);
     appendText(row," · "+job.status+" · queue "+job.queue_id,"muted");
+    if(job.status==="running"&&job.progress){
+     const progress=document.createElement("div");progress.className="muted";
+     progress.textContent="Current sub-action: "+(job.progress.step_name||job.progress.step_type||"Unknown")+" · "+job.progress.state;
+     row.append(progress);
+    }
     const id=document.createElement("div");id.className="muted";id.textContent="Job "+job.id;row.append(id);
     if(job.status==="pending"||job.status==="running"){
      const cancel=document.createElement("button");cancel.type="button";cancel.className="danger";cancel.textContent="Cancel";
