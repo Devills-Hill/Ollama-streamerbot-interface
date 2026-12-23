@@ -28,6 +28,17 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         self.clock = Mock(return_value=1000)
 
+    def test_follow_scope_is_included_in_authorization_request(self):
+        from urllib.parse import parse_qs, urlsplit
+        self.assertIn("moderator:read:followers", REQUIRED_CHAT_SCOPES)
+        client = TwitchUserOAuthClient(self.root)
+        url = client.authorization_url(
+            redirect_uri="http://localhost/callback",
+            state="s" * 32, code_challenge="c" * 43,
+        )
+        scopes = set(parse_qs(urlsplit(url).query)["scope"][0].split())
+        self.assertIn("moderator:read:followers", scopes)
+
     def test_state_is_bound_to_session_pkce_and_single_use(self):
         store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
         created = store.create(session_binding="s" * 48)
