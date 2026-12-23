@@ -42,6 +42,7 @@ from character_continuity import read_curiosity_store_file, validate_curiosity_s
 from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
 from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
+from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
 from diagnostics import build_diagnostics
@@ -2274,6 +2275,18 @@ class Handler(BaseHTTPRequestHandler):
             })
         elif self.path in {"/api/settings", "/api/v1/settings"}:
             self.send_json(200, {"settings": safe_settings()})
+        elif self.path == "/api/v1/twitch/credentials/status":
+            try:
+                credentials = read_twitch_credentials(DATA_DIR)
+                revision = twitch_credentials_revision(DATA_DIR)
+                source = "dashboard" if revision != "none" else ("environment" if credentials else "none")
+                self.send_json(200, {
+                    "configured": credentials is not None,
+                    "source": source,
+                    "credential_revision": revision,
+                })
+            except (OSError, ValueError):
+                self.send_json(500, {"error": "Twitch credential status could not be read safely."})
         elif self.path == "/api/v1/obs/status":
             with SETTINGS_LOCK:
                 config = obs_connection_config(safe_settings(), DATA_DIR)
@@ -2482,7 +2495,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Transfer-Encoding"):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -2522,6 +2535,46 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             payload = self.read_json_body()
+            if self.path == "/api/v1/twitch/credentials":
+                try:
+                    if (not isinstance(payload, dict)
+                            or set(payload) - {"client_id", "client_secret", "clear", "expected_revision"}
+                            or not isinstance(payload.get("expected_revision"), str)
+                            or not payload["expected_revision"]):
+                        raise ValueError("Twitch credential updates require the non-secret revision loaded by the dashboard.")
+                    clear = payload.get("clear", False)
+                    if not isinstance(clear, bool):
+                        raise ValueError("Twitch credential clear flag must be boolean.")
+                    if clear:
+                        if set(payload) != {"clear", "expected_revision"}:
+                            raise ValueError("Choose clear without supplying credential fields.")
+                    elif set(payload) != {"client_id", "client_secret", "expected_revision"}:
+                        raise ValueError("Provide both the Twitch client ID and client secret.")
+                    with SETTINGS_LOCK:
+                        if payload["expected_revision"] != twitch_credentials_revision(DATA_DIR):
+                            self.send_json(409, {"error": "Twitch credentials changed after this editor loaded them. Refresh status before retrying."})
+                            return
+                        save_twitch_credentials(
+                            DATA_DIR,
+                            None if clear else {
+                                "client_id": payload["client_id"],
+                                "client_secret": payload["client_secret"],
+                            },
+                            clear=clear,
+                        )
+                        credentials = read_twitch_credentials(DATA_DIR)
+                        revision = twitch_credentials_revision(DATA_DIR)
+                        source = "dashboard" if revision != "none" else ("environment" if credentials else "none")
+                    append_audit_event("twitch_credentials_updated", {"cleared": clear})
+                    self.send_json(200, {
+                        "saved": True,
+                        "configured": credentials is not None,
+                        "source": source,
+                        "credential_revision": revision,
+                    })
+                except (OSError, ValueError, TypeError):
+                    self.send_json(400, {"error": "Twitch credentials were invalid or could not be stored safely."})
+                return
             if self.path == "/api/v1/obs/reconcile":
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
