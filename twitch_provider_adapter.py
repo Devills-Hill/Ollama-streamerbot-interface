@@ -241,14 +241,21 @@ class NativeTwitchProviderAdapter:
 
     def capabilities(self) -> list[Capability]:
         connected = self.is_connected
+        broadcaster_subscription_state = (
+            getattr(self._websocket, "broadcaster_subscriptions_status", "not_configured")
+            if self._websocket is not None else "not_configured"
+        )
+        broadcaster_subscription_capability = (
+            "supported" if broadcaster_subscription_state == "enabled" else "unknown"
+        )
         return [
             Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
             Capability("stream.lifecycle", "supported", "EventSub stream.online and stream.offline subscriptions are enabled."),
             Capability("channel.follow", "supported", "EventSub channel.follow v2 uses the authorized moderator account."),
             Capability("channel.raid", "supported", "EventSub channel.raid v1 is subscribed for the configured target broadcaster; Twitch requires no event-specific scope."),
-            Capability("channel.subscription", "supported" if self._broadcaster_subscription_client else "unknown", "Broadcaster-owned subscription events require channel:read:subscriptions from the configured broadcaster account."),
-            Capability("channel.reward_redemption", "supported" if self._broadcaster_subscription_client else "unknown", "Channel Points redemptions require channel:read:redemptions from the configured broadcaster account."),
+            Capability("channel.subscription", broadcaster_subscription_capability, "Broadcaster-owned subscription events require a matching broadcaster grant with channel:read:subscriptions; authorization failures do not interrupt chat."),
+            Capability("channel.reward_redemption", broadcaster_subscription_capability, "Channel Points redemptions require a matching broadcaster grant with channel:read:redemptions; authorization failures do not interrupt chat."),
             Capability("chat.moderation", "unsupported", "No moderation transport is enabled."),
         ]
 
