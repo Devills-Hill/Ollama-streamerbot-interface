@@ -711,3 +711,37 @@ class DurableInvocationSchedulerIntegrationTests(unittest.TestCase):
             self.assertEqual(scheduler.snapshot()["queues"][0]["pending"], 0)
         finally:
             scheduler.shutdown(wait=True, timeout=2)
+
+
+class GracefulDrainJournalTests(unittest.TestCase):
+    def test_graceful_drain_does_not_cancel_running_invocations(self):
+        import tempfile
+        from pathlib import Path
+        from action_invocation_journal import ActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            scheduler = ActionQueueScheduler(default_capacity=4, default_workers=1, invocation_journal=journal)
+            started, release = threading.Event(), threading.Event()
+            observed_cancel_states = []
+            def active_runner(cancel):
+                started.set()
+                release.wait(2)
+                observed_cancel_states.append(cancel.is_set())
+            def pending_runner(cancel):
+                observed_cancel_states.append(cancel.is_set())
+            try:
+                running_id = scheduler.submit("running-drain", active_runner)
+                self.assertTrue(started.wait(1))
+                pending_id = scheduler.submit("pending-drain", pending_runner)
+                scheduler.shutdown(cancel_pending=False, wait=False)
+                self.assertFalse(scheduler._jobs[running_id].cancellation.is_set())
+                release.set()
+                scheduler.shutdown(cancel_pending=False, wait=True, timeout=2)
+                self.assertEqual(observed_cancel_states, [False, False])
+                records = {item["job_id"]: item for item in journal.snapshot()["records"]}
+                self.assertEqual(records[running_id]["status"], "completed")
+                self.assertEqual(records[pending_id]["status"], "completed")
+                self.assertTrue(scheduler.is_stopped)
+            finally:
+                release.set()
+                scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
