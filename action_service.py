@@ -12,7 +12,7 @@ import time
 from typing import Any, Callable, Mapping
 
 from action_definitions import ActionDefinitionStore
-from action_execution import ActionExecutionEngine, ExecutionContext, SubActionExecutorRegistry, StepExecutionOutcome
+from action_execution import ActionExecutionEngine, ActionExecutionStatus, ExecutionContext, SubActionExecutorRegistry, StepExecutionOutcome
 from action_history import ActionExecutionHistoryStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 
@@ -90,11 +90,34 @@ class NativeActionService:
                     return None
                 cancellation.wait(min(remaining, 0.05))
 
+        def run_nested_action(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            nested_id = config.get("action_id")
+            if not isinstance(nested_id, str) or not nested_id:
+                return StepExecutionOutcome("Nested action reference is invalid.")
+            document = self.definitions.snapshot()
+            nested = next((item for item in document["actions"] if item["id"] == nested_id), None)
+            if nested is None or nested.get("enabled") is not True or nested.get("options", {}).get("enabled") is not True:
+                return StepExecutionOutcome("Nested action is missing or disabled.")
+            arguments = config.get("arguments")
+            if arguments is not None and not isinstance(arguments, Mapping):
+                return StepExecutionOutcome("Nested action arguments are invalid.")
+            try:
+                child_context = context.child(arguments=arguments)
+                result = self.engine.execute(nested, context=child_context, cancellation=cancellation)
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Nested action context is invalid.")
+            if result.status is not ActionExecutionStatus.COMPLETED:
+                return StepExecutionOutcome("Nested action did not complete.")
+            return None
+
         for kind, executor in (
             ("variable.set", set_variable),
             ("variable.increment", increment_variable),
             ("random.number", random_number),
             ("delay", delay),
+            ("action.run", run_nested_action),
         ):
             if self.executors.get(kind) is None:
                 self.executors.register(kind, executor)
