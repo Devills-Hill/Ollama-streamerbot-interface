@@ -3720,3 +3720,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add unit and API regression coverage for archive integrity, trusted-prefix match, evidence preservation, stale preview and wrong-checkpoint rejection.
 - [x] Document archive retention and restoration requirements, including the fact that a checkpoint alone cannot reconstruct missing audit records.
 - [ ] Execute focused recovery audit and webapp test suites; validate crash/durability boundaries on deployment storage. No GitHub Actions.
+
+
+- [x] Export recovery archives through the independently pinned checkpoint so records after the trusted watermark are not mistakenly included as authenticated recovery data.
+- [x] Refuse archive replacement when the current healthy chain already contains the trusted checkpoint; recovery is limited to damaged, missing, rolled-back or forked active state.
+- [x] Require the candidate archive to end exactly at the trusted checkpoint; unanchored tail records are preserved only in the old-file evidence and are not silently reintroduced.
+- [x] Block further recovery-audit appends in the current process after chain installation until a fresh backend process reloads and validates the restored file.
+- [x] Add regression coverage for trusted-boundary export, unanchored-tail rejection, healthy-chain refusal and restart-only write boundary.
