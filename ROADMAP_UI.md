@@ -1349,3 +1349,8 @@
 - [x] Add an initial command-profile editor for discovered commands, per-item prompt/template, disabled-by-default activation, role selection, cooldown and a named integer RNG value.
 - [x] Connect the editor to authenticated profile list/save/delete/preview APIs; offline preview is no-send.
 - [ ] Complete redeem event observation, typed live dispatch, richer profile controls, diagnostics/history, accessibility/responsive review and live acceptance. The old Commands & triggers destination and Python passthrough remain until parity is proven.
+
+
+### December 23, 2026 — V1.4 typed command adapter
+- [x] Strictly validate the documented Command.Triggered event shape and resolve only one exact matching command profile.
+- [ ] Connect the typed adapter to the dedicated native dispatch worker after provider identity and delivery-deduplication contracts are verified. No live command/redeem response path is enabled yet.
