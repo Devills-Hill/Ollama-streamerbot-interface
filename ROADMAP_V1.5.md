@@ -233,3 +233,13 @@ The earlier statement that V1.5 implementation had not started was accurate at t
 - [x] Extended runtime integration coverage to assert registry registration, lifecycle cleanup and rejection of a late callback from the previous connection generation.
 - [ ] The focused provider contract/adapter/registry/runtime tests have not been executed. Run them and the broader runtime suite locally before acceptance.
 - [ ] Registry currently hosts the one compatibility adapter. There is still no native Twitch adapter, OAuth/EventSub implementation, provider-neutral output service or startup path without the existing provider. Reconnect and failure-recovery acceptance remain open. No GitHub Actions were used.
+
+
+## Provider-specific discovery/subscription boundary — December 23, 2026
+
+- [x] Moved provider capability discovery behind the compatibility adapter.
+- [x] Moved command-subscription planning, catalog validation and acknowledged subscription updates behind the adapter. The runtime now requests reconciliation using saved subscription configuration and local profiles; provider protocol parsing stays inside the adapter.
+- [x] Runtime capability refresh now checks adapter health rather than inspecting the concrete transport connection for its connected state.
+- [x] Added adapter tests for discovery delegation, changed subscription acknowledgement and no-op reconciliation when the active subscriptions already match.
+- [ ] Execute the focused adapter, registry, provider-contract and runtime test modules; none are claimed as run.
+- [ ] Other runtime features still use the concrete compatibility connection for provider-specific requests/output. This change does not add native Twitch, generic chat delivery, or no-compatibility-provider startup. V1.4 acceptance gates remain open. No GitHub Actions were used.
