@@ -14,6 +14,7 @@ from pathlib import Path
 
 MAX_BYTES = 256 * 1024
 MAX_HISTORY = 100
+MAX_CHECKPOINT_SEQUENCE = 5000
 
 # The outbox is a single-writer component. Hold an advisory process lock for
 # the lifetime of the process; never unlink the lock file (which would permit
@@ -76,7 +77,7 @@ def _validate_checkpoint(value):
         raise ValueError("Invalid checkpoint document.")
     if value["schema_version"] != 1 or isinstance(value["schema_version"], bool):
         raise ValueError("Unsupported checkpoint schema.")
-    if not isinstance(value["sequence"], int) or isinstance(value["sequence"], bool) or value["sequence"] < 0:
+    if not isinstance(value["sequence"], int) or isinstance(value["sequence"], bool) or value["sequence"] < 0 or value["sequence"] > MAX_CHECKPOINT_SEQUENCE:
         raise ValueError("Invalid checkpoint sequence.")
     for key in ("head", "checkpoint_id"):
         if not isinstance(value[key], str) or not re.fullmatch(r"[0-9a-f]{64}", value[key]):
