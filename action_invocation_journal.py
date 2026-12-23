@@ -794,7 +794,7 @@ class UnavailableActionInvocationJournal:
     ) -> None:
         self.category = category if category in {"unsafe_or_invalid_document", "storage_unavailable"} else "storage_unavailable"
         self.evidence = dict(evidence or {"status": "not_attempted"})
-        self.recovery_artifacts = dict(recovery_artifacts or {"status": "not_attempted", "count": 0, "items": []})
+        self.recovery_artifacts = dict(recovery_artifacts or {"status": "not_attempted", "count": 0, "items": [], "truncated": False})
 
     def record(self, job_id: str, action_id: str, queue_id: str, status: str) -> dict[str, Any]:
         raise OSError("Durable invocation journal is unavailable.")
