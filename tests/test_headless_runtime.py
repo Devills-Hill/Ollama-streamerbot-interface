@@ -72,6 +72,36 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.event_queue.task_done()
         runtime.native_action_service.shutdown()
 
+    def test_native_follow_event_dispatches_to_action_triggers(self):
+        from datetime import datetime, timezone
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": True, "offline_mode": False,
+        }
+        runtime.native_action_service.dispatch_event = Mock()
+        generation = runtime.session_generation
+        event = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "source": "Twitch", "type": "Follow", "delivery_id": "follow-1",
+            "data": {
+                "user": {"userId": "viewer-1", "userLogin": "viewer", "userName": "Viewer"},
+                "followed_at": "2026-12-23T12:00:00Z",
+                "meta": {"provider": "twitch", "channel_id": "channel-1", "delivery_id": "follow-1"},
+            },
+        }
+        runtime._handle_event(event, generation)
+        runtime.native_action_service.dispatch_event.assert_called_once()
+        normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
+        self.assertIsInstance(normalized, NormalizedEvent)
+        self.assertEqual(normalized.event_type, "channel.follow")
+        self.assertEqual(normalized.actor_id, "viewer-1")
+        self.assertEqual(normalized.delivery_id, "follow-1")
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_stream_lifecycle_events_update_runtime_authority(self):
         from datetime import datetime, timezone
         runtime = self.make_runtime()
