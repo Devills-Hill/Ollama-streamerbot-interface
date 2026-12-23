@@ -144,6 +144,13 @@ class RecoveryCheckpointOutbox:
             pending = self._document["pending"]
             if pending and pending["checkpoint"]["sequence"] >= checkpoint["sequence"]:
                 return False
+            if any(
+                item["checkpoint"]["sequence"] == checkpoint["sequence"]
+                and item["checkpoint"]["head"] == checkpoint["head"]
+                and item["state"] == "delivered"
+                for item in self._document["history"]
+            ):
+                return False
             now = _utcnow().isoformat()
             self._document["pending"] = {
                 "checkpoint": checkpoint, "attempts": 0, "next_attempt_at": now,
