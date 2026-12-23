@@ -3491,6 +3491,25 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn("Deletion is paused until Save All finishes.", script)
         self.assertIn("Duplication is paused until Save All finishes.", script)
 
+    def test_other_definition_writes_are_serialized_against_save_all(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        save_start = script.index("const save=async()=>")
+        save_end = script.index("let pendingActionGroupImport=null", save_start)
+        self.assertIn("if(state.saveAllInFlight)", script[save_start:save_end])
+        group_start = script.index("const applyActionGroupImport=async()=>")
+        group_end = script.index("const exportCurrentActionGroup=async()=>", group_start)
+        self.assertIn("if(state.saveAllInFlight)", script[group_start:group_end])
+        restore_start = script.index("const applyActionStoreRestore=async()=>")
+        restore_end = script.index("const saveAllDrafts=async()=>", restore_start)
+        self.assertIn("if(state.saveAllInFlight)", script[restore_start:restore_end])
+        save_all_start = restore_end
+        save_all_end = script.index("const remove=async()=>", save_all_start)
+        self.assertIn("if(state.saveAllInFlight)", script[save_all_start:save_all_end])
+        self.assertIn("Single-action saving is paused until Save All finishes.", script)
+        self.assertIn("Group import is paused until Save All finishes.", script)
+        self.assertIn("Backup restoration is paused until Save All finishes.", script)
+        self.assertIn("Save All is already in progress.", script)
+
 
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
