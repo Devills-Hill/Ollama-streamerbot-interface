@@ -50,7 +50,7 @@ from action_invocation_journal import (ActionInvocationJournal, UnavailableActio
 from moderation_audit import ModerationAuditStore
 from action_recovery_audit import RecoveryAuditStore, RecoveryAuditIntegrityError
 from recovery_checkpoint_webhook import CheckpointWebhookPublisher
-from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox
+from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox, inspect_pre_restore_evidence
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
 from action_trigger_router import NativeActionTriggerRouter
@@ -149,6 +149,11 @@ except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
     # a damaged outbox. External checkpoint delivery remains disabled.
     RECOVERY_CHECKPOINT_OUTBOX = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error")
     LOG.error("External recovery checkpoint outbox failed startup validation; delivery is disabled.")
+
+RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR = DATA_DIR / "recovery-checkpoint-outbox-recovery"
+RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY = inspect_pre_restore_evidence(
+    RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR
+)
 
 
 def _process_recovery_checkpoint_outbox_once() -> bool:
@@ -2579,6 +2584,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {
                 "publisher": RECOVERY_CHECKPOINT_PUBLISHER.snapshot(),
                 "outbox": RECOVERY_CHECKPOINT_OUTBOX.snapshot(),
+                "outbox_evidence": RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY,
             })
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint":
             try:
@@ -5017,6 +5023,9 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     self.send_json(503, {"error": "Checkpoint outbox could not be installed safely; preserve the active backup and inspect storage."})
                     return
+                RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY = inspect_pre_restore_evidence(
+                    RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR
+                )
                 try:
                     append_audit_event("native_action_invocation_outbox_restored", {
                         "backup_sha256": payload["backup"]["document_sha256"],
