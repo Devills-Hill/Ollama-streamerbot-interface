@@ -2362,9 +2362,14 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 query = parse_qs(urlsplit(self.path).query, strict_parsing=True)
                 direction_values = query.get("direction", [])
-                if len(direction_values) != 1:
-                    raise ValueError("Specify exactly one queue policy preview direction.")
+                if len(direction_values) != 1 or direction_values[0] not in {"saved_to_runtime", "live_to_saved"}:
+                    self.send_json(400, {"error": "Specify one supported queue policy preview direction."})
+                    return
                 direction = direction_values[0]
+            except ValueError:
+                self.send_json(400, {"error": "Queue policy preview query is invalid."})
+                return
+            try:
                 with QUEUE_POLICY_LOCK:
                     with RUNTIME_LOCK:
                         runtime = RUNTIME
@@ -2384,9 +2389,7 @@ class Handler(BaseHTTPRequestHandler):
                         "preview_id": _queue_policy_preview_id(saved, live, direction),
                         "generated_at": datetime.now(timezone.utc).isoformat(),
                     })
-            except ValueError as exc:
-                self.send_json(400, {"error": str(exc)[:200]})
-            except (OSError, UnicodeError, json.JSONDecodeError):
+            except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
                 self.send_json(500, {"error": "Queue policy preview is unavailable because saved settings could not be read safely."})
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
