@@ -74,7 +74,7 @@ def _validate_document(doc: Any, max_records: int = MAX_RECORDS) -> dict[str, An
                 raise ValueError("Invocation acknowledgement timestamp is out of order.")
     return doc
 
-def _inspect_interrupted_restore_temps(directory: Path) -> dict[str, Any]:
+def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
     """Report orphaned restore temp files without opening, deleting or promoting them."""
     found = []
     try:
@@ -114,7 +114,7 @@ class ActionInvocationJournal:
         self.max_records = max_records
         self._lock = threading.RLock()
         self._recovery = self.reconcile_startup()
-        self._recovery["orphaned_restore_temps"] = _inspect_interrupted_restore_temps(self.path.parent)
+        self._recovery["orphaned_restore_temps"] = inspect_interrupted_restore_temps(self.path.parent)
         self._recovery["initialization_complete"] = True
         self._recovery["initialized_at"] = _now()
 
@@ -779,9 +779,15 @@ class UnavailableActionInvocationJournal:
 
     unavailable = True
 
-    def __init__(self, category: str = "storage_unavailable", evidence: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        category: str = "storage_unavailable",
+        evidence: dict[str, Any] | None = None,
+        recovery_artifacts: dict[str, Any] | None = None,
+    ) -> None:
         self.category = category if category in {"unsafe_or_invalid_document", "storage_unavailable"} else "storage_unavailable"
         self.evidence = dict(evidence or {"status": "not_attempted"})
+        self.recovery_artifacts = dict(recovery_artifacts or {"status": "not_attempted", "count": 0, "items": []})
 
     def record(self, job_id: str, action_id: str, queue_id: str, status: str) -> dict[str, Any]:
         raise OSError("Durable invocation journal is unavailable.")
@@ -803,5 +809,6 @@ class UnavailableActionInvocationJournal:
                 "interrupted_count": 0,
                 "interrupted_job_ids": [],
                 "replayed": False,
+                "orphaned_restore_temps": dict(self.recovery_artifacts),
             },
         }
