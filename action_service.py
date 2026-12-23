@@ -30,6 +30,7 @@ class NativeActionService:
         scheduler: ActionQueueScheduler | None = None,
         executors: SubActionExecutorRegistry | None = None,
         chat_sender: Callable[[OutboundMessage, Callable[[], bool]], DeliveryResult] | None = None,
+        moderation_timeout: Callable[[str, int, str, Callable[[], bool]], DeliveryResult] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
