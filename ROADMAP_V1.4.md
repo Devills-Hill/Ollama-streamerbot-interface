@@ -488,3 +488,11 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Confirmed queue tests cover bounded non-blocking enqueue, required provider delivery identity, concurrent duplicate suppression, pending-ID retention, immutable envelope snapshots and retry release. Service tests cover disabled/observe-only/permission gates, invalid and oversized contexts, duplicate deliveries, transient failures, RNG persistence and cooldown rollback.
 - [ ] These tests have not been executed in this remote session; no passing result is implied. Run the focused profile/queue/runtime/service test batch through the documented local runner before wiring any handler to public output.
 - [ ] The provider delivery ID must be verified and provider-scoped before a live adapter can submit events. Command observation remains no-output; redeem schema/discovery and live acceptance remain blocked. UI, migration and passthrough retirement are not complete. No GitHub Actions were used.
+
+
+### December 23, 2026 — Profile mutation subscription refresh coverage
+- [x] Verified that profile save and delete request capability refresh when the runtime is connected; the discovery worker re-reads persisted profiles and reconciles the command subscription against the current validated event catalog.
+- [x] Verified the disconnected/stopped path is deferred to the next connection rather than reporting an immediate refresh.
+- [x] Added webapp regression tests for connected, disconnected and absent runtime cases.
+- [ ] Execute the new webapp tests together with the command/redeem regression batch. They have not been run in this remote session; no passing result is implied.
+- [ ] The refresh request is asynchronous: API acknowledgement means refresh was requested, not that the provider Subscribe acknowledgement has completed. Live packet identity, public dispatch, redeem support and controlled acceptance remain open. No GitHub Actions were used.
