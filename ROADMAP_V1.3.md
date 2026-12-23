@@ -1,3 +1,11 @@
+## Development update — Shopify policy indentation repair — 2026-12-23
+
+- The next container compile check exposed an `IndentationError` in the exact-source policy dispatcher. Inspection showed two empty Shopify branches (`OrderCreated` and `OrderPaid`) and their intended opaque-policy return strings displaced beneath the `SpeechToText.Log` branch.
+- Restored each Shopify return to its matching branch and removed the displaced duplicate lines. This preserves the existing opaque/non-reactive policy text and fixes control-flow ownership; it does not add payload assumptions.
+- Source fix commit: 35559cdf3e5a93d54c03b9deb56dd3a1499ecc94.
+- The user's next full `py_compile` is still required; no compile, regression or runtime acceptance is claimed here.
+- No GitHub Actions are used.
+
 ## Development update — SpeechToText.Log syntax repair — 2026-12-23
 
 - The user's container compile check, after pulling the System Cron annotation repair, exposed a second syntax error at line 13094: `_speech_to_text_log_context` opened a parenthesized return expression but did not close it before the following function definition.
