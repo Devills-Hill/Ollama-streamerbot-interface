@@ -349,3 +349,5 @@ A clear inventory with `truncated: true` is not proof that no abandoned temporar
 Operational check: after an interrupted restore or continuation, refresh the checkpoint-delivery diagnostics panel. The endpoint rescans the current data directory, so a newly abandoned `.recovery-checkpoint-outbox-restore-<32 hex>.tmp` file should be listed without restarting. This inventory is metadata-only and leaves file contents unchanged.
 
 Inventory responses include their effective `display_limit` and `scan_limit`; dashboard wording uses those returned values rather than assuming defaults. Defaults are 16 displayed files and 4,096 examined directory entries per request.
+
+If the restore-temp inventory cannot initialize its directory iterator, the diagnostics endpoint reports the inventory as unavailable. The scanner closes its duplicated directory descriptor on this failure path and does not alter any candidate or temporary file.
