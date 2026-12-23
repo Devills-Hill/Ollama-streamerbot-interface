@@ -621,5 +621,21 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertIsNone(box.claim_due())
 
 
+    def test_acknowledgement_failures_are_preserved_in_durable_retry_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            box.claim_due()
+            box.finish_attempt(False, "acknowledgement_missing")
+            state = box.snapshot()
+            self.assertEqual(state["pending"]["state"], "pending")
+            self.assertEqual(state["pending"]["last_error_category"], "acknowledgement_missing")
+            restarted = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            self.assertEqual(
+                restarted.snapshot()["pending"]["last_error_category"],
+                "acknowledgement_missing",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
