@@ -385,6 +385,7 @@ V1.x files remain as historical detail and commit context. V2.0 governs forward 
 ## 9. Progress update — 2026-12-23
 
 - [x] Read all three V1.x roadmaps on `develop`.
+- [x] Created this canonical V2.0 roadmap and added superseded-roadmap notices to V1.3, V1.4 and V1.5 while preserving their historical contents.
 - [x] Carried forward the 539-event inventory and clarified that disposition coverage is not live implementation coverage.
 - [x] Carried forward V1.4 profile, RNG, subscription and dispatch foundations plus invocation-identity/reward-contract blockers.
 - [x] Carried forward V1.5 provider contracts, registry, Streamer.bot adapter and native Twitch OAuth/EventSub/chat/reward work.
