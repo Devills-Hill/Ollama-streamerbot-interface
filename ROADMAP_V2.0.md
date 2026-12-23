@@ -2890,3 +2890,18 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Hold a real scheduler job running, verify the preview reports the busy queue, and verify repair is rejected atomically without changing its policy.
 - [x] Verify live-to-saved preview and repair persist the scheduler's actual policy while leaving the live scheduler unchanged.
 - [ ] Execute the focused integration tests in a local project environment and validate browser confirmation flows against a running deployment. No GitHub Actions.
+
+
+### Native Actions — confirmed failure recovery retry — December 23, 2026
+
+- [x] Add an explicit scheduler operation to retry retained failed or timed-out jobs using their original trusted runner and queue policy.
+- [x] Require explicit operator confirmation; retries are never automatic because a failed invocation may already have produced an external side effect.
+- [x] Give each retry a new job ID and preserve the original terminal record for audit/diagnostics.
+- [x] Reuse normal queue admission, capacity, worker-share and scheduler-stopping checks when submitting a retry.
+- [x] Reject retries for pending, running, successful, cancelled, unsupported and not-enabled jobs.
+- [x] Add regression coverage for confirmation, retry outcome, original-record preservation and ineligible states.
+- [ ] Expose a guarded retry control in the Pending/History operator UI with a duplicate-side-effect warning and authenticated API.
+- [ ] Add durable invocation journaling and startup reconciliation that marks interrupted work as unknown/interrupted without replaying it automatically.
+- [ ] Execute focused queue tests and controlled failure/retry tests locally. No GitHub Actions.
+
+**Safety note:** this is operator-directed retry, not exactly-once delivery. A timeout or failure can occur after an external side effect; operators must verify destination state before retrying. Process-crash recovery must remain non-replaying until idempotency is established.
