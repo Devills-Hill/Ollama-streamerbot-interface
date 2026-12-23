@@ -96,7 +96,11 @@ class RecoveryAuditAnchorStore:
             if self._degraded:
                 return {"status": "degraded", "sequence": None, "head": None,
                         "checkpoint_id": None, "pinned_at": None}
-            document = self._read_locked()
+            try:
+                document = self._read_locked()
+            except RecoveryAuditIntegrityError:
+                return {"status": "unavailable", "sequence": None, "head": None,
+                        "checkpoint_id": None, "pinned_at": None}
         return {
             "status": "pinned" if document else "not_pinned",
             "sequence": document["checkpoint"]["sequence"] if document else None,
@@ -109,7 +113,10 @@ class RecoveryAuditAnchorStore:
         with self._lock:
             if self._degraded:
                 return {"status": "unavailable", "matched": False, "sequence": None}
-            document = self._read_locked()
+            try:
+                document = self._read_locked()
+            except RecoveryAuditIntegrityError:
+                return {"status": "unavailable", "matched": False, "sequence": None}
         if document is None:
             return {"status": "not_pinned", "matched": True, "sequence": None}
         result = audit_store.verify_checkpoint(document["checkpoint"])
