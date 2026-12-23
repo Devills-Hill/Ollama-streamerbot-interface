@@ -339,3 +339,5 @@ At startup, the application performs a bounded, read-only scan of the data direc
 The startup inventory recognizes only the exact generated temporary-file format. Restore names contain 32 lowercase hexadecimal characters because they use a 16-byte random token. If an abandoned temporary file is suspected but not listed, preserve the data directory and inspect it manually; the inventory is intentionally read-only and bounded.
 
 Both healthy and unavailable outbox restore paths use the same temporary filename format: `.recovery-checkpoint-outbox-restore-` followed by 32 lowercase hexadecimal characters and `.tmp`. The startup inventory matches this exact format. A listed file is unverified staging data, not a recoverable outbox; do not promote or delete it automatically.
+
+The dashboard diagnostics endpoint performs a fresh bounded, read-only scan of the application data directory when requested. This means a temporary file left by a failed restore or continuation can appear without waiting for an application restart. The scan does not open or modify matching files.
