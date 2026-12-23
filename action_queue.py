@@ -48,6 +48,7 @@ class _Job:
     error: str | None = None
     allow_concurrent: bool = False
     progress: dict[str, Any] | None = None
+    progress_updated_at: float | None = None
 
 
 @dataclass
@@ -219,16 +220,25 @@ class ActionQueueScheduler:
     def update_progress(self, job_id: str, progress: dict[str, Any] | None) -> bool:
         if not isinstance(progress, dict):
             return False
-        allowed = {"step_id", "step_type", "step_name", "state"}
-        if set(progress) != allowed or any(not isinstance(progress.get(key), str) for key in allowed):
+        allowed = {"step_id", "step_type", "step_name", "state", "action_id", "depth", "step_started_at_monotonic"}
+        string_fields = ("step_id", "step_type", "step_name", "state", "action_id")
+        if (set(progress) != allowed
+                or any(not isinstance(progress.get(key), str) for key in string_fields)
+                or isinstance(progress.get("depth"), bool) or not isinstance(progress.get("depth"), int)
+                or not 0 <= progress["depth"] <= 12
+                or isinstance(progress.get("step_started_at_monotonic"), bool)
+                or not isinstance(progress.get("step_started_at_monotonic"), (int, float))):
             return False
         bounded = {key: progress[key][:limit] for key, limit in
-                   (("step_id", 128), ("step_type", 64), ("step_name", 100), ("state", 32))}
+                   (("step_id", 128), ("step_type", 64), ("step_name", 100), ("state", 32), ("action_id", 128))}
+        bounded["depth"] = progress["depth"]
+        bounded["step_started_at_monotonic"] = float(progress["step_started_at_monotonic"])
         with self._condition:
             job = self._jobs.get(job_id)
             if job is None or job.status != "running":
                 return False
             job.progress = bounded
+            job.progress_updated_at = time.monotonic()
             self._condition.notify_all()
             return True
 
@@ -285,6 +295,11 @@ class ActionQueueScheduler:
             jobs = []
             for job in self._jobs.values():
                 if job.status in {"pending", "running"} or include_completed:
+                    now = time.monotonic()
+                    progress = dict(job.progress) if job.progress is not None else None
+                    if progress is not None:
+                        progress["step_elapsed_seconds"] = round(max(0.0, now - progress["step_started_at_monotonic"]), 3)
+                        progress["update_age_seconds"] = round(max(0.0, now - (job.progress_updated_at or now)), 3)
                     jobs.append({
                         "id": job.job_id,
                         "queue_id": job.queue_id,
@@ -294,7 +309,8 @@ class ActionQueueScheduler:
                         "started_at_monotonic": job.started_at,
                         "finished_at_monotonic": job.finished_at,
                         "error": job.error,
-                        "progress": dict(job.progress) if job.progress is not None else None,
+                        "progress": progress,
+                        "elapsed_seconds": round(max(0.0, now - job.started_at), 3) if job.started_at is not None and job.status == "running" else None,
                     })
             jobs.sort(key=lambda item: item["submitted_at_monotonic"])
             return {"queues": queues, "jobs": jobs}
