@@ -215,6 +215,7 @@ class ActionDefinitionTests(unittest.TestCase):
         self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["level"], "warning")
         for config in ({"message": ""}, {"message": "x" * 2001},
                        {"message": "hello", "level": "critical"},
+                       {"message": "hello", "level": []},
                        {"message": "hello", "path": "/tmp/file"}):
             action["subactions"][0]["config"] = config
             with self.assertRaises(ValueError):
