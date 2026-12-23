@@ -390,3 +390,14 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] Before adding browser callback routes, replace the single global pending OAuth transaction slot with bounded multi-transaction storage so separate dashboard sessions do not overwrite each other's state. Ensure invalid state/session attempts cannot consume another session's transaction, while valid transactions remain single-use and expire automatically.
 - [ ] The web application currently authenticates API requests with bearer auth or LAN mode; it has no demonstrated browser-session binding suitable for OAuth callback correlation. Do not expose connect/callback routes until a secure HttpOnly session-binding mechanism, exact configured redirect URI, callback origin/Host validation, and callback error handling have tests.
 - [ ] Next: design and test that session-binding/callback boundary first; only then add authenticated connect initiation, callback, status and disconnect controls. No live authorization or EventSub connection has been performed. No GitHub Actions were used.
+
+
+## Bounded concurrent OAuth transactions — December 23, 2026
+
+- [x] Replaced the single global pending OAuth transaction file with independent state-hash-named transaction files. Separate dashboard sessions can now begin authorization without overwriting one another.
+- [x] Added a strict cap of 16 pending transactions and automatic expiry pruning before new transactions are created. Each transaction retains the existing short TTL, PKCE verifier and hashed session binding.
+- [x] Callback consumption now resolves only the file derived from the supplied state, validates the exact state and session binding before deletion, and preserves the legitimate transaction when a callback arrives from the wrong browser session.
+- [x] Valid callbacks delete their own transaction under the store lock, preserving single-use semantics; expired/malformed matching records are rejected and removed.
+- [x] Added regression coverage for concurrent sessions, cross-session non-consumption, single-use, capacity limits and expired-record cleanup.
+- [ ] The focused OAuth tests have not been executed. The lock is process-local; this store assumes the current single-process web application deployment. If the service is later run with multiple worker processes, transaction mutation must gain an inter-process lock or shared transactional store before enabling OAuth callbacks.
+- [ ] Browser-session binding and callback routes remain unimplemented. Next: define and test the HttpOnly/SameSite session-binding cookie lifecycle and exact configured redirect/callback request validation before wiring connect/callback/status/disconnect endpoints. No live authorization or EventSub connection has been performed. No GitHub Actions were used.
