@@ -550,6 +550,7 @@ class RecoveryCheckpointOutbox:
             pending = self._document["pending"]
             return {
                 "status": "degraded" if self._restore_degraded else "healthy",
+                "process_lock": "held",
                 "revision": self._document["revision"],
                 "pending": dict(pending) if pending else None,
                 "history": [dict(item) for item in self._document["history"][-20:]],
