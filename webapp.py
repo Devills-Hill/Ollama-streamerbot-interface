@@ -47,6 +47,8 @@ from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
+from action_trigger_router import NativeActionTriggerRouter
+from provider_contracts import NormalizedEvent
 from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
 from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, session_cookie_header, validate_redirect_uri)
 from twitch_user_oauth import TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError
@@ -2700,7 +2702,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4038,6 +4040,38 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/models/download":
                 start_model_download(payload)
                 self.send_json(202, {"started": True, "download": model_download_snapshot()})
+                return
+            if self.path == "/api/v1/actions/definitions/trigger-test":
+                fields = {"action_id", "trigger_id", "event"}
+                if not isinstance(payload, dict) or set(payload) != fields:
+                    raise ValueError("Trigger test requires action_id, trigger_id and event.")
+                action_id, trigger_id, sample = payload["action_id"], payload["trigger_id"], payload["event"]
+                if (not isinstance(action_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:_-]{0,127}", action_id)
+                        or not isinstance(trigger_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:_-]{0,127}", trigger_id)
+                        or not isinstance(sample, dict) or set(sample) != {"provider", "platform", "event_type", "channel_id", "actor_id", "data"}):
+                    raise ValueError("Trigger test event has an invalid structure.")
+                event = NormalizedEvent(
+                    provider=sample["provider"], platform=sample["platform"],
+                    event_type=sample["event_type"], channel_id=sample["channel_id"],
+                    actor_id=sample["actor_id"], occurred_at=None, delivery_id=None,
+                    data=sample["data"])
+                snapshot = ACTION_DEFINITION_STORE.snapshot()
+                action = next((item for item in snapshot["actions"] if item["id"] == action_id), None)
+                if action is None:
+                    self.send_json(404, {"error": "Action definition was not found."})
+                    return
+                trigger = next((item for item in action["triggers"] if item["id"] == trigger_id), None)
+                if trigger is None:
+                    self.send_json(404, {"error": "Trigger definition was not found."})
+                    return
+                enabled = action.get("enabled") is True and action.get("options", {}).get("enabled") is True and trigger.get("enabled") is True
+                matched = enabled and NativeActionTriggerRouter._matches(trigger, event)
+                self.send_json(200, {
+                    "matched": bool(matched), "action_enabled": action.get("enabled") is True,
+                    "trigger_enabled": trigger.get("enabled") is True,
+                    "event_type": event.event_type,
+                    "message": "Sample event matches this trigger." if matched else "Sample event does not match this trigger."
+                })
                 return
             if self.path == "/api/v1/actions/native/execute":
                 if not isinstance(payload, dict) or set(payload) != {"action_id"}:
