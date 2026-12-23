@@ -41,6 +41,17 @@
 - [x] `Elgato.ControlCenterDeviceOn` — field-level schema traceability refreshed as a safe opaque disposition.
 - Next sequential field-level audit: `Elgato.ControlCenterDevicePowerStateChanged`.
 
+## Latest field-level traceability audit — `Elgato.ControlCenterDevicePowerStateChanged`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/control-center-device-power-state-changed
+- Documentation explicitly states **No Schema Available**. The client example only subscribes and logs `event.source`, `event.type` and `data`.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
+- Power state/value, on/off transition, previous/current state, device identity/name/type/model/manufacturer/serial/firmware/capabilities, configuration, connection state, location, network/host/IP/port, owner/user/broadcaster, camera/light/accessory, content and timestamp remain unknown.
+- Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not WebSocket payload schema.
+- Regression assertions cover the documentation boundary, whole-payload suppression, adversarial power/device/network/configuration/identity/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.ControlCenterDevicePowerStateChanged` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.ControlCenterDeviceRemoved`.
+
 ## Latest field-level traceability audit — `Elgato.ControlCenterDeviceBrightnessChanged`
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/control-center-device-brightness-changed
