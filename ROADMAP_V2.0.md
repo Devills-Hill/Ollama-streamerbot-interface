@@ -3374,7 +3374,8 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add tests for current-head and prefix verification, truncation/tampering, malformed schema/timestamps, genesis checkpoint, API export/verification, and dashboard controls.
 - [x] Bind appends to the file identity observed during verified chain reading; use exclusive creation when the chain file is initially absent and synchronize the parent directory after first creation.
 - [ ] Execute the recovery audit and webapp test suites locally; validate export/download behavior in supported browsers and perform crash/power-loss testing on deployment storage. No GitHub Actions.
-- [ ] Consider an independently managed signing key or remote append-only checkpoint destination if cryptographic authenticity beyond external file custody is required.
+- [x] Define the remote append-only checkpoint receiver contract: HMAC-authenticated requests, durable idempotency, monotonic `(sequence, head)` acceptance, and independently retained external head fingerprints.
+- [ ] Add independently managed asymmetric checkpoint signing only if public verifiability/non-repudiation is a product requirement; document key custody, rotation, revocation and recovery before implementation. Current HMAC is shared-secret request authentication, not a public-key signature.
 
 
 ### Native Actions — automated external recovery-checkpoint delivery — December 23, 2026
