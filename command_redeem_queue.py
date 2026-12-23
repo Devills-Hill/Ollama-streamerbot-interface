@@ -79,3 +79,20 @@ class BoundedDispatchQueue:
             return False
         finally:
             self._queue.task_done()
+
+    def process_one(self, processor: Callable[[DispatchEnvelope], Any], *,
+                    timeout: float = 0.0) -> tuple[bool, Any]:
+        """Run one consumer callback and always acknowledge the queue task."""
+        if not callable(processor):
+            raise ValueError("processor must be callable.")
+        try:
+            envelope = self._queue.get(timeout=max(0.0, timeout))
+        except queue.Empty:
+            return False, None
+        try:
+            try:
+                return True, processor(envelope)
+            except Exception:
+                return True, None
+        finally:
+            self._queue.task_done()
