@@ -2280,8 +2280,8 @@ def _application_action_event_context(data: dict | None, event_label: str) -> st
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
             return None
-        clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
-        clean = re.sub(r"\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b", "[email]", clean)
+        clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[email]", clean)
         return clean
 
     parts = [f"APPLICATION ACTION {event_label}; this is an action-resource lifecycle event, not evidence of a human actor, requester or broadcaster."]
