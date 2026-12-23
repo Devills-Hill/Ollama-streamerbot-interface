@@ -84,15 +84,19 @@ def validate_command_triggered(data: Any) -> dict[str, Any]:
 def resolve_command_profile(data: dict[str, Any], profiles: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Resolve by exact case-insensitive command label; ambiguity fails closed."""
     event = validate_command_triggered(data)
-    labels = {value.casefold() for value in (event.get("command"), event.get("name")) if value}
-    if not labels:
+    # The catalog resolver and runtime observer deliberately trust only the
+    # documented `command` label. The schema's `name` field is not yet verified
+    # as a command alias on deployed Streamer.bot versions.
+    command_label = event.get("command")
+    if not command_label:
         return None
+    label = command_label.casefold()
     matches = []
     for raw in profiles:
         if not isinstance(raw, dict) or raw.get("kind") != "command":
             continue
         display = raw.get("display_name")
-        if isinstance(display, str) and display.strip().casefold() in labels:
+        if isinstance(display, str) and display.strip().casefold() == label:
             matches.append(raw)
     if len(matches) != 1:
         return None
@@ -106,7 +110,7 @@ def build_command_context(data: dict[str, Any], random_values: dict[str, Any] | 
     return {
         "kind": "command",
         "event_type": "Command.Triggered",
-        "command": event.get("command") or event.get("name") or "",
+        "command": event.get("command") or "",
         "user": user.get("display") or user.get("name") or "",
         "user_id": user.get("id") or "",
         "user_role": user.get("role"),
