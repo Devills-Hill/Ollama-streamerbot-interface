@@ -600,3 +600,50 @@ class ConfirmedFailureRetryTests(unittest.TestCase):
         finally:
             release.set()
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+
+class DurableInvocationSchedulerIntegrationTests(unittest.TestCase):
+    def test_scheduler_persists_pending_running_and_terminal_states(self):
+        import tempfile
+        from pathlib import Path
+        from action_invocation_journal import ActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            scheduler = ActionQueueScheduler(invocation_journal=journal)
+            finished = threading.Event()
+            try:
+                job_id = scheduler.submit("durable-action", lambda cancel: finished.set())
+                self.assertTrue(finished.wait(2))
+                deadline = time.monotonic() + 2
+                while time.monotonic() < deadline:
+                    records = {r["job_id"]: r for r in journal.snapshot()["records"]}
+                    if records.get(job_id, {}).get("status") == "completed":
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(records[job_id]["status"], "completed")
+                self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_enabled"])
+                self.assertFalse(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+            finally:
+                scheduler.shutdown(wait=True, timeout=2)
+
+    def test_journal_start_failure_prevents_runner_side_effect(self):
+        class BrokenJournal:
+            def record(self, job_id, action_id, queue_id, status):
+                if status == "pending":
+                    return
+                if status == "running":
+                    raise OSError("disk unavailable")
+        scheduler = ActionQueueScheduler(invocation_journal=BrokenJournal())
+        called = threading.Event()
+        try:
+            job_id = scheduler.submit("must-not-run", lambda cancel: called.set())
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                jobs = {j["id"]: j for j in scheduler.snapshot(include_completed=True)["jobs"]}
+                if jobs.get(job_id, {}).get("status") == "failed":
+                    break
+                time.sleep(0.01)
+            self.assertFalse(called.is_set())
+            self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
