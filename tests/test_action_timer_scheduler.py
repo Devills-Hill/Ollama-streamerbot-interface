@@ -74,6 +74,20 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         scheduler._tick()
         self.assertEqual(submitted, [])
 
+    def test_snapshot_reports_bounded_next_fire_estimates(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: "job")
+        scheduler._safety_check = lambda: True
+        scheduler._tick()
+        snapshot = scheduler.snapshot()
+        self.assertEqual(snapshot["tracked_triggers"], 1)
+        self.assertEqual(len(snapshot["next_fires"]), 1)
+        self.assertEqual(snapshot["next_fires"][0]["action_id"], "timer-action")
+        self.assertGreaterEqual(snapshot["next_fires"][0]["next_fire_in_seconds"], 0)
+        self.assertFalse(snapshot["next_fires_truncated"])
+
     def test_stop_joins_scheduler_thread(self):
         class Store:
             def snapshot(self):
