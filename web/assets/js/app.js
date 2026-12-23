@@ -6189,6 +6189,35 @@ void initialiseDashboardAccess();
      recoveryNode.textContent=[labels[recovery.status]||"Queue policy recovery status is unknown.",driftLabel,...driftDetails].filter(Boolean).join(" ");
      recoveryNode.dataset.status=recovery.status||"unknown";
      recoveryNode.dataset.driftStatus=recovery.drift_status||"unknown";
+     const canRepair=recovery.drift_status==="detected"&&recovery.status!=="recovery_error";
+     const applySavedButton=$("actions-queue-policy-apply-saved");
+     if(applySavedButton){
+      applySavedButton.hidden=!canRepair;
+      applySavedButton.onclick=async()=>{
+       if(!window.confirm("Make SAVED policies authoritative? This changes the live scheduler to match saved settings, resets unsaved custom queue policies to defaults, and requires every affected queue to be idle. Saved settings will not be changed."))return;
+       applySavedButton.disabled=true;
+       try{
+        await api("/api/v1/actions/queues/policy-apply-saved",{method:"POST",body:JSON.stringify({confirmation:"APPLY_SAVED_QUEUE_POLICIES"})});
+        if(queueStatus)queueStatus.textContent="Saved queue policies applied to the live scheduler.";
+        await refreshNativeQueues();
+       }catch(error){recoveryNode.textContent="Applying saved policies failed: "+error.message}
+       finally{applySavedButton.disabled=false}
+      };
+     }
+     const adoptLiveButton=$("actions-queue-policy-adopt-live");
+     if(adoptLiveButton){
+      adoptLiveButton.hidden=!canRepair;
+      adoptLiveButton.onclick=async()=>{
+       if(!window.confirm("Make LIVE policies authoritative? This overwrites the saved queue policy document with the current running scheduler settings. The live scheduler will not change."))return;
+       adoptLiveButton.disabled=true;
+       try{
+        await api("/api/v1/actions/queues/policy-adopt-live",{method:"POST",body:JSON.stringify({confirmation:"ADOPT_LIVE_QUEUE_POLICIES"})});
+        if(queueStatus)queueStatus.textContent="Live queue policies saved as authoritative.";
+        await refreshNativeQueues();
+       }catch(error){recoveryNode.textContent="Saving live policies failed: "+error.message}
+       finally{adoptLiveButton.disabled=false}
+      };
+     }
      const reconcileButton=$("actions-queue-policy-reconcile");
      if(reconcileButton){
       reconcileButton.hidden=recovery.status!=="recovery_error"||recovery.category!=="live_persistence_mismatch";
