@@ -325,6 +325,32 @@ class InterruptedCandidateTemporaryDiagnosticsTests(unittest.TestCase):
             self.assertIsNone(inventory["items"][0]["size_bytes"])
             self.assertEqual(target.read_bytes(), b"do not read")
 
+    def test_inventory_rejects_symlinked_recovery_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            actual = root / "actual"
+            actual.mkdir(mode=0o700)
+            (actual / ".native-action-invocation-candidate-hidden.tmp").write_bytes(b"private")
+            link = root / "journal-recovery"
+            try:
+                link.symlink_to(actual, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("Directory symlinks unavailable")
+            inventory = journal_module.inspect_interrupted_candidate_temps(link)
+            self.assertEqual(inventory, {"status": "unavailable", "count": 0, "items": [], "truncated": False})
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory permissions required")
+    def test_inventory_rejects_recovery_directory_with_broad_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory) / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            recovery.chmod(0o755)
+            try:
+                inventory = journal_module.inspect_interrupted_candidate_temps(recovery)
+                self.assertEqual(inventory["status"], "unavailable")
+            finally:
+                recovery.chmod(0o700)
+
     def test_inventory_is_bounded_and_signals_truncation(self):
         with tempfile.TemporaryDirectory() as directory:
             recovery = Path(directory)
