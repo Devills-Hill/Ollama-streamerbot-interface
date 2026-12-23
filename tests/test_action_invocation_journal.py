@@ -84,8 +84,8 @@ class ActionInvocationJournalTests(unittest.TestCase):
             record = restarted.snapshot()["records"][0]
             self.assertEqual(record["status"], "interrupted")
             self.assertTrue(record["acknowledged_at"])
-            with self.assertRaises(ValueError):
-                restarted.acknowledge_interrupted(["interrupted-1"])
+            repeated = restarted.acknowledge_interrupted(["interrupted-1"])
+            self.assertEqual(repeated["revision"], result["revision"])
             self.assertEqual(ActionInvocationJournal(path).snapshot()["records"][0]["status"], "interrupted")
 
     def test_operator_cannot_acknowledge_non_interrupted_or_unknown_invocations(self):
