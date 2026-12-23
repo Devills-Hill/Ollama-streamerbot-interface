@@ -4190,3 +4190,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Route toolbar paste through the shared one-shot insertion-target resolver so a selected group/TRUE or condition ELSE destination receives the pasted subtree.
 - [x] Preserve root paste when no nested target is selected and retain recursive fresh-ID regeneration through TRUE/ELSE descendants.
 - [ ] Browser-check toolbar paste at root and nested TRUE/ELSE/group destinations; save/reload and verify placement and ID uniqueness. No GitHub Actions.
+
+
+## Native Actions — clipboard paste target lifecycle — December 24, 2026
+
+- [x] Audit row-level clipboard paste independently from toolbar paste, including pending nested insertion destinations.
+- [x] Clear any one-shot TRUE/group or ELSE insertion marker when a row-level paste explicitly chooses its own sibling destination, preventing the next unrelated add operation from unexpectedly using the stale branch.
+- [x] Preserve toolbar paste behavior: it resolves and consumes the selected nested destination before calling the shared paste helper.
+- [ ] Browser-check row paste with a pending nested target, then add another step and verify it goes to the intended root/branch; verify toolbar paste remains nested. No GitHub Actions.
