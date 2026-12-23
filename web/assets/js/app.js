@@ -5340,7 +5340,7 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,saveAllInFlight:false,targetElseId:null,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,setsWriteInFlight:false,setsLoadGeneration:0,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,saveAllInFlight:false,targetElseId:null,targetGroupId:null,targetActionId:null,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,setsWriteInFlight:false,setsLoadGeneration:0,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
@@ -5442,13 +5442,14 @@ void initialiseDashboardAccess();
    known.forEach(item=>{const button=make("button",item.label,"secondary");button.type="button";button.disabled=!selected();button.addEventListener("click",()=>quickAddStep(item.type));root.append(button)});
   });
  };
- const clearInsertionTarget=()=>{state.targetElseId=null;state.targetGroupId=null};
+ const clearInsertionTarget=()=>{state.targetElseId=null;state.targetGroupId=null;state.targetActionId=null};
  const clearEditorSelections=()=>{state.selectedTriggerIds.clear();state.selectedSubactionIds.clear();state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true};
  const findNestedStep=(items,id)=>{for(const step of items||[]){if(step.id===id)return step;const found=findNestedStep(step.children,id)||findNestedStep(step.else_children,id);if(found)return found}return null};
  const consumeInsertionTarget=action=>{
   let target=action.subactions;
-  const elseId=state.targetElseId,groupId=state.targetGroupId;
-  state.targetElseId=null;state.targetGroupId=null;
+  const elseId=state.targetElseId,groupId=state.targetGroupId,targetActionId=state.targetActionId;
+  state.targetElseId=null;state.targetGroupId=null;state.targetActionId=null;
+  if((elseId||groupId)&&targetActionId!==action.id){status("The insertion target belongs to a different action. Choose the destination branch again.");return null}
   if(elseId){const parent=findNestedStep(action.subactions,elseId);if(parent?.type==="condition"){if(!Array.isArray(parent.else_children))parent.else_children=[];return parent.else_children}status("The selected ELSE insertion target no longer exists. Choose a branch again.");return null}
   if(groupId){const parent=findNestedStep(action.subactions,groupId);if(parent&&Array.isArray(parent.children))return parent.children;status("The selected group insertion target no longer exists. Choose a group again.");return null}
   return target;
@@ -5676,7 +5677,7 @@ void initialiseDashboardAccess();
      const groupName=make("input");groupName.value=step.name||"Group";groupName.maxLength=160;groupName.setAttribute("aria-label","Group name");groupName.addEventListener("input",()=>{step.name=groupName.value;markDirty()});row.append(groupName);
      const random=make("input");random.type="checkbox";random.checked=step.config.random===true;const randomLabel=make("label","Choose children randomly (weighted) ");randomLabel.prepend(random);row.append(randomLabel);
      random.addEventListener("change",()=>{step.config.random=random.checked;markDirty()});
-     const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will be added inside "+step.name+".")});row.append(addChild);
+     const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetElseId=null;state.targetGroupId=step.id;state.targetActionId=state.selectedId;byId("actions-step-type").focus();status("New sub-actions will be added inside "+step.name+".")});row.append(addChild);
     }else if(step.type==="condition"){
       const conditionName=make("input");conditionName.value=step.name||"Condition";conditionName.maxLength=160;conditionName.setAttribute("aria-label","Condition name");conditionName.addEventListener("input",()=>{step.name=conditionName.value;markDirty()});row.append(make("label","Condition name"),conditionName);
       const source=make("select");[["variable","Execution variable"],["argument","Event argument"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;source.append(option)});source.value=step.config.source||"variable";
@@ -5690,8 +5691,8 @@ void initialiseDashboardAccess();
       expected.hidden=noValueOperators.includes(operator.value);
       row.append(expectedLabel,expected);
       operator.addEventListener("change",()=>{const hide=noValueOperators.includes(operator.value);expectedLabel.hidden=hide;expected.hidden=hide;markDirty()});
-      const addChild=make("button","Add true-branch step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetElseId=null;state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will run only when this condition matches.")});row.append(addChild);
-      const addElse=make("button","Add else-branch step","secondary");addElse.type="button";addElse.addEventListener("click",()=>{state.targetGroupId=null;state.targetElseId=step.id;byId("actions-step-type").focus();status("New sub-actions will run only when this condition does not match.")});row.append(addElse);
+      const addChild=make("button","Add true-branch step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetElseId=null;state.targetGroupId=step.id;state.targetActionId=state.selectedId;byId("actions-step-type").focus();status("New sub-actions will run only when this condition matches.")});row.append(addChild);
+      const addElse=make("button","Add else-branch step","secondary");addElse.type="button";addElse.addEventListener("click",()=>{state.targetGroupId=null;state.targetElseId=step.id;state.targetActionId=state.selectedId;byId("actions-step-type").focus();status("New sub-actions will run only when this condition does not match.")});row.append(addElse);
       readStepConfig=()=>{const result={source:source.value,name:variable.value,operator:operator.value};if(!noValueOperators.includes(operator.value))result.value=JSON.parse(expected.value);return result};
       const apply=make("button","Apply condition","secondary");apply.type="button";apply.addEventListener("click",()=>{try{step.config=readStepConfig();markDirty();status("Condition updated in the draft.")}catch(error){status("Invalid condition: "+error.message)}});row.append(apply);
      }else{
