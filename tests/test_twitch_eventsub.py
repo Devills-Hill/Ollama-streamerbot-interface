@@ -348,6 +348,10 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         frame["metadata"]["subscription_type"] = []
         with self.assertRaises(TwitchEventSubError):
             normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+        frame["metadata"]["subscription_type"] = "channel.subscription.message"
+        frame["payload"]["event"]["is_gift"] = "false"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
 
     def test_stop_is_safe_when_called_from_worker_thread(self):
         self.client._thread = threading.current_thread()
