@@ -4,7 +4,7 @@ import tempfile
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 from pathlib import Path
 from unittest.mock import patch
 
@@ -601,6 +601,53 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
                     store.save(dict(sample_set(), name="Updated"), 1)
             self.assertEqual(store.path.read_bytes(), active_before)
             self.assertEqual(ReusableSubactionSetStore(store.backup_path).snapshot()["sets"][0]["name"], sample_set()["name"])
+
+
+    @unittest.skipUnless(os.name == "posix", "POSIX advisory file locks required")
+    def test_concurrent_restore_allows_one_commit_and_rejects_stale_second_attempt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            first = ReusableSubactionSetStore(path)
+            first.save(sample_set(), 0)
+            first.save(dict(sample_set(), name="Newer"), 1)
+            path.write_bytes(b"{concurrent restore damage")
+            preview = first.recovery_preview()
+            second = ReusableSubactionSetStore(path)
+            entered_evidence = Event()
+            release_first = Event()
+            second_started = Event()
+            original_create = first._atomic_create_bytes
+
+            def pause_evidence(destination, payload):
+                entered_evidence.set()
+                if not release_first.wait(2):
+                    raise TimeoutError("test synchronization timed out")
+                return original_create(destination, payload)
+
+            def restore_one():
+                with patch.object(first, "_atomic_create_bytes", side_effect=pause_evidence):
+                    return first.restore_last_good(
+                        preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+
+            def restore_two():
+                if not entered_evidence.wait(2):
+                    raise TimeoutError("first restore did not reach evidence publication")
+                second_started.set()
+                return second.restore_last_good(
+                    preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                one = pool.submit(restore_one)
+                two = pool.submit(restore_two)
+                self.assertTrue(entered_evidence.wait(2))
+                self.assertTrue(second_started.wait(2))
+                release_first.set()
+                result = one.result(timeout=3)
+                with self.assertRaisesRegex(RuntimeError, "conflict"):
+                    two.result(timeout=3)
+            self.assertTrue(result["restored"])
+            self.assertEqual(first.snapshot()["sets"][0]["name"], sample_set()["name"])
+            self.assertEqual(first.recovery_preview()["active_status"], "healthy")
 
     def test_evidence_write_failure_aborts_recovery_without_changing_active_file(self):
         with tempfile.TemporaryDirectory() as directory:
