@@ -9325,7 +9325,7 @@ def _twitch_user_timedout_context(data: dict | None) -> str:
         if clean and not any(ord(ch) < 32 for ch in clean):
             parts.append(f"createdAt={clean}")
     duration = data.get("duration")
-    if isinstance(duration, int) and not isinstance(duration, bool) and -(2**31) <= duration <= (2**31 - 1):
+    if isinstance(duration, int) and not isinstance(duration, bool):
         parts.append(f"duration={duration}")
     reason = data.get("reason")
     if isinstance(reason, str) and reason.strip():
