@@ -142,9 +142,11 @@ class ReusableSubactionSetStore:
     def _atomic_write_bytes(self, destination: Path, payload: bytes) -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
         fd, temporary = tempfile.mkstemp(prefix=".native-subaction-sets-", dir=destination.parent)
+        descriptor_owned = True
         try:
             os.fchmod(fd, 0o600)
             with os.fdopen(fd, "wb") as handle:
+                descriptor_owned = False
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
@@ -162,6 +164,11 @@ class ReusableSubactionSetStore:
                 # filesystems/platforms that do not support it.
                 pass
         finally:
+            if descriptor_owned:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
             try:
                 os.unlink(temporary)
             except FileNotFoundError:
@@ -308,6 +315,8 @@ class ReusableSubactionSetStore:
             else:
                 if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_BUNDLE_BYTES + 64 * 1024:
                     raise ValueError("Active reusable-set storage is not a bounded regular file.")
+                if os.name == "posix" and before.st_mode & 0o077:
+                    raise ValueError("Active reusable-set storage has unsafe permissions.")
                 flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
                 try:
                     descriptor = os.open(self.path, flags)
