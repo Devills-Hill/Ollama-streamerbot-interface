@@ -311,6 +311,19 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             self.assertEqual(restarted["recovery"]["status"], "clear")
             self.assertEqual(restarted["records"][0]["status"], "interrupted")
 
+    def test_active_journal_growth_during_backup_is_bounded_and_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            active_bytes = active.read_bytes()
+            with patch.object(journal_module.os, "read", return_value=b"x" * (journal_module.MAX_BYTES + 1)):
+                with self.assertRaises(ValueError):
+                    journal_module._preserve_active_journal_snapshot(
+                        active, root, hashlib.sha256(active_bytes).hexdigest())
+            recovery = root / "journal-recovery"
+            self.assertEqual([path.name for path in recovery.iterdir()], [evidence["filename"]])
+            self.assertEqual(active.read_bytes(), active_bytes)
+
     def test_partial_active_backup_write_is_removed_without_touching_source(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
