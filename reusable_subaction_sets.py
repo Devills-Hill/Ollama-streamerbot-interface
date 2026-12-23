@@ -12,6 +12,8 @@ from action_definitions import _validate_steps
 
 MAX_SETS = 200
 MAX_SET_BYTES = 256 * 1024
+# A complete library must remain portable through the bounded import API.
+MAX_BUNDLE_BYTES = MAX_SETS * MAX_SET_BYTES + 64 * 1024
 
 
 def validate_subaction_set(value: Any) -> dict[str, Any]:
@@ -137,8 +139,12 @@ class ReusableSubactionSetStore:
         """Return a portable, validated template-only package."""
         with self._lock:
             document = self._read()
-            return {"format": "native-subaction-sets", "schema_version": 1,
-                    "sets": document["sets"]}
+            bundle = {"format": "native-subaction-sets", "schema_version": 1,
+                      "sets": document["sets"]}
+            encoded = json.dumps(bundle, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            if len(encoded) > MAX_BUNDLE_BYTES:
+                raise ValueError("Reusable sub-action export exceeds the portable package limit.")
+            return bundle
 
     def import_bundle(self, bundle: Any, expected_revision: Any, conflict: str = "skip") -> dict[str, Any]:
         """Validate an entire package before atomically merging it into the store."""
@@ -149,6 +155,9 @@ class ReusableSubactionSetStore:
             raise ValueError("Reusable sub-action import package is invalid.")
         if conflict not in {"skip", "replace"}:
             raise ValueError("Import conflict mode must be skip or replace.")
+        encoded_size = len(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        if encoded_size > MAX_BUNDLE_BYTES:
+            raise ValueError("Reusable sub-action import package exceeds the size limit.")
         incoming = [validate_subaction_set(item) for item in bundle["sets"]]
         incoming_ids = [item["id"].casefold() for item in incoming]
         if len(incoming_ids) != len(set(incoming_ids)):
