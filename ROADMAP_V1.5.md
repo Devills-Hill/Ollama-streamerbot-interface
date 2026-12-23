@@ -1012,3 +1012,12 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Tests have been committed but not executed in this remote session. Run focused EventSub, provider-contract, adapter, action-definition, action-service and webapp tests; complete browser verification before live use. No GitHub Actions.
 - [ ] Next: continue typed configuration and native implementations for the remaining sub-actions; then add richer action argument/trigger context and queue/history parity.
 - [x] Add an explicit native Twitch capability regression asserting `chat.reply` is supported; compatibility capability remains explicitly unsupported whether or not its event catalogue has been discovered.
+
+
+### Native Actions — typed configuration for local sub-actions — December 23, 2026
+- [x] Replace raw JSON configuration editing with dedicated controls for delay duration, variable assignment (JSON-typed value), variable increment (numeric amount), random number bounds/result variable, and nested action target/arguments.
+- [x] Keep chat.send and chat.reply on their existing dedicated message editors; group selection remains represented by the native nested group controls.
+- [x] Tighten definition validation for delay, variable.set, variable.increment, random.number and action.run: reject unknown fields, invalid numeric values, and malformed nested action config.
+- [x] Add regression coverage for typed editor presence, unknown configuration fields, invalid delay bounds, non-finite increments, invalid random ranges and empty result-variable names.
+- [ ] Tests have been committed but not executed in this remote session. Run focused action definition and webapp tests, then browser-check each editor's save/reload behavior. No GitHub Actions.
+- [ ] Remaining sub-action gaps: log.write has no native executor yet; additional provider-specific output and moderation sub-actions remain unimplemented. Next implement a bounded native log.write path and typed log editor, then continue native provider operations.
