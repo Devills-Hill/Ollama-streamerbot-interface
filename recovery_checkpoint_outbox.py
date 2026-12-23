@@ -653,6 +653,10 @@ class RecoveryCheckpointOutbox:
                 verified += 1
             return {"status": "verified", "verified": verified, "mismatches": 0}
 
+    def mark_checkpoint_integrity_degraded(self):
+        with self._lock:
+            self._checkpoint_integrity_degraded = True
+
     def snapshot(self):
         with self._lock:
             pending = self._document["pending"]
