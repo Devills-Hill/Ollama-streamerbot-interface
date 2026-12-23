@@ -3742,3 +3742,20 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute focused outbox, recovery-audit and webapp test suites; validate crash recovery and filesystem durability in deployment. No GitHub Actions.
 
 - [x] Fail closed when delivered outbox history exists but the independent trusted anchor is absent.
+
+
+## Native Actions — coordinated recovery preview across audit, anchor and outbox — December 23, 2026
+
+- [x] Add a dedicated read-only coordinated recovery validator for the complete audit archive, independently pinned checkpoint and outbox backup.
+- [x] Require the archive to end exactly at the checkpoint stored in the trusted anchor.
+- [x] Validate every pending and retained outbox checkpoint against the proposed archive; reject checkpoints beyond the trusted archive, malformed IDs, forks and inconsistent pending state.
+- [x] Identify whether the active audit chain can be retained or requires archive restoration.
+- [x] Identify whether the active outbox can be retained or requires backup restoration.
+- [x] Keep the trusted anchor unchanged and report exact pending-at-anchor reconciliation as delivered-without-resend.
+- [x] Bind preview ID to all three proposed inputs and active audit/outbox fingerprints; reject in-flight outbox delivery.
+- [x] Add authenticated, origin-checked preview API with bounded request size.
+- [x] Add dashboard controls to combine archive, checkpoint and outbox backup into one read-only plan.
+- [x] Add unit and API regression coverage for valid plans, anchor mismatch, outbox fork/newer checkpoint, tampered archive and in-flight delivery.
+- [x] Document the preview workflow and explicitly state that it does not authorize separate manual restores.
+- [ ] Implement coordinated apply with fresh revalidation, serialized store locks, evidence preservation and explicit operator confirmation before any replacement.
+- [ ] Execute focused coordinated-recovery, audit, outbox and webapp test suites; validate crash boundaries and filesystem durability. No GitHub Actions.
