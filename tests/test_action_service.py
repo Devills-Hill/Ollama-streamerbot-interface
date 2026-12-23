@@ -797,5 +797,8 @@ class NativeActionLiveProgressTests(unittest.TestCase):
                 self.assertEqual(found["progress"]["step_id"], "wait-step")
                 self.assertEqual(found["progress"]["step_name"], "Wait here")
                 self.assertEqual(found["progress"]["state"], "running")
+                self.assertGreaterEqual(found["elapsed_seconds"], 0)
+                self.assertGreaterEqual(found["progress"]["step_elapsed_seconds"], 0)
+                self.assertEqual(found["progress"]["depth"], 0)
             finally:
                 service.shutdown(wait=True)
