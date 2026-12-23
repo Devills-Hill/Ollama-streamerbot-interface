@@ -1,3 +1,8 @@
+## V1.3 — YouTube.SuperChat field-level traceability
+- Revalidated the draft-04 event and nested schemas; no machine-readable required arrays exist and no separate gifter/recipient/moderator/broadcaster-person role is defined.
+- Confirmed retained user, broadcast, payment and message values are untrusted; profile/image URLs are withheld and URL/email-shaped text is redacted.
+- Corrected stale regression expectations and added optional-field and strict numeric-type coverage. Tests not run; next audit: YouTube.SuperSticker.
+
 ## V1.3 — YouTube.StatisticsUpdated field-level traceability
 - Revalidated the aggregate metrics and broadcast-resource schema; no human actor or broadcaster-person role is defined.
 - Corrected trust labeling so all six integer metrics and isTest are explicitly untrusted; retained strict types, redaction and resource separation.
