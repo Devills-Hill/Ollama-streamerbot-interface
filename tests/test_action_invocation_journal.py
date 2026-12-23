@@ -70,8 +70,6 @@ class ActionInvocationJournalTests(unittest.TestCase):
                     ActionInvocationJournal(target)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
     def test_operator_acknowledgement_is_metadata_only_and_never_replays(self):
@@ -98,3 +96,7 @@ if __name__ == "__main__":
                 journal.acknowledge_interrupted(["pending-1"])
             with self.assertRaises(ValueError):
                 journal.acknowledge_interrupted(["missing"])
+
+
+if __name__ == "__main__":
+    unittest.main()
