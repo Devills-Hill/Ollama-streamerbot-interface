@@ -79,6 +79,36 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit("same-id", valid_profile(), context),
                          (False, "duplicate"))
 
+    def test_transient_handler_failure_allows_same_delivery_retry(self):
+        service = NativeDispatchService()
+        configured = valid_profile(cooldown_seconds=30)
+        service.submit("retry-me", configured, {"kind": "command"})
+        self.assertEqual(service.run_one(
+            lambda _: (_ for _ in ()).throw(RuntimeError("temporary"))),
+            (False, "handler_failed"))
+        self.assertEqual(service.submit("retry-me", configured,
+                                        {"kind": "command"}),
+                         (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
+
+    def test_rng_unavailable_allows_same_delivery_retry(self):
+        service = NativeDispatchService()
+        with_rng = valid_profile(random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ])
+        service.submit("retry-rng", with_rng, {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _: None), (False, "rng_unavailable"))
+        # Retry with a corrected runtime configuration and the same provider ID.
+        service.roll_store = __import__("command_redeem_profiles").EventRollStore(
+            __import__("pathlib").Path(__import__("tempfile").mkdtemp()) / "rolls.json"
+        )
+        self.assertEqual(service.submit("retry-rng", with_rng,
+                                        {"kind": "command"}),
+                         (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
+
     def test_handler_failure_isolated(self):
         service = NativeDispatchService()
         service.submit("delivery-1", valid_profile(), {"kind": "command"})
