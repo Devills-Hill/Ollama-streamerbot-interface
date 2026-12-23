@@ -121,24 +121,38 @@ class NativeActionService:
                 return StepExecutionOutcome("Nested action did not complete.")
             return None
 
-        def send_chat(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+        def send_chat(config: Mapping[str, Any], context: ExecutionContext,
+                      cancellation: threading.Event, *, reply: bool = False):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
             if not callable(self.chat_sender):
                 return StepExecutionOutcome("Native chat output is not available.")
             template = config.get("message")
-            platform = config.get("platform", "twitch")
+            platform = "twitch" if reply else config.get("platform", "twitch")
             if not isinstance(template, str) or not template.strip() or len(template) > 1000:
                 return StepExecutionOutcome("Chat message configuration is invalid.")
             if not isinstance(platform, str) or platform.casefold() not in {"twitch", "youtube", "kick"}:
                 return StepExecutionOutcome("Chat output platform is invalid.")
             if platform.casefold() == "twitch" and len(template) > 500:
                 return StepExecutionOutcome("Twitch chat messages cannot exceed 500 characters.")
+            reply_parent_message_id = None
+            if reply:
+                if platform.casefold() != "twitch":
+                    return StepExecutionOutcome("Native threaded replies are currently supported only on Twitch.")
+                args = context.arguments.snapshot()
+                event = args.get("event") if isinstance(args, Mapping) else None
+                reply_parent_message_id = event.get("message_id") if isinstance(event, Mapping) else None
+                if (not isinstance(reply_parent_message_id, str)
+                        or not reply_parent_message_id.strip() or len(reply_parent_message_id) > 256):
+                    return StepExecutionOutcome("The triggering chat message has no verified reply identity.")
             try:
                 message = interpolate_template(template, context.arguments, context.variables)
                 if platform.casefold() == "twitch" and len(message) > 500:
                     return StepExecutionOutcome("Interpolated Twitch chat message exceeds 500 characters.")
-                outbound = OutboundMessage(platform=platform, message=message, bot=True, internal=False)
+                outbound = OutboundMessage(
+                    platform=platform, message=message, bot=True, internal=False,
+                    reply_parent_message_id=reply_parent_message_id,
+                )
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Chat message interpolation or validation failed.")
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -151,13 +165,16 @@ class NativeActionService:
             if not isinstance(delivery, DeliveryResult):
                 return StepExecutionOutcome("Chat provider returned an invalid delivery result.")
             if delivery.status != "sent":
-                # Unknown/timeout acknowledgements are never retried automatically:
-                # the public message may already have been delivered.
                 return StepExecutionOutcome(f"Chat delivery was not confirmed ({delivery.status}).")
             return None
 
+        def send_chat_reply(config: Mapping[str, Any], context: ExecutionContext,
+                            cancellation: threading.Event):
+            return send_chat(config, context, cancellation, reply=True)
+
         for kind, executor in (
             ("chat.send", send_chat),
+            ("chat.reply", send_chat_reply),
             ("variable.set", set_variable),
             ("variable.increment", increment_variable),
             ("random.number", random_number),
