@@ -10109,4 +10109,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Selected/current/previous script, script name/identifier/count, selection state, prompter, chapter, channel, device, user, owner, broadcaster, content, timestamp and all other payload facts remain unknown. Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema.
 - Strengthened the exact-source context and event guidance to state the official no-schema disposition, whole-payload suppression and prohibition on public reaction. Extended the existing adversarial regression to assert the documentation facts and include a boolean malformed-payload shape; existing assertions cover injected script/device/identity/content facts, malformed values and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
-- **Next sequential field-level event:** `Elgato.CameraHubPrompterVerticalMarginChanged`.
+- **Next sequential field-level event:** `Elgato.CameraHubPrompterVerticalMarginChanged` (now reconciled below).
+
+### V1.3 field-level traceability refresh — `Elgato.CameraHubPrompterVerticalMarginChanged` (safely opaque)
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-vertical-margin-changed. It explicitly says **No Schema Available** and provides only a generic client subscription/logging example that prints source/type and data.
+- No payload properties, required fields, primitive types, nullability rules or identity roles can be established. The entire `data` object is ignored; the event remains opaque and silent.
+- Vertical margin, value/units, previous margin, layout/display settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp and all other payload facts remain unknown. Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema.
+- Strengthened the exact-source context and event guidance to state the official no-schema disposition, whole-payload suppression and prohibition on public reaction. Expanded adversarial regression assertions for the documented absence of properties/types/nullability/roles and included a boolean malformed-payload shape; existing assertions cover injected settings, device/identity/content fields and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `Elgato.CameraHubSelectedWebcamChanged`.
