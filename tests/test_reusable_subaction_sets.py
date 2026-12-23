@@ -442,3 +442,11 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             path.write_text("{changed", encoding="utf-8")
             with self.assertRaisesRegex(RuntimeError, "conflict"):
                 store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+
+
+    def test_recovery_preview_reports_missing_backup_as_not_recoverable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            preview = store.recovery_preview()
+            self.assertEqual(preview["backup_status"], "missing")
+            self.assertFalse(preview["recoverable"])
