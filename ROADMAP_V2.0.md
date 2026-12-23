@@ -4366,3 +4366,16 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Improve browser confirmation: disclose the number and names of existing templates that `replace` will overwrite, explain that IDs remain stable, and state that `skip` preserves conflicting content.
 - [x] Add dashboard contract coverage for conflict disclosure before import confirmation.
 - [ ] Execute focused store/API/editor tests and browser-check skip, replace, mixed add/replace, stale revision, invalid package and disk-write failure behavior. No GitHub Actions.
+
+
+## Native Actions — reusable-set export integrity and round-trip bounds — December 24, 2026
+
+- [x] Audit export snapshot consistency: the store lock protects a single validated library read, and export returns only the template package (not store revision or runtime state).
+- [x] Keep output ordering deterministic for an unchanged persisted library; return a fresh validated snapshot so caller mutation cannot alter stored state.
+- [x] Define one explicit maximum portable package size from the 200-template and 256 KiB-per-template limits, with bounded envelope overhead.
+- [x] Enforce the package bound in both export and import.
+- [x] Raise the import API body limit only for the reusable-template import endpoint, aligned with the package bound; retain the normal small request limit elsewhere.
+- [x] Align the browser file-size guard with the package bound so valid complete exports can be re-imported.
+- [x] Keep the downloaded Blob URL alive briefly after initiating download rather than revoking it synchronously.
+- [x] Add regression coverage for deterministic output, snapshot isolation, export/import size rejection, API request bounds and browser download handling.
+- [ ] Execute focused store/API/editor tests and browser round-trip checks with small and maximum-size libraries; verify interrupted downloads and large imports in the target deployment. No GitHub Actions.
