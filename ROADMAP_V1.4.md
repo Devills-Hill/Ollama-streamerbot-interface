@@ -209,3 +209,12 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] Add focused tests for missing delivery IDs, bounded queue behavior, duplicate suppression, immutable snapshots and worker task completion.
 - [ ] The queue remains an isolated primitive: no WebSocket event subscription, worker lifecycle, persistent deduplication, inference or outbound delivery is connected. Wire it only after a verified provider delivery-ID contract is available.
 - [ ] Tests remain committed but unexecuted; no GitHub Actions or live output path was used.
+
+
+### December 23, 2026 — V1.4 validated dispatch orchestration
+- [x] Add `NativeDispatchService` to validate and normalize profiles before queue admission, require event/profile kind agreement, and reject non-JSON or oversized event context.
+- [x] Apply the eligibility gate on the consumer side, not at enqueue time, so queue saturation cannot consume cooldown/rate-limit state. Only enabled, non-observe-only events with verified permission reach the supplied handler.
+- [x] Isolate handler failures and expose a public queue consumer primitive that always acknowledges consumed tasks.
+- [x] Add service-level tests for profile validation, kind mismatch, suppression, permission fail-closed behavior, context bounds, duplicate IDs and handler failure isolation.
+- [ ] This remains a transport-independent orchestration primitive. The Streamer.bot callback, profile lookup, authoritative delivery ID, inference and outbound transport are not connected. Do not treat this as live feature parity.
+- [ ] Test execution remains pending local/container access; no GitHub Actions were used.
