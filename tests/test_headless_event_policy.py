@@ -14389,6 +14389,13 @@ def test_elgato_control_center_device_added_is_opaque_and_source_isolated():
     result = event_context_from_data(payload, "ControlCenterDeviceAdded", "Elgato")
     assert "OPAQUE EVENT: Elgato.ControlCenterDeviceAdded" in result
     assert "no published WebSocket payload schema" in result
+    for boundary in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated JSONSchemaFaker examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert boundary in result
     for secret in (
         "Private Light", "private-device-id", "Private device", "private-id",
         "private-type", "Private model", "Private manufacturer", "private-serial",
