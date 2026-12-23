@@ -81,7 +81,7 @@ def _build_coordinated_recovery_preview_locked(
         active_audit_check = audit_store.verify_checkpoint(trusted)
     except Exception:
         active_audit_check = {"matched": False}
-    audit_action = "keep_existing" if (active_audit_check.get("matched") is True and active_audit_check.get("checkpoint_is_current") is True) else "restore_from_archive"
+    audit_action = "keep_existing" if active_audit_check.get("matched") is True else "restore_from_archive"
 
     outbox_document, backup_id = RecoveryCheckpointOutbox._validate_backup(outbox_backup)
     pending = outbox_document["pending"]
