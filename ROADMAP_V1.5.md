@@ -778,3 +778,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Review executor-registry injection semantics and add explicit composition so custom executors cannot accidentally suppress required safe primitives.
 - [ ] Add lifecycle-managed scheduler shutdown/restart and guarded manual invocation APIs before enabling UI-triggered execution.
 - [ ] Run focused and full tests locally; remote GitHub operations do not execute tests. No GitHub Actions.
+
+
+### Native Actions weighted random groups — December 23, 2026
+- [x] Implement random group selection using each enabled child's validated positive integer weight and a system-backed random source.
+- [x] Execute exactly one eligible child in a random group; disabled and unselected children are represented as skipped in step history.
+- [x] Empty/all-disabled random groups complete without side effects; malformed modes and invalid weights fail closed.
+- [x] Preserve sequential group behavior and the engine's shared step/depth/deadline/cancellation bounds.
+- [x] Add regression coverage for one-child selection and all-disabled groups.
+- [ ] Nested action invocation remains blocked until cross-action recursion/cycle detection and shared execution-budget semantics are implemented.
+- [ ] Trigger routing, lifecycle-managed scheduler shutdown, manual invocation UI/API and reviewed output executors remain open. Tests are committed but not executed; no GitHub Actions.
