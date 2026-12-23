@@ -4,6 +4,9 @@ import hashlib
 import json
 import os
 import stat
+from unittest.mock import patch
+
+import action_invocation_journal as journal_module
 import subprocess
 import sys
 import tempfile
@@ -307,6 +310,28 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             restarted = ActionInvocationJournal(active).snapshot()
             self.assertEqual(restarted["recovery"]["status"], "clear")
             self.assertEqual(restarted["records"][0]["status"], "interrupted")
+
+    def test_partial_active_backup_write_is_removed_without_touching_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, _, _ = self._fixture(root)
+            active_bytes = active.read_bytes()
+            real_write = os.write
+            calls = {"count": 0}
+
+            def fail_after_partial_write(fd, data):
+                calls["count"] += 1
+                if calls["count"] == 1:
+                    return real_write(fd, data[:5])
+                raise OSError("injected backup write failure")
+
+            with patch.object(journal_module.os, "write", side_effect=fail_after_partial_write):
+                with self.assertRaises(OSError):
+                    journal_module._preserve_active_journal_snapshot(
+                        active, root, hashlib.sha256(active_bytes).hexdigest())
+            recovery = root / "journal-recovery"
+            self.assertEqual(list(recovery.iterdir()), [])
+            self.assertEqual(active.read_bytes(), active_bytes)
 
     def test_restore_rejects_stale_preview_and_keeps_active_file_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:
