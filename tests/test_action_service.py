@@ -967,3 +967,27 @@ class NativeActionServiceJournalRestartTests(unittest.TestCase):
                 self.assertFalse(service.health_snapshot()["scheduler"]["invocation_journal_degraded"])
             finally:
                 service.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+
+class OfflineSafeConditionTests(unittest.TestCase):
+    def test_offline_safe_allows_condition_with_only_local_children(self):
+        action = sample_action()
+        action["options"]["offline_safe"] = True
+        action["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "preview", "operator": "truthy"},
+            "children": [{"id": "local", "type": "log.write", "enabled": True,
+                          "config": {"message": "preview", "level": "info"}}],
+        }]
+        self.assertTrue(NativeActionService._offline_safe_definition(action))
+
+    def test_offline_safe_rejects_condition_with_external_child(self):
+        action = sample_action()
+        action["options"]["offline_safe"] = True
+        action["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "preview", "operator": "truthy"},
+            "children": [{"id": "send", "type": "chat.send", "enabled": True,
+                          "config": {"message": "live"}}],
+        }]
+        self.assertFalse(NativeActionService._offline_safe_definition(action))
