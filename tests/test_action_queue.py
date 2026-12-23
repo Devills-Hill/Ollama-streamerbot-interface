@@ -289,3 +289,46 @@ class LiveQueueProgressTests(unittest.TestCase):
         finally:
             release.set()
             scheduler.shutdown(wait=True)
+
+class QueueShutdownLifecycleDiagnosticsTests(unittest.TestCase):
+    def test_noncooperative_worker_is_reported_after_bounded_shutdown_timeout(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        started, release = threading.Event(), threading.Event()
+        try:
+            job_id = scheduler.submit("slow-action", lambda cancel: (started.set(), release.wait(3)))
+            self.assertTrue(started.wait(1))
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=0.01)
+            lifecycle = scheduler.lifecycle_snapshot()
+            self.assertTrue(lifecycle["stopping"])
+            self.assertTrue(lifecycle["shutdown_incomplete"])
+            self.assertTrue(lifecycle["last_shutdown_wait_timed_out"])
+            self.assertEqual(lifecycle["running_jobs"], 1)
+            self.assertGreater(lifecycle["workers_alive"], 0)
+            job = next(item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id)
+            self.assertEqual(job["status"], "running")
+        finally:
+            release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+        lifecycle = scheduler.lifecycle_snapshot()
+        self.assertFalse(lifecycle["shutdown_incomplete"])
+        self.assertEqual(lifecycle["workers_alive"], 0)
+        self.assertTrue(lifecycle["last_shutdown_wait_timed_out"])
+
+    def test_pending_jobs_are_cancelled_even_when_running_worker_times_out(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        started, release = threading.Event(), threading.Event()
+        try:
+            running_id = scheduler.submit("running", lambda cancel: (started.set(), release.wait(3)))
+            self.assertTrue(started.wait(1))
+            scheduler.configure("paused", capacity=2, workers=1)
+            scheduler.pause("paused")
+            pending_id = scheduler.submit("pending", lambda cancel: None, queue_id="paused")
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=0.01)
+            jobs = {item["id"]: item for item in scheduler.snapshot()["jobs"]}
+            self.assertEqual(jobs[running_id]["status"], "running")
+            self.assertEqual(jobs[pending_id]["status"], "cancelled")
+            self.assertEqual(scheduler.lifecycle_snapshot()["pending_jobs"], 0)
+        finally:
+            release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
