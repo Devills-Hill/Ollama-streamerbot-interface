@@ -3032,3 +3032,16 @@ Safety boundary: the running scheduler never hot-swaps an unavailable or degrade
 - [ ] Execute action-service and browser/dashboard tests locally; verify warning clears only after a fresh process starts with a valid journal. No GitHub Actions.
 
 Operator procedure: stop the application, verify/repair or restore the durable invocation journal, then restart. Do not remove the journal merely to clear the warning; doing so could discard evidence of unknown external outcomes.
+
+
+### Native Actions — observable journal startup reconciliation — December 23, 2026
+
+- [x] Record that journal initialization and startup reconciliation completed successfully.
+- [x] Include the UTC initialization timestamp in the bounded journal recovery metadata.
+- [x] Distinguish a clean startup from a startup that converted prior pending/running invocations to interrupted.
+- [x] Expose healthy journal status and recovery metadata through the existing authenticated invocation diagnostics API.
+- [x] Display the verified startup outcome and timestamp in Actions → Queues → Interrupted invocation recovery.
+- [x] Add regression coverage for clean startup and recovered startup, including the no-replay invariant.
+- [ ] Execute journal/API tests locally and verify the dashboard against a fresh application restart with both clean and interrupted journal fixtures. No GitHub Actions.
+
+The startup indicator reports only completed local journal initialization and reconciliation. It does not claim that external side effects from interrupted invocations succeeded or failed.
