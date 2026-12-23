@@ -434,3 +434,14 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Callback responses use the existing no-store, nosniff JSON response boundary; audit events record only coarse outcome names.
 - [ ] Dashboard connect/status/disconnect controls and handler-level callback regression tests remain outstanding. Automated tests, local validation and live Twitch authorization have not been executed.
 - [ ] Multi-process transaction-store locking and deployment-specific TLS/proxy configuration remain deployment considerations; the callback currently accepts only the configured local callback host model.
+
+
+## Native Twitch bot account dashboard lifecycle — December 23, 2026
+
+- [x] Added authenticated `GET /api/v1/twitch/oauth/status`, returning only connected state, bot account ID/login, granted scopes, missing required scopes and whether application credentials are configured. Access and refresh tokens are never returned.
+- [x] Added authenticated same-origin `POST /api/v1/twitch/oauth/disconnect`. It performs remote token revocation before clearing local token storage; on revocation failure the local grant is retained and the API returns a generic failure.
+- [x] Added a Native Twitch bot account card in Stream & Integrations with connect, refresh-status and revoke/disconnect controls. Connect validates the returned authorization URL before navigating; disconnect requires explicit confirmation.
+- [x] Dashboard initialization refreshes account status independently of other panels. The UI distinguishes application credentials from the separately authorized bot account.
+- [ ] Handler-level API tests and browser interaction tests remain outstanding; automated tests have not been executed.
+- [ ] No live Twitch authorization, token refresh/revocation or EventSub/chat transport acceptance has been performed. The OAuth grant currently provides chat scopes only; native chat and EventSub are still separate implementation phases.
+- [ ] The callback uses the local HTTP deployment model currently enforced by the initiation handler. HTTPS/reverse-proxy support needs an explicit trusted-proxy and origin policy before enabling Secure-cookie deployments. No GitHub Actions were used.
