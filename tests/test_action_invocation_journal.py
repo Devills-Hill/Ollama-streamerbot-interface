@@ -358,6 +358,56 @@ class JournalValidatedRestoreTests(unittest.TestCase):
         evidence = preserve_corrupt_journal_evidence(source)
         return active, evidence, original
 
+    def test_restore_temp_is_removed_when_initial_file_sync_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            active_before = active.read_bytes()
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            with patch.object(journal_module.os, "fsync", side_effect=OSError("injected temp fsync failure")):
+                with self.assertRaises(OSError):
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                              preview["sha256"], preview["active_sha256"])
+            self.assertEqual(active.read_bytes(), active_before)
+            leftovers = [item.name for item in root.iterdir()
+                         if item.name.startswith(".action-invocations-restore-")]
+            self.assertEqual(leftovers, [])
+
+    def test_restore_temp_descriptor_is_closed_and_temp_removed_when_fchmod_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            active_before = active.read_bytes()
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            with patch.object(journal_module.os, "fchmod", side_effect=OSError("injected chmod failure")):
+                with self.assertRaises(OSError):
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                              preview["sha256"], preview["active_sha256"])
+            self.assertEqual(active.read_bytes(), active_before)
+            leftovers = [item.name for item in root.iterdir()
+                         if item.name.startswith(".action-invocations-restore-")]
+            self.assertEqual(leftovers, [])
+
+    def test_restore_reports_temp_name_when_cleanup_itself_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            active_before = active.read_bytes()
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            with patch.object(journal_module.os, "fchmod", side_effect=OSError("injected chmod failure")), \
+                 patch.object(journal_module.os, "unlink", side_effect=PermissionError("injected unlink failure")):
+                with self.assertRaises(journal_module.JournalRestoreTemporaryCleanupError) as raised:
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                              preview["sha256"], preview["active_sha256"])
+            self.assertTrue(raised.exception.filename.startswith(".action-invocations-restore-"))
+            self.assertEqual(raised.exception.operation_error, "OSError")
+            self.assertEqual(raised.exception.cleanup_error, "PermissionError")
+            self.assertTrue((root / raised.exception.filename).exists())
+            self.assertEqual(active.read_bytes(), active_before)
+
     def test_preview_and_confirmed_restore_mark_active_records_interrupted(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
