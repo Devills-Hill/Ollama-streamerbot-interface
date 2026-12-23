@@ -56,3 +56,6 @@
 
 
 - V1.3 field-level audit reconciliation: re-opened the official `YouTube.GiftMembershipReceived` draft-04 schema. Corrected the contradictory roadmap inventory entry that called this a no-schema event. Fixed trust handling: URL/email redaction now covers participant identity strings, broadcast metadata/tags, event ID, timestamp strings and tier; all retained participant flags and root/resource values, including `isTest`, are explicitly untrusted. Invalid provider types remain unknown; profile/image URLs withheld. Added adversarial regressions for redaction, trust labels and invalid flags. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level reconciliation: `YouTube.JewelsGifted`.
+
+
+- V1.3 YouTube.MembershipGift field-level trust-boundary reconciliation: rechecked the official draft-04 schema and confirmed no root/nested required arrays, strict user-vs-resource role boundaries, signed integer count semantics and synthetic-example limitations. Fixed missing UNTRUSTED labels on user role flags and count; added adversarial URL/email redaction and trust-label regressions. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level reconciliation: YouTube.Message.
