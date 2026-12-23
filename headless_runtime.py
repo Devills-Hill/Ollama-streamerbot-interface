@@ -26,6 +26,7 @@ from twitch_provider_adapter import NativeTwitchProviderAdapter
 from provider_registry import ProviderRegistry
 from provider_contracts import NormalizedEvent, OutboundMessage
 from twitch_credentials import read_twitch_credentials
+from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_app_token import TwitchAppTokenProvider
 from twitch_helix import TwitchHelixClient
 from command_redeem_profiles import ProfileStore
@@ -528,6 +529,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         native_adapter = NativeTwitchProviderAdapter(
             data_dir=self.data_dir,
             broadcaster_user_id=broadcaster_id.strip(),
+            broadcaster_oauth_client=TwitchUserOAuthClient(
+                self.data_dir, token_file="twitch-broadcaster-user-token.json",
+                required_scopes=frozenset({"channel:read:subscriptions"}),
+            ),
             on_event=self.queue_normalized_provider_event,
             on_status=lambda state, detail="": self._native_twitch_status(
                 state, detail, generation,
