@@ -3134,3 +3134,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute journal and webapp tests locally; exercise concurrent runtime start/stop attempts during restore and verify backup recovery on the deployment filesystem. No GitHub Actions.
 
 **Safety invariant:** a successful restore now preserves both the original startup evidence and a second snapshot of the exact active file that was replaced. The restore remains restart-only and never replays recovered invocations.
+
+- [x] Display the exact pre-restore active-journal backup filename, size and SHA-256 in the recovery dashboard after successful installation, so operators can locate and verify both forensic copies.
