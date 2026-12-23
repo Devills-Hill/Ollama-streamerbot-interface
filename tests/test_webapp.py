@@ -406,6 +406,8 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('id="actions-recovery-outbox-export"', html)
         self.assertIn('id="actions-recovery-outbox-preview"', html)
         self.assertIn('id="actions-recovery-outbox-restore"', html)
+        self.assertIn('id="actions-recovery-outbox-evidence-inventory"', html)
+        self.assertIn("Preserved pre-restore outbox evidence detected", script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/delivery', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry', script)
         self.assertIn("recovery_checkpoint_webhook.py", dockerfile)
