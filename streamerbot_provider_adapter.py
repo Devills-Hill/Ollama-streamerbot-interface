@@ -10,6 +10,8 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from provider_contracts import Capability, NormalizedEvent, ProviderIdentity
+from command_redeem_subscriptions import plan_native_command_subscriptions
+from streamerbot_protocol import StreamerBotProtocol
 
 
 class StreamerBotProviderAdapter:
@@ -41,6 +43,24 @@ class StreamerBotProviderAdapter:
 
     def disconnect(self) -> None:
         self.connection.stop()
+
+    def discover_capabilities(self) -> dict[str, dict[str, Any]]:
+        """Run provider-specific discovery without exposing its transport to the runtime."""
+        return self.connection.discover_capabilities()
+
+    def reconcile_command_subscriptions(
+        self, configured_subscriptions: Any, profiles: list[dict[str, Any]]
+    ) -> bool:
+        """Plan and acknowledge command subscriptions using this adapter's provider contract."""
+        configured = StreamerBotProtocol.parse_subscriptions(configured_subscriptions)
+        discovered = getattr(self.connection, "discovered", {})
+        event_result = discovered.get("GetEvents", {}) if isinstance(discovered, dict) else {}
+        event_catalog = event_result.get("events") if event_result.get("status") == "ok" else None
+        planned = plan_native_command_subscriptions(configured, profiles, event_catalog)
+        if planned == self.connection.subscriptions:
+            return False
+        self.connection.update_subscriptions(planned)
+        return True
 
     def capabilities(self) -> list[Capability]:
         discovered = getattr(self.connection, "discovered", {})
