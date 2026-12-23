@@ -1,0 +1,98 @@
+# Recovery checkpoint outbox operator runbook
+
+This runbook covers the **external recovery-checkpoint delivery outbox** used by the native Actions invocation-recovery audit. It does not back up or restore the invocation journal, the independent recovery-audit hash chain, the action definitions, or the rest of the application data.
+
+The outbox contains at most one pending checkpoint, plus bounded delivered/exhausted delivery history. A checkpoint is a reference to a sequence and hash-chain head; it is not the audit log itself.
+
+## Safety rules
+
+1. Preserve evidence before attempting repair. Never delete, truncate, rename over, or hand-edit an outbox or an evidence file as a first response.
+2. Keep at least one exported backup outside the application data volume. A backup stored only under /data is not an independent backup.
+3. Do not treat a successful HTTP response as proof that the receiver durably retained a checkpoint. Verify retention at the receiver.
+4. Restoring an outbox does not restore the recovery-audit chain and does not replay user actions. It can resume delivery of the restored pending checkpoint after process restart.
+5. Delivery is at-least-once across crash/timeout boundaries. The receiver should deduplicate checkpoints using the checkpoint's stable checkpoint_id (and validate the HMAC) because a process can stop after the receiver accepts a request but before the local outbox records success.
+6. Never share the webhook secret, environment file, bearer token, or full application data archive in an issue or public support request.
+
+## 1. Check current state
+
+1. Open **Actions → History → Invocation journal recovery audit**.
+2. Review the recovery-audit integrity and write state first. If the local audit chain is damaged or unavailable, stop and preserve it separately; an outbox checkpoint cannot repair the audit chain.
+3. Review **checkpoint delivery**:
+   - **Outbox healthy** means the local outbox document passed startup validation.
+   - **Pending** shows the queued checkpoint and attempt/backoff information.
+   - **Exhausted** means the bounded automatic attempt cycle ended. Use the explicit dead-letter requeue control only after checking the receiver and confirming the reason for failure.
+   - **Outbox unavailable** means the application refused to use the on-disk outbox. Do not assume it is empty.
+   - **Restart required** after restore means the current process deliberately holds restored pending delivery. Restart the backend before expecting delivery to resume.
+4. Review the **Preserved pre-restore outbox evidence** inventory. Entries are metadata-only, unverified forensic copies. The application does not open, promote, modify or delete them.
+
+## 2. Export a backup
+
+When the outbox is healthy:
+
+1. In the outbox backup & restore panel, choose **Export outbox backup**.
+2. Save the downloaded recovery-checkpoint-outbox-backup.json outside the host/container data volume. Use a protected location with access controls and an independent backup policy.
+3. Record the backup file's SHA-256 using your operating system's trusted checksum utility, and record when and where it was exported. Keep that checksum separately from the file.
+4. Do not edit the JSON. The export contains a checksum of the canonical outbox document and a backup identifier; changing fields invalidates verification.
+
+A backup includes the pending checkpoint (if any), the persisted revision, and retained delivery history. It does not contain the webhook URL or HMAC secret.
+
+## 3. Preview and restore a healthy outbox
+
+Use this when the active outbox is readable and healthy, but you need to restore a previously exported outbox state.
+
+1. Confirm the selected backup is the intended file and compare its separately recorded SHA-256.
+2. Paste the complete JSON into the dashboard's **Outbox backup JSON** field.
+3. Choose **Validate & preview restore**.
+4. Review the preview:
+   - backup identifier and restore document checksum;
+   - active and backup revisions;
+   - whether each contains a pending checkpoint;
+   - retained delivered/exhausted history counts;
+   - replayed: false.
+5. If the active state changed since the preview, the restore is rejected. Reload the current state and create a fresh preview; do not retry with a stale preview.
+6. Choose **Restore validated outbox** and read the browser confirmation carefully.
+7. On success, record the displayed active-evidence filename and SHA-256. The pre-restore active outbox is preserved in the private /data/recovery-checkpoint-outbox-recovery/ directory before replacement.
+8. The restored pending item is held until process restart. Restart only the backend service using the deployment's normal service procedure, then reopen the dashboard.
+9. Verify the outbox is healthy, check the pending/history state, and confirm the receiver has the expected checkpoint. The worker retries due items in the background when webhook delivery is configured.
+
+The restore preview is bound to the exact backup and active outbox fingerprint. A stale preview, malformed backup, in-flight network delivery, or failed evidence/durability operation must stop the restore.
+
+## 4. If the outbox is unavailable or restore durability is uncertain
+
+The dashboard intentionally remains available when outbox startup validation fails, but the current fail-closed sentinel does **not** support in-dashboard restoration while the active outbox is unavailable. Do not repeatedly press restore, delete the file, or copy a backup over the active file while the backend is running.
+
+1. Stop the backend service cleanly using the normal deployment procedure. Do not remove Docker volumes.
+2. Preserve a complete copy of the application data volume before changing anything. In particular, retain:
+   - recovery-checkpoint-outbox.json (if present);
+   - the entire recovery-checkpoint-outbox-recovery/ directory;
+   - the external exported JSON backup;
+   - the recovery-audit chain file invocation-recovery-audit.jsonl.
+3. Store the copy on separate protected storage. Record file sizes, timestamps and SHA-256 fingerprints. Keep originals untouched.
+4. If the dashboard reports recovery_required, degraded, or uncertain replacement durability, treat the active file as indeterminate. Do not infer success from a visible file or from a prior HTTP response. Preserve the active file and the pre-restore evidence.
+5. Do not perform a manual file replacement unless following a separately reviewed, version-matched recovery procedure. The in-dashboard workflow currently requires a healthy active outbox to bind its preview and preserve the active state; it is not a corruption-repair tool.
+6. Escalate with the application version, safe diagnostic category, file sizes and hashes. Do not send secrets or raw application data. Resume only after the active outbox has been validated by a fresh process and the recovery evidence is retained.
+
+If no external outbox backup exists, retain the original file and evidence for forensic recovery. The latest checkpoint may be regenerated from a healthy local recovery-audit chain, but that does not reconstruct the lost delivery history.
+
+## 5. Verify the external receiver
+
+The webhook request carries a canonical JSON body and an X-Invocation-Checkpoint-Signature: sha256=<hex> HMAC-SHA256 header. The receiver must verify the signature against the exact raw request bytes with a constant-time comparison and the configured secret.
+
+The receiver should store each checkpoint append-only and idempotently by checkpoint_id. Repeated delivery of the same checkpoint is expected after timeout, process restart, or uncertain acknowledgement. A successful 2xx response should be returned only after the receiver has committed the checkpoint according to its own durability policy.
+
+Compare the received checkpoint's sequence and head hash with the dashboard's exported recovery-audit checkpoint. A later sequence is a newer chain head; it does not invalidate a previously retained matching prefix. Keep an external copy of the checkpoint/head fingerprint so a local chain suffix truncation can be detected.
+
+## 6. Routine retention
+
+- Export an outbox backup before planned restore/migration work and after a meaningful recovery operation.
+- Retain external recovery-audit checkpoints independently of outbox backups.
+- Keep the private recovery directory and its evidence files until the incident is closed and the evidence has been copied to independent storage.
+- The outbox retains bounded history; export it before old terminal entries are eventually evicted.
+- Test backup download, receiver verification and restore on a non-production copy before relying on the procedure during an incident.
+
+## Current implementation boundaries
+
+- Outbox backup export/restore APIs and dashboard controls are authenticated and origin-checked; request bodies are bounded.
+- Restore confirmation is exact and preview-bound. It preserves the exact active file bytes before replacement and requires restart before delivery resumes.
+- The startup evidence inventory is read-only and metadata-only. It is not a checksum verification or automatic restore mechanism.
+- Tests are present in the repository, but deployment filesystem durability, receiver idempotency and end-to-end restart acceptance must still be exercised in the target environment.
