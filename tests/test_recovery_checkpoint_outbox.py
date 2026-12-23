@@ -890,7 +890,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
                     outbox.restore_backup(backup, preview["preview_id"], confirmed=True)
             self.assertEqual((moved / "outbox.json").read_bytes(), active_before)
             self.assertTrue(parent.is_symlink())
-            self.assertFalse((parent / "outbox.json").exists())
+            self.assertEqual((parent / "outbox.json").read_bytes(), active_before)
             self.assertTrue(outbox.snapshot()["restart_required"])
 
 
