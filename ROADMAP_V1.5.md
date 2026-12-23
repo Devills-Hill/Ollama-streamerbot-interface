@@ -767,3 +767,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Add reviewed native executors one capability at a time, beginning with non-public internal operations; only then design guarded chat output.
 - [ ] Add a manual invocation API/UI that invokes the runtime-owned service and exposes queue job IDs, cancellation and result state without bypassing runtime interlocks.
 - [ ] Execute the test suite locally and perform browser/container verification; remote commits do not establish test success.
+
+
+### Native Actions safe primitive executors — December 23, 2026
+- [x] Register native `variable.set` and `variable.increment` executors against the per-invocation variable scope.
+- [x] Register native `random.number` using a system-backed random source, inclusive validated bounds and a configurable result variable (default `random_number`).
+- [x] Register cooperative, cancellation-aware `delay` execution with bounded polling; the engine's overall execution deadline remains authoritative between steps.
+- [x] Keep provider output, filesystem/process access, nested action invocation and logging unregistered; no public side effects are enabled by these primitives.
+- [x] Add focused tests for variable mutation, deterministic random bounds and cancellation-aware delay behavior.
+- [ ] Review executor-registry injection semantics and add explicit composition so custom executors cannot accidentally suppress required safe primitives.
+- [ ] Add lifecycle-managed scheduler shutdown/restart and guarded manual invocation APIs before enabling UI-triggered execution.
+- [ ] Run focused and full tests locally; remote GitHub operations do not execute tests. No GitHub Actions.
