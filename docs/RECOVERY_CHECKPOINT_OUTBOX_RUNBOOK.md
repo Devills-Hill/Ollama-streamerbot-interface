@@ -93,7 +93,7 @@ Compare the received checkpoint's sequence and head hash with the dashboard's ex
 - Export an outbox backup before planned restore/migration work and after a meaningful recovery operation.
 - Retain external recovery-audit checkpoints independently of outbox backups.
 - Keep the private recovery directory and its evidence files until the incident is closed and the evidence has been copied to independent storage.
-- The outbox retains bounded history; export it before old terminal entries are eventually evicted.
+- The outbox retains at most 100 terminal delivery-history entries. A backup includes only the currently retained entries; older entries already evicted cannot be reconstructed from a later backup. Export regularly (and before high-volume periods or planned maintenance) if longer local retention is required. The export is a point-in-time snapshot, not an append-only lifetime archive.
 - Test backup download, receiver verification and restore on a non-production copy before relying on the procedure during an incident.
 
 ## Current implementation boundaries
@@ -332,7 +332,7 @@ The restore helper closes its pinned parent-directory descriptor even when remov
 
 ### Startup inventory of abandoned restore temporary files
 
-At startup, the application performs a bounded, read-only scan of the data directory for exact generated names matching `.recovery-checkpoint-outbox-restore-<24 lowercase hex>.tmp`. The delivery diagnostics API and dashboard show up to 16 matching regular files with filename, size, modification time and an unverified-artifact category. The scanner pins the directory without following symlinks and does not open file contents, promote, rename, delete or modify any artifact. A detected file is not proof that it is valid or safe to resume; preserve the data directory and inspect it alongside the active outbox, transaction marker and evidence copies. The inventory is a startup snapshot and is refreshed by restarting the application.
+The checkpoint-delivery diagnostics API performs a fresh, bounded, read-only scan of the application data directory for exact generated names matching `.recovery-checkpoint-outbox-restore-<32 lowercase hex>.tmp`. The dashboard shows up to 16 matching regular files with filename, size, modification time and an unverified-artifact category. The scan examines at most 4,096 directory entries by default, pins the directory without following symlinks, and does not open file contents, promote, rename, delete or modify any artifact. The inventory refreshes on each diagnostics request; a restart is not required to discover a newly abandoned file. A detected file is not proof that it is valid or safe to resume; preserve the data directory and inspect it alongside the active outbox, transaction marker and evidence copies. A truncated scan is partial and must not be interpreted as a complete clean inventory.
 
 ### Restore temporary filename matching
 
