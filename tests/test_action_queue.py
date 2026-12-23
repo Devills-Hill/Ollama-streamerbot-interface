@@ -293,6 +293,33 @@ class ActiveActionLookupTests(unittest.TestCase):
 
 
 
+    def test_terminal_journal_failure_blocks_subsequent_admissions(self):
+        class TerminalWriteFailureJournal:
+            def record(self, job_id, action_id, queue_id, status):
+                if status == "completed":
+                    raise OSError("terminal persistence failed")
+        scheduler = ActionQueueScheduler(invocation_journal=TerminalWriteFailureJournal())
+        first_ran = threading.Event()
+        second_ran = threading.Event()
+        try:
+            first_id = scheduler.submit("first", lambda cancel: first_ran.set())
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                jobs = {item["id"]: item for item in scheduler.snapshot(include_completed=True)["jobs"]}
+                if jobs.get(first_id, {}).get("status") == "completed":
+                    break
+                time.sleep(0.01)
+            self.assertTrue(first_ran.is_set())
+            self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+            with self.assertRaises(OSError):
+                scheduler.submit("second", lambda cancel: second_ran.set())
+            self.assertFalse(second_ran.is_set())
+            self.assertEqual(scheduler.snapshot()["queues"][0]["pending"], 0)
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
+
+
+
 if __name__ == "__main__":
     unittest.main()
 
