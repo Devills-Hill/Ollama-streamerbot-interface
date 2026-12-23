@@ -9,6 +9,7 @@ from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWeb
                              STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
 from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_credentials import read_twitch_credentials
+from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
 
 
 
@@ -160,6 +161,8 @@ class NativeTwitchProviderAdapter:
         subscription_client=None,
         websocket_client=None,
         chat_sender=None,
+        moderation_oauth_client=None,
+        moderation_client=None,
     ):
         if not isinstance(broadcaster_user_id, str) or not broadcaster_user_id.strip() or len(broadcaster_user_id) > 256:
             raise ValueError("A verified Twitch broadcaster user ID is required.")
@@ -181,6 +184,11 @@ class NativeTwitchProviderAdapter:
         self._broadcaster_subscription_client = None
         self._chat_sender = chat_sender or TwitchChatSender(
             self.client_id, self.oauth, self.broadcaster_user_id
+        )
+        self._moderation_oauth = moderation_oauth_client
+        self._moderation_client = moderation_client or (
+            TwitchModerationClient(data_dir, self.broadcaster_user_id, moderation_oauth_client)
+            if moderation_oauth_client is not None else None
         )
         self._websocket = websocket_client
         self._identity = ProviderIdentity(
@@ -257,8 +265,20 @@ class NativeTwitchProviderAdapter:
             Capability("channel.raid", "supported", "EventSub channel.raid v1 is subscribed for the configured target broadcaster; Twitch requires no event-specific scope."),
             Capability("channel.subscription", broadcaster_subscription_capability, "Broadcaster-owned subscription events require a matching broadcaster grant with channel:read:subscriptions; authorization failures do not interrupt chat."),
             Capability("channel.reward_redemption", broadcaster_subscription_capability, "Channel Points redemptions require a matching broadcaster grant with channel:read:redemptions; authorization failures do not interrupt chat."),
-            Capability("chat.moderation", "unsupported", "No moderation transport is enabled."),
+            Capability("chat.moderation",
+                       "supported" if (self._moderation_client is not None
+                           and self._moderation_oauth.store.status().get("connected") is True
+                           and MODERATION_SCOPE in self._moderation_oauth.store.status().get("scopes", []))
+                       else "unsupported",
+                       "Timeouts require a separate moderator account grant with moderator:manage:banned_users; Twitch verifies channel moderator membership."),
         ]
 
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
         return self._chat_sender.send_chat(message)
+
+
+    def timeout_user(self, user_id: str, duration_seconds: int, reason: str = "") -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Dedicated Twitch moderation authorization is not connected.")
+        return self._moderation_client.timeout_user(user_id, duration_seconds, reason)
