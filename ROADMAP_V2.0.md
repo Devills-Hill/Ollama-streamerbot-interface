@@ -4262,3 +4262,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve review/preview workflows; apply operations are rechecked at the actual mutation boundary.
 - [x] Add regression coverage for single save, group import, backup restore and duplicate Save All invocation.
 - [ ] Execute focused tests and browser-check all mutation controls across full and partial Save All outcomes. No GitHub Actions.
+
+
+## Native Actions — reusable sub-action set concurrency — December 24, 2026
+
+- [x] Audit reusable template save, selected-step save, update, delete and import for overlapping requests sharing one template-store revision.
+- [x] Serialize reusable-set mutations through one in-flight guard, covering both UI listeners and handler invocation.
+- [x] Disable conflicting template editing/insertion controls while a mutation is active and restore them after success or failure.
+- [x] Preserve dashboard-session authorization gating when controls are refreshed after a reusable-set operation.
+- [x] Add regression coverage for all five mutation paths, lock release and access-aware control state.
+- [ ] Execute focused tests and browser-check concurrent template save/update/delete/import, including revision conflicts and session expiry. No GitHub Actions.
