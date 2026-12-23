@@ -3402,6 +3402,27 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn('byId("actions-undo").addEventListener("click",undoDraft)', script)
         self.assertIn('byId("actions-redo").addEventListener("click",redoDraft)', script)
 
+    def test_undo_redo_reconciles_metadata_and_recursive_editor_selections(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        restore_start = script.index("const restoreDraftSnapshot=")
+        restore_end = script.index("const undoDraft=", restore_start)
+        restore = script[restore_start:restore_end]
+        self.assertIn("state.actions[index]=restored", restore)
+        self.assertIn("pruneSubactionSelections(restored)", restore)
+        self.assertIn("state.selectedTriggerIds.forEach", restore)
+        self.assertIn("if(state.targetElseId)", restore)
+        self.assertIn("target?.type!==\"condition\"", restore)
+        self.assertIn("if(state.targetGroupId)", restore)
+        self.assertIn("!Array.isArray(target.children)", restore)
+        self.assertIn("refreshBulkControls();updateUndoRedo();render()", restore)
+        self.assertIn('const draftSnapshot=()=>{const action=selected();return action?JSON.stringify(action):null}', script)
+        self.assertIn('const syncDraftField=event=>', script)
+        for field in ("actions-name", "actions-group", "actions-queue", "actions-enabled",
+                      "actions-concurrent", "actions-always-run", "actions-exclude-history",
+                      "actions-offline-safe", "actions-weight"):
+            self.assertIn('"'+field+'"', script)
+        self.assertIn("state.selectedSetStepIds.forEach", script)
+
 
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
