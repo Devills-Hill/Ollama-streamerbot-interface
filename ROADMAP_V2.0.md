@@ -1,6 +1,6 @@
 # V2.0 Master Roadmap — Replace Streamer.bot
 
-> **Canonical roadmap.** This document supersedes V1.3, V1.4 and V1.5 as the authoritative forward plan. The V1.x files remain as historical design and implementation records.
+> **Canonical roadmap.** This document supersedes V1.3, V1.4 and V1.5 as the authoritative forward plan. All former V1.x roadmap content is consolidated in this file's historical appendices; no standalone V1.x roadmap is maintained.
 >
 > **End goal:** this project becomes the streaming automation platform. It owns event intake, platform connections, commands, redeems, Actions, triggers, execution, queues, variables, moderation, responses and output. Streamer.bot is optional compatibility only; no core feature may require a Streamer.bot process, connection, script or action.
 >
@@ -209,8 +209,8 @@ A committed test is not a passing test. A source implementation is not live-prov
 
 ### Phase 0 — Consolidate and verify the baseline
 
-- [ ] Make V2.0 the sole forward-looking roadmap; retain V1.x files as historical records.
-- [ ] Reconcile all V1.x implementation notes, open work and limitations into this plan.
+- [x] Make V2.0 the sole roadmap; consolidate the complete V1.3, V1.4 and V1.5 contents into its historical appendices and remove standalone V1.x roadmap files from the active branch.
+- [x] Reconcile V1.x implementation notes, open work and limitations into the active V2.0 sections; historical appendices remain traceability-only.
 - [ ] Build a feature inventory with separate implementation, automated-test, browser-test, live-provider and acceptance statuses.
 - [ ] Run clean compile, focused tests and full regression; repair failures before dependent work.
 - [ ] Verify clean container build/startup and document reproducible local validation.
@@ -375,12 +375,12 @@ Implemented-but-untested is not accepted. An adapter in code is not proof of liv
 
 ## 8. Historical roadmap relationship
 
-- **V1.3:** event inventory, exact-source event policy work, early Commands & Redeems architecture and anomalous-response investigation.
-- **V1.4:** native Commands & Redeems profiles, RNG, subscriptions and dispatch foundations.
-- **V1.5:** platform independence, native Twitch foundations and Native Actions workspace/execution engine.
-- **V2.0:** unified replacement of the required Streamer.bot instance.
+- **Former V1.3:** its full event inventory, exact-source policy work, early Commands & Redeems architecture, anomalous-response investigation and source-repair history are preserved in Appendix A. Its unfinished event validation, catalogue-drift, opaque WaveLink contract and weird-response investigation are carried into active sections 3.1, 3.5 and Phase 0.
+- **Former V1.4:** its full Commands & Redeems history is preserved in Appendix A; outstanding invocation identity, reward contracts, native dispatch, migration and acceptance are tracked in sections 3.2 and Phase 3.
+- **Former V1.5:** its provider-independence, Twitch and Native Actions history is preserved in Appendix A; outstanding parity, provider acceptance and validation are tracked in sections 3.3–3.5 and Phases 1–7.
+- **V2.0:** the only active roadmap and the unified plan to replace the required Streamer.bot instance.
 
-V1.x files remain as historical detail and commit context. V2.0 governs forward scope. Verify implementation and test evidence in source; historical checkbox state is not release acceptance.
+There are no separate V1.x roadmaps to maintain. Historical appendices are retained inside this file for traceability only; their old checkboxes do not define current status. Verify implementation and test evidence in source; historical checkbox state is not release acceptance.
 
 ## 9. Progress update — 2026-12-23
 
@@ -391,10 +391,12 @@ V1.x files remain as historical detail and commit context. V2.0 governs forward 
 - [x] Carried forward V1.5 provider contracts, registry, Streamer.bot adapter and native Twitch OAuth/EventSub/chat/reward work.
 - [x] Consolidated Native Actions editor, reference archive, execution, triggers, sub-actions, variables, history, queues, timers, moderation, import/export, backup/restore and diagnostics.
 - [x] Separated implementation records from unexecuted tests and live acceptance.
-- [ ] Complete Phase 0 verification and maintain this file as the sole forward-looking roadmap.
+- [x] Promoted V1.3's remaining event-catalogue drift, event-policy execution, live-handler validation, opaque WaveLink contract review and anomalous-response investigation into active V2.0 work.
+- [x] Consolidated all former V1.x roadmap content into this single file; no separate V1.x roadmap is maintained.
+- [ ] Complete Phase 0 verification; maintain this file as the sole roadmap.
 - [ ] Update this document whenever implementation, test, browser or live-acceptance evidence changes.
 
-**Roadmap policy:** this file must be updated as project work progresses. No milestone is complete without recorded evidence. Keep the V1.x files intact apart from a superseded-roadmap notice.
+**Roadmap policy:** this is the only roadmap. Update it as project work progresses. No milestone is complete without recorded evidence. Do not recreate standalone V1.x roadmaps; use the historical appendices for traceability and the active sections/phases for all current work.
 
 
 ### Native Actions — queue policy persistence/live scheduler consistency — December 23, 2026
