@@ -9,6 +9,7 @@ from pathlib import Path
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
 from action_service import NativeActionService
+from action_queue import ActionQueueScheduler
 
 
 def definition():
