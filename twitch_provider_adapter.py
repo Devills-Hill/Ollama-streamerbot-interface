@@ -271,7 +271,7 @@ class NativeTwitchProviderAdapter:
                            and self._moderation_oauth.store.status().get("connected") is True
                            and MODERATION_SCOPE in self._moderation_oauth.store.status().get("scopes", []))
                        else "unsupported",
-                       "Timeouts require a separate moderator account grant with moderator:manage:banned_users; Twitch verifies channel moderator membership."),
+                       "Timeout, permanent ban and unban require the separate moderator account grant with moderator:manage:banned_users; Twitch verifies channel moderator membership."),
         ]
 
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
