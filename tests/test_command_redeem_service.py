@@ -100,14 +100,13 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service.submit("retry-rng", with_rng, {"kind": "command"})
         self.assertEqual(service.run_one(lambda _: None), (False, "rng_unavailable"))
         # Retry with a corrected runtime configuration and the same provider ID.
-        service.roll_store = __import__("command_redeem_profiles").EventRollStore(
-            __import__("pathlib").Path(__import__("tempfile").mkdtemp()) / "rolls.json"
-        )
-        self.assertEqual(service.submit("retry-rng", with_rng,
-                                        {"kind": "command"}),
-                         (True, "queued"))
-        self.assertEqual(service.run_one(lambda _: None),
-                         (True, "dispatched_to_handler"))
+        with tempfile.TemporaryDirectory() as directory:
+            service.roll_store = EventRollStore(Path(directory) / "rolls.json")
+            self.assertEqual(service.submit("retry-rng", with_rng,
+                                            {"kind": "command"}),
+                             (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (True, "dispatched_to_handler"))
 
     def test_handler_failure_isolated(self):
         service = NativeDispatchService()
