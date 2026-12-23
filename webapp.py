@@ -3946,6 +3946,10 @@ class Handler(BaseHTTPRequestHandler):
                     if runtime is None:
                         raise PermissionError("Start the runtime before manually executing native actions.")
                     job_id = runtime.submit_native_action(action_id)
+                except KeyError:
+                    append_audit_event("native_action_execution_denied", {"action_id_hash": action_hash})
+                    self.send_json(404, {"error": "Native action definition was not found."})
+                    return
                 except PermissionError as exc:
                     append_audit_event("native_action_execution_denied", {"action_id_hash": action_hash})
                     self.send_json(403, {"error": str(exc)[:240]})
