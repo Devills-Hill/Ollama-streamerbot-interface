@@ -1,8 +1,8 @@
 """Runtime-owned bridge from saved action definitions to bounded execution queues.
 
-No executors are installed here. Definitions can be scheduled and inspected, but
-unsupported side effects remain fail-closed until separately reviewed executors
-are registered by the runtime.
+Only reviewed local primitives and bounded nested-action invocation are registered.
+Provider output and other external side effects remain fail-closed until separately
+reviewed executors are added.
 """
 from __future__ import annotations
 
