@@ -194,6 +194,18 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
+    if trigger_type == "channel.subscription":
+        allowed = common | {"tier", "is_gift"}
+        if set(config) - allowed:
+            raise ValueError("Subscription trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256), ("tier", 4)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "tier" in config and config["tier"] not in {"1000", "2000", "3000"}:
+            raise ValueError("Subscription tier must be 1000, 2000 or 3000.")
+        if "is_gift" in config and not isinstance(config["is_gift"], bool):
+            raise ValueError("Subscription is_gift must be a boolean.")
+        return config
     if trigger_type != "channel.reward_redemption":
         return config
     allowed = common | {
