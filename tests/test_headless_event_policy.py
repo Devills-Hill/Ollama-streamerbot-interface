@@ -30873,6 +30873,43 @@ def test_youtube_new_sponsor_only_ended_marks_provider_values_untrusted_and_reda
         assert secret not in result
 
 
+def test_youtube_new_sponsor_only_ended_marks_every_retained_provider_value_untrusted():
+    payload = {
+        "moderator": {
+            "id": "mod-id", "login": "mod-login", "name": "Mod Name", "type": "user",
+            "isOwner": True, "isModerator": True, "isSponsor": False, "isVerified": True,
+        },
+        "broadcast": {
+            "id": "broadcast-id", "channelId": "channel-id", "liveChatId": "chat-id",
+            "title": "Title", "description": "Description", "categoryId": "category-id",
+            "privacy": "public", "defaultLanguage": "en", "defaultAudioLanguage": "en",
+            "status": "complete", "publishedAt": "not-a-date",
+            "scheduledStartTime": "start", "scheduledEndTime": "end",
+            "actualStartTime": "actual-start", "actualEndTime": "actual-end",
+            "tags": ["tag-one", "tag-two"],
+        },
+        "eventId": "event-id", "publishedAt": "event-time", "isTest": True,
+    }
+    result = event_context_from_data(payload, "NewSponsorOnlyEnded", "YouTube")
+    for marker in (
+        "UNTRUSTED MODERATOR{provider_id=mod-id, login=mod-login, display_name=Mod Name, type=user}",
+        "UNTRUSTED moderator.isOwner=true", "UNTRUSTED moderator.isModerator=true",
+        "UNTRUSTED moderator.isSponsor=false", "UNTRUSTED moderator.isVerified=true",
+        "UNTRUSTED broadcast.id=broadcast-id", "UNTRUSTED broadcast.channelId=channel-id",
+        "UNTRUSTED broadcast.liveChatId=chat-id", "UNTRUSTED broadcast.title=Title",
+        "UNTRUSTED broadcast.description=Description", "UNTRUSTED broadcast.categoryId=category-id",
+        "UNTRUSTED broadcast.privacy=public", "UNTRUSTED broadcast.defaultLanguage=en",
+        "UNTRUSTED broadcast.defaultAudioLanguage=en", "UNTRUSTED broadcast.status=complete",
+        "UNTRUSTED broadcast.publishedAt=not-a-date",
+        "UNTRUSTED broadcast.scheduledStartTime=start", "UNTRUSTED broadcast.scheduledEndTime=end",
+        "UNTRUSTED broadcast.actualStartTime=actual-start", "UNTRUSTED broadcast.actualEndTime=actual-end",
+        "UNTRUSTED broadcast.tags=tag-one, tag-two",
+        "UNTRUSTED eventId=event-id", "UNTRUSTED publishedAt=event-time",
+        "UNTRUSTED isTest=true",
+    ):
+        assert marker in result
+
+
 def test_youtube_new_sponsor_only_ended_documents_nullable_fields_and_ignores_injected_roles():
     payload = {
         "moderator": {"id": None, "login": "mod_login", "name": None, "type": "user",
