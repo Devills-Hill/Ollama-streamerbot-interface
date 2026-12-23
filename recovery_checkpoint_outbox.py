@@ -52,6 +52,8 @@ class RecoveryCheckpointOutbox:
         self.max_attempts = max(1, min(int(max_attempts), 100))
         self._lock = threading.RLock()
         self._inflight = False
+        self._inflight_checkpoint_id = None
+        self._inflight_entry = None
         self._document = self._load()
 
     @staticmethod
@@ -170,35 +172,42 @@ class RecoveryCheckpointOutbox:
             if _parse_time(entry["next_attempt_at"]) > (now or _utcnow()):
                 return None
             self._inflight = True
+            self._inflight_checkpoint_id = entry["checkpoint"]["checkpoint_id"]
+            self._inflight_entry = dict(entry)
             return dict(entry["checkpoint"])
 
     def finish_attempt(self, success, error_category=None, now=None):
         with self._lock:
-            if not self._inflight or self._document["pending"] is None:
+            if not self._inflight or self._inflight_entry is None:
                 raise RuntimeError("No checkpoint delivery is in flight.")
+            entry = dict(self._inflight_entry)
+            inflight_id = self._inflight_checkpoint_id
             self._inflight = False
-            entry = self._document["pending"]
+            self._inflight_checkpoint_id = None
+            self._inflight_entry = None
             entry["attempts"] += 1
-            timestamp = (now or _utcnow()).astimezone(timezone.utc).isoformat()
-            entry["updated_at"] = timestamp
+            current = now or _utcnow()
+            entry["updated_at"] = current.astimezone(timezone.utc).isoformat()
             entry["last_error_category"] = None if success else (
                 error_category if error_category in {"timeout", "network_error", "receiver_rejected", "receiver_unavailable", "redirect_rejected", "storage_error"} else "unknown"
             )
             if success:
                 entry["state"] = "delivered"
-                self._document["history"].append(entry)
-                self._document["history"] = self._document["history"][-MAX_HISTORY:]
-                self._document["pending"] = None
             elif entry["attempts"] >= self.max_attempts:
                 entry["state"] = "exhausted"
+            else:
+                entry["state"] = "pending"
+                delay = min(MAX_BACKOFF_SECONDS, BASE_BACKOFF_SECONDS * (2 ** min(entry["attempts"] - 1, 10)))
+                entry["next_attempt_at"] = (current + timedelta(seconds=delay)).astimezone(timezone.utc).isoformat()
+
+            pending = self._document["pending"]
+            if pending is not None and pending["checkpoint"]["checkpoint_id"] == inflight_id:
+                self._document["pending"] = None if entry["state"] in {"delivered", "exhausted"} else entry
+            elif entry["state"] in {"delivered", "exhausted"}:
                 self._document["history"].append(entry)
                 self._document["history"] = self._document["history"][-MAX_HISTORY:]
-                self._document["pending"] = None
-            else:
-                delay = min(MAX_BACKOFF_SECONDS, BASE_BACKOFF_SECONDS * (2 ** min(entry["attempts"] - 1, 10)))
-                entry["next_attempt_at"] = (now or _utcnow()).astimezone(timezone.utc).replace(microsecond=0).__class__.fromtimestamp(
-                    (now or _utcnow()).timestamp() + delay, tz=timezone.utc
-                ).isoformat()
+            # A newer pending checkpoint is never overwritten by an older
+            # in-flight attempt completing out of order.
             self._document["revision"] += 1
             self._save()
 
