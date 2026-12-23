@@ -195,3 +195,21 @@ To restore:
 7. Keep the application stopped and restart the backend. No action invocation is replayed. Startup must validate the restored chain against the independent anchor before checkpoint delivery can resume.
 
 If no archive contains the independently trusted checkpoint, do not pin a new checkpoint from the damaged chain and do not bypass the anchor. Preserve all available evidence and investigate the missing records. The external checkpoint proves a chain prefix; it does not contain the audit records needed to reconstruct that prefix.
+
+
+## Coordinated audit, anchor and outbox recovery
+
+These three files are one trust boundary, not three independent backups:
+
+- The audit chain contains the append-only recovery records.
+- The trusted anchor records the highest checkpoint durably acknowledged by the external receiver (or explicitly pinned by the operator).
+- The outbox records pending, delivered and exhausted delivery attempts.
+
+At startup, the application verifies every retained outbox checkpoint against the audit chain and cross-checks delivery history against the independent anchor before starting the publisher worker.
+
+- A delivered outbox checkpoint newer than the anchor is an integrity conflict. Delivery remains blocked.
+- A pending checkpoint older than the anchor is not silently discarded or retried. It is an inconsistent restored state and requires investigation.
+- If the pending checkpoint exactly matches the anchor, the anchor proves that the receiver acknowledgement was durably recorded before a crash interrupted local outbox completion. Startup safely moves that exact pending record to delivered history and persists the reconciliation without another network send.
+- A pending checkpoint newer than the anchor remains eligible for normal delivery after all three stores pass validation.
+
+When restoring backups, preserve all three original files and their evidence first. Restore the audit chain only from a complete archive ending exactly at the independently trusted anchor. Restore the outbox from a validated backup only after comparing its pending and delivered entries with that same chain and anchor. Never restore an older anchor over a newer one, and never manually edit delivery states to clear a mismatch. If any component cannot be reconciled, keep delivery disabled and retain all evidence for investigation.
