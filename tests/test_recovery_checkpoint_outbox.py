@@ -193,6 +193,69 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
                 sentinel.preview_restore(backup)
             self.assertEqual(target.read_bytes(), b"do not follow")
 
+    def test_unavailable_restore_rejects_symlinked_parent_directory(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            real = root / "real"
+            real.mkdir()
+            active = root / "linked" / "recovery-checkpoint-outbox.json"
+            (root / "linked").symlink_to(real, target_is_directory=True)
+            backup = RecoveryCheckpointOutbox(root / "source.json").export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            with self.assertRaises(OSError):
+                sentinel.preview_restore(backup)
+
+    def test_unavailable_restore_replace_failure_keeps_original_and_evidence(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "recovery-checkpoint-outbox.json"
+            original = b"corrupt-but-preserve"
+            active.write_bytes(original)
+            active.chmod(0o600)
+            backup = RecoveryCheckpointOutbox(root / "source.json").export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            with patch("recovery_checkpoint_outbox.os.replace", side_effect=OSError("replace fault")):
+                with self.assertRaises(OSError):
+                    sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertEqual(active.read_bytes(), original)
+            evidence_dir = root / "recovery-checkpoint-outbox-recovery"
+            evidence = list(evidence_dir.glob("*.evidence"))
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0].read_bytes(), original)
+            self.assertEqual(sentinel.snapshot()["status"], "unavailable")
+
+    def test_unavailable_restore_directory_fsync_failure_after_replace_requires_restart(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "recovery-checkpoint-outbox.json"
+            active.write_bytes(b"corrupt-but-preserve")
+            active.chmod(0o600)
+            (root / "recovery-checkpoint-outbox-recovery").mkdir(mode=0o700)
+            backup_source = RecoveryCheckpointOutbox(root / "source.json")
+            backup_source.enqueue(CHECKPOINT)
+            backup = backup_source.export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            real_fsync = os.fsync
+            calls = {"count": 0}
+            def fail_parent_sync(fd):
+                calls["count"] += 1
+                if calls["count"] == 4:
+                    raise OSError("parent directory fsync fault")
+                return real_fsync(fd)
+            with patch("recovery_checkpoint_outbox.os.fsync", side_effect=fail_parent_sync):
+                with self.assertRaises(OSError):
+                    sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertEqual(sentinel.snapshot()["status"], "degraded")
+            self.assertTrue(sentinel.snapshot()["restart_required"])
+            self.assertTrue(sentinel.snapshot()["recovery_required"])
+            installed = RecoveryCheckpointOutbox(active)
+            self.assertEqual(installed.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
+
 
     def test_backup_export_preview_and_restore_preserve_active_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
