@@ -7545,6 +7545,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Tests added but not executed. Revisit only when the official WebSocket page publishes a schema.
 
 
+#### Field-level schema traceability — `Crowd Control.CoinExchange`
+
+- Re-opened the exact official WebSocket event page: it explicitly says **No Schema Available** and shows only a generic client subscription/logging example. There is no payload schema to establish properties, requiredness, primitive types, nullability, identity roles or facts.
+- The separate event subscription example merely logs `event.source`, `event.type` and `data`; it does not define the shape or semantics of `data`. Crowd Control Action trigger variables, generated examples and sibling event contracts are not evidence for this WebSocket event.
+- Revalidated the exact-source contract: the entire payload is ignored; the event remains opaque and silent. No requester, recipient, actor, moderator, broadcaster, coin balance, exchange amount, currency, reward, transaction, game, message, status, timestamp or other fact is inferred. No public reaction is authorized.
+- Existing implementation and tests cover adversarial identity/transaction-shaped properties, malformed/null payloads, prompt-like content, guidance and source isolation. Added a payload-invariance regression across distinct nested, array, scalar and instruction-injected payload shapes to prove that none influence the event context.
+- Tests added but not executed; no live packet acceptance is claimed. Revisit only if the official WebSocket page publishes a payload schema.
+
+
+
 #### Completed event disposition — `Crowd Control.TimedEffectEnded` (safely opaque)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/crowd-control/timed-effect-ended. It explicitly states **No Schema Available** and provides only a generic client subscription/logging example; no payload properties, required fields, primitive types, nullability or identity roles can be established.
