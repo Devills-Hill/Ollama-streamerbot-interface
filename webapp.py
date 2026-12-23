@@ -85,6 +85,11 @@ TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").stri
 TWITCH_OAUTH_COOKIE_SECURE = os.environ.get("TWITCH_OAUTH_COOKIE_SECURE", "false").strip().lower() == "true"
 TWITCH_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(DATA_DIR)
 TWITCH_USER_OAUTH = TwitchUserOAuthClient(DATA_DIR)
+TWITCH_BROADCASTER_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(DATA_DIR, prefix="twitch-broadcaster-oauth-pending-")
+TWITCH_BROADCASTER_OAUTH = TwitchUserOAuthClient(
+    DATA_DIR, token_file="twitch-broadcaster-user-token.json",
+    required_scopes=frozenset({"channel:read:subscriptions"}),
+)
 SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
 AUDIT_FILE = DATA_DIR / "audit.jsonl"
@@ -2060,19 +2065,28 @@ class Handler(BaseHTTPRequestHandler):
                     raise TwitchOAuthBrowserError("Twitch OAuth callback host does not match the configured callback.")
                 callback = parse_callback_query(request_target.query)
                 session_binding = read_session_binding(self.headers.get_all("Cookie", []))
-                verifier = TWITCH_OAUTH_TRANSACTIONS.consume(
-                    state=callback["state"], session_binding=session_binding
-                )
+                try:
+                    verifier = TWITCH_OAUTH_TRANSACTIONS.consume(
+                        state=callback["state"], session_binding=session_binding
+                    )
+                    oauth_client = TWITCH_USER_OAUTH
+                    grant_name = "twitch_oauth"
+                except TwitchUserOAuthError:
+                    verifier = TWITCH_BROADCASTER_OAUTH_TRANSACTIONS.consume(
+                        state=callback["state"], session_binding=session_binding
+                    )
+                    oauth_client = TWITCH_BROADCASTER_OAUTH
+                    grant_name = "twitch_broadcaster_oauth"
                 if "error" in callback:
                     append_audit_event("twitch_oauth_denied")
                     self.send_json(400, {
                         "error": "Twitch authorization was not completed. You can close this page and try again."
                     }, extra_headers=headers)
                     return
-                status = TWITCH_USER_OAUTH.exchange_code(
+                status = oauth_client.exchange_code(
                     code=callback["code"], redirect_uri=configured_uri, verifier=verifier
                 )
-                append_audit_event("twitch_oauth_connected")
+                append_audit_event(grant_name + "_connected")
                 self.send_json(200, {
                     "connected": True,
                     "account": {"user_id": status["user_id"], "login": status["login"]},
@@ -2389,10 +2403,13 @@ class Handler(BaseHTTPRequestHandler):
             })
         elif self.path in {"/api/settings", "/api/v1/settings"}:
             self.send_json(200, {"settings": safe_settings()})
-        elif self.path == "/api/v1/twitch/oauth/status":
+        elif self.path in {"/api/v1/twitch/oauth/status", "/api/v1/twitch/oauth/broadcaster/status"}:
             try:
-                status = TWITCH_USER_OAUTH.store.status()
+                oauth_client = TWITCH_BROADCASTER_OAUTH if self.path.endswith("/broadcaster/status") else TWITCH_USER_OAUTH
+                status = oauth_client.store.status()
                 status["configured"] = read_twitch_credentials(DATA_DIR) is not None
+                if oauth_client is TWITCH_BROADCASTER_OAUTH:
+                    status["required_scope"] = "channel:read:subscriptions"
                 self.send_json(200, status)
             except (OSError, ValueError, TypeError):
                 self.send_json(500, {"error": "Twitch account status could not be read safely."})
@@ -2616,7 +2633,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Transfer-Encoding"):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/native/execute", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/native/execute", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -2656,19 +2674,20 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             payload = self.read_json_body()
-            if self.path == "/api/v1/twitch/oauth/disconnect":
+            if self.path in {"/api/v1/twitch/oauth/disconnect", "/api/v1/twitch/oauth/broadcaster/disconnect"}:
                 try:
                     if payload != {}:
                         raise ValueError("Disconnect does not accept request fields.")
-                    TWITCH_USER_OAUTH.revoke_and_clear()
-                    append_audit_event("twitch_oauth_disconnected")
+                    oauth_client = TWITCH_BROADCASTER_OAUTH if self.path.endswith("/broadcaster/disconnect") else TWITCH_USER_OAUTH
+                    oauth_client.revoke_and_clear()
+                    append_audit_event("twitch_broadcaster_oauth_disconnected" if oauth_client is TWITCH_BROADCASTER_OAUTH else "twitch_oauth_disconnected")
                     self.send_json(200, {"disconnected": True, "account": None, "scopes": []})
                 except TwitchUserOAuthError:
                     self.send_json(502, {"error": "Twitch authorization could not be revoked; the saved connection was retained."})
                 except (OSError, ValueError, TypeError):
                     self.send_json(400, {"error": "Twitch authorization could not be disconnected safely."})
                 return
-            if self.path == "/api/v1/twitch/oauth/connect":
+            if self.path in {"/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/broadcaster/connect"}:
                 try:
                     origin = self.headers.get("Origin", "")
                     parsed_origin = urlsplit(origin)
@@ -2693,13 +2712,16 @@ class Handler(BaseHTTPRequestHandler):
                     except TwitchOAuthBrowserError:
                         binding = new_session_binding()
                         set_cookie = True
-                    transaction = TWITCH_OAUTH_TRANSACTIONS.create(session_binding=binding)
-                    authorization_url = TWITCH_USER_OAUTH.authorization_url(
+                    is_broadcaster_grant = self.path.endswith("/broadcaster/connect")
+                    transactions = TWITCH_BROADCASTER_OAUTH_TRANSACTIONS if is_broadcaster_grant else TWITCH_OAUTH_TRANSACTIONS
+                    oauth_client = TWITCH_BROADCASTER_OAUTH if is_broadcaster_grant else TWITCH_USER_OAUTH
+                    transaction = transactions.create(session_binding=binding)
+                    authorization_url = oauth_client.authorization_url(
                         redirect_uri=redirect_uri, state=transaction["state"],
                         code_challenge=transaction["code_challenge"],
                     )
                     headers = {"Set-Cookie": session_cookie_header(binding, secure=TWITCH_OAUTH_COOKIE_SECURE)} if set_cookie else None
-                    append_audit_event("twitch_oauth_initiated")
+                    append_audit_event("twitch_broadcaster_oauth_initiated" if is_broadcaster_grant else "twitch_oauth_initiated")
                     self.send_json(200, {"authorization_url": authorization_url, "expires_in": 600}, extra_headers=headers)
                 except (TwitchOAuthBrowserError, TwitchUserOAuthError, ValueError, OSError) as exc:
                     self.send_json(400, {"error": str(exc)[:240]})
