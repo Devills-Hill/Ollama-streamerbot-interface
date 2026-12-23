@@ -5028,8 +5028,8 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertEqual(read_coordinated_recovery_transaction(marker)["components"]["checkpoint_outbox"], "not_started")
 
     def test_api_returns_503_when_marker_publication_fails_after_component_replacement(self):
-        import coordinated_recovery
         from coordinated_recovery import read_coordinated_recovery_transaction, preview_coordinated_recovery_continuation
+        import recovery_checkpoint_outbox as outbox_module
         from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -5059,6 +5059,11 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertFalse(result["replayed"])
             self.assertEqual(read_coordinated_recovery_transaction(marker)["components"]["checkpoint_outbox"], "not_started")
             self.assertEqual(outbox.export_backup()["document_sha256"], backup["document_sha256"])
+            # Release the singleton writer exactly as process exit would before reopening.
+            with outbox_module._OUTBOX_PROCESS_LOCKS_GUARD:
+                os.close(outbox._process_lock_fd)
+                outbox_module._OUTBOX_ACTIVE_INSTANCES.discard(outbox._process_lock_key)
+                outbox._process_lock_fd = -1
             restarted_outbox = RecoveryCheckpointOutbox(root / "outbox.json")
             restarted_audit = __import__("action_recovery_audit").RecoveryAuditStore(root / "invocation-recovery-audit.jsonl")
             restarted_recovery = __import__("action_recovery_audit").RecoveryAuditArchiveRecovery(root / "invocation-recovery-audit.jsonl", anchor)
