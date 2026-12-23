@@ -41,7 +41,8 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         "data": {
             "message": {"text": text},
             "user": user,
-            "meta": {"provider": "twitch", "delivery_id": event.delivery_id},
+            "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                     "channel_id": event.channel_id},
         },
     }
 
