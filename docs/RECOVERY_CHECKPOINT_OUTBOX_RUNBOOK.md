@@ -333,3 +333,7 @@ The restore helper closes its pinned parent-directory descriptor even when remov
 ### Startup inventory of abandoned restore temporary files
 
 At startup, the application performs a bounded, read-only scan of the data directory for exact generated names matching `.recovery-checkpoint-outbox-restore-<24 lowercase hex>.tmp`. The delivery diagnostics API and dashboard show up to 16 matching regular files with filename, size, modification time and an unverified-artifact category. The scanner pins the directory without following symlinks and does not open file contents, promote, rename, delete or modify any artifact. A detected file is not proof that it is valid or safe to resume; preserve the data directory and inspect it alongside the active outbox, transaction marker and evidence copies. The inventory is a startup snapshot and is refreshed by restarting the application.
+
+### Restore temporary filename matching
+
+The startup inventory recognizes only the exact generated temporary-file format. Restore names contain 32 lowercase hexadecimal characters because they use a 16-byte random token. If an abandoned temporary file is suspected but not listed, preserve the data directory and inspect it manually; the inventory is intentionally read-only and bounded.
