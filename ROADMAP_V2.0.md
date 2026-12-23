@@ -3557,3 +3557,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Disable export, preview and restore controls when the live outbox is degraded, restored-but-restart-required, or ownership is unavailable; retain the unavailable-sentinel backup restore path.
 - [x] Add API regression tests for degraded backup and preview responses.
 - [ ] Execute focused webapp/outbox tests and browser validation locally. No GitHub Actions.
+
+
+### Native Actions — remote checkpoint acceptance / local acknowledgement failure boundary — December 23, 2026
+
+- [x] Record a sticky `delivery_outcome_uncertain` diagnostic when persisting a completed remote attempt fails; the receiver may have accepted the checkpoint while the durable outbox still contains the prior pending state.
+- [x] Surface the uncertainty in dashboard recovery status and explicitly explain at-least-once retry / receiver-side `checkpoint_id` deduplication.
+- [x] Add deterministic fsync-failure regression coverage proving degraded state blocks another claim and exposes uncertain remote outcome.
+- [x] Document the remote-acceptance/local-acknowledgement crash boundary in the operator runbook.
+- [ ] Execute focused outbox/webhook/webapp suites and verify receiver idempotency and restart behavior on deployment storage. No GitHub Actions.
