@@ -32,7 +32,7 @@ class ModerationAuditStoreTests(unittest.TestCase):
     def test_rejects_invalid_operation_status_and_limits(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ModerationAuditStore(Path(directory) / "audit.json")
-            for operation, status in (("shell", "sent"), ("ban", "success")):
+            for operation, status in (("shell", "sent"), ("ban", "success"), ([], "sent"), ("ban", [])):
                 with self.assertRaises(ValueError):
                     store.append(operation, "user", status)
             for limit in (0, 501, True):
