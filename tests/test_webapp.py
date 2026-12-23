@@ -5053,7 +5053,9 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             # Simulate process exit: release the lifetime singleton lock before
             # loading the exact original directory as a fresh process would.
             with outbox_module._OUTBOX_PROCESS_LOCKS_GUARD:
+                lock_key = str(outbox.path.with_name("recovery-checkpoint-outbox.lock").absolute())
                 os.close(outbox._process_lock_fd)
+                outbox_module._OUTBOX_PROCESS_LOCKS.pop(lock_key, None)
                 outbox_module._OUTBOX_ACTIVE_INSTANCES.discard(outbox._process_lock_key)
                 outbox._process_lock_fd = -1
             restarted_outbox = outbox_module.RecoveryCheckpointOutbox(moved / "outbox.json")
@@ -5216,7 +5218,9 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertEqual(outbox.export_backup()["document_sha256"], backup["document_sha256"])
             # Release the singleton writer exactly as process exit would before reopening.
             with outbox_module._OUTBOX_PROCESS_LOCKS_GUARD:
+                lock_key = str(outbox.path.with_name("recovery-checkpoint-outbox.lock").absolute())
                 os.close(outbox._process_lock_fd)
+                outbox_module._OUTBOX_PROCESS_LOCKS.pop(lock_key, None)
                 outbox_module._OUTBOX_ACTIVE_INSTANCES.discard(outbox._process_lock_key)
                 outbox._process_lock_fd = -1
             restarted_outbox = RecoveryCheckpointOutbox(root / "outbox.json")
