@@ -3702,3 +3702,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add authenticated/origin-checked preview and restore APIs, dashboard controls and operator runbook.
 - [x] Add unit and API regression coverage for successful restore, evidence retention, explicit confirmation, stale preview and non-current checkpoint rejection.
 - [ ] Execute focused recovery-audit and webapp tests; validate atomic replacement and directory durability on deployment storage. No GitHub Actions.
+
+- [x] Revalidate the pinned parent-directory identity after descriptor-relative replacement so a concurrent parent-path substitution is surfaced as durability uncertainty.
