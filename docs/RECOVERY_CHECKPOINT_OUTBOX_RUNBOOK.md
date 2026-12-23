@@ -154,3 +154,10 @@ To establish or refresh an anchor from a checkpoint retained outside the applica
 5. Keep a copy of the checkpoint outside the application data directory. The local anchor is a continuity control, not a cryptographic signature or protection against an attacker who can replace all application files.
 
 If the anchor does not match at startup, delivery is blocked and the outbox is marked checkpoint-integrity-degraded. Preserve the audit file, outbox, anchor and external checkpoint before recovery. Do not delete the anchor to make a restored chain appear healthy. A deliberate migration to a new chain requires a separately retained trusted checkpoint and explicit operator review; never silently reset the anchor.
+
+
+## Damaged local recovery-chain anchor
+
+The trusted local anchor is stored separately at `recovery-audit-checkpoint-anchor.json`. If it is malformed, unsafe or unavailable, checkpoint delivery remains blocked. On startup, the application attempts a bounded, read-only preservation of the original bytes into the private `recovery-audit-anchor-recovery` directory. A successful copy is mode 0600, synchronized before it is reported, and accompanied by a SHA-256 fingerprint. The source anchor is never renamed, truncated, repaired or deleted by this operation.
+
+The dashboard reports whether evidence was preserved, the evidence filename, size and digest. Treat this copy as unverified forensic evidence only: it is not a trusted checkpoint, not a repair candidate and not authorization to reset the anchor. If preservation fails, make a separate filesystem-level copy of the original before any manual work. Retain the evidence and obtain the independently trusted external checkpoint; do not generate a replacement trust anchor from the suspect local audit chain. The operator-controlled anchor candidate/restore workflow remains outstanding.
