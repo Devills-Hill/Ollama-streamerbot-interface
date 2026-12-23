@@ -110,6 +110,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             backup = original.export_backup()
             original.claim_due()
             original.finish_attempt(False, "network_error")
+            active_bytes_before_restore = path.read_bytes()
             preview = original.preview_restore(backup)
             restored = original.restore_backup(
                 backup, preview["preview_id"], confirmed=True
@@ -119,6 +120,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual(original.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
             evidence = path.parent / "recovery-checkpoint-outbox-recovery" / restored["active_backup"]["filename"]
             self.assertTrue(evidence.is_file())
+            self.assertEqual(evidence.read_bytes(), active_bytes_before_restore)
             self.assertEqual(evidence.stat().st_mode & 0o777, 0o600)
 
     def test_backup_restore_rejects_tampering_and_stale_preview(self):
@@ -164,6 +166,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             target = RecoveryCheckpointOutbox(target_path)
             preview = target.preview_restore(backup)
             result = target.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertIsNone(result["active_backup"])
             self.assertFalse(result["replayed"])
             self.assertFalse(target.snapshot()["in_flight"])
             self.assertTrue(target.snapshot()["restart_required"])
