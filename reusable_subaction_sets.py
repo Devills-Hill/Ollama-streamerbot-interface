@@ -9,6 +9,7 @@ import secrets
 import stat
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ MAX_SETS = 200
 MAX_SET_BYTES = 256 * 1024
 # A complete library must remain portable through the bounded import API.
 MAX_BUNDLE_BYTES = MAX_SETS * MAX_SET_BYTES + 64 * 1024
+PROCESS_LOCK_TIMEOUT_SECONDS = 3.0
 
 
 def validate_subaction_set(value: Any) -> dict[str, Any]:
@@ -80,7 +82,15 @@ class ReusableSubactionSetStore:
                 raise ValueError("Reusable sub-action set lock is not a regular file.")
             os.fchmod(descriptor, 0o600)
             import fcntl
-            fcntl.flock(descriptor, fcntl.LOCK_EX)
+            deadline = time.monotonic() + PROCESS_LOCK_TIMEOUT_SECONDS
+            while True:
+                try:
+                    fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Reusable sub-action storage is busy.")
+                    time.sleep(min(0.05, max(0.0, deadline - time.monotonic())))
             try:
                 yield
             finally:
@@ -327,17 +337,18 @@ class ReusableSubactionSetStore:
                     self._atomic_create_bytes(evidence_path, active_bytes)
                 except FileExistsError:
                     try:
-                        evidence_info = evidence_path.lstat()
-                        if (not stat.S_ISREG(evidence_info.st_mode) or evidence_info.st_size != len(active_bytes)
-                                or evidence_path.read_bytes() != active_bytes):
+                        existing_evidence = self._read_bounded_regular_bytes(evidence_path)
+                        if existing_evidence != active_bytes:
                             raise ValueError("Existing corruption evidence does not match; recovery aborted.")
-                    except OSError as exc:
+                    except (OSError, ValueError) as exc:
                         raise ValueError("Existing corruption evidence cannot be verified; recovery aborted.") from exc
                 except OSError as exc:
                     raise OSError("Corruption evidence could not be preserved; recovery aborted.") from exc
-                evidence_info = evidence_path.lstat()
-                if (not stat.S_ISREG(evidence_info.st_mode) or evidence_info.st_size != len(active_bytes)
-                        or evidence_path.read_bytes() != active_bytes):
+                try:
+                    verified_evidence = self._read_bounded_regular_bytes(evidence_path)
+                except (OSError, ValueError) as exc:
+                    raise OSError("Corruption evidence verification failed; recovery aborted.") from exc
+                if verified_evidence != active_bytes:
                     raise OSError("Corruption evidence verification failed; recovery aborted.")
             self._write(backup, preserve_current=False)
             return {"restored": True, "revision": backup["revision"], "set_count": len(backup["sets"]),
