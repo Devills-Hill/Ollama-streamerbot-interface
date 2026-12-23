@@ -2867,6 +2867,22 @@ class NativeActionGroupSaveAllTests(unittest.TestCase):
         self.assertIn('status("Saved "+saved+" action definition(s). No action was queued or executed.")', script)
 
  
+class NativeActionGroupImportPreviewApiTests(unittest.TestCase):
+    def test_preview_route_and_dashboard_require_explicit_review(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        source = (root / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn("actions-import-preview-summary", page)
+        self.assertIn("actions-import-preview-actions", page)
+        self.assertIn("actions-import-preview-apply", page)
+        self.assertIn("/api/v1/actions/definitions/group/preview", source)
+        self.assertIn("preview_group_import", source)
+        self.assertIn("const applyActionGroupImport=async()=>", script)
+        self.assertIn("pendingActionGroupImport={bundle,preview,conflict,target_group:group}", script)
+        self.assertIn("Nothing has been changed yet.", script)
+
+
 class NativeActionGroupPortabilityApiTests(unittest.TestCase):
     def test_group_export_import_routes_and_dashboard_controls_are_wired(self):
         root = Path(webapp.__file__).parent
