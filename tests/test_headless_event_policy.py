@@ -8218,12 +8218,12 @@ def test_youtube_user_timedout_keeps_moderator_target_and_broadcast_distinct():
     result = event_context_from_data(payload, "UserTimedout", "YouTube")
     assert "YOUTUBE USER TIMED OUT" in result
     assert "UNTRUSTED MODERATOR{provider_id=moderator-101, login=channel_mod, display_name=Channel Mod, type=user}" in result
-    assert "TARGET USER{provider_id=timedout-202, login=viewer, display_name=Timed Out Viewer, type=user}" in result
+    assert "UNTRUSTED TARGET USER{provider_id=timedout-202, login=viewer, display_name=Timed Out Viewer, type=user}" in result
     assert "UNTRUSTED moderator.isModerator=true" in result and "UNTRUSTED targetUser.isSponsor=true" in result
     assert "UNTRUSTED broadcast.id=broadcast-303" in result and "UNTRUSTED broadcast.channelId=channel-404" in result
-    assert "timeout.duration=600" in result
+    assert "UNTRUSTED timeout.duration=600" in result
     assert "UNTRUSTED broadcast.title=Moderated stream" in result
-    assert "eventId=timeout-event-606" in result and "UNTRUSTED isTest=false" in result
+    assert "UNTRUSTED eventId=timeout-event-606" in result and "UNTRUSTED isTest=false" in result
     for secret in ("private.example", "injected-user", "injected-broadcaster",
                    "injected-actor", "injected-recipient"):
         assert secret not in result
@@ -32306,3 +32306,33 @@ def test_youtube_user_banned_schema_optional_fields_and_strict_boolean_types():
     assert "targetUser.isOwner=" not in result
     assert "targetUser.isSponsor=" not in result
     assert "isTest=" not in result
+
+def test_youtube_user_timedout_optional_fields_and_duration_integer_boundaries():
+    # The published draft-04 schema has no machine-readable required arrays.
+    empty = event_context_from_data({}, "UserTimedout", "YouTube")
+    for marker in ("MODERATOR=unknown", "TARGET USER=unknown", "broadcast=unknown"):
+        assert marker in empty
+    for marker in ("timeout.duration=", "eventId=", "publishedAt=", "isTest="):
+        assert marker not in empty
+
+    for duration in (-1, 0, 60):
+        result = event_context_from_data({"duration": duration}, "UserTimedout", "YouTube")
+        assert f"UNTRUSTED timeout.duration={duration}" in result
+    for duration in (True, False, 1.0, "60", None, [], {}):
+        result = event_context_from_data({"duration": duration}, "UserTimedout", "YouTube")
+        assert "timeout.duration=" not in result
+
+
+def test_youtube_user_timedout_redacts_urls_and_emails_in_all_retained_text():
+    payload = {
+        "moderator": {"id": "https://mod.invalid/path", "login": "mod@example.invalid"},
+        "targetUser": {"id": "target https://target.invalid", "login": "target@example.invalid"},
+        "broadcast": {"title": "Visit https://title.invalid", "description": "Mail owner@example.invalid",
+                      "tags": ["https://tag.invalid"]},
+        "eventId": "https://event.invalid", "publishedAt": "event@example.invalid",
+    }
+    result = event_context_from_data(payload, "UserTimedout", "YouTube")
+    assert "[link]" in result and "[email]" in result
+    for secret in ("mod.invalid", "target.invalid", "title.invalid", "owner@example.invalid",
+                   "tag.invalid", "event.invalid", "event@example.invalid"):
+        assert secret not in result
