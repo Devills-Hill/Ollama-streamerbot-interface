@@ -2883,6 +2883,18 @@ class NativeActionGroupImportPreviewApiTests(unittest.TestCase):
         self.assertIn("Nothing has been changed yet.", script)
 
 
+class NativeActionGroupRecoveryBackupApiTests(unittest.TestCase):
+    def test_backup_endpoint_and_preimport_download_are_wired(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('/api/v1/actions/definitions/backup', source)
+        self.assertIn('ACTION_DEFINITION_STORE.export_backup()', source)
+        self.assertIn('backup.revision!==pending.preview.revision', script)
+        self.assertIn('native-action-store-backup-before-import-r', script)
+        self.assertLess(script.index('const backup=await api("/api/v1/actions/definitions/backup")'),
+                        script.index('const result=await api("/api/v1/actions/definitions/group/import"'))
+
+
 class NativeActionGroupPortabilityApiTests(unittest.TestCase):
     def test_group_export_import_routes_and_dashboard_controls_are_wired(self):
         root = Path(webapp.__file__).parent
