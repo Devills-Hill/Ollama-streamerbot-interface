@@ -6199,6 +6199,7 @@ void initialiseDashboardAccess();
    const publisher=state.publisher||{},outbox=state.outbox||{};
    const pending=outbox.pending;
    if(outbox.status==="unavailable")checkpointDeliveryStatus.textContent="Outbox unavailable · "+(outbox.category||"unknown")+" · delivery is fail-closed; preserve the outbox file and investigate before repair.";
+   else if(outbox.status==="degraded")checkpointDeliveryStatus.textContent="Outbox restore durability uncertain · preserve active evidence and restart only after inspecting storage. Mutations and delivery are blocked.";
    else if(!publisher.configured)checkpointDeliveryStatus.textContent="Not configured · set the HTTPS receiver URL and HMAC secret in the private environment file.";
    else checkpointDeliveryStatus.textContent=(pending
      ?"Pending · attempt "+pending.attempts+" · next retry "+pending.next_attempt_at
@@ -6208,7 +6209,7 @@ void initialiseDashboardAccess();
     +(publisher.last_success_at?" · last success "+publisher.last_success_at:"")
     +(pending?.last_error_category?" · last error "+pending.last_error_category:"")
     +(outbox.in_flight?" · delivery in progress":"");
-   if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured||outbox.status==="unavailable";
+   if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured||outbox.status!=="healthy";
    const deadLetterRoot=$("actions-recovery-checkpoint-dead-letter");
    if(deadLetterRoot){
     deadLetterRoot.replaceChildren();
