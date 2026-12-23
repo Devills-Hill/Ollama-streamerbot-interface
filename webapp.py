@@ -2180,6 +2180,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, catalogue)
             except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
                 self.send_json(503, {"error": "Core reference catalogue is unavailable."})
+        elif self.path == "/api/v1/actions/health":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            if runtime is None:
+                self.send_json(200, {
+                    "scheduler": {"status": "unavailable", "queue_count": 0, "pending_jobs": 0,
+                                  "running_jobs": 0, "paused_queues": 0, "retained_job_counts": {}},
+                    "history": {"status": "unavailable", "write_attempts": 0, "write_failures": 0,
+                                "last_success_at": None, "last_failure_at": None,
+                                "last_failure_category": None},
+                })
+            else:
+                self.send_json(200, runtime.native_action_service.health_snapshot())
         elif self.path == "/api/v1/actions/queues":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
