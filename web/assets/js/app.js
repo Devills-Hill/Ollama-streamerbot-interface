@@ -6025,7 +6025,7 @@ void initialiseDashboardAccess();
  });
  byId("actions-add-group").addEventListener("click",()=>{
   const a=selected();if(!a)return;const group={id:"group-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"group",enabled:true,name:"New group",config:{random:false},children:[]};
-  let target=a.subactions;if(state.targetGroupId){const parent=findNestedStep(a.subactions,state.targetGroupId);if(parent&&Array.isArray(parent.children))target=parent.children;state.targetGroupId=null}
+  let target=a.subactions;if(state.targetElseId){const parent=findNestedStep(a.subactions,state.targetElseId);if(parent&&parent.type==="condition"){parent.else_children=Array.isArray(parent.else_children)?parent.else_children:[];target=parent.else_children}state.targetElseId=null}else if(state.targetGroupId){const parent=findNestedStep(a.subactions,state.targetGroupId);if(parent&&Array.isArray(parent.children))target=parent.children;state.targetGroupId=null}
   target.push(group);markDirty();renderDetail();
  });
  renderQuickAdd();
