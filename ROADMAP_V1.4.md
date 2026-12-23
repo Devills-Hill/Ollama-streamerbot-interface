@@ -295,3 +295,9 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Aligned the typed command adapter with the conservative catalog/runtime observer contract: profile resolution now uses only an exact case-insensitive match on the documented `command` field.
 - [x] Removed the unverified `name` alias as a fallback both for profile matching and the typed command context; added regression coverage proving a matching `name` alone cannot select a profile.
 - [ ] This is a contract-hardening change, not live dispatch. A sanitized event from the deployed Streamer.bot version is still needed to verify field semantics and delivery identity. Tests remain unexecuted; no GitHub Actions were used.
+
+
+### December 23, 2026 — Validate persisted RNG cache on retry
+- [x] Hardened `EventRollStore` so a retry no longer trusts cached JSON values blindly. Cached keys must exactly match the profile's configured RNG sources; integer values must be true integers within inclusive bounds; decimal values must be finite, in-range and match configured precision.
+- [x] Added regression tests for boolean-as-integer, out-of-range values, unexpected/missing RNG keys, malformed cached structures and invalid decimal precision.
+- [ ] Tests remain unexecuted in this environment. This strengthens the retry cache but does not solve the missing provider delivery-ID contract or connect RNG generation to live dispatch. No GitHub Actions were used.
