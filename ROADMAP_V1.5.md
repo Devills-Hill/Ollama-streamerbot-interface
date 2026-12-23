@@ -335,3 +335,15 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] Dashboard controls currently manage application credentials only; they do not complete broadcaster/bot OAuth consent, configure native viewer lookup selection, or establish EventSub/chat connectivity.
 - [ ] Credential API and browser integration tests have not been executed. Add focused endpoint tests and verify that unauthenticated, cross-origin, stale-revision and malformed requests cannot change credential storage.
 - [ ] Next: add explicit native viewer-lookup source selection/status and connect the selection to persisted settings. Then begin native Twitch user OAuth only after its exact required roles/scopes and callback/deployment model are documented. No GitHub Actions were used.
+
+
+## Native Twitch viewer-lookup source selection — December 23, 2026
+
+- [x] Added persisted boolean `native_twitch_viewer_lookup_enabled`, defaulting to false in the UI-independent runtime settings model and the dashboard's validated settings store.
+- [x] Added explicit Stream & Integrations selector and save control. It uses the existing revision-checked settings bulk API, so stale edits are rejected rather than silently overwriting another session's change.
+- [x] Added settings apply metadata: selection takes effect on the next viewer lookup/event; no runtime restart is requested.
+- [x] Dashboard copy distinguishes native Helix lookup (can resolve non-active users; requires app credentials) from compatibility-provider lookup (active-viewer catalogue only), and explicitly states that this does not replace chat input, EventSub or output.
+- [x] Added tests for default-off behavior, persistence, strict boolean validation, settings inventory metadata and dashboard control presence. Tests have been added but not executed.
+- [ ] Native lookup currently has no dashboard live probe; credential status is displayed separately. Add a safe test-lookup/connection status only after rate-limit and privacy behavior is defined.
+- [ ] Execute focused tests for runtime settings, web settings, credential storage, token lifecycle, Helix and runtime integration. Review any failures before recommending enablement.
+- [ ] Next: verify end-to-end settings propagation from dashboard through the runtime's settings provider and prove native lookup works with a configured application credential. Then document the separate user-consent OAuth contract needed for user-scoped operations. No GitHub Actions were used.
