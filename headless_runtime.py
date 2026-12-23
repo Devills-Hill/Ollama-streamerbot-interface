@@ -23,7 +23,7 @@ from character_continuity import load_curiosity_context, read_curiosity_store_fi
 from streamerbot_connection import StreamerBotConnection
 from streamerbot_provider_adapter import StreamerBotProviderAdapter
 from provider_registry import ProviderRegistry
-from provider_contracts import OutboundMessage
+from provider_contracts import NormalizedEvent, OutboundMessage
 from twitch_credentials import read_twitch_credentials
 from twitch_app_token import TwitchAppTokenProvider
 from twitch_helix import TwitchHelixClient
@@ -802,24 +802,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             )
             self.capability_thread.start()
 
+    def _native_action_safety_check(self, generation: int) -> bool:
+        settings = self.settings_provider()
+        with self._lock:
+            current_generation = self.session_generation
+            connected = self.connected.is_set()
+            live = self.stream_live.is_set() and self.stream_state == "live"
+        return (
+            current_generation == generation
+            and connected
+            and live
+            and settings.get("action_execution_enabled") is True
+            and settings.get("offline_mode") is not True
+            and not emergency_stop_active(self.data_dir)
+        )
+
     def submit_native_action(self, action_id: str, *, context: Any | None = None) -> str:
         """Queue a saved native action only while all current runtime interlocks pass."""
         generation = self.session_generation
 
         def safety_check() -> bool:
-            settings = self.settings_provider()
-            with self._lock:
-                current_generation = self.session_generation
-                connected = self.connected.is_set()
-                live = self.stream_live.is_set() and self.stream_state == "live"
-            return (
-                current_generation == generation
-                and connected
-                and live
-                and settings.get("action_execution_enabled") is True
-                and settings.get("offline_mode") is not True
-                and not emergency_stop_active(self.data_dir)
-            )
+            return self._native_action_safety_check(generation)
 
         return self.native_action_service.submit(
             action_id, safety_check=safety_check, context=context,
@@ -2090,6 +2093,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         text, reply, chatter = parse_headless_chat_payload(data)
         if not isinstance(chatter, dict) or not text:
             return
+        # Only explicitly native-provider events may activate native triggers.
+        # Compatibility events are not re-labelled as provider-authenticated events.
+        if isinstance(meta, dict) and meta.get("provider") == "twitch":
+            channel_id = meta.get("channel_id")
+            user_id = chatter.get("userId") or chatter.get("user_id")
+            delivery_id = meta.get("delivery_id")
+            try:
+                normalized = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id=channel_id if isinstance(channel_id, str) else None,
+                    actor_id=user_id if isinstance(user_id, str) else None,
+                    occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                    delivery_id=delivery_id if isinstance(delivery_id, str) else None,
+                    data={"text": text, "user": dict(chatter)},
+                )
+                self.native_action_service.dispatch_event(
+                    normalized, safety_check=lambda: self._native_action_safety_check(generation),
+                )
+            except (TypeError, ValueError, PermissionError) as exc:
+                self._log(f"Native action trigger dispatch was blocked: {type(exc).__name__}.")
         if self._is_pp_rng_result_echo(text):
             self._log("Streamer.bot PP-check result announcement ignored as command output; it will not trigger an LLM chat reply.")
             return
