@@ -641,7 +641,7 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             self.assertEqual(attacker_active.read_bytes(), b"attacker-controlled journal")
             installed = json.loads((held_dir / active.name).read_text())
             self.assertEqual(installed["records"][0]["status"], "interrupted")
-            self.assertTrue((held_dir / result["active_backup"]["filename"]).exists())
+            self.assertTrue((root / "journal-recovery" / result["active_backup"]["filename"]).exists())
 
     def test_restore_rejects_symlinked_active_parent_directory(self):
         with tempfile.TemporaryDirectory() as directory:
