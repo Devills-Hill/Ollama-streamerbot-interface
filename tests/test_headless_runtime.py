@@ -1595,7 +1595,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         runtime._ensure_background_workers = Mock()
         runtime._reset_stream_context = Mock()
-        with patch("headless_runtime.StreamerBotConnection") as connection_class, \\
+        with patch("headless_runtime.StreamerBotConnection") as connection_class, \
              patch("headless_runtime.threading.Thread"):
             runtime.start()
             connection = connection_class.return_value
