@@ -46,7 +46,7 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
-from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, inspect_pre_restore_backups, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
+from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, JournalEvidenceChecksumMismatch, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, inspect_pre_restore_backups, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
@@ -4670,6 +4670,12 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 try:
                     result = create_journal_restore_candidate(DATA_DIR, payload["filename"])
+                except JournalEvidenceChecksumMismatch:
+                    append_audit_event("native_action_invocation_evidence_checksum_mismatch")
+                    self.send_json(409, {
+                        "error": "The forensic backup does not match the SHA-256 digest recorded in its filename. It has not been copied or modified. Preserve it for investigation and use a separately verified backup instead."
+                    })
+                    return
                 except JournalCandidateCleanupError as exc:
                     LOG.error("Incomplete repair candidate temporary could not be removed.")
                     append_audit_event("native_action_invocation_candidate_temp_cleanup_failed")
