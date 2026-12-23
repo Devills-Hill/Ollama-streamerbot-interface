@@ -4134,3 +4134,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Insert copied reusable steps into the currently selected root, group/TRUE, or condition ELSE destination rather than always appending at action root.
 - [x] Preserve fresh recursive IDs across copied TRUE and ELSE descendants before insertion.
 - [ ] Browser-check reusable-set insertion at root and nested TRUE/ELSE levels; save/reload and verify branch placement and ID uniqueness. No GitHub Actions.
+
+## Native Actions — insertion-target lifecycle hardening — December 24, 2026
+
+- [x] Audit nested insertion marker lifecycle across action selection, creation, duplication and initial reload.
+- [x] Centralize clearing of pending TRUE/group and ELSE insertion targets when the active action changes, preventing a stale branch selection from affecting a different action draft.
+- [x] Keep one-shot destination resolution and safe root fallback for invalid or deleted target nodes.
+- [ ] Browser-check switching actions after selecting a nested insertion destination, then verify subsequent insertion stays in the newly selected action. No GitHub Actions.
