@@ -3634,3 +3634,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression tests for pending mismatch, retained delivered checkpoint verification, startup ordering and worker suppression on mismatch.
 - [x] Document the operator response to a restored outbox/audit-chain mismatch.
 - [ ] Execute focused outbox, audit, webhook and webapp test suites; validate restart behavior on the deployment filesystem. No GitHub Actions.
+
+- [x] Surface checkpoint-integrity degradation distinctly in the Actions dashboard and disable unsafe outbox mutations while it is active.
+- [x] Add dashboard regression coverage for the chain-mismatch warning and evidence-preservation guidance.
