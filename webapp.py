@@ -93,6 +93,7 @@ SAFE_SETTINGS = {
     "obs_websocket_host": str,
     "obs_websocket_port": int,
     "stream_url": str,
+    "native_twitch_viewer_lookup_enabled": bool,
     "stream_events_json": str,
     "event_response_events_json": str,
     "event_reaction_guidance_json": str,
@@ -300,6 +301,7 @@ _SETTING_NEXT_INFERENCE = {
 }
 _SETTING_NEXT_EVENT = {
     "bot_login", "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
+    "native_twitch_viewer_lookup_enabled",
     "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds",
     "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics",
 }
@@ -315,7 +317,7 @@ _SETTING_NEXT_ACTION = {"action_execution_enabled", "action_allowlist_json", "ac
 # Do not let a newly added SAFE_SETTINGS key silently inherit generic guidance.
 _SETTING_APPLY_CLASSIFIED_KEYS = (
     SETTING_RESTART_KEYS
-    | {"obs_websocket_host", "obs_websocket_port", "model", "num_ctx", "usage_analytics_enabled"}
+    | {"obs_websocket_host", "obs_websocket_port", "model", "num_ctx", "usage_analytics_enabled", "native_twitch_viewer_lookup_enabled"}
     | _SETTING_NEXT_INFERENCE
     | _SETTING_NEXT_EVENT
     | _SETTING_NEXT_MESSAGE
