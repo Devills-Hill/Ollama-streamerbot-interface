@@ -14894,6 +14894,13 @@ def test_elgato_control_center_disconnected_is_opaque_and_source_isolated():
     result = event_context_from_data(payload, "ControlCenterDisconnected", "Elgato")
     assert "OPAQUE EVENT: Elgato.ControlCenterDisconnected" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "opaque and silent", "generated JSONSchemaFaker examples",
+        "sibling event contracts are not WebSocket payload schema",
+    ):
+        assert phrase in result
     for secret in (
         "disconnected", "True", "False", "120", "private reason", "private error",
         "private-instance", "Private Control Center", "private-device-id",
