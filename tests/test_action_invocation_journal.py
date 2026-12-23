@@ -216,7 +216,7 @@ class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
                 orphan.symlink_to(target)
             except (OSError, NotImplementedError):
                 self.skipTest("Symlinks unavailable")
-            inventory = inspect_interrupted_restore_temps(root)
+            inventory = journal_module.inspect_interrupted_restore_temps(root)
             self.assertEqual(inventory["items"][0]["category"], "not_regular")
             self.assertIsNone(inventory["items"][0]["size_bytes"])
             self.assertEqual(target.read_bytes(), b"private target")
@@ -225,16 +225,16 @@ class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             orphan = root / ".action-invocations-restore-large.tmp"
-            orphan.write_bytes(b"x" * (MAX_BYTES + 1))
+            orphan.write_bytes(b"x" * (journal_module.MAX_BYTES + 1))
             inventory = inspect_interrupted_restore_temps(root)
             self.assertEqual(inventory["items"][0]["category"], "oversized")
-            self.assertEqual(inventory["items"][0]["size_bytes"], MAX_BYTES + 1)
+            self.assertEqual(inventory["items"][0]["size_bytes"], journal_module.MAX_BYTES + 1)
 
     def test_unavailable_journal_retains_bounded_artifact_inventory(self):
         inventory = {"status": "detected", "count": 1, "items": [
             {"filename": ".action-invocations-restore-crash.tmp", "size_bytes": 10, "category": "unverified"}
         ]}
-        journal = UnavailableActionInvocationJournal("storage_unavailable", recovery_artifacts=inventory)
+        journal = journal_module.UnavailableActionInvocationJournal("storage_unavailable", recovery_artifacts=inventory)
         recovery = journal.snapshot()["recovery"]["orphaned_restore_temps"]
         self.assertEqual(recovery, inventory)
     def test_startup_reports_orphaned_restore_temp_without_modifying_it(self):
