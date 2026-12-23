@@ -3565,6 +3565,8 @@ class InterruptedInvocationRecoveryApiTests(unittest.TestCase):
         self.assertIn('"invocation_journal_enabled"', service)
         self.assertIn('"invocation_journal_degraded"', service)
         self.assertIn("UnavailableActionInvocationJournal", source)
+        self.assertIn("inspect_interrupted_restore_temps(DATA_DIR)", source)
+        self.assertIn('recovery_artifacts=recovery_artifacts', source)
         self.assertIn('id="actions-invocations-refresh"', html)
         self.assertIn('id="actions-invocations-acknowledge"', html)
         self.assertIn('id="actions-invocations-create-candidate"', html)
