@@ -5226,6 +5226,7 @@ class Handler(BaseHTTPRequestHandler):
                     result = RECOVERY_AUDIT_ARCHIVE_RECOVERY.restore(
                         payload["archive"], payload["checkpoint"], payload["preview_id"], confirmed=True
                     )
+                    RECOVERY_AUDIT_STORE.require_restart_after_restore()
                 except RecoveryAuditIntegrityError:
                     self.send_json(409, {"error": "Archive restore preview is stale or the archive does not contain the trusted chain prefix."})
                     return
