@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from twitch_credentials import (
+    read_twitch_credentials,
+    save_twitch_credentials,
+    twitch_credentials_revision,
+    validate_twitch_credentials,
+)
+
+
+class TwitchCredentialStorageTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.data_dir = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_round_trip_uses_private_file_and_non_secret_revision(self):
+        credentials = {"client_id": "client-123", "client_secret": "secret-value"}
+        save_twitch_credentials(self.data_dir, credentials)
+        path = self.data_dir / "twitch-app-credentials.json"
+        self.assertEqual(read_twitch_credentials(self.data_dir, environ={}), credentials)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertTrue(twitch_credentials_revision(self.data_dir).startswith("dashboard:"))
+        self.assertNotIn("secret-value", twitch_credentials_revision(self.data_dir))
+
+    def test_environment_fallback_requires_both_values(self):
+        self.assertEqual(
+            read_twitch_credentials(self.data_dir, environ={
+                "TWITCH_CLIENT_ID": "env-id", "TWITCH_CLIENT_SECRET": "env-secret"
+            }),
+            {"client_id": "env-id", "client_secret": "env-secret"},
+        )
+        with self.assertRaises(ValueError):
+            read_twitch_credentials(self.data_dir, environ={"TWITCH_CLIENT_ID": "only-id"})
+
+    def test_dashboard_file_takes_precedence_over_environment(self):
+        save_twitch_credentials(self.data_dir, {"client_id": "saved", "client_secret": "saved-secret"})
+        self.assertEqual(
+            read_twitch_credentials(self.data_dir, environ={
+                "TWITCH_CLIENT_ID": "env", "TWITCH_CLIENT_SECRET": "env-secret"
+            })["client_id"],
+            "saved",
+        )
+
+    def test_clear_removes_saved_credentials_and_revision(self):
+        save_twitch_credentials(self.data_dir, {"client_id": "id", "client_secret": "secret"})
+        save_twitch_credentials(self.data_dir, None, clear=True)
+        self.assertIsNone(read_twitch_credentials(self.data_dir, environ={}))
+        self.assertEqual(twitch_credentials_revision(self.data_dir), "none")
+
+    def test_rejects_invalid_shapes_and_control_characters(self):
+        for payload in (
+            {}, {"client_id": "id"}, {"client_id": "id", "client_secret": "secret", "extra": "x"},
+            {"client_id": "id\n", "client_secret": "secret"},
+            {"client_id": "id", "client_secret": ""},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                validate_twitch_credentials(payload)
+
+    def test_rejects_symlink_storage(self):
+        target = self.data_dir / "target"
+        target.write_text('{"client_id":"id","client_secret":"secret"}')
+        link = self.data_dir / "twitch-app-credentials.json"
+        link.symlink_to(target)
+        with self.assertRaises(ValueError):
+            read_twitch_credentials(self.data_dir, environ={})
+        with self.assertRaises(ValueError):
+            save_twitch_credentials(self.data_dir, None, clear=True)
+
+    def test_rejects_malformed_file_without_exposing_contents(self):
+        (self.data_dir / "twitch-app-credentials.json").write_text("not-json")
+        with self.assertRaisesRegex(ValueError, "unreadable"):
+            read_twitch_credentials(self.data_dir, environ={})
+
+
+if __name__ == "__main__":
+    unittest.main()
