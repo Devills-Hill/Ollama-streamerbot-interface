@@ -1392,3 +1392,6 @@
 
 
 > December 23, 2026 V1.4 runtime import integrity repair: restored the two native command modules imported by the headless runtime after branch inspection found them missing. The observer remains no-output and the subscription planner only adds the documented command event when an enabled response-capable profile and validated catalog entry both exist. Focused tests and runtime import/smoke validation are still required; no live response path is enabled and the Python passthrough remains active.
+
+
+> December 23, 2026 V1.4 GetEvents contract correction: the subscription planner now consumes the actual category-keyed GetEvents catalog (string event names or name descriptors), rather than an assumed flat list. Added observer/planner regression coverage for redaction, ambiguity, catalog validation, preserving existing subscriptions and disabled/observe-only profiles. Tests are committed but unexecuted; live response handling remains disabled and the Python passthrough remains active.
