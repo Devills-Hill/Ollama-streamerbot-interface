@@ -2732,3 +2732,18 @@ class ReusableSubactionSetLibrarySearchTests(unittest.TestCase):
         self.assertIn('item.name,item.description,item.category,...(item.tags||[])', script)
         self.assertIn('byId("actions-subaction-set-search").addEventListener("input",renderSubactionSets)', script)
         self.assertIn('category,tags,subactions', script)
+
+
+class NativeActionSubactionFavoritesTests(unittest.TestCase):
+    def test_favorites_and_recent_subactions_have_browser_local_controls(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-favorite-steps"', page)
+        self.assertIn('id="actions-recent-steps"', page)
+        self.assertIn('native-action-favorite-types', script)
+        self.assertIn('native-action-recent-types', script)
+        self.assertIn('const recordRecentType=type=>', script)
+        self.assertIn('const quickAddStep=type=>', script)
+        self.assertIn('☆ Add favorite', script)
+        self.assertIn('slice(0,5)', script)
