@@ -41,6 +41,7 @@ from viewer_conversation_memory import (VIEWER_CONVERSATION_MEMORY_LOCK, ViewerD
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
+from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
 from diagnostics import build_diagnostics
@@ -69,6 +70,8 @@ from obs_connection_config import (obs_connection_config, obs_password_revision,
 
 LOG = logging.getLogger("localcast-ai-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
+COMMAND_REDEEM_PROFILE_STORE = ProfileStore(DATA_DIR / "command_redeem_profiles.json")
+COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
 AUDIT_FILE = DATA_DIR / "audit.jsonl"
@@ -2405,6 +2408,41 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except (OSError, ValueError) as exc:
                 self.send_json(503, {"error": str(exc)[:240]})
+        elif self.path == "/api/v1/commands-redeems":
+            try:
+                stored = COMMAND_REDEEM_PROFILE_STORE.snapshot()
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                capability_snapshot = runtime.capability_snapshot() if runtime else {
+                    "status": "disconnected", "capabilities": {},
+                }
+                command_capability = capability_snapshot.get("capabilities", {}).get("GetCommands", {})
+                discovered_commands = []
+                if isinstance(command_capability, dict) and command_capability.get("status") == "ok":
+                    for item in command_capability.get("commands", []):
+                        if not isinstance(item, dict):
+                            continue
+                        name = item.get("name")
+                        provider_id = item.get("id")
+                        if isinstance(name, str) and name.strip():
+                            discovered_commands.append({
+                                "name": name[:160],
+                                "id": provider_id[:256] if isinstance(provider_id, str) else "",
+                                "identity": ("streamerbot:command:" + provider_id[:160]) if isinstance(provider_id, str) and provider_id else ("streamerbot:command-name:" + name[:140]),
+                            })
+                self.send_json(200, {
+                    "revision": stored["revision"],
+                    "profiles": stored["profiles"],
+                    "discovery": {
+                        "status": capability_snapshot.get("status", "not_loaded"),
+                        "commands": discovered_commands[:10000],
+                        "redeems": [],
+                        "redeem_discovery": "observed_events_only",
+                        "redeem_note": "No supported reward enumeration endpoint is configured; rewards are not fabricated.",
+                    },
+                })
+            except (OSError, ValueError, TypeError):
+                self.send_json(503, {"error": "Command and redeem profiles are invalid or unavailable."})
         elif self.path == "/api/v1/streamerbot/capabilities":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
@@ -2430,7 +2468,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Transfer-Encoding"):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -3701,6 +3739,68 @@ class Handler(BaseHTTPRequestHandler):
                     raise
                 append_audit_event("action_execution_completed", {"action_id_hash": action_hash})
                 self.send_json(200, {"executed": True, "response": result})
+                return
+            if self.path == "/api/v1/commands-redeems/profile/save":
+                if not isinstance(payload, dict) or set(payload) != {"profile", "expected_revision"}:
+                    raise ValueError("Profile save requires profile and expected_revision.")
+                try:
+                    stored = COMMAND_REDEEM_PROFILE_STORE.save(payload["profile"], payload["expected_revision"])
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Profiles changed after this editor loaded them. Reload and review your draft before saving.", "conflict": True})
+                        return
+                    raise
+                append_audit_event("command_redeem_profile_saved", {
+                    "kind": payload["profile"].get("kind") if isinstance(payload["profile"], dict) else "unknown",
+                })
+                self.send_json(200, {"saved": True, "revision": stored["revision"], "profiles": stored["profiles"]})
+                return
+            if self.path == "/api/v1/commands-redeems/profile/delete":
+                if not isinstance(payload, dict) or set(payload) != {"kind", "id", "expected_revision"}:
+                    raise ValueError("Profile delete requires kind, id and expected_revision.")
+                try:
+                    stored = COMMAND_REDEEM_PROFILE_STORE.delete(payload["kind"], payload["id"], payload["expected_revision"])
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Profiles changed after this editor loaded them. Reload before deleting.", "conflict": True})
+                        return
+                    raise
+                except KeyError:
+                    self.send_json(404, {"error": "Profile was not found."})
+                    return
+                append_audit_event("command_redeem_profile_deleted", {"kind": payload["kind"]})
+                self.send_json(200, {"deleted": True, "revision": stored["revision"], "profiles": stored["profiles"]})
+                return
+            if self.path == "/api/v1/commands-redeems/preview":
+                if not isinstance(payload, dict) or set(payload) != {"profile", "context"}:
+                    raise ValueError("Offline preview requires profile and context.")
+                profile = validate_profile(payload["profile"])
+                context = payload["context"]
+                if not isinstance(context, dict) or len(context) > 16:
+                    raise ValueError("Preview context must be a small object.")
+                safe_context = {}
+                for key in ("user", "command", "reward", "reward_cost", "input", "channel"):
+                    value = context.get(key, "")
+                    if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+                        raise ValueError("Preview context values must be simple text or numbers.")
+                    safe_context[key] = str(value)[:500]
+                values = COMMAND_REDEEM_ROLL_STORE.values_for_event(
+                    profile, "preview-" + secrets.token_hex(8), preview=True
+                )
+                if profile["mode"] == "fixed_template":
+                    preview = render_template(profile["template"], safe_context, values)
+                elif profile["mode"] == "ai_prompt":
+                    preview = {
+                        "prompt": profile["prompt"],
+                        "context": safe_context,
+                        "random_values": values,
+                        "note": "Offline prompt/context preview only; no inference or message delivery was performed.",
+                    }
+                elif profile["mode"] == "observe_only":
+                    preview = {"note": "Observe-only profiles do not produce a response."}
+                else:
+                    preview = {"note": "Built-in handler preview is unavailable until a typed handler is registered."}
+                self.send_json(200, {"preview": True, "sent": False, "simulated_random_values": values, "result": preview})
                 return
             if self.path == "/api/v1/streamerbot/capabilities/refresh":
                 if payload != {}:
