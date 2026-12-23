@@ -3085,3 +3085,19 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Exercise the candidate-create → preview → confirmed install API sequence in regression coverage and assert the current in-memory unavailable journal remains unchanged until restart.
 
 - [x] Make the restore confirmation explicitly warn that the application runtime must be stopped before installation.
+
+
+### Native Actions — verify journal restoration across a real application-process boundary — December 23, 2026
+
+- [x] Enforce one strict journal-document validator for both normal startup and restore candidates: exact top-level/record fields, bounded revision and record count, unique job IDs, supported states, UTC timestamps and ordered lifecycle timestamps.
+- [x] Reject acknowledgement metadata unless the record is interrupted and its acknowledgement timestamp follows the last state update.
+- [x] Reject revision overflow before restoration can install a journal that would fail on the next startup.
+- [x] Require restoration to use a distinct `.candidate` copy; preserved `.evidence` files cannot be previewed or installed directly.
+- [x] Recheck the active journal fingerprint after the replacement file is durable and immediately before atomic replacement.
+- [x] Inject the durable invocation journal into `NativeActionService`, the runtime-owned scheduler and `HeadlessChatbotRuntime`. The previous runtime-created scheduler had been constructed without the journal; this wiring gap is now closed.
+- [x] Add fresh-subprocess integration tests that import the application against a restored journal, verify pending/running become interrupted before scheduler creation, verify the runtime scheduler uses the exact recovered journal instance, and verify only a newly submitted invocation executes.
+- [x] Add a fresh-subprocess fail-closed test proving an invalid startup journal remains attached to the runtime scheduler and rejects new work.
+- [x] Add service-level regression tests for explicit journal injection and rejection of ambiguous scheduler-plus-journal construction.
+- [ ] Execute the journal, action-service, scheduler and webapp suites locally; run the subprocess restart tests on the supported deployment filesystem and confirm the dashboard restart warning clears only after successful fresh-process initialization. No GitHub Actions.
+
+**Critical integration finding:** the dashboard restore flow already left the current in-memory journal unavailable and required restart, but the runtime-owned `NativeActionService` previously created its own scheduler without receiving the durable journal. The runtime now receives the startup-validated journal and passes it into the service, ensuring admission is durably journaled after restart as well as before it.
