@@ -1,3 +1,10 @@
+## V1.3 — Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Hardened the exact-source contract to state the absent payload properties, required fields, primitive types, nullability and identity roles; the entire payload remains ignored, opaque, silent and non-reactive.
+- Added adversarial regression coverage for tint/color values, optical settings, device/user identity, malformed inputs and source isolation. Tests not run.
+- Next: verify the following unchecked Elgato event in catalogue order.
+
 ## V1.3 — Elgato.CameraHubWebcamLiveWhiteBalanceChanged field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
