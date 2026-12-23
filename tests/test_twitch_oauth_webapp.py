@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 import _test_environment  # noqa: F401
 import webapp
 from twitch_oauth_browser import new_session_binding, session_cookie_header
-from twitch_user_oauth import TwitchOAuthTransactionStore
+from twitch_user_oauth import TwitchOAuthTransactionStore, TwitchUserOAuthError
 
 
 class TwitchOAuthWebHandlerTests(unittest.TestCase):
@@ -101,7 +101,7 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                 code="one-time-code", redirect_uri=self.redirect_uri,
                 verifier=record["verifier"],
             )
-            with self.assertRaises(Exception):
+            with self.assertRaises(TwitchUserOAuthError):
                 store.consume(state=transaction["state"], session_binding=binding)
 
     def test_provider_denial_consumes_state_without_exchanging_code(self):
@@ -121,7 +121,7 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             self.assertNotIn("private", json.dumps(payload))
             self.assertIn("Max-Age=0", headers.get("Set-Cookie", ""))
             oauth.exchange_code.assert_not_called()
-            with self.assertRaises(Exception):
+            with self.assertRaises(TwitchUserOAuthError):
                 store.consume(state=transaction["state"], session_binding=binding)
 
     def test_callback_rejects_wrong_browser_binding_without_exchange(self):
