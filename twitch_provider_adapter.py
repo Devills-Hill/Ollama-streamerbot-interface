@@ -267,6 +267,7 @@ class NativeTwitchProviderAdapter:
             Capability("channel.reward_redemption", broadcaster_subscription_capability, "Channel Points redemptions require a matching broadcaster grant with channel:read:redemptions; authorization failures do not interrupt chat."),
             Capability("chat.moderation",
                        "supported" if (self._moderation_client is not None
+                           and self._moderation_oauth is not None
                            and self._moderation_oauth.store.status().get("connected") is True
                            and MODERATION_SCOPE in self._moderation_oauth.store.status().get("scopes", []))
                        else "unsupported",
