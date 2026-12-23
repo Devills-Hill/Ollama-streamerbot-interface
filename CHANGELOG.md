@@ -1,3 +1,10 @@
+## V1.3 — Elgato.WaveLinkConnected field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**, no defined properties, and empty displayed schema/generated JSON payload objects; the client example only logs event metadata/data.
+- Strengthened the exact-source contract to document absent payload properties, required fields, primitive types, nullability and identity roles; the entire data object remains ignored, opaque, silent and non-reactive.
+- Expanded regression assertions for the empty schema/example, generated-example/sibling-contract boundary and whole-payload suppression alongside adversarial connection/device/audio/network/identity and source-isolation coverage. Tests not run.
+- Next sequential field-level audit: Elgato.WaveLinkDisconnected.
+
 ## V1.3 — Elgato.StudioSnapshotTaken field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
