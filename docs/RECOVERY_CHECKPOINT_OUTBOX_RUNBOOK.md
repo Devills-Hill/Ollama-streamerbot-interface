@@ -313,3 +313,8 @@ These are injected process-level filesystem errors, not proof of power-loss dura
 The operator-controlled outbox restore now stages the normalized backup through an exclusively created temporary file relative to a pinned parent-directory descriptor. It verifies that the parent pathname still resolves to the same directory immediately before and after descriptor-relative atomic replacement, then synchronizes the pinned directory. A path substitution detected before replacement aborts installation, cleans up only the temporary file it created, and leaves the active outbox untouched. Any uncertainty is restart-required and fail-closed.
 
 A regression test substitutes the parent pathname with a symlink after the staged file has been synchronized but before replacement. It verifies that replacement is refused and the original outbox bytes remain intact. This is a process-level race test; it does not replace testing on the deployment filesystem or API-boundary injection.
+
+
+### Coordinated-continuation parent-path substitution fault
+
+The confirmed coordinated-continuation API uses the same pinned-directory restore boundary as direct outbox restoration. Its regression test changes the outbox parent pathname to a symlink after the staged replacement file is synchronized but before the restore helper performs its pre-replacement identity check. The API must return an unavailable/durability response, require a restart, report `replayed: false`, leave the transaction marker at `not_started`, and preserve the original outbox bytes and evidence copy. This is a deterministic process-level fault injection, not a power-loss or deployment-filesystem guarantee.
