@@ -70,6 +70,17 @@ class TwitchChatSenderTests(unittest.TestCase):
         })
         self.assertEqual(call["timeout"], (5, 15))
 
+    def test_sends_reply_parent_message_id_to_twitch(self):
+        sender, session, _ = self.make_sender()
+        result = sender.send_chat(OutboundMessage(
+            "twitch", "reply text", reply_parent_message_id="parent-message-7",
+        ))
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(session.calls[0][1]["json"], {
+            "broadcaster_id": "channel-1", "sender_id": "bot-1",
+            "message": "reply text", "reply_parent_message_id": "parent-message-7",
+        })
+
     def test_rejected_acknowledgement_is_not_reported_as_sent(self):
         sender, _, _ = self.make_sender(FakeResponse(payload={"data": [{"is_sent": False}]}))
         self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, "rejected")
