@@ -3323,3 +3323,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep source forensic backup unchanged; pending/running records in restored journal are normalized to interrupted, never replayed.
 - [x] Add API regression tests for verified selection, source preservation and mismatched checksum rejection; add dashboard wiring assertions.
 - [ ] Execute journal/webapp/dashboard suites locally and validate full recovery on deployment storage. No GitHub Actions.
+
+
+### Native Actions — journal recovery snapshot race hardening — December 23, 2026
+
+- [x] Strengthen forensic backup inventory hashing to compare device/inode, size, modification time, change time and permission mode before and after the read.
+- [x] Strengthen candidate creation and candidate/evidence preview reads with the same metadata-stability checks in addition to the filename-bound SHA-256 comparison.
+- [x] Strengthen final restore source reads so metadata changes during the bounded snapshot abort before installation; candidate bytes are independently re-hashed against the preview-bound digest.
+- [x] Keep the recovery directory pinned and reject source replacement, symlink substitution, permission changes, concurrent writes and digest mismatches.
+- [x] Add deterministic fault-injection tests for ctime changes during backup inventory and candidate creation; assert source evidence remains unchanged and no candidate is published on race detection.
+- [ ] Execute journal/webapp/dashboard tests locally and exercise concurrent replacement/write races on deployment storage. No GitHub Actions.
