@@ -194,6 +194,13 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
+    if trigger_type in {"stream.online", "stream.offline"}:
+        if set(config) - common:
+            raise ValueError("Stream lifecycle trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
     if trigger_type == "channel.follow":
         allowed = common
         if set(config) - allowed:
