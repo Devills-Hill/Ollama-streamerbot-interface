@@ -6,7 +6,7 @@ from pathlib import Path
 
 from action_recovery_audit import RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery, RecoveryAuditStore, RecoveryAuditIntegrityError
 from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
-from coordinated_recovery import build_coordinated_recovery_preview, inspect_coordinated_recovery_transaction
+from coordinated_recovery import build_coordinated_recovery_preview, inspect_coordinated_recovery_transaction, preview_coordinated_recovery_resolution, finalize_coordinated_recovery_resolution
 from action_recovery_audit import _canonical
 
 
@@ -239,3 +239,67 @@ class CoordinatedRecoveryInspectionTests(CoordinatedRecoveryPreviewTests):
         self.assertFalse(result["automatic_resume"])
         self.assertFalse(result["automatic_repair"])
         self.assertFalse(result["replayed"])
+
+
+class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
+    def _write_interrupted_marker(self, backup):
+        from coordinated_recovery import _write_transaction_marker
+        now = datetime.now(timezone.utc).isoformat()
+        _write_transaction_marker(self.root / "coordinated-recovery-transaction.json", {
+            "schema_version": 2,
+            "transaction_id": "9" * 32,
+            "preview_id": "8" * 64,
+            "boot_id": "7" * 32,
+            "status": "applying",
+            "started_at": now,
+            "updated_at": now,
+            "target": {
+                "archive_sha256": self.archive["archive_sha256"],
+                "checkpoint_id": self.checkpoint["checkpoint_id"],
+                "input_outbox_document_sha256": backup["document_sha256"],
+                "installed_outbox_document_sha256": backup["document_sha256"],
+            },
+            "components": {"audit_chain": "kept", "checkpoint_outbox": "kept"},
+            "error_category": "component_restore_failed",
+        })
+
+    def test_resolution_preview_and_finalize_only_when_both_targets_are_verified(self):
+        marker = self.root / "coordinated-recovery-transaction.json"
+        backup = self.outbox.export_backup()
+        self._write_interrupted_marker(backup)
+        preview = preview_coordinated_recovery_resolution(
+            self.archive, self.checkpoint, backup, marker_path=marker,
+            audit_store=self.audit, archive_recovery=self.audit_recovery,
+            anchor_store=self.anchor, outbox=self.outbox,
+        )
+        self.assertEqual(preview["status"], "ready")
+        self.assertTrue(preview["can_finalize_without_replacement"])
+        result = finalize_coordinated_recovery_resolution(
+            self.archive, self.checkpoint, backup, preview["resolution_id"],
+            confirmed=True, marker_path=marker, audit_store=self.audit,
+            archive_recovery=self.audit_recovery, anchor_store=self.anchor, outbox=self.outbox,
+        )
+        self.assertEqual(result["status"], "completed")
+        self.assertFalse(result["replacements_performed"])
+        self.assertTrue(result["restart_required"])
+        self.assertEqual(__import__("coordinated_recovery").read_coordinated_recovery_transaction(marker)["components"],
+                         {"audit_chain": "verified", "checkpoint_outbox": "verified"})
+
+    def test_resolution_refuses_when_outbox_does_not_match_recorded_target(self):
+        marker = self.root / "coordinated-recovery-transaction.json"
+        backup = self.outbox.export_backup()
+        self._write_interrupted_marker(backup)
+        self.outbox.enqueue(self.checkpoint)
+        preview = preview_coordinated_recovery_resolution(
+            self.archive, self.checkpoint, backup, marker_path=marker,
+            audit_store=self.audit, archive_recovery=self.audit_recovery,
+            anchor_store=self.anchor, outbox=self.outbox,
+        )
+        self.assertEqual(preview["status"], "blocked")
+        self.assertFalse(preview["can_finalize_without_replacement"])
+        with self.assertRaises(RecoveryAuditIntegrityError):
+            finalize_coordinated_recovery_resolution(
+                self.archive, self.checkpoint, backup, preview["resolution_id"],
+                confirmed=True, marker_path=marker, audit_store=self.audit,
+                archive_recovery=self.audit_recovery, anchor_store=self.anchor, outbox=self.outbox,
+            )
