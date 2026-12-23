@@ -3511,6 +3511,27 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn("Save All is already in progress.", script)
 
 
+class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
+    def test_reusable_set_mutations_are_serialized_and_controls_keep_access_gate(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("setsWriteInFlight:false", script)
+        self.assertIn("const withSubactionSetWrite=async operation=>", script)
+        self.assertIn("if(state.setsWriteInFlight)", script)
+        self.assertIn("state.setsWriteInFlight=true;renderSubactionSets()", script)
+        self.assertIn("finally{state.setsWriteInFlight=false;renderSubactionSets()}", script)
+        for listener in (
+            "withSubactionSetWrite(saveSelectedSubactionSet)",
+            "withSubactionSetWrite(saveSelectedStepsAsSet)",
+            "withSubactionSetWrite(deleteSelectedSubactionSet)",
+            "withSubactionSetWrite(updateSelectedSubactionSet)",
+            "withSubactionSetWrite(importSubactionSets)",
+        ):
+            self.assertIn(listener, script)
+        self.assertIn("const canEditSets=hasDashboardSession()&&!state.setsWriteInFlight", script)
+        self.assertIn("byId(\"actions-insert-subaction-set\").disabled=!canEditSets", script)
+        self.assertIn("byId(\"actions-delete-subaction-set\").disabled=!canEditSets", script)
+
+
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
         root = Path(webapp.__file__).parent
