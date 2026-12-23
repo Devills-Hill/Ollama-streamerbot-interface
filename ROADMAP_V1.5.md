@@ -1023,3 +1023,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Implemented the bounded native log.write executor and typed log editor below. Remaining gaps: additional provider-specific output and moderation sub-actions, followed by browser acceptance and full Actions parity.
 - [x] Add a native `log.write` executor that interpolates bounded templates into the application's named logger only; no arbitrary file paths, shell commands or external destinations are accepted. Add severity controls (debug/info/warning/error), strict schema validation and execution/definition/UI regression coverage.
 - [x] Harden numeric editor application so empty delay, increment and random-bound fields are rejected instead of silently becoming zero; reject non-string log severity values safely.
+
+
+### Native Actions — typed chat message and command triggers — December 23, 2026
+- [x] Add strict typed configuration for `chat.message` substring filters and `chat.command` exact command-token filters, including optional provider/platform, channel and actor constraints.
+- [x] Route native chat command triggers from normalized chat message events; match the first whitespace-delimited command token, case-insensitive by default with an explicit case-sensitive option.
+- [x] Keep unsupported filter fields and malformed command tokens fail-closed; enforce bounded strings and boolean case sensitivity at definition save.
+- [x] Add dedicated dashboard controls for chat message and command trigger filters rather than raw JSON.
+- [x] Add definition validation, router behavior and dashboard regression coverage.
+- [ ] Tests have been committed but not executed in this remote session. Browser verification and live provider acceptance remain outstanding. No GitHub Actions.
+- [ ] Next: expand typed configuration to lifecycle and subscription triggers, then implement additional provider-specific sub-actions under explicit capability and authorization gates.
