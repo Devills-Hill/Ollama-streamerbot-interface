@@ -417,3 +417,24 @@ class ConditionalStringOperatorExecutionTests(unittest.TestCase):
         result = ActionExecutionEngine(registry).execute(
             definition, context=ExecutionContext(variables={"value": 1}))
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+class ConditionalEmptyOperatorExecutionTests(unittest.TestCase):
+    def test_empty_operators_cover_null_empty_text_list_and_object(self):
+        cases = ((None, True), ("", True), ([], True), ({}, True),
+                 (0, False), (False, False), ("x", False), ([0], False), ({"x": 1}, False))
+        for operator in ("is_empty", "is_not_empty"):
+            for value, is_empty in cases:
+                with self.subTest(operator=operator, value=value):
+                    calls = []
+                    registry = SubActionExecutorRegistry()
+                    registry.register("test", lambda config, context, cancel: calls.append(True))
+                    definition = action([{
+                        "id": "condition", "type": "condition", "enabled": True,
+                        "config": {"source": "variable", "name": "value", "operator": operator},
+                        "children": [step("inside", "test")],
+                    }])
+                    result = ActionExecutionEngine(registry).execute(
+                        definition, context=ExecutionContext(variables={"value": value}))
+                    self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                    expected = is_empty if operator == "is_empty" else not is_empty
+                    self.assertEqual(bool(calls), expected)
