@@ -230,6 +230,11 @@ class RecoveryCheckpointOutbox:
                           if item["checkpoint"]["checkpoint_id"] == checkpoint_id and item["state"] == "exhausted"), None)
             if match is None:
                 raise ValueError("No matching exhausted checkpoint was found.")
+            if any(
+                item["checkpoint"]["checkpoint_id"] == checkpoint_id and item["state"] == "delivered"
+                for item in self._document["history"]
+            ):
+                raise ValueError("This checkpoint has already been delivered.")
             now = _utcnow().isoformat()
             self._document["pending"] = {
                 "checkpoint": dict(match["checkpoint"]), "attempts": 0,
