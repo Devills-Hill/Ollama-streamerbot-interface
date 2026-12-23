@@ -48,6 +48,7 @@ from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
 from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, JournalEvidenceChecksumMismatch, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, inspect_pre_restore_backups, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
+from action_recovery_audit import RecoveryAuditStore, RecoveryAuditIntegrityError
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
 from action_trigger_router import NativeActionTriggerRouter
@@ -132,6 +133,7 @@ TWITCH_MODERATION_OAUTH = TwitchUserOAuthClient(
 SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
 AUDIT_FILE = DATA_DIR / "audit.jsonl"
+RECOVERY_AUDIT_STORE = RecoveryAuditStore(DATA_DIR / "invocation-recovery-audit.jsonl")
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/models"))
 TOKEN_FILE = DATA_DIR / "web-ui-token"
 HOST = os.environ.get("WEB_HOST", "0.0.0.0")
@@ -1837,6 +1839,10 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
     # Rotation and append must be one critical section; the threaded HTTP server
     # can otherwise rotate an audit file while another request is appending to it.
     with AUDIT_LOCK:
+        if event.startswith("native_action_invocation_"):
+            # Independent hash-chained evidence is durable before the ordinary
+            # activity log is touched; ordinary log damage cannot erase it.
+            RECOVERY_AUDIT_STORE.append(event, metadata)
         _append_audit_event_locked(event, metadata)
 
 def read_recent_audit_events(limit: int = 80) -> list[dict]:
@@ -2503,12 +2509,15 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
                 limit = max(1, min(int(query.get("limit", ["50"])[0]), 100))
-                records = [item for item in read_recent_audit_events(100)
-                           if item.get("event", "").startswith("native_action_invocation_")]
-                self.send_json(200, {"records": records[-limit:], "retained": len(records[-limit:]),
-                                     "limit": limit, "replayed": False})
+                snapshot = RECOVERY_AUDIT_STORE.snapshot(limit=limit)
+                self.send_json(200, {"records": snapshot["records"], "retained": snapshot["retained"],
+                                     "limit": limit, "integrity": snapshot["integrity"],
+                                     "head": snapshot["head"], "status": snapshot["status"],
+                                     "replayed": False})
             except (ValueError, OSError, UnicodeError, json.JSONDecodeError):
-                self.send_json(400, {"error": "Recovery transaction audit is unavailable or the limit is invalid."})
+                self.send_json(400, {"error": "Recovery transaction audit limit is invalid."})
+            except RecoveryAuditIntegrityError:
+                self.send_json(503, {"error": "Independent recovery audit integrity validation failed. Preserve the file and investigate before further recovery operations.", "integrity": "failed", "replayed": False})
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
                 query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
