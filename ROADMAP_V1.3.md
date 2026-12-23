@@ -9630,3 +9630,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added regression coverage for very large positive and negative integer durations to prevent reintroducing an undocumented range. Existing tests also cover boolean rejection, role separation, null/malformed identities, untrusted reason handling and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `Twitch.UserUnbanned`.
+
+
+### V1.3 field-level audit reconciliation — `Twitch.UserUnbanned`
+
+- Re-opened the exact official WebSocket page: https://docs.streamer.bot/api/websocket/events/twitch/user-unbanned
+- Confirmed schema title `TwitchChannelModerateUnbanEvent`, draft-04 object schema and `additionalProperties: false`. The machine-readable JSON Schema has no root or nested `required` arrays; the rendered Properties summary's “required” labels are not treated as machine-readable requirements.
+- Confirmed nullable `moderator`, `broadcaster` and `targetUser` references to `TwitchBaseUser`. Nested `id`, `login` and `name` accept null or string; `type` is a string. `createdAt` is a string without a declared format or length constraint. The four Shared Chat/test fields are booleans. No `reason`, `message` or additional identity fields are defined.
+- **Conformance discrepancy found and fixed:** the prior helper and guidance incorrectly omitted `broadcaster` and `createdAt`, despite both being present in the official schema. Context now retains broadcaster strictly as channel context and createdAt as an unformatted string; neither is promoted to an actor or target. The malformed-input fallback also now labels broadcaster unknown and no longer duplicates the target label.
+- Role map: `moderator` is the moderator/actor, `targetUser` is the unbanned person/target, and `broadcaster` is channel context only. Null/missing/malformed identities remain unknown; no cross-role substitution or undeclared aliases are used.
+- Updated regressions to verify broadcaster and createdAt retention, nullable identity handling, malformed timestamp/identity suppression, strict booleans, unsupported reason/message suppression and exact-source isolation. JSONSchemaFaker's example is synthetic, not a live packet.
+- Tests added/updated but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `Twitch.UserUntimedOut`.
