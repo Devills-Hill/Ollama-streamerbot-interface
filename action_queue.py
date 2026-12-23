@@ -73,6 +73,7 @@ class ActionQueueScheduler:
         self._jobs: dict[str, _Job] = {}
         self._stopping = False
         self._drain_on_shutdown = False
+        self._shutdown_wait_timed_out = False
         self._active_serial_actions: set[str] = set()
         self._workers = [
             threading.Thread(target=self._worker, name=f"native-action-queue-{index}", daemon=True)
@@ -322,6 +323,22 @@ class ActionQueueScheduler:
             jobs.sort(key=lambda item: item["submitted_at_monotonic"])
             return {"queues": queues, "jobs": jobs}
 
+    def lifecycle_snapshot(self) -> dict[str, Any]:
+        with self._condition:
+            alive = sum(1 for worker in self._workers if worker.is_alive())
+            pending = sum(len(queue.pending) for queue in self._queues.values())
+            running = sum(len(queue.running) for queue in self._queues.values())
+            return {
+                "stopping": self._stopping,
+                "draining": self._stopping and self._drain_on_shutdown,
+                "workers_alive": alive,
+                "workers_expected": len(self._workers),
+                "pending_jobs": pending,
+                "running_jobs": running,
+                "shutdown_incomplete": self._stopping and alive > 0,
+                "last_shutdown_wait_timed_out": self._shutdown_wait_timed_out,
+            }
+
     @property
     def is_stopped(self) -> bool:
         with self._condition:
@@ -353,3 +370,7 @@ class ActionQueueScheduler:
             deadline = time.monotonic() + max(0.0, min(float(timeout), 30.0))
             for worker in self._workers:
                 worker.join(max(0.0, deadline - time.monotonic()))
+            with self._condition:
+                if any(worker.is_alive() for worker in self._workers):
+                    self._shutdown_wait_timed_out = True
+                self._condition.notify_all()
