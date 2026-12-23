@@ -220,6 +220,10 @@ class FakeSubscriptionClient:
         return {"subscription_id": "sub-1", "status": "enabled",
                 "session_id": kwargs["session_id"]}
 
+    def subscribe_stream_lifecycle(self, **kwargs):
+        self.lifecycle = kwargs
+        return [{"type": "stream.online"}, {"type": "stream.offline"}]
+
 
 class TwitchEventSubLifecycleTests(unittest.TestCase):
     def setUp(self):
@@ -248,6 +252,18 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
                 "keepalive_timeout_seconds": 10, "reconnect_url": None,
             }},
         }
+
+    def test_initial_welcome_subscribes_chat_and_stream_lifecycle(self):
+        result = self.client._subscribe("session-1")
+        self.assertEqual(self.subscriptions.sessions[0], {
+            "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
+            "session_id": "session-1",
+        })
+        self.assertEqual(self.subscriptions.lifecycle, {
+            "broadcaster_user_id": "channel-1", "session_id": "session-1",
+        })
+        self.assertEqual([item["type"] for item in result["stream_lifecycle"]],
+                         ["stream.online", "stream.offline"])
 
     def test_welcome_extracts_session_and_timeout(self):
         sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(self.welcome()))])
