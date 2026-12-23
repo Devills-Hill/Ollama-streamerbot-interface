@@ -560,6 +560,16 @@ class UnavailableRecoveryCheckpointOutbox:
             raise OSError("Checkpoint outbox parent is not a directory.")
         return fd
 
+    def _assert_parent_path_still_pinned(self, parent_fd):
+        current_fd = self._open_parent_directory()
+        try:
+            pinned = os.fstat(parent_fd)
+            current = os.fstat(current_fd)
+            if (pinned.st_dev, pinned.st_ino) != (current.st_dev, current.st_ino):
+                raise OSError("Checkpoint outbox parent directory changed during recovery.")
+        finally:
+            os.close(current_fd)
+
     def _active_snapshot(self, parent_fd=None):
         import hashlib
         if self.path is None:
@@ -712,6 +722,7 @@ class UnavailableRecoveryCheckpointOutbox:
                 temp_fd = -1
                 if self._active_snapshot(parent_fd)[1] != active:
                     raise RuntimeError("Unavailable active outbox changed before installation.")
+                self._assert_parent_path_still_pinned(parent_fd)
                 os.replace(
                     temp_name, self.path.name,
                     src_dir_fd=parent_fd, dst_dir_fd=parent_fd,
@@ -719,6 +730,7 @@ class UnavailableRecoveryCheckpointOutbox:
                 replaced = True
                 temp_name = None
                 os.fsync(parent_fd)
+                self._assert_parent_path_still_pinned(parent_fd)
             except OSError:
                 if replaced:
                     self._restore_degraded = True
