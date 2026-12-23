@@ -598,14 +598,18 @@ class RecoveryCheckpointOutbox:
                 os.close(current_fd)
             os.fsync(directory_fd)
         finally:
-            if fd >= 0:
-                os.close(fd)
-            if not replaced:
-                try:
-                    os.unlink(temp_name, dir_fd=directory_fd)
-                except FileNotFoundError:
-                    pass
-            os.close(directory_fd)
+            try:
+                if fd >= 0:
+                    os.close(fd)
+                if not replaced:
+                    try:
+                        os.unlink(temp_name, dir_fd=directory_fd)
+                    except FileNotFoundError:
+                        pass
+            finally:
+                # A failed owned-temp cleanup must not leak the pinned
+                # directory descriptor. Preserve the cleanup exception.
+                os.close(directory_fd)
 
     def restore_backup(self, backup, preview_id, confirmed=False):
         import hashlib
