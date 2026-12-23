@@ -208,7 +208,7 @@ _PROCESS_BOOT_ID = secrets.token_hex(16)
 def _write_transaction_marker(path: str | Path, document: dict) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    payload = _audit_canonical(document) + b"\\n"
+    payload = _audit_canonical(document) + b"\n"
     if len(payload) > _TRANSACTION_MAX_BYTES:
         raise OSError("Coordinated recovery transaction marker exceeds its size limit.")
     parent = target.parent
@@ -275,7 +275,8 @@ def read_coordinated_recovery_transaction(path: str | Path) -> dict:
                 or set(document) != {"schema_version", "transaction_id", "preview_id", "boot_id", "status", "started_at", "updated_at", "components", "error_category"}
                 or type(document["schema_version"]) is not int or document["schema_version"] != 1
                 or not isinstance(document["transaction_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", document["transaction_id"])
-                or not isinstance(document["preview_id"], str) or not re.fullmatch(r"[0-9a-f]{64}", document["preview_id"])\n                or not isinstance(document["boot_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", document["boot_id"])
+                or not isinstance(document["preview_id"], str) or not re.fullmatch(r"[0-9a-f]{64}", document["preview_id"])
+                or not isinstance(document["boot_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", document["boot_id"])
                 or document["status"] not in _TRANSACTION_STATES
                 or not isinstance(document["components"], dict)
                 or set(document["components"]) != {"audit_chain", "checkpoint_outbox"}
