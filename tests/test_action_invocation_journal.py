@@ -281,11 +281,12 @@ class JournalValidatedRestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             active, evidence, original = self._fixture(root)
-            preview = journal_restore_preview(root, active, evidence["filename"])
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
             self.assertTrue(preview["valid"])
             self.assertEqual(preview["status_counts"]["pending"], 1)
             self.assertEqual(preview["active_outcomes_to_mark_interrupted"], 1)
-            result = restore_journal_evidence(root, active, evidence["filename"],
+            result = restore_journal_evidence(root, active, candidate["filename"],
                                                preview["sha256"], preview["active_sha256"])
             self.assertTrue(result["restart_required"])
             self.assertFalse(result["replayed"])
