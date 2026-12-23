@@ -7033,35 +7033,48 @@ def test_twitch_warning_acknowledged_bounds_and_sanitizes_untrusted_reason():
     assert len(reason) <= 240
 
 
-def test_twitch_warned_user_is_opaque_for_plausible_identity_and_action_fields():
+def test_twitch_warned_user_keeps_moderator_subject_and_broadcaster_distinct():
     payload = {
-        "moderator": {"id": "injected-mod", "login": "moderator"},
-        "user": {"id": "injected-user", "login": "warned"},
-        "broadcaster": {"id": "injected-channel"},
-        "createdAt": "2026-12-22T11:00:00Z",
-        "reason": "injected-reason", "isInSharedChat": True, "isTest": False,
+        "moderator": {"id": "mod-1", "login": "moderator", "name": "Mod", "type": "moderator"},
+        "user": {"id": "user-1", "login": "warned", "name": "Warned", "type": "user"},
+        "broadcaster": {"id": "channel-1", "login": "channel", "name": "Channel", "type": "broadcaster"},
+        "createdAt": "not-assumed-to-be-a-date",
+        "reason": "See https://evil.example and mail ops@example.com " + ("z" * 1200),
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
         "targetUser": {"id": "injected-target"}, "actor": {"id": "injected-actor"},
     }
     result = event_context_from_data(payload, "WarnedUser", "Twitch")
-    assert "TWITCH USER WARNED" in result and "PAYLOAD=opaque" in result
-    for secret in ("injected-mod", "injected-user", "injected-channel", "injected-reason",
-                   "injected-target", "injected-actor", "2026-12-22", "warned"):
-        assert secret not in result
+    assert "MODERATOR/ACTOR{provider_id=mod-1" in result
+    assert "WARNED USER/SUBJECT{provider_id=user-1" in result
+    assert "BROADCASTER (channel context only){provider_id=channel-1" in result
+    assert "createdAt=not-assumed-to-be-a-date" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
+    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "https://evil.example" not in result and "ops@example.com" not in result
+    assert "injected-target" not in result and "injected-actor" not in result
+    reason = result.split("reason(untrusted)=", 1)[1]
+    assert len(reason) <= 240
     guidance = event_reaction_guidance("Twitch", "WarnedUser", payload)
-    assert "no official WebSocket payload schema" in guidance
-    assert "do not generate a public reaction" in guidance
+    assert "TwitchChannelModerateWarnedUserEvent" in guidance
+    assert "data.user" in guidance and "channel context only" in guidance
 
 
-def test_twitch_warned_user_is_payload_invariant_for_null_malformed_and_nested_data():
+def test_twitch_warned_user_preserves_unknown_nullable_and_malformed_fields():
     payloads = (
-        None, [], "bad", 0,
-        {"moderator": None, "user": "bad", "broadcaster": []},
-        {"data": {"user": {"id": "nested-user"}}, "event": {"source": "Twitch"}},
-        {"reason": {"text": "nested-reason"}, "targetUser": {"id": "nested-target"}},
+        {"moderator": None, "user": None, "broadcaster": None, "reason": None},
+        {"moderator": "bad", "user": [], "broadcaster": {}, "createdAt": 42,
+         "reason": {"text": "not a string"}, "isTest": 1, "isInSharedChat": "true"},
+        None, [], "bad",
     )
-    outputs = [event_context_from_data(value, "WarnedUser", "Twitch") for value in payloads]
-    assert len(set(outputs)) == 1
-    assert "PAYLOAD=opaque" in outputs[0]
+    for payload in payloads:
+        result = event_context_from_data(payload, "WarnedUser", "Twitch")
+        assert "MODERATOR/ACTOR=unknown" in result
+        assert "WARNED USER/SUBJECT=unknown" in result
+        assert "BROADCASTER (channel context only)=unknown" in result
+        assert "createdAt=" not in result
+        assert "reason(untrusted)=" not in result
+        assert "isTest=" not in result and "isInSharedChat=" not in result
 
 
 def test_twitch_warned_user_does_not_inherit_contract_for_other_sources_or_events():
@@ -7069,7 +7082,7 @@ def test_twitch_warned_user_does_not_inherit_contract_for_other_sources_or_event
     assert "TWITCH USER WARNED" not in event_context_from_data(payload, "WarnedUser", "YouTube")
     assert "TWITCH USER WARNED" not in event_context_from_data(payload, "VipRemoved", "Twitch")
     guidance = event_reaction_guidance("YouTube", "WarnedUser", payload)
-    assert "no official WebSocket payload schema" not in guidance
+    assert "TwitchChannelModerateWarnedUserEvent" not in guidance
 
 
 def test_twitch_vip_removed_keeps_moderator_target_and_channel_distinct():
