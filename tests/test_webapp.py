@@ -3492,3 +3492,64 @@ class QueuePolicyRepairWorkflowIntegrationTests(unittest.TestCase):
             capacity=180, workers=2, capacity_share=35, worker_share=60,
         )])
         self.assertEqual(self.scheduler.snapshot(), live_before)
+
+
+class InterruptedInvocationRecoveryApiTests(unittest.TestCase):
+    def test_authenticated_diagnostics_and_acknowledgement_never_replay(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = webapp.ActionInvocationJournal(Path(directory) / "invocations.json")
+            journal.record("job-interrupted", "action-safe", "default", "pending")
+            journal = webapp.ActionInvocationJournal(Path(directory) / "invocations.json")
+            headers = {"Content-Type": "application/json"}
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal), patch.object(webapp, "append_audit_event"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations", headers=headers)
+                self.assertTrue(captured["status"].startswith("200 "))
+                payload = json.loads(body)
+                self.assertEqual(payload["interrupted_count"], 1)
+                self.assertEqual(payload["unacknowledged_count"], 1)
+                self.assertFalse(payload["replayed"])
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/acknowledge", method="POST",
+                    headers=headers,
+                    body=json.dumps({"confirmation": "ACKNOWLEDGE_INTERRUPTED_INVOCATIONS",
+                                     "job_ids": ["job-interrupted"]}).encode())
+                self.assertTrue(captured["status"].startswith("200 "))
+                self.assertFalse(json.loads(body)["replayed"])
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations", headers=headers)
+                payload = json.loads(body)
+                self.assertEqual(payload["unacknowledged_count"], 0)
+                self.assertEqual(payload["records"][0]["status"], "interrupted")
+                self.assertTrue(payload["records"][0]["acknowledged_at"])
+
+    def test_acknowledgement_requires_exact_confirmation_and_interrupted_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = webapp.ActionInvocationJournal(Path(directory) / "invocations.json")
+            journal.record("job-pending", "action-safe", "default", "pending")
+            headers = {"Content-Type": "application/json"}
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/acknowledge", method="POST",
+                    headers=headers,
+                    body=json.dumps({"confirmation": "wrong", "job_ids": ["job-pending"]}).encode())
+                self.assertTrue(captured["status"].startswith("400 "))
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/acknowledge", method="POST",
+                    headers=headers,
+                    body=json.dumps({"confirmation": "ACKNOWLEDGE_INTERRUPTED_INVOCATIONS",
+                                     "job_ids": ["job-pending"]}).encode())
+                self.assertTrue(captured["status"].startswith("409 "))
+
+    def test_dashboard_exposes_review_only_recovery_controls(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        source = (root / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('id="actions-invocations-refresh"', html)
+        self.assertIn('id="actions-invocations-acknowledge"', html)
+        self.assertIn('api("/api/v1/actions/invocations")', script)
+        self.assertIn('api("/api/v1/actions/invocations/acknowledge"', script)
+        self.assertIn('"ACKNOWLEDGE_INTERRUPTED_INVOCATIONS"', source)
+        self.assertIn('"replayed": False', source)
+        self.assertNotIn("retry_failed", source[source.index('if self.path == "/api/v1/actions/invocations/acknowledge":'):source.index('if self.path == "/api/v1/actions/pending/cancel":')])
