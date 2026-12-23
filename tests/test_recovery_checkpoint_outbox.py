@@ -728,5 +728,30 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
                 box.enqueue(fork)
 
 
+    def test_bounded_history_retains_latest_delivered_sequence_watermark(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json", max_attempts=1)
+            delivered = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            box.enqueue(delivered)
+            box.claim_due()
+            box.finish_attempt(True)
+            exhausted = dict(CHECKPOINT, sequence=4, head="e" * 64, checkpoint_id="f" * 64)
+            for _ in range(101):
+                box.enqueue(exhausted)
+                box.claim_due()
+                box.finish_attempt(False, "network_error")
+                if _ != 100:
+                    box.requeue_exhausted(exhausted["checkpoint_id"], confirmed=True)
+            state = box.snapshot()
+            self.assertLessEqual(state["history_retained"], 100)
+            self.assertTrue(any(
+                item["state"] == "delivered"
+                and item["checkpoint"]["sequence"] == 3
+                for item in state["history"]
+            ))
+            self.assertFalse(box.enqueue(CHECKPOINT))
+            self.assertIsNone(box.snapshot()["pending"])
+
+
 if __name__ == "__main__":
     unittest.main()
