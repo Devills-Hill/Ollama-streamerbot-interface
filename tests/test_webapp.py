@@ -123,6 +123,16 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('source ${streamSource} · checked ${streamChecked}', script)
 
 class NativeActionsEditorTests(unittest.TestCase):
+    def test_native_reward_trigger_editor_exposes_typed_filters(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("Reward ID (exact)", script)
+        self.assertIn("Redemption status", script)
+        self.assertIn("Minimum reward cost", script)
+        self.assertIn("User input contains (case-insensitive)", script)
+        self.assertIn("Apply trigger filters", script)
+
     def test_editor_exposes_definition_crud_and_typed_workflow_controls(self):
         root = Path(__file__).resolve().parents[1] / "web"
         html = (root / "index.html").read_text(encoding="utf-8")
@@ -288,17 +298,7 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
         try:
             first_event = next(stream)
             self.assertTrue(first_event.startswith(b"data: "))
-            self.assertTrue(first_event.endswith(b"\    def test_native_reward_trigger_editor_exposes_typed_filters(self):
-        from pathlib import Path
-        root = Path(__file__).resolve().parents[1]
-        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertIn("Reward ID (exact)", script)
-        self.assertIn("Redemption status", script)
-        self.assertIn("Minimum reward cost", script)
-        self.assertIn("User input contains (case-insensitive)", script)
-        self.assertIn("Apply trigger filters", script)
-
-n\n"))
+            self.assertTrue(first_event.endswith(b"\\n\\n"))
         finally:
             stream.close()
 
