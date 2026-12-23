@@ -388,3 +388,83 @@ def apply_coordinated_recovery(
             "replayed": False,
             "atomic_across_files": False,
         }
+
+
+def inspect_coordinated_recovery_transaction(
+    marker_path: str | Path, *, audit_store, anchor_store, outbox
+) -> dict:
+    """Read-only operator diagnostics for a completed or interrupted transaction.
+
+    This deliberately never changes component state, acknowledges a transaction,
+    retries a restore, or starts delivery. Ambiguous component boundaries remain
+    operator-review-required rather than being guessed from a partial marker.
+    """
+    transaction = read_coordinated_recovery_transaction(marker_path)
+    anchor_state = {"status": "unavailable"}
+    audit_state = {"status": "unavailable"}
+    outbox_state = {"status": "unavailable"}
+    try:
+        anchor_state = anchor_store.snapshot()
+        with anchor_store._lock:
+            anchor_document = anchor_store._read_locked()
+        if anchor_document is not None:
+            checked = audit_store.verify_checkpoint(anchor_document["checkpoint"])
+            audit_state = {
+                "status": "verified" if checked.get("matched") is True else "mismatch",
+                "sequence": anchor_document["checkpoint"]["sequence"],
+                "head": anchor_document["checkpoint"]["head"],
+            }
+        else:
+            audit_state = {"status": "not_pinned"}
+    except Exception:
+        audit_state = {"status": "unavailable"}
+    try:
+        outbox_snapshot = outbox.snapshot()
+        outbox_state = {
+            "status": outbox_snapshot.get("status", "unavailable"),
+            "process_lock": outbox_snapshot.get("process_lock", "unknown"),
+            "storage_degraded": bool(outbox_snapshot.get("storage_degraded")),
+            "checkpoint_integrity_degraded": bool(outbox_snapshot.get("checkpoint_integrity_degraded")),
+            "pending": outbox_snapshot.get("pending") is not None,
+            "history_retained": outbox_snapshot.get("history_retained", 0),
+        }
+    except Exception:
+        outbox_state = {"status": "unavailable"}
+    if transaction.get("status") == "clear":
+        disposition = "clear"
+        guidance = "No coordinated recovery transaction is recorded."
+    elif transaction.get("status") == "completed" and transaction.get("restart_required") is True:
+        disposition = "restart_required"
+        guidance = "The transaction completed in this process. Restart the backend; delivery and audit writes remain blocked until a fresh process validates all trust stores."
+    elif transaction.get("status") == "completed":
+        disposition = "completed"
+        guidance = "The transaction completed in an earlier process. Confirm startup trust validation before resuming operations."
+    elif transaction.get("status") == "applying":
+        disposition = "operator_review_required"
+        guidance = "The transaction may have stopped between a component replacement and its progress marker. Do not retry or edit the marker. Preserve all stores and evidence and compare the component states below before any deliberate recovery."
+    else:
+        disposition = "marker_unavailable"
+        guidance = "The transaction marker cannot be trusted. Keep runtime and checkpoint delivery stopped; preserve the marker and all trust stores for manual investigation."
+    components = transaction.get("components", {})
+    return {
+        "disposition": disposition,
+        "transaction": transaction,
+        "components": {
+            "audit_chain": {
+                "recorded_progress": components.get("audit_chain", "unknown"),
+                "current_verification": audit_state,
+            },
+            "trusted_anchor": {
+                "recorded_progress": "immutable",
+                "current_verification": anchor_state,
+            },
+            "checkpoint_outbox": {
+                "recorded_progress": components.get("checkpoint_outbox", "unknown"),
+                "current_verification": outbox_state,
+            },
+        },
+        "automatic_resume": False,
+        "automatic_repair": False,
+        "replayed": False,
+        "guidance": guidance,
+    }
