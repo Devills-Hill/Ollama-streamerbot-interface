@@ -2747,3 +2747,17 @@ class NativeActionSubactionFavoritesTests(unittest.TestCase):
         self.assertIn('const quickAddStep=type=>', script)
         self.assertIn('☆ Add favorite', script)
         self.assertIn('slice(0,5)', script)
+
+
+class NativeActionSubactionHelpTests(unittest.TestCase):
+    def test_subaction_help_documents_purpose_configuration_and_requirements(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-step-help"', page)
+        self.assertIn('const subactionHelp={', script)
+        for action_type in ("chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "random.number", "variable.set", "variable.increment", "log.write", "action.run", "group"):
+            self.assertIn('"'+action_type+'":{purpose:', script)
+        self.assertIn('["Requirements",help.requirements]', script)
+        self.assertIn('row.append(helpDetails)', script)
+        self.assertIn('renderSubactionHelp(byId("actions-step-type").value)', script)
