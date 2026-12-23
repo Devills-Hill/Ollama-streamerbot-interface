@@ -2274,7 +2274,9 @@ def test_twitch_prediction_canceled_opaque_contract_handles_null_and_non_object_
     for payload in (None, {}, [], "untrusted"):
         result = event_context_from_data(payload, "PredictionCanceled", "Twitch")
         assert "OPAQUE EVENT" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
+        assert "Ignore the entire data object" in result
+        assert "no payload properties" in result
         assert "Do not extract or infer a prediction ID" in result
 
 
@@ -15512,7 +15514,14 @@ def test_elgato_studio_preview_fullscreen_changed_is_opaque_and_source_isolated(
         payload, "StudioPreviewFullscreenChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.StudioPreviewFullscreenChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    for phrase in (
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated JSONSchemaFaker examples", "sibling event contracts",
+        "Action trigger variables and generated examples are not",
+    ):
+        assert phrase in result
     for secret in (
         "True", "fullscreen", "windowed", "private-preview", "Private scene",
         "Private source", "Private media", "private-studio", "Private Studio",
