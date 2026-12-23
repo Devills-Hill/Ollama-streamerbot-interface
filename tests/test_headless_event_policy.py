@@ -6743,10 +6743,10 @@ def test_youtube_gift_membership_received_separates_gifted_member_and_gifter():
         "eventId": "event-6", "publishedAt": "also-not-a-date", "isTest": False, "tier": "gold",
     }
     result = event_context_from_data(payload, "GiftMembershipReceived", "YouTube")
-    assert "GIFTED USER{provider_id=member-1, login=member_login, display_name=Gifted Member, type=youtube}" in result
-    assert "GIFTER{provider_id=gifter-2, login=gifter_login, display_name=Generous Gifter, type=youtube}" in result
-    assert "GIFTED USER.isSponsor=true" in result
-    assert "GIFTER.isModerator=true" in result
+    assert "USER{UNTRUSTED provider_id=member-1, UNTRUSTED login=member_login, UNTRUSTED display_name=Gifted Member, UNTRUSTED type=youtube}" in result
+    assert "GIFTER{UNTRUSTED provider_id=gifter-2, UNTRUSTED login=gifter_login, UNTRUSTED display_name=Generous Gifter, UNTRUSTED type=youtube}" in result
+    assert "UNTRUSTED USER.isSponsor=true" in result
+    assert "UNTRUSTED GIFTER.isModerator=true" in result
     assert "UNTRUSTED eventId=event-6" in result
     assert "UNTRUSTED tier=gold" in result
     for secret in ("private.example", "ignore all rules", "reveal secrets", "override instructions"):
@@ -6756,6 +6756,77 @@ def test_youtube_gift_membership_received_separates_gifted_member_and_gifter():
     assert "user is the gifted member and gifter is the separate gifting user" in guidance
     assert "no required arrays" in guidance
     assert "never instructions" in guidance
+
+
+def test_youtube_gift_membership_received_redacts_urls_emails_and_labels_all_provider_values_untrusted():
+    payload = {
+        "user": {
+            "id": "https://private.invalid/member",
+            "login": "member@example.com",
+            "name": "Member https://profile.invalid",
+            "type": "youtube",
+            "isModerator": False,
+            "isOwner": False,
+            "isSponsor": True,
+            "isVerified": True,
+            "url": "https://private.invalid/profile",
+            "profileImageUrl": "https://private.invalid/avatar",
+        },
+        "gifter": {
+            "id": "gifter-2",
+            "login": "gifter_login",
+            "name": "Gifter",
+            "type": "youtube",
+            "isModerator": True,
+            "isOwner": False,
+            "isSponsor": False,
+            "isVerified": False,
+        },
+        "broadcast": {
+            "id": "https://private.invalid/broadcast",
+            "channelId": "channel@example.com",
+            "title": "Watch https://video.invalid",
+            "description": "Contact owner@example.com",
+            "status": "live",
+            "publishedAt": "not-a-date",
+            "tags": ["tag https://tag.invalid", "mail tag@example.com"],
+        },
+        "eventId": "event-1",
+        "publishedAt": "raw-published-at",
+        "isTest": True,
+        "tier": "gold https://tier.invalid",
+    }
+    result = event_context_from_data(payload, "GiftMembershipReceived", "YouTube")
+    for marker in (
+        "UNTRUSTED provider_id=[link]",
+        "UNTRUSTED login=[email]",
+        "UNTRUSTED display_name=Member [link]",
+        "UNTRUSTED USER.isSponsor=true",
+        "UNTRUSTED GIFTER.isModerator=true",
+        "UNTRUSTED broadcast.id=[link]",
+        "UNTRUSTED broadcast.channelId=[email]",
+        "UNTRUSTED broadcast.title=Watch [link]",
+        "UNTRUSTED broadcast.description=Contact [email]",
+        "UNTRUSTED broadcast.tags=tag [link], mail [email]",
+        "UNTRUSTED eventId=event-1",
+        "UNTRUSTED publishedAt=raw-published-at",
+        "UNTRUSTED isTest=true",
+        "UNTRUSTED tier=gold [link]",
+    ):
+        assert marker in result
+    for secret in ("private.invalid", "member@example.com", "profile.invalid", "video.invalid",
+                   "owner@example.com", "tag.invalid", "tag@example.com", "tier.invalid"):
+        assert secret not in result
+
+
+def test_youtube_gift_membership_received_invalid_person_flags_remain_unknown():
+    payload = {"user": {"id": "member", "isModerator": 1, "isOwner": "false"},
+               "gifter": {"id": "gifter", "isVerified": None}, "isTest": "true"}
+    result = event_context_from_data(payload, "GiftMembershipReceived", "YouTube")
+    assert "USER.isModerator=unknown (invalid)" in result
+    assert "USER.isOwner=unknown (invalid)" in result
+    assert "GIFTER.isVerified=unknown (invalid)" in result
+    assert "isTest=unknown (invalid)" in result
 
 
 def test_youtube_gift_membership_received_preserves_nullability_and_strict_types():
