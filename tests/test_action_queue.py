@@ -16,6 +16,43 @@ class ActionQueueSchedulerTests(unittest.TestCase):
     def tearDown(self):
         self.scheduler.shutdown(wait=True)
 
+    def test_configure_many_applies_all_policies_atomically(self):
+        self.scheduler.configure("alerts", capacity=8, workers=2)
+        self.scheduler.configure_many([
+            {"id":"default","capacity":20,"workers":2,"action_capacity_percent":40,"action_worker_percent":60},
+            {"id":"alerts","capacity":30,"workers":3,"action_capacity_percent":35,"action_worker_percent":55},
+        ])
+        queues={item["id"]:item for item in self.scheduler.snapshot()["queues"]}
+        self.assertEqual(queues["default"]["capacity"],20)
+        self.assertEqual(queues["default"]["action_capacity_percent"],40)
+        self.assertEqual(queues["alerts"]["capacity"],30)
+        self.assertEqual(queues["alerts"]["action_worker_percent"],55)
+
+    def test_configure_many_rejects_busy_queue_without_partial_changes(self):
+        self.scheduler.configure("alerts", capacity=8, workers=2)
+        self.scheduler.pause("default")
+        self.scheduler.pause("alerts")
+        self.scheduler.submit("busy", lambda cancel: None, queue_id="alerts")
+        before={item["id"]:item for item in self.scheduler.snapshot()["queues"]}
+        with self.assertRaises(QueueSchedulerError):
+            self.scheduler.configure_many([
+                {"id":"default","capacity":20,"workers":2,"action_capacity_percent":40,"action_worker_percent":60},
+                {"id":"alerts","capacity":30,"workers":3,"action_capacity_percent":35,"action_worker_percent":55},
+            ])
+        after={item["id"]:item for item in self.scheduler.snapshot()["queues"]}
+        self.assertEqual(after["default"]["capacity"],before["default"]["capacity"])
+        self.assertEqual(after["default"]["action_capacity_percent"],before["default"]["action_capacity_percent"])
+        self.assertEqual(after["alerts"]["capacity"],before["alerts"]["capacity"])
+
+    def test_configure_many_validates_entire_batch_before_mutation(self):
+        before=self.scheduler.snapshot()["queues"]
+        with self.assertRaises(ValueError):
+            self.scheduler.configure_many([
+                {"id":"default","capacity":20,"workers":2,"action_capacity_percent":40,"action_worker_percent":60},
+                {"id":"bad id","capacity":30,"workers":3,"action_capacity_percent":35,"action_worker_percent":55},
+            ])
+        self.assertEqual(self.scheduler.snapshot()["queues"],before)
+
     def test_submit_runs_and_records_completed_job(self):
         finished = threading.Event()
         job_id = self.scheduler.submit("action-a", lambda cancel: finished.set())
