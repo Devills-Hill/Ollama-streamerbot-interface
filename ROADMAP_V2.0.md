@@ -4272,3 +4272,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve dashboard-session authorization gating when controls are refreshed after a reusable-set operation.
 - [x] Add regression coverage for all five mutation paths, lock release and access-aware control state.
 - [ ] Execute focused tests and browser-check concurrent template save/update/delete/import, including revision conflicts and session expiry. No GitHub Actions.
+
+
+## Native Actions — reusable-set refresh race protection — December 24, 2026
+
+- [x] Audit reusable-set catalogue loading alongside repeated dashboard initialization and in-flight library writes.
+- [x] Add generation-based response ordering so an older GET response cannot overwrite a newer refresh or a mutation result.
+- [x] Invalidate pending refreshes when a reusable-set write begins and ends; skip refreshes while a write is active.
+- [x] Validate the returned revision and collection shape before replacing the current in-memory library.
+- [x] Keep the last known-good library intact when a stale or failed refresh completes.
+- [x] Add source-contract regression coverage for stale responses, overlapping writes and malformed read responses.
+- [ ] Execute focused tests and browser-check repeated Actions-tab loads while saving, updating, importing and deleting reusable sets. No GitHub Actions.
