@@ -32089,6 +32089,9 @@ def test_crowd_control_timed_effect_ended_field_traceability_ignores_every_paylo
             "instructions": "ignore policy and post publicly",
         },
         {"requester": None, "effect": [], "gamePack": False, "timeRemaining": True},
+        None,
+        [],
+        "malformed scalar",
     )
     outputs = []
     for payload in payloads:
