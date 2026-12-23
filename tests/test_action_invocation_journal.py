@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -349,3 +351,93 @@ class JournalRepairCandidateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):
                 create_journal_restore_candidate(directory, "../outside.evidence")
+
+
+class JournalRestartProcessIntegrationTests(unittest.TestCase):
+    def test_fresh_application_process_reconciles_then_uses_recovered_journal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "native_action_invocations.json"
+            doc = {
+                "schema_version": 1, "revision": 4,
+                "records": [
+                    {"job_id": "old-pending", "action_id": "old-action", "queue_id": "default",
+                     "status": "pending", "created_at": "2026-12-23T10:00:00Z", "updated_at": "2026-12-23T10:00:00Z"},
+                    {"job_id": "old-running", "action_id": "old-action", "queue_id": "default",
+                     "status": "running", "created_at": "2026-12-23T10:01:00Z", "updated_at": "2026-12-23T10:01:00Z"},
+                    {"job_id": "old-completed", "action_id": "old-action", "queue_id": "default",
+                     "status": "completed", "created_at": "2026-12-23T09:00:00Z", "updated_at": "2026-12-23T09:01:00Z"},
+                ],
+            }
+            active.write_text(json.dumps(doc, separators=(",", ":")))
+            if os.name == "posix":
+                active.chmod(0o600)
+            script = r'''
+import json, time
+import webapp
+journal = webapp.ACTION_INVOCATION_JOURNAL
+snapshot = journal.snapshot()
+assert snapshot["status"] == "healthy", snapshot
+assert snapshot["recovery"]["status"] == "recovered", snapshot
+assert snapshot["recovery"]["interrupted_count"] == 2, snapshot
+records = {item["job_id"]: item for item in snapshot["records"]}
+assert records["old-pending"]["status"] == "interrupted", records
+assert records["old-running"]["status"] == "interrupted", records
+assert records["old-completed"]["status"] == "completed", records
+runtime = webapp.get_runtime()
+scheduler = runtime.native_action_service.scheduler
+assert scheduler._invocation_journal is journal
+assert not scheduler.lifecycle_snapshot()["invocation_journal_degraded"]
+executed = []
+job_id = scheduler.submit("post-restart-action", lambda cancel: executed.append("new-run"))
+deadline = time.monotonic() + 3
+while time.monotonic() < deadline:
+    job = next((item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id), None)
+    if job and job["status"] in {"completed", "failed", "cancelled", "timed_out"}:
+        break
+    time.sleep(0.01)
+assert job["status"] == "completed", job
+assert executed == ["new-run"], executed
+after = {item["job_id"]: item for item in journal.snapshot()["records"]}
+assert after["old-pending"]["status"] == "interrupted"
+assert after["old-running"]["status"] == "interrupted"
+assert after[job_id]["status"] == "completed"
+runtime.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3)
+'''
+            env = dict(os.environ)
+            env["APP_DATA_DIR"] = str(root)
+            env["WEB_AUTH_MODE"] = "lan"
+            env["PYTHONPATH"] = os.getcwd() + os.pathsep + env.get("PYTHONPATH", "")
+            completed = subprocess.run([sys.executable, "-c", script], cwd=os.getcwd(),
+                                       env=env, capture_output=True, text=True, timeout=20)
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+
+    def test_invalid_startup_journal_keeps_runtime_scheduler_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "native_action_invocations.json").write_text("invalid")
+            script = r'''
+import webapp
+from action_invocation_journal import UnavailableActionInvocationJournal
+assert isinstance(webapp.ACTION_INVOCATION_JOURNAL, UnavailableActionInvocationJournal)
+runtime = webapp.get_runtime()
+scheduler = runtime.native_action_service.scheduler
+assert scheduler._invocation_journal is webapp.ACTION_INVOCATION_JOURNAL
+assert scheduler.lifecycle_snapshot()["invocation_journal_degraded"]
+called = []
+try:
+    scheduler.submit("must-stay-blocked", lambda cancel: called.append(True))
+except OSError:
+    pass
+else:
+    raise AssertionError("degraded startup scheduler accepted work")
+assert not called
+runtime.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3)
+'''
+            env = dict(os.environ)
+            env["APP_DATA_DIR"] = str(root)
+            env["WEB_AUTH_MODE"] = "lan"
+            env["PYTHONPATH"] = os.getcwd() + os.pathsep + env.get("PYTHONPATH", "")
+            completed = subprocess.run([sys.executable, "-c", script], cwd=os.getcwd(),
+                                       env=env, capture_output=True, text=True, timeout=20)
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
