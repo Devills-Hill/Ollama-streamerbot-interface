@@ -3444,3 +3444,16 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] If replacement durability is uncertain after an I/O/fsync failure, mark the live outbox degraded, block delivery and further mutations, and require a fresh process to validate the on-disk state.
 - [x] Hold restored pending delivery until a fresh process starts; dashboard retry is disabled while restart is required.
 - [x] Reject restore while a network delivery is in flight.
+
+
+### Native Actions — checkpoint outbox evidence inventory — December 23, 2026
+
+- [x] Add a startup-only, read-only inventory of pre-restore outbox evidence in the dedicated private recovery directory.
+- [x] Pin and validate the recovery directory with no-follow directory opening; reject symlinked, non-directory or overly permissive roots.
+- [x] Inspect only exact generated evidence filenames and no-follow file metadata; never open, hash, promote, rename, delete or modify evidence contents.
+- [x] Bound inventory to 16 displayed files, report total count/truncation, size and modification time, and distinguish unverified evidence from active outbox state.
+- [x] Expose inventory through checkpoint delivery diagnostics and the Actions dashboard; refresh it after a successful restore.
+- [x] Keep startup/dashboard available when inventory is unavailable and report a safe diagnostic category.
+- [x] Add unit coverage for missing/unsafe directories, bounded inventory and preservation of evidence bytes, plus API response coverage.
+- [ ] Execute focused outbox and webapp tests locally; perform filesystem race/fault-injection checks and container restart verification. No GitHub Actions.
+- [ ] Write the operator runbook for exporting a backup, preserving evidence, previewing/restoring, restarting, verifying delivery and retaining external checkpoint fingerprints.
