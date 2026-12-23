@@ -1,3 +1,5 @@
+> **Superseded for forward planning:** see [ROADMAP_V2.0.md](ROADMAP_V2.0.md), the canonical unified roadmap for replacing the required Streamer.bot instance. This file is retained as historical design and implementation evidence; update the V2.0 roadmap for current scope and status.
+
 ## V1.3 architecture direction — native Commands & Redeems workspace — 2026-12-23
 
 ### Product decision
