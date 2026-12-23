@@ -1114,3 +1114,11 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Execute focused Python tests and full regression suite locally; tests are committed but not executed in this remote session.
 - [ ] Verify OAuth callback/browser behavior and controlled moderator membership. No live ban or unban request has been made.
 - [ ] Review audit visibility and add explicit operator confirmation for permanent ban before production enablement. No GitHub Actions.
+
+
+#### Permanent-ban operator opt-in safeguard
+
+- [x] Require `operator_confirmed: true` in the saved `moderation.ban` definition; missing or false confirmation is rejected by schema validation.
+- [x] Add an unchecked-by-default explicit confirmation checkbox to the Actions editor. The saved definition must carry the operator's opt-in before a permanent ban action can be saved.
+- [x] Extend schema and dashboard regression coverage for the opt-in boundary.
+- [ ] This is configuration-time authorization, not per-event approval. Operators should only enable a ban action when they intentionally want its configured trigger to permanently ban matching users. Live acceptance and audit review remain required.
