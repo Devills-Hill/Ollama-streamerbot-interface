@@ -1,0 +1,55 @@
+import unittest
+
+from provider_contracts import (
+    Capability, DeliveryResult, NormalizedEvent, ProviderIdentity,
+)
+
+
+class ProviderContractTests(unittest.TestCase):
+    def test_identity_requires_all_stable_dimensions(self):
+        identity = ProviderIdentity("native", "twitch", "broadcaster-1")
+        self.assertEqual(identity.platform, "twitch")
+        with self.assertRaises(ValueError):
+            ProviderIdentity("native", "twitch", "")
+
+    def test_normalized_event_preserves_optional_verified_delivery_id(self):
+        event = NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
+            delivery_id="event-123", data={"text": "hello"},
+        )
+        self.assertEqual(event.deduplication_key, "native:twitch:event-123")
+
+    def test_missing_delivery_id_does_not_fabricate_dedupe_key(self):
+        event = NormalizedEvent(
+            provider="compat", platform="twitch", event_type="chat.message",
+            channel_id="channel-1", actor_id=None, occurred_at=None,
+            delivery_id=None, data={},
+        )
+        self.assertIsNone(event.deduplication_key)
+
+    def test_rejects_bad_version_payload_and_oversized_data(self):
+        values = dict(provider="native", platform="twitch", event_type="chat.message",
+                      channel_id="c", actor_id=None, occurred_at=None,
+                      delivery_id=None, data={})
+        with self.assertRaises(ValueError):
+            NormalizedEvent(**values, version=2)
+        with self.assertRaises(ValueError):
+            NormalizedEvent(**{**values, "data": {"bad": object()}})
+        with self.assertRaises(ValueError):
+            NormalizedEvent(**{**values, "data": {"text": "x" * 17000}})
+
+    def test_capability_states_are_explicit(self):
+        self.assertEqual(Capability("chat.output", "unknown").state, "unknown")
+        with self.assertRaises(ValueError):
+            Capability("chat.output", "probably")
+
+    def test_delivery_result_has_bounded_known_status(self):
+        result = DeliveryResult("native", "twitch", "sent", "msg-1")
+        self.assertEqual(result.status, "sent")
+        with self.assertRaises(ValueError):
+            DeliveryResult("native", "twitch", "maybe")
+
+
+if __name__ == "__main__":
+    unittest.main()
