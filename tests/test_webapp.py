@@ -2558,3 +2558,20 @@ class ModerationAuditSurfaceTests(unittest.TestCase):
         self.assertIn('id="actions-moderation-audit-list"', html)
         self.assertIn("/api/v1/actions/moderation-audit?limit=100", js)
         self.assertIn("target_fingerprint", js)
+
+
+class NativeActionsHealthEndpointContractTests(unittest.TestCase):
+    def test_authenticated_actions_health_route_uses_runtime_health_snapshot(self):
+        source = Path(webapp.__file__).read_text(encoding="utf-8")
+        self.assertIn('self.path == "/api/v1/actions/health"', source)
+        self.assertIn("runtime.native_action_service.health_snapshot()", source)
+        self.assertIn('"last_failure_category": None', source)
+
+    def test_actions_health_panel_and_refresh_are_present(self):
+        root = Path(webapp.__file__).parent
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        js = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-runtime-health"', html)
+        self.assertIn('api("/api/v1/actions/health")', js)
+        self.assertIn("History persistence", js)
+        self.assertIn("History writes", js)
