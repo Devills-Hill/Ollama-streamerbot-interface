@@ -27,7 +27,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "delay", "action.run", "variable.set",
-    "variable.increment", "random.number", "log.write",
+    "variable.increment", "random.number", "log.write", "group",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -100,11 +100,11 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         if kind == "chat.send" or kind == "chat.reply":
             _bounded_text(config.get("message"), "Chat message", 4000)
         if kind == "group":
-            raise ValueError("Group sub-actions must be represented as an ordered children collection on a group step.")
-        if "children" in raw:
-            if kind != "group":
-                raise ValueError("Only group steps may contain children.")
+            if "children" not in raw:
+                raise ValueError("Group sub-actions require an ordered children list.")
             step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+        elif "children" in raw:
+            raise ValueError("Only group steps may contain children.")
         result.append(step)
     return result
 
