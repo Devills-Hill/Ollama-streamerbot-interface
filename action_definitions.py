@@ -30,7 +30,7 @@ _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "delay", "action.run", "variable.set",
     "variable.increment", "random.number", "log.write", "group",
 }
-_ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "random_weight", "queue"}
+_ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
 _ALLOWED_STEP_FIELDS = {"id", "type", "enabled", "name", "config", "children", "weight"}
 
@@ -290,10 +290,11 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
         "concurrent": options.get("concurrent", False),
         "always_run": options.get("always_run", False),
         "exclude_from_history": options.get("exclude_from_history", False),
+        "offline_safe": options.get("offline_safe", False),
         "random_weight": options.get("random_weight", 1),
         "queue": options.get("queue", "default"),
     }
-    for key in ("enabled", "concurrent", "always_run", "exclude_from_history"):
+    for key in ("enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe"):
         if not isinstance(normalized_options[key], bool):
             raise ValueError(f"Action option {key} must be a boolean.")
     weight = normalized_options["random_weight"]
