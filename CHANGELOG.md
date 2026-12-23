@@ -1,3 +1,8 @@
+## V1.3 — YouTube.SuperSticker field-level traceability
+- Revalidated root and nested draft-04 schemas, nullable resource shapes and the absence of machine-readable required arrays; no separate human gifter/recipient/moderator/broadcaster role is defined.
+- Confirmed retained user, broadcast, sticker and payment metadata is untrusted; profile/image and sticker image URLs are withheld and URL/email-shaped text is redacted.
+- Added schema-optional-field and strict integer/decimal numeric regression coverage. Tests not run; next audit: YouTube.UserBanned.
+
 ## V1.3 — YouTube.SuperChat field-level traceability
 - Revalidated the draft-04 event and nested schemas; no machine-readable required arrays exist and no separate gifter/recipient/moderator/broadcaster-person role is defined.
 - Confirmed retained user, broadcast, payment and message values are untrusted; profile/image URLs are withheld and URL/email-shaped text is redacted.
