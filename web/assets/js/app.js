@@ -6446,7 +6446,7 @@ void initialiseDashboardAccess();
    const previewData=await api("/api/v1/actions/invocations/restore-preview?filename="+encodeURIComponent(restoreEvidenceFilename));
    const preview=previewData.preview;
    const counts=Object.entries(preview.status_counts||{}).map(([state,count])=>state+": "+count).join(", ")||"no records";
-   const detail="Validated evidence: "+preview.retained+" record(s), revision "+preview.revision+" ("+counts+"). "+preview.active_outcomes_to_mark_interrupted+" pending/running invocation(s) will be marked interrupted. The original evidence copy remains unchanged. The application must be restarted; no action will be replayed.";
+   const detail="Validated evidence: "+preview.retained+" record(s), revision "+preview.revision+" ("+counts+"). "+preview.active_outcomes_to_mark_interrupted+" pending/running invocation(s) will be marked interrupted. The original evidence copy remains unchanged. Stop and close the application runtime before installation. The application must be restarted; no action will be replayed.";
    if(restorePreviewResult)restorePreviewResult.textContent=detail;
    if(!window.confirm(detail+"\n\nInstall this validated journal and require an application restart?"))return;
    const result=await api("/api/v1/actions/invocations/restore",{method:"POST",body:JSON.stringify({confirmation:"RESTORE_VALIDATED_INVOCATION_JOURNAL",filename:restoreEvidenceFilename,preview_id:preview.preview_id})});
