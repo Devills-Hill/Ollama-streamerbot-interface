@@ -2998,3 +2998,14 @@ Shutdown distinction: graceful drain lets admitted work finish; immediate cancel
 - [ ] Execute scheduler/journal tests locally and verify operator recovery/restart behavior after terminal persistence failure. No GitHub Actions.
 
 Safety invariant: once any journal write fails, the scheduler remains admission-closed for the lifetime of that scheduler instance. Restart must first reconcile durable pending/running records as interrupted; it must never replay them.
+
+
+### Native Actions — distinguish journal recovery failure states — December 23, 2026
+
+- [x] Classify startup I/O and permission failures as storage_unavailable, separately from malformed, unsafe or schema-invalid journal documents (unsafe_or_invalid_document).
+- [x] Keep the authenticated invocation diagnostics endpoint available with a structured unavailable response, safe category, empty record set and explicit no-replay state.
+- [x] Show distinct dashboard guidance for inaccessible storage versus a journal document that failed safety/integrity validation; disable acknowledgement controls in either state.
+- [x] Add journal snapshot and authenticated API regression coverage for unavailable-state diagnostics.
+- [ ] Execute journal, webapp and dashboard tests locally; verify recovery after fixing filesystem permissions and after replacing a corrupt journal with a verified backup. No GitHub Actions.
+
+Recovery boundary: an unavailable journal is not evidence that there were no interrupted invocations. The dashboard must not display an empty journal as a clean recovery; new action admissions remain blocked until the journal can be safely opened and startup reconciliation completes.
