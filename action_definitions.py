@@ -167,6 +167,11 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
     config = _validate_json_object(value, "Trigger config")
     common = {"platform", "channel_id", "actor_id"}
     if trigger_type == "chat.message":
+        # Accept the earlier draft key and normalize it to the canonical field.
+        if "contains" in config:
+            if "message_contains" in config:
+                raise ValueError("Chat message trigger cannot define both contains and message_contains.")
+            config["message_contains"] = config.pop("contains")
         allowed = common | {"message_contains"}
         if set(config) - allowed:
             raise ValueError("Chat message trigger contains unsupported fields.")
