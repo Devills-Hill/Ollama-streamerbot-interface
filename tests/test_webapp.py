@@ -3657,6 +3657,9 @@ class InvocationJournalRestoreApiTests(unittest.TestCase):
                 result = json.loads(body)
                 self.assertTrue(result["restart_required"])
                 self.assertFalse(result["replayed"])
+                self.assertIsNotNone(result["active_backup"])
+                backup_path = root / "journal-recovery" / result["active_backup"]["filename"]
+                self.assertEqual(backup_path.read_bytes(), b"invalid journal")
                 restored = json.loads(active.read_text())
                 self.assertEqual(restored["records"][0]["status"], "interrupted")
                 self.assertIs(webapp.ACTION_INVOCATION_JOURNAL, journal)
