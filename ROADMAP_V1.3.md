@@ -9931,3 +9931,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Reconciled regression assertions to explicitly require `UNTRUSTED` markers on moderator identity/flags, target flags, broadcast identifiers and `isTest`. Added coverage for omitted optional fields and rejection of string/integer substitutes for booleans.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.UserTimedout`.
+
+### V1.3 field-level audit reconciliation — `YouTube.UserTimedout`
+
+- Re-opened the exact official WebSocket reference: https://docs.streamer.bot/api/websocket/events/youtube/user-timedout. Confirmed draft-04 `YouTubeModerationTimeoutEvent`; root, `YouTubeBaseUser` and `YouTubeBroadcastWebsocketData` set `additionalProperties:false`. The JSON Schema contains no machine-readable `required` arrays, although the rendered Properties table labels several fields required.
+- Root fields: nullable moderator/eventId/broadcast/targetUser; string publishedAt; boolean isTest; integer duration. User objects contain nullable id/login/name/url/profileImageUrl strings, string type and boolean isOwner/isModerator/isSponsor/isVerified. Broadcast contains nullable resource strings, five timestamp-like strings without a declared date-time format and nullable string-array tags.
+- Role map: `data.moderator` is the nullable moderator actor; `data.targetUser` is the nullable timed-out person; broadcast is channel/resource context only. No broadcaster-person, actor alias, recipient or generic user role is defined. Profile/image URLs remain withheld. Timeout User Action trigger variables are not WebSocket schema; JSONSchemaFaker example is synthetic, not a live packet.
+- Corrected the event-specific URL/email redaction regex so URL/email-shaped text in retained moderator, target, broadcast and event metadata is actually redacted. Tightened regression assertions to require `UNTRUSTED` markers on target identity, duration and eventId. Added optional-field and signed-integer boundary tests (including bool rejection), plus redaction coverage across retained fields.
+- Existing policy retains only documented fields, keeps moderator/target/broadcast roles distinct, withholds profile/image URLs, requires actual booleans and leaves malformed/null values unknown. No live packet acceptance is claimed.
+- Tests added but not executed.
+- **Next sequential field-level audit reconciliation:** YouTube inventory is complete; next move to the remaining provider groups alphabetically as prescribed by the roadmap. Confirm the next source/event pointer from the controlling inventory before implementation.
