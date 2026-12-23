@@ -3099,6 +3099,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
+        global RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
