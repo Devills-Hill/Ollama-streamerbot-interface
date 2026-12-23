@@ -133,6 +133,7 @@ class OutboundMessage:
     message: str
     bot: bool = True
     internal: bool = False
+    reply_parent_message_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "platform", _bounded_text(self.platform, "platform", 32))
@@ -142,6 +143,9 @@ class OutboundMessage:
             raise ValueError("message must be non-empty bounded text.")
         if not isinstance(self.bot, bool) or not isinstance(self.internal, bool):
             raise ValueError("bot and internal flags must be booleans.")
+        parent = self.reply_parent_message_id
+        if parent is not None:
+            object.__setattr__(self, "reply_parent_message_id", _bounded_text(parent, "reply_parent_message_id", 256))
 
 
 @dataclass(frozen=True)
