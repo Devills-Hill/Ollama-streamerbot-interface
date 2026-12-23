@@ -669,3 +669,28 @@ class ConditionalStringOperatorSchemaTests(unittest.TestCase):
                 }]
                 normalized = validate_action_definition(definition)
                 self.assertEqual(normalized["subactions"][0]["config"]["operator"], operator)
+
+class ConditionalEmptyOperatorSchemaTests(unittest.TestCase):
+    def test_empty_operators_do_not_require_comparison_value(self):
+        for operator in ("is_empty", "is_not_empty"):
+            with self.subTest(operator=operator):
+                definition = sample_action()
+                definition["subactions"] = [{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "name": "Empty check",
+                    "config": {"source": "variable", "name": "value", "operator": operator},
+                    "children": [],
+                }]
+                normalized = validate_action_definition(definition)
+                self.assertEqual(normalized["subactions"][0]["config"]["operator"], operator)
+
+    def test_empty_operators_reject_unexpected_comparison_value(self):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "name": "Empty check",
+            "config": {"source": "variable", "name": "value", "operator": "is_empty", "value": ""},
+            "children": [],
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
