@@ -6194,9 +6194,19 @@ void initialiseDashboardAccess();
      if(applySavedButton){
       applySavedButton.hidden=!canRepair;
       applySavedButton.onclick=async()=>{
-       if(!window.confirm("Make SAVED policies authoritative? This changes the live scheduler to match saved settings, resets unsaved custom queue policies to defaults, and requires every affected queue to be idle. Saved settings will not be changed."))return;
        applySavedButton.disabled=true;
        try{
+        const result=await api("/api/v1/actions/queues/policy-preview?direction=saved_to_runtime");
+        const plan=result.preview;
+        if(result.drift_status!=="detected"||!plan.change_count){recoveryNode.textContent="No queue policy drift remains to repair.";await refreshNativeQueues();return}
+        const describe=value=>value===null||value===undefined?"(new)":String(value);
+        const lines=plan.changes.map(item=>item.queue_id+" — "+item.operation+": "+item.fields.map(change=>change.field+" "+describe(change.before)+" → "+describe(change.after)).join("; "));
+        const busy=plan.blocked_queue_ids.length?"\nQueues currently busy: "+plan.blocked_queue_ids.join(", "):"";
+        const detail="Preview — make SAVED policies authoritative?\n\n"+lines.join("\n")+
+         "\n\nAffected queues: "+plan.change_count+busy+
+         "\n\nThis changes the live scheduler only. Saved settings remain unchanged."+
+         (plan.requires_idle_queues?"\nEvery affected queue must be idle before changes can be applied.":"");
+        if(!window.confirm(detail))return;
         await api("/api/v1/actions/queues/policy-apply-saved",{method:"POST",body:JSON.stringify({confirmation:"APPLY_SAVED_QUEUE_POLICIES"})});
         if(queueStatus)queueStatus.textContent="Saved queue policies applied to the live scheduler.";
         await refreshNativeQueues();
@@ -6208,9 +6218,17 @@ void initialiseDashboardAccess();
      if(adoptLiveButton){
       adoptLiveButton.hidden=!canRepair;
       adoptLiveButton.onclick=async()=>{
-       if(!window.confirm("Make LIVE policies authoritative? This overwrites the saved queue policy document with the current running scheduler settings. The live scheduler will not change."))return;
        adoptLiveButton.disabled=true;
        try{
+        const result=await api("/api/v1/actions/queues/policy-preview?direction=live_to_saved");
+        const plan=result.preview;
+        if(result.drift_status!=="detected"||!plan.change_count){recoveryNode.textContent="No queue policy drift remains to repair.";await refreshNativeQueues();return}
+        const describe=value=>value===null||value===undefined?"(removed)":String(value);
+        const lines=plan.changes.map(item=>item.queue_id+" — "+item.operation+": "+item.fields.map(change=>change.field+" "+describe(change.before)+" → "+describe(change.after)).join("; "));
+        const detail="Preview — make LIVE policies authoritative?\n\n"+lines.join("\n")+
+         "\n\nAffected saved queue policies: "+plan.change_count+
+         "\n\nThis overwrites saved policies with the live scheduler values. The running scheduler will not change.";
+        if(!window.confirm(detail))return;
         await api("/api/v1/actions/queues/policy-adopt-live",{method:"POST",body:JSON.stringify({confirmation:"ADOPT_LIVE_QUEUE_POLICIES"})});
         if(queueStatus)queueStatus.textContent="Live queue policies saved as authoritative.";
         await refreshNativeQueues();
