@@ -7479,7 +7479,7 @@ def test_youtube_membership_gift_keeps_user_and_broadcast_distinct_without_guess
     assert "UNTRUSTED user.isSponsor=true" in result
     assert "UNTRUSTED broadcast.id=broadcast-202" in result and "UNTRUSTED broadcast.channelId=channel-303" in result
     assert "UNTRUSTED eventId=event-505" in result and "UNTRUSTED publishedAt=2026-12-21T21:02:00Z" in result
-    assert "UNTRUSTED isTest=true" in result and "count=12" in result and "tier=Tier 1" in result
+    assert "UNTRUSTED isTest=true" in result and "UNTRUSTED count=12" in result and "UNTRUSTED tier=Tier 1" in result
     for secret in ("private.example", "injected-gifter", "injected-recipient", "injected-moderator"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "MembershipGift", payload)
