@@ -83,6 +83,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         on_status: Callable[[str], None] | None = None,
         on_log: Callable[[str], None] | None = None,
         obs_config_provider: Callable[[], dict[str, Any]] | None = None,
+        invocation_journal: Any | None = None,
     ) -> None:
         self.settings_provider = settings_provider
         self.obs_config_provider = obs_config_provider
@@ -95,6 +96,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.moderation_audit = ModerationAuditStore(self.data_dir / "moderation_audit.json")
         self.native_action_service = NativeActionService(
             self.action_definition_store, self.action_execution_history,
+            invocation_journal=invocation_journal,
             chat_sender=self._send_native_action_chat,
             moderation_timeout=self._timeout_native_action_user,
             moderation_action=self._moderate_native_action_user,
