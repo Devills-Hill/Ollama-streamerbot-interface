@@ -3060,3 +3060,21 @@ The startup indicator reports only completed local journal initialization and re
 - [ ] Execute journal and webapp tests locally; exercise startup with malformed, oversized, symlink and permission-restricted journal files. No GitHub Actions.
 
 Recovery boundary: evidence preservation is not repair. The application remains fail-closed and requires operator-led inspection and a fresh process restart with a valid journal. No evidence copy or original journal is automatically promoted, overwritten or deleted.
+
+
+### Native Actions — operator-controlled invocation-journal restoration — December 23, 2026
+
+- [x] Add a separate private candidate copy operation sourced only from the preserved evidence file; the evidence copy and original journal are never edited.
+- [x] Provide a dashboard control to create a repair candidate and display its exact filename/location for operator-led repair.
+- [x] Validate candidate JSON, schema version, exact top-level fields, bounded record count, required metadata, supported statuses, allowed record fields and unique job IDs.
+- [x] Reject symlinks, non-regular/oversized files, broad file permissions and evidence that changes during validation or installation.
+- [x] Add authenticated read-only restore preview with revision, status counts, retained count, size and SHA-256; do not expose journal record contents in the preview.
+- [x] Bind preview confirmation to both candidate bytes and the current active journal bytes; stale candidate or active-file changes return conflict.
+- [x] Require exact operator confirmation before atomic installation; write with mode 0600, fsync file and parent directory.
+- [x] Convert every restored pending/running invocation to interrupted before installation; never replay, resume or queue recovered work.
+- [x] Keep the preserved evidence copy unchanged and require the application runtime to be stopped before installation.
+- [x] Keep the current process fail-closed after installation; a fresh application restart is required to initialize a new validated journal and scheduler.
+- [x] Add module and API regression coverage for candidate creation, validation, preview-bound restoration, stale preview rejection, source immutability and no-replay behavior.
+- [ ] Execute journal and webapp tests locally; perform a full operator workflow with malformed source, manually repaired candidate, stale candidate, stale active journal and restart verification. No GitHub Actions.
+
+Operator workflow: create a separate candidate, repair it manually while retaining the original evidence, preview its validated metadata, explicitly confirm installation, then restart the application. The original evidence is not promoted or modified. A successful disk installation does not clear the current process's restart-required state.
