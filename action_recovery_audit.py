@@ -485,6 +485,16 @@ class RecoveryAuditArchiveRecovery:
         if observed != trusted["head"] or validated["record_count"] != sequence or validated["head"] != trusted["head"]:
             raise RecoveryAuditIntegrityError("Candidate archive must end exactly at the independently trusted checkpoint; unanchored tail records are not restored.")
         active = self._active_fingerprint()
+        try:
+            active_store = RecoveryAuditStore(self.path)
+            active_store.snapshot(limit=1)
+        except RecoveryAuditIntegrityError:
+            active_chain_valid = False
+        else:
+            active_chain_valid = True
+            active_verification = active_store.verify_checkpoint(trusted)
+            if active_verification.get("matched") is True:
+                raise RecoveryAuditIntegrityError("Active audit chain already contains the trusted checkpoint; replacing it is not permitted by this recovery workflow.")
         material = {"archive_sha256": validated["archive_sha256"], "trusted_checkpoint_id": trusted["checkpoint_id"],
                     "active_exists": active["exists"], "active_sha256": active["sha256"], "active_size": active["size_bytes"]}
         preview_id = hashlib.sha256(_canonical(material)).hexdigest()
