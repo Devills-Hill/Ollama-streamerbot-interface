@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import random
 import threading
+from datetime import datetime, timezone
 import time
 from dataclasses import dataclass, field
 from enum import Enum
@@ -172,17 +173,56 @@ class ActionExecutionEngine:
         if history_store is not None and not callable(getattr(history_store, "append", None)):
             raise ValueError("history_store must provide an append(result) method.")
         self.history_store = history_store
+        self._history_health_lock = threading.RLock()
+        self._history_write_attempts = 0
+        self._history_write_failures = 0
+        self._history_last_success_at: str | None = None
+        self._history_last_failure_at: str | None = None
+        self._history_last_failure_category: str | None = None
+
+    @staticmethod
+    def _health_timestamp() -> str:
+        return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+    def history_health(self) -> dict[str, Any]:
+        with self._history_health_lock:
+            if self.history_store is None:
+                status = "not_configured"
+            elif self._history_last_failure_at and (
+                self._history_last_success_at is None
+                or self._history_last_failure_at > self._history_last_success_at
+            ):
+                status = "degraded"
+            else:
+                status = "healthy"
+            return {
+                "status": status,
+                "write_attempts": self._history_write_attempts,
+                "write_failures": self._history_write_failures,
+                "last_success_at": self._history_last_success_at,
+                "last_failure_at": self._history_last_failure_at,
+                "last_failure_category": self._history_last_failure_category,
+            }
 
     def _append_history_safely(self, result: ActionExecutionResult) -> None:
         """History persistence must never disguise or reverse an action's real outcome."""
         if self.history_store is None:
             return
+        with self._history_health_lock:
+            self._history_write_attempts += 1
         try:
             self.history_store.append(result)
-        except Exception:
+        except Exception as exc:
+            with self._history_health_lock:
+                self._history_write_failures += 1
+                self._history_last_failure_at = self._health_timestamp()
+                self._history_last_failure_category = type(exc).__name__[:64]
             logging.getLogger("native_actions.history").exception(
                 "Action history persistence failed; execution outcome is unchanged."
             )
+        else:
+            with self._history_health_lock:
+                self._history_last_success_at = self._health_timestamp()
 
     def execute(
         self,
