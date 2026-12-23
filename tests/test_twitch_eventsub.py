@@ -200,6 +200,16 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["message_id"], "chat-message-1")
         self.assertEqual(event.data["user"], "viewer")
 
+    def test_chat_notification_requires_real_message_id_separate_from_delivery_id(self):
+        frame = self.frame()
+        frame["payload"]["event"].pop("message_id")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
+        frame = self.frame()
+        frame["payload"]["event"]["message_id"] = ["not-an-id"]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
+
     def test_notification_rejects_wrong_channel_or_missing_delivery_id(self):
         frame = self.frame()
         frame["payload"]["event"]["broadcaster_user_id"] = "other"
