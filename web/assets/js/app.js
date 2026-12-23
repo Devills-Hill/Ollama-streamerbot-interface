@@ -6197,6 +6197,35 @@ void initialiseDashboardAccess();
   try{
    const state=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/delivery");
    const publisher=state.publisher||{},outbox=state.outbox||{};
+   const evidenceInventory=state.outbox_evidence||{};
+   const evidenceRoot=$("actions-recovery-outbox-evidence-inventory");
+   if(evidenceRoot){
+    evidenceRoot.replaceChildren();
+    if(evidenceInventory.status==="detected"){
+     const heading=document.createElement("strong");
+     heading.textContent="Preserved pre-restore outbox evidence detected ("+(evidenceInventory.count??evidenceInventory.items?.length??0)+")";
+     evidenceRoot.append(heading);
+     const note=document.createElement("p");note.className="muted";
+     note.textContent="These are unverified forensic copies of the outbox that was active before earlier restores. They are not active outboxes or validated backups. Inventory reads metadata only; no file is opened, promoted, deleted or modified. Preserve these files separately before any manual recovery.";
+     evidenceRoot.append(note);
+     for(const item of evidenceInventory.items||[]){
+      const row=document.createElement("p");row.className="muted";
+      row.textContent=item.filename+" · "+(item.size_bytes??"unknown")+" bytes · "+(item.modified_at||"timestamp unavailable")+" · "+(item.category||"unverified");
+      evidenceRoot.append(row);
+     }
+     if(evidenceInventory.truncated===true){
+      const limit=document.createElement("p");limit.className="muted";
+      limit.textContent="Inventory capped at 16 files; additional matching evidence files may exist.";
+      evidenceRoot.append(limit);
+     }
+    }else if(evidenceInventory.status==="unavailable"){
+     const note=document.createElement("p");note.className="muted";
+     note.textContent="Preserved outbox evidence inventory unavailable ("+(evidenceInventory.category||"unknown")+"). No automatic recovery or cleanup was attempted.";
+     evidenceRoot.append(note);
+    }else{
+     evidenceRoot.textContent="No preserved pre-restore outbox evidence files detected.";
+    }
+   }
    const pending=outbox.pending;
    if(outbox.status==="unavailable")checkpointDeliveryStatus.textContent="Outbox unavailable · "+(outbox.category||"unknown")+" · delivery is fail-closed; preserve the outbox file and investigate before repair.";
    else if(outbox.status==="degraded")checkpointDeliveryStatus.textContent="Outbox restore durability uncertain · preserve active evidence and restart only after inspecting storage. Mutations and delivery are blocked.";
