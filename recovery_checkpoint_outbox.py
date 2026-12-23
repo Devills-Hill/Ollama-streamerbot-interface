@@ -245,6 +245,142 @@ class RecoveryCheckpointOutbox:
             self._save()
             return {"queued": True, "checkpoint_id": checkpoint_id, "sequence": match["checkpoint"]["sequence"]}
 
+
+    @staticmethod
+    def _canonical(document):
+        return json.dumps(document, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+    @classmethod
+    def _validate_document(cls, doc):
+        if not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "pending", "history"}:
+            raise ValueError("Outbox schema is invalid.")
+        if doc["schema_version"] != 1 or isinstance(doc["schema_version"], bool):
+            raise ValueError("Outbox schema version is unsupported.")
+        if not isinstance(doc["revision"], int) or isinstance(doc["revision"], bool) or doc["revision"] < 0:
+            raise ValueError("Outbox revision is invalid.")
+        if not isinstance(doc["history"], list) or len(doc["history"]) > MAX_HISTORY:
+            raise ValueError("Outbox history is invalid.")
+        if doc["pending"] is not None:
+            cls._validate_entry(doc["pending"])
+            if doc["pending"]["state"] != "pending":
+                raise ValueError("Active outbox entry must be pending.")
+        for entry in doc["history"]:
+            cls._validate_entry(entry)
+            if entry["state"] == "pending":
+                raise ValueError("Outbox history cannot contain pending entries.")
+        return json.loads(json.dumps(doc))
+
+    def export_backup(self):
+        import hashlib
+        with self._lock:
+            document = self._validate_document(self._document)
+            backup = {
+                "schema_version": 1,
+                "exported_at": _utcnow().isoformat(),
+                "document": document,
+                "document_sha256": hashlib.sha256(self._canonical(document)).hexdigest(),
+            }
+            backup["backup_id"] = hashlib.sha256(self._canonical(backup)).hexdigest()
+            if len(self._canonical(backup)) + 1 > MAX_BYTES:
+                raise ValueError("Outbox backup exceeds the export size limit.")
+            return backup
+
+    @classmethod
+    def _validate_backup(cls, backup):
+        import hashlib
+        import hmac
+        if not isinstance(backup, dict) or set(backup) != {"schema_version", "exported_at", "document", "document_sha256", "backup_id"}:
+            raise ValueError("Outbox backup envelope is invalid.")
+        if backup["schema_version"] != 1 or isinstance(backup["schema_version"], bool):
+            raise ValueError("Outbox backup schema is unsupported.")
+        _parse_time(backup["exported_at"])
+        document = cls._validate_document(backup["document"])
+        digest = hashlib.sha256(cls._canonical(document)).hexdigest()
+        if not isinstance(backup["document_sha256"], str) or not hmac.compare_digest(digest, backup["document_sha256"]):
+            raise ValueError("Outbox backup document checksum does not match.")
+        unsigned = {key: value for key, value in backup.items() if key != "backup_id"}
+        backup_id = hashlib.sha256(cls._canonical(unsigned)).hexdigest()
+        if not isinstance(backup["backup_id"], str) or not hmac.compare_digest(backup_id, backup["backup_id"]):
+            raise ValueError("Outbox backup identifier does not match.")
+        if len(cls._canonical(backup)) + 1 > MAX_BYTES:
+            raise ValueError("Outbox backup exceeds the import size limit.")
+        return document, backup_id
+
+    def preview_restore(self, backup):
+        import hashlib
+        document, backup_id = self._validate_backup(backup)
+        with self._lock:
+            active_hash = hashlib.sha256(self._canonical(self._document)).hexdigest()
+            material = {"backup_id": backup_id, "active_sha256": active_hash, "active_revision": self._document["revision"]}
+            preview_id = hashlib.sha256(self._canonical(material)).hexdigest()
+            return {
+                "preview_id": preview_id, "backup_id": backup_id,
+                "active_revision": self._document["revision"], "backup_revision": document["revision"],
+                "active_pending": self._document["pending"] is not None,
+                "backup_pending": document["pending"] is not None,
+                "backup_history_count": len(document["history"]),
+                "backup_history_states": {
+                    state: sum(1 for entry in document["history"] if entry["state"] == state)
+                    for state in ("delivered", "exhausted")
+                },
+                "active_sha256": active_hash,
+                "restore_sha256": hashlib.sha256(self._canonical(document)).hexdigest(),
+                "replayed": False,
+            }
+
+    def restore_backup(self, backup, preview_id, confirmed=False):
+        import hashlib
+        import hmac
+        import secrets
+        if confirmed is not True:
+            raise ValueError("Explicit operator confirmation is required.")
+        if not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
+            raise ValueError("Restore preview identifier is invalid.")
+        document, _ = self._validate_backup(backup)
+        with self._lock:
+            preview = self.preview_restore(backup)
+            if not hmac.compare_digest(preview["preview_id"], preview_id):
+                raise RuntimeError("Outbox restore preview is stale.")
+            active_bytes = self._canonical(self._document) + b"\\n"
+            recovery_dir = self.path.parent / "recovery-checkpoint-outbox-recovery"
+            recovery_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if recovery_dir.is_symlink() or not recovery_dir.is_dir():
+                raise OSError("Outbox recovery directory is unsafe.")
+            if os.name == "posix":
+                os.chmod(recovery_dir, 0o700)
+            backup_name = "recovery-checkpoint-outbox-pre-restore-" + secrets.token_hex(8) + ".evidence"
+            backup_path = recovery_dir / backup_name
+            fd = os.open(backup_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                with os.fdopen(fd, "wb") as handle:
+                    fd = -1
+                    handle.write(active_bytes)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            finally:
+                if fd >= 0:
+                    os.close(fd)
+            if os.name == "posix":
+                dfd = os.open(recovery_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    os.fsync(dfd)
+                finally:
+                    os.close(dfd)
+            writer = object.__new__(type(self))
+            writer.path = self.path
+            writer._document = document
+            writer._save()
+            self._document = document
+            self._inflight = False
+            self._inflight_checkpoint_id = None
+            self._inflight_entry = None
+            return {
+                "restored": True, "revision": document["revision"],
+                "active_backup": {"filename": backup_name, "size_bytes": len(active_bytes),
+                                  "sha256": hashlib.sha256(active_bytes).hexdigest()},
+                "replayed": False, "restart_required": True,
+            }
+
     def snapshot(self):
         with self._lock:
             pending = self._document["pending"]
