@@ -258,6 +258,8 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('id="actions-recovery-audit-archive-export"', html)
         self.assertIn('id="actions-recovery-audit-archive-preview"', html)
         self.assertIn('id="actions-recovery-audit-archive-restore"', html)
+        self.assertIn("state.audit_chain_evidence", script)
+        self.assertIn("Recovery audit-chain evidence", script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/archive/restore/preview', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/archive/restore', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview', script)
