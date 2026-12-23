@@ -21,6 +21,8 @@ def test_elgato_wave_link_filter_added_stays_opaque_and_suppresses_payload_facts
         assert secret not in guidance
     assert "Elgato" in guidance
     assert "WaveLinkFilterAdded" in guidance
+    assert "Keep it opaque, silent and non-reactive" in guidance
+    assert "No public reaction or side effect is authorized" in guidance
 
 
 def test_elgato_wave_link_filter_added_is_exact_source_only():
