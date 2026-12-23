@@ -66,6 +66,16 @@ class BoundedDispatchQueue:
                 self._seen.pop(next(iter(self._seen)))
             return True, "queued"
 
+    def release_event(self, provider_event_id: str) -> bool:
+        """Allow a transiently failed delivery to be submitted again."""
+        if not isinstance(provider_event_id, str) or not provider_event_id:
+            return False
+        with self._lock:
+            if provider_event_id not in self._seen:
+                return False
+            del self._seen[provider_event_id]
+            return True
+
     def run_one(self, handler: Callable[[DispatchEnvelope], Any], *, timeout: float = 0.0) -> bool:
         """Process one item on a worker thread; handler failures do not kill the worker."""
         if not callable(handler):
