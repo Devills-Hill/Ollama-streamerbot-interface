@@ -234,6 +234,17 @@ class DashboardActivityTests(unittest.TestCase):
                 method="POST", headers={"Content-Type": "application/json"}, body=payload)
         self.assertTrue(captured["status"].startswith("400 "), body.decode())
 
+    def test_recovery_checkpoint_dashboard_has_export_and_verification_controls(self):
+        root = Path(__file__).resolve().parents[1] / "web"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        script = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-recovery-checkpoint-export"', html)
+        self.assertIn('id="actions-recovery-checkpoint-input"', html)
+        self.assertIn('id="actions-recovery-checkpoint-verify"', html)
+        self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint', script)
+        self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/verify', script)
+        self.assertIn('URL.createObjectURL(blob)', script)
+
     def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
         payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "streamerbot": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "dashboard_activity_snapshot", return_value=payload):
