@@ -3195,8 +3195,8 @@ class QueuePolicyDriftDetectionTests(unittest.TestCase):
             {"id":"custom","capacity":200,"workers":2,"action_capacity_percent":25,"action_worker_percent":50},
         ]
         drift=webapp._queue_policy_drift(saved,live)
-        self.assertEqual([item["kind"] for item in drift],["live_policy_not_saved","saved_queue_missing_live"])
-        self.assertEqual([item["queue_id"] for item in drift],["custom","alerts"])
+        self.assertEqual([item["kind"] for item in drift],["saved_queue_missing_live","live_policy_not_saved"])
+        self.assertEqual([item["queue_id"] for item in drift],["alerts","custom"])
 
     def test_policy_drift_diagnostics_are_bounded(self):
         saved=[{"id":f"q{index}","capacity":20,"workers":2,"action_capacity_percent":30,"action_worker_percent":40} for index in range(40)]
