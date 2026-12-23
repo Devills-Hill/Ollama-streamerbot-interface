@@ -725,3 +725,17 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Persistent/global variables, cross-action shared state, typed runtime output variables, provider event argument mapping and reference-compatible variable semantics remain undefined.
 - [ ] The execution engine remains inert by default: no side-effect executors, queue scheduler or durable execution history are enabled. Tests are committed but not executed in this remote session. No GitHub Actions were used.
 - [ ] Next: define durable execution-history records and a bounded history store, then design queue scheduling separately from sequence execution.
+
+
+## Durable native Actions execution history — December 23, 2026
+
+- [x] Added a versioned atomic JSON history store with bounded file size, configurable bounded retention (maximum 500 records), newest-first snapshots and revision-checked clear.
+- [x] Persisted action/step statuses, sanitized error summaries, UTC start/finish timestamps and durations. Monotonic execution timings are converted to UTC-relative timestamps at persistence time.
+- [x] History deliberately excludes argument values, variable values, metadata, credentials and arbitrary executor payloads.
+- [x] Added an optional history-store hook to the execution engine; callers can opt into durable recording without coupling sequence execution to the web application. Disabled invocations are recorded as well.
+- [x] Added authenticated history read API with bounded limit and an origin-checked, revision-protected clear endpoint.
+- [x] Added History tab controls for refresh, retention-window selection, step-level inspection and explicit confirmed clear.
+- [x] Added focused history-store, engine-integration and webapp contract tests.
+- [ ] The web application does not yet construct and pass a history store into a live native action execution service. The history view will remain empty until that service is introduced and safely wired to triggers/manual execution.
+- [ ] History is a single-process atomic JSON store; cross-process locking, export, filtering, pagination and configurable retention are future work. Tests and browser checks are committed but not executed in this remote-only session. No GitHub Actions were used.
+- [ ] Next: build a bounded queue scheduler and pending-execution lifecycle separately, then introduce a runtime-owned native execution service with safety gates before connecting any triggers or side-effect executors.
