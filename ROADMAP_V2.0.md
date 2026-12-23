@@ -2829,3 +2829,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Ensure atomic policy writes have no fallible permission adjustment after the atomic replace; restrictive permissions are applied to the temporary file before publication.
 - [x] Add regression coverage for failed atomic replace preserving the previous document and for API rollback/recovery handling.
 - [ ] Execute focused queue-policy store and webapp tests; exercise concurrent queue activity during persistence failure and verify recovery status in a running deployment. No GitHub Actions.
+
+
+### Native Actions — live queue-policy reconciliation — December 23, 2026
+
+- [x] Add an atomic scheduler batch-configuration operation that validates every saved queue policy and checks all affected queues are idle before changing any queue.
+- [x] Preserve each queue's paused state during reconciliation and prevent worker dispatch from racing the batch update by holding the scheduler condition lock.
+- [x] Add an authenticated, origin-checked reconciliation endpoint restricted to the `live_persistence_mismatch` recovery state and an exact operator confirmation.
+- [x] Reapply the validated saved policy document to the running scheduler without restarting the runtime; keep the saved document unchanged and restore healthy/not-configured diagnostics on success.
+- [x] Add an Actions → Queues control visible only for the live/saved mismatch state, with explicit idle-queue and no-data-loss confirmation.
+- [x] Add regression coverage for batch validation, all-or-nothing behavior when any affected queue is busy, API gating and dashboard visibility.
+- [ ] Execute focused scheduler, queue-policy and webapp tests; verify reconciliation under concurrent submissions and in a running deployment. No GitHub Actions.
