@@ -181,6 +181,7 @@ class RecoveryCheckpointOutbox:
         self._restore_degraded = False
         self._storage_degraded = False
         self._delivery_outcome_uncertain = False
+        self._checkpoint_integrity_degraded = False
         try:
             self._document = self._load()
         except Exception:
@@ -289,7 +290,7 @@ class RecoveryCheckpointOutbox:
     def enqueue(self, checkpoint):
         checkpoint = _validate_checkpoint(checkpoint)
         with self._lock:
-            if self._restore_degraded or self._storage_degraded:
+            if self._restore_degraded or self._storage_degraded or self._checkpoint_integrity_degraded:
                 raise OSError("Checkpoint outbox persistence is degraded; restart and inspect recovery evidence.")
             pending = self._document["pending"]
             if pending:
@@ -325,7 +326,7 @@ class RecoveryCheckpointOutbox:
 
     def claim_due(self, now=None):
         with self._lock:
-            if self._inflight or self._restore_restart_required or self._restore_degraded or self._storage_degraded:
+            if self._inflight or self._restore_restart_required or self._restore_degraded or self._storage_degraded or self._checkpoint_integrity_degraded:
                 return None
             entry = self._document["pending"]
             if entry is None or entry["state"] != "pending":
@@ -626,12 +627,39 @@ class RecoveryCheckpointOutbox:
                 "replayed": False, "restart_required": True,
             }
 
+    def verify_against_audit(self, verifier):
+        """Fail closed if any retained checkpoint is not a prefix of the local audit chain."""
+        if not callable(verifier):
+            raise ValueError("A checkpoint verifier is required.")
+        with self._lock:
+            if self._restore_degraded or self._storage_degraded or self._checkpoint_integrity_degraded:
+                return {"status": "unavailable", "verified": 0, "mismatches": 0}
+            checkpoints = []
+            if self._document["pending"] is not None:
+                checkpoints.append(self._document["pending"]["checkpoint"])
+            checkpoints.extend(entry["checkpoint"] for entry in self._document["history"])
+            verified = 0
+            for checkpoint in checkpoints:
+                try:
+                    result = verifier(checkpoint)
+                except Exception:
+                    result = None
+                if not isinstance(result, dict) or result.get("status") != "verified" or result.get("matched") is not True:
+                    self._checkpoint_integrity_degraded = True
+                    return {
+                        "status": "mismatch", "verified": verified,
+                        "mismatches": 1, "checkpoint_sequence": checkpoint["sequence"],
+                    }
+                verified += 1
+            return {"status": "verified", "verified": verified, "mismatches": 0}
+
     def snapshot(self):
         with self._lock:
             pending = self._document["pending"]
             return {
-                "status": "degraded" if (self._restore_degraded or self._storage_degraded) else "healthy",
+                "status": "degraded" if (self._restore_degraded or self._storage_degraded or self._checkpoint_integrity_degraded) else "healthy",
                 "storage_degraded": self._storage_degraded,
+                "checkpoint_integrity_degraded": self._checkpoint_integrity_degraded,
                 "delivery_outcome_uncertain": self._delivery_outcome_uncertain,
                 "process_lock": "held",
                 "revision": self._document["revision"],
@@ -642,6 +670,7 @@ class RecoveryCheckpointOutbox:
                 "in_flight": self._inflight,
                 "restart_required": self._restore_restart_required,
                 "recovery_required": self._restore_degraded,
+                "checkpoint_integrity_degraded": self._checkpoint_integrity_degraded,
             }
 
  
@@ -669,6 +698,9 @@ class UnavailableRecoveryCheckpointOutbox:
 
     def enqueue(self, checkpoint):
         raise OSError("Recovery checkpoint outbox is unavailable.")
+
+    def verify_against_audit(self, verifier):
+        return {"status": "unavailable", "verified": 0, "mismatches": 0}
 
     def claim_due(self, now=None):
         return None
