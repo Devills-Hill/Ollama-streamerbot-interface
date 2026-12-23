@@ -1103,6 +1103,20 @@ def get_runtime():
             )
         return RUNTIME
 
+def request_command_subscription_reconciliation() -> bool:
+    """Refresh the connected Streamer.bot event catalog after profile mutations.
+
+    Capability discovery is asynchronous and the runtime already reconciles the
+    native Command.Triggered subscription after a successful discovery. If the
+    runtime is stopped/disconnected, its next connection performs reconciliation.
+    """
+    with RUNTIME_LOCK:
+        runtime = RUNTIME
+    if runtime is None or not runtime.connected.is_set():
+        return False
+    runtime.refresh_capabilities()
+    return True
+
 
 def model_download_snapshot() -> dict:
     with MODEL_DOWNLOAD_LOCK:
@@ -3753,7 +3767,11 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit_event("command_redeem_profile_saved", {
                     "kind": payload["profile"].get("kind") if isinstance(payload["profile"], dict) else "unknown",
                 })
-                self.send_json(200, {"saved": True, "revision": stored["revision"], "profiles": stored["profiles"]})
+                reconciliation_requested = request_command_subscription_reconciliation()
+                self.send_json(200, {
+                    "saved": True, "revision": stored["revision"], "profiles": stored["profiles"],
+                    "subscription_reconciliation_requested": reconciliation_requested,
+                })
                 return
             if self.path == "/api/v1/commands-redeems/profile/delete":
                 if not isinstance(payload, dict) or set(payload) != {"kind", "id", "expected_revision"}:
@@ -3769,7 +3787,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(404, {"error": "Profile was not found."})
                     return
                 append_audit_event("command_redeem_profile_deleted", {"kind": payload["kind"]})
-                self.send_json(200, {"deleted": True, "revision": stored["revision"], "profiles": stored["profiles"]})
+                reconciliation_requested = request_command_subscription_reconciliation()
+                self.send_json(200, {
+                    "deleted": True, "revision": stored["revision"], "profiles": stored["profiles"],
+                    "subscription_reconciliation_requested": reconciliation_requested,
+                })
                 return
             if self.path == "/api/v1/commands-redeems/preview":
                 if not isinstance(payload, dict) or set(payload) != {"profile", "context"}:
