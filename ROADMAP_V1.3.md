@@ -1911,6 +1911,13 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Complete as a safe opaque disposition only.
 - [x] `Elgato.CameraHubPrompterSelectedChapterChanged` — official WebSocket page explicitly says No Schema Available and defines no properties; implemented exact-source opaque/silent handling; selected/current/previous chapter, chapter name/identifier/count, selection state, prompter/script/channel/device/owner remain unknown; Action trigger variables are not WebSocket schema; adversarial regression tests added (not executed).
 
+#### Field-level traceability refresh — `Elgato.CameraHubPrompterSelectedChapterChanged` (safely opaque)
+
+- Re-opened the official [Streamer.bot WebSocket event page](https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-selected-chapter-changed): it explicitly says **No Schema Available**; its only example is a generic client subscription/logging example.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact `Elgato.CameraHubPrompterSelectedChapterChanged` contract ignores the entire `data` object and remains opaque/silent.
+- Selected/current/previous chapter, chapter name/identifier/count, selection state, prompter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp and all other payload facts remain unknown. Action trigger variables, generated examples and sibling event contracts are not WebSocket schemas.
+- Regression assertions cover documentation traceability, whole-payload suppression, adversarial values, malformed/null payloads, reaction suppression and source isolation. Tests added but not executed.
+
 #### Completed event disposition — `Elgato.CameraHubPrompterSelectedChapterChanged` (safely opaque)
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-selected-chapter-changed
 - The page explicitly says “No Schema Available”; its client subscription/logging example is not a payload contract.
