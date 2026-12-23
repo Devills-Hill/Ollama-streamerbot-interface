@@ -314,7 +314,7 @@ class JournalValidatedRestoreTests(unittest.TestCase):
     def test_partial_active_backup_write_is_removed_without_touching_source(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            active, _, _ = self._fixture(root)
+            active, evidence, _ = self._fixture(root)
             active_bytes = active.read_bytes()
             real_write = os.write
             calls = {"count": 0}
@@ -330,7 +330,7 @@ class JournalValidatedRestoreTests(unittest.TestCase):
                     journal_module._preserve_active_journal_snapshot(
                         active, root, hashlib.sha256(active_bytes).hexdigest())
             recovery = root / "journal-recovery"
-            self.assertEqual(list(recovery.iterdir()), [])
+            self.assertEqual([path.name for path in recovery.iterdir()], [evidence["filename"]])
             self.assertEqual(active.read_bytes(), active_bytes)
 
     def test_restore_rejects_stale_preview_and_keeps_active_file_unchanged(self):
