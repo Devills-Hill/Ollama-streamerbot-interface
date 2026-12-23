@@ -314,18 +314,24 @@ class ActionQueueScheduler:
                     except Exception:
                         self._journal_degraded = True
                         raise
-                job.result = job.runner(job.cancellation)
+                # Cancellation may arrive while the durable running transition is
+                # being committed. Recheck immediately before entering trusted code
+                # so a pre-execution cancellation cannot start external side effects.
                 if job.cancellation.is_set():
                     job.status = "cancelled"
                 else:
-                    execution_status = getattr(getattr(job.result, "status", None), "value",
-                                               getattr(job.result, "status", None))
-                    if execution_status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
-                        job.status = execution_status
-                        if execution_status != "completed":
-                            job.error = "Action execution did not complete successfully."
+                    job.result = job.runner(job.cancellation)
+                    if job.cancellation.is_set():
+                        job.status = "cancelled"
                     else:
-                        job.status = "completed"
+                        execution_status = getattr(getattr(job.result, "status", None), "value",
+                                                   getattr(job.result, "status", None))
+                        if execution_status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
+                            job.status = execution_status
+                            if execution_status != "completed":
+                                job.error = "Action execution did not complete successfully."
+                        else:
+                            job.status = "completed"
             except Exception:
                 job.status = "cancelled" if job.cancellation.is_set() else "failed"
                 job.error = "Action execution failed."
