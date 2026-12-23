@@ -1033,3 +1033,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add definition validation, router behavior and dashboard regression coverage.
 - [ ] Tests have been committed but not executed in this remote session. Browser verification and live provider acceptance remain outstanding. No GitHub Actions.
 - [ ] Next: expand typed configuration to lifecycle and subscription triggers, then implement additional provider-specific sub-actions under explicit capability and authorization gates.
+
+
+### Native Actions — typed subscription trigger filters — December 23, 2026
+
+- [x] Add strict subscription trigger filters for Twitch subscription tier (1000/2000/3000) and gifted versus non-gifted subscriptions.
+- [x] Route normalized subscription, gift, message and end event variants into the shared subscription trigger type; gifted events default to gifted only when the normalized event does not explicitly provide the flag.
+- [x] Add typed dashboard controls for tier and gift status, alongside optional platform/channel/actor filters.
+- [x] Add definition validation, router matching and dashboard regression coverage.
+- [ ] Tests are committed but have not been executed in this remote session. Browser verification and live EventSub acceptance remain outstanding. No GitHub Actions.
+- [ ] Next: add typed filters for raid and follow triggers, then implement additional provider-specific sub-actions under explicit capability and authorization gates.
