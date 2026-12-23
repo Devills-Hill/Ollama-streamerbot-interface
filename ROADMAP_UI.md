@@ -1342,3 +1342,10 @@
 
 
 > December 18, 2026 V1.2 PP-check refusal fix: the explicit `pp_rng_joke` command now bypasses LLM generation after its measurement has been validated and uses a small deterministic, non-graphic fictional joke template. This removes model-dependent safety refusals and consent lectures from this narrow command path while preserving the existing chat delivery, offline-mode, emergency-stop and session-generation pipeline. Added regression coverage asserting no inference call, a fictional penis joke containing the exact result, and rejection of invalid measurements. Static source review only; Python tests and live Twitch delivery remain outstanding.
+
+
+### December 23, 2026 — V1.4 Commands & Redeems workspace foundation
+- [x] Add a normal Stream → STREAM & INTEGRATIONS navigation entry for Commands & Redeems.
+- [x] Add an initial command-profile editor for discovered commands, per-item prompt/template, disabled-by-default activation, role selection, cooldown and a named integer RNG value.
+- [x] Connect the editor to authenticated profile list/save/delete/preview APIs; offline preview is no-send.
+- [ ] Complete redeem event observation, typed live dispatch, richer profile controls, diagnostics/history, accessibility/responsive review and live acceptance. The old Commands & triggers destination and Python passthrough remain until parity is proven.
