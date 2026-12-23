@@ -5496,6 +5496,11 @@ void initialiseDashboardAccess();
      items.splice(destination,0,moved);draggedIndex=null;markDirty();renderDetail();
     });
     row.append(dragHandle);
+    const help=subactionHelp[step.type];
+    const helpDetails=make("details");const helpSummary=make("summary","Help and requirements");helpDetails.append(helpSummary);
+    if(help){[["Purpose",help.purpose],["Configuration",help.settings],["Requirements",help.requirements]].forEach(([label,value])=>{const paragraph=make("p");paragraph.append(make("strong",label+": "),document.createTextNode(value));helpDetails.append(paragraph)})}
+    else helpDetails.append(make("p","No native help is available. Reference-only catalogue items cannot be executed."));
+    row.append(helpDetails);
     const favorite=make("button",state.favoriteTypes.includes(step.type)?"★ Remove favorite":"☆ Add favorite","secondary");favorite.type="button";
     favorite.addEventListener("click",()=>{state.favoriteTypes=state.favoriteTypes.includes(step.type)?state.favoriteTypes.filter(type=>type!==step.type):[...state.favoriteTypes,step.type].slice(-20);saveTypeLists();renderQuickAdd();renderDetail()});row.append(favorite);
     const chooseStep=make("input");chooseStep.type="checkbox";chooseStep.checked=state.selectedSetStepIds.has(step.id);chooseStep.setAttribute("aria-label","Include "+(step.name||step.type)+" in reusable set");
@@ -5775,6 +5780,27 @@ void initialiseDashboardAccess();
  };
  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight"].forEach(id=>byId(id).addEventListener("input",syncDraftField));
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
+ const subactionHelp={
+  "chat.send":{purpose:"Sends a public chat message through the active provider adapter.",settings:"Message template; supports the execution argument and variable interpolation.",requirements:"A connected provider with chat.send capability, outbound permission and all runtime safety gates."},
+  "chat.reply":{purpose:"Replies to the exact chat message that triggered this action.",settings:"Message template; reply target is taken from the verified triggering event, never entered manually.",requirements:"Native Twitch chat event with a real message ID, connected Twitch adapter and chat.reply capability."},
+  "moderation.timeout":{purpose:"Temporarily restricts the triggering user.",settings:"Duration in seconds (1–1,209,600) and optional reason.",requirements:"Verified actor ID from the triggering event and a connected adapter with moderation.timeout capability and moderator authorization."},
+  "moderation.ban":{purpose:"Permanently bans the triggering user.",settings:"Optional reason and explicit operator confirmation.",requirements:"Only enabled chat.command triggers are allowed; execution must carry verified chat-command provenance and permanent-ban authorization."},
+  "moderation.unban":{purpose:"Removes the triggering user's ban.",settings:"No target field is accepted; target comes from the verified event actor.",requirements:"Verified actor ID, moderation.unban capability and moderator authorization."},
+  "delay":{purpose:"Waits before continuing to the next sub-action.",settings:"Delay duration in milliseconds, bounded by the execution deadline.",requirements:"Runs within the action's shared deadline and cancellation budget."},
+  "random.number":{purpose:"Generates a random integer for use by later steps.",settings:"Inclusive minimum and maximum values.",requirements:"Minimum must not exceed maximum; result is stored in the execution variable scope."},
+  "variable.set":{purpose:"Creates or replaces a variable in this execution scope.",settings:"Variable name and JSON-compatible value; later steps can interpolate it.",requirements:"Changes are local to this execution and child scopes inherit parent values read-only."},
+  "variable.increment":{purpose:"Adds a numeric amount to an execution variable.",settings:"Variable name and finite numeric increment amount.",requirements:"The existing value must be numeric; writes remain scoped to this execution."},
+  "log.write":{purpose:"Writes a diagnostic message to the application log.",settings:"Message template and Debug, Information, Warning or Error severity.",requirements:"Writes only to the application logger; arbitrary file paths are not supported."},
+  "action.run":{purpose:"Runs another saved native action inline as a nested action.",settings:"Select the target action ID and optional validated argument object.",requirements:"Target must exist and be enabled; cycles, nesting depth, shared step budget and deadline are enforced."},
+  "group":{purpose:"Organizes steps into a nested sequential or weighted-random group.",settings:"Group name and optional random selection mode; child weights control selection probability.",requirements:"Nested depth and shared execution budgets are bounded; empty or all-disabled random groups have no side effects."}
+ };
+ const renderSubactionHelp=type=>{
+  const node=byId("actions-step-help"),help=subactionHelp[type];
+  if(!node)return;
+  node.replaceChildren();
+  if(!help){node.textContent="No native help is available for this type. Reference-catalogue entries are documentation-only and cannot be executed.";return}
+  [["Purpose",help.purpose],["Configuration",help.settings],["Requirements",help.requirements]].forEach(([label,value])=>{const line=make("p");line.append(make("strong",label+": "),document.createTextNode(value));node.append(line)});
+ };
  const appendStep=(items,type,value)=>{
   let config={};
   if(type==="chat.send"||type==="chat.reply")config={message:value||""};
@@ -5791,6 +5817,8 @@ void initialiseDashboardAccess();
   recordRecentType(type);
  };
  const recordRecentType=type=>{state.recentTypes=[type,...state.recentTypes.filter(item=>item!==type)].slice(0,5);saveTypeLists();renderQuickAdd()};
+ byId("actions-step-type").addEventListener("change",()=>renderSubactionHelp(byId("actions-step-type").value));
+ renderSubactionHelp(byId("actions-step-type").value);
  byId("actions-add-step").addEventListener("click",()=>{
   const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();
   let target=a.subactions;if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetGroupId=null}
