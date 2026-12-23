@@ -185,6 +185,13 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual(result["category"], "data_directory_scan_failed")
             self.assertEqual(candidate.read_bytes(), b"preserve me")
 
+    def test_interrupted_restore_temp_inventory_tolerates_candidate_removed_before_stat(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("recovery_checkpoint_outbox.os.stat", side_effect=FileNotFoundError("removed")):
+                result = inspect_interrupted_restore_temps(directory)
+            self.assertEqual(result["status"], "clear")
+            self.assertEqual(result["count"], 0)
+
     def test_interrupted_restore_temp_inventory_closes_duplicate_fd_when_scandir_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             duplicated = []
