@@ -175,3 +175,13 @@ Twitch is the first direct provider and the reference implementation.
 - [ ] Provider-neutral interfaces, registry and normalized event bus are not implemented. This inventory is documentation only.
 - [ ] V1.4 tests/live evidence remain outstanding. Native Twitch OAuth, EventSub, chat input/output and live acceptance have not started.
 - [ ] Next code gate: extract a minimal provider interface and normalized envelope with contract tests, while retaining the current Streamer.bot adapter unchanged. No GitHub Actions were added or used.
+
+
+## First provider-neutral contract implementation — December 23, 2026
+
+- [x] Added `provider_contracts.py` with provider/account identity, versioned normalized event envelope, explicit capability states, delivery results and a minimal adapter lifecycle Protocol.
+- [x] Normalized event envelopes bound and validate identifiers, JSON-compatible payload size and contract version.
+- [x] Delivery identity remains optional. The contract returns no deduplication key when an adapter cannot supply a verified delivery ID; it does not fabricate exactly-once semantics.
+- [x] Added `tests/test_provider_contracts.py` for identity validation, event normalization, optional delivery identity, payload/version bounds, capability states and delivery-result validation.
+- [ ] These tests have been added but not executed. No runtime is wired to the new contract yet; the existing Streamer.bot path is unchanged.
+- [ ] Next: add an adapter wrapper around the existing transport and contract tests proving it emits normalized events, without moving provider-specific packet parsing into the domain layer.
