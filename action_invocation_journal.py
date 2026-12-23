@@ -541,6 +541,16 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
 
 
 
+class JournalEvidenceChecksumMismatch(ValueError):
+    """A retained pre-restore backup no longer matches its filename-bound digest."""
+
+    def __init__(self, filename: str, expected_sha256: str, actual_sha256: str) -> None:
+        super().__init__("Forensic backup checksum does not match its recorded digest.")
+        self.filename = filename
+        self.expected_sha256 = expected_sha256
+        self.actual_sha256 = actual_sha256
+
+
 class JournalCandidateCleanupError(OSError):
     """An incomplete hidden candidate temporary could not be removed."""
 
@@ -593,6 +603,15 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
                 raise OSError("Preserved evidence changed or exceeded its limit while copying.")
         finally:
             os.close(source_fd)
+
+        # New pre-restore backups bind their expected digest into the immutable
+        # filename. Never promote a backup whose bytes no longer match it.
+        if evidence_filename.startswith("native_action_invocations-pre-restore-"):
+            suffix = evidence_filename[:-len(".evidence")].rsplit("-", 1)[-1]
+            if len(suffix) == 64 and all(ch in "0123456789abcdef" for ch in suffix):
+                actual_digest = hashlib.sha256(payload).hexdigest()
+                if actual_digest != suffix:
+                    raise JournalEvidenceChecksumMismatch(evidence_filename, suffix, actual_digest)
 
         token = uuid.uuid4().hex
         name = f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{token}.candidate"
