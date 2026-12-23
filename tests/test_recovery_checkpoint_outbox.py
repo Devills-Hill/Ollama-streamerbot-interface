@@ -138,14 +138,14 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
     def test_interrupted_restore_temp_inventory_is_read_only_and_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            names = [".recovery-checkpoint-outbox-restore-" + format(index, "024x") + ".tmp" for index in range(18)]
+            names = [".recovery-checkpoint-outbox-restore-" + format(index, "032x") + ".tmp" for index in range(18)]
             for name in names:
                 (root / name).write_bytes(b"unfinished restore bytes")
             unrelated = root / ".recovery-checkpoint-outbox-restore-not-a-token.tmp"
             unrelated.write_bytes(b"unrelated")
-            matching_symlink = root / (".recovery-checkpoint-outbox-restore-" + "f" * 24 + ".tmp")
+            matching_symlink = root / (".recovery-checkpoint-outbox-restore-" + "f" * 32 + ".tmp")
             matching_symlink.symlink_to(unrelated)
-            matching_directory = root / (".recovery-checkpoint-outbox-restore-" + "e" * 24 + ".tmp")
+            matching_directory = root / (".recovery-checkpoint-outbox-restore-" + "e" * 32 + ".tmp")
             matching_directory.mkdir()
             before = {name: (root / name).read_bytes() for name in names}
             result = inspect_interrupted_restore_temps(root)
