@@ -3727,3 +3727,16 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Require the candidate archive to end exactly at the trusted checkpoint; unanchored tail records are preserved only in the old-file evidence and are not silently reintroduced.
 - [x] Block further recovery-audit appends in the current process after chain installation until a fresh backend process reloads and validates the restored file.
 - [x] Add regression coverage for trusted-boundary export, unanchored-tail rejection, healthy-chain refusal and restart-only write boundary.
+
+
+## Native Actions — coordinated audit, trusted anchor and checkpoint outbox recovery — December 23, 2026
+
+- [x] Treat the append-only audit chain, independent trusted checkpoint anchor and durable delivery outbox as one coordinated recovery boundary.
+- [x] Validate every retained pending/delivered/exhausted outbox checkpoint against the active audit chain before delivery startup.
+- [x] Cross-check delivered outbox history against the independent anchor; a delivered checkpoint ahead of the anchor blocks delivery.
+- [x] Reject a pending checkpoint behind or forked from the trusted anchor rather than silently retrying or discarding it.
+- [x] Reconcile the exact pending checkpoint matching the trusted anchor to delivered history after a crash between anchor persistence and outbox completion; persist reconciliation without another network send.
+- [x] Preserve normal delivery only for pending checkpoints newer than the trusted anchor after all three stores validate.
+- [x] Document coordinated backup, restore order, mismatch handling and no-manual-edit/no-replay requirements.
+- [x] Add regression coverage for matching-anchor reconciliation, pending-behind-anchor rejection and delivered-ahead-of-anchor rejection.
+- [ ] Execute focused outbox, recovery-audit and webapp test suites; validate crash recovery and filesystem durability in deployment. No GitHub Actions.
