@@ -178,5 +178,17 @@ class ActionInvocationJournalTests(unittest.TestCase):
 
 
 
+    def test_unavailable_journal_snapshot_exposes_safe_failure_category(self):
+        from action_invocation_journal import UnavailableActionInvocationJournal
+        journal = UnavailableActionInvocationJournal("storage_unavailable")
+        snapshot = journal.snapshot()
+        self.assertEqual(snapshot["status"], "unavailable")
+        self.assertEqual(snapshot["category"], "storage_unavailable")
+        self.assertEqual(snapshot["recovery"]["status"], "unavailable")
+        self.assertFalse(snapshot["recovery"]["replayed"])
+        self.assertEqual(snapshot["records"], [])
+
+
+
 if __name__ == "__main__":
     unittest.main()
