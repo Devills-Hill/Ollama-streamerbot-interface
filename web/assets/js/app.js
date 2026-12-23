@@ -5380,7 +5380,7 @@ void initialiseDashboardAccess();
  const select=id=>{state.selectedId=id;render();status("Editing a local draft. Changes are not persisted until Save action is selected.")};
  const load=async()=>{
   try{const data=await api("/api/v1/actions/definitions",{feedback:false});state.revision=data.revision;state.actions=data.actions;state.dirty=false;state.selectedId=state.actions[0]?.id||null;render();status("Loaded "+state.actions.length+" saved action definition(s). Definitions are inert and cannot execute.");}
-  catch(error){status("Could not load native actions: "+error.message)}
+  catch(error){state.loaded=false;status("Could not load native actions: "+error.message)}
  };
  const newAction=()=>{
   if(state.dirty&&!window.confirm("Discard the unsaved action draft?"))return;
@@ -5402,7 +5402,19 @@ void initialiseDashboardAccess();
  };
  byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);
  byId("actions-search").addEventListener("input",render);
- ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight"].forEach(id=>byId(id).addEventListener("input",markDirty));
+ const syncDraftField=event=>{
+  const a=selected();if(!a)return;const id=event.currentTarget.id;const value=event.currentTarget.type==="checkbox"?event.currentTarget.checked:event.currentTarget.value;
+  if(id==="actions-name")a.name=value;
+  else if(id==="actions-group")a.group=value;
+  else if(id==="actions-queue")a.options.queue=value;
+  else if(id==="actions-enabled"){a.enabled=value;a.options.enabled=value}
+  else if(id==="actions-concurrent")a.options.concurrent=value;
+  else if(id==="actions-always-run")a.options.always_run=value;
+  else if(id==="actions-exclude-history")a.options.exclude_from_history=value;
+  else if(id==="actions-weight")a.options.random_weight=Number(value);
+  markDirty();
+ };
+ ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight"].forEach(id=>byId(id).addEventListener("input",syncDraftField));
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
  byId("actions-add-step").addEventListener("click",()=>{
   const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();let config={};
