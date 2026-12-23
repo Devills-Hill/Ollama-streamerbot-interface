@@ -1267,3 +1267,41 @@ class PreRestoreBackupChecksumVerificationTests(unittest.TestCase):
             item = journal_module.inspect_pre_restore_backups(recovery)["items"][0]
             self.assertEqual(item["checksum_status"], "verified")
             self.assertEqual(item["sha256"], digest)
+
+
+class ForensicBackupPromotionSafetyTests(unittest.TestCase):
+    def test_checksum_mismatched_backup_cannot_be_promoted_to_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            original = b'{"schema_version":1,"revision":0,"records":[]}'
+            expected = hashlib.sha256(original).hexdigest()
+            backup = recovery / f"native_action_invocations-pre-restore-test-{expected}.evidence"
+            backup.write_bytes(b'{"schema_version":1,"revision":0,"records":[]} ')
+            backup.chmod(0o600)
+            before = backup.read_bytes()
+            with self.assertRaises(journal_module.JournalEvidenceChecksumMismatch) as raised:
+                create_journal_restore_candidate(root, backup.name)
+            self.assertEqual(raised.exception.expected_sha256, expected)
+            self.assertEqual(raised.exception.actual_sha256, hashlib.sha256(before).hexdigest())
+            self.assertEqual(backup.read_bytes(), before)
+            self.assertEqual(list(recovery.glob("*.candidate")), [])
+
+    def test_verified_backup_can_be_copied_without_changing_original(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            payload = json.dumps({"schema_version": 1, "revision": 0, "records": []},
+                                 separators=(",", ":")).encode()
+            digest = hashlib.sha256(payload).hexdigest()
+            backup = recovery / f"native_action_invocations-pre-restore-test-{digest}.evidence"
+            backup.write_bytes(payload)
+            backup.chmod(0o600)
+            result = create_journal_restore_candidate(root, backup.name)
+            self.assertEqual(result["status"], "created")
+            self.assertEqual(backup.read_bytes(), payload)
+            candidate = recovery / result["filename"]
+            self.assertEqual(candidate.read_bytes(), payload)
+            self.assertEqual(result["sha256"], digest)
