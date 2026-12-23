@@ -291,6 +291,150 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
         return {"status": "not_preserved", "category": category, "source_unchanged": True}
 
 
+def inspect_journal_evidence(directory: str | Path, filename: str, *, max_records: int = MAX_RECORDS) -> dict[str, Any]:
+    """Validate a named evidence copy and return a non-sensitive restore preview."""
+    if (not isinstance(filename, str) or not filename.startswith("native_action_invocations-")
+            or not filename.endswith(".evidence") or Path(filename).name != filename
+            or len(filename) > 160):
+        raise ValueError("Invalid journal evidence filename.")
+    root = Path(directory) / "journal-recovery"
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(root / filename, flags)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+            raise ValueError("Journal evidence is unsafe or oversized.")
+        if os.name == "posix" and info.st_mode & 0o077:
+            raise PermissionError("Journal evidence permissions are too broad.")
+        chunks = []
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        payload = b"".join(chunks)
+        after = os.fstat(fd)
+        if (after.st_ino, after.st_size, after.st_mtime_ns) != (info.st_ino, info.st_size, info.st_mtime_ns):
+            raise OSError("Journal evidence changed during validation.")
+    finally:
+        os.close(fd)
+    if len(payload) != info.st_size or len(payload) > MAX_BYTES:
+        raise ValueError("Journal evidence size changed or exceeds its limit.")
+    try:
+        doc = json.loads(payload.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Journal evidence is not valid UTF-8 JSON.") from exc
+    if (not isinstance(doc, dict) or doc.get("schema_version") != SCHEMA_VERSION
+            or isinstance(doc.get("revision"), bool) or not isinstance(doc.get("revision"), int)
+            or doc["revision"] < 0 or not isinstance(doc.get("records"), list)
+            or len(doc["records"]) > max_records):
+        raise ValueError("Journal evidence schema is invalid.")
+    seen = set()
+    for item in doc["records"]:
+        if (not isinstance(item, dict) or set(item) - {"job_id", "action_id", "queue_id", "status", "created_at", "updated_at", "acknowledged_at"}
+                or any(not isinstance(item.get(key), str) or not 1 <= len(item[key]) <= limit
+                       for key, limit in (("job_id", 64), ("action_id", 128), ("queue_id", 64),
+                                          ("status", 16), ("created_at", 64), ("updated_at", 64)))
+                or item["status"] not in {"pending", "running"} | TERMINAL
+                or ("acknowledged_at" in item and (not isinstance(item["acknowledged_at"], str) or len(item["acknowledged_at"]) > 64))
+                or item["job_id"] in seen):
+            raise ValueError("Journal evidence contains an invalid or duplicate record.")
+        seen.add(item["job_id"])
+    counts = {}
+    for item in doc["records"]:
+        counts[item["status"]] = counts.get(item["status"], 0) + 1
+    return {"filename": filename, "sha256": hashlib.sha256(payload).hexdigest(),
+            "size_bytes": len(payload), "revision": doc["revision"], "retained": len(doc["records"]),
+            "status_counts": counts, "active_outcomes_to_mark_interrupted": counts.get("pending", 0) + counts.get("running", 0),
+            "valid": True}
+
+
+def restore_journal_evidence(directory: str | Path, active_path: str | Path, filename: str,
+                             expected_evidence_sha256: str, expected_active_sha256: str) -> dict[str, Any]:
+    """Install a validated evidence copy only after preview-bound operator confirmation.
+
+    Every pending/running record is converted to interrupted before installation.
+    The evidence copy is never modified. The caller must restart the application;
+    the current in-memory unavailable scheduler is never hot-swapped.
+    """
+    preview = inspect_journal_evidence(directory, filename)
+    if preview["sha256"] != expected_evidence_sha256:
+        raise ValueError("Journal evidence changed after preview.")
+    target = Path(active_path)
+    active_hash = None
+    try:
+        fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except FileNotFoundError:
+        pass
+    else:
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+                raise ValueError("Active journal is unsafe or oversized.")
+            raw = b""
+            while len(raw) <= MAX_BYTES:
+                part = os.read(fd, min(65536, MAX_BYTES + 1 - len(raw)))
+                if not part:
+                    break
+                raw += part
+            if len(raw) > MAX_BYTES:
+                raise ValueError("Active journal exceeds its size limit.")
+            active_hash = hashlib.sha256(raw).hexdigest()
+        finally:
+            os.close(fd)
+    if active_hash != expected_active_sha256:
+        raise ValueError("Active journal changed after preview.")
+    source = Path(directory) / "journal-recovery" / filename
+    source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        chunks = []
+        while True:
+            part = os.read(source_fd, 65536)
+            if not part:
+                break
+            chunks.append(part)
+        payload = b"".join(chunks)
+    finally:
+        os.close(source_fd)
+    doc = json.loads(payload.decode("utf-8"))
+    now = _now()
+    changed = 0
+    for item in doc["records"]:
+        if item["status"] in {"pending", "running"}:
+            item["status"] = "interrupted"
+            item["updated_at"] = now
+            changed += 1
+    doc["revision"] += 1
+    encoded = json.dumps(doc, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("utf-8")
+    if len(encoded) > MAX_BYTES:
+        raise ValueError("Restored journal exceeds its size limit.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=".action-invocations-restore-", suffix=".tmp", dir=str(target.parent))
+    try:
+        if hasattr(os, "fchmod"):
+            os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, target)
+        if os.name == "posix":
+            directory_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+    except Exception:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
+    return {"restored": True, "filename": filename, "sha256": hashlib.sha256(payload).hexdigest(),
+            "interrupted_count": changed, "retained": len(doc["records"]),
+            "restart_required": True, "replayed": False}
+
+
 class UnavailableActionInvocationJournal:
     """Fail-closed sentinel used when the durable journal cannot be opened safely."""
 
