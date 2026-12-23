@@ -240,3 +240,20 @@ class ActionExecutionOutcomeQueueStatusTests(unittest.TestCase):
             self.assertEqual(tuple(found[job_id] for job_id in ids), expected)
         finally:
             scheduler.shutdown(wait=True)
+
+class LiveQueueProgressTests(unittest.TestCase):
+    def test_progress_is_bounded_and_only_mutates_running_jobs(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        started, release = threading.Event(), threading.Event()
+        try:
+            job_id = scheduler.submit("action", lambda cancel: (started.set(), release.wait(2)))
+            self.assertTrue(started.wait(1))
+            payload = {"step_id": "step-1", "step_type": "delay", "step_name": "Waiting", "state": "running"}
+            self.assertTrue(scheduler.update_progress(job_id, payload))
+            job = next(item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id)
+            self.assertEqual(job["progress"], payload)
+            self.assertFalse(scheduler.update_progress(job_id, {**payload, "config": "secret"}))
+            release.set()
+        finally:
+            release.set()
+            scheduler.shutdown(wait=True)
