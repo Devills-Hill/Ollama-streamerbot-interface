@@ -241,6 +241,17 @@
    <button type="button" id="actions-import-subaction-sets-button" class="secondary">Import package</button>
   </div>
   <p class="muted">To edit a template's steps, insert it into an action, edit the steps, then select the desired steps (or leave none selected to replace the template with the full workflow) and choose Update selected set. Template edits never modify existing actions automatically.</p>
+  <section class="card" aria-labelledby="actions-subaction-set-recovery-heading" style="margin-top:10px">
+   <h4 id="actions-subaction-set-recovery-heading">Reusable-set storage recovery</h4>
+   <p class="muted">Inspect storage without changing it. Restoration is available only when the active library is missing or damaged and a validated last-known-good backup exists. Damaged bytes are preserved as a separate evidence file before restoration.</p>
+   <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+    <button type="button" id="actions-subaction-set-recovery-inspect" class="secondary">Inspect storage</button>
+    <label>Confirmation phrase <input id="actions-subaction-set-recovery-confirmation" maxlength="64" autocomplete="off" placeholder="RESTORE_LAST_GOOD_REUSABLE_SETS"></label>
+    <button type="button" id="actions-subaction-set-recovery-restore" class="danger" disabled>Restore last-known-good library</button>
+   </div>
+   <pre id="actions-subaction-set-recovery-report" class="muted" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere">Storage has not been inspected.</pre>
+  </section>
+
   <div class="row" style="gap:6px;margin:6px 0"><button type="button" id="actions-paste-subaction" class="secondary" disabled>Paste sub-action</button></div><div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><button type="button" id="actions-subaction-select-all" class="secondary" disabled>Select all</button><button type="button" id="actions-subaction-clear-selection" class="secondary" disabled>Clear selection</button><button type="button" id="actions-subaction-move-up-selected" class="secondary" disabled>Move selected up</button><button type="button" id="actions-subaction-move-down-selected" class="secondary" disabled>Move selected down</button><button type="button" id="actions-subaction-enable-selected" class="secondary" disabled>Enable selected</button><button type="button" id="actions-subaction-disable-selected" class="secondary" disabled>Disable selected</button><button type="button" id="actions-subaction-duplicate-selected" class="secondary" disabled>Duplicate selected</button><button type="button" id="actions-subaction-delete-selected" class="secondary" disabled>Delete selected</button></div><div id="actions-subactions" class="muted">Select an action to build its workflow.</div>
   <details class="actions-reference-browser" style="margin-top:12px"><summary>Browse Core reference catalogue (82 entries)</summary>
    <p class="muted">Documentation reference only. These entries are not executable native sub-actions unless separately implemented and reviewed.</p>
