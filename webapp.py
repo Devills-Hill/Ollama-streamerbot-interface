@@ -51,7 +51,7 @@ from moderation_audit import ModerationAuditStore
 from action_recovery_audit import (RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery, RecoveryAuditIntegrityError, preserve_unavailable_anchor_evidence, preserve_unavailable_audit_evidence)
 from recovery_checkpoint_webhook import CheckpointWebhookPublisher
 from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox, inspect_pre_restore_evidence
-from coordinated_recovery import (build_coordinated_recovery_preview, apply_coordinated_recovery, read_coordinated_recovery_transaction, inspect_coordinated_recovery_transaction)
+from coordinated_recovery import (build_coordinated_recovery_preview, apply_coordinated_recovery, read_coordinated_recovery_transaction, inspect_coordinated_recovery_transaction, preview_coordinated_recovery_resolution, finalize_coordinated_recovery_resolution)
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
 from action_trigger_router import NativeActionTriggerRouter
@@ -2359,7 +2359,7 @@ class Handler(BaseHTTPRequestHandler):
             body_limit = 5 * 1024 * 1024
         elif self.path == "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview":
             body_limit = 6 * 1024 * 1024
-        elif self.path == "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply":
+        elif self.path in {"/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve"}:
             body_limit = 6 * 1024 * 1024
         if length <= 0 or length > body_limit:
             raise ValueError("Request body is empty or too large")
@@ -3218,7 +3218,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -3261,7 +3261,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"stopped": True, "runtime": snapshot})
             return
         transaction = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
-        if transaction.get("status") not in {"clear", "completed"} or transaction.get("restart_required") is True:
+        resolution_paths = {"/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve"}
+        if (self.path not in resolution_paths and (transaction.get("status") not in {"clear", "completed"} or transaction.get("restart_required") is True)):
             self.send_json(503, {
                 "error": "Writes are blocked by coordinated recovery. Preserve all recovery stores and evidence; restart only after a completed transaction or resolve an incomplete transaction.",
                 "transaction": transaction, "restart_required": True, "replayed": False,
@@ -5239,6 +5240,69 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 except OSError:
                     self.send_json(503, {"error": "Local recovery audit storage is unavailable.", "replayed": False})
+                    return
+                self.send_json(200, result)
+                return
+            if self.path == "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview":
+                if not isinstance(payload, dict) or set(payload) != {"archive", "checkpoint", "outbox_backup"}:
+                    self.send_json(400, {"error": "The original archive, checkpoint and outbox backup are required."})
+                    return
+                try:
+                    result = preview_coordinated_recovery_resolution(
+                        payload["archive"], payload["checkpoint"], payload["outbox_backup"],
+                        marker_path=RECOVERY_COORDINATED_TRANSACTION_PATH,
+                        audit_store=RECOVERY_AUDIT_STORE,
+                        archive_recovery=RECOVERY_AUDIT_ARCHIVE_RECOVERY,
+                        anchor_store=RECOVERY_AUDIT_ANCHOR,
+                        outbox=RECOVERY_CHECKPOINT_OUTBOX,
+                    )
+                except RecoveryAuditIntegrityError:
+                    self.send_json(409, {"error": "Resolution is not safe; component targets or transaction evidence do not match.", "replayed": False})
+                    return
+                except (ValueError, TypeError, KeyError):
+                    self.send_json(400, {"error": "Resolution documents are invalid."})
+                    return
+                except (OSError, RuntimeError):
+                    self.send_json(503, {"error": "Recovery component verification is unavailable.", "replayed": False})
+                    return
+                self.send_json(200, result)
+                return
+            if self.path == "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve":
+                if (not isinstance(payload, dict)
+                        or set(payload) != {"archive", "checkpoint", "outbox_backup", "resolution_id", "confirmation"}
+                        or payload.get("confirmation") != "FINALIZE_COORDINATED_RECOVERY"):
+                    self.send_json(400, {"error": "Exact finalization confirmation, resolution_id and original recovery documents are required."})
+                    return
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                    if runtime is not None:
+                        runtime_state = runtime.snapshot()
+                        service = getattr(runtime, "native_action_service", None)
+                        scheduler = getattr(service, "scheduler", None)
+                        queue_state = scheduler.lifecycle_snapshot() if scheduler is not None else {}
+                        if (runtime_state.get("running") is True or queue_state.get("pending_jobs", 0) > 0 or queue_state.get("running_jobs", 0) > 0):
+                            self.send_json(409, {"error": "Runtime must remain stopped with all native action queues idle during transaction resolution."})
+                            return
+                try:
+                    result = finalize_coordinated_recovery_resolution(
+                        payload["archive"], payload["checkpoint"], payload["outbox_backup"],
+                        payload["resolution_id"], confirmed=True,
+                        marker_path=RECOVERY_COORDINATED_TRANSACTION_PATH,
+                        audit_store=RECOVERY_AUDIT_STORE,
+                        archive_recovery=RECOVERY_AUDIT_ARCHIVE_RECOVERY,
+                        anchor_store=RECOVERY_AUDIT_ANCHOR,
+                        outbox=RECOVERY_CHECKPOINT_OUTBOX,
+                    )
+                    global RECOVERY_COORDINATED_TRANSACTION
+                    RECOVERY_COORDINATED_TRANSACTION = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
+                except RecoveryAuditIntegrityError:
+                    self.send_json(409, {"error": "Resolution preview is stale or one or more components do not match the recorded target.", "replayed": False})
+                    return
+                except (ValueError, TypeError, KeyError):
+                    self.send_json(400, {"error": "Resolution confirmation or recovery documents are invalid."})
+                    return
+                except (OSError, RuntimeError):
+                    self.send_json(503, {"error": "Transaction finalization could not be durably recorded; keep runtime stopped.", "restart_required": True, "replayed": False})
                     return
                 self.send_json(200, result)
                 return
