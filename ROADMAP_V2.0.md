@@ -4250,4 +4250,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Serialize delete and duplicate against Save All using an explicit in-flight state, disabled controls and handler-level guards.
 - [x] Keep ordinary local draft editing and selection available during Save All; existing reconciliation preserves those local changes without allowing concurrent store mutations to invalidate the save revision or resurrect deleted definitions.
 - [x] Add source-contract regression coverage for in-flight guards, control state and both operation handlers.
+- [x] Restore delete/duplicate control state through the existing dashboard-session gate after Save All completes, including access expiry during the request sequence.
 - [ ] Execute focused tests and browser-check delete/duplicate immediately before, during and after Save All, including partial failure. No GitHub Actions.
