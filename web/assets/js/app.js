@@ -5959,7 +5959,7 @@ void initialiseDashboardAccess();
  byId("actions-undo").addEventListener("click",undoDraft);byId("actions-redo").addEventListener("click",redoDraft);
  bindBulkControls("trigger");bindBulkControls("subaction");
  byId("actions-paste-trigger").addEventListener("click",()=>{const a=selected();if(a&&state.clipboard?.kind==="trigger")pasteEditorItem("trigger",a.triggers,a.triggers.length)});
- byId("actions-paste-subaction").addEventListener("click",()=>{const a=selected();if(a&&state.clipboard?.kind==="subaction")pasteEditorItem("subaction",a.subactions,a.subactions.length)});
+ byId("actions-paste-subaction").addEventListener("click",()=>{const a=selected();if(!a||state.clipboard?.kind!=="subaction")return;const destination=consumeInsertionTarget(a);if(destination)pasteEditorItem("subaction",destination,destination.length)});
  byId("actions-run").addEventListener("click",async()=>{
   const a=selected();if(!a||state.dirty)return;
   if(!window.confirm("Queue the saved action '"+a.name+"' for execution? Runtime safety checks must pass and the action may perform its configured operations."))return;
