@@ -305,7 +305,7 @@ def read_coordinated_recovery_transaction(path: str | Path) -> dict:
                 ))
                 or not isinstance(document["components"], dict)
                 or set(document["components"]) != {"audit_chain", "checkpoint_outbox"}
-                or any(value not in {"not_started", "kept", "installed"} for value in document["components"].values())
+                or any(value not in {"not_started", "kept", "installed", "verified"} for value in document["components"].values())
                 or not isinstance(document["started_at"], str) or not isinstance(document["updated_at"], str)
                 or document["error_category"] is not None and not isinstance(document["error_category"], str)):
             raise ValueError("Invalid coordinated recovery marker schema.")
@@ -486,3 +486,125 @@ def inspect_coordinated_recovery_transaction(
         "replayed": False,
         "guidance": guidance,
     }
+
+
+def preview_coordinated_recovery_resolution(
+    archive: dict,
+    checkpoint: dict,
+    outbox_backup: dict,
+    *,
+    marker_path: str | Path,
+    audit_store,
+    archive_recovery,
+    anchor_store,
+    outbox,
+) -> dict:
+    """Preview finalization only when both durable components already match the recorded target."""
+    with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+        transaction = read_coordinated_recovery_transaction(marker_path)
+        if transaction.get("status") != "applying" or transaction.get("restart_required") is not False:
+            raise RecoveryAuditIntegrityError("Only an interrupted transaction from an earlier process can be resolved.")
+        target = transaction.get("target")
+        if not isinstance(target, dict):
+            raise RecoveryAuditIntegrityError("This legacy transaction lacks target fingerprints and cannot be safely resolved automatically.")
+        validated_archive = _validate_recovery_archive(archive)
+        trusted = _validate_checkpoint(checkpoint)
+        outbox_document, _ = outbox._validate_backup(outbox_backup)
+        if (validated_archive["archive_sha256"] != target["archive_sha256"]
+                or trusted["checkpoint_id"] != target["checkpoint_id"]
+                or outbox_backup["document_sha256"] != target["input_outbox_document_sha256"]):
+            raise RecoveryAuditIntegrityError("Resolution inputs do not match the immutable targets recorded before the interrupted apply.")
+        anchor_document = anchor_store._read_locked()
+        if anchor_document is None or anchor_document.get("checkpoint") != trusted:
+            raise RecoveryAuditIntegrityError("The trusted anchor no longer matches the recorded recovery checkpoint.")
+        audit_verification = audit_store.verify_checkpoint(trusted)
+        audit_matches = audit_verification.get("matched") is True
+        audit_fingerprint = archive_recovery._active_fingerprint()
+        try:
+            active_outbox = outbox.export_backup()
+            active_outbox_sha256 = active_outbox["document_sha256"]
+            active_outbox_revision = active_outbox["document"]["revision"]
+        except Exception:
+            active_outbox_sha256 = None
+            active_outbox_revision = None
+        outbox_matches = (
+            isinstance(active_outbox_sha256, str)
+            and hmac.compare_digest(active_outbox_sha256, target["installed_outbox_document_sha256"])
+        )
+        anchor_state = anchor_store.snapshot()
+        ready = audit_matches and outbox_matches and anchor_state.get("status") == "pinned"
+        material = {
+            "transaction_id": transaction["transaction_id"],
+            "target": target,
+            "audit_fingerprint": audit_fingerprint,
+            "audit_matches": audit_matches,
+            "outbox_document_sha256": active_outbox_sha256,
+            "outbox_revision": active_outbox_revision,
+            "anchor_checkpoint_id": anchor_state.get("checkpoint_id"),
+            "ready": ready,
+        }
+        resolution_id = hashlib.sha256(_audit_canonical(material)).hexdigest()
+        return {
+            "status": "ready" if ready else "blocked",
+            "resolution_id": resolution_id,
+            "transaction_id": transaction["transaction_id"],
+            "components": {
+                "audit_chain": {"matches_target": audit_matches, "status": "verified" if audit_matches else "mismatch"},
+                "trusted_anchor": {"status": anchor_state.get("status"), "checkpoint_id": anchor_state.get("checkpoint_id")},
+                "checkpoint_outbox": {
+                    "matches_target": outbox_matches,
+                    "status": "verified" if outbox_matches else "mismatch_or_unavailable",
+                    "revision": active_outbox_revision,
+                },
+            },
+            "automatic_resume": False,
+            "automatic_repair": False,
+            "replayed": False,
+            "can_finalize_without_replacement": ready,
+            "guidance": (
+                "Both durable components match the exact targets recorded before interruption. You may explicitly finalize the transaction without replacing either component."
+                if ready else
+                "At least one component cannot be proven to match the recorded target. Do not finalize or retry apply. Preserve all stores and use a separately reviewed component-specific recovery procedure."
+            ),
+        }
+
+
+def finalize_coordinated_recovery_resolution(
+    archive: dict,
+    checkpoint: dict,
+    outbox_backup: dict,
+    resolution_id: str,
+    *,
+    confirmed: bool,
+    marker_path: str | Path,
+    audit_store,
+    archive_recovery,
+    anchor_store,
+    outbox,
+) -> dict:
+    if confirmed is not True or not isinstance(resolution_id, str) or not re.fullmatch(r"[0-9a-f]{64}", resolution_id):
+        raise ValueError("Exact coordinated resolution confirmation and preview identifier are required.")
+    with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+        preview = preview_coordinated_recovery_resolution(
+            archive, checkpoint, outbox_backup, marker_path=marker_path,
+            audit_store=audit_store, archive_recovery=archive_recovery,
+            anchor_store=anchor_store, outbox=outbox,
+        )
+        if preview["status"] != "ready" or not hmac.compare_digest(preview["resolution_id"], resolution_id):
+            raise RecoveryAuditIntegrityError("Resolution preview is blocked or stale.")
+        transaction = read_coordinated_recovery_transaction(marker_path)
+        transaction["status"] = "completed"
+        transaction["boot_id"] = _PROCESS_BOOT_ID
+        transaction["updated_at"] = datetime.now().astimezone().isoformat()
+        transaction["components"] = {"audit_chain": "verified", "checkpoint_outbox": "verified"}
+        transaction["error_category"] = None
+        _write_transaction_marker(marker_path, transaction)
+        audit_store.require_restart_after_restore()
+        return {
+            "status": "completed",
+            "transaction_id": transaction["transaction_id"],
+            "components": dict(transaction["components"]),
+            "restart_required": True,
+            "replacements_performed": False,
+            "replayed": False,
+        }
