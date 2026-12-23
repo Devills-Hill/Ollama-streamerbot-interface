@@ -1,3 +1,12 @@
+## Development update — user-confirmed backend startup and Streamer.bot connection — 2026-12-23
+
+- User rebuilt the backend image and started the backend container successfully.
+- Supplied backend logs confirm Waitress is serving on port 8000, Streamer.bot 1.0.7 connected, event subscriptions were acknowledged, OBS state reconciliation completed with the stream offline, and capability discovery reported 6/6 endpoints available.
+- No startup/import errors appear in the supplied 100-line log excerpt. This confirms backend startup and connection only; it does not establish full event-handler correctness, regression-suite success, or V1.3 release acceptance.
+- A successful py_compile result was not included in the supplied output, so compilation is not independently marked verified here.
+- Next validation gates remain the Python compile result (if not already run), full regression suite, targeted event/runtime checks, installed-instance catalogue drift review where available, and controlled live acceptance.
+- No GitHub Actions are used.
+
 ## Development update — Misc.ProcessStarted dispatcher restoration — 2026-12-23
 
 - Final review of the affected dispatcher region found the earlier line-removal operation had also displaced the `Misc.ProcessStarted` condition, leaving its policy return orphaned after `SpeechToText.Log`.
