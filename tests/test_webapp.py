@@ -195,6 +195,45 @@ class DashboardActivityTests(unittest.TestCase):
             self.assertEqual(snapshot["retained"], 1)
             self.assertEqual(snapshot["records"][0]["metadata"]["candidate_sha256"], "b" * 64)
 
+    def test_recovery_checkpoint_export_api_returns_current_chain_anchor(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = RecoveryAuditStore(Path(directory) / "recovery.jsonl")
+            recovery.append("native_action_invocation_journal_restored", {"outcome": "installed"})
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", recovery), patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/checkpoint")
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            checkpoint = json.loads(body)["checkpoint"]
+            self.assertEqual(checkpoint["sequence"], 1)
+            self.assertEqual(checkpoint["head"], recovery.snapshot()["head"])
+
+    def test_recovery_checkpoint_verify_api_detects_missing_anchor(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = RecoveryAuditStore(Path(directory) / "recovery.jsonl")
+            recovery.append("native_action_invocation_journal_restored", {"outcome": "installed"})
+            checkpoint = recovery.export_checkpoint()
+            recovery.path.write_bytes(b"")
+            recovery.path.chmod(0o600)
+            payload = json.dumps({"checkpoint": checkpoint}).encode()
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", recovery), patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/checkpoint/verify",
+                    method="POST", headers={"Content-Type": "application/json"}, body=payload)
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            result = json.loads(body)
+            self.assertFalse(result["matched"])
+            self.assertEqual(result["status"], "mismatch")
+
+    def test_recovery_checkpoint_verify_api_rejects_malformed_checkpoint(self):
+        payload = json.dumps({"checkpoint": {"schema_version": True}}).encode()
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/verify",
+                method="POST", headers={"Content-Type": "application/json"}, body=payload)
+        self.assertTrue(captured["status"].startswith("400 "), body.decode())
+
     def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
         payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "streamerbot": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "dashboard_activity_snapshot", return_value=payload):
