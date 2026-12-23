@@ -2950,7 +2950,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4656,6 +4656,40 @@ class Handler(BaseHTTPRequestHandler):
                     append_audit_event("native_action_queue_policy_updated")
                     self.send_json(200, {"updated": True, "queues": runtime.native_action_service.snapshot()["queues"]})
                     return
+            if self.path == "/api/v1/actions/invocations/restore-candidate-from-backup":
+                if (not isinstance(payload, dict) or set(payload) != {"confirmation", "filename", "sha256"}
+                        or payload.get("confirmation") != "CREATE_CANDIDATE_FROM_VERIFIED_BACKUP"
+                        or not isinstance(payload.get("filename"), str)
+                        or not isinstance(payload.get("sha256"), str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", payload["sha256"])):
+                    self.send_json(400, {"error": "Explicit confirmation, backup filename and SHA-256 are required."})
+                    return
+                journal = ACTION_INVOCATION_JOURNAL
+                if (not isinstance(journal, UnavailableActionInvocationJournal)
+                        or journal.category != "unsafe_or_invalid_document"
+                        or journal.evidence.get("status") != "preserved"):
+                    self.send_json(409, {"error": "Verified-backup recovery is only available for a preserved invalid startup journal."})
+                    return
+                try:
+                    inventory = inspect_pre_restore_backups(DATA_DIR / "journal-recovery")
+                    selected = next((item for item in inventory.get("items", [])
+                                     if item.get("filename") == payload["filename"]), None)
+                    if (inventory.get("status") != "detected" or selected is None
+                            or selected.get("checksum_status") != "verified"
+                            or selected.get("sha256") != payload["sha256"]):
+                        self.send_json(409, {"error": "The selected backup is not currently checksum-verified. Refresh diagnostics; the backup was not copied or modified."})
+                        return
+                    result = create_journal_restore_candidate(DATA_DIR, payload["filename"])
+                except JournalEvidenceChecksumMismatch:
+                    append_audit_event("native_action_invocation_evidence_checksum_mismatch")
+                    self.send_json(409, {"error": "The selected forensic backup changed or failed its recorded checksum. It was not copied or modified."})
+                    return
+                except (OSError, ValueError, TypeError):
+                    self.send_json(409, {"error": "The selected forensic backup could not be copied safely."})
+                    return
+                append_audit_event("native_action_invocation_verified_backup_candidate_created")
+                self.send_json(201, result)
+                return
             if self.path == "/api/v1/actions/invocations/restore-candidate":
                 if (not isinstance(payload, dict) or set(payload) != {"confirmation", "filename"}
                         or payload.get("confirmation") != "CREATE_JOURNAL_REPAIR_CANDIDATE"):
