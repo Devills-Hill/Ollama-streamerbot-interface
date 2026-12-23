@@ -18,6 +18,7 @@ from typing import Any
 
 ACTION_STORE_SCHEMA_VERSION = 1
 MAX_ACTIONS = 2000
+MAX_ACTION_STORE_BACKUP_BYTES = 40 * 1024 * 1024
 MAX_TRIGGERS_PER_ACTION = 64
 MAX_SUBACTIONS_PER_ACTION = 500
 MAX_NESTING_DEPTH = 12
@@ -468,6 +469,10 @@ class ActionDefinitionStore:
             document = self._read()
             package = {"format": "native-action-store-backup", "schema_version": 1,
                        "revision": document["revision"], "actions": document["actions"]}
+            encoded_size = len(json.dumps(package, ensure_ascii=False, sort_keys=True,
+                                          separators=(",", ":"), allow_nan=False).encode("utf-8"))
+            if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
+                raise ValueError("Action store backup exceeds the supported export size.")
             package["integrity"] = {"algorithm": "sha256",
                                     "digest": _canonical_package_digest(package)}
             return package
@@ -490,6 +495,10 @@ class ActionDefinitionStore:
             raise ValueError("Action store backup integrity metadata is invalid.")
         payload = {key: value for key, value in bundle.items() if key != "integrity"}
         try:
+            encoded_size = len(json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                                          separators=(",", ":"), allow_nan=False).encode("utf-8"))
+            if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
+                raise ValueError("Action store backup exceeds the supported size.")
             expected_digest = _canonical_package_digest(payload)
         except (TypeError, ValueError, UnicodeError) as exc:
             raise ValueError("Action store backup cannot be canonicalized.") from exc
