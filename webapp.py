@@ -108,6 +108,7 @@ except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
     evidence = preserve_corrupt_journal_evidence(DATA_DIR / "native_action_invocations.json")
     recovery_artifacts = inspect_interrupted_restore_temps(DATA_DIR)
     candidate_artifacts = inspect_interrupted_candidate_temps(DATA_DIR / "journal-recovery")
+    backup_artifacts = inspect_pre_restore_backups(DATA_DIR / "journal-recovery")
     ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal(
         "unsafe_or_invalid_document", evidence, recovery_artifacts, candidate_artifacts, backup_artifacts
     )
