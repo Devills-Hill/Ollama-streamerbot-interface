@@ -9759,3 +9759,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Corrected the stale contradictory event-inventory checklist entry that incorrectly claimed the official page had no schema. Action trigger variables and JSONSchemaFaker samples are not live WebSocket payload evidence.
 - Added adversarial regressions for URL/email redaction, trust labelling across every retained field class, invalid flag types, participant separation, nullable fields, undeclared-property isolation and source mismatch. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.JewelsGifted`.
+
+### V1.3 field-level audit reconciliation — `YouTube.JewelsGifted`
+
+- Re-opened the exact official WebSocket event page and audited its draft-04 `YouTubeJewelsGiftedEvent` schema, not the generated sample.
+- Root schema is an object with `additionalProperties:false`; it defines nullable `user`, `eventId`, `broadcast`, `name`, `url`, `altText` and `language`; string `publishedAt`; boolean `isTest`, `hasVisualEffect`, `isCombo`; and integer `jewelsAmount`, `durationSeconds`, `durationNanoSeconds`, `comboCount`. There is no root `required` array.
+- `YouTubeBaseUser` and `YouTubeBroadcastWebsocketData` both set `additionalProperties:false`; neither declares a `required` array. User identity strings are nullable, `type` is string, and four role flags are booleans. Broadcast metadata strings are nullable; five timestamp-like fields are strings without formats; tags are nullable string arrays.
+- Role map: `data.user` is the event-associated user only; do not infer purchaser/gifter/recipient/moderator roles. `data.broadcast` is resource context only. Null/malformed values remain unknown; no cross-role substitution.
+- **Trust-boundary discrepancy found and fixed:** all retained provider-controlled values, including user flags, timestamps, tags, gift integers/booleans and descriptive strings, now carry explicit untrusted labels. URL/email-shaped text is redacted from every retained string. Gift URL and user profile/image URLs remain withheld.
+- Integers accept signed values and reject booleans; booleans require actual booleans. Timestamp strings remain unparsed. Action trigger variables are not WebSocket schema; JSONSchemaFaker examples are synthetic, not live packets.
+- Added adversarial regression coverage for URL/email redaction and trust labels across every retained field class. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.MemberMileStone`.
