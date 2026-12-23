@@ -197,3 +197,19 @@ Twitch is the first direct provider and the reference implementation.
 - [x] Added `tests/test_streamerbot_provider_adapter.py` for lifecycle delegation, event translation, absent identity behavior, malformed/oversized rejection and capability reporting.
 - [ ] Adapter is not wired into `HeadlessChatbotRuntime`; its current callback path remains unchanged. This avoids changing production event flow before integration tests and a migration plan are ready.
 - [ ] Tests have been added but not executed. Next: wire adapter as a non-invasive callback boundary in the runtime and prove existing event behavior is unchanged with integration tests; separately define a guarded provider-neutral output service.
+
+
+## Runtime adapter integration — December 23, 2026
+
+- [x] Wired `HeadlessChatbotRuntime` to construct and own a `StreamerBotProviderAdapter` around its existing `StreamerBotConnection`.
+- [x] Incoming transport callbacks now pass through the adapter's validated normalized-event contract before being translated at one compatibility boundary into the existing bounded runtime queue shape.
+- [x] Runtime connection and shutdown now delegate through the adapter lifecycle methods. Existing subscription discovery/update still uses the underlying connection because that operation is currently provider-specific.
+- [x] Preserved connection-generation checks, session-generation queue ownership, bounded queue behavior and the existing downstream event handler. Raw provider packet content is not forwarded into the runtime queue.
+- [x] Added a runtime integration regression test asserting the callback traverses the adapter and the downstream queue receives the expected legacy-compatible event without raw packet data.
+- [ ] Focused tests have not been executed. Verify the adapter, provider contracts and headless runtime test modules using the documented local/container runner before treating this integration as accepted.
+- [ ] This is a compatibility seam, not provider independence: runtime startup still requires the existing connection settings, subscriptions and transport. Native Twitch authentication/EventSub, provider registry, generic output delivery and no-Streamer.bot startup remain unimplemented.
+- [ ] V1.4 delivery/redeem acceptance gates remain open. No GitHub Actions were used.
+
+### Clarification to earlier readiness notes
+
+The earlier statement that V1.5 implementation had not started was accurate at the time of that assessment. The provider contract, compatibility adapter and runtime integration sections above record subsequent implementation progress; they do not supersede the outstanding V1.4 and live acceptance gates.
