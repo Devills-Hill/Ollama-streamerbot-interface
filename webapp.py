@@ -1253,8 +1253,11 @@ def _queue_policy_repair_preview(saved_queues: list[dict], live_queues: list[dic
 
 
 def _queue_policy_preview_id(saved_queues: list[dict], live_queues: list[dict], direction: str) -> str:
-    """Bind a repair confirmation to the exact saved/live snapshot that was previewed."""
-    payload = {"saved": saved_queues, "live": live_queues, "direction": direction}
+    """Bind confirmation to policy values and queue membership, not volatile job counts."""
+    fields = ("id", "capacity", "workers", "action_capacity_percent", "action_worker_percent")
+    saved = [{field: item[field] for field in fields} for item in saved_queues]
+    live = [{field: item[field] for field in fields} for item in live_queues]
+    payload = {"saved": sorted(saved, key=lambda item: item["id"]), "live": sorted(live, key=lambda item: item["id"]), "direction": direction}
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
