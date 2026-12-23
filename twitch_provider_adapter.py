@@ -13,7 +13,7 @@ from twitch_credentials import read_twitch_credentials
 
 
 def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
-    """Map the reviewed Twitch chat contract to the runtime's legacy event envelope."""
+    """Map reviewed Twitch chat and lifecycle contracts into the runtime event envelope."""
     if not isinstance(event, NormalizedEvent):
         raise TypeError("event must be a NormalizedEvent.")
     if event.provider != "twitch" or event.platform != "twitch":
