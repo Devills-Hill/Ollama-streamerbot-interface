@@ -372,6 +372,24 @@ class WebSettingsTests(unittest.TestCase):
         self.assertEqual(merged["personality_state"], "angry")
         self.assertEqual(merged["personality_intensity"], 88)
 
+    def test_native_twitch_viewer_lookup_setting_is_persistable_and_strictly_boolean(self):
+        merged = webapp.validate_settings({"native_twitch_viewer_lookup_enabled": True}, current_settings={})
+        self.assertIs(merged["native_twitch_viewer_lookup_enabled"], True)
+        with self.assertRaises(ValueError):
+            webapp.validate_settings({"native_twitch_viewer_lookup_enabled": "true"}, current_settings={})
+        inventory = {item["key"]: item for item in webapp.settings_inventory()}
+        self.assertEqual(inventory["native_twitch_viewer_lookup_enabled"]["apply_mode"], "next_event")
+
+    def test_twitch_viewer_lookup_dashboard_exposes_opt_in_and_explicit_scope(self):
+        root = Path(__file__).resolve().parents[1] / "web"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        app_js = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="native-twitch-viewer-lookup-enabled"', html)
+        self.assertIn('id="native-twitch-viewer-lookup-save"', html)
+        self.assertIn('/api/v1/settings/bulk', app_js)
+        self.assertIn('native_twitch_viewer_lookup_enabled', app_js)
+        self.assertIn("does not yet replace chat events, EventSub or chat output", html)
+
     def test_offline_mode_setting_is_persistable_and_strictly_boolean(self):
         merged = webapp.validate_settings({"offline_mode": True})
         self.assertIs(merged["offline_mode"], True)
