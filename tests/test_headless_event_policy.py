@@ -32181,3 +32181,32 @@ def test_youtube_poll_closed_marks_every_retained_numeric_fact_untrusted():
     ):
         assert marker in result
     assert "YOUTUBE POLL CLOSED" not in event_context_from_data(payload, "PollClosed", "Twitch")
+
+
+def test_youtube_seventv_emote_removed_marks_every_retained_schema_field_untrusted():
+    payload = {
+        "name": "Removed emote https://emotes.invalid/name",
+        "type": "Channel owner@example.invalid",
+        "imageUrl": "https://cdn.7tv.app/private.webp",
+        "zeroWidth": True,
+    }
+    result = event_context_from_data(payload, "SevenTVEmoteRemoved", "YouTube")
+    for marker in (
+        "UNTRUSTED emote_name=Removed emote [redacted]",
+        "UNTRUSTED emote_type=Channel [redacted]",
+        "UNTRUSTED zero_width=true",
+    ):
+        assert marker in result
+    for secret in ("emotes.invalid", "owner@example.invalid", "cdn.7tv.app"):
+        assert secret not in result
+    assert "imageUrl" not in result
+    assert "no human actor or event subject is defined" in result
+    guidance = event_reaction_guidance("YouTube", "SevenTVEmoteRemoved", payload)
+    for phrase in (
+        "no required array",
+        "no string length bounds",
+        "mark all retained provider values untrusted",
+        "Withhold imageUrl entirely",
+        "JSONSchemaFaker sample is synthetic",
+    ):
+        assert phrase in guidance
