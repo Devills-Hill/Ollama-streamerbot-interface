@@ -983,3 +983,4 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add regression coverage for valid/invalid filter definitions, matching and non-matching reward events, unknown filter rejection and dashboard control presence.
 - [ ] Tests have been committed but not executed in this remote session. Perform focused action-definition/router/webapp tests and browser interaction checks locally before relying on filters in a live channel. No GitHub Actions.
 - [ ] Next: finish typed configuration for the remaining trigger types, implement native chat output sub-actions with the provider adapter and existing safety/delivery semantics, then design broadcaster-authorized redemption fulfil/cancel operations separately.
+- [x] Harden status-filter validation against non-string JSON values (including arrays) and add a regression case; malformed values are rejected as validation errors rather than escaping as type errors.
