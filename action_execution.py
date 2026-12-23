@@ -348,6 +348,8 @@ class ActionExecutionEngine:
                         lookup = context.arguments.lookup(name)
                     else:
                         lookup = VariableLookup(False)
+                    if operator in {"exists", "not_exists"}:
+                        lookup = VariableLookup(True, lookup.found)
                     if not lookup.found:
                         outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition value is missing or invalid."
                     else:
@@ -355,7 +357,11 @@ class ActionExecutionEngine:
                         expected = config.get("value")
                         matched = False
                         try:
-                            if operator == "equals":
+                            if operator == "exists":
+                                matched = actual is True
+                            elif operator == "not_exists":
+                                matched = actual is False
+                            elif operator == "equals":
                                 matched = type(actual) is type(expected) and actual == expected
                             elif operator == "not_equals":
                                 matched = not (type(actual) is type(expected) and actual == expected)
