@@ -10082,3 +10082,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added explicit regression inputs for null, array and malformed scalar payloads to the existing adversarial field-level test. Existing nested payload, conflicting identities, injected effect/game/price/status/timing/result/message values, prompt-injection rejection and source isolation remain covered.
 - Action trigger variables, generated examples and sibling contracts remain non-schema evidence. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential event:** `Custom.CodeEvent`.
+
+## Field-level schema traceability — Custom.CodeEvent
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/custom/code-event. It explicitly states **No Schema Available** and provides only a generic client subscription/logging example that prints event source/type and data.
+- The page defines no payload properties, required fields, primitive types, nullability rules or identity roles. The generic example is not a payload contract; code-event invocation arguments and Action trigger variables are not WebSocket schema evidence.
+- Exact contract key: `Custom.CodeEvent`. Confirmed the existing exact-source implementation ignores the entire data object and keeps the event opaque and silent. No production policy change was warranted.
+- No code name, identifier, arguments, payload structure, actor, requester, target, broadcaster, command, message, result, status, timestamp or other fact is inferred. All identities and facts remain unknown; no public reaction is authorized.
+- Existing adversarial field-level regression covers conflicting and nested identity/content injection, malformed values, prompt-injection content, output invariance, and exact-source isolation. A separate malformed-payload regression covers null, array, string and numeric payloads. These tests were added previously and were not executed during this audit.
+- Custom code invocation arguments, Action trigger variables, generated examples and sibling event contracts remain non-schema evidence. No live packet acceptance is claimed.
+- **Next field-level event:** `Custom.Event`.
