@@ -30798,6 +30798,22 @@ def test_youtube_new_sponsor_marks_all_provider_values_untrusted_and_redacts_con
         assert secret not in result
 
 
+def test_youtube_new_sponsor_marks_test_and_upgrade_flags_untrusted_and_rejects_wrong_types():
+    payload = {"isTest": True, "isUpgrade": False}
+    result = event_context_from_data(payload, "NewSponsor", "YouTube")
+    assert "UNTRUSTED isTest=true" in result
+    assert "UNTRUSTED isUpgrade=false" in result
+    for malformed in (None, "true", 0, 1, [], {}):
+        result = event_context_from_data(
+            {"isTest": malformed, "isUpgrade": malformed}, "NewSponsor", "YouTube"
+        )
+        assert "UNTRUSTED isTest=" not in result
+        assert "UNTRUSTED isUpgrade=" not in result
+    assert "UNTRUSTED isTest=true" not in event_context_from_data(
+        {"isTest": True}, "NewSponsor", "Twitch"
+    )
+
+
 def test_youtube_new_sponsor_schema_nullability_and_role_isolation():
     payload = {
         "user": {"id": None, "login": "sponsor", "name": None, "type": "member",
@@ -30816,7 +30832,7 @@ def test_youtube_new_sponsor_schema_nullability_and_role_isolation():
     assert "UNTRUSTED broadcast.channelId=channel" in result
     assert "UNTRUSTED publishedAt=raw-time" in result
     for omitted in ("provider_id=", "display_name=", "broadcast.id=", "broadcast.title=",
-                    "eventId=", "levelName=", "not-in-schema"):
+                    "eventId=", "levelName=", "UNTRUSTED isTest=", "UNTRUSTED isUpgrade=", "not-in-schema"):
         assert omitted not in result
     guidance = event_reaction_guidance("YouTube", "NewSponsor", payload)
     assert "no JSON Schema required arrays" in guidance
