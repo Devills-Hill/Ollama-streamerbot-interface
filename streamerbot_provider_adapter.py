@@ -150,7 +150,10 @@ class StreamerBotProviderAdapter:
         event_catalog = discovered.get("GetEvents", {}) if isinstance(discovered, dict) else {}
         events = event_catalog.get("events") if isinstance(event_catalog, dict) else None
         if not isinstance(events, list):
-            return [Capability("events", "unknown", "Provider event catalog has not been validated.")]
+            return [
+                Capability("events", "unknown", "Provider event catalog has not been validated."),
+                Capability("chat.reply", "unsupported", "The compatibility transport cannot target a verified parent chat message."),
+            ]
         return [Capability("events", "supported", "A validated provider event catalog is available.")]
 
     def handle_status(self, status: str) -> None:
