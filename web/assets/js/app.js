@@ -6190,6 +6190,33 @@ void initialiseDashboardAccess();
   }catch(error){if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Checkpoint verification failed: "+error.message}
   finally{checkpointVerifyButton.disabled=false}
  });
+ const checkpointDeliveryStatus=$("actions-recovery-checkpoint-delivery-status");
+ const checkpointDeliveryRetry=$("actions-recovery-checkpoint-delivery-retry");
+ const refreshCheckpointDeliveryStatus=async()=>{
+  if(!checkpointDeliveryStatus)return;
+  try{
+   const state=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/delivery");
+   if(!state.configured)checkpointDeliveryStatus.textContent="Not configured · set the HTTPS receiver URL and HMAC secret in the private environment file.";
+   else checkpointDeliveryStatus.textContent=(state.delivery_state||"unknown")+" · attempts "+(state.attempts||0)
+    +(state.last_sequence!==null&&state.last_sequence!==undefined?" · last sequence "+state.last_sequence:"")
+    +(state.last_success_at?" · last success "+state.last_success_at:"")
+    +(state.last_error_category?" · "+state.last_error_category:"");
+   if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!state.configured;
+  }catch(error){checkpointDeliveryStatus.textContent="Delivery status unavailable: "+error.message}
+ };
+ checkpointDeliveryRetry?.addEventListener("click",async()=>{
+  if(!window.confirm("Retry delivery of the latest verified recovery-audit checkpoint to the configured external HTTPS receiver?"))return;
+  checkpointDeliveryRetry.disabled=true;
+  if(checkpointDeliveryStatus)checkpointDeliveryStatus.textContent="Delivering latest checkpoint…";
+  try{
+   await api("/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry",{
+    method:"POST",body:JSON.stringify({confirmation:"RETRY_EXTERNAL_CHECKPOINT_DELIVERY"})
+   });
+   await refreshCheckpointDeliveryStatus();
+  }catch(error){if(checkpointDeliveryStatus)checkpointDeliveryStatus.textContent="Checkpoint delivery retry failed: "+error.message}
+  finally{checkpointDeliveryRetry.disabled=false}
+ });
+ void refreshCheckpointDeliveryStatus();
  $("actions-invocation-recovery-audit-refresh")?.addEventListener("click",()=>void refreshInvocationRecoveryAudit());
  $("actions-moderation-audit-refresh")?.addEventListener("click",()=>void refreshModerationAudit());
  document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshModerationAudit());
