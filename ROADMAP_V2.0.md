@@ -3540,3 +3540,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Block subsequent enqueue, claim/delivery and requeue mutations after a persistence failure; expose a distinct storage-degraded diagnostic.
 - [x] Add deterministic fsync-failure regression coverage proving the worker cannot claim or deliver after failed persistence.
 - [ ] Execute focused outbox/webhook/webapp suites and deployment-filesystem crash tests locally. No GitHub Actions.
+
+
+### Native Actions — checkpoint outbox degraded-state consistency audit — December 23, 2026
+
+- [x] Apply sticky storage-degraded checks consistently to backup export, restore preview and restore installation; degraded in-memory state cannot be exported as a trusted backup or used to authorize replacement.
+- [x] Initialize storage-health state in the isolated restore writer so the shared durable-save routine remains compatible with atomic restore.
+- [x] Add regression coverage for degraded-state backup/preview/restore rejection and successful healthy restore through the shared writer.
+- [ ] Execute focused outbox, webhook and webapp suites locally; verify restore and fsync failure boundaries on deployment storage. No GitHub Actions.
