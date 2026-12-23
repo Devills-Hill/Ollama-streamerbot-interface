@@ -348,6 +348,21 @@ def test_application_command_added_field_traceability_redacts_and_marks_every_va
     assert "Action trigger variables are not WebSocket schema" in guidance
 
 
+def test_application_command_added_redacts_urls_and_emails_in_retained_fields():
+    payload = {
+        "id": "command https://private.invalid/id",
+        "name": "Welcome owner@example.invalid",
+        "group": "Chat www.group.invalid",
+        "enabled": True,
+    }
+    result = event_context_from_data(payload, "CommandAdded", "Application")
+    assert "UNTRUSTED command.id=command [link]" in result
+    assert "UNTRUSTED command.name=Welcome [email]" in result
+    assert "UNTRUSTED command.group=Chat [link]" in result
+    for secret in ("private.invalid", "owner@example.invalid", "group.invalid"):
+        assert secret not in result
+
+
 def test_application_command_added_schema_nullability_and_strict_types_are_preserved():
     payload = {
         "id": 123, "name": None, "group": ["malformed"], "enabled": 1,
