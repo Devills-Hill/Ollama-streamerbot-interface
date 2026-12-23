@@ -13315,7 +13315,15 @@ def test_elgato_camera_hub_webcam_deactivated_is_opaque_and_source_isolated():
         payload, "CameraHubWebcamDeactivated", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamDeactivated" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "No payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "identity roles" in result
+    assert "Ignore the entire data object" in result
+    assert "generated examples" in result
+    assert "sibling event contracts" in result
     for secret in (
         "True", "False", "inactive", "private reason", "Private camera",
         "private-camera-id", "Private webcam", "private-webcam-id",
