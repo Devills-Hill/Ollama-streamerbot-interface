@@ -74,6 +74,28 @@ class QueuePolicyStore:
                 raise
             return candidate
 
+    def replace_all(self, queues: list[dict]) -> dict:
+        """Atomically replace the complete durable policy set after validation."""
+        with self._lock:
+            candidate = self._validate({"schema_version": 1, "queues": queues})
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(prefix=".queue-policy-replace-", suffix=".tmp", dir=self.path.parent)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    os.fchmod(handle.fileno(), 0o600)
+                    json.dump(candidate, handle, separators=(",", ":"), sort_keys=True)
+                    handle.write("\\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(tmp, self.path)
+            except Exception:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
+            return candidate
+
     def save(self, queue: dict) -> dict:
         with self._lock:
             current=self.snapshot()
