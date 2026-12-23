@@ -1985,6 +1985,20 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
                     LOG.warning("External invocation checkpoint could not be queued durably.")
         _append_audit_event_locked(event, metadata)
 
+def _append_reusable_set_audit_event(event: str, metadata: dict | None = None) -> bool:
+    """Best-effort audit after a committed reusable-set mutation.
+
+    The caller must still report the committed revision if audit storage fails;
+    returning an error could cause a client to retry an already-applied mutation.
+    """
+    try:
+        append_audit_event(event, metadata)
+        return True
+    except Exception:
+        LOG.exception("Reusable sub-action mutation committed but its audit event could not be recorded.")
+        return False
+
+
 def read_recent_audit_events(limit: int = 80) -> list[dict]:
     """Return bounded audit entries; expose only allowlisted recovery fingerprints."""
     with AUDIT_LOCK:
@@ -5799,9 +5813,9 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     self.send_json(503, {"error": "Reusable-set storage is busy or unavailable; import was not confirmed."})
                     return
-                append_audit_event("native_reusable_subaction_sets_imported", {
+                audit_recorded = _append_reusable_set_audit_event("native_reusable_subaction_sets_imported", {
                     "imported": result["imported"], "replaced": result["replaced"], "skipped": result["skipped"]})
-                self.send_json(200, result)
+                self.send_json(200, {**result, "audit_recorded": audit_recorded})
                 return
             if self.path == "/api/v1/actions/subaction-sets/save":
                 if not isinstance(payload, dict) or set(payload) != {"set", "expected_revision"}:
@@ -5817,10 +5831,11 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     raise
                 set_id = payload["set"].get("id", "unknown") if isinstance(payload["set"], dict) else "unknown"
-                append_audit_event("native_reusable_subaction_set_saved", {
+                audit_recorded = _append_reusable_set_audit_event("native_reusable_subaction_set_saved", {
                     "set_id_hash": hashlib.sha256(str(set_id).encode("utf-8")).hexdigest()[:16],
                 })
-                self.send_json(200, {"saved": True, "revision": stored["revision"], "sets": stored["sets"]})
+                self.send_json(200, {"saved": True, "revision": stored["revision"], "sets": stored["sets"],
+                                     "audit_recorded": audit_recorded})
                 return
             if self.path == "/api/v1/actions/subaction-sets/delete":
                 if not isinstance(payload, dict) or set(payload) != {"set_id", "expected_revision"}:
@@ -5838,10 +5853,11 @@ class Handler(BaseHTTPRequestHandler):
                 except KeyError:
                     self.send_json(404, {"error": "Reusable sub-action set was not found."})
                     return
-                append_audit_event("native_reusable_subaction_set_deleted", {
+                audit_recorded = _append_reusable_set_audit_event("native_reusable_subaction_set_deleted", {
                     "set_id_hash": hashlib.sha256(payload["set_id"].encode("utf-8")).hexdigest()[:16],
                 })
-                self.send_json(200, {"deleted": True, "revision": stored["revision"], "sets": stored["sets"]})
+                self.send_json(200, {"deleted": True, "revision": stored["revision"], "sets": stored["sets"],
+                                     "audit_recorded": audit_recorded})
                 return
             if self.path == "/api/v1/commands-redeems/profile/save":
                 if not isinstance(payload, dict) or set(payload) != {"profile", "expected_revision"}:
