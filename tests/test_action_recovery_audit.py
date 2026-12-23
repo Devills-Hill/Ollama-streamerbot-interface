@@ -208,6 +208,19 @@ class RecoveryAuditAnchorStoreTests(unittest.TestCase):
         self.anchor.pin(second, self.audit_store)
         self.assertEqual(self.anchor.snapshot()["sequence"], 2)
 
+    def test_anchor_rejects_same_sequence_chain_fork(self):
+        self.audit_store.append("native_action_invocation_recovery_test", {})
+        original = self.audit_store.export_checkpoint()
+        self.anchor.pin(original, self.audit_store)
+        fork_store = audit.RecoveryAuditStore(self.root / "fork.jsonl")
+        fork_store.append("native_action_invocation_different", {})
+        fork = fork_store.export_checkpoint()
+        self.assertEqual(fork["sequence"], original["sequence"])
+        self.assertNotEqual(fork["head"], original["head"])
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.anchor.pin(fork, fork_store)
+        self.assertEqual(self.anchor.snapshot()["head"], original["head"])
+
     def test_same_sequence_and_head_is_idempotent(self):
         self.audit_store.append("native_action_invocation_recovery_test", {})
         first = self.audit_store.export_checkpoint()
