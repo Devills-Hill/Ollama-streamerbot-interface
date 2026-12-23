@@ -412,3 +412,15 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] This is a tested boundary primitive only. No cookie issuance, callback route, connect/disconnect API, dashboard action or live Twitch authorization has been wired. The existing API supports bearer/LAN authentication but does not yet provide browser login sessions; the route integration must preserve those auth semantics and set the binding cookie only after an authenticated, same-origin connect initiation.
 - [ ] Tests have been added but not executed. No live authorization or EventSub connection has been performed. No GitHub Actions were used.
 - [ ] Before route integration, review deployment URL/HTTPS configuration and add handler-level tests proving cookie issuance, callback Host/origin checks, exact redirect URI reuse, state consumption ordering, safe Twitch error handling and cookie clearing.
+
+
+## Authenticated OAuth connect initiation — December 23, 2026
+
+- [x] Added an authenticated, same-origin POST initiation endpoint at `/api/v1/twitch/oauth/connect`. It rejects missing/cross-origin browser Origin values even though generic local API clients may omit Origin.
+- [x] The endpoint validates a fixed, configured local callback URI (`TWITCH_OAUTH_REDIRECT_URI`) and requires its origin to match the dashboard request origin. Callback URI is never accepted from request JSON.
+- [x] Initiation reuses a valid HttpOnly browser-binding cookie or issues a new 256-bit opaque cookie with HttpOnly, SameSite=Lax, narrow path and explicit deployment-controlled Secure policy.
+- [x] Creates a bounded single-use state/PKCE transaction bound to that browser cookie and returns only the Twitch authorization URL and expiry; no access/refresh token is returned to the browser.
+- [x] Added an application-credential preflight before transaction creation so a misconfigured app does not leave an orphan pending state.
+- [ ] Callback, connected-status and disconnect routes remain intentionally absent. Do not claim a completed connection: the callback must enforce local Host/origin, strict query parsing, cookie binding, state consumption and exact configured redirect URI reuse before code exchange.
+- [ ] No dashboard connect button is wired yet. The endpoint requires the dashboard's existing authenticated API request and a same-origin Origin header; deployment must configure a reachable local callback URI and matching Twitch developer-console redirect.
+- [ ] Handler-level tests and all repository tests remain unexecuted. No live Twitch authorization or EventSub connection was performed. No GitHub Actions were used.
