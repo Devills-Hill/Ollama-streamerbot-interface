@@ -695,6 +695,9 @@ class NativeModerationBanExecutorTests(unittest.TestCase):
             store = ActionDefinitionStore(Path(directory) / "actions.json")
             item = definition()
             config = {"reason": "Rule ${rule}", "operator_confirmed": True} if operation == "moderation.ban" else {}
+            if operation == "moderation.ban":
+                item["triggers"] = [{"id": "ban-command", "type": "chat.command", "enabled": True,
+                    "config": {"command": "!ban"}}]
             item["subactions"] = [{"id": operation, "type": operation, "enabled": True,
                 "name": operation, "config": config}]
             store.save(item, 0)
