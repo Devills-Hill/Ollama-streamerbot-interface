@@ -4379,3 +4379,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep the downloaded Blob URL alive briefly after initiating download rather than revoking it synchronously.
 - [x] Add regression coverage for deterministic output, snapshot isolation, export/import size rejection, API request bounds and browser download handling.
 - [ ] Execute focused store/API/editor tests and browser round-trip checks with small and maximum-size libraries; verify interrupted downloads and large imports in the target deployment. No GitHub Actions.
+
+
+## Native Actions — reusable-set corruption diagnosis and safe storage boundaries — December 24, 2026
+
+- [x] Bound the persisted library file size before parsing and reject non-regular files and symlinks.
+- [x] Reject overly broad POSIX file permissions rather than silently reading a potentially exposed template library.
+- [x] Add a read-only health inspection that distinguishes missing, healthy, corrupt, oversized, unsafe-file-type, unsafe-permissions and unreadable states without returning template content.
+- [x] Expose the bounded storage health report through an authenticated dashboard API route; existing library reads and writes continue to fail closed when storage is damaged.
+- [x] Add regression coverage proving corruption inspection does not modify the damaged file, and covering symlink, permission and size rejection.
+- [ ] Add a durable last-known-good library backup and an explicit, revision/confirmation-bound recovery workflow; never auto-overwrite damaged evidence or silently discard templates.
+- [ ] Execute focused store/API tests and browser-check health diagnostics and operator recovery behavior. No GitHub Actions.
