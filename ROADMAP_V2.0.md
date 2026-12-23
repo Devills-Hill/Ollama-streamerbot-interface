@@ -4059,3 +4059,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Expose both operators in the Actions editor with JSON list configuration.
 - [x] Add schema and execution regression coverage for matching, non-matching and mixed scalar types.
 - [ ] Execute focused definition/execution tests and browser-check condition editor behavior locally. No GitHub Actions.
+
+
+## Native Actions — existence-condition editor correction — December 23, 2026
+
+- [x] Correct the condition editor so `exists` and `not_exists` never serialize a comparison operand, matching the strict definition schema.
+- [x] Keep the comparison field hidden when switching into any operand-free operator, and restore it for operators that require a value.
+- [ ] Browser-check switching between all operand-free operators and scalar/list comparison operators; execute focused definition/execution tests locally. No GitHub Actions.
