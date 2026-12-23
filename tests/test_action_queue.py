@@ -7,6 +7,7 @@ import unittest
 from action_queue import (
     ActionQueueScheduler, QueueFullError, QueueSchedulerError,
 )
+from action_invocation_journal import UnavailableActionInvocationJournal
 
 
 class ActionQueueSchedulerTests(unittest.TestCase):
@@ -772,3 +773,30 @@ class GracefulDrainJournalTests(unittest.TestCase):
             finally:
                 release.set()
                 scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+
+class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
+    def test_unavailable_journal_requires_scheduler_restart_for_recovery(self):
+        scheduler = ActionQueueScheduler(invocation_journal=UnavailableActionInvocationJournal())
+        try:
+            snapshot = scheduler.lifecycle_snapshot()
+            self.assertTrue(snapshot["invocation_journal_enabled"])
+            self.assertTrue(snapshot["invocation_journal_degraded"])
+            self.assertTrue(snapshot["invocation_journal_recovery_requires_restart"])
+            with self.assertRaises(OSError):
+                scheduler.submit("action-a", lambda cancel: None)
+        finally:
+            scheduler.shutdown(wait=True)
+
+    def test_journal_recovery_restart_flag_is_sticky_after_write_failure(self):
+        class FailingJournal:
+            unavailable = False
+            def record(self, job_id, action_id, queue_id, status):
+                raise OSError("write failed")
+        scheduler = ActionQueueScheduler(invocation_journal=FailingJournal())
+        try:
+            with self.assertRaises(OSError):
+                scheduler.submit("action-a", lambda cancel: None)
+            self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_recovery_requires_restart"])
+        finally:
+            scheduler.shutdown(wait=True)
