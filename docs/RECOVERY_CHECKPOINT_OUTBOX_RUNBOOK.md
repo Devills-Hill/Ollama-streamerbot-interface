@@ -97,6 +97,6 @@ Compare the received checkpoint's sequence and head hash with the dashboard's ex
 ## Current implementation boundaries
 
 - Outbox backup export/restore APIs and dashboard controls are authenticated and origin-checked; request bodies are bounded.
-- Restore confirmation is exact and preview-bound. It preserves the exact active file bytes before replacement and requires restart before delivery resumes.
+- Restore confirmation is exact and preview-bound. It preserves the exact active file bytes before replacement and requires restart before delivery resumes. If the API reports `replacement_visible: true` and `durability_confirmed: false`, the atomic replacement occurred but parent-directory durability was not confirmed: keep the application stopped, preserve the active backup and evidence, verify the mounted filesystem, and only then start a fresh process. A 503 with `replacement_visible: false` is a pre-install failure; the active file was not intentionally replaced.
 - The startup evidence inventory is read-only and metadata-only. It is not a checksum verification mechanism; the unavailable-outbox restore flow creates new evidence from the active bytes before replacement.
 - Tests are present in the repository, but deployment filesystem durability, receiver idempotency and end-to-end restart acceptance must still be exercised in the target environment.
