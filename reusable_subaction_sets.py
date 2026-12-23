@@ -166,7 +166,12 @@ class ReusableSubactionSetStore:
                 key = item["id"].casefold()
                 if key in positions:
                     if conflict == "replace":
-                        items[positions[key]] = item
+                        # The existing case-insensitive ID is the library identity.
+                        # Imported content may update the template, never rename its ID.
+                        existing_id = items[positions[key]]["id"]
+                        replacement = dict(item)
+                        replacement["id"] = existing_id
+                        items[positions[key]] = replacement
                         replaced += 1
                     else:
                         skipped += 1
