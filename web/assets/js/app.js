@@ -6203,6 +6203,7 @@ void initialiseDashboardAccess();
  checkpointInput?.addEventListener("input",invalidateCoordinatedRecoveryPreview);
  outboxInput?.addEventListener("input",invalidateCoordinatedRecoveryPreview);
  coordinatedRecoveryPreviewButton?.addEventListener("click",async()=>{
+  invalidateCoordinatedRecoveryPreview();
   if(!auditArchiveFile?.files?.length||!checkpointInput?.value.trim()||!outboxInput?.value.trim()){
    if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Select an audit archive, provide the independently pinned checkpoint, and paste the outbox backup above.";
    return;
