@@ -4390,3 +4390,15 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage proving corruption inspection does not modify the damaged file, and covering symlink, permission and size rejection.
 - [ ] Add a durable last-known-good library backup and an explicit, revision/confirmation-bound recovery workflow; never auto-overwrite damaged evidence or silently discard templates.
 - [ ] Execute focused store/API tests and browser-check health diagnostics and operator recovery behavior. No GitHub Actions.
+
+
+## Native Actions — reusable-set last-known-good recovery — December 24, 2026
+
+- [x] Preserve the previous validated library as a separate .last-good file before publishing each subsequent store update.
+- [x] Write both active and backup files through bounded temporary-file, fsync and atomic-replace operations with restrictive permissions.
+- [x] Keep recovery preview metadata-only: active health/fingerprint, backup health, retained template count and revision; never return template content.
+- [x] Require an exact operator confirmation and the previewed active-file fingerprint before restoring.
+- [x] Reject stale fingerprints, refuse restoration over a healthy active library, and validate the backup through the normal store schema before use.
+- [x] Restore without rotating corrupt active bytes over the last-good backup; emit a coarse audit event for successful recovery.
+- [x] Add regression coverage for backup rotation, explicit recovery, invalid confirmation, stale fingerprints and healthy-store protection.
+- [ ] Execute focused store/API tests and browser-check preview/restore against corrupt, missing, stale and valid storage. Consider preserving corrupt active bytes separately before restoration and adding an operator-visible recovery panel. No GitHub Actions.
