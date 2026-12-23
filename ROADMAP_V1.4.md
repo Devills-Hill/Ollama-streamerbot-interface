@@ -414,3 +414,9 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Confirmed the repository tree contains no file paths using the retired provider name.
 - [ ] A byte-for-byte scan of every tracked blob and historical Git object has not been completed. GitHub code search and sampled file reads are not equivalent to a full local repository scan.
 - [ ] The repository's own current URL/name is unchanged. Renaming it is a separate repository-level operation and is not included in this content cleanup.
+
+
+### December 23, 2026 — Continued tracked-file scan
+- [x] Expanded the direct `develop`-branch file-content audit to 74 of 219 text-like tracked blobs (the remaining tracked blob is a binary asset excluded from text scanning).
+- [x] Found and removed obsolete repository/checkout wording and literal legacy volume names from `docs/DEVELOPMENT_TESTING_AND_VERIFICATION.md`; the guide now describes the retained volumes without exposing the retired branding.
+- [ ] Continue scanning the remaining text-like tracked blobs, then validate deployment references and decide separately whether the repository's own name should change.
