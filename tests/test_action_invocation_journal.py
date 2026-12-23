@@ -611,6 +611,54 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             self.assertTrue((root / raised.exception.filename).exists())
             self.assertEqual(active.read_bytes(), active_before)
 
+    def test_restore_rename_stays_in_pinned_directory_if_parent_path_is_swapped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active_dir = root / "active-data"
+            active_dir.mkdir(mode=0o700)
+            active, evidence, _ = self._fixture(active_dir)
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            attacker_dir = root / "attacker-data"
+            attacker_dir.mkdir(mode=0o700)
+            attacker_active = attacker_dir / active.name
+            attacker_active.write_bytes(b"attacker-controlled journal")
+            held_dir = root / "active-data-held"
+            real_replace = os.replace
+            swapped = {"done": False}
+
+            def swap_parent_then_replace(src, dst, **kwargs):
+                if not swapped["done"]:
+                    os.rename(active_dir, held_dir)
+                    active_dir.symlink_to(attacker_dir, target_is_directory=True)
+                    swapped["done"] = True
+                return real_replace(src, dst, **kwargs)
+
+            with patch.object(journal_module.os, "replace", side_effect=swap_parent_then_replace):
+                result = restore_journal_evidence(root, active, candidate["filename"],
+                                                   preview["sha256"], preview["active_sha256"])
+            self.assertTrue(result["restored"])
+            self.assertEqual(attacker_active.read_bytes(), b"attacker-controlled journal")
+            installed = json.loads((held_dir / active.name).read_text())
+            self.assertEqual(installed["records"][0]["status"], "interrupted")
+            self.assertTrue((held_dir / result["active_backup"]["filename"]).exists())
+
+    def test_restore_rejects_symlinked_active_parent_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            real_dir = root / "real-data"
+            real_dir.mkdir(mode=0o700)
+            active, evidence, _ = self._fixture(real_dir)
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            linked_dir = root / "linked-data"
+            linked_dir.symlink_to(real_dir, target_is_directory=True)
+            linked_active = linked_dir / active.name
+            with self.assertRaises(OSError):
+                restore_journal_evidence(root, linked_active, candidate["filename"],
+                                         preview["sha256"], preview["active_sha256"])
+            self.assertTrue(active.exists())
+
     def test_preview_and_confirmed_restore_mark_active_records_interrupted(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
