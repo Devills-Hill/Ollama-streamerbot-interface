@@ -342,3 +342,8 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Tightened native command subscription eligibility to the three supported response modes (`ai_prompt`, `fixed_template`, `built_in`). Missing or unknown mode values no longer trigger a provider subscription; `observe_only` remains unsubscribed.
 - [x] Added regression cases for unknown and missing mode values in addition to the canonical persisted-profile test.
 - [ ] Execute focused tests and verify provider subscription/unsubscription acknowledgement on a connected Streamer.bot instance. This remains subscription planning only; no native response dispatch or Python passthrough retirement. No GitHub Actions were used.
+
+
+### December 23, 2026 — Subscription deactivation regression coverage
+- [x] Added regression coverage proving disabled and observe-only command profiles do not request the native Command.Triggered subscription, while preserving the configured baseline subscriptions. This protects the profile-disable/delete reconciliation path from accidentally retaining a command subscription.
+- [ ] Execute the focused test suite and verify that a live Streamer.bot Subscribe acknowledgement removes the event after the final eligible profile is disabled/deleted. No response dispatch is enabled; Python passthrough remains active. No GitHub Actions were used.
