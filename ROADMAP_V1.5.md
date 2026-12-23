@@ -1334,3 +1334,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Allow category and tag editing alongside existing template metadata without changing template identity.
 - [x] Add validation and dashboard regression coverage; existing packages without metadata normalize to General with no tags.
 - [ ] Browser-check search/filter combinations and edit/import/export round trips; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — favorite and recently used sub-actions — December 23, 2026
+
+- [x] Add per-step controls to favorite/unfavorite a sub-action type.
+- [x] Persist favorites and recent type history in browser-local storage, independent of action definitions and server state.
+- [x] Add quick-add buttons for favorite and recently used types, including insertion into the currently targeted nested group.
+- [x] Bound favorites to 20 types and recent history to the latest 5 types; ignore stale type IDs no longer present in the editor catalogue.
+- [x] Add static dashboard regression coverage; no action definition is changed until the operator explicitly saves.
+- [ ] Browser-check favorite toggling, storage persistence, quick-add and nested-group insertion; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
