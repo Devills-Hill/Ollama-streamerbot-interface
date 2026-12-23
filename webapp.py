@@ -2763,6 +2763,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"revision": document["revision"], "actions": document["actions"]})
             except (OSError, ValueError):
                 self.send_json(500, {"error": "Native action definitions could not be loaded safely."})
+        elif self.path == "/api/v1/actions/subaction-sets/health":
+            self.send_json(200, REUSABLE_SUBACTION_SET_STORE.inspect())
         elif self.path == "/api/v1/actions/subaction-sets":
             try:
                 document = REUSABLE_SUBACTION_SET_STORE.snapshot()
