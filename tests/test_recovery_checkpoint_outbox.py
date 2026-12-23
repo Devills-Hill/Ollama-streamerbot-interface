@@ -1,4 +1,5 @@
 """Tests for durable recovery checkpoint outbox."""
+import os
 import tempfile
 import unittest
 from unittest.mock import patch
