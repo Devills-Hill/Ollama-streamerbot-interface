@@ -47,6 +47,7 @@ class _Job:
     result: Any = None
     error: str | None = None
     allow_concurrent: bool = False
+    progress: dict[str, Any] | None = None
 
 
 @dataclass
@@ -215,7 +216,23 @@ class ActionQueueScheduler:
                         self._active_serial_actions.discard(job.action_id)
                     self._condition.notify_all()
 
-    def pause(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
+    def update_progress(self, job_id: str, progress: dict[str, Any] | None) -> bool:
+        if not isinstance(progress, dict):
+            return False
+        allowed = {"step_id", "step_type", "step_name", "state"}
+        if set(progress) != allowed or any(not isinstance(progress.get(key), str) for key in allowed):
+            return False
+        bounded = {key: progress[key][:limit] for key, limit in
+                   (("step_id", 128), ("step_type", 64), ("step_name", 100), ("state", 32))}
+        with self._condition:
+            job = self._jobs.get(job_id)
+            if job is None or job.status != "running":
+                return False
+            job.progress = bounded
+            self._condition.notify_all()
+            return True
+
+    def pause(self, queue_id: str = DEFAULT_QUEUE_ID) -> None
         with self._condition:
             queue = self._queues.get(self._validate_queue_id(queue_id))
             if queue is None:
@@ -277,6 +294,7 @@ class ActionQueueScheduler:
                         "started_at_monotonic": job.started_at,
                         "finished_at_monotonic": job.finished_at,
                         "error": job.error,
+                        "progress": dict(job.progress) if job.progress is not None else None,
                     })
             jobs.sort(key=lambda item: item["submitted_at_monotonic"])
             return {"queues": queues, "jobs": jobs}
