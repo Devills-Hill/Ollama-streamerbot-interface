@@ -19,6 +19,7 @@ from action_queue import ActionQueueScheduler, QueueSchedulerError
 from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
 from execution_variables import interpolate_template
+from action_timer_scheduler import NativeActionTimerScheduler
 
 
 class NativeActionService:
@@ -50,6 +51,7 @@ class NativeActionService:
         self.chat_sender = chat_sender
         self.moderation_timeout = moderation_timeout
         self.moderation_action = moderation_action
+        self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit)
 
     def _register_safe_native_executors(self) -> None:
         """Register deterministic, local-only primitives; no external side effects."""
@@ -362,6 +364,7 @@ class NativeActionService:
         return job_ids
 
     def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
+        self.timer_scheduler.stop(timeout=min(timeout, 2.0))
         with self._scheduler_lock:
             if self._scheduler_stopped:
                 return
@@ -369,17 +372,18 @@ class NativeActionService:
             scheduler = self.scheduler
         scheduler.shutdown(cancel_pending=cancel_pending, wait=wait, timeout=timeout)
 
-    def start(self) -> None:
-        """Restart an owned scheduler after runtime stop; injected schedulers stay caller-owned."""
+    def start(self, *, timer_safety_check: Callable[[], bool] | None = None) -> None:
+        """Start execution workers and optionally the runtime-owned timer trigger loop."""
         with self._scheduler_lock:
-            if not self._scheduler_stopped:
-                return
-            if not self._owns_scheduler:
-                raise QueueSchedulerError("An injected scheduler must be replaced by its owner before restart.")
-            if not self.scheduler.is_stopped:
-                raise QueueSchedulerError("The previous scheduler still has workers shutting down.")
-            self.scheduler = ActionQueueScheduler()
-            self._scheduler_stopped = False
+            if self._scheduler_stopped:
+                if not self._owns_scheduler:
+                    raise QueueSchedulerError("An injected scheduler must be replaced by its owner before restart.")
+                if not self.scheduler.is_stopped:
+                    raise QueueSchedulerError("The previous scheduler still has workers shutting down.")
+                self.scheduler = ActionQueueScheduler()
+                self._scheduler_stopped = False
+        if timer_safety_check is not None:
+            self.timer_scheduler.start(timer_safety_check)
 
     def health_snapshot(self) -> dict[str, Any]:
         queue_snapshot = self.scheduler.snapshot(include_completed=True)
