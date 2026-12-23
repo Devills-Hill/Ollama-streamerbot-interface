@@ -776,5 +776,34 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             _validate_checkpoint(make_checkpoint(5001))
 
 
+    def test_audit_chain_mismatch_blocks_pending_checkpoint_delivery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            outbox = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            outbox.enqueue(CHECKPOINT)
+            result = outbox.verify_against_audit(
+                lambda checkpoint: {"status": "mismatch", "matched": False}
+            )
+            self.assertEqual(result["status"], "mismatch")
+            self.assertIsNone(outbox.claim_due())
+            self.assertTrue(outbox.snapshot()["checkpoint_integrity_degraded"])
+            self.assertEqual(outbox.snapshot()["status"], "degraded")
+            with self.assertRaises(OSError):
+                outbox.enqueue(make_checkpoint(3, "c" * 64))
+
+    def test_audit_chain_verification_checks_retained_delivered_checkpoints(self):
+        with tempfile.TemporaryDirectory() as directory:
+            outbox = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            outbox.enqueue(CHECKPOINT)
+            self.assertEqual(outbox.claim_due(), CHECKPOINT)
+            outbox.finish_attempt(True)
+            calls = []
+            def verifier(checkpoint):
+                calls.append(checkpoint["checkpoint_id"])
+                return {"status": "verified", "matched": True}
+            result = outbox.verify_against_audit(verifier)
+            self.assertEqual(result, {"status": "verified", "verified": 1, "mismatches": 0})
+            self.assertEqual(calls, [CHECKPOINT["checkpoint_id"]])
+
+
 if __name__ == "__main__":
     unittest.main()
