@@ -127,6 +127,35 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
     return result
 
 
+def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
+    config = _validate_json_object(value, "Trigger config")
+    common = {"platform", "channel_id", "actor_id"}
+    if trigger_type != "channel.reward_redemption":
+        return config
+    allowed = common | {
+        "reward_id", "reward_title", "status", "minimum_cost",
+        "maximum_cost", "user_input_contains",
+    }
+    if set(config) - allowed:
+        raise ValueError("Reward redemption trigger config contains unsupported fields.")
+    for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256),
+                         ("reward_id", 256), ("reward_title", 256),
+                         ("user_input_contains", 500)):
+        if key in config:
+            config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+    if "status" in config and config["status"] not in {"unfulfilled", "fulfilled", "canceled"}:
+        raise ValueError("Reward redemption status filter is unsupported.")
+    for key in ("minimum_cost", "maximum_cost"):
+        if key in config:
+            number = config[key]
+            if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 10_000_000:
+                raise ValueError(f"Reward redemption {key} must be an integer from 0 to 10000000.")
+    if ("minimum_cost" in config and "maximum_cost" in config
+            and config["minimum_cost"] > config["maximum_cost"]):
+        raise ValueError("Reward redemption minimum cost cannot exceed maximum cost.")
+    return config
+
+
 def validate_action_definition(value: Any) -> dict[str, Any]:
     """Normalize one action definition and reject unknown or unsafe structure."""
     if not isinstance(value, dict):
@@ -182,7 +211,7 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
             raise ValueError("Trigger enabled must be a boolean.")
         normalized_triggers.append({"id": trigger_id, "type": trigger_type,
                                     "enabled": trigger_enabled,
-                                    "config": _validate_json_object(trigger.get("config", {}), "Trigger config")})
+                                    "config": _validate_trigger_config(trigger_type, trigger.get("config", {}))})
     steps = _validate_steps(value.get("subactions", []))
     all_ids = [step["id"] for step in steps]
     def collect(items: list[dict[str, Any]]) -> None:
