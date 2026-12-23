@@ -6221,6 +6221,7 @@ void initialiseDashboardAccess();
  $("actions-moderation-audit-refresh")?.addEventListener("click",()=>void refreshModerationAudit());
  document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshModerationAudit());
  document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshInvocationRecoveryAudit());
+ document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshCheckpointDeliveryStatus());
 
  // Native queue and pending-job inspection. Enqueue remains runtime-owned;
  // this UI only controls queues and cancels jobs already submitted internally.
