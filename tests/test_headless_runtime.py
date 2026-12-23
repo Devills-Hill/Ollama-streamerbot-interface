@@ -72,6 +72,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.event_queue.task_done()
         runtime.native_action_service.shutdown()
 
+    def test_native_subscription_event_dispatches_to_shared_action_trigger(self):
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {"action_execution_enabled": True, "offline_mode": False}
+        runtime.native_action_service.dispatch_event = Mock()
+        generation = runtime.session_generation
+        event = {
+            "timestamp": "2026-12-23T12:10:00Z", "source": "Twitch",
+            "type": "Subscription", "delivery_id": "sub-1",
+            "data": {
+                "subscription": {"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                                 "tier": "1000", "message": {"text": "Thanks!"}},
+                "meta": {"provider": "twitch", "channel_id": "channel-1",
+                         "delivery_id": "sub-1", "event_type": "channel.subscription.message"},
+            },
+        }
+        runtime._handle_event(event, generation)
+        runtime.native_action_service.dispatch_event.assert_called_once()
+        normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
+        self.assertIsInstance(normalized, NormalizedEvent)
+        self.assertEqual(normalized.event_type, "channel.subscription")
+        self.assertEqual(normalized.data["event_type"], "channel.subscription.message")
+        self.assertEqual(normalized.delivery_id, "sub-1")
+        runtime.native_action_service.shutdown()
+
     def test_native_raid_event_dispatches_to_action_triggers(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()
