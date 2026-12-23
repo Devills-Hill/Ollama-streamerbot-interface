@@ -104,6 +104,26 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             with self.assertRaises(Exception):
                 store.consume(state=transaction["state"], session_binding=binding)
 
+    def test_provider_denial_consumes_state_without_exchanging_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchOAuthTransactionStore(Path(directory))
+            binding = new_session_binding()
+            transaction = store.create(session_binding=binding)
+            with patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", self.redirect_uri), \
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", store), \
+                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
+                 patch.object(webapp, "append_audit_event"):
+                status, payload, headers = self.request(
+                    "/api/v1/twitch/oauth/callback?error=access_denied&error_description=private&state=" + transaction["state"],
+                    headers={"Cookie": session_cookie_header(binding)},
+                )
+            self.assertEqual(status, 400)
+            self.assertNotIn("private", json.dumps(payload))
+            self.assertIn("Max-Age=0", headers.get("Set-Cookie", ""))
+            oauth.exchange_code.assert_not_called()
+            with self.assertRaises(Exception):
+                store.consume(state=transaction["state"], session_binding=binding)
+
     def test_callback_rejects_wrong_browser_binding_without_exchange(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchOAuthTransactionStore(Path(directory))
