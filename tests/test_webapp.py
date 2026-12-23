@@ -2429,6 +2429,21 @@ class NativeActionQueueApiTests(unittest.TestCase):
         self.assertIn('api("/api/v1/actions/queues/"+(queue.paused?"resume":"pause")', script)
 
 
+
+class NativeActionTimerDiagnosticsTests(unittest.TestCase):
+    def test_timer_health_is_in_runtime_health_response_and_dashboard(self):
+        import pathlib
+        root = pathlib.Path(__file__).resolve().parents[1]
+        service = (root / "action_service.py").read_text(encoding="utf-8")
+        scheduler = (root / "action_timer_scheduler.py").read_text(encoding="utf-8")
+        dashboard = (root / "web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn('"timers": self.timer_scheduler.snapshot()', service)
+        self.assertIn('"next_fire_in_seconds"', scheduler)
+        self.assertIn('line("Timer scheduler"', dashboard)
+        self.assertIn('line("Next timer"', dashboard)
+        self.assertIn('"next_fires_truncated"', scheduler)
+
+
 if __name__ == "__main__":
     unittest.main()
 
