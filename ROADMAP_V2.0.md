@@ -4087,3 +4087,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Enforce sub-action ID uniqueness across true and ELSE branches.
 - [x] Add regression coverage for ELSE-branch permanent-ban restrictions and cross-branch duplicate IDs.
 - [ ] Execute focused definition tests and browser-check select-all, bulk edit, duplicate, copy/paste and branch ordering locally. No GitHub Actions.
+
+
+## Native Actions — nested branch duplication audit — December 23, 2026
+
+- [x] Audit the per-step Duplicate control separately from bulk duplication and clipboard copy/paste.
+- [x] Fix the per-step Duplicate control to regenerate identifiers recursively through both `children` and `else_children`.
+- [x] Reuse the same recursive identifier-regeneration helper as clipboard operations to prevent behavior drift.
+- [ ] Browser-check duplicate actions containing multiple nested true/else levels; verify every resulting step ID is unique before save. No GitHub Actions.
