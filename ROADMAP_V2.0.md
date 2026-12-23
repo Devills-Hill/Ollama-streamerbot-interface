@@ -3465,3 +3465,15 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 
 - [x] Refresh the read-only evidence inventory after both successful restores and failed restore attempts, because a failed atomic installation may still leave a fully synchronized forensic backup.
+
+
+### Native Actions — checkpoint outbox operator recovery runbook — December 23, 2026
+
+- [x] Document the complete supported healthy-outbox workflow: status review, backup export, independent checksum retention, preview-bound restore, evidence fingerprint capture, backend restart and receiver verification.
+- [x] Document the distinction between the outbox, invocation journal and independent recovery-audit chain; explicitly state that outbox restore does not restore audit records or replay actions.
+- [x] Document fail-closed behavior and the current limitation that a corrupt/unavailable active outbox cannot yet be restored through the dashboard; require preserving the data volume, active file, recovery evidence and audit chain before escalation.
+- [x] Document webhook HMAC verification, receiver durability expectations and at-least-once delivery/idempotency requirements using checkpoint_id.
+- [x] Link the runbook from the README and include routine retention, external checkpoint custody and secret-handling guidance.
+- [x] Fix dashboard success reporting when restoring into an installation where no active outbox file existed; add regression assertions for the null-evidence case and runbook linkage.
+- [ ] Execute focused outbox/webapp tests locally; perform non-production restore/restart acceptance and verify receiver idempotency and durable acknowledgement. No GitHub Actions.
+- [ ] Implement a separately reviewed, evidence-preserving recovery path for an unavailable/corrupt active outbox so operators can restore a verified external backup without hand-editing application data.
