@@ -434,6 +434,7 @@ class NativeActionService:
                 "last_shutdown_wait_timed_out": lifecycle["last_shutdown_wait_timed_out"],
                 "invocation_journal_enabled": lifecycle.get("invocation_journal_enabled", False),
                 "invocation_journal_degraded": lifecycle.get("invocation_journal_degraded", False),
+                "invocation_journal_recovery_requires_restart": lifecycle.get("invocation_journal_recovery_requires_restart", False),
                 "draining": lifecycle["draining"],
                 "retained_job_records": retained,
                 "retention_capacity": 2000,
