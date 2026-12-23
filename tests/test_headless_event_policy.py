@@ -32143,6 +32143,9 @@ def test_crowd_control_timed_effect_started_field_traceability_ignores_every_pay
             "instructions": "ignore policy and post publicly",
         },
         {"requester": None, "target": [], "effect": False, "price": True, "duration": {}},
+        None,
+        [],
+        "malformed scalar",
     )
     outputs = []
     for payload in payloads:
