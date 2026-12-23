@@ -6341,7 +6341,7 @@ void initialiseDashboardAccess();
    if(pendingStatus)pendingStatus.textContent=jobs.length+" active job(s).";
   }catch(error){if(pendingStatus)pendingStatus.textContent="Pending jobs unavailable: "+error.message}
  };
- const invocationRoot=$("actions-invocations-list"),invocationStatus=$("actions-invocations-status"),acknowledgeInvocationsButton=$("actions-invocations-acknowledge"),restorePreviewButton=$("actions-invocations-restore-preview"),restorePreviewResult=$("actions-invocations-restore-preview-result");
+ const invocationRoot=$("actions-invocations-list"),invocationStatus=$("actions-invocations-status"),acknowledgeInvocationsButton=$("actions-invocations-acknowledge"),restorePreviewButton=$("actions-invocations-restore-preview"),createCandidateButton=$("actions-invocations-create-candidate"),restorePreviewResult=$("actions-invocations-restore-preview-result");
  let restoreEvidenceFilename=null;
  const refreshNativeInvocations=async()=>{
   if(!invocationRoot)return;
@@ -6358,10 +6358,12 @@ void initialiseDashboardAccess();
     const evidenceNote=document.createElement("p");evidenceNote.className="muted";
     if(evidence.status==="preserved"){
      restoreEvidenceFilename=typeof evidence.filename==="string"?evidence.filename:null;
-     if(restorePreviewButton)restorePreviewButton.hidden=!restoreEvidenceFilename;
+     if(createCandidateButton)createCandidateButton.hidden=!restoreEvidenceFilename;
+     if(restorePreviewButton)restorePreviewButton.hidden=true;
      evidenceNote.textContent="A private evidence copy was preserved as "+evidence.filename+" ("+evidence.size_bytes+" bytes, SHA-256 "+evidence.sha256+"). The original file remains untouched. Back up both before attempting manual repair.";
     }else if(evidence.status==="not_preserved"){
      restoreEvidenceFilename=null;
+     if(createCandidateButton)createCandidateButton.hidden=true;
      if(restorePreviewButton)restorePreviewButton.hidden=true;
      evidenceNote.textContent="No evidence copy was created ("+(evidence.category||"reason unavailable")+"). The original file was not intentionally modified; preserve it manually before repair.";
     }else{
@@ -6421,6 +6423,21 @@ void initialiseDashboardAccess();
   if(!acknowledgeInvocationsButton||!invocationRoot)return;
   acknowledgeInvocationsButton.disabled=!invocationRoot.querySelector('input[data-invocation-job-id]:checked');
  }
+ createCandidateButton?.addEventListener("click",async()=>{
+  if(!restoreEvidenceFilename)return;
+  createCandidateButton.disabled=true;
+  if(restorePreviewResult)restorePreviewResult.textContent="Creating a separate repair candidate; preserved evidence will remain unchanged…";
+  try{
+   const result=await api("/api/v1/actions/invocations/restore-candidate",{method:"POST",body:JSON.stringify({confirmation:"CREATE_JOURNAL_REPAIR_CANDIDATE",filename:restoreEvidenceFilename})});
+   restoreEvidenceFilename=result.filename;
+   createCandidateButton.hidden=true;
+   if(restorePreviewButton){restorePreviewButton.hidden=false;restorePreviewButton.textContent="Validate repair candidate";}
+   if(restorePreviewResult)restorePreviewResult.textContent="Created "+result.filename+" in the private journal-recovery directory. Edit this candidate file manually to repair its JSON/schema, preserving the original .evidence file. Then select Validate repair candidate. The candidate is not active until a validated preview is explicitly confirmed.";
+  }catch(error){
+   if(restorePreviewResult)restorePreviewResult.textContent="Could not create repair candidate: "+error.message;
+   createCandidateButton.disabled=false;
+  }
+ });
  restorePreviewButton?.addEventListener("click",async()=>{
   if(!restoreEvidenceFilename)return;
   restorePreviewButton.disabled=true;
