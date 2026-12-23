@@ -155,6 +155,14 @@ class NativeActionsEditorTests(unittest.TestCase):
         self.assertIn('["warning","Warning"]', script)
         self.assertIn('["error","Error"]', script)
 
+    def test_native_chat_trigger_editors_are_typed(self):
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('trigger.type==="chat.message"||trigger.type==="chat.command"', script)
+        self.assertIn("Message contains (case-insensitive)", script)
+        self.assertIn("Command token (for example !hello)", script)
+        self.assertIn("Case-sensitive command matching", script)
+
     def test_native_reward_trigger_editor_exposes_typed_filters(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
