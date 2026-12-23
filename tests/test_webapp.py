@@ -356,6 +356,30 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertTrue(captured["status"].startswith("202 "), body.decode())
         outbox.enqueue.assert_called_once_with(checkpoint)
 
+    def test_checkpoint_delivery_status_discovers_new_restore_temp_without_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            artifact = root / (".recovery-checkpoint-outbox-restore-" + "c" * 32 + ".tmp")
+            artifact.write_bytes(b"partial restore")
+            outbox = Mock()
+            outbox.snapshot.return_value = {"status": "healthy", "pending": None}
+            publisher = Mock()
+            publisher.snapshot.return_value = {"configured": False}
+            with patch.object(webapp, "DATA_DIR", root), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+                 patch.object(webapp, "inspect_coordinated_recovery_transaction", return_value={"disposition": "clear", "automatic_resume": False, "automatic_repair": False}), \
+                 patch.object(webapp, "read_coordinated_recovery_transaction", return_value=None), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery")
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            inventory = json.loads(body)["outbox_restore_temps"]
+            self.assertEqual(inventory["status"], "detected")
+            self.assertEqual(inventory["count"], 1)
+            self.assertEqual(inventory["items"][0]["filename"], artifact.name)
+            self.assertEqual(artifact.read_bytes(), b"partial restore")
+
     def test_checkpoint_delivery_status_includes_preserved_evidence_inventory(self):
         outbox = Mock()
         outbox.snapshot.return_value = {"status": "healthy", "pending": None}
