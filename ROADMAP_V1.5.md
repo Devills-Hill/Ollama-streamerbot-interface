@@ -1415,3 +1415,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep group edits in the existing unsaved draft and explicit-save workflow.
 - [x] Add regression coverage for group filtering, collapse, selection and bulk group operations.
 - [ ] Browser-check group filtering/collapse, mixed selections, rename/move, undo/redo and save; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+ 
+### Native Actions — drag-and-drop between action groups — December 23, 2026
+
+- [x] Add dedicated drag handles to action rows without making selection checkboxes or action buttons draggable.
+- [x] Make group headings explicit drop targets with drag-over feedback.
+- [x] Drag one action, or drag the current multi-selection together when the grabbed action is selected.
+- [x] Validate and bound the internal drag payload; preserve action IDs, definitions and relative order.
+- [x] Keep group moves in the unsaved draft and retain the moved selection.
+- [x] Add regression coverage for drag payload, row handles, group drop targets and multi-selection behavior.
+- [ ] Browser-check single and multi-action drops, collapsed destination groups, filtering, undo/redo and save; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
