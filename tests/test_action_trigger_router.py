@@ -185,3 +185,19 @@ if __name__ == "__main__":
             action("follow-match", "channel.follow", config={"actor_id": "viewer-1"})])), 1)
         self.assertEqual(NativeActionTriggerRouter().route(event, [
             action("follow-no-match", "channel.follow", config={"actor_id": "other"})]), [])
+
+
+class StreamLifecycleTriggerRouterTests(unittest.TestCase):
+    def test_stream_lifecycle_identity_filters_route_exactly(self):
+        router = NativeActionTriggerRouter()
+        for event_type, trigger_type in (("stream.online", "stream.online"),
+                                         ("stream.offline", "stream.offline")):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type=event_type, channel_id="channel-1", actor_id=None,
+                occurred_at="2026-12-23T12:50:00Z", delivery_id=event_type + "-1",
+                data={"broadcaster_user_id": "channel-1"})
+            matching = action("stream-match", trigger_type, config={
+                "platform": "twitch", "channel_id": "channel-1"})
+            self.assertEqual(len(router.route(event, [matching])), 1)
+            mismatch = action("stream-mismatch", trigger_type, config={"channel_id": "other"})
+            self.assertEqual(router.route(event, [mismatch]), [])
