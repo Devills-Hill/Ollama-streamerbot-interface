@@ -72,10 +72,14 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
             {"kind": "command", "id": "c", "display_name": "!HELLO"}
         ]))
 
-    def test_profile_resolution_does_not_guess_from_message_or_partial_name(self):
+    def test_profile_resolution_does_not_guess_from_message_or_unverified_name_alias(self):
         profiles = [{"kind": "command", "id": "a", "display_name": "!hello"}]
         self.assertIsNone(resolve_command_profile(self.event(command="!hell", name="!hell"), profiles))
         self.assertIsNone(resolve_command_profile(self.event(command=None, name=None), profiles))
+        # The schema declares name, but its command-alias semantics are not
+        # verified against a sanitized live packet; only command may match.
+        self.assertIsNone(resolve_command_profile(self.event(command=None, name="!hello"), profiles))
+        self.assertEqual(build_command_context(self.event(command=None, name="!hello"))["command"], "")
 
 
 if __name__ == "__main__":
