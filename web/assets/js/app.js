@@ -6194,10 +6194,13 @@ void initialiseDashboardAccess();
  const coordinatedRecoveryStatus=$("actions-recovery-coordinated-status");
  const coordinatedRecoveryResult=$("actions-recovery-coordinated-result");
  const coordinatedRecoveryApplyButton=$("actions-recovery-coordinated-apply");
- let coordinatedRecoveryBundle=null,coordinatedRecoveryPreview=null;
+ const coordinatedRecoveryResolvePreviewButton=$("actions-recovery-coordinated-resolve-preview");
+ const coordinatedRecoveryResolveButton=$("actions-recovery-coordinated-resolve");
+ let coordinatedRecoveryBundle=null,coordinatedRecoveryPreview=null,coordinatedRecoveryResolution=null;
  const invalidateCoordinatedRecoveryPreview=()=>{
-  coordinatedRecoveryBundle=null;coordinatedRecoveryPreview=null;
+  coordinatedRecoveryBundle=null;coordinatedRecoveryPreview=null;coordinatedRecoveryResolution=null;
   if(coordinatedRecoveryApplyButton)coordinatedRecoveryApplyButton.disabled=true;
+  if(coordinatedRecoveryResolveButton)coordinatedRecoveryResolveButton.disabled=true;
  };
  auditArchiveFile?.addEventListener("change",invalidateCoordinatedRecoveryPreview);
  checkpointInput?.addEventListener("input",invalidateCoordinatedRecoveryPreview);
@@ -6227,6 +6230,51 @@ void initialiseDashboardAccess();
   }catch(error){
    if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Coordinated recovery preview blocked: "+error.message;
   }finally{coordinatedRecoveryPreviewButton.disabled=false}
+ });
+ coordinatedRecoveryResolvePreviewButton?.addEventListener("click",async()=>{
+  invalidateCoordinatedRecoveryPreview();
+  if(!auditArchiveFile?.files?.length||!checkpointInput?.value.trim()||!outboxInput?.value.trim()){
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Select the original audit archive, provide the original trusted checkpoint, and paste the original outbox backup.";
+   return;
+  }
+  coordinatedRecoveryResolvePreviewButton.disabled=true;
+  if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Verifying the interrupted transaction against its immutable target fingerprints…";
+  try{
+   const archive=JSON.parse(await auditArchiveFile.files[0].text());
+   const checkpoint=JSON.parse(checkpointInput.value);
+   const outbox_backup=JSON.parse(outboxInput.value);
+   const response=await api("/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview",{
+    method:"POST",body:JSON.stringify({archive,checkpoint,outbox_backup})
+   });
+   coordinatedRecoveryBundle={archive,checkpoint,outbox_backup};
+   coordinatedRecoveryResolution=response;
+   if(coordinatedRecoveryResult)coordinatedRecoveryResult.textContent=JSON.stringify(response,null,2);
+   if(coordinatedRecoveryResolveButton)coordinatedRecoveryResolveButton.disabled=response.status!=="ready"||response.can_finalize_without_replacement!==true;
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent=response.status==="ready"
+    ?"Resolution preview ready · both durable components match the original target. Finalization changes only the transaction marker; no files are replaced."
+    :"Resolution blocked · one or more components do not match or cannot be verified. Do not retry apply; preserve evidence and investigate.";
+  }catch(error){
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Interrupted transaction resolution preview failed: "+error.message;
+  }finally{coordinatedRecoveryResolvePreviewButton.disabled=false}
+ });
+ coordinatedRecoveryResolveButton?.addEventListener("click",async()=>{
+  if(!coordinatedRecoveryBundle||!coordinatedRecoveryResolution||coordinatedRecoveryResolution.status!=="ready")return;
+  const summary="Finalize this interrupted transaction?\nThe audit chain and outbox have both been verified against the immutable targets recorded before interruption. This operation will NOT replace either file. It only records verified completion and still requires another backend restart.";
+  if(!window.confirm(summary))return;
+  const phrase=window.prompt("Type FINALIZE_COORDINATED_RECOVERY to authorize this exact resolution preview:");
+  if(phrase!=="FINALIZE_COORDINATED_RECOVERY")return;
+  coordinatedRecoveryResolveButton.disabled=true;
+  try{
+   const result=await api("/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve",{
+    method:"POST",body:JSON.stringify({...coordinatedRecoveryBundle,resolution_id:coordinatedRecoveryResolution.resolution_id,confirmation:phrase})
+   });
+   if(coordinatedRecoveryResult)coordinatedRecoveryResult.textContent=JSON.stringify(result,null,2);
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Transaction finalized without replacing either store. Restart the backend again before normal operation.";
+   invalidateCoordinatedRecoveryPreview();
+  }catch(error){
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Transaction finalization was rejected or could not be durably recorded. Keep the backend stopped and preserve all evidence: "+error.message;
+   invalidateCoordinatedRecoveryPreview();
+  }
  });
  coordinatedRecoveryApplyButton?.addEventListener("click",async()=>{
   if(!coordinatedRecoveryBundle||!coordinatedRecoveryPreview)return;
