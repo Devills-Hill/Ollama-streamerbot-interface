@@ -4860,7 +4860,7 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     except JournalRestoreDurabilityUncertain as exc:
                         LOG.error("Invocation journal replacement is visible but directory durability is uncertain.")
-                        append_audit_event("native_action_invocation_journal_restore_durability_uncertain", {"candidate_filename": payload["filename"], "candidate_sha256": exc.sha256, "backup_filename": exc.active_backup["filename"] if exc.active_backup else "unknown", "backup_sha256": exc.active_backup["sha256"] if exc.active_backup else "unknown", "outcome": "replacement_visible_durability_uncertain", "replayed": False})
+                        append_audit_event("native_action_invocation_journal_restore_durability_uncertain", {"candidate_filename": payload["filename"], "candidate_sha256": exc.sha256, **({"backup_filename": exc.active_backup["filename"], "backup_sha256": exc.active_backup["sha256"]} if exc.active_backup else {}), "outcome": "replacement_visible_durability_uncertain", "replayed": False})
                         self.send_json(503, {
                             "error": "The journal file was replaced, but the filesystem did not confirm directory durability. Keep the application stopped, preserve the reported backup, and do not assume the replacement will survive a power loss. Verify the journal and restart only after filesystem health is confirmed.",
                             "replacement_visible": True,
@@ -4876,7 +4876,7 @@ class Handler(BaseHTTPRequestHandler):
                         LOG.warning("Invocation journal restoration aborted safely: %s", type(exc).__name__)
                         self.send_json(409, {"error": "Validated journal restoration failed before installation. The preserved evidence remains unchanged; restart is still required."})
                         return
-                append_audit_event("native_action_invocation_journal_restored", {"candidate_filename": result["filename"], "candidate_sha256": result["sha256"], "backup_filename": result["active_backup"]["filename"] if result.get("active_backup") else "none", "backup_sha256": result["active_backup"]["sha256"] if result.get("active_backup") else "none", "outcome": "installed_durability_confirmed", "replayed": False})
+                append_audit_event("native_action_invocation_journal_restored", {"candidate_filename": result["filename"], "candidate_sha256": result["sha256"], **({"backup_filename": result["active_backup"]["filename"], "backup_sha256": result["active_backup"]["sha256"]} if result.get("active_backup") else {}), "outcome": "installed_durability_confirmed", "replayed": False})
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/invocations/acknowledge":
