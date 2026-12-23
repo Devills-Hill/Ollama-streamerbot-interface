@@ -3276,3 +3276,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add fault-injection coverage proving a final atomic-replace failure leaves the active journal and validated candidate unchanged, retains the complete pre-install backup, and removes the owned restore temporary.
 - [x] Preserve the existing post-replacement directory-fsync behavior: once replacement has happened, report visible replacement with durability unconfirmed and include the pre-install backup metadata.
 - [ ] Execute journal and webapp regression suites locally and validate crash/power-loss semantics on the deployment filesystem. No GitHub Actions.
+
+
+### Native Actions — startup inventory of pre-restore forensic backups — December 23, 2026
+
+- [x] Add a metadata-only scanner for exact pre-restore evidence artifacts in the private recovery directory.
+- [x] Pin and validate the recovery directory descriptor; reject symlinked, non-directory and overly permissive locations.
+- [x] Bound inventory to 16 entries, report truncation, classify symlink/non-regular and oversized entries without opening backup contents.
+- [x] Include retained-backup inventory in healthy startup and unavailable-journal diagnostics for both storage and integrity failures.
+- [x] Display retained pre-install backups in the dashboard and explicitly state they are preserved, unverified, never automatically promoted or deleted.
+- [x] Add regression coverage for startup discovery, no-follow handling, filtering, bounded inventory and unsafe recovery directories.
+- [ ] Execute journal, webapp and dashboard tests locally; verify inventory behavior on deployment storage. No GitHub Actions.
