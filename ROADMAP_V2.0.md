@@ -3390,3 +3390,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add tests for URL/secret validation, canonical HMAC, redirects, response handling, network/timeout failures, local audit isolation, API confirmation and deployment/dashboard wiring.
 - [ ] Execute webhook, recovery-audit and webapp test suites locally; validate a real receiver's HMAC verification, append-only retention and outage/restart recovery. No GitHub Actions.
 - [ ] Consider a durable delivery outbox with persistent attempt history and scheduled backoff if operators require guaranteed delivery across repeated receiver outages; current retry state is process-local and startup re-sends the latest chain head.
+
+- [x] Refresh delivery status whenever the Actions history workspace is opened; display only bounded operational state and safe error categories, never the configured endpoint or HMAC secret.
