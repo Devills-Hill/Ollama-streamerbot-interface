@@ -11683,7 +11683,15 @@ def test_elgato_camera_hub_prompter_vertical_margin_changed_is_opaque_and_source
         payload, "CameraHubPrompterVerticalMarginChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterVerticalMarginChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    assert "No payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "identity roles" in result
+    assert "Ignore the entire data object" in result
+    assert "generated examples or sibling event contracts" in result
     for secret in (
         "42", "24", "px", "12", "private-layout", "private-mode",
         "Private prompter", "Private chapter", "Private script",
@@ -11712,7 +11720,7 @@ def test_elgato_camera_hub_prompter_vertical_margin_changed_is_opaque_and_source
 
 
 def test_elgato_camera_hub_prompter_vertical_margin_changed_is_opaque_for_null_and_malformed_payloads():
-    for payload in (None, [], "bad", 0, {"verticalMargin": None, "margin": ["bad"]}):
+    for payload in (None, [], "bad", 0, True, {"verticalMargin": None, "margin": ["bad"]}):
         result = event_context_from_data(
             payload, "CameraHubPrompterVerticalMarginChanged", "Elgato"
         )
