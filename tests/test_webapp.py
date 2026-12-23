@@ -2984,3 +2984,19 @@ class NativeActionBulkEnableDuplicateTests(unittest.TestCase):
         self.assertIn('const copy=regenerateClipboardIds(JSON.parse(JSON.stringify(item)),kind)', script)
         self.assertIn('if(kind==="subaction")items.slice().forEach(item=>{if(Array.isArray(item.children))process(item.children)})', script)
         self.assertIn('if(operation==="duplicate"&&!window.confirm(', script)
+
+
+class NativeActionTriggerTestPreviewApiTests(unittest.TestCase):
+    def test_synthetic_trigger_match_route_is_authenticated_and_non_executing(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/definitions/trigger-test"', source)
+        self.assertIn("NativeActionTriggerRouter._matches(trigger, event)", source)
+        self.assertIn('event_type=sample["event_type"]', source)
+        route = source[source.index('if self.path == "/api/v1/actions/definitions/trigger-test":'):
+                       source.index('if self.path == "/api/v1/actions/native/execute":')]
+        self.assertNotIn("submit_native_action", route)
+        self.assertNotIn("dispatch_event", route)
+        self.assertIn('api("/api/v1/actions/definitions/trigger-test"', script)
+        self.assertIn("Test trigger match", script)
+        self.assertIn("Synthetic event only; nothing was queued or executed.", script)
