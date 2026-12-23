@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from action_invocation_journal import ActionInvocationJournal
+from action_invocation_journal import ActionInvocationJournal, preserve_corrupt_journal_evidence
 
 
 class ActionInvocationJournalTests(unittest.TestCase):
@@ -208,3 +208,46 @@ class JournalStartupStatusTests(unittest.TestCase):
             self.assertEqual(snapshot["recovery"]["interrupted_count"], 0)
             self.assertFalse(snapshot["recovery"]["replayed"])
             self.assertTrue(snapshot["recovery"]["initialized_at"])
+
+
+class JournalEvidencePreservationTests(unittest.TestCase):
+    def test_invalid_source_is_copied_privately_and_never_modified(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "native_action_invocations.json"
+            original = b'{"schema_version":999,"records":[]}'
+            source.write_bytes(original)
+            result = preserve_corrupt_journal_evidence(source)
+            self.assertEqual(result["status"], "preserved")
+            evidence = root / "journal-recovery" / result["filename"]
+            self.assertEqual(evidence.read_bytes(), original)
+            self.assertEqual(source.read_bytes(), original)
+            self.assertTrue(result["source_unchanged"])
+            if os.name == "posix":
+                self.assertEqual(evidence.stat().st_mode & 0o777, 0o600)
+                self.assertEqual((root / "journal-recovery").stat().st_mode & 0o777, 0o700)
+
+    def test_oversized_source_is_not_copied_or_changed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "native_action_invocations.json"
+            source.write_bytes(b"x" * (4 * 1024 * 1024 + 1))
+            result = preserve_corrupt_journal_evidence(source)
+            self.assertEqual(result["status"], "not_preserved")
+            self.assertEqual(result["category"], "source_unsafe")
+            self.assertEqual(source.stat().st_size, 4 * 1024 * 1024 + 1)
+            self.assertFalse((Path(directory) / "journal-recovery").exists())
+
+    def test_symlink_source_is_never_followed_or_copied(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target.json"
+            target.write_text("sensitive target")
+            source = root / "native_action_invocations.json"
+            try:
+                source.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks unavailable")
+            result = preserve_corrupt_journal_evidence(source)
+            self.assertEqual(result["status"], "not_preserved")
+            self.assertEqual(target.read_text(), "sensitive target")
+            self.assertFalse((root / "journal-recovery").exists())
