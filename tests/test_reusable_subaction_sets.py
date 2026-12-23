@@ -465,6 +465,7 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             store.save(sample_set(), 0)
             store.path.write_text("{damaged", encoding="utf-8")
             preview = store.recovery_preview()
+            preserved_backup = store.backup_path.read_bytes()
             original_write = store._atomic_write_bytes
             def fail_active(destination, payload):
                 if destination == store.path:
@@ -474,7 +475,7 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, "simulated disk full"):
                     store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
             self.assertEqual(store.path.read_text(encoding="utf-8"), "{damaged")
-            self.assertEqual(store.backup_path.read_bytes(), original_write.__self__._read_bounded_regular_bytes(store.backup_path))
+            self.assertEqual(store.backup_path.read_bytes(), preserved_backup)
             retry = store.recovery_preview()
             self.assertTrue(retry["recoverable"])
             result = store.restore_last_good(retry["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
