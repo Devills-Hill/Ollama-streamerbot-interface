@@ -298,3 +298,11 @@ The regression suite injects failures at these boundaries:
 - Marker publication succeeds but reports a subsequent synchronization uncertainty: the marker's visible component progress is retained; after restart, the preview independently verifies both component contents before allowing finalization.
 
 If a continuation API reports a durability error, keep the application stopped. Do not retry the same component based only on the marker's progress field. Restart and run the read-only continuation or finalization preview against the original inputs; the actual audit and outbox contents, trusted anchor and immutable transaction targets determine the safe next step. These checks do not replace deployment-level power-loss testing on the target filesystem.
+
+
+The API regression suite also exercises evidence-preservation failures through the confirmed continuation endpoint:
+
+- Evidence-file fsync failure before component replacement returns HTTP 503 with restart-required and no-replay indicators; the active outbox and transaction progress remain unchanged.
+- Evidence-directory fsync failure returns the same fail-closed response; the complete evidence copy remains available and the active outbox is not replaced.
+
+These are injected process-level filesystem errors, not proof of power-loss durability. Temporary-file cleanup and parent-directory substitution still require dedicated boundary coverage through the API and validation on the deployment filesystem.
