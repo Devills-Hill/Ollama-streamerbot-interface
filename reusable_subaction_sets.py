@@ -243,6 +243,8 @@ class ReusableSubactionSetStore:
                     return {"active_status": "unsafe_file_type", "backup_status": "unknown", "recoverable": False}
                 if active_info.st_size > MAX_BUNDLE_BYTES + 64 * 1024:
                     return {"active_status": "oversized", "backup_status": "unknown", "recoverable": False}
+                if os.name == "posix" and active_info.st_mode & 0o077:
+                    return {"active_status": "unsafe_permissions", "backup_status": "unknown", "recoverable": False}
                 descriptor = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
                 with os.fdopen(descriptor, "rb") as handle:
                     current = os.fstat(handle.fileno())
