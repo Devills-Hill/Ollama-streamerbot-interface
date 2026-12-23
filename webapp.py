@@ -93,9 +93,10 @@ QUEUE_POLICY_STORE = QueuePolicyStore(DATA_DIR / "native_action_queue_policies.j
 QUEUE_POLICY_LOCK = threading.RLock()
 try:
     ACTION_INVOCATION_JOURNAL = ActionInvocationJournal(DATA_DIR / "native_action_invocations.json")
-except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
-    # Keep the control plane available for diagnosis, but refuse every new
-    # native action admission until the operator repairs the journal storage.
+except OSError:
+    # Storage/permission failures are distinct from a document that failed validation.
+    ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal("storage_unavailable")
+except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
     ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal("unsafe_or_invalid_document")
 ACTION_QUEUE_SCHEDULER = ActionQueueScheduler(invocation_journal=ACTION_INVOCATION_JOURNAL)
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
@@ -2402,7 +2403,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 snapshot = ACTION_INVOCATION_JOURNAL.snapshot()
                 records = snapshot["records"]
-                self.send_json(200, {
+                unavailable = snapshot.get("status") == "unavailable"
+                self.send_json(200 if not unavailable else 503, {
+                    "status": snapshot.get("status", "healthy"),
+                    "category": snapshot.get("category"),
                     "revision": snapshot["revision"],
                     "retained": snapshot["retained"],
                     "recovery": snapshot["recovery"],
