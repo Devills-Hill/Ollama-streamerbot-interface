@@ -1,5 +1,6 @@
 """Tests for durable recovery checkpoint outbox."""
 import os
+import stat
 import subprocess
 import sys
 import tempfile
