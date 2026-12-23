@@ -332,3 +332,34 @@ class QueueShutdownLifecycleDiagnosticsTests(unittest.TestCase):
             release.set()
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
 
+class QueueFairSchedulingTests(unittest.TestCase):
+    def test_busy_default_queue_does_not_starve_later_queue(self):
+        scheduler = ActionQueueScheduler(default_capacity=100, default_workers=8)
+        started = {"default": 0, "later": 0}
+        lock = threading.Lock()
+        release = threading.Event()
+        later_started = threading.Event()
+        def runner(label):
+            def run(cancel):
+                with lock:
+                    started[label] += 1
+                    if label == "later":
+                        later_started.set()
+                release.wait(2)
+            return run
+        try:
+            scheduler.configure("later", capacity=100, workers=8)
+            scheduler.pause("default")
+            scheduler.pause("later")
+            for _ in range(40):
+                scheduler.submit("default-action", runner("default"), queue_id="default", allow_concurrent=True)
+            scheduler.submit("later-action", runner("later"), queue_id="later", allow_concurrent=True)
+            scheduler.resume("default")
+            scheduler.resume("later")
+            self.assertTrue(later_started.wait(1), "later queue was starved by the busy default queue")
+            with lock:
+                self.assertLess(started["default"], 8, "all workers were consumed by the first queue before later queue ran")
+                self.assertEqual(started["later"], 1)
+        finally:
+            release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=3)
