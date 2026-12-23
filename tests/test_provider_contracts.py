@@ -28,6 +28,12 @@ class ProviderContractTests(unittest.TestCase):
         )
         self.assertIsNone(event.deduplication_key)
 
+    def test_outbound_message_validates_optional_reply_parent_identity(self):
+        message = OutboundMessage("twitch", "hello", reply_parent_message_id="parent-1")
+        self.assertEqual(message.reply_parent_message_id, "parent-1")
+        with self.assertRaises(ValueError):
+            OutboundMessage("twitch", "hello", reply_parent_message_id="")
+
     def test_rejects_bad_version_payload_and_oversized_data(self):
         values = dict(provider="native", platform="twitch", event_type="chat.message",
                       channel_id="c", actor_id=None, occurred_at=None,
