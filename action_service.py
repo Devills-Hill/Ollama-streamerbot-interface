@@ -51,7 +51,7 @@ class NativeActionService:
         self.chat_sender = chat_sender
         self.moderation_timeout = moderation_timeout
         self.moderation_action = moderation_action
-        self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit)
+        self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
 
     def _register_safe_native_executors(self) -> None:
         """Register deterministic, local-only primitives; no external side effects."""
