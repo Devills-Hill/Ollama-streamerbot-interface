@@ -9738,4 +9738,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - **Trust-boundary discrepancy found and fixed:** URL/email-shaped text is now redacted from every retained provider string and tag; all retained values, including strict boolean `isTest`, are explicitly labelled untrusted. Timestamp strings remain uninterpreted; null/malformed values remain unknown; bounded strings/tags and exact-source dispatch are preserved.
 - Added adversarial regressions for URL/email redaction across identifiers, title, description and tags; explicit `isTest` trust labelling; and empty optional payload behavior. Existing role/resource separation, nullability, malformed-type, unformatted timestamp and source-isolation coverage remains. JSONSchemaFaker sample is synthetic, not a live packet.
 - Tests added but not executed; no live packet acceptance is claimed.
-- **Next sequential field-level audit reconciliation:** `YouTube.FirstWords`.
+
+
+### V1.3 field-level audit reconciliation — `YouTube.FirstWords`
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/first-words
+- Confirmed draft-04 `FirstWordsEvent`, root and nested `BaseViewer` set `additionalProperties:false`. Root fields: nullable/optional `user` (`BaseViewer`), nullable/optional string `message`, optional boolean `action`. Nested `BaseViewer` fields: nullable strings `display`, `id`, `name`, `type`; integer `role` enum 0–4; boolean `subscribed`. Neither root nor nested definition contains a machine-readable `required` array; rendered Properties labels do not establish requiredness.
+- Role map remains limited: `user` is the event-associated chatter. The numeric role enum has no published descriptions and is retained without named-role interpretation. `action` is an uninterpreted boolean. No broadcaster, moderator, login, owner/sponsor/verified flags, broadcast resource, timestamp, event ID, meta, emotes or parts are defined.
+- **Trust-boundary discrepancy found and fixed:** URL/email-shaped text is now redacted from every retained provider-controlled string, including user identifiers/display/name/type and message text. Every retained user field, enum/boolean flag and action flag is explicitly labelled untrusted. Strict types and enum bounds remain; null/malformed/missing fields remain unknown; undeclared properties are ignored.
+- Added adversarial regression coverage for URL/email redaction across user fields and message, explicit untrusted labelling of all retained values, and preservation of exact role boundaries. Existing nullability, malformed types, enum/bool strictness, injected-field isolation and source isolation coverage remains. JSONSchemaFaker example is synthetic, not a live packet; Action trigger variables are not WebSocket schema.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.GiftMembershipReceived`.
