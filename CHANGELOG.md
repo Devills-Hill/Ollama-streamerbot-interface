@@ -1,3 +1,10 @@
+## V1.3 — Elgato.CameraHubWebcamZoomChanged field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Strengthened the exact-source contract to document absent payload properties, required fields, primitive types, nullability and identity roles; the entire payload remains ignored, opaque, silent and non-reactive.
+- Expanded regression assertions for the documentation boundary, generated-example/sibling-contract separation and whole-payload suppression alongside existing adversarial and source-isolation coverage. Tests not run.
+- Next sequential field-level audit: Elgato.ControlCenterConnected.
+
 ## V1.3 — Elgato.CameraHubWebcamWhiteBalanceTintChanged field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
