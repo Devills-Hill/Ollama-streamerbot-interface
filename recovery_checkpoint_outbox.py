@@ -653,7 +653,7 @@ class UnavailableRecoveryCheckpointOutbox:
             # truncated or modified before its evidence copy is durable.
             parent = self.path.parent
             parent.mkdir(parents=True, exist_ok=True)
-            payload = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\\n").encode()
+            payload = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n").encode()
             if len(payload) > MAX_BYTES:
                 raise ValueError("Restored outbox exceeds its storage limit.")
             fd, temp_name = tempfile.mkstemp(prefix=".recovery-checkpoint-outbox-restore-", dir=str(parent))
