@@ -136,6 +136,16 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 box.restore_backup(backup, preview["preview_id"], confirmed=True)
 
+    def test_restore_refuses_while_delivery_is_in_flight(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            backup = box.export_backup()
+            box.claim_due()
+            preview = box.preview_restore(backup)
+            with self.assertRaises(RuntimeError):
+                box.restore_backup(backup, preview["preview_id"], confirmed=True)
+
     def test_backup_restore_requires_explicit_confirmation(self):
         with tempfile.TemporaryDirectory() as directory:
             box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
