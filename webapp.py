@@ -173,7 +173,7 @@ RECOVERY_COORDINATED_TRANSACTION = read_coordinated_recovery_transaction(RECOVER
 
 def _process_recovery_checkpoint_outbox_once() -> bool:
     transaction = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
-    if transaction.get("status") not in {"clear", "completed"}:
+    if transaction.get("status") not in {"clear", "completed"} or transaction.get("restart_required") is True:
         return False
     if not RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
         return False
@@ -203,8 +203,8 @@ def _process_recovery_checkpoint_outbox_once() -> bool:
 def _start_recovery_checkpoint_outbox_worker() -> None:
     global RECOVERY_AUDIT_ANCHOR_EVIDENCE, RECOVERY_AUDIT_CHAIN_EVIDENCE
     transaction = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
-    if transaction.get("status") not in {"clear", "completed"}:
-        LOG.error("An incomplete coordinated recovery transaction blocks checkpoint delivery.")
+    if transaction.get("status") not in {"clear", "completed"} or transaction.get("restart_required") is True:
+        LOG.error("An incomplete or not-yet-restarted coordinated recovery transaction blocks checkpoint delivery.")
         return
     # Validate trust state even when remote delivery is not configured. A
     # local restore must not silently roll back the audit chain just because
