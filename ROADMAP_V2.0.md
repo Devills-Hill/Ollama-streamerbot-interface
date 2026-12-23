@@ -3548,3 +3548,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Initialize storage-health state in the isolated restore writer so the shared durable-save routine remains compatible with atomic restore.
 - [x] Add regression coverage for degraded-state backup/preview/restore rejection and successful healthy restore through the shared writer.
 - [ ] Execute focused outbox, webhook and webapp suites locally; verify restore and fsync failure boundaries on deployment storage. No GitHub Actions.
+
+
+### Native Actions — checkpoint outbox operator diagnostics consistency — December 23, 2026
+
+- [x] Include safe outbox health, storage-degraded and restart-required fields in backup-export and restore-preview 503 responses.
+- [x] Distinguish storage persistence failure from restore durability uncertainty in the dashboard.
+- [x] Disable export, preview and restore controls when the live outbox is degraded, restored-but-restart-required, or ownership is unavailable; retain the unavailable-sentinel backup restore path.
+- [x] Add API regression tests for degraded backup and preview responses.
+- [ ] Execute focused webapp/outbox tests and browser validation locally. No GitHub Actions.
