@@ -276,6 +276,40 @@ class ActionDefinitionTests(unittest.TestCase):
             self.assertEqual(deleted["revision"], 3)
             self.assertEqual(deleted["actions"], [])
 
+    def test_store_duplicate_creates_disabled_copy_with_fresh_id_and_preserves_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            source = sample_action()
+            source["enabled"] = True
+            source["options"]["enabled"] = True
+            source["triggers"] = [{"id": "manual-trigger", "type": "manual", "enabled": True, "config": {}}]
+            source["subactions"] = [{"id": "step-1", "type": "log.write", "enabled": True,
+                                     "config": {"message": "keep this step"}}]
+            store.save(source, 0)
+            duplicated = store.duplicate("welcome", "welcome-copy", 1)
+            self.assertEqual(duplicated["revision"], 2)
+            original, copied = duplicated["actions"]
+            self.assertEqual(original["id"], "welcome")
+            self.assertTrue(original["enabled"])
+            self.assertEqual(copied["id"], "welcome-copy")
+            self.assertEqual(copied["name"], "Welcome (Copy)")
+            self.assertFalse(copied["enabled"])
+            self.assertFalse(copied["options"]["enabled"])
+            self.assertEqual(copied["triggers"], original["triggers"])
+            self.assertEqual(copied["subactions"], original["subactions"])
+
+    def test_store_duplicate_rejects_stale_revision_missing_source_and_duplicate_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            with self.assertRaisesRegex(RuntimeError, "conflict"):
+                store.duplicate("welcome", "copy", 0)
+            with self.assertRaises(KeyError):
+                store.duplicate("missing", "copy", 1)
+            with self.assertRaisesRegex(ValueError, "already in use"):
+                store.duplicate("welcome", "welcome", 1)
+            self.assertEqual(store.snapshot()["revision"], 1)
+
     def test_store_rejects_corrupt_document(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "actions.json"
