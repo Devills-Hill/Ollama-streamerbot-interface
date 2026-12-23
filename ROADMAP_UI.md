@@ -1395,3 +1395,6 @@
 
 
 > December 23, 2026 V1.4 GetEvents contract correction: the subscription planner now consumes the actual category-keyed GetEvents catalog (string event names or name descriptors), rather than an assumed flat list. Added observer/planner regression coverage for redaction, ambiguity, catalog validation, preserving existing subscriptions and disabled/observe-only profiles. Tests are committed but unexecuted; live response handling remains disabled and the Python passthrough remains active.
+
+
+> December 23, 2026 V1.5 platform independence direction: added `ROADMAP_V1.5.md` on `develop`. The long-term UX will support native platform connections and application-owned commands/redeems, with Streamer.bot as an optional provider rather than a requirement. V1.4 remains the current delivery scope and still uses Streamer.bot as its initial transport. No direct Twitch/Kick/YouTube connection or runtime behavior is implemented by this roadmap entry.
