@@ -10,6 +10,42 @@ from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_credentials import read_twitch_credentials
 
 
+
+def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
+    """Map the reviewed Twitch chat contract to the runtime's legacy event envelope."""
+    if not isinstance(event, NormalizedEvent):
+        raise TypeError("event must be a NormalizedEvent.")
+    if event.provider != "twitch" or event.platform != "twitch" or event.event_type != "channel.chat.message":
+        raise ValueError("Only normalized Twitch channel chat messages are supported.")
+    data = event.data
+    text = data.get("message")
+    user_id = data.get("user_id")
+    login = data.get("user_login")
+    display_name = data.get("user_name")
+    if not isinstance(text, str) or not text.strip() or not isinstance(user_id, str) or not user_id:
+        raise ValueError("Normalized Twitch chat event is incomplete.")
+    if login is not None and not isinstance(login, str):
+        raise ValueError("Normalized Twitch login is invalid.")
+    if display_name is not None and not isinstance(display_name, str):
+        raise ValueError("Normalized Twitch display name is invalid.")
+    user = {"userId": user_id}
+    if login:
+        user["userLogin"] = login
+    if display_name:
+        user["userName"] = display_name
+    return {
+        "timestamp": event.occurred_at,
+        "source": "Twitch",
+        "type": "ChatMessage",
+        "delivery_id": event.delivery_id,
+        "data": {
+            "message": {"text": text},
+            "user": user,
+            "meta": {"provider": "twitch", "delivery_id": event.delivery_id},
+        },
+    }
+
+
 class NativeTwitchProviderAdapter:
     """Provider lifecycle boundary; callbacks must enqueue and return promptly."""
 
