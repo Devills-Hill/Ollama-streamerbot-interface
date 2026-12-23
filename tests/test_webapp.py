@@ -394,6 +394,52 @@ class DashboardActivityTests(unittest.TestCase):
             self.assertEqual(evidence.read_bytes(), original)
             self.assertEqual(RecoveryCheckpointOutbox(active).snapshot()["pending"]["checkpoint"]["checkpoint_id"], "b" * 64)
 
+    def test_unavailable_outbox_api_reports_post_replace_durability_uncertainty(self):
+        import os
+        from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "recovery-checkpoint-outbox.json"
+            active.write_bytes(b"corrupt")
+            active.chmod(0o600)
+            evidence_dir = root / "recovery-checkpoint-outbox-recovery"
+            evidence_dir.mkdir(mode=0o700)
+            source = RecoveryCheckpointOutbox(root / "source.json")
+            source.enqueue({
+                "schema_version": 1, "sequence": 2, "head": "a" * 64,
+                "created_at": "2026-12-23T12:00:00+00:00", "checkpoint_id": "b" * 64,
+            })
+            backup = source.export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            real_fsync = os.fsync
+            calls = {"count": 0}
+            def fail_parent_sync(fd):
+                calls["count"] += 1
+                if calls["count"] == 4:
+                    raise OSError("directory sync uncertain")
+                return real_fsync(fd)
+            with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", sentinel), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR", evidence_dir), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY", {"status": "clear", "items": [], "count": 0, "truncated": False}), \
+                 patch.object(webapp, "append_audit_event"), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+                 patch("recovery_checkpoint_outbox.os.fsync", side_effect=fail_parent_sync):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore",
+                    method="POST", headers={"Content-Type": "application/json"},
+                    body=json.dumps({
+                        "backup": backup, "preview_id": preview["preview_id"],
+                        "confirmation": "RESTORE_VALIDATED_CHECKPOINT_OUTBOX",
+                    }).encode())
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            result = json.loads(body)
+            self.assertTrue(result["replacement_visible"])
+            self.assertFalse(result["durability_confirmed"])
+            self.assertTrue(result["restart_required"])
+            self.assertFalse(result["replayed"])
+            self.assertEqual(RecoveryCheckpointOutbox(active).snapshot()["pending"]["checkpoint"]["checkpoint_id"], "b" * 64)
+
     def test_checkpoint_outbox_restore_requires_exact_confirmation(self):
         backup = {"document_sha256": "d" * 64}
         outbox = Mock()
