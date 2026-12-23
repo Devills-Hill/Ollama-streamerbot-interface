@@ -566,7 +566,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.connected.set()
                 self.capability_status = "loaded"
                 self.capabilities = {
-                    item.name: {"status": item.status, "detail": item.detail}
+                    item.name: {"status": item.state, "detail": item.reason}
                     for item in self.native_twitch_adapter.capabilities()
                 } if self.native_twitch_adapter else {}
                 self._streamerbot_connected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -1521,9 +1521,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.event_reaction_in_flight.discard(event_key)
             self._log(f"Optional event reaction worker could not start: {type(exc).__name__}.")
 
-    def _active_provider_adapter(self) -> StreamerBotProviderAdapter | None:
-        """Return the active adapter, adopting legacy injected connections for compatibility."""
+    def _active_provider_adapter(self):
+        """Return the selected provider adapter, adopting legacy connections only in compatibility mode."""
         with self._lock:
+            if self.native_twitch_adapter is not None:
+                return self.native_twitch_adapter
             if self.provider_adapter is not None:
                 return self.provider_adapter
             connection = self.connection
@@ -1555,7 +1557,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not answer:
             return False
         chunks = self._chat_chunks(answer)
-        if not connection:
+        if self._active_provider_adapter() is None:
             self._record_usage(record_delivery_failure, len(chunks))
             return False
         settings = self.settings_provider()
@@ -2633,7 +2635,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     offline_mode = True
             if not offline_mode:
                 connection = self.connection
-                if not connection:
+                if self._active_provider_adapter() is None:
                     self._record_usage(record_delivery_failure, len(chunks))
                     return ""
                 for index, chunk in enumerate(chunks):
