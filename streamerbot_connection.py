@@ -60,6 +60,7 @@ class StreamerBotConnection:
         self._socket_generation = 0
         self._send_lock = threading.Lock()
         self._request_lock = threading.Lock()
+        self._subscription_lock = threading.RLock()
         self._pending_requests: dict[str, dict[str, Any]] = {}
         self._lifecycle_lock = threading.Lock()
         self.discovered: dict[str, dict[str, Any]] = {}
@@ -235,6 +236,24 @@ class StreamerBotConnection:
                     waiter["response"] = {"status": "error", "error": reason}
                     waiter["completed"] = True
                     waiter["event"].set()
+
+    def update_subscriptions(self, subscriptions: dict[str, list[str]]) -> dict[str, Any]:
+        """Replace the active event subscriptions and require an exact provider acknowledgement."""
+        normalized = StreamerBotProtocol.parse_subscriptions(json.dumps(subscriptions))
+        with self._subscription_lock:
+            if not self.connected.is_set() or self.stop_event.is_set():
+                raise ConnectionError("Streamer.bot must be connected before updating subscriptions.")
+            generation = self._socket_generation
+            catalog_result = self.discovered.get("GetEvents", {})
+            catalog = catalog_result.get("events") if catalog_result.get("status") == "ok" else None
+            StreamerBotProtocol.validate_subscriptions_against_catalog(normalized, catalog)
+            response = self.request("Subscribe", timeout=10, _connection_generation=generation,
+                                    events=normalized)
+            StreamerBotProtocol.validate_subscription_response(response, normalized)
+            if generation != self._socket_generation or not self.connected.is_set():
+                raise ConnectionError("Streamer.bot connection changed while subscriptions were being updated.")
+            self.subscriptions = normalized
+            return response
 
     def discover_capabilities(self) -> dict[str, dict[str, Any]]:
         """Query capabilities only within the WebSocket session that started discovery."""
