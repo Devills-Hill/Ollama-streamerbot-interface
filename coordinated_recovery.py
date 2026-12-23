@@ -628,3 +628,176 @@ def finalize_coordinated_recovery_resolution(
             "replacements_performed": False,
             "replayed": False,
         }
+
+
+def preview_coordinated_recovery_continuation(
+    archive: dict,
+    checkpoint: dict,
+    outbox_backup: dict,
+    *,
+    marker_path: str | Path,
+    audit_store,
+    archive_recovery,
+    anchor_store,
+    outbox,
+) -> dict:
+    """Preview repair of exactly one incomplete component; never retries a verified component."""
+    with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+        transaction = read_coordinated_recovery_transaction(marker_path)
+        if transaction.get("status") != "applying" or transaction.get("boot_id") == _PROCESS_BOOT_ID:
+            raise RecoveryAuditIntegrityError("Continuation requires an interrupted transaction from an earlier process.")
+        target = transaction.get("target")
+        if not isinstance(target, dict):
+            raise RecoveryAuditIntegrityError("Legacy transaction has no immutable component targets.")
+        validated_archive = _validate_recovery_archive(archive)
+        trusted = _validate_checkpoint(checkpoint)
+        RecoveryCheckpointOutbox._validate_backup(outbox_backup)
+        if (validated_archive["archive_sha256"] != target["archive_sha256"]
+                or trusted["checkpoint_id"] != target["checkpoint_id"]
+                or outbox_backup["document_sha256"] != target["input_outbox_document_sha256"]):
+            raise RecoveryAuditIntegrityError("Continuation inputs do not match the original transaction targets.")
+        anchor_document = anchor_store._read_locked()
+        if anchor_document is None or anchor_document.get("checkpoint") != trusted:
+            raise RecoveryAuditIntegrityError("Trusted anchor does not match the original transaction checkpoint.")
+
+        audit_fingerprint = archive_recovery._active_fingerprint()
+        if target["audit_action"] == "keep_existing":
+            audit_matches = (
+                audit_store.verify_checkpoint(trusted).get("matched") is True
+                and (audit_fingerprint.get("sha256") or hashlib.sha256(b"coordinated-audit-file-absent").hexdigest())
+                    == target["audit_active_sha256"]
+            )
+        else:
+            try:
+                current_archive = audit_store.export_archive(trusted)
+                audit_matches = current_archive.get("archive_sha256") == target["archive_sha256"]
+            except Exception:
+                audit_matches = False
+
+        try:
+            active_outbox = outbox.export_backup()
+            active_outbox_sha256 = active_outbox["document_sha256"]
+            active_outbox_revision = active_outbox["document"]["revision"]
+        except Exception:
+            active_outbox_sha256 = None
+            active_outbox_revision = None
+        outbox_matches = (
+            isinstance(active_outbox_sha256, str)
+            and hmac.compare_digest(active_outbox_sha256, target["installed_outbox_document_sha256"])
+        )
+
+        repair_component = None
+        if not audit_matches and outbox_matches and target["audit_action"] == "restore_from_archive":
+            repair_component = "audit_chain"
+        elif (audit_matches and not outbox_matches
+              and target["installed_outbox_document_sha256"] == target["input_outbox_document_sha256"]):
+            repair_component = "checkpoint_outbox"
+
+        component_preview = None
+        if repair_component == "audit_chain":
+            component_preview = archive_recovery.preview_restore(archive, trusted)
+        elif repair_component == "checkpoint_outbox":
+            component_preview = outbox.preview_restore(outbox_backup)
+
+        marker_digest = hashlib.sha256(_audit_canonical(transaction)).hexdigest()
+        material = {
+            "transaction_id": transaction["transaction_id"],
+            "target": target,
+            "marker_digest": marker_digest,
+            "repair_component": repair_component,
+            "audit_fingerprint": audit_fingerprint,
+            "audit_matches": audit_matches,
+            "outbox_sha256": active_outbox_sha256,
+            "outbox_revision": active_outbox_revision,
+            "component_preview_id": component_preview.get("preview_id") if component_preview else None,
+        }
+        continuation_id = hashlib.sha256(_audit_canonical(material)).hexdigest()
+        if repair_component is None:
+            if audit_matches and outbox_matches:
+                disposition = "already_complete"
+                guidance = "Both components already match the immutable targets. Use the separate finalization preview; no replacement is needed."
+            else:
+                disposition = "blocked"
+                guidance = "Safe single-component continuation cannot be proven. Either multiple components differ, or the original transaction did not retain the required replacement document. Preserve evidence and do not retry."
+        else:
+            disposition = "ready"
+            guidance = (
+                "Only the checkpoint outbox differs; the audit chain and trusted anchor are verified. The preview permits restoring only the original outbox backup."
+                if repair_component == "checkpoint_outbox" else
+                "Only the audit chain differs; the outbox and trusted anchor are verified. The preview permits restoring only the original audit archive."
+            )
+        return {
+            "status": disposition,
+            "continuation_id": continuation_id,
+            "transaction_id": transaction["transaction_id"],
+            "repair_component": repair_component,
+            "components": {
+                "audit_chain": {"matches_target": audit_matches, "status": "verified" if audit_matches else "mismatch"},
+                "trusted_anchor": {"status": "pinned", "checkpoint_id": trusted["checkpoint_id"]},
+                "checkpoint_outbox": {
+                    "matches_target": outbox_matches,
+                    "status": "verified" if outbox_matches else "mismatch_or_unavailable",
+                    "revision": active_outbox_revision,
+                },
+            },
+            "component_preview_id": component_preview.get("preview_id") if component_preview else None,
+            "automatic_resume": False,
+            "automatic_repair": False,
+            "replayed": False,
+            "restart_required": True,
+            "guidance": guidance,
+        }
+
+
+def continue_coordinated_recovery(
+    archive: dict,
+    checkpoint: dict,
+    outbox_backup: dict,
+    continuation_id: str,
+    *,
+    confirmed: bool,
+    marker_path: str | Path,
+    audit_store,
+    archive_recovery,
+    anchor_store,
+    outbox,
+) -> dict:
+    if confirmed is not True or not isinstance(continuation_id, str) or not re.fullmatch(r"[0-9a-f]{64}", continuation_id):
+        raise ValueError("Exact continuation confirmation and preview identifier are required.")
+    with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+        preview = preview_coordinated_recovery_continuation(
+            archive, checkpoint, outbox_backup, marker_path=marker_path,
+            audit_store=audit_store, archive_recovery=archive_recovery,
+            anchor_store=anchor_store, outbox=outbox,
+        )
+        if preview["status"] != "ready" or not hmac.compare_digest(preview["continuation_id"], continuation_id):
+            raise RecoveryAuditIntegrityError("Continuation preview is blocked or stale.")
+        transaction = read_coordinated_recovery_transaction(marker_path)
+        component = preview["repair_component"]
+        if component == "audit_chain":
+            result = archive_recovery.restore(
+                archive, checkpoint, preview["component_preview_id"], confirmed=True
+            )
+            transaction["components"]["audit_chain"] = "installed"
+        elif component == "checkpoint_outbox":
+            result = outbox.restore_backup(
+                outbox_backup, preview["component_preview_id"], confirmed=True
+            )
+            transaction["components"]["checkpoint_outbox"] = "installed"
+        else:
+            raise RecoveryAuditIntegrityError("No single safe component continuation is available.")
+        transaction["boot_id"] = _PROCESS_BOOT_ID
+        transaction["updated_at"] = datetime.now().astimezone().isoformat()
+        transaction["error_category"] = None
+        _write_transaction_marker(marker_path, transaction)
+        if component == "audit_chain":
+            audit_store.require_restart_after_restore()
+        return {
+            "status": "component_installed",
+            "transaction_id": transaction["transaction_id"],
+            "repaired_component": component,
+            "component_result": result,
+            "restart_required": True,
+            "finalization_required_after_restart": True,
+            "replayed": False,
+        }
