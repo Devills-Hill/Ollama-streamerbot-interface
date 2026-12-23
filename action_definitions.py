@@ -194,6 +194,31 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
+    if trigger_type == "channel.follow":
+        allowed = common
+        if set(config) - allowed:
+            raise ValueError("Follow trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
+    if trigger_type == "channel.raid":
+        allowed = common | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        if set(config) - allowed:
+            raise ValueError("Raid trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256),
+                             ("source_channel_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("minimum_viewers", "maximum_viewers"):
+            if key in config:
+                number = config[key]
+                if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 10_000_000:
+                    raise ValueError(f"Raid {key} must be an integer from 0 to 10000000.")
+        if ("minimum_viewers" in config and "maximum_viewers" in config
+                and config["minimum_viewers"] > config["maximum_viewers"]):
+            raise ValueError("Raid minimum viewers cannot exceed maximum viewers.")
+        return config
     if trigger_type == "channel.subscription":
         allowed = common | {"tier", "is_gift"}
         if set(config) - allowed:
