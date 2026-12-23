@@ -2627,3 +2627,15 @@ class ActionsSubactionDragDropTests(unittest.TestCase):
         self.assertIn('const moved=items.splice(from,1)[0]', source)
         self.assertIn('items.splice(destination,0,moved)', source)
         self.assertIn('Keyboard users can use the move buttons.', source)
+
+
+class ReusableSubactionSetApiContractTests(unittest.TestCase):
+    def test_authenticated_revisioned_set_endpoints_and_audit(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('self.path == "/api/v1/actions/subaction-sets"', source)
+        self.assertIn('self.path == "/api/v1/actions/subaction-sets/save"', source)
+        self.assertIn('self.path == "/api/v1/actions/subaction-sets/delete"', source)
+        self.assertIn('REUSABLE_SUBACTION_SET_STORE.save(payload["set"], payload["expected_revision"])', source)
+        self.assertIn('REUSABLE_SUBACTION_SET_STORE.delete(payload["set_id"], payload["expected_revision"])', source)
+        self.assertIn('native_reusable_subaction_set_saved', source)
+        self.assertIn('native_reusable_subaction_set_deleted', source)
