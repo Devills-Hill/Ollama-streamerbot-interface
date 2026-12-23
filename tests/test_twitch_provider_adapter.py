@@ -184,6 +184,22 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["to_broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["viewers"], 42)
         self.assertEqual(mapped["delivery_id"], "raid-1")
+    def test_subscription_variants_map_to_shared_native_trigger_contract(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-23T12:10:00Z", delivery_id="sub-1",
+            data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                  "tier": "1000", "message": {"text": "Thanks!"}},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["type"], "Subscription")
+        self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.subscription.message")
+        self.assertEqual(mapped["data"]["subscription"]["message"]["text"], "Thanks!")
+        self.assertEqual(mapped["delivery_id"], "sub-1")
+
     def test_normalized_event_mapper_rejects_unreviewed_event_types(self):
         from provider_contracts import NormalizedEvent
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
