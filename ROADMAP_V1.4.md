@@ -350,7 +350,7 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 
 
 ### December 23, 2026 — Transactional dispatch throttling
-- [x] Replaced immediate throttle consumption in the native dispatch service with reservation/commit/release semantics. A pending reservation blocks concurrent events for the same profile/user and counts against the rolling rate limit while processing is in flight.
+- [x] Replaced immediate throttle consumption in the native dispatch service with reservation/commit/release semantics. A pending reservation blocks concurrent events for the same profile (including zero-cooldown profiles) and counts against the rolling rate limit while processing is in flight. One in-flight reservation per profile keeps rollback unambiguous.
 - [x] Successful handler completion commits cooldown and rate-limit accounting.
 - [x] RNG-store absence, RNG generation failure and handler exceptions release the reservation, so failed processing does not permanently consume cooldown or burst capacity.
 - [x] Kept the existing `evaluate()` API as a compatibility wrapper that reserves and immediately commits; the orchestration service uses the explicit transactional API.
