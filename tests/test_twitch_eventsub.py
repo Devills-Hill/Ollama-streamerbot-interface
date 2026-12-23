@@ -289,6 +289,27 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(len(self.events), 1)
         self.assertEqual(self.events[0].delivery_id, "delivery-1")
 
+    def test_stream_lifecycle_notifications_are_normalized_and_delivered(self):
+        for event_type in ("stream.online", "stream.offline"):
+            frame = {
+                "metadata": {"message_id": "stream-" + event_type,
+                             "message_type": "notification",
+                             "subscription_type": event_type,
+                             "message_timestamp": "2026-12-23T12:00:00Z"},
+                "payload": {"event": {
+                    "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "broadcaster",
+                    "broadcaster_user_name": "Broadcaster",
+                    "id": "stream-1",
+                    "started_at": "2026-12-23T11:59:00Z",
+                }},
+            }
+            self.client._handle_frame(frame)
+        self.assertEqual([event.event_type for event in self.events],
+                         ["stream.online", "stream.offline"])
+        self.assertEqual([event.delivery_id for event in self.events],
+                         ["stream-stream.online", "stream-stream.offline"])
+
     def test_revocation_degrades_and_stops_client(self):
         frame = {
             "metadata": {"message_id": "revoke-1", "message_type": "revocation"},
