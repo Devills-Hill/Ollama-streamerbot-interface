@@ -1132,3 +1132,17 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Repository source checks confirmed the service registrations, runtime safety callback, schema types, transport methods, UI options and regression test additions are present.
 - [ ] These source checks are not a substitute for executing Python tests; all Python regression tests remain unexecuted in this remote session.
 - [ ] Permanent-ban opt-in is saved with the action definition and applies to all events that trigger that action. Review trigger scope carefully before enabling. No live moderation calls were made.
+
+
+### Native Actions — moderation audit and permanent-ban trigger safeguards — December 23, 2026
+
+- [x] Add a dedicated bounded moderation audit store with atomic writes, restrictive file permissions and a 500-record retention ceiling.
+- [x] Record timeout, permanent-ban and unban transport outcomes with timestamp, operation, status and a short target fingerprint. Never persist plaintext target IDs, moderation reasons, access tokens or secrets.
+- [x] Expose the audit snapshot through the authenticated `GET /api/v1/actions/moderation-audit` endpoint with a bounded limit.
+- [x] Add a Moderation Audit panel to Actions → History with manual refresh and privacy explanation.
+- [x] Package the audit store in the application image and wire the runtime to record confirmed, rejected, retryable, permanent-failure and unknown transport results.
+- [x] Restrict permanent-ban definitions to enabled `chat.command` triggers only; reject broad event triggers and actions with no enabled command trigger. Existing explicit operator opt-in remains required.
+- [x] Add regression coverage for audit retention, privacy, permissions, invalid records, route/dashboard presence, runtime wiring and broad-trigger rejection.
+- [ ] Execute the Python audit, action-definition, action-service, runtime and webapp regression tests locally; they are committed but not executed in this remote session.
+- [ ] Browser-check the audit panel, validate file persistence across container restart and review audit file backup/retention behavior.
+- [ ] Controlled moderator-account acceptance remains outstanding. No live timeout, ban or unban operation has been made. No GitHub Actions.
