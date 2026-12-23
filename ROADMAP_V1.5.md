@@ -670,3 +670,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Preserved the reviewed Core sub-action index at `data/reference/sub_actions.core.index.json` and the transfer audit at `docs/NATIVE_ACTIONS_REFERENCE_AUDIT.md`.
 - [ ] The original uploaded ZIP (approximately 51.5 MB) is not yet stored byte-for-byte in Git. The repository contents API is text-oriented; preserve the original ZIP as a downloadable release/asset or split binary artifact only if a suitable upload path is made available. Do not claim the full archive is committed.
 - [ ] Expand the curated reference set with source-linked catalogue schemas, trigger inventories, and the audited domain/execution source excerpts needed for implementation.
+
+
+## Reference archive expansion — December 23, 2026
+
+- [x] Added `reference-material/ARCHIVE_CONTENT_MAP.md` with source-backed counts and category breakdowns for 421 individual sub-action documentation pages and 454 individual trigger documentation pages, plus the index pages.
+- [x] Added `reference-material/EXECUTION_ENGINE_REVIEW.md` after inspecting the reference action engine, sequence runner, Core control-flow executors, definition records and variable/argument contexts.
+- [x] Recorded the critical distinction between catalogue presence and executable support. The inspected reference engine is sequential, stops on unsupported executors, and explicitly does not provide queue scheduling, nested-action contexts or complete loop semantics.
+- [x] Recorded that only Break, Loop Break and Loop Continue are registered in the inspected Core control-flow executor factory; variable casing, collision, precedence and scope semantics remain unverified in the inspected implementation.
+- [ ] Extract the full trigger and sub-action catalogue into machine-readable indexes with source paths, titles, categories and configuration-schema status.
+- [ ] Build the searchable categorized native Actions palette from the curated index, displaying only actions that have a reviewed native implementation as executable; other catalogue entries remain clearly marked as reference/planned/unsupported.
+- [ ] The original ZIP remains an external supplied archive and is not committed byte-for-byte; the curated indexes and audit documents are the repository-preserved reference set.
