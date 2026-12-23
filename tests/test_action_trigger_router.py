@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import unittest
+
+from action_trigger_router import NativeActionTriggerRouter
+from provider_contracts import NormalizedEvent
+
+
+def action(action_id, trigger_type, *, enabled=True, config=None, trigger_enabled=True):
+    return {
+        "id": action_id, "enabled": enabled,
+        "options": {"enabled": enabled},
+        "triggers": [{"id": "trigger-1", "type": trigger_type,
+                      "enabled": trigger_enabled, "config": config or {}}],
+    }
+
+
+class NativeActionTriggerRouterTests(unittest.TestCase):
+    def event(self, *, event_type="channel.chat.message", delivery_id="delivery-1",
+              text="hello there", channel_id="channel-1", actor_id="actor-1"):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id=channel_id, actor_id=actor_id,
+            occurred_at="2026-12-23T12:00:00Z", delivery_id=delivery_id,
+            data={"text": text},
+        )
+
+    def test_routes_enabled_matching_actions_once_and_includes_event_arguments(self):
+        router = NativeActionTriggerRouter()
+        matches = router.route(self.event(), [
+            action("match", "chat.message"),
+            action("wrong", "channel.follow"),
+            action("disabled", "chat.message", enabled=False),
+            action("trigger-off", "chat.message", trigger_enabled=False),
+        ])
+        self.assertEqual([item[0] for item in matches], ["match"])
+        context = matches[0][1]
+        self.assertEqual(context.lookup("event_type").value, "channel.chat.message")
+        self.assertEqual(context.lookup("platform").value, "twitch")
+        self.assertEqual(context.lookup("event").value, {"text": "hello there"})
+
+    def test_provider_delivery_identity_deduplicates_but_missing_identity_does_not(self):
+        router = NativeActionTriggerRouter()
+        definition = [action("match", "chat.message")]
+        event = self.event()
+        self.assertEqual(len(router.route(event, definition)), 1)
+        self.assertEqual(router.route(event, definition), [])
+        no_id = self.event(delivery_id=None)
+        self.assertEqual(len(router.route(no_id, definition)), 1)
+        self.assertEqual(len(router.route(no_id, definition)), 1)
+
+    def test_exact_channel_actor_platform_and_message_filters(self):
+        router = NativeActionTriggerRouter()
+        definition = [action("filtered", "chat.message", config={
+            "platform": "twitch", "channel_id": "channel-1",
+            "actor_id": "actor-1", "message_contains": "HELLO",
+        })]
+        self.assertEqual(len(router.route(self.event(), definition)), 1)
+        router = NativeActionTriggerRouter()
+        self.assertEqual(router.route(self.event(text="different"), definition), [])
+
+    def test_unknown_trigger_types_and_unknown_filter_keys_fail_closed(self):
+        router = NativeActionTriggerRouter()
+        self.assertEqual(router.route(self.event(event_type="unknown.event"),
+                                      [action("a", "chat.message")]), [])
+        self.assertEqual(router.route(self.event(), [
+            action("a", "chat.message", config={"regex": ".*"})
+        ]), [])
+
+    def test_delivery_retention_is_bounded(self):
+        router = NativeActionTriggerRouter(max_seen_deliveries=2)
+        definition = [action("a", "chat.message")]
+        for index in range(3):
+            event = self.event(delivery_id=f"delivery-{index}")
+            self.assertEqual(len(router.route(event, definition)), 1)
+        self.assertEqual(len(router._seen), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
