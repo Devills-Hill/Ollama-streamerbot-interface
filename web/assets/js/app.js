@@ -5581,6 +5581,7 @@ void initialiseDashboardAccess();
  const appendStep=(items,type,value)=>{
   let config={};
   if(type==="chat.send"||type==="chat.reply")config={message:value||""};
+  else if(type==="moderation.timeout")config={duration_seconds:300,reason:""};
   else if(type==="delay")config={milliseconds:Number(value||0)};
   else if(type==="random.number")config={minimum:0,maximum:Number(value||0)};
   else if(type==="variable.set")config={name:value||"value",value:""};
