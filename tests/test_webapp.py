@@ -3301,6 +3301,8 @@ class QueuePolicyRepairPreviewTests(unittest.TestCase):
         self.assertNotEqual(preview_id,webapp._queue_policy_preview_id(saved,live,"live_to_saved"))
         changed=[dict(live[0],action_worker_percent=60)]
         self.assertNotEqual(preview_id,webapp._queue_policy_preview_id(saved,changed,"saved_to_runtime"))
+        busy_live=[dict(live[0],pending=5,running=2,paused=True)]
+        self.assertEqual(preview_id,webapp._queue_policy_preview_id(saved,busy_live,"saved_to_runtime"))
 
     def test_preview_endpoint_and_repairs_are_bound_to_preview_id(self):
         source=(Path(webapp.__file__).parent/"webapp.py").read_text(encoding="utf-8")
