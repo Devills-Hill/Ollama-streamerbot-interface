@@ -2519,3 +2519,18 @@ class OfflineSafeActionEditorTests(unittest.TestCase):
         self.assertIn('id="actions-offline-safe"', html)
         self.assertIn('offline_safe:byId("actions-offline-safe").checked', js)
         self.assertIn('a.options.offline_safe===true', js)
+
+
+class TwitchModerationOAuthSurfaceTests(unittest.TestCase):
+    def test_moderation_grant_isolated_from_existing_oauth_grants(self):
+        self.assertNotEqual(webapp.TWITCH_MODERATION_OAUTH.store.path, webapp.TWITCH_USER_OAUTH.store.path)
+        self.assertNotEqual(webapp.TWITCH_MODERATION_OAUTH.store.path, webapp.TWITCH_BROADCASTER_OAUTH.store.path)
+        self.assertEqual(webapp.TWITCH_MODERATION_OAUTH.required_scopes, frozenset({"moderator:manage:banned_users"}))
+
+    def test_moderation_connect_status_disconnect_routes_are_registered(self):
+        source = Path("webapp.py").read_text(encoding="utf-8")
+        for route in ("/api/v1/twitch/oauth/moderation/connect",
+                      "/api/v1/twitch/oauth/moderation/status",
+                      "/api/v1/twitch/oauth/moderation/disconnect"):
+            self.assertIn(route, source)
+        self.assertIn("TWITCH_MODERATION_OAUTH_TRANSACTIONS.consume", source)
