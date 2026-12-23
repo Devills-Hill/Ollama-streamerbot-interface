@@ -111,7 +111,7 @@ class CoordinatedRecoveryApplyTests(CoordinatedRecoveryPreviewTests):
         self.assertEqual(self.audit_path.read_bytes(), audit_before)
         transaction = __import__("coordinated_recovery").read_coordinated_recovery_transaction(marker)
         self.assertEqual(transaction["status"], "completed")
-        self.assertFalse(transaction["restart_required"])
+        self.assertTrue(transaction["restart_required"])
 
     def test_apply_rejects_stale_preview_before_writing_transaction_marker(self):
         marker = self.root / "coordinated-recovery-transaction.json"
@@ -131,7 +131,7 @@ class CoordinatedRecoveryApplyTests(CoordinatedRecoveryPreviewTests):
         marker = self.root / "coordinated-recovery-transaction.json"
         now = datetime.now(timezone.utc).isoformat()
         _write_transaction_marker(marker, {
-            "schema_version": 1, "transaction_id": "a" * 32, "preview_id": "b" * 64,
+            "schema_version": 1, "transaction_id": "a" * 32, "preview_id": "b" * 64,\n            "boot_id": __import__("coordinated_recovery")._PROCESS_BOOT_ID,
             "status": "applying", "started_at": now, "updated_at": now,
             "components": {"audit_chain": "installed", "checkpoint_outbox": "not_started"},
             "error_category": None,
