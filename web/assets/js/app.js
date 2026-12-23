@@ -5338,7 +5338,7 @@ void initialiseDashboardAccess();
   const action=selected();
   ["trigger","subaction"].forEach(kind=>{
    const count=selectionSet(kind).size,has=Boolean(action&&count);
-   ["select-all","clear-selection","delete-selected","move-up-selected","move-down-selected"].forEach(operation=>{
+   ["select-all","clear-selection","delete-selected","move-up-selected","move-down-selected","enable-selected","disable-selected","duplicate-selected"].forEach(operation=>{
     const node=byId("actions-"+kind+"-"+operation);if(node)node.disabled=!action||(operation!=="select-all"&&operation!=="clear-selection"&&!has);
    });
   });
