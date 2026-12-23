@@ -300,8 +300,11 @@ def read_coordinated_recovery_transaction(path: str | Path) -> dict:
                 or document["status"] not in _TRANSACTION_STATES
                 or (document["schema_version"] == 2 and (
                     not isinstance(document["target"], dict)
-                    or set(document["target"]) != {"archive_sha256", "checkpoint_id", "input_outbox_document_sha256", "installed_outbox_document_sha256"}
-                    or any(not isinstance(document["target"][key], str) or not re.fullmatch(r"[0-9a-f]{64}", document["target"][key]) for key in document["target"])
+                    or set(document["target"]) != {"archive_sha256", "checkpoint_id", "audit_action", "audit_active_sha256", "input_outbox_document_sha256", "installed_outbox_document_sha256"}
+                    or any(not isinstance(document["target"][key], str) or not re.fullmatch(r"[0-9a-f]{64}", document["target"][key]) for key in ("archive_sha256", "checkpoint_id", "input_outbox_document_sha256", "installed_outbox_document_sha256"))
+                    or document["target"]["audit_action"] not in {"keep_existing", "restore_from_archive"}
+                    or (document["target"]["audit_action"] == "keep_existing" and (not isinstance(document["target"]["audit_active_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", document["target"]["audit_active_sha256"])))
+                    or (document["target"]["audit_action"] == "restore_from_archive" and document["target"]["audit_active_sha256"] is not None)
                 ))
                 or not isinstance(document["components"], dict)
                 or set(document["components"]) != {"audit_chain", "checkpoint_outbox"}
@@ -354,6 +357,12 @@ def apply_coordinated_recovery(
             "target": {
                 "archive_sha256": archive["archive_sha256"],
                 "checkpoint_id": checkpoint["checkpoint_id"],
+                "audit_action": preview["plan"]["audit_chain"],
+                "audit_active_sha256": (
+                    archive_recovery._active_fingerprint()["sha256"]
+                    if preview["plan"]["audit_chain"] == "keep_existing"
+                    else None
+                ),
                 "input_outbox_document_sha256": outbox_backup["document_sha256"],
                 "installed_outbox_document_sha256": (
                     outbox.export_backup()["document_sha256"]
@@ -518,8 +527,17 @@ def preview_coordinated_recovery_resolution(
         if anchor_document is None or anchor_document.get("checkpoint") != trusted:
             raise RecoveryAuditIntegrityError("The trusted anchor no longer matches the recorded recovery checkpoint.")
         audit_verification = audit_store.verify_checkpoint(trusted)
-        audit_matches = audit_verification.get("matched") is True
         audit_fingerprint = archive_recovery._active_fingerprint()
+        if target["audit_action"] == "keep_existing":
+            audit_matches = (
+                audit_verification.get("matched") is True
+                and audit_fingerprint.get("sha256") == target["audit_active_sha256"]
+            )
+        else:
+            audit_matches = (
+                audit_verification.get("matched") is True
+                and audit_verification.get("current_sequence") == trusted["sequence"]
+            )
         try:
             active_outbox = outbox.export_backup()
             active_outbox_sha256 = active_outbox["document_sha256"]
