@@ -253,9 +253,11 @@ def inspect_pre_restore_evidence(directory, limit=16):
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                 "category": "data_directory_scan_failed", **inventory_limits}
     finally:
-        if scan_fd >= 0:
-            os.close(scan_fd)
-        os.close(directory_fd)
+        try:
+            if scan_fd >= 0:
+                os.close(scan_fd)
+        finally:
+            os.close(directory_fd)
     return {"status": "detected" if count else "clear", "items": items, "count": count,
             "truncated": truncated, "scanned_entries": scanned_entries, **inventory_limits}
 
