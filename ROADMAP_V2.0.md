@@ -3150,3 +3150,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Apply the same bounded-read rule to restore-candidate reads and both final active-journal fingerprint checks, so concurrent file growth cannot cause unbounded memory consumption during recovery.
 - [x] Add a fault-injection regression test simulating an active journal that grows beyond the configured maximum while its forensic backup is being read.
 - [ ] Execute journal restore tests locally and exercise concurrent file-growth cases on the deployment filesystem. No GitHub Actions.
+
+
+- [x] Distinguish failures before atomic replacement from failures after replacement becomes visible; never report a post-replacement directory-sync failure as though installation definitely did not occur.
+- [x] Preserve the exact active-journal backup metadata in a dedicated durability-uncertain exception when atomic replacement succeeded but parent-directory durability could not be confirmed.
+- [x] Return an explicit fail-closed operator response for the post-replacement uncertain state, including visible replacement, unconfirmed durability, restart requirement, and forensic backup metadata.
+- [x] Add fault-injection coverage for parent-directory fsync failure after atomic replacement, asserting the restored file is visible and the exact prior active bytes remain preserved.
+- [ ] Execute restore crash-consistency and API tests locally; validate atomic replacement and directory-fsync behavior on the deployment filesystem. No GitHub Actions.
