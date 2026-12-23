@@ -1096,7 +1096,7 @@ async function refreshTwitchOAuthStatus(){
   const result=await api("/api/v1/twitch/oauth/status",{feedback:false});
   if(typeof result.connected!=="boolean"||typeof result.configured!=="boolean")throw new Error("The account status response is invalid.");
   status.textContent=result.connected
-   ?"Connected as "+result.login+" (ID "+result.user_id+"). Scopes: "+(Array.isArray(result.scopes)?result.scopes.join(", "):"unavailable")+"."
+   ?"Connected as "+result.login+" (ID "+result.user_id+"). "+(result.missing_required_scopes?.length?"Missing permissions: "+result.missing_required_scopes.join(", ")+". Reauthorize to add them.":"Required permissions granted. Scopes: "+(Array.isArray(result.scopes)?result.scopes.join(", "):"unavailable")+".")"
    :(result.configured?"Application credentials ready; no bot account connected.":"Configure Twitch application credentials first.");
   $("twitch-oauth-connect").disabled=!result.configured||(result.connected&&!(result.missing_required_scopes?.length));
   $("twitch-oauth-disconnect").disabled=!result.connected;
