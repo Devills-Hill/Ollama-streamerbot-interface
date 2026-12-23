@@ -95,6 +95,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.action_definition_store, self.action_execution_history,
             chat_sender=self._send_native_action_chat,
             moderation_timeout=self._timeout_native_action_user,
+            moderation_action=self._moderate_native_action_user,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
@@ -1026,6 +1027,30 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                       detail="The active provider does not support moderation.")
             try:
                 return moderator(user_id, duration_seconds, reason)
+            except Exception as exc:
+                return DeliveryResult("twitch", "twitch", "unknown",
+                                      detail=f"Moderation outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+
+    def _moderate_native_action_user(self, operation: str, user_id: str, reason: str,
+                                     safety_check: Callable[[], bool]):
+        """Perform a ban/unban under the same runtime outbound-effect interlocks."""
+        from provider_contracts import DeliveryResult
+        if operation not in {"ban", "unban"} or not callable(safety_check):
+            return DeliveryResult("runtime", "twitch", "rejected", detail="Unsupported moderation operation.")
+        with OUTBOUND_EFFECT_LOCK:
+            if safety_check() is not True or emergency_stop_active(self.data_dir):
+                return DeliveryResult("runtime", "twitch", "permanent_failure",
+                                      detail="Runtime safety interlocks blocked moderation.")
+            adapter = self._active_provider_adapter()
+            if adapter is None or not bool(getattr(adapter, "is_connected", False)):
+                return DeliveryResult("runtime", "twitch", "retryable_failure",
+                                      detail="The active Twitch provider is disconnected.")
+            method = getattr(adapter, "ban_user" if operation == "ban" else "unban_user", None)
+            if not callable(method):
+                return DeliveryResult("runtime", "twitch", "permanent_failure",
+                                      detail="The active provider does not support this moderation operation.")
+            try:
+                return method(user_id, reason) if operation == "ban" else method(user_id)
             except Exception as exc:
                 return DeliveryResult("twitch", "twitch", "unknown",
                                       detail=f"Moderation outcome is unknown ({type(exc).__name__}); do not retry automatically.")
