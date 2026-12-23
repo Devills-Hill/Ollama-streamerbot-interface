@@ -2514,10 +2514,10 @@ class Handler(BaseHTTPRequestHandler):
                                      "limit": limit, "integrity": snapshot["integrity"],
                                      "head": snapshot["head"], "status": snapshot["status"],
                                      "replayed": False})
-            except (ValueError, OSError, UnicodeError, json.JSONDecodeError):
-                self.send_json(400, {"error": "Recovery transaction audit limit is invalid."})
             except RecoveryAuditIntegrityError:
                 self.send_json(503, {"error": "Independent recovery audit integrity validation failed. Preserve the file and investigate before further recovery operations.", "integrity": "failed", "replayed": False})
+            except (ValueError, OSError, UnicodeError, json.JSONDecodeError):
+                self.send_json(400, {"error": "Recovery transaction audit limit is invalid."})
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
                 query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
