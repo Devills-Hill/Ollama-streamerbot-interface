@@ -108,9 +108,22 @@ class NativeActionTimerScheduler:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             thread = self._thread
-            return {
-                "status": "running" if thread and thread.is_alive() and not self._stop.is_set() else "stopped",
-                "tracked_triggers": len(self._deadlines),
-                "poll_seconds": self.poll_seconds,
-                "last_error": self._last_error,
-            }
+            running = bool(thread and thread.is_alive() and not self._stop.is_set())
+            deadlines = dict(self._deadlines)
+            last_error = self._last_error
+        now = time.monotonic()
+        triggers = []
+        for (action_id, trigger_id), deadline in sorted(deadlines.items()):
+            triggers.append({
+                "action_id": action_id,
+                "trigger_id": trigger_id,
+                "next_fire_in_seconds": round(max(0.0, deadline - now), 2),
+            })
+        return {
+            "status": "running" if running else "stopped",
+            "tracked_triggers": len(deadlines),
+            "poll_seconds": self.poll_seconds,
+            "last_error": last_error,
+            "next_fires": triggers[:200],
+            "next_fires_truncated": len(triggers) > 200,
+        }
