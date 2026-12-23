@@ -91,3 +91,57 @@ class CoordinatedRecoveryPreviewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CoordinatedRecoveryApplyTests(CoordinatedRecoveryPreviewTests):
+    def test_apply_records_completed_transaction_without_replacing_healthy_stores(self):
+        marker = self.root / "coordinated-recovery-transaction.json"
+        backup = self.outbox.export_backup()
+        preview = self.preview(backup)
+        audit_before = self.audit_path.read_bytes()
+        result = __import__("coordinated_recovery").apply_coordinated_recovery(
+            self.archive, self.checkpoint, backup, preview["preview_id"],
+            confirmed=True, marker_path=marker, audit_store=self.audit,
+            archive_recovery=self.audit_recovery, anchor_store=self.anchor, outbox=self.outbox,
+        )
+        self.assertEqual(result["status"], "completed")
+        self.assertFalse(result["atomic_across_files"])
+        self.assertTrue(result["restart_required"])
+        self.assertEqual(result["components"], {"audit_chain": "kept", "checkpoint_outbox": "kept"})
+        self.assertEqual(self.audit_path.read_bytes(), audit_before)
+        transaction = __import__("coordinated_recovery").read_coordinated_recovery_transaction(marker)
+        self.assertEqual(transaction["status"], "completed")
+        self.assertFalse(transaction["restart_required"])
+
+    def test_apply_rejects_stale_preview_before_writing_transaction_marker(self):
+        marker = self.root / "coordinated-recovery-transaction.json"
+        backup = self.outbox.export_backup()
+        preview = self.preview(backup)
+        self.outbox.enqueue(self.checkpoint)
+        with self.assertRaises(RecoveryAuditIntegrityError):
+            __import__("coordinated_recovery").apply_coordinated_recovery(
+                self.archive, self.checkpoint, backup, preview["preview_id"],
+                confirmed=True, marker_path=marker, audit_store=self.audit,
+                archive_recovery=self.audit_recovery, anchor_store=self.anchor, outbox=self.outbox,
+            )
+        self.assertFalse(marker.exists())
+
+    def test_incomplete_transaction_marker_blocks_another_apply(self):
+        from coordinated_recovery import _write_transaction_marker, apply_coordinated_recovery
+        marker = self.root / "coordinated-recovery-transaction.json"
+        now = datetime.now(timezone.utc).isoformat()
+        _write_transaction_marker(marker, {
+            "schema_version": 1, "transaction_id": "a" * 32, "preview_id": "b" * 64,
+            "status": "applying", "started_at": now, "updated_at": now,
+            "components": {"audit_chain": "installed", "checkpoint_outbox": "not_started"},
+            "error_category": None,
+        })
+        backup = self.outbox.export_backup()
+        preview = self.preview(backup)
+        with self.assertRaises(RecoveryAuditIntegrityError):
+            apply_coordinated_recovery(
+                self.archive, self.checkpoint, backup, preview["preview_id"],
+                confirmed=True, marker_path=marker, audit_store=self.audit,
+                archive_recovery=self.audit_recovery, anchor_store=self.anchor, outbox=self.outbox,
+            )
+        self.assertEqual(__import__("coordinated_recovery").read_coordinated_recovery_transaction(marker)["status"], "applying")
