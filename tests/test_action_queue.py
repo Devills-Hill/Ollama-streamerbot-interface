@@ -191,6 +191,21 @@ class QueueDiagnosticTests(unittest.TestCase):
             scheduler.shutdown(wait=True)
 
 
+
+class ActiveActionLookupTests(unittest.TestCase):
+    def test_pending_and_running_jobs_are_reported_active(self):
+        scheduler = ActionQueueScheduler()
+        try:
+            scheduler.pause("default")
+            job_id = scheduler.submit("action-one", lambda cancellation: None)
+            self.assertTrue(scheduler.is_action_active("action-one"))
+            self.assertFalse(scheduler.is_action_active("action-two"))
+            self.assertTrue(scheduler.cancel(job_id))
+            self.assertFalse(scheduler.is_action_active("action-one"))
+        finally:
+            scheduler.shutdown(cancel_pending=True, wait=True)
+
+
 if __name__ == "__main__":
     unittest.main()
 
