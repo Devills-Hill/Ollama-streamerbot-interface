@@ -6465,8 +6465,10 @@ void initialiseDashboardAccess();
    const coordinated=state.coordinated_recovery||{};
    if(coordinated.status==="applying"||coordinated.status==="failed"||coordinated.status==="unavailable"){
     checkpointDeliveryStatus.textContent+=" · COORDINATED RECOVERY "+coordinated.status.toUpperCase()+" · checkpoint delivery is blocked. Keep the application stopped, preserve all stores and evidence, and resolve the transaction before restarting normal operation.";
+   }else if(coordinated.status==="completed"&&coordinated.restart_required===true){
+    checkpointDeliveryStatus.textContent+=" · Coordinated recovery completed in this process; backend restart is required before normal operation.";
    }else if(coordinated.status==="completed"){
-    checkpointDeliveryStatus.textContent+=" · Last coordinated recovery completed; backend restart is required before normal operation.";
+    checkpointDeliveryStatus.textContent+=" · Last coordinated recovery completed and its restart boundary has been crossed.";
    }
 
    const outboxIntegrityRestoreAllowed=outbox.status==="degraded"&&outbox.checkpoint_integrity_degraded===true&&outbox.storage_degraded!==true&&outbox.recovery_required!==true;
