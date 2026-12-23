@@ -763,5 +763,12 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertIsNone(box.snapshot()["pending"])
 
 
+    def test_checkpoint_fingerprint_mismatch_is_rejected(self):
+        from recovery_checkpoint_outbox import _validate_checkpoint
+        tampered = dict(CHECKPOINT, head="c" * 64)
+        with self.assertRaises(ValueError):
+            _validate_checkpoint(tampered)
+
+
 if __name__ == "__main__":
     unittest.main()
