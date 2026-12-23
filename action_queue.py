@@ -521,6 +521,11 @@ class ActionQueueScheduler:
                         if job and job.status == "pending":
                             job.cancellation.set()
                             job.status = "cancelled"
+                            if self._invocation_journal is not None:
+                                try:
+                                    self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "cancelled")
+                                except Exception:
+                                    self._journal_degraded = True
                             job.finished_at = time.monotonic()
                 for job_id in tuple(queue.running):
                     job = self._jobs.get(job_id)
