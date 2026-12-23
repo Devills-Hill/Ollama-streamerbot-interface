@@ -285,9 +285,13 @@ class RecoveryCheckpointOutbox:
             pending = self._document["pending"]
             if pending:
                 pending_checkpoint = pending["checkpoint"]
-                if pending_checkpoint["sequence"] == checkpoint["sequence"] and pending_checkpoint["checkpoint_id"] != checkpoint["checkpoint_id"]:
-                    raise ValueError("Conflicting checkpoints share the same sequence.")
-                if pending_checkpoint["sequence"] >= checkpoint["sequence"]:
+                if pending_checkpoint["sequence"] == checkpoint["sequence"]:
+                    if pending_checkpoint["head"] != checkpoint["head"]:
+                        raise ValueError("Conflicting checkpoint heads share the same sequence.")
+                    # created_at participates in checkpoint_id, so a fresh
+                    # export of the same chain head can have a different ID.
+                    return False
+                if pending_checkpoint["sequence"] > checkpoint["sequence"]:
                     return False
             delivered = [
                 item["checkpoint"] for item in self._document["history"]
@@ -296,9 +300,9 @@ class RecoveryCheckpointOutbox:
             if delivered:
                 latest_delivered = max(delivered, key=lambda item: item["sequence"])
                 if checkpoint["sequence"] == latest_delivered["sequence"]:
-                    if checkpoint["checkpoint_id"] == latest_delivered["checkpoint_id"]:
+                    if checkpoint["head"] == latest_delivered["head"]:
                         return False
-                    raise ValueError("Conflicting checkpoints share the latest delivered sequence.")
+                    raise ValueError("Conflicting checkpoint heads share the latest delivered sequence.")
                 if checkpoint["sequence"] < latest_delivered["sequence"]:
                     return False
             now = _utcnow().isoformat()
