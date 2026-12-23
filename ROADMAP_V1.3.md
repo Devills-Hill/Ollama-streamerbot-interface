@@ -1,3 +1,14 @@
+## Latest field-level traceability audit — `Elgato.StudioPreviewVolumeChanged`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/studio-preview-volume-changed
+- Documentation explicitly states **No Schema Available**; its client example only subscribes and logs `event.source`, `event.type` and `data`.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
+- Volume value/level, percentage, scale, units, decibels, mute state, channel, input/output, source, media, Studio instance, device identity/details, previous/current volume, limits, audio routing, owner/user/broadcaster, content, timestamp and all other payload facts remain unknown.
+- Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not WebSocket payload schema.
+- Regression assertions cover absent schema metadata, whole-payload suppression, generated-example/sibling-contract separation, adversarial volume/measurement/mute/channel/device/identity/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.StudioPreviewVolumeChanged` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.StudioPreviewVolumeMuteChanged`.
+
 ## Latest field-level traceability audit — `Elgato.StudioPreviewFullscreenChanged`
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/studio-preview-fullscreen-changed
