@@ -1,3 +1,10 @@
+## V1.3 — Elgato.CameraHubWebcamContrastChanged field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Hardened the exact-source contract to document absent properties, required fields, primitive types, nullability and identity roles; the entire payload remains ignored, opaque and non-reactive.
+- Expanded adversarial regression assertions for the documentation boundary, generated examples/sibling contracts and whole-payload suppression. Tests not run.
+- Next sequential field-level audit: Elgato.CameraHubWebcamDeactivated.
+
 ## V1.3 — Application.CommandDeleted field-level traceability
 
 - Revalidated the official draft-04 ApplicationCommandEvent schema: no machine-readable required array; string id, nullable name/group and boolean enabled; no human deleter/actor role.
