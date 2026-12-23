@@ -242,12 +242,23 @@ def render_template(template: str, context: dict[str, Any], random_values: dict[
         raise ValueError("Template is invalid or too long.")
     if not isinstance(context, dict) or not isinstance(random_values, dict):
         raise ValueError("Template context and random values must be objects.")
-    values = {key: str(context.get(key, ""))[:500] for key in _ALLOWED_PLACEHOLDERS}
+    values: dict[str, str] = {}
+    for key in _ALLOWED_PLACEHOLDERS:
+        value = context.get(key, "")
+        if value is None:
+            value = ""
+        if not isinstance(value, (str, int, float, bool)):
+            raise ValueError("Template context values must be scalar.")
+        if isinstance(value, float) and not Decimal(str(value)).is_finite():
+            raise ValueError("Template context numbers must be finite.")
+        values[key] = str(value)[:500]
     for key, value in random_values.items():
         if not isinstance(key, str) or not _NAME_RE.fullmatch(key):
             raise ValueError("Random value reference contains an invalid name.")
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError("Random value references must be numeric.")
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not Decimal(str(value)).is_finite()
+                or abs(Decimal(str(value))) > MAX_RANGE_ABS):
+            raise ValueError("Random value references must be finite, bounded numbers.")
         values["random." + key] = str(value)
     pattern = re.compile(r"\{([A-Za-z][A-Za-z0-9_.]{0,40})\}")
     def replace(match: re.Match[str]) -> str:
