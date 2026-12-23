@@ -357,3 +357,14 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added a regression assertion for the precise apply mode and description.
 - [ ] The focused tests remain unexecuted. This is static/injected integration coverage, not a live Twitch credential/API acceptance test.
 - [ ] Next: run the focused settings, credential, token, Helix and runtime tests in the project's supported local/container environment; then verify a real non-sensitive lookup with configured application credentials. Keep V1.4's command/redeem contract and controlled acceptance gates open until separately satisfied. No GitHub Actions were used.
+
+
+## Native Twitch chat OAuth and EventSub contract — December 23, 2026
+
+- [x] Researched current official Twitch OAuth, chat authentication, EventSub WebSocket, subscription management and Send Chat Message documentation.
+- [x] Added `docs/V1.5_TWITCH_NATIVE_CHAT_OAUTH_EVENTSUB_CONTRACT.md` defining broadcaster vs bot identity, the initial local WebSocket architecture, least-privilege scopes, token lifecycle/storage, session/reconnect handling, normalized delivery identity, outbound result semantics, dashboard status and implementation gates.
+- [x] Initial local chat scope is deliberately limited to bot user consent for `user:read:chat` and `user:write:chat`. WebSocket subscriptions require a user access token; the app-token chatbot authorization model (`user:bot` plus broadcaster `channel:bot`, subject to Twitch's documented conditions) is documented separately and is not mixed into this first implementation.
+- [x] The contract preserves the provider-neutral event/delivery boundaries and existing runtime safety gates; EventSub callbacks must enter the bounded queue and must never send directly to public chat.
+- [ ] OAuth callback, state/PKCE handling, user-token storage/refresh, EventSub WebSocket client, subscription creation, native chat send and dashboard controls are not implemented by this research contract.
+- [ ] Tests and live Twitch acceptance remain outstanding. The remote GitHub connector cannot execute the repository's local/container test runner; no test result is claimed. Do not use GitHub Actions.
+- [ ] Next implementation slice: build the isolated user-token lifecycle (OAuth callback state/PKCE, validation, atomic rotating refresh-token storage and revocation) with unit tests before adding the EventSub socket.
