@@ -3244,3 +3244,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Treat a not-yet-created recovery directory as a clear candidate-temp inventory on fresh installations; reserve unavailable status for actual scan failures.
 - [x] Add regression coverage for the missing-directory startup case.
+
+
+### Native Actions — recovery-directory and candidate-inspection hardening — December 23, 2026
+
+- [x] Scan abandoned candidate temporaries through an opened directory descriptor with `O_DIRECTORY` and `O_NOFOLLOW`; verify the descriptor is a private directory before enumerating it.
+- [x] Treat a symlinked, non-directory or overly permissive recovery directory as unavailable rather than following it or exposing its contents.
+- [x] Keep the directory descriptor open during enumeration so path replacement cannot redirect the scan to another directory.
+- [x] Bound candidate/evidence and active-journal preview reads to the journal maximum while reading, not only after EOF; reject concurrent growth and metadata changes.
+- [x] Add regression coverage for symlinked and overly permissive recovery directories and bounded reads during candidate inspection and preview.
+- [ ] Execute journal and webapp tests locally; verify descriptor-relative scanning, no-follow behavior and filesystem race handling on deployment storage. No GitHub Actions.
