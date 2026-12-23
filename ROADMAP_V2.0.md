@@ -4303,3 +4303,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Reject a nested insertion target if it is consumed against a different action; require the operator to choose the destination branch again.
 - [x] Add regression coverage for group/condition target identity, stale cross-action targets and cleanup.
 - [ ] Execute focused tests and browser-check reusable-set insertion into root, nested groups, condition branches and ELSE branches while switching actions. No GitHub Actions.
+
+
+## Native Actions — nested insertion-target edit reconciliation — December 24, 2026
+
+- [x] Revalidate action-bound group and condition branch targets after undo/redo restores a draft snapshot.
+- [x] Clear a nested insertion target when its owning ancestor is removed or cut, including targets nested deeper in either true or ELSE branches.
+- [x] Preserve a valid target when an unrelated sibling is removed.
+- [x] Keep ELSE insertion intent valid for an existing condition even when its else_children array has not yet been created.
+- [x] Add regression coverage for undo/redo reconciliation, ancestor removal/cut and unrelated sibling removal.
+- [ ] Execute focused tests and browser-check undo/redo, cut, delete and insertion across nested groups and both condition branches. No GitHub Actions.
