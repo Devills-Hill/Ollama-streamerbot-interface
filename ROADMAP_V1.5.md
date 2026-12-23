@@ -591,3 +591,16 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Public side effects are tested with deny-by-default permission and emergency-stop fixtures.
 - [ ] UI parity is reviewed against the documented Actions/Triggers/Sub-Actions three-pane model and Queues/Pending/History workflows.
 - [ ] Local tests and browser interaction checks run before live action execution is enabled. No GitHub Actions.
+
+
+### Native Actions definition model and persistent store — December 23, 2026
+
+- [x] Added `action_definitions.py` with a versioned action-definition schema covering stable action IDs, names/groups/descriptions, enabled state, options (concurrency, Always Run, history exclusion, random weight and queue), multiple typed triggers, and ordered sub-actions.
+- [x] Added bounded validation for supported trigger and sub-action types, JSON-only configuration, delay/random-number bounds, nested groups, nesting depth, per-action trigger/step limits, and unique step/trigger IDs. Arbitrary executable/code/shell sub-actions are rejected.
+- [x] Added atomic JSON persistence with schema/revision validation, snapshots, create/update/delete, optimistic revision conflict checks, and duplicate identity protection.
+- [x] Initialized the store under the runtime data directory as `action_definitions.json`; this only establishes definition persistence and does not execute any workflow.
+- [x] Added fixture coverage for normalization/order, unsupported types/fields, invalid bounds, nested groups, duplicate IDs, CRUD/revision conflicts, and corrupt documents.
+- [ ] Authenticated dashboard CRUD APIs and a functional editor (create/select/edit/reorder/save/delete) remain open. The current Actions panes remain explicitly non-editable placeholders until those APIs are implemented.
+- [ ] No execution engine exists yet. Trigger dispatch, sub-action implementations, variable scopes, queue scheduling, history, import/export and all side-effect safety interlocks remain open. A saved definition must never be treated as permission to execute it.
+- [ ] Tests are committed but not executed in this remote GitHub-only session. No live actions were run and no GitHub Actions were used.
+- [ ] Next: expose revision-checked, authenticated action-definition list/save/delete APIs, then connect the three-pane editor without enabling execution.
