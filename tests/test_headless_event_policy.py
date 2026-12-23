@@ -32255,3 +32255,27 @@ def test_youtube_super_chat_schema_optional_fields_remain_optional_and_numbers_a
         assert f"UNTRUSTED superChat.decimalAmount={valid}" in event_context_from_data(
             payload, "SuperChat", "YouTube"
         )
+
+def test_youtube_super_sticker_schema_optional_fields_and_numeric_types():
+    # The published draft-04 schema has no root or nested required arrays.
+    result = event_context_from_data({}, "SuperSticker", "YouTube")
+    assert "YOUTUBE SUPER STICKER" in result
+    assert "USER=unknown" in result and "broadcast=unknown" in result
+    assert "sticker=unknown" in result
+    for field in ("eventId=", "publishedAt=", "currencyCode=", "amount=",
+                  "superSticker.microAmount=", "superSticker.decimalAmount=",
+                  "superSticker.tier=", "isTest="):
+        assert field not in result
+
+    for invalid in (True, False, "5.0", None):
+        result = event_context_from_data({"decimalAmount": invalid}, "SuperSticker", "YouTube")
+        assert "superSticker.decimalAmount=" not in result
+    for valid in (-5.25, 0, 5):
+        result = event_context_from_data({"decimalAmount": valid}, "SuperSticker", "YouTube")
+        assert f"UNTRUSTED superSticker.decimalAmount={valid}" in result
+
+    for invalid in (True, False, 5.0, "5"):
+        result = event_context_from_data({"microAmount": invalid, "tier": invalid},
+                                         "SuperSticker", "YouTube")
+        assert "superSticker.microAmount=" not in result
+        assert "superSticker.tier=" not in result
