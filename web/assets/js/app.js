@@ -5475,8 +5475,10 @@ void initialiseDashboardAccess();
      if(step.type==="moderation.ban"){
       const reason=make("textarea");reason.maxLength=500;reason.value=step.config.reason||"";reason.setAttribute("aria-label","Permanent ban reason");
       row.append(make("label","Reason (optional)"),reason);
-      readStepConfig=()=>({reason:reason.value});
-      const note=make("p","Permanently bans the verified actor ID from the triggering event. No free-form user ID is accepted.");note.className="muted";row.append(note);
+      const confirmed=make("input");confirmed.type="checkbox";confirmed.checked=step.config.operator_confirmed===true;
+      const confirmLabel=make("label","I explicitly authorize this action to permanently ban its triggering user");confirmLabel.prepend(confirmed);row.append(confirmLabel);
+      readStepConfig=()=>({reason:reason.value,operator_confirmed:confirmed.checked});
+      const note=make("p","Permanent and high-impact. The verified actor ID from the triggering event is the only permitted target. Save is rejected until the operator explicitly checks the confirmation box.");note.className="muted";row.append(note);
      }else if(step.type==="moderation.unban"){
       readStepConfig=()=>({});
       const note=make("p","Unbans the verified actor ID from the triggering event. No free-form user ID is accepted.");note.className="muted";row.append(note);
@@ -5591,7 +5593,7 @@ void initialiseDashboardAccess();
   let config={};
   if(type==="chat.send"||type==="chat.reply")config={message:value||""};
   else if(type==="moderation.timeout")config={duration_seconds:300,reason:""};
-  else if(type==="moderation.ban")config={reason:""};
+  else if(type==="moderation.ban")config={reason:"",operator_confirmed:false};
   else if(type==="moderation.unban")config={};
   else if(type==="delay")config={milliseconds:Number(value||0)};
   else if(type==="random.number")config={minimum:0,maximum:Number(value||0)};
