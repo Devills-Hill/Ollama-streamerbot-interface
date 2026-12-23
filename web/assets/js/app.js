@@ -6244,7 +6244,7 @@ void initialiseDashboardAccess();
     +(outbox.restart_required?" · restart required before delivery resumes":"");
    const outboxMutationBlocked=outbox.status==="degraded"||outbox.status==="restored_restart_required"||outbox.process_lock==="unavailable";
    if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured||outbox.status!=="healthy"||outbox.restart_required===true;
-   if(outboxExportButton)outboxExportButton.disabled=outboxMutationBlocked;
+   if(outboxExportButton)outboxExportButton.disabled=outbox.status!=="healthy"||outbox.process_lock==="unavailable";
    if(outboxPreviewButton)outboxPreviewButton.disabled=outboxMutationBlocked;
    if(outboxRestoreButton)outboxRestoreButton.disabled=outboxMutationBlocked||!validatedOutboxBackup||!validatedOutboxPreview;
    const deadLetterRoot=$("actions-recovery-checkpoint-dead-letter");
@@ -6257,7 +6257,7 @@ void initialiseDashboardAccess();
       const row=document.createElement("div");row.className="row";row.style.gap="8px";row.style.margin="6px 0";
       const detail=document.createElement("span");detail.className="muted";
       detail.textContent="Sequence "+item.checkpoint.sequence+" · attempts "+item.attempts+" · "+(item.last_error_category||"unknown error")+" · "+item.checkpoint.checkpoint_id;
-      const button=document.createElement("button");button.type="button";button.textContent="Requeue";
+      const button=document.createElement("button");button.type="button";button.textContent="Requeue";button.disabled=outbox.status!=="healthy"||outbox.restart_required===true;
       button.addEventListener("click",async()=>{
        if(!window.confirm("Requeue this exhausted checkpoint for a fresh bounded delivery cycle? The checkpoint is unchanged; this does not alter the audit chain."))return;
        button.disabled=true;
