@@ -41,6 +41,7 @@ def validate_subaction_set(value: Any) -> dict[str, Any]:
         for step in items:
             ids.append(step["id"].casefold())
             collect(step.get("children", []))
+            collect(step.get("else_children", []))
     collect(steps)
     if len(ids) != len(set(ids)):
         raise ValueError("Reusable set sub-action IDs must be unique.")
