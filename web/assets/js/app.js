@@ -5626,9 +5626,11 @@ void initialiseDashboardAccess();
     dragHandle.addEventListener("dragend",()=>{draggedIndex=null});
     row.addEventListener("dragover",event=>{if(draggedIndex!==null){event.preventDefault();event.dataTransfer.dropEffect="move"}});
     row.addEventListener("drop",event=>{
-     event.preventDefault();event.stopPropagation();
+     event.stopPropagation();
+     if(draggedIndex===null)return;
      const from=Number(event.dataTransfer.getData("text/plain"));
-     if(!Number.isInteger(from)||from<0||from>=items.length||from===index)return;
+     if(!Number.isInteger(from)||from!==draggedIndex||from<0||from>=items.length||from===index)return;
+     event.preventDefault();
      const moved=items.splice(from,1)[0];const destination=from<index?index-1:index;
      items.splice(destination,0,moved);draggedIndex=null;markDirty();renderDetail();
     });
