@@ -6379,6 +6379,11 @@ void initialiseDashboardAccess();
      const artifactExplanation=document.createElement("p");artifactExplanation.className="muted";
      artifactExplanation.textContent="These files are unverified restore remnants, not active journals. They were not opened, promoted, deleted or modified. Preserve them for manual inspection; do not rename them into the active journal.";
      artifactNotice.append(artifactExplanation);
+     if(unavailableArtifacts.truncated===true){
+      const limitNote=document.createElement("p");limitNote.className="muted";
+      limitNote.textContent="The inventory is capped at 16 entries; additional matching files may exist.";
+      artifactNotice.append(limitNote);
+     }
      for(const artifact of unavailableArtifacts.items){
       const detail=document.createElement("p");detail.className="muted";
       detail.textContent=String(artifact.filename||"Unknown file")+" · "+(artifact.size_bytes==null?"size unavailable":artifact.size_bytes+" bytes")+" · "+String(artifact.category||"unverified");
@@ -6418,6 +6423,11 @@ void initialiseDashboardAccess();
     explanation.className="muted";
     explanation.textContent="These files may be remnants of a restore interrupted before atomic installation. They are unverified and are not active journals. They have not been opened, promoted, deleted or modified. Preserve them for manual inspection; do not rename them into the active journal.";
     orphanNotice.append(explanation);
+    if(orphaned.truncated===true){
+     const limitNote=document.createElement("p");limitNote.className="muted";
+     limitNote.textContent="The inventory is capped at 16 entries; additional matching files may exist.";
+     orphanNotice.append(limitNote);
+    }
     for(const artifact of orphaned.items){
      const item=document.createElement("p");
      item.className="muted";
