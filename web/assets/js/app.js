@@ -6157,6 +6157,48 @@ void initialiseDashboardAccess();
  const checkpointVerifyStatus=$("actions-recovery-checkpoint-verify-status");
  const checkpointResult=$("actions-recovery-checkpoint-result");
  const checkpointPinButton=$("actions-recovery-checkpoint-pin");
+ const anchorRestorePreviewButton=$("actions-recovery-anchor-restore-preview");
+ const anchorRestoreButton=$("actions-recovery-anchor-restore");
+ let validatedAnchorRestorePreview=null;
+ checkpointInput?.addEventListener("input",()=>{
+  validatedAnchorRestorePreview=null;
+  if(anchorRestoreButton)anchorRestoreButton.disabled=true;
+ });
+ anchorRestorePreviewButton?.addEventListener("click",async()=>{
+  if(!checkpointInput||!checkpointInput.value.trim())return;
+  anchorRestorePreviewButton.disabled=true;
+  validatedAnchorRestorePreview=null;
+  if(anchorRestoreButton)anchorRestoreButton.disabled=true;
+  if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Validating external checkpoint and active anchor state…";
+  try{
+   let checkpoint;
+   try{checkpoint=JSON.parse(checkpointInput.value)}catch(_){throw new Error("Checkpoint must be valid JSON.")}
+   const result=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview",{method:"POST",body:JSON.stringify({checkpoint})});
+   validatedAnchorRestorePreview={checkpoint,preview:result.preview};
+   if(checkpointResult)checkpointResult.textContent=JSON.stringify(result.preview,null,2);
+   if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Restore preview ready · sequence "+result.preview.checkpoint_sequence+" · active anchor "+(result.preview.active_anchor_exists?"will be preserved as evidence":"not present")+". Restart required.";
+   if(anchorRestoreButton)anchorRestoreButton.disabled=false;
+  }catch(error){if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Anchor restore preview failed: "+error.message}
+  finally{anchorRestorePreviewButton.disabled=false}
+ });
+ anchorRestoreButton?.addEventListener("click",async()=>{
+  if(!validatedAnchorRestorePreview)return;
+  if(!window.confirm("Restore the local trusted anchor from this independently retained checkpoint? The checkpoint must match the CURRENT local audit head. The existing anchor will be preserved as forensic evidence before replacement. The backend must be restarted afterward; no action or checkpoint delivery is replayed."))return;
+  anchorRestoreButton.disabled=true;
+  if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Preserving existing anchor and installing the verified checkpoint…";
+  try{
+   const result=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore",{method:"POST",body:JSON.stringify({
+    confirmation:"RESTORE_TRUSTED_RECOVERY_ANCHOR",
+    checkpoint:validatedAnchorRestorePreview.checkpoint,
+    preview_id:validatedAnchorRestorePreview.preview.preview_id
+   })});
+   validatedAnchorRestorePreview=null;
+   if(checkpointResult)checkpointResult.textContent=JSON.stringify(result,null,2);
+   if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Anchor restored · "+(result.evidence?.filename||"no prior anchor file")+". Restart the backend before resuming delivery.";
+   await refreshCheckpointDeliveryStatus();
+  }catch(error){if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Anchor restore failed: "+error.message}
+  finally{anchorRestoreButton.disabled=true}
+ });
  checkpointPinButton?.addEventListener("click",async()=>{
   if(!checkpointInput||!checkpointInput.value.trim())return;
   if(!window.confirm("Pin this independently retained checkpoint as the trusted recovery-chain anchor? Only proceed if this JSON came from a previously trusted external copy or receiver. This prevents the local audit chain from being restored behind this point."))return;
