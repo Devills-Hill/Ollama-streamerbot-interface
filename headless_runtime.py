@@ -21,6 +21,7 @@ from llama_runtime import llama_chat_completion, llama_response_text, select_loa
 from personality import PersonalityEngine
 from character_continuity import load_curiosity_context, read_curiosity_store_file
 from streamerbot_connection import StreamerBotConnection
+from streamerbot_provider_adapter import StreamerBotProviderAdapter
 from command_redeem_profiles import ProfileStore
 from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
@@ -102,6 +103,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._runtime_connection_url_source = ""
         self.reply_worker: threading.Thread | None = None
         self.connection: StreamerBotConnection | None = None
+        self.provider_adapter: StreamerBotProviderAdapter | None = None
         self._connection_generation = 0
         self._background_shutdown = threading.Event()
         self._lock = threading.RLock()
@@ -420,14 +422,41 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             self._connection_generation += 1
             connection_generation = self._connection_generation
+        # Keep the existing transport and event queue, but make the adapter
+        # the boundary between provider-specific callback envelopes and the
+        # shared event contract. Missing provider identity remains explicit.
         self.connection = StreamerBotConnection(
             url=url,
             subscriptions=subscriptions,
             password=password,
-            on_event=lambda event: self._queue_event(event, connection_generation),
+            on_event=lambda event: adapter_holder["adapter"].handle_event(event)
+            if "adapter" in adapter_holder else None,
             on_status=lambda status: self._connection_status(status, connection_generation),
             on_log=self._log,
         )
+        def enqueue_normalized_event(normalized_event: Any) -> None:
+            payload = normalized_event.data.get("payload")
+            source = normalized_event.data.get("source")
+            if not isinstance(payload, dict) or not isinstance(source, str):
+                self._log("Provider adapter emitted an invalid normalized event.")
+                return
+            # Reconstruct the legacy internal shape only at this compatibility
+            # boundary; downstream runtime behavior remains unchanged.
+            self._queue_event({
+                "timestamp": normalized_event.occurred_at,
+                "source": source,
+                "type": normalized_event.event_type,
+                "data": payload,
+            }, connection_generation)
+
+        adapter_holder: dict[str, StreamerBotProviderAdapter] = {}
+        self.provider_adapter = StreamerBotProviderAdapter(
+            self.connection,
+            instance_id=f"runtime-{connection_generation}",
+            on_event=enqueue_normalized_event,
+            on_log=self._log,
+        )
+        adapter_holder["adapter"] = self.provider_adapter
         self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
         self.worker.start()
         with self._lock:
@@ -472,7 +501,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._discard_queued_events()
         self._discard_queued_replies()
         connection, self.connection = self.connection, None
-        if connection:
+        adapter, self.provider_adapter = self.provider_adapter, None
+        if adapter:
+            adapter.disconnect()
+        elif connection:
             connection.stop()
         worker = self.worker
         if worker and worker is not threading.current_thread():
