@@ -139,6 +139,18 @@ RECOVERY_CHECKPOINT_PUBLISHER = CheckpointWebhookPublisher(
     os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL", "").strip(),
     os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET", ""),
 )
+def _retry_latest_recovery_checkpoint_on_startup() -> None:
+    if not RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
+        return
+    def deliver() -> None:
+        try:
+            RECOVERY_CHECKPOINT_PUBLISHER.publish(RECOVERY_AUDIT_STORE.export_checkpoint())
+        except (OSError, ValueError):
+            LOG.warning("Startup external invocation checkpoint delivery failed safely.")
+    threading.Thread(target=deliver, name="recovery-checkpoint-startup", daemon=True).start()
+
+
+_retry_latest_recovery_checkpoint_on_startup()
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/models"))
 TOKEN_FILE = DATA_DIR / "web-ui-token"
 HOST = os.environ.get("WEB_HOST", "0.0.0.0")
