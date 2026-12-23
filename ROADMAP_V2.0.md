@@ -4175,3 +4175,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Fix condition editor controls so the comparison operand remains mounted while operators change.
 - [x] Hide both operand label and input for operand-free operators, and restore both when switching back to value-based or membership operators.
 - [ ] Browser-check transitions between exists/not-exists, truthy/falsy, empty checks and value/membership operators; verify draft save and reload. No GitHub Actions.
+
+## Native Actions — stale nested insertion destination protection — December 24, 2026
+
+- [x] Audit insertion targets retained while editing nested groups and condition ELSE branches.
+- [x] Reject a deleted or type-changed target explicitly instead of silently inserting into the action root.
+- [x] Apply the guard consistently to regular add, quick-add, group creation and reusable-set insertion; valid root insertion remains unchanged.
+- [ ] Browser-check deleting or changing a targeted group/condition before adding a step, plus valid TRUE/ELSE/group/root insertion and reusable-set insertion. No GitHub Actions.
