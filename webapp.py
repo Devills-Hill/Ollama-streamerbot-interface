@@ -2411,7 +2411,7 @@ class Handler(BaseHTTPRequestHandler):
                     "unacknowledged_count": sum(1 for item in records if item["status"] == "interrupted" and not item.get("acknowledged_at")),
                     "replayed": False,
                 })
-            except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+            except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {"error": "Invocation journal is unavailable or failed integrity validation."})
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
@@ -4627,7 +4627,7 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     self.send_json(409, {"error": "One or more selected invocations are missing or no longer interrupted. Refresh the journal."})
                     return
-                except (OSError, PermissionError, UnicodeError, json.JSONDecodeError):
+                except (OSError, PermissionError, TypeError, UnicodeError, json.JSONDecodeError):
                     self.send_json(503, {"error": "Invocation acknowledgement could not be durably recorded."})
                     return
                 append_audit_event("native_action_interrupted_invocations_acknowledged")
