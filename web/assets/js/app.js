@@ -6341,7 +6341,8 @@ void initialiseDashboardAccess();
    if(pendingStatus)pendingStatus.textContent=jobs.length+" active job(s).";
   }catch(error){if(pendingStatus)pendingStatus.textContent="Pending jobs unavailable: "+error.message}
  };
- const invocationRoot=$("actions-invocations-list"),invocationStatus=$("actions-invocations-status"),acknowledgeInvocationsButton=$("actions-invocations-acknowledge");
+ const invocationRoot=$("actions-invocations-list"),invocationStatus=$("actions-invocations-status"),acknowledgeInvocationsButton=$("actions-invocations-acknowledge"),restorePreviewButton=$("actions-invocations-restore-preview"),restorePreviewResult=$("actions-invocations-restore-preview-result");
+ let restoreEvidenceFilename=null;
  const refreshNativeInvocations=async()=>{
   if(!invocationRoot)return;
   if(invocationStatus)invocationStatus.textContent="Loading durable invocation journal…";
@@ -6356,10 +6357,16 @@ void initialiseDashboardAccess();
     const evidence=data.evidence||{};
     const evidenceNote=document.createElement("p");evidenceNote.className="muted";
     if(evidence.status==="preserved"){
+     restoreEvidenceFilename=typeof evidence.filename==="string"?evidence.filename:null;
+     if(restorePreviewButton)restorePreviewButton.hidden=!restoreEvidenceFilename;
      evidenceNote.textContent="A private evidence copy was preserved as "+evidence.filename+" ("+evidence.size_bytes+" bytes, SHA-256 "+evidence.sha256+"). The original file remains untouched. Back up both before attempting manual repair.";
     }else if(evidence.status==="not_preserved"){
+     restoreEvidenceFilename=null;
+     if(restorePreviewButton)restorePreviewButton.hidden=true;
      evidenceNote.textContent="No evidence copy was created ("+(evidence.category||"reason unavailable")+"). The original file was not intentionally modified; preserve it manually before repair.";
     }else{
+     restoreEvidenceFilename=null;
+     if(restorePreviewButton)restorePreviewButton.hidden=true;
      evidenceNote.textContent="Evidence preservation was not attempted for this failure category. Do not replace or delete the original journal.";
     }
     warning.after(evidenceNote);
@@ -6414,6 +6421,24 @@ void initialiseDashboardAccess();
   if(!acknowledgeInvocationsButton||!invocationRoot)return;
   acknowledgeInvocationsButton.disabled=!invocationRoot.querySelector('input[data-invocation-job-id]:checked');
  }
+ restorePreviewButton?.addEventListener("click",async()=>{
+  if(!restoreEvidenceFilename)return;
+  restorePreviewButton.disabled=true;
+  if(restorePreviewResult)restorePreviewResult.textContent="Validating preserved journal evidence…";
+  try{
+   const previewData=await api("/api/v1/actions/invocations/restore-preview?filename="+encodeURIComponent(restoreEvidenceFilename));
+   const preview=previewData.preview;
+   const counts=Object.entries(preview.status_counts||{}).map(([state,count])=>state+": "+count).join(", ")||"no records";
+   const detail="Validated evidence: "+preview.retained+" record(s), revision "+preview.revision+" ("+counts+"). "+preview.active_outcomes_to_mark_interrupted+" pending/running invocation(s) will be marked interrupted. The original evidence copy remains unchanged. The application must be restarted; no action will be replayed.";
+   if(restorePreviewResult)restorePreviewResult.textContent=detail;
+   if(!window.confirm(detail+"\n\nInstall this validated journal and require an application restart?"))return;
+   const result=await api("/api/v1/actions/invocations/restore",{method:"POST",body:JSON.stringify({confirmation:"RESTORE_VALIDATED_INVOCATION_JOURNAL",filename:restoreEvidenceFilename,preview_id:preview.preview_id})});
+   if(restorePreviewResult)restorePreviewResult.textContent="Validated journal installed. "+result.interrupted_count+" invocation(s) were marked interrupted. Restart the application to initialize the recovered journal. The current process remains fail-closed.";
+   if(invocationStatus)invocationStatus.textContent="Journal restored to disk · restart required · no replay.";
+  }catch(error){
+   if(restorePreviewResult)restorePreviewResult.textContent="Journal restore was not completed: "+error.message;
+  }finally{restorePreviewButton.disabled=false}
+ });
  $("actions-invocations-refresh")?.addEventListener("click",()=>void refreshNativeInvocations());
  acknowledgeInvocationsButton?.addEventListener("click",async()=>{
   const jobIds=[...invocationRoot.querySelectorAll('input[data-invocation-job-id]:checked')].map(input=>input.dataset.invocationJobId);
