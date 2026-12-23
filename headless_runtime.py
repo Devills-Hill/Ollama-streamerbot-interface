@@ -1882,6 +1882,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._dropped_events += 1
             self._log("Event queue full; discarded one incoming Streamer.bot event.")
 
+    def _is_current_runtime_event(self, generation: int) -> bool:
+        """Accept events for the active runtime session, independent of provider transport state."""
+        if self.stop_event.is_set():
+            return False
+        with self._lock:
+            return generation == self.session_generation
+
     def _consume_events(self) -> None:
         while not self.stop_event.is_set():
             try:
@@ -1889,9 +1896,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except queue.Empty:
                 continue
             try:
-                with self._lock:
-                    current = self.session_generation
-                if generation == current and self.connected.is_set():
+                if self._is_current_runtime_event(generation):
                     self._handle_event(event, generation)
             except Exception as exc:
                 with self._lock:
