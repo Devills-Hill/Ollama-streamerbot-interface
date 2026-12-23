@@ -166,6 +166,29 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
 def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
     config = _validate_json_object(value, "Trigger config")
     common = {"platform", "channel_id", "actor_id"}
+    if trigger_type == "chat.message":
+        allowed = common | {"message_contains"}
+        if set(config) - allowed:
+            raise ValueError("Chat message trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256),
+                             ("message_contains", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
+    if trigger_type == "chat.command":
+        allowed = common | {"command", "case_sensitive"}
+        if set(config) - allowed:
+            raise ValueError("Chat command trigger contains unsupported fields.")
+        config["command"] = _bounded_text(config.get("command"), "Trigger command", 64)
+        if not config["command"].startswith("!") or any(ch.isspace() for ch in config["command"]):
+            raise ValueError("Chat command must be a single command token beginning with !.")
+        if "case_sensitive" in config and not isinstance(config["case_sensitive"], bool):
+            raise ValueError("Chat command case_sensitive must be a boolean.")
+        config.setdefault("case_sensitive", False)
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
     if trigger_type != "channel.reward_redemption":
         return config
     allowed = common | {
