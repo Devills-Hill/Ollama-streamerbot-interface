@@ -12812,7 +12812,8 @@ def test_elgato_camera_hub_webcam_noise_reduction_enabled_is_opaque_for_null_and
 def test_elgato_camera_hub_webcam_mirrored_is_opaque_and_source_isolated():
     payload = {
         "mirrored": True, "isMirrored": True, "mirror": "horizontal",
-        "flip": "vertical", "orientation": "reversed",
+        "flip": "vertical", "orientation": "reversed", "rotation": 90,
+        "reflection": "horizontal", "previous": False, "current": True,
         "previousSetting": False, "currentSetting": True,
         "imageTransformation": "private-transform",
         "camera": {"name": "Private camera", "id": "private-camera-id"},
@@ -12826,10 +12827,18 @@ def test_elgato_camera_hub_webcam_mirrored_is_opaque_and_source_isolated():
         "content": "private content", "timestamp": "private-timestamp",
     }
     result = event_context_from_data(payload, "CameraHubWebcamMirrored", "Elgato")
-    assert "OPAQUE EVENT: Elgato.CameraHubWebcamMirrored" in result
-    assert "no published WebSocket payload schema" in result
+    assert "The official Elgato.CameraHubWebcamMirrored WebSocket page" in result
+    for phrase in (
+        "No Schema Available", "subscription and logging",
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "opaque and silent", "Action trigger variables", "generated examples",
+        "sibling event contracts", "not WebSocket payload schema",
+        "prohibit public reaction",
+    ):
+        assert phrase in result
     for secret in (
-        "True", "horizontal", "vertical", "reversed", "False",
+        "True", "horizontal", "vertical", "reversed", "False", "90",
         "private-transform", "Private camera", "private-camera-id",
         "Private webcam", "private-webcam-id", "Private device",
         "private-device-id", "Private model", "4K", "Private lens",
@@ -12850,8 +12859,9 @@ def test_elgato_camera_hub_webcam_mirrored_is_opaque_and_source_isolated():
 def test_elgato_camera_hub_webcam_mirrored_is_opaque_for_null_and_malformed_payloads():
     for payload in (None, [], "bad", 0, {"mirrored": None, "camera": ["bad"]}):
         result = event_context_from_data(payload, "CameraHubWebcamMirrored", "Elgato")
-        assert "OPAQUE EVENT: Elgato.CameraHubWebcamMirrored" in result
-        assert "no published WebSocket payload schema" in result
+        assert "The official Elgato.CameraHubWebcamMirrored WebSocket page" in result
+        assert "Ignore the entire data object" in result
+        assert "No Schema Available" in result
 
 
 def test_elgato_camera_hub_webcam_flash_enabled_is_opaque_and_source_isolated():
