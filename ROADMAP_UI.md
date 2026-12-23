@@ -1364,3 +1364,8 @@
 ### December 23, 2026 — V1.4 asynchronous dispatch foundation
 - [x] Add a bounded asynchronous handoff primitive with mandatory provider event identity and duplicate suppression; snapshot queued context to avoid mutation races.
 - [ ] Runtime worker integration, verified provider identity, persistent idempotency, delivery, diagnostics and UI acceptance remain outstanding. Legacy passthrough remains in place.
+
+
+### December 23, 2026 — V1.4 dispatch orchestration foundation
+- [x] Add a validated orchestration service that normalizes profiles, bounds typed context and applies eligibility checks before handler handoff.
+- [ ] No live event intake, inference or output is connected. Provider event identity and schema acceptance remain prerequisites; legacy passthrough stays active.
