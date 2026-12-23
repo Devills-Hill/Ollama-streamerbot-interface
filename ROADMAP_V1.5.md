@@ -1,6 +1,6 @@
 # V1.5 Roadmap — Platform Independence
 
-> Status: planning baseline; no V1.5 implementation or release acceptance is implied by this document.
+ > Status: implementation in progress; provider-neutral contracts and compatibility integration exist, but no V1.5 release acceptance is implied.
 > Branch: `develop`
 > Scope: make the application own its event, command, redemption, response and output lifecycle, with Streamer.bot as an optional provider adapter.
 > Repository constraint: this roadmap applies only to `the project repository`.
@@ -279,3 +279,13 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added `docs/V1.5_TWITCH_NATIVE_VIEWER_LOOKUP_CONTRACT.md` with expected success, not-found, auth, rate-limit and transient failure mapping.
 - [ ] Implement secure app-token acquisition/storage and the native Helix resolver only after the app's credential/configuration and secret-storage path is selected. No OAuth or native Twitch API implementation is claimed.
 - [ ] Add mocked HTTP tests for headers, login encoding, empty results, malformed/oversized responses, 401, 429, 5xx and redaction before enabling the native resolver. No GitHub Actions were used.
+
+
+## Twitch application credential storage foundation — December 23, 2026
+
+- [x] Selected the existing application data directory's private-file convention, matching the established OBS credential storage pattern; Twitch credentials are kept outside `settings.json` and browser-readable settings.
+- [x] Added `twitch_credentials.py` for bounded client ID/client secret validation, atomic mode-0600 storage, no-follow regular-file reads, environment fallback, explicit clearing and non-secret revision identifiers.
+- [x] Access tokens are explicitly not persisted by this module; token acquisition/cache lifecycle remains a separate implementation task.
+- [x] Added `tests/test_twitch_credentials.py` for round-trip storage, file permissions, environment fallback, precedence, clearing, validation, symlink rejection and malformed-file handling.
+- [ ] Execute the focused credential tests and the existing credential/configuration regression tests locally. They have been added but are not claimed as run.
+- [ ] Dashboard credential management, OAuth token acquisition/expiry handling, native Helix viewer lookup and mocked HTTP contract tests remain outstanding. No GitHub Actions were used.
