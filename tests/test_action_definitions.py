@@ -423,6 +423,36 @@ class PermanentBanTriggerScopeTests(unittest.TestCase):
             validate_action_definition(action)
 
 
+    def test_backup_restore_preview_verifies_checksum_and_does_not_mutate_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            store.save(dict(sample_action(), id="later", name="Later"), 1)
+            before = store.snapshot()
+            preview = store.preview_backup_restore(backup, 2)
+            self.assertTrue(preview["valid"])
+            self.assertTrue(preview["integrity_verified"])
+            self.assertEqual(preview["backup_revision"], 1)
+            self.assertEqual(preview["current_revision"], 2)
+            self.assertEqual(preview["action_count"], 1)
+            self.assertEqual(preview["enabled_count"], 1)
+            self.assertEqual(preview["groups"], [{"name": "Chat", "count": 1}])
+            self.assertEqual(store.snapshot(), before)
+
+    def test_backup_restore_preview_rejects_tampering_and_stale_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            store.save(dict(sample_action(), id="later", name="Later"), 1)
+            altered = json.loads(json.dumps(backup))
+            altered["actions"][0]["name"] = "tampered"
+            with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                store.preview_backup_restore(altered, 2)
+            with self.assertRaisesRegex(RuntimeError, "conflict"):
+                store.preview_backup_restore(backup, 1)
+
 class ActionStoreBackupRestoreTests(unittest.TestCase):
     def test_restore_backup_replaces_store_and_advances_current_revision(self):
         with tempfile.TemporaryDirectory() as directory:
