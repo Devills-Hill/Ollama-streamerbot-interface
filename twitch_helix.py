@@ -112,7 +112,7 @@ class TwitchHelixClient:
                 login = item["login"]
                 display_name = item["display_name"]
                 users.append(ViewerIdentity(
-                    provider="twitch-helix",
+                    provider="twitch",
                     platform="twitch",
                     user_id=user_id,
                     login=login,
