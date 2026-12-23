@@ -185,7 +185,7 @@ def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
         directory_fd = os.open(root, flags)
     except OSError:
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                "category": "data_directory_unavailable"}
+                "category": "data_directory_unavailable", **inventory_limits}
     items = []
     count = 0
     scanned_entries = 0
@@ -226,7 +226,7 @@ def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
         if (stat.S_ISLNK(current.st_mode) or not stat.S_ISDIR(current.st_mode)
                 or (current.st_dev, current.st_ino) != (opened.st_dev, opened.st_ino)):
             return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                    "category": "data_directory_changed"}
+                    "category": "data_directory_changed", **inventory_limits}
     except OSError:
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                 "category": "data_directory_scan_failed", **inventory_limits}
