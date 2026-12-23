@@ -1,7 +1,7 @@
 import unittest
 
 from provider_contracts import (
-    Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity,
+    Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity, ViewerIdentity,
 )
 
 
@@ -60,6 +60,19 @@ class ProviderContractTests(unittest.TestCase):
             OutboundMessage(platform="twitch", message=" ")
         with self.assertRaises(ValueError):
             OutboundMessage(platform="twitch", message="x" * 4097)
+
+
+    def test_viewer_identity_validates_and_preserves_provider_scope(self):
+        identity = ViewerIdentity(
+            provider="native", platform="twitch", user_id="123456",
+            login="ExampleUser", display_name="Example User",
+        )
+        self.assertEqual(identity.user_id, "123456")
+        self.assertEqual(identity.platform, "twitch")
+        with self.assertRaises(ValueError):
+            ViewerIdentity(provider="native", platform="twitch", user_id="")
+        with self.assertRaises(ValueError):
+            ViewerIdentity(provider="native", platform="twitch", user_id="123", login="x" * 65)
 
 
 if __name__ == "__main__":
