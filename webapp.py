@@ -4673,7 +4673,7 @@ class Handler(BaseHTTPRequestHandler):
                 except JournalEvidenceChecksumMismatch:
                     append_audit_event("native_action_invocation_evidence_checksum_mismatch")
                     self.send_json(409, {
-                        "error": "The forensic backup does not match the SHA-256 digest recorded in its filename. It has not been copied or modified. Preserve it for investigation and use a separately verified backup instead."
+                        "error": "The forensic backup does not match the SHA-256 digest recorded in its filename. It has not been copied or modified. Preserve it for investigation; do not use it for restoration. Recovery from another backup requires a separately verified, operator-controlled process."
                     })
                     return
                 except JournalCandidateCleanupError as exc:
