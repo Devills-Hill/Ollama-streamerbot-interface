@@ -974,3 +974,12 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 
 - [x] Final regression fixtures also verify that the broadcaster EventSub client sends the separate broadcaster user token on subscription-creation requests and that both broadcaster scopes are mandatory in the independent grant.
 - [x] Isolate broadcaster-only EventSub authorization/subscription failures: native chat, follow and raid transport remains active, while subscription/redemption capabilities stay unknown until their subscriptions are successfully enabled.
+
+
+### Native Actions — Channel Points reward-specific trigger filters — December 23, 2026
+- [x] Add strict persisted trigger-filter validation for exact reward ID/title, redemption status, minimum/maximum point cost and case-insensitive user-input substring; enforce bounded strings, allowed status values, integer cost bounds and ordered cost ranges.
+- [x] Extend the native trigger router to match reward filters against normalized redemption identity/status/reward/user-input data; malformed or unsupported filters fail closed.
+- [x] Replace raw JSON editing for reward-redemption triggers with structured dashboard controls while preserving JSON configuration editing for other trigger types.
+- [x] Add regression coverage for valid/invalid filter definitions, matching and non-matching reward events, unknown filter rejection and dashboard control presence.
+- [ ] Tests have been committed but not executed in this remote session. Perform focused action-definition/router/webapp tests and browser interaction checks locally before relying on filters in a live channel. No GitHub Actions.
+- [ ] Next: finish typed configuration for the remaining trigger types, implement native chat output sub-actions with the provider adapter and existing safety/delivery semantics, then design broadcaster-authorized redemption fulfil/cancel operations separately.
