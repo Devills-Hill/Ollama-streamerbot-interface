@@ -136,6 +136,20 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         self.assertEqual(ran, ["first", "second"])
         self.assertTrue(self.scheduler.is_stopped)
 
+    def test_shutdown_timeout_returns_without_waiting_for_non_cooperative_job(self):
+        started = threading.Event()
+        release = threading.Event()
+        def stuck_runner(cancel):
+            started.set()
+            release.wait(2)
+        self.scheduler.submit("stuck", stuck_runner)
+        self.assertTrue(started.wait(2))
+        self.scheduler.shutdown(cancel_pending=True, wait=True, timeout=0.01)
+        self.assertFalse(self.scheduler.is_stopped)
+        release.set()
+        self.scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+        self.assertTrue(self.scheduler.is_stopped)
+
     def test_queue_reconfiguration_rejected_while_jobs_pending(self):
         self.scheduler.pause()
         self.scheduler.submit("action-a", lambda cancel: None)
