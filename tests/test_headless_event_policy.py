@@ -5951,6 +5951,19 @@ def test_twitch_user_timedout_matches_nullable_base_user_schema_and_ignores_unde
         assert injected not in result
 
 
+
+def test_twitch_user_timedout_accepts_unbounded_schema_integer_duration():
+    # The published JSON Schema declares an integer without minimum/maximum.
+    # Do not impose an undocumented signed-32-bit range.
+    for duration in (2**100, -(2**100)):
+        payload = {
+            "moderator": None, "targetUser": None, "broadcaster": None,
+            "duration": duration,
+        }
+        result = event_context_from_data(payload, "UserTimedOut", "Twitch")
+        assert f"duration={duration}" in result
+
+
 def test_twitch_user_timedout_bounds_untrusted_reason_before_redaction():
     payload = {
         "moderator": None, "targetUser": None, "broadcaster": None,
