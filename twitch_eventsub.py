@@ -21,6 +21,8 @@ CHAT_MESSAGE_VERSION = "1"
 STREAM_ONLINE_TYPE = "stream.online"
 STREAM_OFFLINE_TYPE = "stream.offline"
 STREAM_EVENT_TYPES = {STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE}
+FOLLOW_EVENT_TYPE = "channel.follow"
+FOLLOW_EVENT_VERSION = "2"
 
 
 def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id: str,
@@ -36,6 +38,44 @@ def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id:
         "condition": {"broadcaster_user_id": broadcaster_user_id.strip()},
         "transport": {"method": "websocket", "session_id": session_id.strip()},
     }
+
+
+def build_follow_subscription(*, broadcaster_user_id: str, moderator_user_id: str, session_id: str) -> dict[str, Any]:
+    values = (broadcaster_user_id, moderator_user_id, session_id)
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
+           or any(ord(char) < 32 for char in value) for value in values):
+        raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
+    return {
+        "type": FOLLOW_EVENT_TYPE, "version": FOLLOW_EVENT_VERSION,
+        "condition": {"broadcaster_user_id": broadcaster_user_id.strip(),
+                      "moderator_user_id": moderator_user_id.strip()},
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != FOLLOW_EVENT_TYPE:
+        raise TwitchEventSubError("EventSub notification is not a follow event.")
+    delivery_id = metadata.get("message_id")
+    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
+        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "follow event")
+    if event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub follow notification is for a different broadcaster.")
+    user_id, login, display, followed_at = event.get("user_id"), event.get("user_login"), event.get("user_name"), event.get("followed_at")
+    values = ((user_id, 256), (login, 256), (display, 256), (followed_at, 80))
+    if not all(isinstance(value, str) and value.strip() and len(value) <= limit for value, limit in values):
+        raise TwitchEventSubError("EventSub follow identity or timestamp is invalid.")
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=FOLLOW_EVENT_TYPE,
+        channel_id=broadcaster_user_id, actor_id=user_id, occurred_at=followed_at,
+        delivery_id=delivery_id,
+        data={"broadcaster_user_id": broadcaster_user_id, "user_id": user_id,
+              "user_login": login, "user_name": display, "followed_at": followed_at},
+    )
 
 
 def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
@@ -240,6 +280,13 @@ class TwitchEventSubSubscriptionClient:
         return self._create_subscription(body, expected_type=CHAT_MESSAGE_TYPE,
                                          session_id=session_id)
 
+    def subscribe_follows(self, *, broadcaster_user_id: str, moderator_user_id: str, session_id: str) -> dict[str, str]:
+        body = build_follow_subscription(
+            broadcaster_user_id=broadcaster_user_id,
+            moderator_user_id=moderator_user_id, session_id=session_id,
+        )
+        return self._create_subscription(body, expected_type=FOLLOW_EVENT_TYPE, session_id=session_id)
+
     def subscribe_stream_lifecycle(self, *, broadcaster_user_id: str,
                                    session_id: str) -> list[dict[str, str]]:
         results = []
@@ -408,6 +455,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_stream_lifecycle_notification(
                     frame, broadcaster_user_id=self.broadcaster_user_id,
                 )
+            elif subscription_type == FOLLOW_EVENT_TYPE:
+                event = normalize_follow_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
                 return
             self.on_event(event)
@@ -415,7 +464,7 @@ class TwitchEventSubWebSocketClient:
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
             revoked_type = subscription.get("type")
-            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, *STREAM_EVENT_TYPES}:
+            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, *STREAM_EVENT_TYPES}:
                 status = subscription.get("status", "revoked")
                 if not isinstance(status, str) or len(status) > 80:
                     status = "revoked"
@@ -440,6 +489,12 @@ class TwitchEventSubWebSocketClient:
         if callable(lifecycle):
             result["stream_lifecycle"] = lifecycle(
                 broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
+            )
+        follows = getattr(self.subscription_client, "subscribe_follows", None)
+        if callable(follows):
+            result["follows"] = follows(
+                broadcaster_user_id=self.broadcaster_user_id,
+                moderator_user_id=self.bot_user_id, session_id=session_id,
             )
         self._session_id = session_id
         return result
