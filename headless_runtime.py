@@ -413,6 +413,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if self.stop_event.is_set():
                     raise RuntimeError("The previous chatbot session is still shutting down; retry shortly.")
                 return
+        self.native_action_service.start()
         settings = self.settings_provider()
         streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
         streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
@@ -500,6 +501,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._stop_locked()
 
     def _stop_locked(self) -> None:
+        self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
         self.stop_event.set()
         self.connected.clear()
         self.stream_live.clear()
