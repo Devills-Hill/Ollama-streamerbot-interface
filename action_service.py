@@ -427,6 +427,7 @@ class NativeActionService:
                 "retained_job_counts": counts,
             },
             "history": self.engine.history_health(),
+            "timers": self.timer_scheduler.snapshot(),
         }
 
     def snapshot(self) -> dict[str, Any]:
