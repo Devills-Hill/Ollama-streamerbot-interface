@@ -6,6 +6,7 @@ exercise Twitch frames without a live socket or account authorization.
 from __future__ import annotations
 
 import json
+import threading
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -195,7 +196,6 @@ class TwitchEventSubWebSocketClient:
                  subscription_client: TwitchEventSubSubscriptionClient,
                  on_event, on_status=None, websocket_factory=None,
                  clock=None, sleeper=None):
-        import threading
         import time
         if not callable(on_event):
             raise ValueError("An event callback is required.")
@@ -230,7 +230,6 @@ class TwitchEventSubWebSocketClient:
             pass
 
     def start(self):
-        import threading
         if self._thread and self._thread.is_alive():
             return False
         self._stop.clear()
