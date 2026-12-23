@@ -28,7 +28,7 @@ class NativeActionService:
         *,
         scheduler: ActionQueueScheduler | None = None,
         executors: SubActionExecutorRegistry | None = None,
-        chat_sender: Callable[[OutboundMessage], DeliveryResult] | None = None,
+        chat_sender: Callable[[OutboundMessage, Callable[[], bool]], DeliveryResult] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -141,7 +141,7 @@ class NativeActionService:
             if not callable(safety_check) or safety_check() is not True or cancellation.is_set():
                 return StepExecutionOutcome("Runtime safety interlocks no longer permit chat output.")
             try:
-                delivery = self.chat_sender(outbound)
+                delivery = self.chat_sender(outbound, safety_check)
             except Exception as exc:
                 return StepExecutionOutcome(f"Chat delivery failed ({type(exc).__name__}).")
             if not isinstance(delivery, DeliveryResult):
