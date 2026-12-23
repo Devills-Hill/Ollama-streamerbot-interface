@@ -3622,6 +3622,7 @@ class InvocationJournalRestoreApiTests(unittest.TestCase):
             runtime = Mock()
             runtime.snapshot.return_value = {"running": False}
             runtime.native_action_service.scheduler.is_stopped = True
+            runtime.native_action_service.scheduler._invocation_journal = journal
             runtime.native_action_service.scheduler.lifecycle_snapshot.return_value = {
                 "pending_jobs": 0, "running_jobs": 0, "workers_alive": 0,
             }
