@@ -141,8 +141,9 @@ class NativeTwitchProviderAdapter:
         scopes = status.get("scopes", []) if isinstance(status, dict) else []
         if not status.get("connected") or not isinstance(bot_user_id, str) or not bot_user_id:
             raise RuntimeError("A Twitch bot account must be connected before starting native chat.")
-        if not {"user:read:chat", "user:write:chat"}.issubset(set(scopes)):
-            raise RuntimeError("The Twitch bot account is missing required chat permissions.")
+        from twitch_user_oauth import REQUIRED_CHAT_SCOPES
+        if not REQUIRED_CHAT_SCOPES.issubset(set(scopes)):
+            raise RuntimeError("The Twitch bot account is missing required chat and follow permissions.")
         if self._websocket is None:
             self._websocket = TwitchEventSubWebSocketClient(
                 broadcaster_user_id=self.broadcaster_user_id,
@@ -165,6 +166,7 @@ class NativeTwitchProviderAdapter:
             Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
             Capability("stream.lifecycle", "supported", "EventSub stream.online and stream.offline subscriptions are enabled."),
+            Capability("channel.follow", "supported", "EventSub channel.follow v2 uses the authorized moderator account."),
             Capability("chat.moderation", "unsupported", "No moderation transport is enabled."),
         ]
 
