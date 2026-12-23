@@ -321,7 +321,7 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             active.write_text("corrupt")
             quarantine = root / "journal-recovery"
             quarantine.mkdir(mode=0o700)
-            evidence_path = quarantine / "native_action_invocations-bad.evidence"
+            evidence_path = quarantine / "native_action_invocations-bad.candidate"
             evidence_path.write_text('{"schema_version":999,"revision":0,"records":[]}')
             if os.name == "posix":
                 evidence_path.chmod(0o600)
