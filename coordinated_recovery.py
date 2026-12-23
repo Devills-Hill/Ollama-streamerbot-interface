@@ -48,7 +48,7 @@ def _assert_checkpoint_in_archive(checkpoint: dict, archive: dict) -> None:
         raise RecoveryAuditIntegrityError("Outbox checkpoint does not belong to the proposed audit archive.")
 
 
-def build_coordinated_recovery_preview(
+def _build_coordinated_recovery_preview_locked(
     archive: dict,
     checkpoint: dict,
     outbox_backup: dict,
@@ -164,3 +164,27 @@ def build_coordinated_recovery_preview(
         "replayed": False,
         "restart_required": True,
     }
+
+
+def build_coordinated_recovery_preview(
+    archive: dict,
+    checkpoint: dict,
+    outbox_backup: dict,
+    *,
+    audit_store,
+    archive_recovery,
+    anchor_store,
+    outbox,
+) -> dict:
+    """Take a consistent, read-only snapshot using the shared recovery lock order."""
+    # Match the restore/worker order: archive recovery -> anchor -> outbox -> audit.
+    # All locks are re-entrant because the component snapshot/preview methods
+    # acquire their own lock internally.
+    with archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+        return _build_coordinated_recovery_preview_locked(
+            archive, checkpoint, outbox_backup,
+            audit_store=audit_store,
+            archive_recovery=archive_recovery,
+            anchor_store=anchor_store,
+            outbox=outbox,
+        )
