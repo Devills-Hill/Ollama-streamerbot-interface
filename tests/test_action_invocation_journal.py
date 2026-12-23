@@ -409,8 +409,9 @@ runtime.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3
             env["APP_DATA_DIR"] = str(root)
             env["WEB_AUTH_MODE"] = "lan"
             env["WEB_UI_TOKEN"] = "journal-restart-test-token-1234567890"
-            env["PYTHONPATH"] = os.getcwd() + os.pathsep + env.get("PYTHONPATH", "")
-            completed = subprocess.run([sys.executable, "-c", script], cwd=os.getcwd(),
+            repo_root = str(Path(__file__).resolve().parents[1])
+            env["PYTHONPATH"] = repo_root + os.pathsep + env.get("PYTHONPATH", "")
+            completed = subprocess.run([sys.executable, "-c", script], cwd=repo_root,
                                        env=env, capture_output=True, text=True, timeout=20)
             self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
 
@@ -440,8 +441,9 @@ runtime.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3
             env["APP_DATA_DIR"] = str(root)
             env["WEB_AUTH_MODE"] = "lan"
             env["WEB_UI_TOKEN"] = "journal-restart-test-token-1234567890"
-            env["PYTHONPATH"] = os.getcwd() + os.pathsep + env.get("PYTHONPATH", "")
-            completed = subprocess.run([sys.executable, "-c", script], cwd=os.getcwd(),
+            repo_root = str(Path(__file__).resolve().parents[1])
+            env["PYTHONPATH"] = repo_root + os.pathsep + env.get("PYTHONPATH", "")
+            completed = subprocess.run([sys.executable, "-c", script], cwd=repo_root,
                                        env=env, capture_output=True, text=True, timeout=20)
             self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
 
