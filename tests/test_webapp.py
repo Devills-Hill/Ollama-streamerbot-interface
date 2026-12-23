@@ -5120,6 +5120,73 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             abandoned = list(moved.glob(".recovery-checkpoint-outbox-restore-*.tmp"))
             self.assertEqual(len(abandoned), 1)
 
+    def test_owned_temp_cleanup_failure_is_reinspected_after_process_restart(self):
+        import recovery_checkpoint_outbox as outbox_module
+        from coordinated_recovery import read_coordinated_recovery_transaction
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "data"
+            root.mkdir()
+            audit, checkpoint, archive, anchor_store, audit_recovery, outbox, backup, marker, payload = self._interrupted_outbox_fixture(root)
+            active_before = outbox.path.read_bytes()
+            unrelated = root / "operator-evidence.keep"
+            unrelated.write_bytes(b"keep this unrelated evidence")
+            moved = Path(directory) / "data-original"
+            real_fsync = os.fsync
+            real_unlink = os.unlink
+            calls = {"count": 0}
+            def substitute_parent_after_staged_file_sync(fd):
+                calls["count"] += 1
+                result = real_fsync(fd)
+                if calls["count"] == 3:
+                    os.rename(root, moved)
+                    os.symlink(moved, root, target_is_directory=True)
+                return result
+            def fail_owned_temp_cleanup(path, *args, **kwargs):
+                if isinstance(path, str) and path.startswith(".recovery-checkpoint-outbox-restore-"):
+                    raise OSError("injected owned temporary cleanup failure")
+                return real_unlink(path, *args, **kwargs)
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor_store), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+                 patch.object(webapp, "RECOVERY_COORDINATED_TRANSACTION_PATH", marker), \
+                 patch.object(webapp, "RUNTIME", None), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview",
+                    method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(payload).encode())
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                preview = json.loads(body)
+                request = {**payload, "continuation_id": preview["continuation_id"],
+                           "confirmation": "CONTINUE_COORDINATED_RECOVERY"}
+                with patch("recovery_checkpoint_outbox.os.fsync", side_effect=substitute_parent_after_staged_file_sync), \
+                     patch("recovery_checkpoint_outbox.os.unlink", side_effect=fail_owned_temp_cleanup):
+                    captured, body = WaitressWSGIAdapterTests._request(
+                        "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue",
+                        method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(request).encode())
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            abandoned = list(moved.glob(".recovery-checkpoint-outbox-restore-*.tmp"))
+            self.assertEqual(len(abandoned), 1)
+            self.assertEqual(abandoned[0].stat().st_size, len(backup["document_json"].encode()) if "document_json" in backup else abandoned[0].stat().st_size)
+            self.assertEqual((moved / "outbox.json").read_bytes(), active_before)
+            self.assertEqual((moved / unrelated.name).read_bytes(), b"keep this unrelated evidence")
+            self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
+            evidence = list((moved / "recovery-checkpoint-outbox-recovery").glob("*.evidence"))
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0].read_bytes(), active_before)
+            with outbox_module._OUTBOX_PROCESS_LOCKS_GUARD:
+                lock_key = str(outbox.path.with_name("recovery-checkpoint-outbox.lock").absolute())
+                os.close(outbox._process_lock_fd)
+                outbox_module._OUTBOX_PROCESS_LOCKS.pop(lock_key, None)
+                outbox_module._OUTBOX_ACTIVE_INSTANCES.discard(outbox._process_lock_key)
+                outbox._process_lock_fd = -1
+            restarted_outbox = outbox_module.RecoveryCheckpointOutbox(moved / "outbox.json")
+            self.assertEqual(restarted_outbox.path.read_bytes(), active_before)
+            self.assertEqual(restarted_outbox.snapshot()["status"], "healthy")
+            self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
+            self.assertEqual(len(list(moved.glob(".recovery-checkpoint-outbox-restore-*.tmp"))), 1)
+            self.assertEqual((moved / unrelated.name).read_bytes(), b"keep this unrelated evidence")
+
     def _interrupted_outbox_fixture(self, root):
         from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery
         from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
