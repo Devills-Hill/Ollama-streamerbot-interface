@@ -122,3 +122,55 @@ class ReusableSubactionSetStore:
             document = {"schema_version": 1, "revision": document["revision"] + 1, "sets": items}
             self._write(document)
             return document
+
+
+    def export_bundle(self) -> dict[str, Any]:
+        """Return a portable, validated template-only package."""
+        with self._lock:
+            document = self._read()
+            return {"format": "native-subaction-sets", "schema_version": 1,
+                    "sets": document["sets"]}
+
+    def import_bundle(self, bundle: Any, expected_revision: Any, conflict: str = "skip") -> dict[str, Any]:
+        """Validate an entire package before atomically merging it into the store."""
+        if (not isinstance(bundle, dict) or set(bundle) != {"format", "schema_version", "sets"}
+                or bundle.get("format") != "native-subaction-sets"
+                or bundle.get("schema_version") != 1 or not isinstance(bundle.get("sets"), list)
+                or len(bundle["sets"]) > MAX_SETS):
+            raise ValueError("Reusable sub-action import package is invalid.")
+        if conflict not in {"skip", "replace"}:
+            raise ValueError("Import conflict mode must be skip or replace.")
+        incoming = [validate_subaction_set(item) for item in bundle["sets"]]
+        incoming_ids = [item["id"].casefold() for item in incoming]
+        if len(incoming_ids) != len(set(incoming_ids)):
+            raise ValueError("Import package contains duplicate reusable set IDs.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            current = self._read()
+            if current["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            items = list(current["sets"])
+            positions = {item["id"].casefold(): index for index, item in enumerate(items)}
+            added = replaced = skipped = 0
+            for item in incoming:
+                key = item["id"].casefold()
+                if key in positions:
+                    if conflict == "replace":
+                        items[positions[key]] = item
+                        replaced += 1
+                    else:
+                        skipped += 1
+                else:
+                    positions[key] = len(items)
+                    items.append(item)
+                    added += 1
+            if len(items) > MAX_SETS:
+                raise ValueError("Import would exceed the reusable set limit.")
+            if added or replaced:
+                document = {"schema_version": 1, "revision": current["revision"] + 1, "sets": items}
+                self._write(document)
+            else:
+                document = current
+            return {"revision": document["revision"], "sets": document["sets"],
+                    "imported": added, "replaced": replaced, "skipped": skipped}
