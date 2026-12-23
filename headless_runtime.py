@@ -727,17 +727,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.reply_queue.task_done()
 
     def refresh_capabilities(self) -> None:
-        connection = self.connection
-        if connection is None or not connection.connected.is_set():
+        adapter = self.provider_adapter
+        if adapter is None or not adapter.is_connected:
             self.capability_status = "disconnected"
             return
         def discover() -> None:
             try:
-                adapter = self.provider_adapter
-                if adapter is None or adapter.connection is not connection:
-                    return
                 result = adapter.discover_capabilities()
-                if connection is self.connection and connection.connected.is_set():
+                if adapter is self.provider_adapter and adapter.is_connected:
                     with self._lock:
                         self.capabilities = result
                         successful = sum(1 for item in result.values() if item.get("status") == "ok")
@@ -757,7 +754,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     except Exception as exc:
                         self._log(f"Native command subscription reconciliation deferred ({type(exc).__name__}).")
             except Exception as exc:
-                if connection is self.connection and connection.connected.is_set():
+                if adapter is self.provider_adapter and adapter.is_connected:
                     with self._lock:
                         self.capability_status = "failed"
                         self._last_error = f"{type(exc).__name__}: {exc}"[:300]
@@ -773,8 +770,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # flight. A failed discovery must not immediately retry forever: an
                 # unsupported/unavailable Streamer.bot API would otherwise create a
                 # tight request loop. The operator or next reconnect can retry.
-                if (refresh_pending and connection is self.connection
-                        and connection.connected.is_set() and not self.stop_event.is_set()):
+                if (refresh_pending and adapter is self.provider_adapter
+                        and adapter.is_connected and not self.stop_event.is_set()):
                     self.refresh_capabilities()
 
         # Check, publish and start under one lock. Otherwise two simultaneous
