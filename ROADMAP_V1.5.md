@@ -997,3 +997,4 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Tests have been committed but not executed in this remote session. Run focused action service/definition/runtime/webapp tests and browser acceptance locally before enabling public output in a live channel. No GitHub Actions.
 - [ ] Next: implement chat.reply semantics and typed editors for remaining sub-actions; then continue provider-neutral output coverage and full Actions parity.
 - [x] Apply Twitch's 500-character outbound message bound both to saved definitions and again after variable interpolation at execution time; oversized dynamic messages are rejected before reaching the provider. Regression coverage added.
+- [x] New chat-send steps start with an empty message template instead of a whitespace placeholder, so the action cannot be saved with an invisible unintended public message.
