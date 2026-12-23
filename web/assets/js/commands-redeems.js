@@ -53,11 +53,13 @@ function addRandomSourceRow(source={},index){
  const grid=document.createElement("div");grid.className="grid";
  const field=(label,type,value,step)=>{
   const wrap=document.createElement("div"),caption=document.createElement("label"),input=document.createElement("input");
-  caption.textContent=label;input.type=type;input.value=value??"";if(type==="number"){input.step=step||"1";}
-  wrap.append(caption,input);grid.append(wrap);return input;
+  caption.append(document.createTextNode(label+" "));input.type=type;input.value=value??"";
+  if(type==="number"){input.step=step||"1";input.required=true;input.min="-1000000000";input.max="1000000000";}
+  wrap.append(caption);caption.append(input);grid.append(wrap);return input;
  };
  const name=field("Variable name","text",source.name||("result"+(index+1)));
- name.maxLength=32;
+ name.maxLength=32;name.required=true;name.pattern="[A-Za-z][A-Za-z0-9_]{0,31}";
+ name.title="Start with a letter; use only letters, numbers and underscores (max 32).";
  const kindWrap=document.createElement("div"),kindLabel=document.createElement("label"),kind=document.createElement("select");
  kindLabel.textContent="Number type";[["integer","Integer"],["decimal","Decimal"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;kind.append(o)});kind.value=source.type||"integer";kindWrap.append(kindLabel,kind);grid.append(kindWrap);
  const min=field("Minimum (inclusive)","number",source.minimum??1,kind.value==="integer"?"1":"any");
@@ -71,11 +73,23 @@ function addRandomSourceRow(source={},index){
 }
 function readRandomSources(){
  const root=$("commands-redeems-rng-sources");if(!root)return[];
- return Array.from(root.children).map(row=>{
+ const sources=Array.from(root.children).map(row=>{
   const inputs=row.querySelectorAll("input"),kind=row.querySelector("select").value;
-  return {name:inputs[0].value,minimum:Number(inputs[1].value),maximum:Number(inputs[2].value),
-   type:kind,...(kind==="decimal"?{precision:Number(inputs[3].value)}:{})};
+  const name=inputs[0].value.trim(),minimum=Number(inputs[1].value),maximum=Number(inputs[2].value);
+  if(!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(name))throw new Error("Random variable names must start with a letter and contain only letters, numbers or underscores (max 32).");
+  if(!Number.isFinite(minimum)||!Number.isFinite(maximum)||minimum < -1000000000||maximum > 1000000000||minimum>maximum)
+   throw new Error("Each random value needs finite bounds between -1,000,000,000 and 1,000,000,000, with minimum no greater than maximum.");
+  if(kind==="integer"&&(!Number.isSafeInteger(minimum)||!Number.isSafeInteger(maximum)))
+   throw new Error("Integer random values require whole-number bounds.");
+  if(kind==="decimal"){
+   const precision=Number(inputs[3].value);
+   if(!Number.isInteger(precision)||precision<0||precision>6)throw new Error("Decimal precision must be between 0 and 6.");
+   return {name,minimum,maximum,type:kind,precision};
+  }
+  return {name,minimum,maximum,type:kind};
  });
+ const names=new Set();for(const source of sources){const key=source.name.toLowerCase();if(names.has(key))throw new Error("Random variable names must be unique, ignoring case.");names.add(key);}
+ return sources;
 }
 function currentProfile(){
  const random_values=readRandomSources();
