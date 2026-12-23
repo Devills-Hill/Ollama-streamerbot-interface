@@ -6224,7 +6224,7 @@ void initialiseDashboardAccess();
         const plan=result.preview;
         if(result.drift_status!=="detected"||!plan.change_count){recoveryNode.textContent="No queue policy drift remains to repair.";await refreshNativeQueues();return}
         const describe=value=>value===null||value===undefined?"(removed)":String(value);
-        const lines=plan.changes.map(item=>item.queue_id+" — "+item.operation+": "+item.fields.map(change=>change.field+" "+describe(change.before)+" → "+describe(change.after)).join("; "));
+        const lines=plan.changes.map(item=>item.queue_id+" — "+item.operation+": "+item.fields.map(change=>change.field+" "+describe(change.before)+" → "+describe(change.after)).join("; ")+" (pending "+item.pending+", running "+item.running+", paused "+(item.paused?"yes":"no")+")");
         const detail="Preview — make LIVE policies authoritative?\n\n"+lines.join("\n")+
          "\n\nAffected saved queue policies: "+plan.change_count+
          "\n\nThis overwrites saved policies with the live scheduler values. The running scheduler will not change.";
