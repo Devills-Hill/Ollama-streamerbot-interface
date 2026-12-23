@@ -549,15 +549,34 @@ class UnavailableRecoveryCheckpointOutbox:
     def export_backup(self):
         raise OSError("Recovery checkpoint outbox is unavailable.")
 
-    def _active_snapshot(self):
+    def _open_parent_directory(self):
+        if self.path is None:
+            raise OSError("Recovery checkpoint outbox path is unavailable.")
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(self.path.parent, flags)
+        info = os.fstat(fd)
+        if not stat.S_ISDIR(info.st_mode):
+            os.close(fd)
+            raise OSError("Checkpoint outbox parent is not a directory.")
+        return fd
+
+    def _active_snapshot(self, parent_fd=None):
         import hashlib
         if self.path is None:
             raise OSError("Recovery checkpoint outbox path is unavailable.")
+        owned_parent = parent_fd is None
+        if owned_parent:
+            parent_fd = self._open_parent_directory()
+        fd = -1
         try:
-            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-        except FileNotFoundError:
-            return None, {"exists": False, "sha256": None, "size_bytes": 0}
-        try:
+            try:
+                fd = os.open(
+                    self.path.name,
+                    os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+                    dir_fd=parent_fd,
+                )
+            except FileNotFoundError:
+                return None, {"exists": False, "sha256": None, "size_bytes": 0}
             before = os.fstat(fd)
             if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_BYTES:
                 raise OSError("Active checkpoint outbox is unsafe or oversized.")
@@ -575,6 +594,8 @@ class UnavailableRecoveryCheckpointOutbox:
         finally:
             if fd >= 0:
                 os.close(fd)
+            if owned_parent:
+                os.close(parent_fd)
 
     def preview_restore(self, backup):
         import hashlib
