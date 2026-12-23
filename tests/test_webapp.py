@@ -3604,6 +3604,16 @@ class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
         self.assertIn('else if(operation==="down")', script)
 
 
+    def test_reusable_insertion_reserves_all_existing_action_ids_and_both_branches(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const regenerateSubactionIds=(items,reservedIds=new Set())=>{", script)
+        self.assertIn('new Set(collectIds(action.subactions,"subaction",[]).map(id=>String(id).toLowerCase()))', script)
+        self.assertIn("if(Array.isArray(node.children))regenerateSubactionIds(node.children,reservedIds);", script)
+        self.assertIn("if(Array.isArray(node.else_children))regenerateSubactionIds(node.else_children,reservedIds);", script)
+        self.assertIn("reservedIds.add(nextId.toLowerCase());", script)
+        self.assertIn("attempts>32", script)
+        self.assertIn("Nothing was inserted.", script)
+
     def test_overlapping_reusable_selection_emits_selected_ancestor_once(self):
         script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn("const collectSelectedSetSteps=(items,selectedIds=state.selectedSetStepIds)=>{", script)
