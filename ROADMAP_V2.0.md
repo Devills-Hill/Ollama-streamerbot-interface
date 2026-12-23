@@ -4232,3 +4232,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Reset the selected action's undo/redo history only when that selected action crossed the persistence boundary; retain its history when it remains an unsaved draft.
 - [x] Add source-contract regression coverage for partial-save reconciliation and conditional history reset.
 - [ ] Execute focused tests and browser-check partial save failures with both the selected action saved and a different action saved, verifying undo/redo never crosses a persisted revision. No GitHub Actions.
+
+
+## Native Actions — concurrent edits during Save All — December 24, 2026
+
+- [x] Audit editor mutations and action selection while the sequential multi-definition Save All requests are in flight.
+- [x] Reconcile each server-confirmed store snapshot with the latest local editor state instead of replacing it with the initial Save All snapshot.
+- [x] Preserve edits made to existing actions and newly created drafts during both full and partial Save All completion; keep the operator's current selection.
+- [x] Reset undo/redo history only when the currently selected action was saved and remains unchanged since the save began.
+- [x] Add source-contract regression coverage for concurrent draft preservation, current selection retention and partial failure reconciliation.
+- [ ] Execute focused tests and browser-check editing metadata/sub-actions, creating an action, switching selection and undoing while Save All is pending; verify persisted and unsaved revisions remain distinct. No GitHub Actions.
