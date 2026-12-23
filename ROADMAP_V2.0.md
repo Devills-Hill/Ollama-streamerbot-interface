@@ -3642,3 +3642,17 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve dashboard restore controls for this narrowly scoped recovery case and add regression coverage.
 
 - [x] Keep read-only outbox backup export available during checkpoint-integrity-only recovery so operators can preserve the suspect state before restoring.
+
+
+### Native Actions — independent recovery audit checkpoint anchor — December 23, 2026
+
+- [x] Add a separate, restrictive-permission checkpoint anchor store independent of the audit JSONL and delivery outbox files.
+- [x] Validate anchor schema, content-bound checkpoint fingerprint, timestamps, file identity, permissions and bounded size on read.
+- [x] Enforce monotonic pinning: reject sequence rollback and same-sequence chain forks; allow idempotent same-head pinning.
+- [x] Verify the pinned anchor against the active audit chain before starting external delivery.
+- [x] Advance the local anchor only after the external receiver returns its validated checkpoint acknowledgement.
+- [x] Block delivery and mark outbox integrity-degraded when the independent anchor no longer matches the local chain.
+- [x] Add authenticated, origin-checked, exact-confirmation API and dashboard control for pinning an operator-held external checkpoint.
+- [x] Expose anchor health in delivery diagnostics and document that the checkpoint must also be retained outside the application data directory.
+- [x] Add regression coverage for restart verification, rollback rejection, stale-chain detection, symlink rejection, API pinning and acknowledgement ordering.
+- [ ] Execute focused recovery audit, outbox, webhook and webapp test suites; validate atomic anchor replacement and directory fsync on deployment storage. No GitHub Actions.
