@@ -3574,6 +3574,24 @@ class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
         self.assertIn('const elseId=state.targetElseId,groupId=state.targetGroupId,targetActionId=state.targetActionId;', script)
 
 
+    def test_insertion_target_is_revalidated_after_undo_and_redo(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const validateInsertionTarget=action=>", script)
+        self.assertIn("validateInsertionTarget(restored);", script)
+        self.assertIn("if(state.targetActionId!==action.id){clearInsertionTarget();return false}", script)
+
+    def test_removing_or_cutting_target_ancestor_clears_nested_insertion_target(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const clearInsertionTargetIfRemoved=item=>", script)
+        self.assertIn("if(kind===\"subaction\")clearInsertionTargetIfRemoved(item)", script)
+        self.assertIn("remove.addEventListener(\"click\",()=>{clearInsertionTargetIfRemoved(step);", script)
+
+    def test_nested_target_survives_removal_of_unrelated_sibling(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("if(targetId&&findNestedStep([item],targetId))clearInsertionTarget();", script)
+        self.assertIn("const targetId=state.targetElseId||state.targetGroupId;", script)
+
+
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
         root = Path(webapp.__file__).parent
