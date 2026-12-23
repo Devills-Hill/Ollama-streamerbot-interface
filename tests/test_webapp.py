@@ -4420,3 +4420,38 @@ class InvocationJournalRestoreBackupDashboardTests(unittest.TestCase):
         self.assertIn("backup.filename", script)
         self.assertIn("backup.size_bytes", script)
         self.assertIn("backup.sha256", script)
+
+
+class RecoveryCheckpointStartupOrderingTests(unittest.TestCase):
+    def test_latest_checkpoint_is_queued_before_worker_starts(self):
+        calls = []
+        publisher = Mock()
+        publisher.snapshot.return_value = {"configured": True}
+        outbox = Mock()
+        outbox.verify_against_audit.side_effect = lambda verifier: (
+            calls.append("verify") or {"status": "verified"}
+        )
+        outbox.enqueue.side_effect = lambda checkpoint: calls.append("enqueue")
+        audit = Mock()
+        audit.export_checkpoint.side_effect = lambda: calls.append("export") or _checkpoint_fixture(3)
+        thread = Mock()
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \\
+             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \\
+             patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \\
+             patch("webapp.threading.Thread", return_value=thread) as thread_factory:
+            webapp._start_recovery_checkpoint_outbox_worker()
+        self.assertEqual(calls, ["verify", "export", "enqueue"])
+        thread_factory.assert_called_once()
+        thread.start.assert_called_once()
+
+    def test_checkpoint_chain_mismatch_prevents_worker_start(self):
+        publisher = Mock()
+        publisher.snapshot.return_value = {"configured": True}
+        outbox = Mock()
+        outbox.verify_against_audit.return_value = {"status": "mismatch"}
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \\
+             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \\
+             patch("webapp.threading.Thread") as thread_factory:
+            webapp._start_recovery_checkpoint_outbox_worker()
+        thread_factory.assert_not_called()
+        outbox.enqueue.assert_not_called()
