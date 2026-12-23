@@ -1611,3 +1611,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep serial-action exclusion intact; pending work for an already-running serial action does not block eligible work from other actions.
 - [x] Add regression coverage for repeated submissions from one concurrent action and a busy default queue competing with a later-created queue.
 - [ ] Execute focused queue/service tests and sustained-load stress tests locally. Fairness applies to dispatch of eligible pending work; already-running, non-cooperative actions cannot be preempted and may still occupy all worker capacity. No GitHub Actions.
+
+### Native Actions — failure, cancellation and noisy-action isolation — December 23, 2026
+
+- [x] Bound each action to at most one quarter of its queue capacity (minimum one slot), counting pending and running jobs together; reject or bounded-wait when that action's share is full.
+- [x] Bound concurrently running jobs for a single action to at most half of its queue worker allocation (rounded up, minimum one), leaving worker capacity for unrelated eligible actions.
+- [x] Preserve existing serial-action exclusion and per-action FIFO/fair rotation while enforcing the concurrent-action worker share.
+- [x] Confirm worker cleanup always releases queue running slots and serial-action locks after success, execution failure, timeout status, exception or cooperative cancellation.
+- [x] Confirm pending cancellation removes the job and wakes capacity waiters; running cancellation remains cooperative and releases capacity only when the runner exits.
+- [x] Add regression coverage for failed/timed-out/cancelled jobs followed by healthy work, running cancellation handoff, queue-share rejection and worker-share fairness.
+- [ ] Execute focused queue/service tests and stress tests locally, including blocking submitters and repeated failure bursts. A non-cooperative runner cannot be forcibly preempted; it continues to occupy its worker until it returns, but its action's admission share remains bounded. No GitHub Actions.
