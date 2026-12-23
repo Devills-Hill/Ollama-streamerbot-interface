@@ -3430,6 +3430,22 @@ class QueuePolicyRepairWorkflowIntegrationTests(unittest.TestCase):
         self.assertEqual(self.scheduler.snapshot()["queues"][0]["capacity"], 100)
         self.assertEqual(self.store.snapshot()["queues"][0]["capacity"], 260)
 
+    def test_live_policy_change_after_adopt_preview_is_rejected_without_store_mutation(self):
+        self.store.save(self._policy(capacity=100))
+        self.scheduler.configure("default", capacity=180, workers=2)
+        preview = self._preview("live_to_saved")
+        self.scheduler.configure("default", capacity=200, workers=3)
+
+        captured, body = self._repair(
+            "/api/v1/actions/queues/policy-adopt-live",
+            "ADOPT_LIVE_QUEUE_POLICIES",
+            preview["preview_id"],
+        )
+        self.assertTrue(captured["status"].startswith("409 "), body.decode("utf-8"))
+        self.assertEqual(self.store.snapshot()["queues"], [self._policy(capacity=100)])
+        self.assertEqual(self.scheduler.snapshot()["queues"][0]["capacity"], 200)
+        self.assertEqual(self.scheduler.snapshot()["queues"][0]["workers"], 3)
+
     def test_busy_queue_preview_is_informational_and_scheduler_rejects_repair_atomically(self):
         self.store.save(self._policy(capacity=300))
         started = threading.Event()
