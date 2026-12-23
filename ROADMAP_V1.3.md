@@ -1,3 +1,11 @@
+## Development update — SpeechToText.Log syntax repair — 2026-12-23
+
+- The user's container compile check, after pulling the System Cron annotation repair, exposed a second syntax error at line 13094: `_speech_to_text_log_context` opened a parenthesized return expression but did not close it before the following function definition.
+- Added the missing closing parenthesis immediately after the final context string. No event policy behavior or payload handling was changed.
+- Source fix commit: 699f7dba72a454253d3ab025ad6f83b191d59280.
+- This is a targeted source correction only. A complete Python compile, regression suite, container startup and live runtime acceptance remain unverified until the user reruns them locally.
+- No GitHub Actions are used.
+
 ## Development update — System Cron import syntax repair — 2026-12-23
 
 - A user-reported startup log exposed a Python syntax error in `headless_event_policy.py`: `_system_cron_context` had a missing `->` before its `str` return annotation.
