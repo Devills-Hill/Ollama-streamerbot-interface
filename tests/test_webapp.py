@@ -2834,6 +2834,25 @@ class NativeActionGroupDragDropTests(unittest.TestCase):
         self.assertIn("state.selectedActionIds.has(a.id)?[...state.selectedActionIds]:[a.id]", script)
         self.assertIn("moving.forEach(a=>a.group=group)", script)
 
+ 
+class NativeActionGroupLifecycleTests(unittest.TestCase):
+    def test_group_order_duplication_and_safe_reassignment_are_available(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("actions-duplicate-group", page)
+        self.assertIn("actions-delete-group", page)
+        self.assertIn("const reorderActionGroup=", script)
+        self.assertIn("native-action-group-order", script)
+        self.assertIn("const duplicateCurrentActionGroup=", script)
+        self.assertIn("clone.id=", script)
+        self.assertIn("clone.triggers.forEach", script)
+        self.assertIn("clone.subactions.forEach(regenerate)", script)
+        self.assertIn("const deleteCurrentActionGroup=", script)
+        self.assertIn("if(!targets.includes(destination))", script)
+        self.assertIn("moving.forEach(a=>a.group=destination)", script)
+        self.assertIn("No action definitions were deleted", script)
+
 
 class NativeActionGroupManagementTests(unittest.TestCase):
     def test_action_list_supports_group_filter_collapse_multiselect_and_bulk_management(self):
