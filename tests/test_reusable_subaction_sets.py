@@ -62,6 +62,61 @@ class ReusableSubactionSetStoreTests(unittest.TestCase):
                 store.delete("missing", 0)
 
 
+class ReusableSubactionSetDeepNestingTests(unittest.TestCase):
+    def test_round_trips_nested_groups_and_both_condition_branches(self):
+        value = sample_set()
+        value["subactions"].append({
+            "id": "outer-group", "type": "group", "enabled": True,
+            "name": "Outer", "config": {"random": False},
+            "children": [{
+                "id": "outer-condition", "type": "condition", "enabled": True,
+                "name": "Decision", "config": {
+                    "source": "variable", "name": "approved",
+                    "operator": "equals", "value": True,
+                },
+                "children": [{
+                    "id": "true-group", "type": "group", "enabled": True,
+                    "name": "True branch group", "config": {"random": False},
+                    "children": [{
+                        "id": "true-leaf", "type": "delay", "enabled": True,
+                        "name": "True leaf", "config": {"milliseconds": 10},
+                    }],
+                }],
+                "else_children": [{
+                    "id": "else-group", "type": "group", "enabled": True,
+                    "name": "Else branch group", "config": {"random": False},
+                    "children": [{
+                        "id": "else-leaf", "type": "delay", "enabled": True,
+                        "name": "Else leaf", "config": {"milliseconds": 20},
+                    }],
+                }],
+            }],
+        })
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(value, 0)
+            exported = store.export_bundle()
+            imported = ReusableSubactionSetStore(Path(directory) / "copy.json")
+            imported.import_bundle(exported, 0)
+            branch = imported.snapshot()["sets"][0]["subactions"][1]["children"][0]
+            self.assertEqual(branch["children"][0]["children"][0]["id"], "true-leaf")
+            self.assertEqual(branch["else_children"][0]["children"][0]["id"], "else-leaf")
+
+    def test_rejects_nested_template_beyond_action_nesting_limit(self):
+        from action_definitions import MAX_NESTING_DEPTH
+        value = sample_set()
+        children = [{"id": "deep-leaf", "type": "delay", "enabled": True,
+                     "name": "Leaf", "config": {"milliseconds": 10}}]
+        for index in reversed(range(MAX_NESTING_DEPTH + 1)):
+            children = [{
+                "id": "deep-group-" + str(index), "type": "group", "enabled": True,
+                "name": "Deep group", "config": {"random": False}, "children": children,
+            }]
+        value["subactions"].extend(children)
+        with self.assertRaises(ValueError):
+            validate_subaction_set(value)
+
+
 if ( __name__ == "__main__" ):
     unittest.main()
 
