@@ -244,6 +244,11 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             for fd in directory_fds:
                 with self.assertRaises(OSError):
                     os.fstat(fd)
+            # The injected close failure deliberately leaves the duplicated fd
+            # open; release it with the unpatched close to avoid leaking the test fd.
+            self.assertEqual(len(duplicated), 1)
+            os.fstat(duplicated[0])
+            real_close(duplicated[0])
 
     def test_interrupted_restore_temp_inventory_closes_duplicate_fd_after_successful_scan(self):
         with tempfile.TemporaryDirectory() as directory:
