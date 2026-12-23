@@ -33,7 +33,7 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         created = store.create(session_binding="s" * 48)
         self.assertEqual(len(created["state"]), 43)
         self.assertEqual(created["code_challenge_method"], "S256")
-        record = json.loads(store.path.read_text())
+        record = json.loads(next(self.root.glob("twitch-oauth-pending-*.json")).read_text())
         expected = base64.urlsafe_b64encode(hashlib.sha256(record["verifier"].encode()).digest()).rstrip(b"=").decode()
         self.assertEqual(created["code_challenge"], expected)
         self.assertEqual(store.consume(state=created["state"], session_binding="s" * 48), record["verifier"])
@@ -45,11 +45,37 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         created = store.create(session_binding="a" * 48)
         with self.assertRaises(TwitchUserOAuthError):
             store.consume(state=created["state"], session_binding="b" * 48)
-        self.assertFalse(store.path.exists())
+        # A wrong browser session must not consume the rightful session transaction.
+        self.assertEqual(len(list(self.root.glob("twitch-oauth-pending-*.json"))), 1)
+        self.assertTrue(store.consume(state=created["state"], session_binding="a" * 48))
         created = store.create(session_binding="a" * 48)
         self.clock.return_value = 2000
         with self.assertRaises(TwitchUserOAuthError):
             store.consume(state=created["state"], session_binding="a" * 48)
+        self.assertEqual(list(self.root.glob("twitch-oauth-pending-*.json")), [])
+
+    def test_multiple_sessions_keep_independent_pending_transactions(self):
+        store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
+        first = store.create(session_binding="a" * 48)
+        second = store.create(session_binding="b" * 48)
+        self.assertNotEqual(first["state"], second["state"])
+        self.assertEqual(len(list(self.root.glob("twitch-oauth-pending-*.json"))), 2)
+        with self.assertRaises(TwitchUserOAuthError):
+            store.consume(state=first["state"], session_binding="b" * 48)
+        self.assertTrue(store.consume(state=second["state"], session_binding="b" * 48))
+        self.assertTrue(store.consume(state=first["state"], session_binding="a" * 48))
+        self.assertEqual(list(self.root.glob("twitch-oauth-pending-*.json")), [])
+
+    def test_pending_transaction_limit_and_expired_cleanup(self):
+        store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
+        for index in range(16):
+            store.create(session_binding=(str(index) * 48)[:48])
+        with self.assertRaises(TwitchUserOAuthError):
+            store.create(session_binding="z" * 48)
+        self.clock.return_value = 2000
+        created = store.create(session_binding="z" * 48)
+        self.assertEqual(len(list(self.root.glob("twitch-oauth-pending-*.json"))), 1)
+        self.assertTrue(store.consume(state=created["state"], session_binding="z" * 48))
 
     def test_rejects_weak_session_binding(self):
         with self.assertRaises(ValueError):
