@@ -2007,6 +2007,13 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Exact-source handling keeps the packet opaque and silent. No AR lens, lens identity/selection, effect/filter, camera/webcam/device identity or model, image/video properties, prompter, channel, user, owner, broadcaster, identifiers, content or timestamp is inferred.
 - Added dedicated context and reaction guidance plus two adversarial tests for injected fields, malformed/null payloads, source isolation and public-reaction suppression.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
+
+#### Field-level schema traceability reconciliation — `Elgato.CameraHubWebcamARLensChanged`
+- Re-opened the exact official WebSocket page: **No Schema Available**; the only example subscribes and logs event metadata/data.
+- Confirmed there are no documented payload properties, required fields, primitive types, nullability rules or identity roles. The exact-source contract ignores the entire `data` object and remains opaque/silent.
+- Explicitly excludes AR lens selection/state, lens/effect/filter details, camera/webcam/device facts, prompter/channel data, identities, content and timestamps. Action trigger variables, generated samples and sibling event contracts are not schema evidence.
+- Strengthened context and reaction guidance plus adversarial assertions for documentation traceability, whole-payload suppression and malformed/null payloads. No public reaction is authorized.
+- Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 - [x] `Elgato.CameraHubWebcamARLensChanged` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
 ### Elgato.CameraHubWebcamAutoExposureDisabled audit
 - Official WebSocket documentation explicitly says No Schema Available; its client example demonstrates subscription/logging only. Elgato Action trigger variables are not WebSocket payload schema.
