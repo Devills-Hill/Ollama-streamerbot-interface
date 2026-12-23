@@ -60,7 +60,7 @@ class DispatchGateTests(unittest.TestCase):
         p = profile(cooldown_seconds=10, rate_limit_per_minute=1)
         accepted, reason, token = gate.reserve(p, {}, now=100)
         self.assertEqual(reason, "reserved")
-        self.assertEqual(gate.evaluate(p, {}, now=101)[1], "cooldown")
+        self.assertEqual(gate.evaluate(p, {}, now=101)[1], "in_flight")
         self.assertTrue(gate.release(token))
         self.assertTrue(gate.evaluate(p, {}, now=101)[0])
 
