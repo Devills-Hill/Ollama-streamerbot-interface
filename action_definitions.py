@@ -108,26 +108,36 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             ms = config.get("milliseconds")
             if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
                 raise ValueError("Delay milliseconds must be an integer from 0 to 3600000.")
+            if set(config) != {"milliseconds"}:
+                raise ValueError("Delay contains unsupported configuration fields.")
         if kind == "random.number":
             low, high = config.get("minimum"), config.get("maximum")
             if any(isinstance(v, bool) or not isinstance(v, int) for v in (low, high)) or low > high or low < -1_000_000_000 or high > 1_000_000_000:
                 raise ValueError("Random number bounds must be ordered integers within the supported range.")
+            if set(config) - {"minimum", "maximum", "variable"}:
+                raise ValueError("Random number contains unsupported configuration fields.")
         if kind == "variable.set":
             _bounded_text(config.get("name"), "Variable name", 64)
             if "value" not in config:
                 raise ValueError("Variable set requires a value.")
+            if set(config) != {"name", "value"}:
+                raise ValueError("Variable set contains unsupported configuration fields.")
         if kind == "variable.increment":
             _bounded_text(config.get("name"), "Variable name", 64)
             amount = config.get("amount", 1)
             if (isinstance(amount, bool) or not isinstance(amount, (int, float))
                     or (isinstance(amount, float) and not math.isfinite(amount))):
                 raise ValueError("Variable increment amount must be a finite number.")
+            if set(config) - {"name", "amount"}:
+                raise ValueError("Variable increment contains unsupported configuration fields.")
         if kind == "random.number" and "variable" in config:
             _bounded_text(config["variable"], "Random result variable", 64)
         if kind == "action.run":
             _validate_id(config.get("action_id"), "Nested action id")
             if "arguments" in config:
                 _validate_json_object(config["arguments"], "Nested action arguments", max_bytes=8_192)
+            if set(config) - {"action_id", "arguments"}:
+                raise ValueError("Nested action contains unsupported configuration fields.")
         if kind == "chat.send" or kind == "chat.reply":
             _bounded_text(config.get("message"), "Chat message", 4000)
         if kind == "group":
