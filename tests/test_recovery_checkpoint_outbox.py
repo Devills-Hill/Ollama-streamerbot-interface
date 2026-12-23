@@ -235,7 +235,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
                     pass
                 return real_close(fd)
 
-            with patch("recovery_checkpoint_outbox.os.dup", side_effect=capture_dup), \\
+            with patch("recovery_checkpoint_outbox.os.dup", side_effect=capture_dup), \
                  patch("recovery_checkpoint_outbox.os.close", side_effect=fail_scan_close):
                 with self.assertRaisesRegex(OSError, "scan descriptor close failure"):
                     inspect_interrupted_restore_temps(directory)
