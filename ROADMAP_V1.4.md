@@ -282,3 +282,10 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [ ] This is a refresh request, not a synchronous subscription-acknowledgement guarantee. The runtime diagnostics/logs remain authoritative for whether the provider accepted the updated subscription.
 - [ ] This does not connect command event dispatch, inference, RNG, permission resolution or outbound responses. Delivery identity remains unverified; the Python passthrough stays active.
 - [ ] Focused tests and runtime integration tests remain unexecuted in this environment. No GitHub Actions were used.
+
+
+### December 23, 2026 — Runtime observer integration regression coverage
+- [x] Confirmed the live runtime event consumer invokes the metadata-only command observer for normalized `Command.Triggered` packets before generic event routing. Command events therefore cannot fall through into generic event reactions.
+- [x] Added runtime integration regression tests for bounded metadata-only logging, no viewer-input leakage, command-event short-circuiting, and rejection of non-object payloads without generic fallback.
+- [ ] These tests are committed but have not been executed in this environment. Runtime import/smoke validation and controlled Streamer.bot packet capture remain required.
+- [ ] This confirms only safe observation/correlation, not command response dispatch. A verified provider delivery identity, exact deployed event/catalog mapping, and live acceptance are still blockers. The Python passthrough remains active. No GitHub Actions were used.
