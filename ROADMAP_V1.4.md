@@ -289,3 +289,9 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Added runtime integration regression tests for bounded metadata-only logging, no viewer-input leakage, command-event short-circuiting, and rejection of non-object payloads without generic fallback.
 - [ ] These tests are committed but have not been executed in this environment. Runtime import/smoke validation and controlled Streamer.bot packet capture remain required.
 - [ ] This confirms only safe observation/correlation, not command response dispatch. A verified provider delivery identity, exact deployed event/catalog mapping, and live acceptance are still blockers. The Python passthrough remains active. No GitHub Actions were used.
+
+
+### December 23, 2026 — Close unverified command-name alias path
+- [x] Aligned the typed command adapter with the conservative catalog/runtime observer contract: profile resolution now uses only an exact case-insensitive match on the documented `command` field.
+- [x] Removed the unverified `name` alias as a fallback both for profile matching and the typed command context; added regression coverage proving a matching `name` alone cannot select a profile.
+- [ ] This is a contract-hardening change, not live dispatch. A sanitized event from the deployed Streamer.bot version is still needed to verify field semantics and delivery identity. Tests remain unexecuted; no GitHub Actions were used.
