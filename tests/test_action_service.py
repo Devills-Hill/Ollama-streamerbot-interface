@@ -145,8 +145,12 @@ class NativeActionServiceTests(unittest.TestCase):
             store.save(item, 0)
             calls = []
             def sender(message, safety_check):
-                calls.append(message)
-                return DeliveryResult("twitch", message.platform, "sent")
+                allowed = safety_check()
+                calls.append((message, allowed))
+                return DeliveryResult(
+                    "twitch", message.platform,
+                    "sent" if allowed else "permanent_failure",
+                )
             service = NativeActionService(
                 store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
                 chat_sender=sender,
@@ -155,7 +159,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 checks = {"count": 0}
                 def safety_check():
                     checks["count"] += 1
-                    return checks["count"] == 1
+                    return checks["count"] <= 3
                 job_id = service.submit("native-test", safety_check=safety_check)
                 deadline = time.monotonic() + 2
                 job = None
@@ -165,7 +169,8 @@ class NativeActionServiceTests(unittest.TestCase):
                         break
                     time.sleep(0.01)
                 self.assertEqual(job["status"], "failed")
-                self.assertEqual(calls, [])
+                self.assertEqual(len(calls), 1)
+                self.assertFalse(calls[0][1])
             finally:
                 service.shutdown()
 
