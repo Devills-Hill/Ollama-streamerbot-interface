@@ -857,3 +857,16 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Ensure a worker racing with Stop fails its final runtime safety check before it can begin a new action execution.
 - [x] Add a regression assertion for interlock invalidation ordering.
 - [ ] Execute runtime/action queue regression tests locally and perform a controlled Stop/Start exercise before live use. No tests were executed in this remote session; no GitHub Actions.
+
+
+### Native normalized-event trigger routing — December 23, 2026
+- [x] Add a provider-neutral trigger router accepting only validated NormalizedEvent envelopes.
+- [x] Match supported event types to enabled action triggers and enabled actions; one action is queued once even if multiple of its triggers match.
+- [x] Support exact platform/channel/actor filters and bounded case-insensitive message-contains filtering; unknown filter keys and event types fail closed.
+- [x] Pass bounded event context (event payload, type, provider, platform, channel, actor, timestamp and real delivery ID) into the execution argument stack.
+- [x] Deduplicate only when the provider supplied a real delivery ID, scoped by provider and platform, with bounded in-memory retention.
+- [x] Dispatch matching normalized native Twitch chat events from the runtime into the native action service; preserve channel identity at the adapter mapping boundary.
+- [x] Reuse the same runtime session, connection, live-stream, global action switch, Offline mode and emergency-stop interlocks as manual execution.
+- [x] Add focused router, service-dispatch, adapter-mapping and runtime-interlock regression coverage; package the router and provider contract modules in the container image.
+- [ ] Native trigger integration currently activates only native Twitch chat-message events. Chat command parsing, follow/subscription/raid/reward and stream lifecycle subscriptions, timer/manual triggers, and compatibility-provider event normalization remain open.
+- [ ] Trigger configuration UI needs typed filter editors and validation. Tests are committed but not executed; no GitHub Actions.
