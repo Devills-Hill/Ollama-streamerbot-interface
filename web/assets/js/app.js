@@ -5850,6 +5850,7 @@ void initialiseDashboardAccess();
  };
  const saveSelectedStepsAsSet=async()=>{
   const action=selected();if(!action)return;
+  const actionId=action.id;
   const steps=collectSelectedSetSteps(action.subactions);
   if(!steps.length){status("Select one or more sub-actions to save.");return}
   const name=window.prompt("Name this selected sub-action set:");if(name===null)return;
@@ -5857,7 +5858,9 @@ void initialiseDashboardAccess();
   const value={schema_version:1,id:"set-"+crypto.randomUUID().replaceAll("-","").slice(0,20),name:name.trim(),description:"Selected from action: "+action.name,category:"General",tags:[],subactions:steps};
   try{
    const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
-   state.setsRevision=data.revision;state.sets=data.sets;state.selectedSetStepIds.clear();renderSubactionSets();renderDetail();
+   state.setsRevision=data.revision;state.sets=data.sets;
+   if(state.selectedId===actionId){state.selectedSetStepIds.clear();renderDetail()}
+   renderSubactionSets();
    byId("actions-subaction-set-picker").value=value.id;renderSubactionSets();
    status("Selected sub-actions saved as a reusable set, preserving nested group structure.");
   }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before saving.":"Reusable set save failed: "+error.message)}
@@ -5898,7 +5901,7 @@ void initialiseDashboardAccess();
  const updateSelectedSubactionSet=async()=>{
   const item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
   if(!item){status("Choose a reusable set to edit.");return}
-  const action=selected();
+  const action=selected(),actionId=selected()?.id||null;
   const selectedSteps=action?collectSelectedSetSteps(action.subactions):[];
   const subactions=selectedSteps.length?selectedSteps:(action?JSON.parse(JSON.stringify(action.subactions)):JSON.parse(JSON.stringify(item.subactions)));
   const name=byId("actions-edit-set-name").value.trim(),description=byId("actions-edit-set-description").value.trim(),category=byId("actions-edit-set-category").value.trim()||"General",tags=byId("actions-edit-set-tags").value.split(",").map(tag=>tag.trim()).filter(Boolean);
@@ -5907,7 +5910,9 @@ void initialiseDashboardAccess();
   const value={schema_version:1,id:item.id,name,description,category,tags,subactions};
   try{
    const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
-   state.setsRevision=data.revision;state.sets=data.sets;state.selectedSetStepIds.clear();renderSubactionSets();
+   state.setsRevision=data.revision;state.sets=data.sets;
+   if(actionId&&state.selectedId===actionId)state.selectedSetStepIds.clear();
+   renderSubactionSets();
    byId("actions-subaction-set-picker").value=item.id;renderSubactionSets();
    status(selectedSteps.length?"Reusable set updated from the selected edited steps.":"Reusable set updated from the current action workflow. Existing action definitions are unchanged.");
   }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before updating.":"Reusable set update failed: "+error.message)}
