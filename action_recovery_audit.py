@@ -489,9 +489,8 @@ class RecoveryAuditArchiveRecovery:
             active_store = RecoveryAuditStore(self.path)
             active_store.snapshot(limit=1)
         except RecoveryAuditIntegrityError:
-            active_chain_valid = False
+            pass
         else:
-            active_chain_valid = True
             active_verification = active_store.verify_checkpoint(trusted)
             if active_verification.get("matched") is True:
                 raise RecoveryAuditIntegrityError("Active audit chain already contains the trusted checkpoint; replacing it is not permitted by this recovery workflow.")
