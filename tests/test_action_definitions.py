@@ -383,6 +383,8 @@ class ModerationTimeoutDefinitionTests(unittest.TestCase):
 class ModerationBanDefinitionTests(unittest.TestCase):
     def test_ban_reason_is_bounded_and_unban_rejects_configuration(self):
         action = sample_action()
+        action["triggers"] = [{"id": "ban-command", "type": "chat.command", "enabled": True,
+            "config": {"command": "!ban"}}]
         action["subactions"] = [{"id": "ban", "type": "moderation.ban", "enabled": True,
             "name": "Ban", "config": {"reason": "Repeated harassment", "operator_confirmed": True}}]
         self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["reason"],
