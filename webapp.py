@@ -143,6 +143,7 @@ except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
     RECOVERY_AUDIT_ANCHOR = None
     RECOVERY_AUDIT_ANCHOR_ERROR = "storage_or_integrity_error"
     LOG.error("Recovery audit checkpoint anchor failed startup validation; external delivery is disabled.")
+RECOVERY_AUDIT_ANCHOR_EVIDENCE = {"status": "not_attempted"}
 RECOVERY_CHECKPOINT_PUBLISHER = CheckpointWebhookPublisher(
     os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL", "").strip(),
     os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET", ""),
@@ -199,6 +200,11 @@ def _start_recovery_checkpoint_outbox_worker() -> None:
             return
         anchor_state = RECOVERY_AUDIT_ANCHOR.verify(RECOVERY_AUDIT_STORE)
         if anchor_state.get("status") not in {"not_pinned", "verified"}:
+            global RECOVERY_AUDIT_ANCHOR_EVIDENCE
+            if anchor_state.get("status") == "unavailable":
+                RECOVERY_AUDIT_ANCHOR_EVIDENCE = preserve_unavailable_anchor_evidence(
+                    DATA_DIR / "recovery-audit-checkpoint-anchor.json"
+                )
             mark_degraded = getattr(RECOVERY_CHECKPOINT_OUTBOX, "mark_checkpoint_integrity_degraded", None)
             if callable(mark_degraded):
                 mark_degraded()
@@ -2626,6 +2632,7 @@ class Handler(BaseHTTPRequestHandler):
                 "publisher": RECOVERY_CHECKPOINT_PUBLISHER.snapshot(),
                 "outbox": RECOVERY_CHECKPOINT_OUTBOX.snapshot(),
                 "anchor": RECOVERY_AUDIT_ANCHOR.snapshot() if RECOVERY_AUDIT_ANCHOR is not None else {"status": "unavailable"},
+                "anchor_evidence": RECOVERY_AUDIT_ANCHOR_EVIDENCE,
                 "outbox_evidence": RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY,
             })
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint":
