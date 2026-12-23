@@ -66,6 +66,10 @@ class DispatchGate:
             return False, "invalid_policy", None
         user_key = ((profile_key, user_id.strip()[:256]) if per_user else None)
         with self._lock:
+            # Keep one in-flight reservation per profile. This makes rollback
+            # unambiguous even when configured cooldown is zero.
+            if any(item[0] == profile_key for item in self._reservations.values()):
+                return False, "in_flight", None
             last = self._profile_last.get(profile_key)
             if last is not None and timestamp - last[0] < cooldown:
                 return False, "cooldown", None
