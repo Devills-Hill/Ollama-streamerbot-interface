@@ -280,6 +280,13 @@ class ActionQueueScheduler:
                 return True
             return False
 
+    def is_action_active(self, action_id: str) -> bool:
+        if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
+            return False
+        with self._condition:
+            return any(job.action_id == action_id and job.status in {"pending", "running"}
+                       for job in self._jobs.values())
+
     def snapshot(self, *, include_completed: bool = False) -> dict[str, Any]:
         with self._condition:
             queues = []
