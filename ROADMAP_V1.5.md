@@ -824,3 +824,11 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Define and implement Streamer.bot-compatible Always Run semantics only after validating the exact reference behaviour; do not infer it from the option name.
 - [ ] Add explicit non-cooperative worker shutdown timeout tests and verify runtime restart handling when a worker has not exited.
 - [ ] Guarded manual invocation API/UI, trigger routing and reviewed provider-output executors remain open. Tests are committed but not executed in this remote session. No GitHub Actions.
+
+
+### Native Actions shutdown and nested-depth regression coverage — December 23, 2026
+- [x] Add a bounded-shutdown test proving a non-cooperative executor does not make shutdown wait indefinitely and that the scheduler remains marked active until its worker exits.
+- [x] Add a nested-action depth-boundary test for the maximum permitted chain and the first rejected nested invocation.
+- [x] Keep nested-depth failure surfaced as a failed parent step with sanitized diagnostics; do not expose internal stack details.
+- [ ] Execute focused queue, action execution, action service and runtime lifecycle tests locally; remote GitHub editing cannot execute them.
+- [ ] Always Run semantics remain intentionally unimplemented pending reliable reference evidence. Manual invocation, trigger routing and reviewed provider-output executors remain open. No GitHub Actions.
