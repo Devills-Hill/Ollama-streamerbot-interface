@@ -110,10 +110,10 @@ def _build_coordinated_recovery_preview_locked(
     if outbox_state.get("in_flight"):
         raise RecoveryAuditIntegrityError("Checkpoint delivery is in flight; coordinated recovery preview is blocked.")
     outbox_preview = outbox.preview_restore(outbox_backup)
-    outbox_action = "replace_from_backup"
-    if outbox_state.get("status") == "healthy":
-        if outbox_preview.get("active_sha256") == outbox_preview.get("restore_sha256"):
-            outbox_action = "keep_existing"
+    # A healthy active outbox is authoritative: never replace it from an
+    # older backup, because that could discard delivered history or pending work.
+    # A backup is installed only to recover an unavailable outbox.
+    outbox_action = "keep_existing" if outbox_state.get("status") == "healthy" else "replace_from_backup"
 
     plan = {
         "audit_chain": audit_action,
