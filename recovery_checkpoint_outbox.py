@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import re
 import stat
@@ -80,6 +81,12 @@ def _validate_checkpoint(value):
         if not isinstance(value[key], str) or not re.fullmatch(r"[0-9a-f]{64}", value[key]):
             raise ValueError("Invalid checkpoint fingerprint.")
     _parse_time(value["created_at"])
+    unsigned = {key: value[key] for key in ("schema_version", "sequence", "head", "created_at")}
+    expected_id = hashlib.sha256(
+        json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    if not __import__("hmac").compare_digest(value["checkpoint_id"], expected_id):
+        raise ValueError("Checkpoint identifier does not match its contents.")
     return dict(value)
 
 
