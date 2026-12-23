@@ -15,3 +15,6 @@
 
 
 - V1.3 audit reconciliation: re-opened the official `Twitch.VipAdded` WebSocket schema (`TwitchChannelModerateGenericUserEvent`). Confirmed nullable moderator/broadcaster/targetUser identities, nullable nested identity strings, unformatted `createdAt`, strict Shared Chat/test booleans, and no reason/duration/alternate actor or target fields. Existing implementation matched the documented role separation and bounded handling; no code discrepancy found. Added regression coverage for absent optional fields because the machine-readable schema has no root or nested `required` arrays. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level reconciliation: `Twitch.VipRemoved`.
+
+
+- V1.3 audit reconciliation: corrected `Twitch.VipRemoved`, which had been incorrectly treated as schema-less. The official `TwitchChannelModerateGenericUserEvent` schema defines nullable moderator/broadcaster/targetUser identities, unformatted `createdAt`, and four Shared Chat/test booleans. Implemented distinct actor/removed-VIP/channel roles and replaced opaque tests with schema-backed optional-field, nullability, malformed-value, strict-type and source-isolation regressions. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level reconciliation: `Twitch.WarnedUser`.
