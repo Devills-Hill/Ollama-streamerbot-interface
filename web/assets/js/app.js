@@ -5571,9 +5571,9 @@ void initialiseDashboardAccess();
   };
   renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
  };
- const select=id=>{state.selectedId=id;render();status("Editing a local draft. Changes are not persisted until Save action is selected.")};
+ const select=id=>{state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.selectedId=id;render();status("Editing a local draft. Changes are not persisted until Save action is selected.")};
  const load=async()=>{
-  try{const data=await api("/api/v1/actions/definitions",{feedback:false});state.revision=data.revision;state.actions=data.actions;state.dirty=false;state.selectedId=state.actions[0]?.id||null;render();status("Loaded "+state.actions.length+" saved action definition(s). Definitions are inert and cannot execute.");}
+  try{const data=await api("/api/v1/actions/definitions",{feedback:false});state.revision=data.revision;state.actions=data.actions;state.dirty=false;state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.selectedId=state.actions[0]?.id||null;render();status("Loaded "+state.actions.length+" saved action definition(s). Definitions are inert and cannot execute.");}
   catch(error){state.loaded=false;status("Could not load native actions: "+error.message)}
   await loadSubactionSets();
  };
@@ -5648,7 +5648,7 @@ void initialiseDashboardAccess();
    state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();status("Reusable set deleted. Existing action definitions are unchanged.");
   }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before deleting.":"Reusable set delete failed: "+error.message)}
  };
- const newAction=()=>{state.targetGroupId=null;
+ const newAction=()=>{state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.targetGroupId=null;
   if(state.dirty&&!window.confirm("Discard the unsaved action draft?"))return;
   const id="action-"+crypto.randomUUID().replaceAll("-","").slice(0,20);
   state.actions.push({schema_version:1,id,name:"New action",group:"Default",description:"",enabled:false,options:{enabled:false,concurrent:false,always_run:false,exclude_from_history:false,offline_safe:false,random_weight:1,queue:"default"},triggers:[],subactions:[]});
