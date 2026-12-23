@@ -1,6 +1,6 @@
 # V1.4 Roadmap
 
-> Status: planning baseline. Items below are planned, not implemented or release-accepted.
+> Status: in progress. Profile persistence, validation, RNG, bounded dispatch primitives, subscription reconciliation and observation-only command correlation exist; live dispatch, redeem support, UI parity, migration acceptance and release validation remain incomplete.
 > Branch: `develop`
 > Scope: native Streamer.bot Commands & Redeems experience and retirement of the external Python passthrough. This roadmap is for the single repository `the project repository`.
 
@@ -480,3 +480,11 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Kept the observer strictly no-output and the planner transport-independent; neither invents an invocation/delivery identifier or enables redeem subscriptions.
 - [ ] Execute both focused test modules and the broader command/redeem regression batch using the documented local/container runner. These tests have been added but are not claimed as executed.
 - [ ] Live packet verification and exactly-once delivery identity remain blockers for public command responses; redeem event/reward discovery remains a separate blocker. No GitHub Actions.
+
+
+### December 23, 2026 — Dispatch foundation and acceptance boundary recheck
+- [x] Re-read the current profile/domain implementation, persistent event-roll store, bounded queue, eligibility gate, native dispatch service and their focused regression modules on `develop`.
+- [x] Confirmed the service attaches authoritative server-generated RNG values, ignores caller-supplied values, reuses persisted rolls for the same profile/event identity, and releases throttle reservations on transient processing failures.
+- [x] Confirmed queue tests cover bounded non-blocking enqueue, required provider delivery identity, concurrent duplicate suppression, pending-ID retention, immutable envelope snapshots and retry release. Service tests cover disabled/observe-only/permission gates, invalid and oversized contexts, duplicate deliveries, transient failures, RNG persistence and cooldown rollback.
+- [ ] These tests have not been executed in this remote session; no passing result is implied. Run the focused profile/queue/runtime/service test batch through the documented local runner before wiring any handler to public output.
+- [ ] The provider delivery ID must be verified and provider-scoped before a live adapter can submit events. Command observation remains no-output; redeem schema/discovery and live acceptance remain blocked. UI, migration and passthrough retirement are not complete. No GitHub Actions were used.
