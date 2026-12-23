@@ -1,3 +1,10 @@
+## V1.3 — Elgato.CameraHubWebcamPanChanged field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Strengthened the exact-source contract with explicit absent-schema details, whole-payload suppression, and opaque/silent/non-reactive handling; pan position, direction, coordinates, units, device and identity facts remain unknown.
+- Expanded regression assertions for the documentation boundary, Action-trigger/generated-example separation, adversarial pan/coordinate/device/identity values, malformed inputs and source isolation. Tests not run.
+- Next sequential field-level audit: Elgato.CameraHubWebcamrDisconnected.
+
 ## V1.3 — Elgato.CameraHubWebcamOverscanChanged field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
