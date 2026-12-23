@@ -4039,3 +4039,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Convert descriptor cleanup errors into an explicit `unavailable` inventory with category `descriptor_cleanup_failed`, avoiding an unhandled diagnostics exception or false-clear result.
 - [x] Update fault-injection coverage to assert the safe unavailable response and release the intentionally retained test descriptor.
 - [ ] Execute focused inventory/API tests locally and validate descriptor cleanup behavior on the deployment filesystem. No GitHub Actions.
+
+
+## Native Actions — explicit optional-value conditions — December 23, 2026
+
+- [x] Add `exists` and `not_exists` condition operators for variables and event arguments.
+- [x] Distinguish an absent value from an explicitly present JSON `null`; false, zero and empty values still count as present.
+- [x] Keep missing-value handling fail-closed for all other comparison operators.
+- [x] Reject comparison operands for existence operators and expose the operators in the Actions editor.
+- [x] Add schema and execution regression coverage for absent, null, false and present event-argument values.
+- [ ] Execute focused definition/execution tests and browser-check condition editor behavior locally. No GitHub Actions.
