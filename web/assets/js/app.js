@@ -6150,6 +6150,64 @@ void initialiseDashboardAccess();
    if(recoveryAuditStatus)recoveryAuditStatus.textContent=(data.integrity==="verified"?"Integrity verified":"Integrity status unavailable")+" · "+(data.write_state==="degraded"?"writes blocked after persistence error":"writes healthy")+" · "+(data.retained||0)+" retained · head "+(typeof data.head==="string"?data.head.slice(0,16)+"…":"unavailable")+" · latest "+(data.limit||50)+" maximum shown";
   }catch(error){if(recoveryAuditStatus)recoveryAuditStatus.textContent="Recovery audit unavailable: "+error.message}
  };
+ const auditArchiveExportButton=$("actions-recovery-audit-archive-export");
+ const auditArchiveFile=$("actions-recovery-audit-archive-file");
+ const auditArchivePreviewButton=$("actions-recovery-audit-archive-preview");
+ const auditArchiveRestoreButton=$("actions-recovery-audit-archive-restore");
+ const auditArchiveStatus=$("actions-recovery-audit-archive-status");
+ const auditArchivePreviewResult=$("actions-recovery-audit-archive-preview-result");
+ let validatedAuditArchivePreview=null;
+ auditArchiveFile?.addEventListener("change",()=>{
+  validatedAuditArchivePreview=null;
+  if(auditArchiveRestoreButton)auditArchiveRestoreButton.disabled=true;
+ });
+ auditArchiveExportButton?.addEventListener("click",async()=>{
+  auditArchiveExportButton.disabled=true;
+  if(auditArchiveStatus)auditArchiveStatus.textContent="Exporting complete verified audit chain…";
+  try{
+   const result=await api("/api/v1/actions/invocations/recovery-audit/archive");
+   const blob=new Blob([JSON.stringify(result.archive,null,2)],{type:"application/json"});
+   const url=URL.createObjectURL(blob);const link=document.createElement("a");
+   link.href=url;link.download="invocation-recovery-audit-archive.json";link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+   if(auditArchiveStatus)auditArchiveStatus.textContent="Verified archive exported · "+result.archive.record_count+" records · SHA-256 "+result.archive.archive_sha256+". Store it outside the application data directory.";
+  }catch(error){if(auditArchiveStatus)auditArchiveStatus.textContent="Archive export failed: "+error.message}
+  finally{auditArchiveExportButton.disabled=false}
+ });
+ auditArchivePreviewButton?.addEventListener("click",async()=>{
+  if(!auditArchiveFile?.files?.length||!checkpointInput?.value.trim())return;
+  auditArchivePreviewButton.disabled=true;validatedAuditArchivePreview=null;
+  if(auditArchiveRestoreButton)auditArchiveRestoreButton.disabled=true;
+  if(auditArchiveStatus)auditArchiveStatus.textContent="Validating archive and independently pinned checkpoint…";
+  try{
+   const archive=JSON.parse(await auditArchiveFile.files[0].text());
+   const checkpoint=JSON.parse(checkpointInput.value);
+   const result=await api("/api/v1/actions/invocations/recovery-audit/archive/restore/preview",{method:"POST",body:JSON.stringify({archive,checkpoint})});
+   validatedAuditArchivePreview={archive,checkpoint,preview:result.preview};
+   if(auditArchivePreviewResult)auditArchivePreviewResult.textContent=JSON.stringify(result.preview,null,2);
+   if(auditArchiveStatus)auditArchiveStatus.textContent="Preview ready · "+result.preview.record_count+" records · trusted prefix sequence "+result.preview.trusted_sequence+". Existing active audit will be preserved as evidence; backend restart required.";
+   if(auditArchiveRestoreButton)auditArchiveRestoreButton.disabled=false;
+  }catch(error){if(auditArchiveStatus)auditArchiveStatus.textContent="Archive preview failed: "+error.message}
+  finally{auditArchivePreviewButton.disabled=false}
+ });
+ auditArchiveRestoreButton?.addEventListener("click",async()=>{
+  if(!validatedAuditArchivePreview)return;
+  if(!window.confirm("Replace the damaged local recovery audit chain with this archive? The archive must contain the independently pinned checkpoint. The current audit file will first be preserved as forensic evidence. No action will be replayed. The backend MUST be restarted before normal operation."))return;
+  auditArchiveRestoreButton.disabled=true;
+  if(auditArchiveStatus)auditArchiveStatus.textContent="Preserving current audit evidence and installing validated archive…";
+  try{
+   const result=await api("/api/v1/actions/invocations/recovery-audit/archive/restore",{method:"POST",body:JSON.stringify({
+    confirmation:"RESTORE_RECOVERY_AUDIT_CHAIN",
+    archive:validatedAuditArchivePreview.archive,
+    checkpoint:validatedAuditArchivePreview.checkpoint,
+    preview_id:validatedAuditArchivePreview.preview.preview_id
+   })});
+   validatedAuditArchivePreview=null;
+   if(auditArchivePreviewResult)auditArchivePreviewResult.textContent=JSON.stringify(result,null,2);
+   if(auditArchiveStatus)auditArchiveStatus.textContent="Audit chain restored · "+result.record_count+" records · evidence "+(result.evidence?.filename||"not present")+". Keep the backend stopped and restart it before resuming.";
+  }catch(error){if(auditArchiveStatus)auditArchiveStatus.textContent="Audit chain restore failed: "+error.message}
+  finally{auditArchiveRestoreButton.disabled=true}
+ });
  const checkpointExportButton=$("actions-recovery-checkpoint-export");
  const checkpointExportStatus=$("actions-recovery-checkpoint-export-status");
  const checkpointInput=$("actions-recovery-checkpoint-input");
