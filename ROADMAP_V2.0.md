@@ -3588,3 +3588,15 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Validate restored/imported outbox documents so pending work cannot trail delivered history.
 - [x] Add regression coverage for stale enqueue, same-sequence conflict, stale dead-letter requeue and invalid restore state.
 - [ ] Execute focused outbox/webhook/webapp suites and validate receiver-side monotonic sequence enforcement. No GitHub Actions.
+
+
+### Native Actions — external checkpoint receiver monotonicity contract — December 23, 2026
+
+- [x] Specify durable receiver tracking of the latest accepted sequence and chain head.
+- [x] Require lower-sequence deliveries to be rejected without rolling back receiver state.
+- [x] Require equal-sequence/equal-head deliveries to be treated as the same logical checkpoint, while equal-sequence/different-head deliveries are integrity conflicts.
+- [x] Permit sequence gaps because the sender intentionally coalesces pending checkpoints.
+- [x] Clarify that matching checkpoint acknowledgements do not prove receiver monotonicity; receiver conformance must be independently tested.
+- [x] Fix sender handling of regenerated checkpoints: `created_at` changes the checkpoint ID, but an unchanged sequence/head is still the same logical checkpoint and must not be re-enqueued or treated as a fork.
+- [x] Add regression coverage for regenerated same-head checkpoints and same-sequence fork rejection.
+- [ ] Implement/validate a real receiver conformance test outside this repository's scope; run focused sender/outbox suites and verify receiver state survives restart. No GitHub Actions.
