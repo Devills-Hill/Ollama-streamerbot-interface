@@ -283,15 +283,24 @@ class RecoveryCheckpointOutbox:
             if self._restore_degraded or self._storage_degraded:
                 raise OSError("Checkpoint outbox persistence is degraded; restart and inspect recovery evidence.")
             pending = self._document["pending"]
-            if pending and pending["checkpoint"]["sequence"] >= checkpoint["sequence"]:
-                return False
-            if any(
-                item["checkpoint"]["sequence"] == checkpoint["sequence"]
-                and item["checkpoint"]["head"] == checkpoint["head"]
-                and item["state"] == "delivered"
-                for item in self._document["history"]
-            ):
-                return False
+            if pending:
+                pending_checkpoint = pending["checkpoint"]
+                if pending_checkpoint["sequence"] == checkpoint["sequence"] and pending_checkpoint["checkpoint_id"] != checkpoint["checkpoint_id"]:
+                    raise ValueError("Conflicting checkpoints share the same sequence.")
+                if pending_checkpoint["sequence"] >= checkpoint["sequence"]:
+                    return False
+            delivered = [
+                item["checkpoint"] for item in self._document["history"]
+                if item["state"] == "delivered"
+            ]
+            if delivered:
+                latest_delivered = max(delivered, key=lambda item: item["sequence"])
+                if checkpoint["sequence"] == latest_delivered["sequence"]:
+                    if checkpoint["checkpoint_id"] == latest_delivered["checkpoint_id"]:
+                        return False
+                    raise ValueError("Conflicting checkpoints share the latest delivered sequence.")
+                if checkpoint["sequence"] < latest_delivered["sequence"]:
+                    return False
             now = _utcnow().isoformat()
             self._document["pending"] = {
                 "checkpoint": checkpoint, "attempts": 0, "next_attempt_at": now,
@@ -369,11 +378,15 @@ class RecoveryCheckpointOutbox:
                           if item["checkpoint"]["checkpoint_id"] == checkpoint_id and item["state"] == "exhausted"), None)
             if match is None:
                 raise ValueError("No matching exhausted checkpoint was found.")
-            if any(
-                item["checkpoint"]["checkpoint_id"] == checkpoint_id and item["state"] == "delivered"
-                for item in self._document["history"]
-            ):
-                raise ValueError("This checkpoint has already been delivered.")
+            latest_delivered_sequence = max(
+                (
+                    item["checkpoint"]["sequence"] for item in self._document["history"]
+                    if item["state"] == "delivered"
+                ),
+                default=-1,
+            )
+            if match["checkpoint"]["sequence"] <= latest_delivered_sequence:
+                raise ValueError("An older or already delivered checkpoint cannot be requeued.")
             now = _utcnow().isoformat()
             self._document["pending"] = {
                 "checkpoint": dict(match["checkpoint"]), "attempts": 0,
@@ -407,6 +420,15 @@ class RecoveryCheckpointOutbox:
             cls._validate_entry(entry)
             if entry["state"] == "pending":
                 raise ValueError("Outbox history cannot contain pending entries.")
+        latest_delivered_sequence = max(
+            (
+                entry["checkpoint"]["sequence"] for entry in doc["history"]
+                if entry["state"] == "delivered"
+            ),
+            default=-1,
+        )
+        if doc["pending"] is not None and doc["pending"]["checkpoint"]["sequence"] <= latest_delivered_sequence:
+            raise ValueError("Pending checkpoint cannot be older than or equal to delivered history.")
         return json.loads(json.dumps(doc))
 
     def export_backup(self):
