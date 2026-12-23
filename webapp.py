@@ -4727,13 +4727,13 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     result = create_journal_restore_candidate(DATA_DIR, payload["filename"])
                 except JournalEvidenceChecksumMismatch:
-                    append_audit_event("native_action_invocation_evidence_checksum_mismatch")
+                    append_audit_event("native_action_invocation_evidence_checksum_mismatch", {"filename": payload["filename"], "outcome": "rejected"})
                     self.send_json(409, {"error": "The selected forensic backup changed or failed its recorded checksum. It was not copied or modified."})
                     return
                 except (OSError, ValueError, TypeError):
                     self.send_json(409, {"error": "The selected forensic backup could not be copied safely."})
                     return
-                append_audit_event("native_action_invocation_verified_backup_candidate_created")
+                append_audit_event("native_action_invocation_verified_backup_candidate_created", {"filename": payload["filename"], "sha256": payload["sha256"], "candidate_filename": result["filename"], "candidate_sha256": result["sha256"], "outcome": "candidate_created", "replayed": False})
                 self.send_json(201, result)
                 return
             if self.path == "/api/v1/actions/invocations/restore-candidate":
@@ -4781,7 +4781,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, ValueError, TypeError):
                     self.send_json(409, {"error": "A repair candidate could not be created safely."})
                     return
-                append_audit_event("native_action_invocation_repair_candidate_created")
+                append_audit_event("native_action_invocation_repair_candidate_created", {"candidate_filename": result["filename"], "candidate_sha256": result["sha256"], "outcome": "candidate_created", "replayed": False})
                 self.send_json(201, result)
                 return
             if self.path == "/api/v1/actions/invocations/restore":
@@ -4809,6 +4809,14 @@ class Handler(BaseHTTPRequestHandler):
                         if preview["preview_id"] != payload["preview_id"]:
                             self.send_json(409, {"error": "Journal evidence or active journal changed after preview. Refresh the preview."})
                             return
+                        append_audit_event("native_action_invocation_journal_restore_started", {
+                            "candidate_filename": payload["filename"],
+                            "candidate_sha256": preview["sha256"],
+                            "preview_id": preview["preview_id"],
+                            "active_sha256": preview["active_sha256"],
+                            "outcome": "operator_confirmed",
+                            "replayed": False,
+                        })
                         # Serialize against runtime start/stop for the entire drain,
                         # final preview check and atomic installation. Otherwise a
                         # concurrent start could admit a writer after the drain check.
@@ -4839,7 +4847,7 @@ class Handler(BaseHTTPRequestHandler):
                             )
                     except JournalRestoreTemporaryCleanupError as exc:
                         LOG.error("Invocation journal restore failed before installation and its temporary file could not be removed.")
-                        append_audit_event("native_action_invocation_journal_restore_temp_cleanup_failed")
+                        append_audit_event("native_action_invocation_journal_restore_temp_cleanup_failed", {"candidate_filename": payload["filename"], "outcome": "installation_not_attempted", "error_category": exc.operation_error, "replayed": False})
                         self.send_json(503, {
                             "error": "Journal installation was not attempted, but a restore temporary file could not be removed. Temporary file: " + exc.filename + ". Keep the application stopped and preserve this file for manual inspection.",
                             "installation_attempted": False,
@@ -4852,7 +4860,7 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     except JournalRestoreDurabilityUncertain as exc:
                         LOG.error("Invocation journal replacement is visible but directory durability is uncertain.")
-                        append_audit_event("native_action_invocation_journal_restore_durability_uncertain")
+                        append_audit_event("native_action_invocation_journal_restore_durability_uncertain", {"candidate_filename": payload["filename"], "candidate_sha256": exc.sha256, "backup_filename": exc.active_backup["filename"] if exc.active_backup else "unknown", "backup_sha256": exc.active_backup["sha256"] if exc.active_backup else "unknown", "outcome": "replacement_visible_durability_uncertain", "replayed": False})
                         self.send_json(503, {
                             "error": "The journal file was replaced, but the filesystem did not confirm directory durability. Keep the application stopped, preserve the reported backup, and do not assume the replacement will survive a power loss. Verify the journal and restart only after filesystem health is confirmed.",
                             "replacement_visible": True,
@@ -4868,7 +4876,7 @@ class Handler(BaseHTTPRequestHandler):
                         LOG.warning("Invocation journal restoration aborted safely: %s", type(exc).__name__)
                         self.send_json(409, {"error": "Validated journal restoration failed before installation. The preserved evidence remains unchanged; restart is still required."})
                         return
-                append_audit_event("native_action_invocation_journal_restored")
+                append_audit_event("native_action_invocation_journal_restored", {"candidate_filename": result["filename"], "candidate_sha256": result["sha256"], "backup_filename": result["active_backup"]["filename"] if result.get("active_backup") else "none", "backup_sha256": result["active_backup"]["sha256"] if result.get("active_backup") else "none", "outcome": "installed_durability_confirmed", "replayed": False})
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/invocations/acknowledge":
