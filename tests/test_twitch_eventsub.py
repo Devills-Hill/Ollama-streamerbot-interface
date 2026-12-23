@@ -106,6 +106,33 @@ class TwitchEventSubTests(unittest.TestCase):
         broken["payload"]["event"]["viewers"] = True
         with self.assertRaises(TwitchEventSubError):
             normalize_raid_notification(broken, broadcaster_user_id="channel-1")
+    def test_reward_redemption_subscription_and_notification_validation(self):
+        from twitch_eventsub import REWARD_REDEMPTION_TYPE, normalize_reward_redemption_notification
+        frame = {
+            "metadata": {"message_id": "redeem-delivery-1", "message_type": "notification",
+                         "subscription_type": REWARD_REDEMPTION_TYPE},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer",
+                "id": "redemption-1", "status": "unfulfilled",
+                "user_input": "hello", "redeemed_at": "2026-12-23T12:15:00Z",
+                "reward": {"id": "reward-1", "title": "Say hello", "prompt": "Type a greeting", "cost": 100},
+            }},
+        }
+        event = normalize_reward_redemption_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.reward_redemption")
+        self.assertEqual(event.actor_id, "viewer-1")
+        self.assertEqual(event.delivery_id, "redeem-delivery-1")
+        self.assertEqual(event.data["reward"]["title"], "Say hello")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_reward_redemption_notification(frame, broadcaster_user_id="other")
+        broken = dict(frame)
+        broken["payload"] = {"event": dict(frame["payload"]["event"], reward={
+            "id": "reward-1", "title": "Say hello", "prompt": "Type a greeting", "cost": True,
+        })}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_reward_redemption_notification(broken, broadcaster_user_id="channel-1")
+
     def test_parse_validates_json_envelope_and_frame_size(self):
         parsed = parse_eventsub_frame(json.dumps(self.frame()))
         self.assertEqual(parsed["metadata"]["message_id"], "delivery-1")
@@ -473,6 +500,22 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(self.events[-1].event_type, "channel.raid")
         self.assertEqual(self.events[-1].actor_id, "raider-1")
         self.assertEqual(self.events[-1].data["viewers"], 12)
+    def test_reward_redemption_notification_is_dispatched(self):
+        from twitch_eventsub import REWARD_REDEMPTION_TYPE
+        frame = {
+            "metadata": {"message_id": "redeem-1", "message_type": "notification",
+                         "subscription_type": REWARD_REDEMPTION_TYPE},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
+                "status": "unfulfilled", "user_input": "", "redeemed_at": "2026-12-23T12:15:00Z",
+                "reward": {"id": "reward-1", "title": "Hello", "prompt": "", "cost": 100},
+            }},
+        }
+        self.client._handle_frame(frame)
+        self.assertEqual(self.events[-1].event_type, "channel.reward_redemption")
+        self.assertEqual(self.events[-1].actor_id, "viewer-1")
+
     def test_revocation_degrades_and_stops_client(self):
         frame = {
             "metadata": {"message_id": "revoke-1", "message_type": "revocation"},
