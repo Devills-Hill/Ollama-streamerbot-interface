@@ -4544,6 +4544,21 @@ class RecoveryAuditAnchorDeliveryTests(unittest.TestCase):
         finish_call = unittest.mock.call.outbox.finish_attempt(True, None)
         self.assertLess(manager.mock_calls.index(pin_call), manager.mock_calls.index(finish_call))
 
+    def test_anchor_is_checked_even_when_webhook_is_not_configured(self):
+        publisher = Mock()
+        publisher.snapshot.return_value = {"configured": False}
+        anchor = Mock()
+        anchor.verify.return_value = {"status": "mismatch"}
+        outbox = Mock()
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \\
+             patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
+             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \\
+             patch("webapp.threading.Thread") as thread_factory:
+            webapp._start_recovery_checkpoint_outbox_worker()
+        anchor.verify.assert_called_once()
+        outbox.mark_checkpoint_integrity_degraded.assert_called_once()
+        thread_factory.assert_not_called()
+
     def test_anchor_mismatch_blocks_worker_and_marks_outbox_degraded(self):
         publisher = Mock()
         publisher.snapshot.return_value = {"configured": True}
