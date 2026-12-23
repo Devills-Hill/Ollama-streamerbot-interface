@@ -6,7 +6,7 @@ from pathlib import Path
 
 from action_recovery_audit import RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery, RecoveryAuditStore, RecoveryAuditIntegrityError
 from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
-from coordinated_recovery import build_coordinated_recovery_preview
+from coordinated_recovery import build_coordinated_recovery_preview, inspect_coordinated_recovery_transaction
 from action_recovery_audit import _canonical
 
 
@@ -201,3 +201,41 @@ class CoordinatedRecoveryMarkerTests(unittest.TestCase):
             state = read_coordinated_recovery_transaction(marker)
             self.assertEqual(state["status"], "unavailable")
             self.assertTrue(state["restart_required"])
+
+
+class CoordinatedRecoveryInspectionTests(CoordinatedRecoveryPreviewTests):
+    def test_clear_transaction_inspection_is_read_only(self):
+        marker = self.root / "coordinated-recovery-transaction.json"
+        audit_before = self.audit_path.read_bytes()
+        outbox_before = self.outbox.snapshot()
+        result = inspect_coordinated_recovery_transaction(
+            marker, audit_store=self.audit, anchor_store=self.anchor, outbox=self.outbox
+        )
+        self.assertEqual(result["disposition"], "clear")
+        self.assertEqual(result["components"]["audit_chain"]["current_verification"]["status"], "verified")
+        self.assertEqual(result["components"]["trusted_anchor"]["current_verification"]["status"], "pinned")
+        self.assertFalse(result["automatic_resume"])
+        self.assertFalse(result["automatic_repair"])
+        self.assertEqual(self.audit_path.read_bytes(), audit_before)
+        self.assertEqual(self.outbox.snapshot(), outbox_before)
+
+    def test_interrupted_transaction_inspection_never_guesses_component_completion(self):
+        from coordinated_recovery import _write_transaction_marker, _PROCESS_BOOT_ID
+        marker = self.root / "coordinated-recovery-transaction.json"
+        now = datetime.now(timezone.utc).isoformat()
+        _write_transaction_marker(marker, {
+            "schema_version": 1, "transaction_id": "f" * 32, "preview_id": "a" * 64,
+            "boot_id": _PROCESS_BOOT_ID, "status": "applying",
+            "started_at": now, "updated_at": now,
+            "components": {"audit_chain": "not_started", "checkpoint_outbox": "not_started"},
+            "error_category": None,
+        })
+        result = inspect_coordinated_recovery_transaction(
+            marker, audit_store=self.audit, anchor_store=self.anchor, outbox=self.outbox
+        )
+        self.assertEqual(result["disposition"], "operator_review_required")
+        self.assertEqual(result["components"]["audit_chain"]["recorded_progress"], "not_started")
+        self.assertEqual(result["components"]["audit_chain"]["current_verification"]["status"], "verified")
+        self.assertFalse(result["automatic_resume"])
+        self.assertFalse(result["automatic_repair"])
+        self.assertFalse(result["replayed"])
