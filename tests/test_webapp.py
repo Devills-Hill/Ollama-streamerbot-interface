@@ -3255,3 +3255,75 @@ class QueuePolicyDriftRepairTests(unittest.TestCase):
         self.assertIn('handle.write("\\n")',method)
         self.assertIn("os.fchmod(handle.fileno(), 0o600)",method)
         self.assertIn("os.replace(tmp, self.path)",method)
+
+
+class QueuePolicyRepairPreviewTests(unittest.TestCase):
+    def test_saved_to_runtime_preview_lists_exact_fields_and_busy_queues(self):
+        saved=[{"id":"alerts","capacity":200,"workers":4,"action_capacity_percent":35,"action_worker_percent":60}]
+        live=[{"id":"alerts","capacity":100,"workers":2,"action_capacity_percent":25,"action_worker_percent":50,"pending":2,"running":1,"paused":True}]
+        preview=webapp._queue_policy_repair_preview(saved,live,"saved_to_runtime")
+        self.assertEqual(preview["change_count"],1)
+        self.assertEqual(preview["changes"][0]["operation"],"update")
+        self.assertEqual([item["field"] for item in preview["changes"][0]["fields"]],[
+            "capacity","workers","action_capacity_percent","action_worker_percent",
+        ])
+        self.assertEqual(preview["blocked_queue_ids"],["alerts"])
+        self.assertTrue(preview["changes"][0]["paused"])
+        self.assertTrue(preview["requires_idle_queues"])
+
+    def test_saved_to_runtime_preview_includes_new_and_default_reset_queues(self):
+        saved=[{"id":"new-queue","capacity":150,"workers":3,"action_capacity_percent":30,"action_worker_percent":55}]
+        live=[{"id":"custom","capacity":200,"workers":2,"action_capacity_percent":30,"action_worker_percent":50,"pending":0,"running":0,"paused":False}]
+        preview=webapp._queue_policy_repair_preview(saved,live,"saved_to_runtime")
+        by_id={item["queue_id"]:item for item in preview["changes"]}
+        self.assertEqual(by_id["new-queue"]["operation"],"create")
+        self.assertEqual(by_id["custom"]["operation"],"reset_to_defaults")
+        self.assertEqual(preview["blocked_queue_ids"],[])
+
+    def test_live_to_saved_preview_includes_updates_and_stale_saved_policy_removal(self):
+        saved=[
+            {"id":"alerts","capacity":100,"workers":2,"action_capacity_percent":25,"action_worker_percent":50},
+            {"id":"removed","capacity":40,"workers":1,"action_capacity_percent":20,"action_worker_percent":30},
+        ]
+        live=[{"id":"alerts","capacity":200,"workers":4,"action_capacity_percent":35,"action_worker_percent":60,"pending":1,"running":2,"paused":True}]
+        preview=webapp._queue_policy_repair_preview(saved,live,"live_to_saved")
+        by_id={item["queue_id"]:item for item in preview["changes"]}
+        self.assertEqual(by_id["alerts"]["operation"],"update_saved_policy")
+        self.assertEqual(by_id["removed"]["operation"],"remove_saved_policy")
+        self.assertFalse(preview["requires_idle_queues"])
+        self.assertEqual(preview["blocked_queue_ids"],[])
+
+    def test_preview_id_is_bound_to_direction_and_exact_policy_snapshots(self):
+        saved=[{"id":"default","capacity":100,"workers":1,"action_capacity_percent":25,"action_worker_percent":50}]
+        live=[{"id":"default","capacity":100,"workers":1,"action_capacity_percent":40,"action_worker_percent":50,"pending":0,"running":0,"paused":False}]
+        preview_id=webapp._queue_policy_preview_id(saved,live,"saved_to_runtime")
+        self.assertEqual(len(preview_id),64)
+        self.assertNotEqual(preview_id,webapp._queue_policy_preview_id(saved,live,"live_to_saved"))
+        changed=[dict(live[0],action_worker_percent=60)]
+        self.assertNotEqual(preview_id,webapp._queue_policy_preview_id(saved,changed,"saved_to_runtime"))
+
+    def test_preview_endpoint_and_repairs_are_bound_to_preview_id(self):
+        source=(Path(webapp.__file__).parent/"webapp.py").read_text(encoding="utf-8")
+        preview_start=source.index('elif urlsplit(self.path).path == "/api/v1/actions/queues/policy-preview":')
+        history_start=source.index('elif urlsplit(self.path).path == "/api/v1/actions/history":',preview_start)
+        preview_route=source[preview_start:history_start]
+        self.assertIn("_queue_policy_repair_preview(saved, live, direction)",preview_route)
+        self.assertIn('"preview_id": _queue_policy_preview_id(saved, live, direction)',preview_route)
+        apply_start=source.index('if self.path == "/api/v1/actions/queues/policy-apply-saved":')
+        adopt_start=source.index('if self.path == "/api/v1/actions/queues/policy-adopt-live":')
+        reconcile_start=source.index('if self.path == "/api/v1/actions/queues/policy-reconcile":')
+        apply_route=source[apply_start:adopt_start]
+        adopt_route=source[adopt_start:reconcile_start]
+        self.assertIn('payload["preview_id"]',apply_route)
+        self.assertIn('secrets.compare_digest',apply_route)
+        self.assertIn('payload["preview_id"]',adopt_route)
+        self.assertIn('secrets.compare_digest',adopt_route)
+
+    def test_dashboard_previews_exact_changes_before_posting_confirmation(self):
+        root=Path(webapp.__file__).parent/"web"
+        script=(root/"assets"/"js"/"app.js").read_text(encoding="utf-8")
+        self.assertIn('policy-preview?direction=saved_to_runtime',script)
+        self.assertIn('policy-preview?direction=live_to_saved',script)
+        self.assertIn('Preview — make SAVED policies authoritative?',script)
+        self.assertIn('Preview — make LIVE policies authoritative?',script)
+        self.assertIn('preview_id:result.preview_id',script)
