@@ -4720,3 +4720,47 @@ class RecoveryAuditAnchorDeliveryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CoordinatedRecoveryPreviewApiTests(unittest.TestCase):
+    def test_api_previews_audit_anchor_and_outbox_as_one_recovery_plan(self):
+        from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery
+        from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = RecoveryAuditStore(root / "source-audit.jsonl")
+            source.append("native_action_invocation_coordinated_test", {"outcome": "completed"})
+            checkpoint = source.export_checkpoint()
+            archive = source.export_archive(checkpoint)
+            anchor = RecoveryAuditAnchorStore(root / "anchor.json")
+            anchor.pin(checkpoint, source)
+            active_audit = root / "invocation-recovery-audit.jsonl"
+            active_audit.write_bytes(b'{"broken":')
+            active_audit.chmod(0o600)
+            audit_store = RecoveryAuditStore(active_audit)
+            audit_recovery = RecoveryAuditArchiveRecovery(active_audit, anchor)
+            outbox = RecoveryCheckpointOutbox(root / "recovery-checkpoint-outbox.json")
+            outbox.enqueue(checkpoint)
+            backup = outbox.export_backup()
+            payload = json.dumps({
+                "archive": archive, "checkpoint": checkpoint, "outbox_backup": backup,
+            }).encode()
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit_store), \\
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
+                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \\
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \\
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview",
+                    method="POST", headers={"Content-Type": "application/json"}, body=payload)
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            preview = json.loads(body)["preview"]
+            self.assertEqual(preview["status"], "ready")
+            self.assertEqual(preview["plan"]["audit_chain"], "restore_from_archive")
+            self.assertEqual(preview["plan"]["trusted_anchor"], "keep_existing_verified")
+            self.assertEqual(preview["plan"]["checkpoint_outbox"], "keep_existing")
+            self.assertEqual(preview["plan"]["pending_checkpoint_reconciliation"], "mark_delivered_without_resend")
+            self.assertFalse(preview["replayed"])
+            self.assertTrue(preview["restart_required"])
+            self.assertEqual(active_audit.read_bytes(), b'{"broken":')
+            self.assertIsNotNone(outbox.snapshot()["pending"])
