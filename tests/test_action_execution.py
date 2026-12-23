@@ -193,3 +193,27 @@ class ExecutionHistoryIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ActionHistoryFailureIsolationTests(unittest.TestCase):
+    def test_history_write_failure_does_not_change_successful_execution_result(self):
+        class BrokenHistory:
+            def append(self, result):
+                raise OSError("disk unavailable")
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("local", lambda config, context, cancel: calls.append("ran"))
+        result = ActionExecutionEngine(registry, history_store=BrokenHistory()).execute(
+            action([step("one", "local")])
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["ran"])
+
+    def test_history_write_failure_does_not_mask_disabled_action_status(self):
+        class BrokenHistory:
+            def append(self, result):
+                raise OSError("disk unavailable")
+        result = ActionExecutionEngine(SubActionExecutorRegistry(), history_store=BrokenHistory()).execute(
+            action([], enabled=False)
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.NOT_ENABLED)
