@@ -365,6 +365,11 @@ class ActionExecutionEngine:
                                 matched = type(actual) is type(expected) and actual == expected
                             elif operator == "not_equals":
                                 matched = not (type(actual) is type(expected) and actual == expected)
+                            elif operator in {"one_of", "not_one_of"}:
+                                if not isinstance(expected, list):
+                                    raise TypeError("Membership condition requires a list.")
+                                found = any(type(actual) is type(item) and actual == item for item in expected)
+                                matched = found if operator == "one_of" else not found
                             elif operator == "contains":
                                 matched = ((isinstance(actual, str) and isinstance(expected, str)
                                             and expected in actual)
