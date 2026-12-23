@@ -58,6 +58,20 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             self.assertNotIn("access_token", json.dumps(payload))
             self.assertNotIn("refresh_token", json.dumps(payload))
 
+    def test_broadcaster_oauth_status_is_separate_and_token_free(self):
+        with patch.object(webapp, "TWITCH_BROADCASTER_OAUTH") as oauth, \
+             patch.object(webapp, "read_twitch_credentials", return_value={"client_id": "id", "client_secret": "secret"}):
+            oauth.store.status.return_value = {
+                "connected": True, "user_id": "123", "login": "channel",
+                "scopes": ["channel:read:subscriptions"], "missing_required_scopes": [],
+            }
+            status, payload, _ = self.request("/api/v1/twitch/oauth/broadcaster/status")
+            self.assertEqual(status, 200)
+            self.assertTrue(payload["connected"])
+            self.assertEqual(payload["required_scope"], "channel:read:subscriptions")
+            self.assertNotIn("access_token", json.dumps(payload))
+            self.assertNotIn("refresh_token", json.dumps(payload))
+
     def test_oauth_status_rejects_unauthenticated_request(self):
         request = urllib.request.Request(self.base + "/api/v1/twitch/oauth/status")
         with self.assertRaises(urllib.error.HTTPError) as caught:
