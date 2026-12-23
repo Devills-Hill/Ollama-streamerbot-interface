@@ -86,3 +86,19 @@ class ModerationAuditFingerprintSecurityTests(unittest.TestCase):
             link.symlink_to(external)
             with self.assertRaises(OSError):
                 ModerationAuditStore(link).snapshot()
+
+
+class ModerationAuditLegacyCompatibilityTests(unittest.TestCase):
+    def test_reads_legacy_unkeyed_fingerprint_records_without_rewriting_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "audit.json"
+            legacy = {
+                "schema_version": 1, "revision": 1,
+                "records": [{"id": "c" * 32, "timestamp": "2026-12-23T12:00:00Z",
+                    "operation": "timeout", "target_fingerprint": "d" * 16, "status": "sent"}]
+            }
+            path.write_text(json.dumps(legacy), encoding="utf-8")
+            path.chmod(0o600)
+            snapshot = ModerationAuditStore(path).snapshot()
+            self.assertEqual(snapshot["records"], legacy["records"])
+            self.assertFalse(Path(str(path) + ".key").exists())
