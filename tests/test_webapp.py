@@ -2291,13 +2291,4 @@ class CommandRedeemEditorContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-    def test_action_step_weights_are_bounded_and_round_trip(self):
-        action = sample_action()
-        action["subactions"][0]["weight"] = 7
-        normalized = validate_action_definition(action)
-        self.assertEqual(normalized["subactions"][0]["weight"], 7)
-        action["subactions"][0]["weight"] = 0
-        with self.assertRaises(ValueError):
-            validate_action_definition(action)
-
 
