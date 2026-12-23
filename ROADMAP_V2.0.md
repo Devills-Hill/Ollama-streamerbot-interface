@@ -3106,3 +3106,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Make confirmed restore stop the live runtime and its scheduler, verify that all workers and pending/running jobs have drained, and revalidate the preview after shutdown before installing. The UI explains that confirmation performs this shutdown and a process restart is still required.
 - [x] Remove the unused duplicate global scheduler; only the runtime-owned scheduler participates in native action execution and durable journal admission.
+
+- [x] Preserve the startup-validated journal when NativeActionService recreates its owned scheduler after Stop/Start; an unavailable sentinel remains attached and admission-closed instead of silently creating an unjournaled scheduler.
+- [x] Add regression coverage for both healthy and unavailable journal identity across in-process scheduler recreation, including rejection of work after restart with an unavailable journal.
