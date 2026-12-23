@@ -328,6 +328,41 @@ class RecoveryAuditAnchorEvidenceTests(unittest.TestCase):
 
 
 
+class RecoveryAuditChainEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.path = self.root / "invocation-recovery-audit.jsonl"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_corrupt_chain_evidence_is_private_and_source_unchanged(self):
+        original = b'{"bad":'
+        self.path.write_bytes(original)
+        self.path.chmod(0o600)
+        result = audit.preserve_unavailable_audit_evidence(self.path)
+        self.assertEqual(result["status"], "preserved")
+        evidence = self.root / "recovery-audit-chain-recovery" / result["filename"]
+        self.assertEqual(evidence.read_bytes(), original)
+        self.assertEqual(evidence.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_chain_evidence_refuses_symlink_and_oversized_source(self):
+        target = self.root / "target"
+        target.write_bytes(b"untouched")
+        self.path.symlink_to(target)
+        result = audit.preserve_unavailable_audit_evidence(self.path)
+        self.assertEqual(result["status"], "not_preserved")
+        self.assertEqual(target.read_bytes(), b"untouched")
+        self.path.unlink()
+        self.path.write_bytes(b"x" * (audit.MAX_BYTES + 1))
+        self.path.chmod(0o600)
+        result = audit.preserve_unavailable_audit_evidence(self.path)
+        self.assertEqual(result["status"], "not_preserved")
+        self.assertEqual(self.path.stat().st_size, audit.MAX_BYTES + 1)
+
+
 class RecoveryAuditArchiveRecoveryTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
