@@ -4169,3 +4169,9 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Require a live drag initiated in the destination sibling collection and verify the transferred index matches that collection's drag source before reordering.
 - [x] Ignore external and cross-branch drops rather than interpreting a source-branch index against the destination branch.
 - [ ] Browser-check same-branch reorder, cross-branch rejection, nested TRUE/ELSE isolation and keyboard move controls. No GitHub Actions.
+
+## Native Actions — condition operand editor transitions — December 24, 2026
+
+- [x] Fix condition editor controls so the comparison operand remains mounted while operators change.
+- [x] Hide both operand label and input for operand-free operators, and restore both when switching back to value-based or membership operators.
+- [ ] Browser-check transitions between exists/not-exists, truthy/falsy, empty checks and value/membership operators; verify draft save and reload. No GitHub Actions.
