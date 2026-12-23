@@ -106,6 +106,81 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.scheduler.shutdown()
 
+    def test_nested_action_executes_with_inherited_arguments_and_isolated_variables(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            child = definition()
+            child.update({"id": "child-action", "name": "Child"})
+            child["subactions"] = [{
+                "id": "child-increment", "type": "variable.increment", "enabled": True,
+                "name": "Child increment", "config": {"name": "counter", "amount": 10},
+            }]
+            parent = definition()
+            parent["subactions"] = [
+                {"id": "set", "type": "variable.set", "enabled": True, "name": "Set",
+                 "config": {"name": "counter", "value": 2}},
+                {"id": "nested", "type": "action.run", "enabled": True, "name": "Run child",
+                 "config": {"action_id": "child-action", "arguments": {"origin": "parent"}}},
+                {"id": "increment", "type": "variable.increment", "enabled": True, "name": "Increment",
+                 "config": {"name": "counter", "amount": 1}},
+            ]
+            store.save(parent, 0)
+            store.save(child, 1)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            context = ExecutionContext()
+            try:
+                result = service.engine.execute(parent, context=context)
+                self.assertEqual(result.status.value, "completed")
+                self.assertEqual(context.lookup("counter").value, 3)
+                self.assertFalse(context.lookup("origin").found)
+                history_ids = {record["action_id"] for record in service.history.snapshot()["records"]}
+                self.assertEqual(history_ids, {"native-test", "child-action"})
+            finally:
+                service.scheduler.shutdown()
+
+    def test_nested_action_cycle_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "self", "type": "action.run", "enabled": True,
+                "name": "Recursive", "config": {"action_id": "native-test"},
+            }]
+            store.save(item, 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                result = service.engine.execute(item)
+                self.assertEqual(result.status.value, "failed")
+                self.assertEqual(result.steps[0].status.value, "failed")
+            finally:
+                service.scheduler.shutdown()
+
+    def test_nested_actions_share_the_root_step_budget(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            parent = definition()
+            parent["subactions"] = [{
+                "id": "nested", "type": "action.run", "enabled": True,
+                "name": "Run child", "config": {"action_id": "large-child"},
+            }]
+            child = definition()
+            child.update({"id": "large-child", "name": "Large child"})
+            child["subactions"] = [
+                {"id": f"set-{index}", "type": "variable.set", "enabled": True,
+                 "name": "Set", "config": {"name": f"value_{index}", "value": index}}
+                for index in range(500)
+            ]
+            store.save(parent, 0)
+            store.save(child, 1)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                result = service.engine.execute(parent)
+                self.assertEqual(result.status.value, "failed")
+                self.assertEqual(result.steps[0].status.value, "failed")
+            finally:
+                service.scheduler.shutdown()
+
     def test_native_delay_honours_cancellation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
