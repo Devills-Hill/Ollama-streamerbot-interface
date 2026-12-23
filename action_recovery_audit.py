@@ -28,6 +28,7 @@ class RecoveryAuditStore:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self._lock = threading.RLock()
+        self._degraded_reason: str | None = None
 
     @staticmethod
     def _safe_metadata(metadata: dict | None) -> dict:
@@ -121,6 +122,8 @@ class RecoveryAuditStore:
             raise ValueError("Unsupported recovery audit event.")
         safe = self._safe_metadata(metadata)
         with self._lock:
+            if self._degraded_reason is not None:
+                raise RecoveryAuditIntegrityError("Recovery audit writes are blocked after an uncertain persistence failure.")
             snapshot = self._read_locked()
             records = snapshot["records"]
             if len(records) >= MAX_RECORDS:
@@ -148,12 +151,16 @@ class RecoveryAuditStore:
                     raise RecoveryAuditIntegrityError("Recovery audit changed before append.")
                 os.fchmod(fd, 0o600)
                 view = memoryview(encoded)
-                while view:
-                    written = os.write(fd, view)
-                    if written <= 0:
-                        raise OSError("Recovery audit append was incomplete.")
-                    view = view[written:]
-                os.fsync(fd)
+                try:
+                    while view:
+                        written = os.write(fd, view)
+                        if written <= 0:
+                            raise OSError("Recovery audit append was incomplete.")
+                        view = view[written:]
+                    os.fsync(fd)
+                except OSError as exc:
+                    self._degraded_reason = type(exc).__name__
+                    raise
             finally:
                 os.close(fd)
             return {"sequence": record["sequence"], "hash": record["hash"]}
@@ -172,5 +179,7 @@ class RecoveryAuditStore:
             "retained": len(state["records"]),
             "head": state["head"],
             "integrity": "verified",
+            "write_state": "degraded" if self._degraded_reason is not None else "healthy",
+            "write_error_category": self._degraded_reason,
             "replayed": False,
         }
