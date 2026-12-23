@@ -362,6 +362,32 @@ class ActionQueueScheduler:
             queue.paused = False
             self._condition.notify_all()
 
+    def retry_failed(self, job_id: str, *, confirmed: bool = False) -> str:
+        """Create a fresh job from a failed/timed-out invocation after explicit operator confirmation.
+
+        This is deliberately never automatic: a failed runner may have completed an
+        external side effect before reporting failure, so retrying can duplicate it.
+        The original job record is retained and the retry receives a new job ID.
+        """
+        if confirmed is not True:
+            raise ValueError("Explicit confirmation is required before retrying an action.")
+        with self._condition:
+            original = self._jobs.get(job_id)
+            if original is None:
+                raise QueueSchedulerError("The original job is no longer available.")
+            if original.status not in {"failed", "timed_out"}:
+                raise QueueSchedulerError("Only failed or timed-out jobs can be retried.")
+            if original.cancellation.is_set():
+                raise QueueSchedulerError("Cancelled jobs cannot be retried through failure recovery.")
+            action_id = original.action_id
+            queue_id = original.queue_id
+            runner = original.runner
+            allow_concurrent = original.allow_concurrent
+        # submit() rechecks scheduler state, queue capacity and per-action shares.
+        return self.submit(
+            action_id, runner, queue_id=queue_id, allow_concurrent=allow_concurrent,
+        )
+
     def cancel(self, job_id: str) -> bool:
         with self._condition:
             job = self._jobs.get(job_id)
