@@ -88,6 +88,41 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         self.assertGreaterEqual(snapshot["next_fires"][0]["next_fire_in_seconds"], 0)
         self.assertFalse(snapshot["next_fires_truncated"])
 
+    def test_active_action_skips_due_timer_and_counts_overlap(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+        submitted = []
+        scheduler = NativeActionTimerScheduler(
+            Store(), lambda *args, **kwargs: submitted.append(args),
+            active_check=lambda action_id: True,
+        )
+        scheduler._safety_check = lambda: True
+        scheduler._tick()
+        key = ("timer-action", "timer-trigger")
+        scheduler._deadlines[key] = time.monotonic() - 1
+        scheduler._tick()
+        self.assertEqual(submitted, [])
+        snapshot = scheduler.snapshot()
+        self.assertEqual(snapshot["skipped_overlaps"], 1)
+        self.assertGreater(scheduler._deadlines[key], time.monotonic())
+
+    def test_inactive_action_allows_due_timer(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+        submitted = []
+        scheduler = NativeActionTimerScheduler(
+            Store(), lambda *args, **kwargs: submitted.append(args) or "job",
+            active_check=lambda action_id: False,
+        )
+        scheduler._safety_check = lambda: True
+        scheduler._tick()
+        scheduler._deadlines[("timer-action", "timer-trigger")] = time.monotonic() - 1
+        scheduler._tick()
+        self.assertEqual(len(submitted), 1)
+        self.assertEqual(scheduler.snapshot()["skipped_overlaps"], 0)
+
     def test_stop_joins_scheduler_thread(self):
         class Store:
             def snapshot(self):
