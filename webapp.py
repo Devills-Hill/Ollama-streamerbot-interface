@@ -46,7 +46,7 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
-from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
+from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
@@ -4718,9 +4718,23 @@ class Handler(BaseHTTPRequestHandler):
                                 DATA_DIR, active_path, payload["filename"],
                                 final_preview["sha256"], final_preview["active_sha256"],
                             )
+                    except JournalRestoreDurabilityUncertain as exc:
+                        LOG.error("Invocation journal replacement is visible but directory durability is uncertain.")
+                        append_audit_event("native_action_invocation_journal_restore_durability_uncertain")
+                        self.send_json(503, {
+                            "error": "The journal file was replaced, but the filesystem did not confirm directory durability. Keep the application stopped, preserve the reported backup, and do not assume the replacement will survive a power loss. Verify the journal and restart only after filesystem health is confirmed.",
+                            "replacement_visible": True,
+                            "durability_confirmed": False,
+                            "restart_required": True,
+                            "replayed": False,
+                            "filename": exc.filename,
+                            "sha256": exc.sha256,
+                            "active_backup": exc.active_backup,
+                        })
+                        return
                     except Exception as exc:
                         LOG.warning("Invocation journal restoration aborted safely: %s", type(exc).__name__)
-                        self.send_json(409, {"error": "Validated journal restoration failed safely. The preserved evidence remains unchanged; restart is still required."})
+                        self.send_json(409, {"error": "Validated journal restoration failed before installation. The preserved evidence remains unchanged; restart is still required."})
                         return
                 append_audit_event("native_action_invocation_journal_restored")
                 self.send_json(200, result)
