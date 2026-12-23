@@ -648,3 +648,16 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Full parity still open: categorized searchable sub-action palette, trigger-specific guided forms, favorites, drag-and-drop, context menus, clipboard, keyboard parity, undo/redo, draft recovery and import/export.
 - [ ] Tests remain committed but unexecuted; browser interaction checks remain open. No GitHub Actions were used.
 - [ ] Next: replace raw JSON configuration textareas with schema-driven guided forms and build the searchable categorized sub-action palette. Keep definitions inert until the runtime execution safety architecture is ready.
+
+
+### Supplied Actions reference archive reviewed — December 23, 2026
+
+- [x] Reviewed the user-supplied reference archive's feature register, architecture baseline, Core sub-action inventory, reviewed trigger sample, contract audit, action-definition persistence and execution code.
+- [x] Recorded the transferable findings and limitations in `docs/NATIVE_ACTIONS_REFERENCE_AUDIT.md`.
+- [x] Confirmed the archive contains inventory metadata for 82 Core sub-action pages and a reviewed sample containing all 37 Core trigger pages; the full reference corpus includes 422 sub-action and 455 trigger pages across active and deferred categories.
+- [x] Identified reusable design patterns: documentation-keyed executor contracts, explicit execution-flow outcomes, per-step result records, cancellation propagation, separate action/instance identity, and distinct argument versus variable contexts.
+- [x] Recorded critical gaps in the supplied implementation: its engine is sequential only; queue scheduling, trigger dispatch, durable history, nested invocation and loop ownership are not complete. Its SQLite JSON entity is an internal definition model, not an upstream export DTO.
+- [ ] Transfer the active Core/Twitch/OBS metadata into a versioned local catalogue with provenance and explicit extraction/verification status. Do not infer serialized fields or runtime behavior from documentation labels.
+- [ ] Replace the limited hard-coded editor palette with a categorized searchable catalogue and schema-driven forms.
+- [ ] Continue toward a native execution engine in separate safety-reviewed layers; do not copy the reference runtime wholesale or enable public side effects before local tests and browser checks.
+- [ ] The archive review did not execute either project's code or tests and does not establish 1:1 behavioral compatibility. No GitHub Actions were used.
