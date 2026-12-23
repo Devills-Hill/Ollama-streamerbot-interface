@@ -87,6 +87,14 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         step = {"id": step_id, "type": kind, "enabled": enabled,
                 "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
                 "config": config, "weight": weight}
+        if kind == "chat.send":
+            message = config.get("message")
+            if not isinstance(message, str) or not message.strip() or len(message) > 1000:
+                raise ValueError("Chat send requires a non-empty message of at most 1000 characters.")
+            if "platform" in config and config["platform"] not in {"twitch", "youtube", "kick"}:
+                raise ValueError("Chat send platform is unsupported.")
+            if set(config) - {"message", "platform"}:
+                raise ValueError("Chat send contains unsupported configuration fields.")
         if kind == "delay":
             ms = config.get("milliseconds")
             if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
