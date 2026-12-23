@@ -407,8 +407,8 @@ class RecoveryCheckpointOutbox:
     def export_backup(self):
         import hashlib
         with self._lock:
-            if self._restore_degraded:
-                raise OSError("Checkpoint outbox restore durability is uncertain.")
+            if self._restore_degraded or self._storage_degraded:
+                raise OSError("Checkpoint outbox persistence is degraded; restart and inspect on-disk state.")
             document = self._validate_document(self._document)
             backup = {
                 "schema_version": 1,
@@ -446,8 +446,8 @@ class RecoveryCheckpointOutbox:
         import hashlib
         document, backup_id = self._validate_backup(backup)
         with self._lock:
-            if self._restore_degraded:
-                raise OSError("Checkpoint outbox restore durability is uncertain.")
+            if self._restore_degraded or self._storage_degraded:
+                raise OSError("Checkpoint outbox persistence is degraded; restart and inspect on-disk state.")
             active_hash = hashlib.sha256(self._canonical(self._document)).hexdigest()
             material = {"backup_id": backup_id, "active_sha256": active_hash, "active_revision": self._document["revision"]}
             preview_id = hashlib.sha256(self._canonical(material)).hexdigest()
@@ -505,8 +505,8 @@ class RecoveryCheckpointOutbox:
             raise ValueError("Restore preview identifier is invalid.")
         document, _ = self._validate_backup(backup)
         with self._lock:
-            if self._restore_degraded:
-                raise OSError("Checkpoint outbox restore durability is uncertain.")
+            if self._restore_degraded or self._storage_degraded:
+                raise OSError("Checkpoint outbox persistence is degraded; restart and inspect on-disk state.")
             if self._inflight:
                 raise RuntimeError("Checkpoint delivery is in flight; wait for it to finish before restoring.")
             preview = self.preview_restore(backup)
@@ -544,6 +544,7 @@ class RecoveryCheckpointOutbox:
             writer = object.__new__(type(self))
             writer.path = self.path
             writer._document = document
+            writer._storage_degraded = False
             try:
                 writer._save()
             except OSError:
