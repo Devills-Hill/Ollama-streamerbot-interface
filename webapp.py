@@ -2765,6 +2765,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(500, {"error": "Native action definitions could not be loaded safely."})
         elif self.path == "/api/v1/actions/subaction-sets/health":
             self.send_json(200, REUSABLE_SUBACTION_SET_STORE.inspect())
+        elif self.path == "/api/v1/actions/subaction-sets/recovery/preview":
+            self.send_json(200, REUSABLE_SUBACTION_SET_STORE.recovery_preview())
         elif self.path == "/api/v1/actions/subaction-sets":
             try:
                 document = REUSABLE_SUBACTION_SET_STORE.snapshot()
@@ -5751,6 +5753,21 @@ class Handler(BaseHTTPRequestHandler):
                     "action_id_hash": hashlib.sha256(payload["action_id"].encode("utf-8")).hexdigest()[:16],
                 })
                 self.send_json(200, {"deleted": True, "revision": stored["revision"], "actions": stored["actions"]})
+                return
+            if self.path == "/api/v1/actions/subaction-sets/recovery/restore":
+                if not isinstance(payload, dict) or set(payload) != {"expected_fingerprint", "confirmation"}:
+                    raise ValueError("Reusable set recovery requires a fingerprint and exact confirmation.")
+                try:
+                    result = REUSABLE_SUBACTION_SET_STORE.restore_last_good(
+                        payload["expected_fingerprint"], payload["confirmation"])
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Reusable-set storage changed after recovery preview. Inspect it again.", "conflict": True})
+                        return
+                    raise
+                append_audit_event("native_reusable_subaction_sets_restored", {
+                    "set_count": result["set_count"], "restored_fingerprint": result["restored_fingerprint"]})
+                self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/subaction-sets/import":
                 if not isinstance(payload, dict) or set(payload) != {"bundle", "expected_revision", "conflict"}:
