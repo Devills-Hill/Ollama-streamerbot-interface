@@ -1,0 +1,156 @@
+# V1.5 Roadmap — Platform Independence
+
+> Status: planning baseline; no V1.5 implementation or release acceptance is implied by this document.
+> Branch: `develop`
+> Scope: make the application own its event, command, redemption, response and output lifecycle, with Streamer.bot as an optional provider adapter.
+> Repository constraint: this roadmap applies only to `Devills-Hill/Ollama-streamerbot-interface`.
+
+## Product objective
+
+Remove Streamer.bot as a mandatory runtime dependency. The application must be able to connect directly to supported streaming platforms, receive their events, evaluate native Commands & Redeems profiles, generate configured values, produce responses and deliver chat output.
+
+Streamer.bot remains supported as an optional compatibility/integration provider for users who want its broader automation ecosystem. Disconnecting or not installing Streamer.bot must not disable native platform features.
+
+V1.5 builds on the V1.4 Commands & Redeems domain work. It must not bypass or replace the V1.4 safety, profile, preview, cooldown, permission, RNG, idempotency or migration requirements.
+
+## Architectural direction
+
+Introduce provider-neutral domain contracts between platform adapters and the existing application services:
+
+```text
+ Twitch / Kick / YouTube / Streamer.bot (optional)
+                     |
+             Provider adapters
+       auth, events, discovery, output
+                     |
+             Normalized event bus
+                     |
+       Commands & Redeems / Event services
+                     |
+       profiles, permissions, cooldowns,
+          rate limits, idempotency, RNG
+                     |
+          response / inference service
+                     |
+             Output dispatcher
+                     |
+       platform-specific chat transports
+```
+
+- The domain layer must not import provider SDKs or depend on provider-specific payload structures.
+- Provider adapters translate documented provider payloads into versioned, validated normalized event contracts.
+- Every normalized event retains provider/platform identity and a provider-scoped delivery identity when the provider supplies one. Never fabricate an exactly-once guarantee when the provider has no stable event ID.
+- Profile identity is platform-aware and stable (provider + platform + resource identity). Display names are labels, not primary keys.
+- A profile may target one platform or an explicitly configured set of platforms. Do not assume commands, reward systems, permissions or output capabilities are identical across platforms.
+- Inbound event intake must remain responsive; inference and output run through bounded asynchronous workers.
+- Global safety controls, emergency stop, outbound permissions, privacy settings and rate limits remain authoritative for every provider.
+- No subprocess, shell/Python passthrough, second competing listener, arbitrary action execution or GitHub Actions.
+
+## V1.5 scope and delivery order
+
+### Phase 0 — V1.4 readiness and architecture gate
+
+- Complete and validate the V1.4 native Commands & Redeems subsystem before migrating its transport assumptions.
+- Audit the existing runtime, settings, token storage, output transport, generic Events & reactions, runtime-reply API and legacy Streamer.bot script call graph.
+- Define provider-neutral contracts for connection state, authentication, capabilities, event envelopes, command/reward discovery, outbound chat, errors and reconnect.
+- Define a capability matrix per provider and feature. Unsupported capabilities must be shown as unsupported, not simulated.
+- Document token scopes, refresh/revocation behavior, secret storage, data retention and account/channel ownership requirements.
+- Keep Streamer.bot as the active supported route until each direct provider feature passes acceptance. No premature removal of existing functionality.
+
+### Phase 1 — Provider framework and application-owned event engine
+
+- Add a provider registry and lifecycle manager (connect, authenticate, disconnect, reconnect, health, capability reporting).
+- Add versioned normalized event contracts for chat messages, commands, redemptions/rewards, follows, subscriptions and stream lifecycle events where supported.
+- Add a bounded event bus with provider-scoped deduplication, backpressure, queue diagnostics and graceful shutdown.
+- Reuse V1.4 profile, validation, permissions, cooldowns, rate limits, RNG and dispatch services through provider-neutral interfaces.
+- Keep provider-specific identity and attribution explicit; never substitute broadcaster identity for the triggering viewer/redeemer.
+- Add safe offline fixtures and replay tests. Replay and preview must never send live messages or mutate platform state.
+- Make the event engine operate with no Streamer.bot connection configured.
+
+### Phase 2 — Native Twitch MVP
+
+Twitch is the first direct provider and the reference implementation.
+
+- Implement official Twitch OAuth authorization for the required broadcaster/bot roles and least-privilege scopes.
+- Store and refresh credentials using the application's existing secure secret-storage conventions; never expose tokens in profile APIs, logs or browser state.
+- Implement supported EventSub WebSocket/event delivery with reconnect, session recovery, subscription reconciliation and documented event validation.
+- Implement native Twitch chat input and chat message output using the currently supported official interfaces.
+- Implement command matching and response execution using the shared Commands & Redeems profile engine. Commands are application-managed; they must not require a Streamer.bot command definition.
+- Implement channel point reward discovery/management and redemption intake only for capabilities and OAuth scopes officially supported by the selected Twitch APIs.
+- Preserve correct redeemer, broadcaster, reward and redemption status attribution.
+- Surface missing scopes, revoked authorization, unavailable reward management and platform limits as actionable UI states.
+- Add controlled live acceptance for chat, commands, rewards and output, including duplicate/reconnect behavior and emergency stop.
+
+### Phase 3 — Commands & Redeems platform-neutral UX
+
+- Extend Commands & Redeems discovery to show provider/platform filters and per-platform availability.
+- Allow users to create application-native commands without first creating them in Streamer.bot.
+- Support provider-specific command registration only where a platform officially exposes it; otherwise document that the command is recognized by the application while listening to chat.
+- Bind reward profiles to platform reward IDs and preserve platform-specific constraints such as title, cost, user input and redemption status.
+- Allow a shared response profile to be reused across platforms only by explicit user choice; retain platform-specific overrides and capability validation.
+- Display connection, discovery, authorization, event, cooldown, response and delivery diagnostics by provider.
+- Keep unknown, disabled, malformed, unauthorized, duplicate and unsupported events silent.
+
+### Phase 4 — Streamer.bot becomes optional
+
+- Refactor the existing StreamerBotConnection into the optional Streamer.bot provider adapter without breaking its existing connection/settings workflow.
+- Preserve the existing Streamer.bot discovery, event subscriptions, command/redeem compatibility and output behavior while routing normalized events into the shared engine.
+- Add provider selection and clear status for native platform connections versus Streamer.bot.
+- Prevent double processing when the same platform event can arrive through both a direct provider and Streamer.bot. Use verified event identities where possible; otherwise require an explicit single-source selection and fail safe.
+- Support migration of existing Streamer.bot command/redeem profiles into platform-aware application profiles as disabled drafts, preserving prompts, templates, RNG and limits.
+- Do not delete the Streamer.bot adapter or Python passthrough until V1.4 migration/retirement acceptance and V1.5 parity gates are met.
+- Streamer.bot-only capabilities (for example custom actions) remain clearly labelled as requiring Streamer.bot; they must not be presented as native platform capabilities.
+
+### Phase 5 — Additional platform adapters
+
+- Add Kick and YouTube only against their current official, documented APIs and supported account capabilities.
+- For each provider, document authentication, event transport, command recognition/registration, reward/redemption support, chat output, rate limits, reconnect and identity semantics before implementation.
+- Implement only verified features. Where a platform lacks a capability, provide a precise unsupported/limited state and a safe alternative where one exists.
+- Reuse the same normalized event and profile contracts; do not copy the command/redeem business logic into provider-specific modules.
+- Require provider-specific contract fixtures, security tests and controlled live acceptance before enabling a feature by default.
+
+### Phase 6 — Documentation, migration and release hardening
+
+- Add setup and troubleshooting guides for native platform connections, OAuth scopes, token revocation, provider limitations and optional Streamer.bot usage.
+- Provide export/backup and migration verification for profiles and platform bindings.
+- Add upgrade tests for existing Streamer.bot-only installations; preserve settings and avoid surprise connection changes.
+- Verify startup, shutdown, reconnect, offline mode, queue saturation, expired tokens, revoked scopes, API failures and partial provider outages.
+- Remove any remaining mandatory Streamer.bot assumptions only after a clean-install test succeeds with no Streamer.bot configured.
+- Retain generic Events & reactions and the general runtime-reply API unless a separate usage audit proves them obsolete.
+
+## Security and reliability requirements
+
+- OAuth uses least privilege and explicit consent; tokens are stored encrypted/using the established secret mechanism and redacted from all diagnostics.
+- Validate provider signatures, session ownership and documented payload schemas where the provider protocol requires them.
+- Treat chat, command arguments, reward titles, user input and external metadata as untrusted data.
+- Enforce global outbound safety and emergency stop at the final delivery boundary, regardless of provider.
+- Use bounded queues, timeouts, retry budgets and dead-letter/suppression diagnostics. Retries must not reroll RNG or create duplicate public output.
+- Never claim exactly-once delivery without a provider-supported idempotency mechanism. Prefer at-most-once public delivery when identity is ambiguous.
+- Keep user identity, channel identity, broadcaster identity and redeemer identity as separate typed fields.
+- Avoid logging raw event packets or credential-bearing request/response data.
+
+## Acceptance criteria
+
+- A clean installation can connect directly to Twitch, receive supported events, execute an application-native command profile, process supported channel point redemptions and send a response without Streamer.bot installed or running.
+- The same Commands & Redeems profile engine, permissions, cooldowns, RNG and safety controls are used by native Twitch and optional Streamer.bot event sources.
+- Streamer.bot can be disconnected without disabling native Twitch features.
+- The application can run its event engine with no Streamer.bot configuration.
+- Platform capability gaps are explicit; no undocumented endpoints or invented event fields are used.
+- Reconnect, duplicate delivery, expired/revoked tokens, missing scopes, malformed events, queue saturation, offline preview and emergency stop are covered by regression tests.
+- Cross-provider event attribution and output routing are verified in controlled tests; ambiguous duplicate sources fail safe.
+- Existing installations upgrade without losing Streamer.bot configuration or silently enabling migrated profiles.
+- Kick and YouTube are marked complete only after their own documented contract and live acceptance gates pass.
+- No GitHub Actions are added or used.
+
+## Explicit non-goals
+
+- Replacing OBS or requiring users to abandon Streamer.bot for its broader automation features.
+- Promising feature parity across Twitch, Kick and YouTube where their APIs differ.
+- Arbitrary platform account actions driven by model output or user-authored prompts.
+- Removing generic event reactions, the runtime-reply API or Streamer.bot compatibility without a usage and migration audit.
+
+## Relationship to earlier roadmaps
+
+- V1.3 records the original architectural direction for native Commands & Redeems.
+- V1.4 remains the delivery roadmap for completing the native Commands & Redeems subsystem using the existing Streamer.bot connection as its initial provider.
+- V1.5 is the follow-on roadmap for removing Streamer.bot as a mandatory dependency and adding direct platform providers. V1.5 does not imply that V1.4 is complete.
