@@ -48,7 +48,7 @@ from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
 from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, JournalEvidenceChecksumMismatch, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, inspect_pre_restore_backups, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
-from action_recovery_audit import RecoveryAuditStore, RecoveryAuditIntegrityError
+from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditIntegrityError
 from recovery_checkpoint_webhook import CheckpointWebhookPublisher
 from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox, inspect_pre_restore_evidence
 from action_queue import QueueSchedulerError
@@ -136,6 +136,13 @@ SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
 AUDIT_FILE = DATA_DIR / "audit.jsonl"
 RECOVERY_AUDIT_STORE = RecoveryAuditStore(DATA_DIR / "invocation-recovery-audit.jsonl")
+try:
+    RECOVERY_AUDIT_ANCHOR = RecoveryAuditAnchorStore(DATA_DIR / "recovery-audit-checkpoint-anchor.json")
+    RECOVERY_AUDIT_ANCHOR_ERROR = None
+except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+    RECOVERY_AUDIT_ANCHOR = None
+    RECOVERY_AUDIT_ANCHOR_ERROR = "storage_or_integrity_error"
+    LOG.error("Recovery audit checkpoint anchor failed startup validation; external delivery is disabled.")
 RECOVERY_CHECKPOINT_PUBLISHER = CheckpointWebhookPublisher(
     os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL", "").strip(),
     os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET", ""),
@@ -164,8 +171,13 @@ def _process_recovery_checkpoint_outbox_once() -> bool:
         return False
     try:
         delivery = RECOVERY_CHECKPOINT_PUBLISHER.publish(checkpoint)
+        delivered = delivery.get("delivery_state") == "delivered"
+        if delivered:
+            if RECOVERY_AUDIT_ANCHOR is None:
+                raise RecoveryAuditIntegrityError("Recovery audit checkpoint anchor is unavailable.")
+            RECOVERY_AUDIT_ANCHOR.pin(checkpoint, RECOVERY_AUDIT_STORE)
         RECOVERY_CHECKPOINT_OUTBOX.finish_attempt(
-            delivery.get("delivery_state") == "delivered",
+            delivered,
             delivery.get("last_error_category"),
         )
     except (OSError, ValueError):
@@ -183,6 +195,14 @@ def _start_recovery_checkpoint_outbox_worker() -> None:
     # Validate every retained pending/delivered/exhausted checkpoint against
     # the current local audit chain before allowing restored state to publish.
     try:
+        if RECOVERY_AUDIT_ANCHOR is None:
+            LOG.error("Recovery audit checkpoint anchor is unavailable; delivery is blocked.")
+            return
+        anchor_state = RECOVERY_AUDIT_ANCHOR.verify(RECOVERY_AUDIT_STORE)
+        if anchor_state.get("status") == "mismatch":
+            RECOVERY_CHECKPOINT_OUTBOX.mark_checkpoint_integrity_degraded()
+            LOG.error("The active recovery audit chain does not match its independently retained checkpoint anchor.")
+            return
         integrity = RECOVERY_CHECKPOINT_OUTBOX.verify_against_audit(
             RECOVERY_AUDIT_STORE.verify_checkpoint
         )
