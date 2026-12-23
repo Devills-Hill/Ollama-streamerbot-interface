@@ -3333,3 +3333,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep the recovery directory pinned and reject source replacement, symlink substitution, permission changes, concurrent writes and digest mismatches.
 - [x] Add deterministic fault-injection tests for ctime changes during backup inventory and candidate creation; assert source evidence remains unchanged and no candidate is published on race detection.
 - [ ] Execute journal/webapp/dashboard tests locally and exercise concurrent replacement/write races on deployment storage. No GitHub Actions.
+
+
+### Native Actions — invocation journal recovery transaction audit — December 23, 2026
+
+- [x] Add a strict audit metadata allowlist for recovery transaction filenames, SHA-256 fingerprints, preview IDs, outcomes, bounded error categories and the explicit non-replay marker; reject unknown keys, unsafe filenames and malformed digests.
+- [x] Record verified source backup and generated candidate fingerprints when a candidate is created; record candidate/active journal fingerprints and preview ID when an operator confirms restoration.
+- [x] Record terminal installation outcome, exact installed candidate digest, and the forensic backup filename/digest created from the previous active journal; distinguish confirmed durability from visible-but-uncertain replacement and aborted/failed attempts.
+- [x] Expose only native invocation recovery events through an authenticated, bounded read API; ordinary audit events remain metadata-free and recovery metadata is filtered again on read.
+- [x] Add an Actions → History recovery audit panel showing timestamps, selected source, candidate fingerprint, preview and active fingerprints, outcome and retained active-backup fingerprint.
+- [x] Add tests for metadata allowlisting, secret exclusion, audit writer validation, recovery-only API filtering and bounded limits.
+- [ ] Execute webapp and dashboard tests locally and verify audit rotation/retention behavior on deployment storage. No GitHub Actions.
