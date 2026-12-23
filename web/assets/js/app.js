@@ -6139,6 +6139,7 @@ void initialiseDashboardAccess();
    const timers=health.timers||{};
    line("Timer scheduler",timers.status||"unknown");
    line("Tracked timer triggers",timers.tracked_triggers??0);
+   line("Timer ticks skipped (action already active)",timers.skipped_overlaps??0);
    line("Timer polling",timers.poll_seconds??"—");
    if(timers.last_error)line("Last timer error",timers.last_error);
    if(Array.isArray(timers.next_fires)){
