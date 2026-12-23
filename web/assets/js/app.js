@@ -5356,7 +5356,7 @@ void initialiseDashboardAccess();
   if(operation==="delete"&&!window.confirm("Delete "+set.size+" selected "+(kind==="trigger"?"trigger(s)":"sub-action(s)")+" from this draft?"))return;
   const items=kind==="trigger"?action.triggers:action.subactions;process(items);
   if(kind==="subaction"&&operation==="delete")set.forEach(id=>state.selectedSetStepIds.delete(id));
-  set.clear();markDirty();renderDetail();status("Bulk "+operation+" applied to "+(kind==="trigger"?"triggers":"sub-actions")+". Save action to persist.");
+  set.clear();if(kind==="subaction")state.selectedSetStepIds.clear();markDirty();renderDetail();status("Bulk "+operation+" applied to "+(kind==="trigger"?"triggers":"sub-actions")+". Save action to persist.");
  };
  const bindBulkControls=kind=>{
   byId("actions-"+kind+"-select-all").addEventListener("click",()=>{const action=selected();if(!action)return;collectIds(kind==="trigger"?action.triggers:action.subactions,kind,[]).forEach(id=>selectionSet(kind).add(id));renderDetail()});
