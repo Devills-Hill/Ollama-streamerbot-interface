@@ -5426,12 +5426,17 @@ void initialiseDashboardAccess();
   });
  };
  const findNestedStep=(items,id)=>{for(const step of items||[]){if(step.id===id)return step;const found=findNestedStep(step.children,id)||findNestedStep(step.else_children,id);if(found)return found}return null};
+ const consumeInsertionTarget=action=>{
+  let target=action.subactions;
+  const elseId=state.targetElseId,groupId=state.targetGroupId;
+  state.targetElseId=null;state.targetGroupId=null;
+  if(elseId){const parent=findNestedStep(action.subactions,elseId);if(parent?.type==="condition"){if(!Array.isArray(parent.else_children))parent.else_children=[];return parent.else_children}return target}
+  if(groupId){const parent=findNestedStep(action.subactions,groupId);if(parent&&Array.isArray(parent.children))return parent.children}
+  return target;
+ };
  const quickAddStep=type=>{
   const action=selected();if(!action)return;
-  let target=action.subactions;
-  if(state.targetElseId){const parent=findNestedStep(action.subactions,state.targetElseId);if(parent){parent.else_children=parent.else_children||[];target=parent.else_children}state.targetElseId=null}
-  else if(state.targetGroupId){const parent=findNestedStep(action.subactions,state.targetGroupId);if(parent&&Array.isArray(parent.children))target=parent.children;state.targetGroupId=null}
-  appendStep(target,type,"");markDirty();renderDetail();
+  appendStep(consumeInsertionTarget(action),type,"");markDirty();renderDetail();
  };
 
  const setEnabled=enabled=>{
@@ -6020,13 +6025,11 @@ void initialiseDashboardAccess();
  renderSubactionHelp(byId("actions-step-type").value);
  byId("actions-add-step").addEventListener("click",()=>{
   const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();
-  let target=a.subactions;if(state.targetElseId){const parent=findNestedStep(a.subactions,state.targetElseId);if(parent){parent.else_children=parent.else_children||[];target=parent.else_children}state.targetElseId=null}else if(state.targetGroupId){const parent=findNestedStep(a.subactions,state.targetGroupId);if(parent&&Array.isArray(parent.children))target=parent.children;state.targetGroupId=null}
-  appendStep(target,type,value);byId("actions-step-value").value="";markDirty();renderDetail();
+  appendStep(consumeInsertionTarget(a),type,value);byId("actions-step-value").value="";markDirty();renderDetail();
  });
  byId("actions-add-group").addEventListener("click",()=>{
   const a=selected();if(!a)return;const group={id:"group-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"group",enabled:true,name:"New group",config:{random:false},children:[]};
-  let target=a.subactions;if(state.targetElseId){const parent=findNestedStep(a.subactions,state.targetElseId);if(parent&&parent.type==="condition"){parent.else_children=Array.isArray(parent.else_children)?parent.else_children:[];target=parent.else_children}state.targetElseId=null}else if(state.targetGroupId){const parent=findNestedStep(a.subactions,state.targetGroupId);if(parent&&Array.isArray(parent.children))target=parent.children;state.targetGroupId=null}
-  target.push(group);markDirty();renderDetail();
+  consumeInsertionTarget(a).push(group);markDirty();renderDetail();
  });
  renderQuickAdd();
  document.querySelector('[data-tab-link="actions"],#tab-actions')?.addEventListener("click",()=>{if(!state.loaded){state.loaded=true;void load()}});
