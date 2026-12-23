@@ -135,3 +135,9 @@ The receiver must maintain a durable latest accepted pair of `(sequence, head)`,
 The acknowledgement remains `X-Invocation-Checkpoint-Ack: <incoming checkpoint_id>`. A matching acknowledgement proves only that the receiver claims to have durably accepted that exact checkpoint identifier. It does not by itself prove monotonicity; monotonic sequence/head enforcement is a receiver responsibility and must be verified independently. Preserve the receiver's accepted checkpoint history and latest pair across restarts.
 
 The sender also prevents stale enqueue/requeue locally and treats a regenerated checkpoint with the same sequence and head as already represented. These protections reduce accidental regression but cannot protect against a receiver that ignores the monotonicity contract.
+
+## Startup validation against the local audit chain
+
+Before the checkpoint delivery worker starts, the application verifies every retained outbox checkpoint (pending, delivered and exhausted) against the current local recovery-audit hash chain. A checkpoint must match an actual prefix of that chain. If any retained checkpoint is ahead of the local chain, belongs to a different chain, or cannot be verified because the audit store is unavailable, the outbox enters a checkpoint-integrity-degraded state and delivery is blocked. Do not clear the warning by deleting the outbox or editing checkpoint fields; preserve the outbox and audit evidence and investigate the mismatch.
+
+After successful verification, the application enqueues the newest local audit head before starting the worker. This ensures a valid older pending prefix is superseded by the latest local checkpoint before any network request can begin. Restored pending checkpoints are never delivered before this startup check. The validation is repeated on every fresh process start; a successful earlier restore preview alone is not sufficient proof that the checkpoint still matches the active audit chain.
