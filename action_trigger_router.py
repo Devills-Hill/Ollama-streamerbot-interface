@@ -166,7 +166,12 @@ class NativeActionTriggerRouter:
             triggers = action.get("triggers", [])
             if not isinstance(triggers, list):
                 continue
-            if any(isinstance(trigger, Mapping) and trigger.get("enabled") is True
-                   and self._matches(trigger, event) for trigger in triggers):
-                matches.append((action_id, ExecutionContext(arguments=arguments)))
+            matched_trigger_types = sorted({
+                trigger.get("type") for trigger in triggers
+                if isinstance(trigger, Mapping) and trigger.get("enabled") is True
+                and self._matches(trigger, event)
+            })
+            if matched_trigger_types:
+                action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
+                matches.append((action_id, ExecutionContext(arguments=action_arguments)))
         return matches
