@@ -700,5 +700,33 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertIsNone(box.snapshot()["pending"])
 
 
+    def test_regenerated_checkpoint_with_same_delivered_head_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            box.claim_due()
+            box.finish_attempt(True)
+            regenerated = dict(CHECKPOINT, created_at="2026-12-23T13:00:00+00:00")
+            self.assertNotEqual(regenerated["checkpoint_id"], CHECKPOINT["checkpoint_id"])
+            self.assertFalse(box.enqueue(regenerated))
+            self.assertIsNone(box.snapshot()["pending"])
+
+    def test_regenerated_checkpoint_with_same_pending_head_does_not_replace_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            regenerated = dict(CHECKPOINT, created_at="2026-12-23T13:00:00+00:00")
+            self.assertFalse(box.enqueue(regenerated))
+            self.assertEqual(box.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
+
+    def test_same_sequence_with_different_chain_head_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            fork = dict(CHECKPOINT, head="c" * 64, checkpoint_id="d" * 64)
+            with self.assertRaises(ValueError):
+                box.enqueue(fork)
+
+
 if __name__ == "__main__":
     unittest.main()
