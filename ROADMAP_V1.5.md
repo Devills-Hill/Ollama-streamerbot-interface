@@ -938,3 +938,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Advertise the native `channel.follow` capability and add fixture coverage for subscription body, normalization, broadcaster mismatch, websocket delivery, mapping and action dispatch.
 - [ ] Tests are committed but have not been executed in this remote session. No live Twitch OAuth/EventSub acceptance or browser test has been performed. No GitHub Actions.
 - [ ] Next: implement native subscription notifications, then raids and reward redemptions; review OAuth migration messaging and capability behavior when individual event scopes are unavailable.
+
+
+### Native Twitch incoming raid EventSub — December 23, 2026
+- [x] Add the `channel.raid` v1 WebSocket subscription scoped to the configured target broadcaster. Twitch documents this event as requiring no event-specific authorization scope.
+- [x] Validate notification type, actual EventSub message ID, exact target broadcaster, source/target identities and bounded non-negative viewer count.
+- [x] Normalize and map incoming raids to the native runtime `Raid` event while preserving source broadcaster, target channel, viewer count and provider delivery identity.
+- [x] Route native raid events into the Actions trigger dispatcher with the existing live-stream, session-generation, action-enabled, Offline mode and emergency-stop interlocks.
+- [x] Add fixture coverage for subscription setup, valid normalization, target mismatch, invalid viewer count, WebSocket delivery, runtime mapping and guarded Actions dispatch.
+- [ ] Tests are committed but have not been executed in this remote session. No live Twitch EventSub or browser acceptance test has been performed. No GitHub Actions.
+- [ ] Next: subscription notifications require a separately designed broadcaster authorization grant for `channel:read:subscriptions`; do not assume the bot moderator's chat token is authorized as the broadcaster. Then implement reward redemptions with their precise authorization and reward identity contract.
