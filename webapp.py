@@ -106,6 +106,8 @@ SAFE_SETTINGS = {
     "obs_websocket_port": int,
     "stream_url": str,
     "native_twitch_viewer_lookup_enabled": bool,
+    "provider_mode": str,
+    "twitch_broadcaster_user_id": str,
     "stream_events_json": str,
     "event_response_events_json": str,
     "event_reaction_guidance_json": str,
@@ -157,6 +159,7 @@ ENUMS = {
     "personality_preset": {"Balanced companion", "Quiet observer"},
     "response_length": {"concise", "balanced", "detailed"},
     "send_platform": {"twitch", "youtube", "kick"},
+    "provider_mode": {"compatibility", "native_twitch"},
 }
 
 
@@ -302,7 +305,7 @@ SETTING_BOUNDS = {
     "trait_eccentricity": (0, 100), "humour_level": (0, 100),
 }
 
-SETTING_RESTART_KEYS = {"model", "stream_url", "stream_events_json"}
+SETTING_RESTART_KEYS = {"model", "stream_url", "stream_events_json", "provider_mode", "twitch_broadcaster_user_id"}
 
 _SETTING_NEXT_INFERENCE = {
     "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "consent_prompts_enabled",
@@ -411,7 +414,7 @@ def setting_user_help_info(key: str) -> dict:
         "inference": {"inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "context_messages", "num_ctx", "model"},
         "personality": {"custom_instructions", "consent_prompts_enabled", "personality_state", "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length", "humour_level"},
         "proactive": {"proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour"},
-        "connections": {"bot_login", "stream_url", "obs_websocket_host", "obs_websocket_port"},
+        "connections": {"bot_login", "stream_url", "obs_websocket_host", "obs_websocket_port", "provider_mode", "twitch_broadcaster_user_id"},
     }
     help_text = {
         "privacy": ("Changes what local usage or viewer information is retained. Viewer-memory retention affects stored profile lifetime; analytics is opt-in and does not retroactively erase existing records.", "Change this when enabling/disabling a privacy feature or shortening the period for which viewer information is retained."),
@@ -888,6 +891,16 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
                     or any(not isinstance(item, str) or not item or len(item) > 128 for item in action_ids)
                     or len(set(action_ids)) != len(action_ids)):
                 raise ValueError("action_allowlist_json must be a unique array of exact action IDs")
+        if key == "twitch_broadcaster_user_id":
+            value = value.strip()
+            if len(value) > 256 or any(ord(char) < 32 for char in value):
+                raise ValueError("twitch_broadcaster_user_id must be bounded text without control characters")
+            if value and not value.isdigit():
+                raise ValueError("twitch_broadcaster_user_id must be the numeric Twitch user ID")
+        if key == "provider_mode" and value == "native_twitch":
+            broadcaster = payload.get("twitch_broadcaster_user_id", current.get("twitch_broadcaster_user_id", ""))
+            if not isinstance(broadcaster, str) or not broadcaster.strip().isdigit():
+                raise ValueError("Configure the numeric Twitch broadcaster user ID before selecting native Twitch")
         if key == "obs_websocket_host":
             value = value.strip()
             if len(value) > 253 or any(char.isspace() for char in value) or any(char in value for char in "/\\\\@"):
