@@ -349,7 +349,7 @@ class QueueFairSchedulingTests(unittest.TestCase):
             return run
         try:
             scheduler.pause("default")
-            for _ in range(40):
+            for _ in range(20):
                 scheduler.submit("noisy-action", runner("noisy"), allow_concurrent=True)
             scheduler.submit("other-action", runner("other"), allow_concurrent=True)
             scheduler.resume("default")
@@ -378,7 +378,7 @@ class QueueFairSchedulingTests(unittest.TestCase):
             scheduler.configure("later", capacity=100, workers=8)
             scheduler.pause("default")
             scheduler.pause("later")
-            for _ in range(40):
+            for _ in range(20):
                 scheduler.submit("default-action", runner("default"), queue_id="default", allow_concurrent=True)
             scheduler.submit("later-action", runner("later"), queue_id="later", allow_concurrent=True)
             scheduler.resume("default")
@@ -390,3 +390,76 @@ class QueueFairSchedulingTests(unittest.TestCase):
         finally:
             release.set()
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=3)
+
+
+class QueueFailureIsolationTests(unittest.TestCase):
+    def test_failed_timed_out_and_cancelled_jobs_do_not_poison_queue(self):
+        from types import SimpleNamespace
+        scheduler = ActionQueueScheduler(default_capacity=8, default_workers=1)
+        completed = threading.Event()
+        try:
+            scheduler.pause()
+            failed_id = scheduler.submit("failing-action", lambda cancel: (_ for _ in ()).throw(RuntimeError("boom")))
+            timed_out_id = scheduler.submit("slow-action", lambda cancel: SimpleNamespace(status="timed_out"))
+            cancelled_id = scheduler.submit("cancel-action", lambda cancel: None)
+            good_id = scheduler.submit("healthy-action", lambda cancel: completed.set())
+            self.assertTrue(scheduler.cancel(cancelled_id))
+            scheduler.resume()
+            self.assertTrue(completed.wait(2))
+            jobs = {item["id"]: item for item in scheduler.snapshot(include_completed=True)["jobs"]}
+            self.assertEqual(jobs[failed_id]["status"], "failed")
+            self.assertEqual(jobs[timed_out_id]["status"], "timed_out")
+            self.assertEqual(jobs[cancelled_id]["status"], "cancelled")
+            self.assertEqual(jobs[good_id]["status"], "completed")
+            self.assertEqual(scheduler.snapshot()["queues"][0]["running"], 0)
+        finally:
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+    def test_running_cancellation_releases_worker_for_unrelated_action(self):
+        scheduler = ActionQueueScheduler(default_capacity=8, default_workers=1)
+        first_started, other_started = threading.Event(), threading.Event()
+        def cooperative(cancel):
+            first_started.set()
+            cancel.wait(2)
+        try:
+            scheduler.pause()
+            first_id = scheduler.submit("cancel-me", cooperative)
+            other_id = scheduler.submit("unrelated", lambda cancel: other_started.set())
+            scheduler.resume()
+            self.assertTrue(first_started.wait(1))
+            self.assertTrue(scheduler.cancel(first_id))
+            self.assertTrue(other_started.wait(1), "unrelated job did not run after cancellation")
+            jobs = {item["id"]: item for item in scheduler.snapshot(include_completed=True)["jobs"]}
+            self.assertEqual(jobs[first_id]["status"], "cancelled")
+            self.assertEqual(jobs[other_id]["status"], "completed")
+        finally:
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+    def test_action_queue_share_and_worker_share_limit_noisy_concurrent_action(self):
+        scheduler = ActionQueueScheduler(default_capacity=8, default_workers=4)
+        release = threading.Event()
+        noisy_started = []
+        other_started = threading.Event()
+        lock = threading.Lock()
+        def noisy(cancel):
+            with lock:
+                noisy_started.append(True)
+            release.wait(2)
+        def other(cancel):
+            other_started.set()
+            release.wait(2)
+        try:
+            scheduler.pause()
+            scheduler.submit("noisy", noisy, allow_concurrent=True)
+            scheduler.submit("noisy", noisy, allow_concurrent=True)
+            with self.assertRaises(QueueFullError):
+                scheduler.submit("noisy", noisy, allow_concurrent=True)
+            scheduler.submit("healthy", other, allow_concurrent=True)
+            scheduler.resume()
+            self.assertTrue(other_started.wait(1), "noisy action occupied every worker slot")
+            with lock:
+                self.assertLessEqual(len(noisy_started), 2)
+        finally:
+            release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=3)
+
