@@ -5656,9 +5656,9 @@ void initialiseDashboardAccess();
       operator.addEventListener("change",()=>{expected.hidden=["truthy","falsy"].includes(operator.value);markDirty()});
       const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will run only when this condition matches.")});row.append(addChild);
       readStepConfig=()=>{const result={source:source.value,name:variable.value,operator:operator.value};if(!["truthy","falsy"].includes(operator.value))result.value=JSON.parse(expected.value);return result};
+      const apply=make("button","Apply condition","secondary");apply.type="button";apply.addEventListener("click",()=>{try{step.config=readStepConfig();markDirty();status("Condition updated in the draft.")}catch(error){status("Invalid condition: "+error.message)}});row.append(apply);
      }else{
      const name=make("input");name.value=step.name||step.type;name.maxLength=160;name.setAttribute("aria-label","Sub-action name");name.addEventListener("input",()=>{step.name=name.value;markDirty()});row.append(name);
-     let readStepConfig;
      if(step.type==="moderation.ban"){
       const reason=make("textarea");reason.maxLength=500;reason.value=step.config.reason||"";reason.setAttribute("aria-label","Permanent ban reason");
       row.append(make("label","Reason (optional)"),reason);
