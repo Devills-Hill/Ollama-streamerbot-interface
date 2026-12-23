@@ -17,7 +17,7 @@ MAX_HISTORY = 100
 # the lifetime of the process; never unlink the lock file (which would permit
 # inode-split locking during concurrent startup).
 _OUTBOX_PROCESS_LOCKS = {}
-_OUTBOX_PROCESS_LOCKS_GUARD = threading.Lock()
+_OUTBOX_PROCESS_LOCKS_GUARD = threading.RLock()
 _OUTBOX_ACTIVE_INSTANCES = set()
 
 
