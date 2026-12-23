@@ -29,6 +29,7 @@ class NativeActionService:
         history: ActionExecutionHistoryStore,
         *,
         scheduler: ActionQueueScheduler | None = None,
+        invocation_journal: Any | None = None,
         executors: SubActionExecutorRegistry | None = None,
         chat_sender: Callable[[OutboundMessage, Callable[[], bool]], DeliveryResult] | None = None,
         moderation_timeout: Callable[[str, int, str, Callable[[], bool]], DeliveryResult] | None = None,
@@ -40,8 +41,10 @@ class NativeActionService:
             raise ValueError("A native action history store is required.")
         self.definitions = definitions
         self.history = history
+        if scheduler is not None and invocation_journal is not None:
+            raise ValueError("Provide either a scheduler or an invocation journal, not both.")
         self._owns_scheduler = scheduler is None
-        self.scheduler = scheduler or ActionQueueScheduler()
+        self.scheduler = scheduler or ActionQueueScheduler(invocation_journal=invocation_journal)
         self._scheduler_lock = threading.RLock()
         self._lifecycle_lock = threading.RLock()
         self._scheduler_stopped = False
