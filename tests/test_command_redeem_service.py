@@ -1,0 +1,90 @@
+"""Tests for fail-closed native dispatch service orchestration."""
+import unittest
+
+from command_redeem_service import NativeDispatchService
+
+
+def valid_profile(**updates):
+    value = {
+        "schema_version": 1, "id": "command:hello", "kind": "command",
+        "display_name": "!hello", "enabled": True, "mode": "fixed_template",
+        "template": "Hello!", "cooldown_seconds": 0,
+        "per_user_cooldown_seconds": 0, "rate_limit_per_minute": 3,
+        "permission": "everyone", "random_values": [],
+    }
+    value.update(updates)
+    return value
+
+
+class NativeDispatchServiceTests(unittest.TestCase):
+    def test_valid_event_reaches_handler_with_normalized_profile(self):
+        service = NativeDispatchService()
+        ok, reason = service.submit("delivery-1", valid_profile(),
+                                    {"kind": "command", "user_id": "viewer"})
+        self.assertEqual((ok, reason), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].profile["id"], "command:hello")
+
+    def test_invalid_profile_and_kind_mismatch_never_enqueue(self):
+        service = NativeDispatchService()
+        self.assertEqual(service.submit("delivery-1", {"bad": True}, {})[1],
+                         "invalid_profile")
+        self.assertEqual(service.submit("delivery-2", valid_profile(),
+                                        {"kind": "redeem"})[1],
+                         "event_profile_kind_mismatch")
+        self.assertEqual(service.queue.size, 0)
+
+    def test_disabled_observe_only_and_permission_denied_never_reach_handler(self):
+        for profile, resolver, expected in [
+            (valid_profile(enabled=False), None, "disabled"),
+            (valid_profile(mode="observe_only"), None, "observe_only"),
+            (valid_profile(permission="moderator"), lambda *_: False, "permission_denied"),
+        ]:
+            service = NativeDispatchService()
+            self.assertTrue(service.submit("delivery-1", profile,
+                                           {"kind": "command", "user_id": "v"})[0])
+            reached = []
+            self.assertEqual(service.run_one(reached.append,
+                                             permission_resolver=resolver),
+                             (False, expected))
+            self.assertEqual(reached, [])
+
+    def test_non_everyone_permission_without_resolver_fails_closed(self):
+        service = NativeDispatchService()
+        service.submit("delivery-1", valid_profile(permission="vip"),
+                       {"kind": "command", "user_id": "v"})
+        self.assertEqual(service.run_one(lambda _: None),
+                         (False, "permission_unverified"))
+
+    def test_context_is_bounded_and_json_safe(self):
+        service = NativeDispatchService()
+        self.assertEqual(service.submit("delivery-1", valid_profile(),
+                                        {"kind": "command", "bad": object()})[1],
+                         "invalid_context")
+        self.assertEqual(service.submit("delivery-2", valid_profile(),
+                                        {"kind": "command", "text": "x" * 17000})[1],
+                         "context_too_large")
+
+    def test_duplicate_delivery_is_suppressed(self):
+        service = NativeDispatchService()
+        context = {"kind": "command"}
+        self.assertEqual(service.submit("same-id", valid_profile(), context),
+                         (True, "queued"))
+        self.assertEqual(service.submit("same-id", valid_profile(), context),
+                         (False, "duplicate"))
+
+    def test_handler_failure_isolated(self):
+        service = NativeDispatchService()
+        service.submit("delivery-1", valid_profile(), {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _: (_ for _ in ()).throw(RuntimeError())),
+                         (False, "handler_failed"))
+        service.submit("delivery-2", valid_profile(), {"kind": "command"})
+        reached = []
+        self.assertEqual(service.run_one(reached.append)[0], True)
+        self.assertEqual(len(reached), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
