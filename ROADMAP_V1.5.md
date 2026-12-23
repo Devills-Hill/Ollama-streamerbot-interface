@@ -698,3 +698,16 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 
 - [x] Added static regression checks for the authenticated catalogue route, bounded catalogue envelope, container packaging and non-executable UI labels.
 - [ ] Execute the focused tests and perform a browser smoke test; these checks are committed but not run in this remote-only session.
+
+
+## Native action execution foundation — December 23, 2026
+
+- [x] Added explicit execution status/result records, per-step timing records and per-invocation argument/variable context.
+- [x] Added a thread-safe executor registry that requires explicit native executor registration and rejects duplicate registrations.
+- [x] Added a deterministic sequential engine with disabled-step skipping, ordered execution, sequential nested groups, cancellation checks, wall-clock/step/depth bounds and fail-closed unsupported-step handling.
+- [x] Executor exceptions and failures are represented with sanitized history messages; exception details are not copied into execution records.
+- [x] No default executors are registered. No chat, provider, filesystem, process or other public side-effect executor is enabled by this foundation.
+- [x] Added focused regression tests for ordering, unsupported steps, disabled steps/actions, sanitized failures, nested sequential groups, cancellation, limits and registry uniqueness.
+- [ ] This is an inert execution foundation, not a complete parity engine. Random groups, loops, conditions, queue scheduling, pending inspection, durable history, argument interpolation, variable scopes and all side-effect executors remain unimplemented.
+- [ ] Tests are committed but not executed in this remote GitHub-only session. No GitHub Actions were used.
+- [ ] Next: define typed execution argument/variable scope semantics and durable per-step history before registering any side-effecting executors.
