@@ -894,5 +894,37 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertTrue(outbox.snapshot()["restart_required"])
 
 
+    def test_pinned_restore_directory_descriptor_closes_when_temp_cleanup_fails(self):
+        import os
+        import stat
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            outbox = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            real_close = os.close
+            closed_directory_fds = []
+            def tracked_close(fd):
+                try:
+                    if stat.S_ISDIR(os.fstat(fd).st_mode):
+                        closed_directory_fds.append(fd)
+                except OSError:
+                    pass
+                return real_close(fd)
+            def fail_owned_temp_unlink(path, *args, **kwargs):
+                if isinstance(path, str) and path.startswith(".recovery-checkpoint-outbox-restore-"):
+                    raise OSError("injected owned temporary cleanup failure")
+                raise AssertionError("unexpected unlink")
+            with patch("recovery_checkpoint_outbox.os.replace", side_effect=OSError("injected replace failure")), \
+                 patch("recovery_checkpoint_outbox.os.unlink", side_effect=fail_owned_temp_unlink), \
+                 patch("recovery_checkpoint_outbox.os.close", side_effect=tracked_close):
+                with self.assertRaisesRegex(OSError, "injected owned temporary cleanup failure"):
+                    outbox._save_restore_document_pinned(outbox._empty())
+            self.assertTrue(closed_directory_fds)
+            for fd in closed_directory_fds:
+                with self.assertRaises(OSError):
+                    os.fstat(fd)
+            abandoned = list(Path(directory).glob(".recovery-checkpoint-outbox-restore-*.tmp"))
+            self.assertEqual(len(abandoned), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
