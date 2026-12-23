@@ -333,6 +333,33 @@ class QueueShutdownLifecycleDiagnosticsTests(unittest.TestCase):
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
 
 class QueueFairSchedulingTests(unittest.TestCase):
+    def test_repeated_action_submissions_do_not_starve_other_actions_in_same_queue(self):
+        scheduler = ActionQueueScheduler(default_capacity=100, default_workers=8)
+        started = {"noisy": 0, "other": 0}
+        lock = threading.Lock()
+        release = threading.Event()
+        other_started = threading.Event()
+        def runner(label):
+            def run(cancel):
+                with lock:
+                    started[label] += 1
+                    if label == "other":
+                        other_started.set()
+                release.wait(2)
+            return run
+        try:
+            scheduler.pause("default")
+            for _ in range(40):
+                scheduler.submit("noisy-action", runner("noisy"), allow_concurrent=True)
+            scheduler.submit("other-action", runner("other"), allow_concurrent=True)
+            scheduler.resume("default")
+            self.assertTrue(other_started.wait(1), "repeated submissions starved another action")
+            with lock:
+                self.assertLess(started["noisy"], 8)
+                self.assertEqual(started["other"], 1)
+        finally:
+            release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=3)
     def test_busy_default_queue_does_not_starve_later_queue(self):
         scheduler = ActionQueueScheduler(default_capacity=100, default_workers=8)
         started = {"default": 0, "later": 0}
