@@ -195,6 +195,16 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             self.client._welcome(sock)
 
+    def test_reconnect_welcome_survives_old_socket_closing(self):
+        old_socket = FakeSocket([(websocket.ABNF.OPCODE_CLOSE, b"")])
+        replacement = FakeSocket([
+            (websocket.ABNF.OPCODE_TEXT, json.dumps(self.welcome()))
+        ])
+        self.assertEqual(
+            self.client._welcome(replacement, old_socket=old_socket, deadline_seconds=1),
+            ("session-1", 10),
+        )
+
     def test_ping_is_answered_with_pong(self):
         sock = FakeSocket([(websocket.ABNF.OPCODE_PING, b"ping-data")])
         self.assertIsNone(self.client._read_json(sock))
