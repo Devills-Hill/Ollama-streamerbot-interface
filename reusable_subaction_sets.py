@@ -15,7 +15,7 @@ MAX_SET_BYTES = 256 * 1024
 
 
 def validate_subaction_set(value: Any) -> dict[str, Any]:
-    if not isinstance(value, dict) or set(value) - {"schema_version", "id", "name", "description", "subactions"}:
+    if not isinstance(value, dict) or set(value) - {"schema_version", "id", "name", "description", "category", "tags", "subactions"}:
         raise ValueError("Reusable sub-action set contains unsupported fields.")
     if value.get("schema_version", 1) != 1:
         raise ValueError("Unsupported reusable sub-action set schema version.")
@@ -27,6 +27,14 @@ def validate_subaction_set(value: Any) -> dict[str, Any]:
         raise ValueError("Reusable set name must be 1–160 characters.")
     if not isinstance(description, str) or len(description) > 2000:
         raise ValueError("Reusable set description must be at most 2000 characters.")
+    category = value.get("category", "General")
+    tags = value.get("tags", [])
+    if not isinstance(category, str) or not category.strip() or len(category.strip()) > 60:
+        raise ValueError("Reusable set category must be 1–60 characters.")
+    if (not isinstance(tags, list) or len(tags) > 20
+            or any(not isinstance(tag, str) or not tag.strip() or len(tag.strip()) > 32 for tag in tags)):
+        raise ValueError("Reusable set tags must contain at most 20 short text labels.")
+    tags = list(dict.fromkeys(tag.strip().casefold() for tag in tags))
     steps = _validate_steps(value.get("subactions"))
     ids: list[str] = []
     def collect(items: list[dict[str, Any]]) -> None:
@@ -37,7 +45,7 @@ def validate_subaction_set(value: Any) -> dict[str, Any]:
     if len(ids) != len(set(ids)):
         raise ValueError("Reusable set sub-action IDs must be unique.")
     normalized = {"schema_version": 1, "id": set_id, "name": name.strip(),
-                  "description": description.strip(), "subactions": steps}
+                  "description": description.strip(), "category": category.strip(), "tags": tags, "subactions": steps}
     if len(json.dumps(normalized, ensure_ascii=False).encode("utf-8")) > MAX_SET_BYTES:
         raise ValueError("Reusable sub-action set exceeds the storage limit.")
     return normalized
