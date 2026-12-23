@@ -351,3 +351,5 @@ Operational check: after an interrupted restore or continuation, refresh the che
 Inventory responses include their effective `display_limit` and `scan_limit`; dashboard wording uses those returned values rather than assuming defaults. Defaults are 16 displayed files and 4,096 examined directory entries per request.
 
 If the restore-temp inventory cannot initialize its directory iterator, the diagnostics endpoint reports the inventory as unavailable. The scanner closes its duplicated directory descriptor on this failure path and does not alter any candidate or temporary file.
+
+The inventory tolerates a candidate disappearing between enumeration and metadata inspection, but any other failure to inspect a matching candidate (for example, a permission or filesystem error) makes the inventory unavailable. It does not silently classify an incomplete inspection as clean.
