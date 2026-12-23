@@ -3592,6 +3592,18 @@ class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
         self.assertIn("const targetId=state.targetElseId||state.targetGroupId;", script)
 
 
+    def test_bulk_delete_clears_nested_insertion_target_when_ancestor_removed(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('if(kind==="subaction")clearInsertionTargetIfRemoved(items[i]);items.splice(i,1)', script)
+
+    def test_drag_reorder_preserves_target_identity_and_bulk_reorder_does_not_delete_nodes(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('const moved=items.splice(from,1)[0];const destination=from<index?index-1:index;', script)
+        self.assertIn('items.splice(destination,0,moved);draggedIndex=null;markDirty();renderDetail();', script)
+        self.assertIn('else if(operation==="up")', script)
+        self.assertIn('else if(operation==="down")', script)
+
+
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
         root = Path(webapp.__file__).parent
