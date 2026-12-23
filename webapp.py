@@ -357,6 +357,8 @@ def setting_apply_info(key: str) -> dict:
         return {"mode": "next_event", "description": "Takes effect when the next matching Streamer.bot event or queue operation is processed."}
     if key == "native_twitch_viewer_lookup_enabled":
         return {"mode": "next_viewer_lookup", "description": "The selected identity source is read from saved settings for each Twitch viewer lookup; the next lookup uses native Twitch Helix or the compatibility-provider catalogue according to this selection."}
+    if key in {"provider_mode", "twitch_broadcaster_user_id"}:
+        return {"mode": "runtime_restart", "description": "The selected provider and Twitch broadcaster identity are loaded when the chatbot runtime next starts. Stop and start the runtime to apply this provider selection."}
     if key in {"stream_url", "stream_events_json"}:
         return {
             "mode": "runtime_restart",
