@@ -249,3 +249,8 @@ class ActionHistoryHealthDiagnosticsTests(unittest.TestCase):
     def test_history_health_reports_not_configured(self):
         engine = ActionExecutionEngine(SubActionExecutorRegistry())
         self.assertEqual(engine.history_health()["status"], "not_configured")
+        class UnusedHistory:
+            def append(self, result):
+                raise AssertionError("not called")
+        configured = ActionExecutionEngine(SubActionExecutorRegistry(), history_store=UnusedHistory())
+        self.assertEqual(configured.history_health()["status"], "not_checked")
