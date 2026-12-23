@@ -2660,3 +2660,16 @@ class ReusableSubactionSetEditorTests(unittest.TestCase):
         self.assertIn('if(Array.isArray(node.children))regenerateSubactionIds(node.children)', source)
         self.assertIn('JSON.parse(JSON.stringify(item.subactions))', source)
         self.assertIn('Save the action to persist the insertion.', source)
+
+
+class ReusableSubactionSelectionTests(unittest.TestCase):
+    def test_selected_step_templates_preserve_nested_groups(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        page = (Path(webapp.__file__).parent / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('state.selectedSetStepIds.has(step.id)', source)
+        self.assertIn('state.selectedSetStepIds.add(step.id)', source)
+        self.assertIn('const collectSelectedSetSteps=(items)=>', source)
+        self.assertIn('if(step.type==="group"&&Array.isArray(step.children))', source)
+        self.assertIn('shell.children=children', source)
+        self.assertIn('actions-save-selected-subaction-set', page)
+        self.assertIn('saveSelectedStepsAsSet()', source)
