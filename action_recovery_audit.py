@@ -117,7 +117,9 @@ class RecoveryAuditStore:
                 raise RecoveryAuditIntegrityError(f"Recovery audit chain failed at record {sequence}.") from exc
             previous = digest
             records.append(entry)
-        return {"status": "healthy", "records": records, "head": previous, "next_sequence": len(records) + 1}
+        return {"status": "healthy", "records": records, "head": previous, "next_sequence": len(records) + 1,
+                "file_identity": (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns,
+                                  opened.st_ctime_ns, stat.S_IMODE(opened.st_mode))}
 
     def append(self, event: str, metadata: dict | None = None) -> dict:
         if not isinstance(event, str) or not event.startswith("native_action_invocation_") or len(event) > 64:
