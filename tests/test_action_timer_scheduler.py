@@ -123,6 +123,24 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         self.assertEqual(len(submitted), 1)
         self.assertEqual(scheduler.snapshot()["skipped_overlaps"], 0)
 
+    def test_jitter_is_positive_and_bounded(self):
+        for interval in (5, 60, 86400):
+            jitter = NativeActionTimerScheduler._jitter_for_interval(interval)
+            self.assertGreaterEqual(jitter, 0)
+            self.assertLessEqual(jitter, min(30, interval * 0.10))
+
+    def test_first_deadline_includes_bounded_jitter(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: "job")
+        scheduler._jitter_for_interval = lambda interval: 1.25
+        before = time.monotonic()
+        scheduler._tick()
+        key = ("timer-action", "timer-trigger")
+        self.assertAlmostEqual(scheduler._deadlines[key] - before, 6.25, delta=0.1)
+        self.assertEqual(scheduler.snapshot()["next_fires"][0]["jitter_seconds"], 1.25)
+
     def test_stop_joins_scheduler_thread(self):
         class Store:
             def snapshot(self):
