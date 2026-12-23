@@ -143,7 +143,8 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                          ("user_input_contains", 500)):
         if key in config:
             config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-    if "status" in config and config["status"] not in {"unfulfilled", "fulfilled", "canceled"}:
+    if "status" in config and (not isinstance(config["status"], str)
+                               or config["status"] not in {"unfulfilled", "fulfilled", "canceled"}):
         raise ValueError("Reward redemption status filter is unsupported.")
     for key in ("minimum_cost", "maximum_cost"):
         if key in config:
