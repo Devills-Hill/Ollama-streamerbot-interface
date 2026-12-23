@@ -65,6 +65,9 @@ class CheckpointWebhookPublisher:
     def publish(self, checkpoint: dict) -> dict:
         if not self._url:
             return self.snapshot()
+        checkpoint_id = checkpoint.get("checkpoint_id") if isinstance(checkpoint, dict) else None
+        if not isinstance(checkpoint_id, str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint_id):
+            raise ValueError("Checkpoint identifier is invalid.")
         payload = _canonical({"schema": "native-invocation-audit-checkpoint/v1", "checkpoint": checkpoint})
         if len(payload) > MAX_CHECKPOINT_BYTES:
             raise ValueError("Checkpoint webhook payload exceeds its size limit.")
@@ -85,6 +88,7 @@ class CheckpointWebhookPublisher:
                     "Content-Type": "application/json",
                     "X-Invocation-Checkpoint-Signature": "sha256=" + signature,
                     "X-Invocation-Checkpoint-Schema": "native-invocation-audit-checkpoint/v1",
+                    "Idempotency-Key": checkpoint_id,
                 },
                 timeout=TIMEOUT,
                 allow_redirects=False,
@@ -92,6 +96,7 @@ class CheckpointWebhookPublisher:
             )
             try:
                 status_code = response.status_code
+                acknowledgement = response.headers.get("X-Invocation-Checkpoint-Ack")
             finally:
                 response.close()
             if status_code < 200 or status_code >= 300:
@@ -100,6 +105,14 @@ class CheckpointWebhookPublisher:
                 )
                 with self._lock:
                     self._state.update({"delivery_state": "failed", "last_error_category": category})
+                return self.snapshot()
+            if acknowledgement is None:
+                with self._lock:
+                    self._state.update({"delivery_state": "failed", "last_error_category": "acknowledgement_missing"})
+                return self.snapshot()
+            if not hmac.compare_digest(str(acknowledgement), checkpoint_id):
+                with self._lock:
+                    self._state.update({"delivery_state": "failed", "last_error_category": "acknowledgement_mismatch"})
                 return self.snapshot()
         except requests.Timeout:
             with self._lock:
