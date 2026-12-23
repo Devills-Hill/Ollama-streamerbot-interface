@@ -15871,6 +15871,15 @@ def test_elgato_wave_link_connected_is_opaque_and_source_isolated():
     result = event_context_from_data(payload, "WaveLinkConnected", "Elgato")
     assert "OPAQUE EVENT: Elgato.WaveLinkConnected" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "defines no payload properties",
+        "empty objects", "generic client" if False else "client example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated JSONSchemaFaker examples", "sibling event contracts",
+        "not WebSocket payload schema", "opaque and silent",
+    ):
+        assert phrase in result
     for secret in (
         "True", "private-time", "120", "private-version", "private-instance",
         "Private Wave Link", "private-device", "Private device", "Private input",
