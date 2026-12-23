@@ -11,6 +11,20 @@ class CommandCatalogTests(unittest.TestCase):
         self.assertEqual(resolve_discovered_command_profile(
             {"command": "!HELLO"}, catalog, profiles), profiles[0])
 
+    def test_triggered_root_id_selects_provider_command_identity(self):
+        catalog = [{"id": "provider-42", "name": "!hello"},
+                   {"id": "provider-99", "name": "!other"}]
+        profiles = [{"kind": "command", "id": "streamerbot:command:provider-42"}]
+        # The command resource ID wins even if a stale/contradictory label is present.
+        self.assertEqual(resolve_discovered_command_profile(
+            {"id": "PROVIDER-42", "command": "!other"}, catalog, profiles), profiles[0])
+
+    def test_unmatched_provider_id_does_not_fall_back_to_command_label(self):
+        catalog = [{"id": "provider-42", "name": "!hello"}]
+        profiles = [{"kind": "command", "id": "streamerbot:command:provider-42"}]
+        self.assertIsNone(resolve_discovered_command_profile(
+            {"id": "unknown-provider-id", "command": "!hello"}, catalog, profiles))
+
     def test_name_fallback_is_explicit_when_provider_id_absent(self):
         catalog = [{"name": "!hello"}]
         profiles = [{"kind": "command", "id": "streamerbot:command-name:!hello",
