@@ -4,7 +4,6 @@
 > Branch: `develop`
 > Scope: make the application own its event, command, redemption, response and output lifecycle, with Streamer.bot as an optional provider adapter.
 > Repository constraint: this roadmap applies only to `the project repository`.
-> Runtime clarification: `the retired inference backend` appears only in the repository's historical name. the retired inference backend is not part of the current or target runtime architecture and must not be introduced as an inference, model-serving or platform dependency. The existing configured response/inference provider remains provider-agnostic in this roadmap.
 
 ## Product objective
 
