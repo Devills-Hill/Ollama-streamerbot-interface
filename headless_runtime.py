@@ -21,7 +21,7 @@ from llama_runtime import llama_chat_completion, llama_response_text, select_loa
 from personality import PersonalityEngine
 from character_continuity import load_curiosity_context, read_curiosity_store_file
 from streamerbot_connection import StreamerBotConnection
-from streamerbot_provider_adapter import StreamerBotProviderAdapter
+from streamerbot_provider_adapter import StreamerBotProviderAdapter, normalized_twitch_event_to_runtime
 from provider_registry import ProviderRegistry
 from provider_contracts import NormalizedEvent, OutboundMessage
 from twitch_credentials import read_twitch_credentials
@@ -1917,6 +1917,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._lock:
                 self._dropped_events += 1
             self._log("Event queue full; discarded one incoming Streamer.bot event.")
+
+    def queue_normalized_provider_event(self, event: NormalizedEvent) -> bool:
+        """Translate a supported native event and enqueue it through the bounded runtime queue."""
+        if not isinstance(event, NormalizedEvent):
+            raise ValueError("A normalized provider event is required.")
+        if event.provider != "twitch" or event.platform != "twitch":
+            raise ValueError("No native runtime event mapper is registered for this provider.")
+        runtime_event = normalized_twitch_event_to_runtime(event)
+        self._queue_event(runtime_event)
+        return True
 
     def _is_current_runtime_event(self, generation: int) -> bool:
         """Accept events for the active runtime session, independent of provider transport state."""
