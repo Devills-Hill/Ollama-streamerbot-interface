@@ -3470,6 +3470,26 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn("Changes made during Save All remain as unsaved drafts.", save_all)
         self.assertIn("Concurrent edits and remaining unsaved drafts were preserved.", save_all)
 
+    def test_delete_and_duplicate_are_blocked_while_save_all_is_in_flight(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("saveAllInFlight:false", script)
+        self.assertIn('byId("actions-delete").disabled=!enabled||state.saveAllInFlight||!selected()', script)
+        self.assertIn('byId("actions-duplicate").disabled=!enabled||state.saveAllInFlight||!selected()||state.dirty', script)
+        save_start = script.index("const saveAllDrafts=async()=>")
+        save_end = script.index("const remove=async()=>", save_start)
+        save_all = script[save_start:save_end]
+        self.assertIn("state.saveAllInFlight=true", save_all)
+        self.assertIn('byId("actions-delete").disabled=true;byId("actions-duplicate").disabled=true', save_all)
+        self.assertIn("state.saveAllInFlight=false", save_all)
+        remove_start = script.index("const remove=async()=>")
+        remove_end = script.index('byId("actions-save-subaction-set")', remove_start)
+        self.assertIn("if(state.saveAllInFlight)", script[remove_start:remove_end])
+        duplicate_start = script.index("const duplicate=async()=>")
+        duplicate_end = script.index('byId("actions-new").addEventListener', duplicate_start)
+        self.assertIn("if(state.saveAllInFlight)", script[duplicate_start:duplicate_end])
+        self.assertIn("Deletion is paused until Save All finishes.", script)
+        self.assertIn("Duplication is paused until Save All finishes.", script)
+
 
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
