@@ -68,7 +68,7 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             status, payload, _ = self.request("/api/v1/twitch/oauth/broadcaster/status")
             self.assertEqual(status, 200)
             self.assertTrue(payload["connected"])
-            self.assertEqual(payload["required_scope"], "channel:read:subscriptions")
+            self.assertEqual(payload["required_scopes"], ["channel:read:subscriptions", "channel:read:redemptions"])
             self.assertNotIn("access_token", json.dumps(payload))
             self.assertNotIn("refresh_token", json.dumps(payload))
 
