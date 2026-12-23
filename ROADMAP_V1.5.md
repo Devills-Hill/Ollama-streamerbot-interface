@@ -243,3 +243,14 @@ The earlier statement that V1.5 implementation had not started was accurate at t
 - [x] Added adapter tests for discovery delegation, changed subscription acknowledgement and no-op reconciliation when the active subscriptions already match.
 - [ ] Execute the focused adapter, registry, provider-contract and runtime test modules; none are claimed as run.
 - [ ] Other runtime features still use the concrete compatibility connection for provider-specific requests/output. This change does not add native Twitch, generic chat delivery, or no-compatibility-provider startup. V1.4 acceptance gates remain open. No GitHub Actions were used.
+
+
+## Provider-neutral outbound chat boundary — December 23, 2026
+
+- [x] Added the validated `OutboundMessage` contract with bounded text, supported platform validation and explicit bot/internal flags.
+- [x] Added adapter-owned `send_chat`, returning a provider-neutral `DeliveryResult` with sent/retryable/unknown outcomes and redacted transport diagnostics.
+- [x] Routed both guarded runtime chat-delivery paths through the adapter. Existing runtime checks for emergency stop, Offline mode, global chat permission, feature permissions, stream/session generation, destination changes, cooldowns and proactive limits remain before the adapter call.
+- [x] Added adapter and contract tests for successful delivery, disconnected/retryable delivery, redacted failure details and outbound-message validation.
+- [x] Updated runtime regression coverage for delivery through the adapter; legacy test-injected connections are adopted behind the adapter boundary.
+- [ ] Execute provider-contract, adapter, registry and headless-runtime tests; no tests have been run in this remote session.
+- [ ] This is an output seam around the existing transport, not native platform delivery. Other runtime operations still call provider-specific request APIs. Native Twitch auth/chat/EventSub, provider selection, startup without the compatibility provider, and V1.4 live acceptance remain outstanding. No GitHub Actions were used.
