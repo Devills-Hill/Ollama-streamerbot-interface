@@ -46,7 +46,7 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
-from action_invocation_journal import ActionInvocationJournal, UnavailableActionInvocationJournal, preserve_corrupt_journal_evidence
+from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence)
 from moderation_audit import ModerationAuditStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
@@ -91,6 +91,7 @@ ACTION_EXECUTION_HISTORY = ActionExecutionHistoryStore(DATA_DIR / "action_execut
 MODERATION_AUDIT = ModerationAuditStore(DATA_DIR / "moderation_audit.json")
 QUEUE_POLICY_STORE = QueuePolicyStore(DATA_DIR / "native_action_queue_policies.json")
 QUEUE_POLICY_LOCK = threading.RLock()
+INVOCATION_JOURNAL_RESTORE_LOCK = threading.RLock()
 try:
     ACTION_INVOCATION_JOURNAL = ActionInvocationJournal(DATA_DIR / "native_action_invocations.json")
 except OSError:
@@ -2401,6 +2402,23 @@ class Handler(BaseHTTPRequestHandler):
                     })
             except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
                 self.send_json(500, {"error": "Queue policy preview is unavailable because saved settings could not be read safely."})
+        elif request_target.path == "/api/v1/actions/invocations/restore-preview":
+            try:
+                query = parse_qs(request_target.query, strict_parsing=True)
+                if set(query) != {"filename"} or len(query["filename"]) != 1:
+                    raise ValueError("A single evidence filename is required.")
+                journal = ACTION_INVOCATION_JOURNAL
+                if (not isinstance(journal, UnavailableActionInvocationJournal)
+                        or journal.category != "unsafe_or_invalid_document"
+                        or journal.evidence.get("status") != "preserved"
+                        or query["filename"][0] != journal.evidence.get("filename")):
+                    self.send_json(409, {"error": "No matching preserved invalid journal evidence is available for restoration."})
+                    return
+                preview = journal_restore_preview(DATA_DIR, DATA_DIR / "native_action_invocations.json", query["filename"][0])
+                self.send_json(200, {"preview": preview, "restart_required": True, "replayed": False})
+            except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+                self.send_json(400, {"error": "Journal evidence could not be validated for restoration."})
+            return
         elif self.path == "/api/v1/actions/invocations":
             try:
                 snapshot = ACTION_INVOCATION_JOURNAL.snapshot()
@@ -2918,7 +2936,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/acknowledge"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4624,6 +4642,39 @@ class Handler(BaseHTTPRequestHandler):
                     append_audit_event("native_action_queue_policy_updated")
                     self.send_json(200, {"updated": True, "queues": runtime.native_action_service.snapshot()["queues"]})
                     return
+            if self.path == "/api/v1/actions/invocations/restore":
+                if (not isinstance(payload, dict) or set(payload) != {"confirmation", "filename", "preview_id"}
+                        or payload.get("confirmation") != "RESTORE_VALIDATED_INVOCATION_JOURNAL"
+                        or not isinstance(payload.get("filename"), str)
+                        or not isinstance(payload.get("preview_id"), str)):
+                    self.send_json(400, {"error": "Exact restore confirmation, evidence filename and preview_id are required."})
+                    return
+                with INVOCATION_JOURNAL_RESTORE_LOCK:
+                    journal = ACTION_INVOCATION_JOURNAL
+                    if (not isinstance(journal, UnavailableActionInvocationJournal)
+                            or journal.category != "unsafe_or_invalid_document"
+                            or journal.evidence.get("status") != "preserved"
+                            or payload["filename"] != journal.evidence.get("filename")):
+                        self.send_json(409, {"error": "Journal is no longer in the expected recoverable state."})
+                        return
+                    if RUNTIME is not None:
+                        self.send_json(409, {"error": "Stop and close the application runtime before restoring the journal."})
+                        return
+                    try:
+                        preview = journal_restore_preview(DATA_DIR, DATA_DIR / "native_action_invocations.json", payload["filename"])
+                        if preview["preview_id"] != payload["preview_id"]:
+                            self.send_json(409, {"error": "Journal evidence or active journal changed after preview. Refresh the preview."})
+                            return
+                        result = restore_journal_evidence(
+                            DATA_DIR, DATA_DIR / "native_action_invocations.json", payload["filename"],
+                            preview["sha256"], preview["active_sha256"],
+                        )
+                    except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+                        self.send_json(409, {"error": "Validated journal restoration failed safely. The preserved evidence remains unchanged."})
+                        return
+                append_audit_event("native_action_invocation_journal_restored")
+                self.send_json(200, result)
+                return
             if self.path == "/api/v1/actions/invocations/acknowledge":
                 if (not isinstance(payload, dict) or set(payload) != {"confirmation", "job_ids"}
                         or payload.get("confirmation") != "ACKNOWLEDGE_INTERRUPTED_INVOCATIONS"):
