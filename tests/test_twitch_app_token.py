@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+from twitch_credentials import save_twitch_credentials
+from twitch_app_token import TwitchAppTokenProvider, TwitchTokenError, TOKEN_URL
+
+
+class FakeResponse:
+    def __init__(self, status=200, payload=None):
+        self.status_code = status
+        self.payload = payload or {}
+
+    def json(self):
+        return self.payload
+
+
+class FakeSession:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def post(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        result = self.responses.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+
+class Clock:
+    def __init__(self):
+        self.value = 100.0
+
+    def __call__(self):
+        return self.value
+
+
+class TwitchAppTokenTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.data = Path(self.temp.name)
+        save_twitch_credentials(self.data, {"client_id": "id", "client_secret": "secret"})
+        self.clock = Clock()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    @staticmethod
+    def response(token="app-token", expires=3600):
+        return FakeResponse(payload={
+            "access_token": token, "expires_in": expires, "token_type": "bearer"
+        })
+
+    def test_acquires_and_caches_token_without_repeated_http(self):
+        session = FakeSession([self.response()])
+        provider = TwitchAppTokenProvider(self.data, session=session, clock=self.clock)
+        self.assertEqual(provider.get_access_token(), "app-token")
+        self.assertEqual(provider.get_access_token(), "app-token")
+        self.assertEqual(len(session.calls), 1)
+        url, kwargs = session.calls[0]
+        self.assertEqual(url, TOKEN_URL)
+        self.assertEqual(kwargs["data"]["grant_type"], "client_credentials")
+        self.assertEqual(kwargs["timeout"], (5, 15))
+
+    def test_reacquires_before_expiry(self):
+        session = FakeSession([self.response("first", 120), self.response("second", 3600)])
+        provider = TwitchAppTokenProvider(self.data, session=session, clock=self.clock)
+        self.assertEqual(provider.get_access_token(), "first")
+        self.clock.value += 61
+        self.assertEqual(provider.get_access_token(), "second")
+        self.assertEqual(len(session.calls), 2)
+
+    def test_invalidate_forces_reacquisition(self):
+        session = FakeSession([self.response("one"), self.response("two")])
+        provider = TwitchAppTokenProvider(self.data, session=session, clock=self.clock)
+        self.assertEqual(provider.get_access_token(), "one")
+        provider.invalidate()
+        self.assertEqual(provider.get_access_token(), "two")
+
+    def test_changed_credentials_invalidate_cached_token(self):
+        session = FakeSession([self.response("one"), self.response("two")])
+        provider = TwitchAppTokenProvider(self.data, session=session, clock=self.clock)
+        self.assertEqual(provider.get_access_token(), "one")
+        save_twitch_credentials(self.data, {"client_id": "new-id", "client_secret": "new-secret"})
+        self.assertEqual(provider.get_access_token(), "two")
+
+    def test_missing_credentials_and_endpoint_errors_are_sanitized(self):
+        empty = tempfile.TemporaryDirectory()
+        try:
+            with self.assertRaisesRegex(TwitchTokenError, "not configured"):
+                TwitchAppTokenProvider(Path(empty.name), environ={}).get_access_token()
+        finally:
+            empty.cleanup()
+        provider = TwitchAppTokenProvider(
+            self.data, session=FakeSession([FakeResponse(401, {"message": "secret leak"})]),
+            clock=self.clock,
+        )
+        with self.assertRaises(TwitchTokenError) as caught:
+            provider.get_access_token()
+        self.assertNotIn("secret leak", str(caught.exception))
+
+    def test_rejects_malformed_or_unsafe_token_response(self):
+        for payload in ({}, {"access_token": "x", "expires_in": 100, "token_type": "bearer"},
+                        {"access_token": "x", "expires_in": 3600, "token_type": "mac"}):
+            provider = TwitchAppTokenProvider(
+                self.data, session=FakeSession([FakeResponse(payload=payload)]), clock=self.clock
+            )
+            with self.assertRaises(TwitchTokenError):
+                provider.get_access_token()
+
+    def test_concurrent_callers_share_one_token_request(self):
+        session = FakeSession([self.response()])
+        provider = TwitchAppTokenProvider(self.data, session=session, clock=self.clock)
+        values = []
+        threads = [threading.Thread(target=lambda: values.append(provider.get_access_token()))
+                   for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(values, ["app-token"] * 8)
+        self.assertEqual(len(session.calls), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
