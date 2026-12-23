@@ -45,8 +45,11 @@ class NativeDispatchService:
                 timeout: float = 0.0) -> tuple[bool, str]:
         """Consume one queued event; only eligible items reach the supplied handler."""
         outcome = {"reason": "empty"}
+        result_event_id = None
 
         def process(envelope: DispatchEnvelope) -> str:
+            nonlocal result_event_id
+            result_event_id = envelope.provider_event_id
             accepted, reason, reservation = self.gate.reserve(
                 envelope.profile, envelope.context,
                 permission_resolver=permission_resolver,
@@ -88,4 +91,10 @@ class NativeDispatchService:
         consumed, result = self.queue.process_one(process, timeout=timeout)
         if not consumed:
             return False, "empty"
-        return result != "handler_failed" and result == "dispatched_to_handler", str(result)
+        # Eligibility suppressions are terminal for this delivery ID. Processing
+        # failures are retryable: release dedupe so the provider can redeliver it.
+        retryable = {"rng_unavailable", "rng_failed", "handler_failed",
+                     "reservation_lost", None}
+        if result in retryable:
+            self.queue.release_event_id(result_event_id)
+        return result == "dispatched_to_handler", str(result)
