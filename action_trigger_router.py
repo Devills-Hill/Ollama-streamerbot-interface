@@ -15,6 +15,9 @@ EVENT_TRIGGER_TYPES = {
     "channel.chat.message": {"chat.message", "chat.command"},
     "channel.follow": {"channel.follow"},
     "channel.subscribe": {"channel.subscription"},
+    "channel.subscription.gift": {"channel.subscription"},
+    "channel.subscription.message": {"channel.subscription"},
+    "channel.subscription.end": {"channel.subscription"},
     "channel.subscription": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
     "channel.reward_redemption": {"channel.reward_redemption"},
@@ -45,6 +48,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"message_contains"}
         elif trigger.get("type") == "chat.command":
             allowed = common_keys | {"command", "case_sensitive"}
+        elif trigger.get("type") == "channel.subscription":
+            allowed = common_keys | {"tier", "is_gift"}
         else:
             reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
                            "maximum_cost", "user_input_contains"}
@@ -75,6 +80,13 @@ class NativeActionTriggerRouter:
                 if actual != command:
                     return False
             elif actual.casefold() != command.casefold():
+                return False
+        if trigger.get("type") == "channel.subscription":
+            tier = event.data.get("tier")
+            is_gift = event.data.get("is_gift", event.event_type == "channel.subscription.gift")
+            if config.get("tier") is not None and tier != config["tier"]:
+                return False
+            if "is_gift" in config and (not isinstance(is_gift, bool) or is_gift is not config["is_gift"]):
                 return False
         if event.event_type == "channel.reward_redemption":
             reward = event.data.get("reward")
