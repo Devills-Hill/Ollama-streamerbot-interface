@@ -251,6 +251,7 @@ class NativeTwitchProviderAdapter:
         return [
             Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
+            Capability("chat.reply", "supported", "Helix Send Chat Message replies to the verified triggering chat message ID."),
             Capability("stream.lifecycle", "supported", "EventSub stream.online and stream.offline subscriptions are enabled."),
             Capability("channel.follow", "supported", "EventSub channel.follow v2 uses the authorized moderator account."),
             Capability("channel.raid", "supported", "EventSub channel.raid v1 is subscribed for the configured target broadcaster; Twitch requires no event-specific scope."),
