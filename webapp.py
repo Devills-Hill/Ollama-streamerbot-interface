@@ -4717,7 +4717,8 @@ class Handler(BaseHTTPRequestHandler):
                             DATA_DIR, active_path, payload["filename"],
                             final_preview["sha256"], final_preview["active_sha256"],
                         )
-                    except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError, RuntimeError):
+                    except Exception as exc:
+                        LOG.warning("Invocation journal restoration aborted safely: %s", type(exc).__name__)
                         self.send_json(409, {"error": "Validated journal restoration failed safely. The preserved evidence remains unchanged; restart is still required."})
                         return
                 append_audit_event("native_action_invocation_journal_restored")
