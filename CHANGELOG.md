@@ -62,3 +62,5 @@
 
 
 - V1.3 YouTube.Message field-level trust-boundary reconciliation: rechecked the official draft-04 schema, including the unconstrained/ignored `parts.items`, strict user/resource role separation and all nested definitions. Fixed missing `UNTRUSTED` labels on four user role flags, root `isTest` and three metadata booleans; added adversarial strict-type and redaction coverage. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level reconciliation: YouTube.MessageDeleted.
+
+- V1.3 `YouTube.MessageDeleted` field-level traceability refresh: rechecked the official page, which still publishes **No Schema Available** and only a generic subscription/logging example. Reaffirmed that no payload fields, roles, requiredness, types or nullability can be inferred; the exact YouTube event remains fully opaque and silent. Clarified the helper's no-schema contract and added payload-invariance, adversarial-shape and source-isolation regressions. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level reconciliation: `YouTube.NewSponsor`.
