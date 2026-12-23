@@ -6450,7 +6450,9 @@ void initialiseDashboardAccess();
    if(restorePreviewResult)restorePreviewResult.textContent=detail;
    if(!window.confirm(detail+"\n\nInstall this validated journal and require an application restart?"))return;
    const result=await api("/api/v1/actions/invocations/restore",{method:"POST",body:JSON.stringify({confirmation:"RESTORE_VALIDATED_INVOCATION_JOURNAL",filename:restoreEvidenceFilename,preview_id:preview.preview_id})});
-   if(restorePreviewResult)restorePreviewResult.textContent="Validated journal installed. "+result.interrupted_count+" invocation(s) were marked interrupted. Restart the application to initialize the recovered journal. The current process remains fail-closed.";
+   const backup=result.active_backup;
+   const backupNote=backup?" Active journal snapshot preserved as "+backup.filename+" ("+backup.size_bytes+" bytes, SHA-256 "+backup.sha256+").":" No active journal file existed to back up.";
+   if(restorePreviewResult)restorePreviewResult.textContent="Validated journal installed. "+result.interrupted_count+" invocation(s) were marked interrupted."+backupNote+" Restart the application to initialize the recovered journal. The current process remains fail-closed.";
    if(invocationStatus)invocationStatus.textContent="Journal restored to disk · restart required · no replay.";
    restorePreviewButton.hidden=true;
   }catch(error){
