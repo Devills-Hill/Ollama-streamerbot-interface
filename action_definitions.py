@@ -364,6 +364,47 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
             "description": description, "enabled": enabled, "options": normalized_options,
             "triggers": normalized_triggers, "subactions": steps}
 
+
+class ActionDefinitionStore:
+    """Atomic versioned action store with revision-checked CRUD operations."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": 0, "actions": []}
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Stored action definitions are unreadable.") from exc
+        if (not isinstance(raw, dict) or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
+                or isinstance(raw.get("revision"), bool) or not isinstance(raw.get("revision"), int)
+                or raw["revision"] < 0 or not isinstance(raw.get("actions"), list)
+                or len(raw["actions"]) > MAX_ACTIONS):
+            raise ValueError("Stored action definition document is invalid.")
+        actions = [validate_action_definition(item) for item in raw["actions"]]
+        ids = [item["id"].casefold() for item in actions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Stored action definitions contain duplicate IDs.")
+        return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": raw["revision"], "actions": actions}
+
+    def _write(self, document: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".native-actions-", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(document, handle, ensure_ascii=False, indent=2, allow_nan=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.path)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
     def export_group(self, group: Any) -> dict[str, Any]:
         group_name = _bounded_text(group, "Action group", 80)
         with self._lock:
@@ -426,46 +467,6 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
                     "imported": added, "replaced": replaced, "skipped": skipped,
                     "group": destination}
 
-
-class ActionDefinitionStore:
-    """Atomic versioned action store with revision-checked CRUD operations."""
-
-    def __init__(self, path: str | Path):
-        self.path = Path(path)
-        self._lock = threading.RLock()
-
-    def _read(self) -> dict[str, Any]:
-        try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": 0, "actions": []}
-        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-            raise ValueError("Stored action definitions are unreadable.") from exc
-        if (not isinstance(raw, dict) or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
-                or isinstance(raw.get("revision"), bool) or not isinstance(raw.get("revision"), int)
-                or raw["revision"] < 0 or not isinstance(raw.get("actions"), list)
-                or len(raw["actions"]) > MAX_ACTIONS):
-            raise ValueError("Stored action definition document is invalid.")
-        actions = [validate_action_definition(item) for item in raw["actions"]]
-        ids = [item["id"].casefold() for item in actions]
-        if len(set(ids)) != len(ids):
-            raise ValueError("Stored action definitions contain duplicate IDs.")
-        return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": raw["revision"], "actions": actions}
-
-    def _write(self, document: dict[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd, temporary = tempfile.mkstemp(prefix=".native-actions-", dir=self.path.parent)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(document, handle, ensure_ascii=False, indent=2, allow_nan=False)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, self.path)
-        finally:
-            try:
-                os.unlink(temporary)
-            except FileNotFoundError:
-                pass
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
