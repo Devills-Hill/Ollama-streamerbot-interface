@@ -1398,3 +1398,9 @@
 
 
 > December 23, 2026 V1.5 platform independence direction: added `ROADMAP_V1.5.md` on `develop`. The long-term UX will support native platform connections and application-owned commands/redeems, with Streamer.bot as an optional provider rather than a requirement. V1.4 remains the current delivery scope and still uses Streamer.bot as its initial transport. No direct Twitch/Kick/YouTube connection or runtime behavior is implemented by this roadmap entry.
+
+
+### December 23, 2026 — Commands & Redeems multi-source RNG controls
+- [x] Commands & Redeems editor now supports multiple named RNG sources (up to the backend limit), integer/decimal types, inclusive min/max and decimal precision.
+- [x] Loading and saving a profile preserves all configured RNG sources rather than only the first entry.
+- [ ] Improve validation feedback and verify full browser save/reload/preview behavior. This is profile editing only; it does not activate live dispatch or retire the Python passthrough.
