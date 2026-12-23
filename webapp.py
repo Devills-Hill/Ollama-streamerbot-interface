@@ -43,7 +43,7 @@ from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
 from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
 from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
-from twitch_oauth_browser import (TwitchOAuthBrowserError, new_session_binding, read_session_binding, session_cookie_header, validate_redirect_uri)
+from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, session_cookie_header, validate_redirect_uri)
 from twitch_user_oauth import TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
@@ -2016,6 +2016,54 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
+            return
+        # Twitch redirects here without the dashboard bearer token. The
+        # single-use state + HttpOnly browser binding are the authorization
+        # boundary; keep this exact callback ahead of the normal API auth gate.
+        callback_path = "/api/v1/twitch/oauth/callback"
+        request_target = urlsplit(self.path)
+        if request_target.path == callback_path:
+            cookie = clear_session_cookie_header(secure=TWITCH_OAUTH_COOKIE_SECURE)
+            headers = {"Set-Cookie": cookie}
+            try:
+                configured_uri = validate_redirect_uri(TWITCH_OAUTH_REDIRECT_URI)
+                configured = urlsplit(configured_uri)
+                request_host = urlsplit("//" + self.headers.get("Host", ""))
+                configured_port = configured.port or (443 if configured.scheme == "https" else 80)
+                request_port = request_host.port or 80
+                if (request_target.fragment or request_target.path != callback_path
+                        or (request_host.hostname or "").casefold() != (configured.hostname or "").casefold()
+                        or request_port != configured_port):
+                    raise TwitchOAuthBrowserError("Twitch OAuth callback host does not match the configured callback.")
+                callback = parse_callback_query(request_target.query)
+                session_binding = read_session_binding(self.headers.get_all("Cookie", []))
+                verifier = TWITCH_OAUTH_TRANSACTIONS.consume(
+                    state=callback["state"], session_binding=session_binding
+                )
+                if "error" in callback:
+                    append_audit_event("twitch_oauth_denied")
+                    self.send_json(400, {
+                        "error": "Twitch authorization was not completed. You can close this page and try again."
+                    }, extra_headers=headers)
+                    return
+                status = TWITCH_USER_OAUTH.exchange_code(
+                    code=callback["code"], redirect_uri=configured_uri, verifier=verifier
+                )
+                append_audit_event("twitch_oauth_connected")
+                self.send_json(200, {
+                    "connected": True,
+                    "account": {"user_id": status["user_id"], "login": status["login"]},
+                    "scopes": status["scopes"],
+                    "message": "Twitch bot account connected. You can close this page and return to the dashboard."
+                }, extra_headers=headers)
+            except (TwitchOAuthBrowserError, TwitchUserOAuthError, OSError, ValueError, TypeError):
+                append_audit_event("twitch_oauth_callback_failed")
+                self.send_json(400, {
+                    "error": "Twitch authorization could not be completed. Return to the dashboard and try again."
+                }, extra_headers=headers)
+            return
+        if request_target.fragment:
+            self.send_json(400, {"error": "Invalid request target"})
             return
         # Container liveness probe: reveals no dependency, model, configuration,
         # or credential information and does not require bearer authentication.
