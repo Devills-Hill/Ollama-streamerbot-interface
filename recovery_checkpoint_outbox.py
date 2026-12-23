@@ -91,8 +91,12 @@ class RecoveryCheckpointOutbox:
             raise ValueError("Outbox history is invalid.")
         if doc["pending"] is not None:
             self._validate_entry(doc["pending"])
+            if doc["pending"]["state"] != "pending":
+                raise ValueError("Active outbox entry must be pending.")
         for entry in doc["history"]:
             self._validate_entry(entry)
+            if entry["state"] == "pending":
+                raise ValueError("Outbox history cannot contain pending entries.")
         return doc
 
     @staticmethod
