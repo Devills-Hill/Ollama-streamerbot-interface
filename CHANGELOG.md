@@ -1,3 +1,10 @@
+## V1.3 — Elgato.CameraHubWebcamFlashEnabled field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Recorded the absent payload properties, required fields, primitive types, nullability and identity roles; exact-source handling ignores the entire payload and stays opaque, silent and non-reactive.
+- Expanded adversarial regression assertions for the explicit evidence boundary, generated examples/sibling contracts and whole-payload suppression. Tests not run.
+- Next sequential field-level audit: Elgato.CameraHubWebcamFlipped.
+
 ## V1.3 — Elgato.CameraHubWebcamFlashDisabled field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
