@@ -3759,3 +3759,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Document the preview workflow and explicitly state that it does not authorize separate manual restores.
 - [ ] Implement coordinated apply with fresh revalidation, serialized store locks, evidence preservation and explicit operator confirmation before any replacement.
 - [ ] Execute focused coordinated-recovery, audit, outbox and webapp test suites; validate crash boundaries and filesystem durability. No GitHub Actions.
+
+- [x] Serialize coordinated previews under the shared recovery lock order so audit, anchor and outbox fingerprints describe one consistent point-in-time state.
