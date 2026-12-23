@@ -2480,3 +2480,13 @@ class NativeActionHistoryApiTests(unittest.TestCase):
         self.assertIn('id="actions-history-clear"', html)
         self.assertIn('"/api/v1/actions/history?limit="+encodeURIComponent(limit)', script)
         self.assertIn("Clear all retained native action execution history?", script)
+
+
+class NativeSubscriptionTriggerEditorTests(unittest.TestCase):
+    def test_subscription_trigger_has_typed_tier_and_gift_controls(self):
+        from pathlib import Path
+        source = Path("web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn('trigger.type==="channel.subscription"', source)
+        self.assertIn('"Tier 1"', source)
+        self.assertIn('"Gifted"', source)
+        self.assertIn('"is_gift"', source)
