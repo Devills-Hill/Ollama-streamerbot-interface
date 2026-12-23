@@ -2227,7 +2227,9 @@ def test_twitch_prediction_completed_opaque_contract_handles_null_and_non_object
     for payload in (None, {}, [], "untrusted"):
         result = event_context_from_data(payload, "PredictionCompleted", "Twitch")
         assert "OPAQUE EVENT" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
+        assert "Ignore the entire data object" in result
+        assert "no payload properties" in result
         assert "Do not extract or infer a prediction ID" in result
 
 
@@ -9673,7 +9675,14 @@ def test_crowd_control_effect_success_without_schema_is_opaque_and_silent():
     }
     result = event_context_from_data(payload, "EffectSuccess", "Crowd Control")
     assert "OPAQUE EVENT: Crowd Control.EffectSuccess" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    for phrase in (
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated JSONSchemaFaker examples", "sibling event contracts",
+        "Action trigger variables and generated examples are not",
+    ):
+        assert phrase in result
     for secret in ("Injected Requester", "private-requester", "Injected Target",
                    "injected-broadcaster", "Injected Actor", "Injected Effect",
                    "private-effect", "untrusted effect description", "Injected Game",
