@@ -1323,3 +1323,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add dashboard export/download and JSON import controls with explicit confirmation; importing never mutates existing action definitions.
 - [x] Add store and API/dashboard regression coverage for round-trip, conflict policies, invalid packages and stale revisions.
 - [ ] Browser-check download/upload and run focused Python tests, including maximum package and stale revision cases. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — reusable sub-action set library organization — December 23, 2026
+
+- [x] Add optional backward-compatible category and tag metadata to reusable templates and portable packages.
+- [x] Validate and normalize category and tag labels with bounded lengths and counts.
+- [x] Add library search across template name, description, category and tags.
+- [x] Add a category filter and display tags in template picker entries.
+- [x] Allow category and tag editing alongside existing template metadata without changing template identity.
+- [x] Add validation and dashboard regression coverage; existing packages without metadata normalize to General with no tags.
+- [ ] Browser-check search/filter combinations and edit/import/export round trips; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
