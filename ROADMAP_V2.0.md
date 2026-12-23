@@ -3101,3 +3101,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute the journal, action-service, scheduler and webapp suites locally; run the subprocess restart tests on the supported deployment filesystem and confirm the dashboard restart warning clears only after successful fresh-process initialization. No GitHub Actions.
 
 **Critical integration finding:** the dashboard restore flow already left the current in-memory journal unavailable and required restart, but the runtime-owned `NativeActionService` previously created its own scheduler without receiving the durable journal. The runtime now receives the startup-validated journal and passes it into the service, ensuring admission is durably journaled after restart as well as before it.
+
+- [x] Remove the unused duplicate global scheduler so the application has no orphan scheduler competing for journal ownership; the runtime-owned scheduler is the single execution scheduler.
