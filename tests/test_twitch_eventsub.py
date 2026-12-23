@@ -5,7 +5,7 @@ import threading
 import websocket
 
 from twitch_eventsub import (
-    EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError,
+    EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     normalize_chat_notification, parse_eventsub_frame,
     TwitchEventSubWebSocketClient, _ReconnectRequested,
@@ -209,6 +209,14 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         sock = FakeSocket([(websocket.ABNF.OPCODE_PING, b"ping-data")])
         self.assertIsNone(self.client._read_json(sock))
         self.assertEqual(sock.pongs, [b"ping-data"])
+
+    def test_closed_socket_exception_is_normalized_as_transient(self):
+        class ClosedSocket:
+            def recv_data(self, control_frame=True):
+                raise websocket.WebSocketConnectionClosedException("closed")
+
+        with self.assertRaises(TwitchEventSubTransientError):
+            self.client._read_json(ClosedSocket())
 
     def test_notification_is_normalized_and_delivered_to_callback(self):
         frame = self.frame()
