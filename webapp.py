@@ -48,7 +48,7 @@ from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
 from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
-from action_queue import ActionQueueScheduler, QueueSchedulerError
+from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
 from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import NormalizedEvent
@@ -101,7 +101,6 @@ except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
     # Preserve a private, bounded evidence copy; never rewrite or delete the source.
     evidence = preserve_corrupt_journal_evidence(DATA_DIR / "native_action_invocations.json")
     ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
-ACTION_QUEUE_SCHEDULER = ActionQueueScheduler(invocation_journal=ACTION_INVOCATION_JOURNAL)
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
 TWITCH_OAUTH_COOKIE_SECURE = os.environ.get("TWITCH_OAUTH_COOKIE_SECURE", "false").strip().lower() == "true"
