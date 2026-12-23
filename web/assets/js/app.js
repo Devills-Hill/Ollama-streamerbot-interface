@@ -6259,6 +6259,7 @@ void initialiseDashboardAccess();
     +(pending?.last_error_category?" · last error "+pending.last_error_category:"")
     +(outbox.in_flight?" · delivery in progress":"")
     +(outbox.restart_required?" · restart required before delivery resumes":"");
+   checkpointDeliveryStatus.textContent+=" · Trusted chain anchor: "+(anchor.status==="pinned"?"sequence "+anchor.sequence+" · "+String(anchor.head||"").slice(0,16)+"…":anchor.status==="not_pinned"?"not yet established":anchor.status||"unavailable");
    const outboxIntegrityRestoreAllowed=outbox.status==="degraded"&&outbox.checkpoint_integrity_degraded===true&&outbox.storage_degraded!==true&&outbox.recovery_required!==true;
    const outboxMutationBlocked=(outbox.status==="degraded"&&!outboxIntegrityRestoreAllowed)||outbox.status==="restored_restart_required"||outbox.process_lock==="unavailable";
    if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured||outbox.status!=="healthy"||outbox.restart_required===true;
@@ -6293,7 +6294,7 @@ void initialiseDashboardAccess();
  checkpointDeliveryRetry?.addEventListener("click",async()=>{
   if(!window.confirm("Retry delivery of the latest verified recovery-audit checkpoint to the configured external HTTPS receiver?"))return;
   checkpointDeliveryRetry.disabled=true;
-  if(checkpointDeliveryStatus)checkpointDeliveryStatus.textContent="Trusted chain anchor: "+(anchor.status==="pinned"?"sequence "+anchor.sequence+" · "+String(anchor.head||"").slice(0,16)+"…":anchor.status==="not_pinned"?"not yet established":anchor.status||"unavailable")+" · "+"Delivering latest checkpoint…";
+  if(checkpointDeliveryStatus)checkpointDeliveryStatus.textContent="Delivering latest checkpoint…";
   try{
    await api("/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry",{
     method:"POST",body:JSON.stringify({confirmation:"RETRY_EXTERNAL_CHECKPOINT_DELIVERY"})
