@@ -92,6 +92,61 @@ def build_raid_subscription(*, broadcaster_user_id: str, session_id: str) -> dic
     }
 
 
+SUBSCRIPTION_EVENT_TYPES = {
+    "channel.subscribe", "channel.subscription.gift",
+    "channel.subscription.message", "channel.subscription.end",
+}
+
+
+def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if metadata.get("message_type") != "notification" or event_type not in SUBSCRIPTION_EVENT_TYPES:
+        raise TwitchEventSubError("EventSub notification is not a supported subscription event.")
+    delivery_id = metadata.get("message_id")
+    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
+        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "subscription event")
+    if event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub subscription notification is for a different broadcaster.")
+    data = {"broadcaster_user_id": broadcaster_user_id}
+    for key in (
+        "user_id", "user_login", "user_name", "tier", "is_gift", "is_free_trial",
+        "is_anonymous", "total", "cumulative_total", "is_prime", "gifter_is_sub_tenure",
+        "cumulative_months", "streak_months", "duration_months", "gifter_user_id",
+        "gifter_user_login", "gifter_user_name",
+    ):
+        if key in event:
+            value = event[key]
+            if isinstance(value, (str, bool, int)) or value is None:
+                if isinstance(value, str) and len(value) > 512:
+                    raise TwitchEventSubError("EventSub subscription field exceeds its size limit.")
+                if isinstance(value, int) and not isinstance(value, bool) and abs(value) > 10000000:
+                    raise TwitchEventSubError("EventSub subscription numeric field is invalid.")
+                data[key] = value
+            else:
+                raise TwitchEventSubError("EventSub subscription field has an invalid type.")
+    message = event.get("message")
+    if message is not None:
+        message = _object(message, "subscription message")
+        text_value = message.get("text", "")
+        if not isinstance(text_value, str) or len(text_value) > 5000:
+            raise TwitchEventSubError("EventSub subscription message is invalid.")
+        data["message"] = {"text": text_value}
+    actor_id = data.get("user_id")
+    if actor_id is not None and (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256):
+        raise TwitchEventSubError("EventSub subscriber identity is invalid.")
+    occurred_at = metadata.get("message_timestamp")
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, actor_id=actor_id if isinstance(actor_id, str) else None,
+        occurred_at=occurred_at if isinstance(occurred_at, str) else None,
+        delivery_id=delivery_id, data=data,
+    )
+
+
 def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
@@ -388,8 +443,8 @@ class TwitchEventSubWebSocketClient:
 
     def __init__(self, *, broadcaster_user_id: str, bot_user_id: str,
                  subscription_client: TwitchEventSubSubscriptionClient,
-                 broadcaster_subscription_client=None,
-                 on_event, on_status=None, websocket_factory=None,
+                 on_event, broadcaster_subscription_client=None,
+                 on_status=None, websocket_factory=None,
                  clock=None, sleeper=None):
         import time
         if not callable(on_event):
@@ -539,6 +594,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_follow_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == RAID_EVENT_TYPE:
                 event = normalize_raid_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in SUBSCRIPTION_EVENT_TYPES:
+                event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
                 return
             self.on_event(event)
@@ -546,7 +603,7 @@ class TwitchEventSubWebSocketClient:
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
             revoked_type = subscription.get("type")
-            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, *STREAM_EVENT_TYPES}:
+            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES}:
                 status = subscription.get("status", "revoked")
                 if not isinstance(status, str) or len(status) > 80:
                     status = "revoked"
