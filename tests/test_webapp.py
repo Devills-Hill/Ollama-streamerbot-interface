@@ -2702,3 +2702,19 @@ class ReusableSubactionSetEditingTests(unittest.TestCase):
         self.assertIn('byId("actions-update-subaction-set").disabled=!current', source)
         self.assertIn('byId("actions-edit-set-name").disabled=!current', source)
         self.assertIn('byId("actions-edit-set-description").disabled=!current', source)
+
+
+class ReusableSubactionSetPortabilityApiTests(unittest.TestCase):
+    def test_export_import_api_and_dashboard_controls(self):
+        root = Path(webapp.__file__).parent
+        app = (root / "webapp.py").read_text(encoding="utf-8")
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('/api/v1/actions/subaction-sets/export', app)
+        self.assertIn('/api/v1/actions/subaction-sets/import', app)
+        self.assertIn('id="actions-export-subaction-sets"', page)
+        self.assertIn('id="actions-import-subaction-sets"', page)
+        self.assertIn('id="actions-import-conflict"', page)
+        self.assertIn('native_reusable_subaction_sets_imported', app)
+        self.assertIn('native-subaction-sets.json', script)
+        self.assertIn('expected_revision:state.setsRevision', script)
