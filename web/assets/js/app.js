@@ -6194,13 +6194,16 @@ void initialiseDashboardAccess();
  const coordinatedRecoveryStatus=$("actions-recovery-coordinated-status");
  const coordinatedRecoveryResult=$("actions-recovery-coordinated-result");
  const coordinatedRecoveryApplyButton=$("actions-recovery-coordinated-apply");
+ const coordinatedRecoveryContinuePreviewButton=$("actions-recovery-coordinated-continue-preview");
+ const coordinatedRecoveryContinueButton=$("actions-recovery-coordinated-continue");
  const coordinatedRecoveryResolvePreviewButton=$("actions-recovery-coordinated-resolve-preview");
  const coordinatedRecoveryResolveButton=$("actions-recovery-coordinated-resolve");
- let coordinatedRecoveryBundle=null,coordinatedRecoveryPreview=null,coordinatedRecoveryResolution=null;
+ let coordinatedRecoveryBundle=null,coordinatedRecoveryPreview=null,coordinatedRecoveryResolution=null,coordinatedRecoveryContinuation=null;
  const invalidateCoordinatedRecoveryPreview=()=>{
-  coordinatedRecoveryBundle=null;coordinatedRecoveryPreview=null;coordinatedRecoveryResolution=null;
+  coordinatedRecoveryBundle=null;coordinatedRecoveryPreview=null;coordinatedRecoveryResolution=null;coordinatedRecoveryContinuation=null;
   if(coordinatedRecoveryApplyButton)coordinatedRecoveryApplyButton.disabled=true;
   if(coordinatedRecoveryResolveButton)coordinatedRecoveryResolveButton.disabled=true;
+  if(coordinatedRecoveryContinueButton)coordinatedRecoveryContinueButton.disabled=true;
  };
  auditArchiveFile?.addEventListener("change",invalidateCoordinatedRecoveryPreview);
  checkpointInput?.addEventListener("input",invalidateCoordinatedRecoveryPreview);
@@ -6230,6 +6233,53 @@ void initialiseDashboardAccess();
   }catch(error){
    if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Coordinated recovery preview blocked: "+error.message;
   }finally{coordinatedRecoveryPreviewButton.disabled=false}
+ });
+ coordinatedRecoveryContinuePreviewButton?.addEventListener("click",async()=>{
+  invalidateCoordinatedRecoveryPreview();
+  if(!auditArchiveFile?.files?.length||!checkpointInput?.value.trim()||!outboxInput?.value.trim()){
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Select the original audit archive, provide the original trusted checkpoint, and paste the original outbox backup.";
+   return;
+  }
+  coordinatedRecoveryContinuePreviewButton.disabled=true;
+  if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Checking whether exactly one component can be safely continued…";
+  try{
+   const archive=JSON.parse(await auditArchiveFile.files[0].text());
+   const checkpoint=JSON.parse(checkpointInput.value);
+   const outbox_backup=JSON.parse(outboxInput.value);
+   const response=await api("/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview",{
+    method:"POST",body:JSON.stringify({archive,checkpoint,outbox_backup})
+   });
+   coordinatedRecoveryBundle={archive,checkpoint,outbox_backup};
+   coordinatedRecoveryContinuation=response;
+   if(coordinatedRecoveryResult)coordinatedRecoveryResult.textContent=JSON.stringify(response,null,2);
+   if(coordinatedRecoveryContinueButton)coordinatedRecoveryContinueButton.disabled=response.status!=="ready"||!response.repair_component;
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent=response.status==="ready"
+    ?"Continuation ready · only "+response.repair_component+" differs; the other mutable component and trusted anchor are verified. No changes have been made."
+    :response.status==="already_complete"
+     ?"Both components already match. Use the separate finalization preview; no replacement is needed."
+     :"Continuation blocked · more than one component differs or the original target cannot be reconstructed. Preserve evidence and do not retry.";
+  }catch(error){
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Single-component continuation preview failed: "+error.message;
+  }finally{coordinatedRecoveryContinuePreviewButton.disabled=false}
+ });
+ coordinatedRecoveryContinueButton?.addEventListener("click",async()=>{
+  if(!coordinatedRecoveryBundle||!coordinatedRecoveryContinuation||coordinatedRecoveryContinuation.status!=="ready")return;
+  const component=coordinatedRecoveryContinuation.repair_component;
+  if(!window.confirm("Continue only the "+component+" component? The other component was independently verified and will not be replaced. Runtime and queues must remain stopped. A backend restart and separate finalization are still required."))return;
+  const phrase=window.prompt("Type CONTINUE_COORDINATED_RECOVERY to authorize this exact component continuation:");
+  if(phrase!=="CONTINUE_COORDINATED_RECOVERY")return;
+  coordinatedRecoveryContinueButton.disabled=true;
+  try{
+   const result=await api("/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue",{
+    method:"POST",body:JSON.stringify({...coordinatedRecoveryBundle,continuation_id:coordinatedRecoveryContinuation.continuation_id,confirmation:phrase})
+   });
+   if(coordinatedRecoveryResult)coordinatedRecoveryResult.textContent=JSON.stringify(result,null,2);
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Only "+result.repaired_component+" was restored. Restart the backend, then run the separate finalization preview. No action or checkpoint was replayed.";
+   invalidateCoordinatedRecoveryPreview();
+  }catch(error){
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Component continuation failed or durability is uncertain. Keep runtime stopped and preserve all evidence: "+error.message;
+   invalidateCoordinatedRecoveryPreview();
+  }
  });
  coordinatedRecoveryResolvePreviewButton?.addEventListener("click",async()=>{
   invalidateCoordinatedRecoveryPreview();
