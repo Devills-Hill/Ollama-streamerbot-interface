@@ -128,6 +128,49 @@ class ActionQueueScheduler:
             )
             self._condition.notify_all()
 
+    def configure_many(self, policies: list[dict[str, Any]]) -> None:
+        """Atomically apply a validated set of saved queue policies.
+
+        All affected queues must be idle. Validation and the idle check happen
+        before any mutation while holding the scheduler condition lock, so a
+        worker cannot start a job between the check and the complete update.
+        """
+        if not isinstance(policies, list) or len(policies) > MAX_QUEUES:
+            raise ValueError("Queue policy batch is invalid.")
+        normalized = []
+        seen = set()
+        for policy in policies:
+            if not isinstance(policy, dict) or set(policy) != {
+                "id", "capacity", "workers", "action_capacity_percent", "action_worker_percent"
+            }:
+                raise ValueError("Queue policy entry is invalid.")
+            queue_id = self._validate_queue_id(policy["id"])
+            self._validate_limits(policy["capacity"], policy["workers"])
+            self._validate_share_percent(policy["action_capacity_percent"], "Action capacity percentage")
+            self._validate_share_percent(policy["action_worker_percent"], "Action worker percentage")
+            if queue_id in seen:
+                raise ValueError("Queue policy identifiers must be unique.")
+            seen.add(queue_id)
+            normalized.append((queue_id, policy["capacity"], policy["workers"],
+                               policy["action_capacity_percent"], policy["action_worker_percent"]))
+        with self._condition:
+            new_ids = [item[0] for item in normalized if item[0] not in self._queues]
+            if len(self._queues) + len(new_ids) > MAX_QUEUES:
+                raise ValueError("Maximum number of queues reached.")
+            for queue_id, *_ in normalized:
+                current = self._queues.get(queue_id)
+                if current and (current.pending or current.running):
+                    raise QueueSchedulerError("Cannot reconcile queue policies while affected queues have active jobs.")
+            for queue_id, capacity, workers, capacity_share, worker_share in normalized:
+                current = self._queues.get(queue_id)
+                if current is None:
+                    self._queue_order.append(queue_id)
+                paused = current.paused if current else False
+                self._queues[queue_id] = _Queue(
+                    queue_id, capacity, workers, capacity_share, worker_share, paused,
+                )
+            self._condition.notify_all()
+
     def submit(
         self,
         action_id: str,
