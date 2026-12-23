@@ -53,7 +53,7 @@ class TwitchEventSubTests(unittest.TestCase):
             "payload": {"event": {
                 "broadcaster_user_id": "channel-1", "chatter_user_id": "viewer-1",
                 "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
-                "message": {"text": "hello"},
+                "message_id": "chat-message-1", "message": {"text": "hello"},
             }},
         }
 
@@ -197,6 +197,7 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.channel_id, "channel-1")
         self.assertEqual(event.actor_id, "viewer-1")
         self.assertEqual(event.data["message"], "hello")
+        self.assertEqual(event.data["message_id"], "chat-message-1")
         self.assertEqual(event.data["user"], "viewer")
 
     def test_notification_rejects_wrong_channel_or_missing_delivery_id(self):
