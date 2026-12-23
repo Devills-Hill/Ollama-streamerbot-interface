@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import stat
 import tempfile
@@ -30,7 +31,8 @@ REQUIRED_CHAT_SCOPES = frozenset({"user:read:chat", "user:write:chat"})
 _TIMEOUT = (5, 15)
 _MAX_TOKEN_BYTES = 32 * 1024
 _MAX_TRANSACTION_BYTES = 16 * 1024
-_TRANSACTION_FILE = "twitch-oauth-pending.json"
+_TRANSACTION_PREFIX = "twitch-oauth-pending-"
+_MAX_PENDING_TRANSACTIONS = 16
 _TOKEN_FILE = "twitch-user-token.json"
 
 
@@ -92,13 +94,33 @@ def _read_private_json(path: Path, max_bytes: int) -> dict[str, Any] | None:
 
 
 class TwitchOAuthTransactionStore:
-    """Single-use, short-lived OAuth state and PKCE verifier storage."""
+    """Bounded, per-state, single-use OAuth state and PKCE transaction storage."""
 
     def __init__(self, data_dir: Path, *, clock=time.time, ttl_seconds: int = 600):
-        self.path = Path(data_dir) / _TRANSACTION_FILE
+        self.data_dir = Path(data_dir)
         self.clock = clock
         self.ttl_seconds = max(60, min(int(ttl_seconds), 900))
         self._lock = threading.Lock()
+
+    def _path_for_state(self, state: str) -> Path:
+        digest = hashlib.sha256(state.encode("utf-8")).hexdigest()
+        return self.data_dir / f"{_TRANSACTION_PREFIX}{digest}.json"
+
+    def _prune_expired_locked(self) -> list[Path]:
+        self.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        active = []
+        now = int(self.clock())
+        pattern = re.compile(re.escape(_TRANSACTION_PREFIX) + r"[0-9a-f]{64}\.json")
+        for path in self.data_dir.glob(_TRANSACTION_PREFIX + "*.json"):
+            if not pattern.fullmatch(path.name):
+                continue
+            record = _read_private_json(path, _MAX_TRANSACTION_BYTES)
+            if (not isinstance(record, dict) or not isinstance(record.get("expires_at"), int)
+                    or isinstance(record.get("expires_at"), bool) or record["expires_at"] < now):
+                path.unlink(missing_ok=True)
+            else:
+                active.append(path)
+        return active
 
     def create(self, *, session_binding: str) -> dict[str, str]:
         if not isinstance(session_binding, str) or not 32 <= len(session_binding) <= 256:
@@ -107,7 +129,10 @@ class TwitchOAuthTransactionStore:
         verifier = secrets.token_urlsafe(64)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         with self._lock:
-            _atomic_private_json(self.path, {
+            active = self._prune_expired_locked()
+            if len(active) >= _MAX_PENDING_TRANSACTIONS:
+                raise TwitchUserOAuthError("Too many pending Twitch authorization attempts. Try again shortly.")
+            _atomic_private_json(self._path_for_state(state), {
                 "state": state,
                 "verifier": verifier,
                 "session_binding_hash": hashlib.sha256(session_binding.encode()).hexdigest(),
@@ -116,21 +141,28 @@ class TwitchOAuthTransactionStore:
         return {"state": state, "code_challenge": challenge, "code_challenge_method": "S256"}
 
     def consume(self, *, state: str, session_binding: str) -> str:
-        if not isinstance(state, str) or not state or not isinstance(session_binding, str):
+        if (not isinstance(state, str) or not 32 <= len(state) <= 128
+                or not isinstance(session_binding, str) or not 32 <= len(session_binding) <= 256):
             raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
+        path = self._path_for_state(state)
         with self._lock:
-            record = _read_private_json(self.path, _MAX_TRANSACTION_BYTES)
-            self.path.unlink(missing_ok=True)
-        if not isinstance(record, dict):
-            raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
-        expected_binding = hashlib.sha256(session_binding.encode()).hexdigest()
-        if (not secrets.compare_digest(str(record.get("state", "")), state)
-                or not secrets.compare_digest(str(record.get("session_binding_hash", "")), expected_binding)
-                or not isinstance(record.get("expires_at"), int)
-                or record["expires_at"] < int(self.clock())
-                or not isinstance(record.get("verifier"), str)):
-            raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
-        return record["verifier"]
+            record = _read_private_json(path, _MAX_TRANSACTION_BYTES)
+            if not isinstance(record, dict):
+                raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
+            expected_binding = hashlib.sha256(session_binding.encode()).hexdigest()
+            if (not secrets.compare_digest(str(record.get("state", "")), state)
+                    or not secrets.compare_digest(str(record.get("session_binding_hash", "")), expected_binding)):
+                # A cross-session callback must not invalidate another session transaction.
+                raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
+            expires_at = record.get("expires_at")
+            verifier = record.get("verifier")
+            if (not isinstance(expires_at, int) or isinstance(expires_at, bool)
+                    or expires_at < int(self.clock()) or not isinstance(verifier, str) or not verifier):
+                path.unlink(missing_ok=True)
+                raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
+            # Remove only after state and session binding pass; callbacks are single-use.
+            path.unlink(missing_ok=True)
+            return verifier
 
 
 class TwitchUserTokenStore:
