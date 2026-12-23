@@ -237,9 +237,10 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
 
             with patch("recovery_checkpoint_outbox.os.dup", side_effect=capture_dup), \
                  patch("recovery_checkpoint_outbox.os.close", side_effect=fail_scan_close):
-                with self.assertRaisesRegex(OSError, "scan descriptor close failure"):
-                    inspect_interrupted_restore_temps(directory)
+                result = inspect_interrupted_restore_temps(directory)
 
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(result["category"], "descriptor_cleanup_failed")
             self.assertTrue(directory_fds)
             for fd in directory_fds:
                 with self.assertRaises(OSError):
