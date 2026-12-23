@@ -4451,3 +4451,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve an existing verified evidence file and the damaged active file when recovery publication fails; allow a subsequent preview-confirmed retry.
 - [x] Add regression coverage for symlink and oversized backups, and recovery retry after simulated active-file publication failure.
 - [ ] Execute focused store/API tests and browser acceptance for backup corruption, evidence write interruption, failed restore retry and concurrent recovery. No GitHub Actions.
+
+
+## Native Actions — bounded recovery locking and forensic evidence verification — December 24, 2026
+
+- [x] Bound POSIX cross-process lock acquisition; lock contention now fails closed with a timeout instead of indefinitely occupying an API worker.
+- [x] Return evidence verification through bounded, no-follow reads pinned to the inspected regular-file identity; avoid unbounded path-based reads after evidence creation.
+- [x] Apply the same bounded identity-checked verification when an evidence file already exists; mismatched or unsafe evidence aborts recovery.
+- [x] Add regression coverage for bounded lock acquisition timeout.
+- [ ] Execute focused store/API tests and browser acceptance for lock contention, evidence path races, concurrent restore attempts and process interruption. No GitHub Actions.
