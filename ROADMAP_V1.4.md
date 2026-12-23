@@ -315,3 +315,10 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Added regression coverage for bounds/precision mismatch.
 - [x] Browser editor now validates variable names, case-insensitive duplicates, finite/bounded ranges, integer whole-number bounds and decimal precision before save or preview; generated labels are programmatically associated with their inputs.
 - [ ] Browser interaction and Python regression suites still need execution. Decimal-bound representability remains authoritatively checked by the server. No live dispatch or output path is enabled; provider delivery identity remains unresolved and the Python passthrough remains active. No GitHub Actions were used.
+
+
+### December 23, 2026 — Validate template substitution values
+- [x] Hardened the shared fixed-template renderer so context substitutions accept only bounded scalar values; non-finite numeric context values and structured objects/lists are rejected rather than stringified into public output.
+- [x] Random-value substitutions now reject NaN, infinities and values outside the same absolute range enforced by the RNG profile schema, in addition to existing name/type checks.
+- [x] Added regression tests for non-finite/unbounded random values and non-scalar/non-finite context values.
+- [ ] Focused Python tests remain unexecuted in this environment. This is output validation hardening only; it does not connect command dispatch or remove the Python passthrough. Provider delivery identity remains unresolved. No GitHub Actions were used.
