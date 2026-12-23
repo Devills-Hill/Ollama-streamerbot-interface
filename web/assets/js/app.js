@@ -5331,7 +5331,7 @@ void initialiseDashboardAccess();
   ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
   byId("actions-save").disabled=!enabled;
   byId("actions-delete").disabled=!enabled||!selected();
-  byId("actions-run").disabled=!enabled||state.dirty||!selected()?.id;
+  byId("actions-run").disabled=!enabled||state.dirty||!selected()?.id||selected()?.enabled!==true;
  };
  const markDirty=()=>{state.dirty=true;byId("actions-run").disabled=true;status("Unsaved changes. Save before manual execution.")};
  const render=()=>{
