@@ -13217,7 +13217,15 @@ def test_elgato_camera_hub_webcam_exposure_auto_lock_disabled_is_opaque_and_sour
         payload, "CameraHubWebcamExposureAutoLockDisabled", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamExposureAutoLockDisabled" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "No payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "identity roles" in result
+    assert "Ignore the entire data object" in result
+    assert "generated examples" in result
+    assert "sibling event contracts" in result
     for secret in (
         "False", "unlocked", "disabled", "12", "0.75", "seconds", "True",
         "1.2", "1/60", "800", "20", "Private camera", "private-camera-id",
