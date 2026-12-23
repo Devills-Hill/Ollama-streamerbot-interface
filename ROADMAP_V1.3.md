@@ -8,6 +8,17 @@
 
 > This roadmap replaces the former broad V1.3 product-gap plan. Other candidate work remains in `FUTURE_IDEAS.md`. This V1.3 release is deliberately focused on correctness and exhaustive coverage of Streamer.bot events. No GitHub Actions.
 
+## Latest field-level traceability audit — `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-live-white-balance-tint-changed
+- Documentation explicitly states **No Schema Available**. The client example only subscribes and logs event metadata and data.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
+- Live white-balance tint/value, color temperature, Kelvin value/units, color shift, automatic/manual mode, previous/current setting, white-balance value, exposure, brightness, ISO, gain, shutter speed, lens/camera/webcam/device identity/model, media properties, prompter, channel, user/owner/broadcaster, identifiers, content and timestamps remain unknown.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema.
+- Expanded regression coverage for adversarial tint/color/device/identity/settings/content values, malformed/null payloads and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged` — field-level schema traceability refreshed.
+- Next sequential field-level audit: `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged` follow-up inventory check, then continue with the next unchecked Elgato event in catalogue order.
+
 ## Latest field-level traceability audit — `Elgato.CameraHubWebcamLiveWhiteBalanceChanged`
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-live-white-balance-changed
