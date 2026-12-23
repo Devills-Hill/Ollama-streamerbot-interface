@@ -5648,7 +5648,7 @@ async function refreshTwitchBroadcasterOAuthStatus(){
   status.textContent=result.connected
    ?"Connected as "+result.login+" (ID "+result.user_id+"). "+(result.missing_required_scopes?.length?"Missing: "+result.missing_required_scopes.join(", "):"Subscription and Channel Points permissions granted.") 
    :(result.configured?"Application credentials ready; broadcaster authorization required.":"Configure Twitch application credentials first.");
-  $("twitch-broadcaster-oauth-connect").disabled=!result.configured||result.connected;
+  $("twitch-broadcaster-oauth-connect").disabled=!result.configured||(result.connected&&!(result.missing_required_scopes?.length));
   $("twitch-broadcaster-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load broadcaster authorization: "+error.message}
 }
