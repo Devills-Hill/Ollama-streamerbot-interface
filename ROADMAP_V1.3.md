@@ -1,3 +1,14 @@
+## Latest field-level traceability audit — `Elgato.StudioLevelChanged`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/studio-level-changed
+- Documentation explicitly states **No Schema Available**; its client example only subscribes and logs `event.source`, `event.type` and `data`.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
+- Audio level/meter value, peak/RMS/loudness, decibels/units, channel, input/output, source, device, Studio instance, recording/production state, previous/current level, thresholds, clipping, mute state, owner/user/broadcaster, content, timestamp and all other payload facts remain unknown.
+- Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not WebSocket payload schema.
+- Regression assertions cover absent schema metadata, whole-payload suppression, generated-example/sibling-contract separation, adversarial audio/measurement/device/identity/production/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.StudioLevelChanged` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.StudioPreviewFullscreenChanged`.
+
 # LocalCast AI — V1.3 Event Identity and Complete Event Coverage Roadmap
 
 ## Latest field-level traceability audit — `Elgato.StudioDisconnected`
@@ -9,7 +20,8 @@
 - Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not WebSocket payload schema.
 - Regression assertions cover the documentation boundary, whole-payload suppression, absent schema metadata, generated-example/sibling-contract separation, adversarial disconnection/reason/error/device/production/media/configuration/network/identity/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - [x] `Elgato.StudioDisconnected` — field-level schema traceability refreshed as a safe opaque disposition.
-- Next sequential field-level audit: `Elgato.StudioLevelChanged`.
+- [x] `Elgato.StudioLevelChanged` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.StudioPreviewFullscreenChanged`.
 
 **Status:** In progress — sequential event-contract implementation is underway on `develop`. Existing V1.2 identity mappings remain partial and are being re-audited.  
 **Target branch:** `develop`  
