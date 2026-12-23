@@ -190,6 +190,7 @@ The V1.5 roadmap records a substantial Native Actions implementation stream targ
 - [ ] Browser-test create/edit/reorder/duplicate/group/undo/redo/import/export/backup/restore and failure recovery.
 - [ ] Stress-test nested execution, variable scoping, error propagation, cancellation, timeouts, concurrency, fairness and shutdown.
 - [ ] Validate timer behavior across process restart and deployment lifecycle.
+  - Hardened timer-definition edits: changing an existing trigger's interval now discards the old cadence and starts a fresh full interval; diagnostics expose the currently scheduled interval. Added regression coverage for increasing and decreasing an interval. Restart/deployment acceptance and execution of this test remain pending.
 - [ ] Run controlled live Twitch acceptance for chat, lifecycle, rewards, moderation and output.
 - [ ] Do not claim 1:1 parity until the agreed matrix is implemented or explicitly marked unsupported with an accepted alternative.
 
