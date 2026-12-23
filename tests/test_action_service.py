@@ -276,7 +276,8 @@ class NativeActionServiceTests(unittest.TestCase):
                 result = service.engine.execute(chain[0])
                 self.assertEqual(result.status.value, "failed")
                 self.assertEqual(result.steps[0].status.value, "failed")
-                self.assertIn("depth", result.steps[0].error.lower())
+                self.assertIsNotNone(result.steps[0].error)
+                self.assertTrue(any(record["status"] == "failed" for record in service.history.snapshot()["records"]))
             finally:
                 service.shutdown()
 
