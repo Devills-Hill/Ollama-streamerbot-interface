@@ -6,6 +6,7 @@ occurred before the crash became observable.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import stat
@@ -213,13 +214,82 @@ class ActionInvocationJournal:
                     "retained": len(doc["records"]), "recovery": dict(self._recovery)}
 
 
+def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
+    """Copy a bounded regular journal file to a private, exclusive evidence file.
+
+    The source is never renamed, truncated, repaired or deleted. Symlinks,
+    non-regular files and oversized files are deliberately not followed/copied.
+    """
+    source = Path(path)
+    quarantine = source.parent / "journal-recovery"
+    try:
+        quarantine.mkdir(mode=0o700, parents=True, exist_ok=True)
+        directory_info = os.stat(quarantine, follow_symlinks=False)
+        if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
+            raise PermissionError("Evidence directory is not private.")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        source_fd = os.open(source, flags)
+        try:
+            info = os.fstat(source_fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("Source is not a regular file.")
+            if info.st_size > MAX_BYTES:
+                raise ValueError("Source exceeds the evidence size limit.")
+            chunks = []
+            remaining = MAX_BYTES + 1
+            while remaining:
+                chunk = os.read(source_fd, min(65536, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            payload = b"".join(chunks)
+            if len(payload) > MAX_BYTES:
+                raise ValueError("Source exceeds the evidence size limit.")
+        finally:
+            os.close(source_fd)
+
+        name = f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex}.evidence"
+        destination = quarantine / name
+        destination_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        destination_fd = os.open(destination, destination_flags, 0o600)
+        try:
+            view = memoryview(payload)
+            while view:
+                written = os.write(destination_fd, view)
+                if written <= 0:
+                    raise OSError("Evidence copy did not complete.")
+                view = view[written:]
+            os.fsync(destination_fd)
+        finally:
+            os.close(destination_fd)
+        if os.name == "posix":
+            directory_fd = os.open(quarantine, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        return {
+            "status": "preserved",
+            "filename": name,
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "source_unchanged": True,
+        }
+    except Exception as exc:
+        # Return only a bounded category; never leak paths, file contents or OS details.
+        category = "source_unsafe" if isinstance(exc, (ValueError, PermissionError)) else "preservation_failed"
+        return {"status": "not_preserved", "category": category, "source_unchanged": True}
+
+
 class UnavailableActionInvocationJournal:
     """Fail-closed sentinel used when the durable journal cannot be opened safely."""
 
     unavailable = True
 
-    def __init__(self, category: str = "storage_unavailable") -> None:
+    def __init__(self, category: str = "storage_unavailable", evidence: dict[str, Any] | None = None) -> None:
         self.category = category if category in {"unsafe_or_invalid_document", "storage_unavailable"} else "storage_unavailable"
+        self.evidence = dict(evidence or {"status": "not_attempted"})
 
     def record(self, job_id: str, action_id: str, queue_id: str, status: str) -> dict[str, Any]:
         raise OSError("Durable invocation journal is unavailable.")
@@ -231,6 +301,7 @@ class UnavailableActionInvocationJournal:
         return {
             "status": "unavailable",
             "category": self.category,
+            "evidence": dict(self.evidence),
             "revision": None,
             "records": [],
             "retained": 0,
