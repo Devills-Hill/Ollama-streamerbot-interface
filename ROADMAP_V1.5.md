@@ -324,3 +324,14 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] Native lookup is not enabled by default and no dashboard control has been added. Credential configuration still uses the private file/environment mechanism.
 - [ ] Tests have been added but not executed. Validate credential/token/Helix/runtime test modules locally before enabling this setting in a release.
 - [ ] Next: add authenticated dashboard credential management and an explicit source selector/status display, then execute the focused tests and fix any failures. No GitHub Actions were used.
+
+
+## Native Twitch application credential dashboard — December 23, 2026
+
+- [x] Added authenticated `GET /api/v1/twitch/credentials/status` returning only configured state, source and a non-secret revision. Credential values and secrets are never returned.
+- [x] Added authenticated, origin-checked `POST /api/v1/twitch/credentials` with revision conflict protection, private-file persistence and explicit clear behavior.
+- [x] Added dashboard fields and save/clear/refresh controls. The secret input is cleared after a successful save; the browser never receives a stored secret.
+- [x] Environment-provided credentials remain supported. Clearing dashboard storage does not delete or override environment configuration.
+- [ ] Dashboard controls currently manage application credentials only; they do not complete broadcaster/bot OAuth consent, configure native viewer lookup selection, or establish EventSub/chat connectivity.
+- [ ] Credential API and browser integration tests have not been executed. Add focused endpoint tests and verify that unauthenticated, cross-origin, stale-revision and malformed requests cannot change credential storage.
+- [ ] Next: add explicit native viewer-lookup source selection/status and connect the selection to persisted settings. Then begin native Twitch user OAuth only after its exact required roles/scopes and callback/deployment model are documented. No GitHub Actions were used.
