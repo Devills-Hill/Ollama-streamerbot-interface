@@ -40,24 +40,25 @@ class NativeDispatchService:
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
                 timeout: float = 0.0) -> tuple[bool, str]:
         """Consume one queued event; only eligible items reach the supplied handler."""
-        try:
-            envelope = self.queue._queue.get(timeout=max(0.0, timeout))
-        except Exception as exc:
-            import queue
-            if isinstance(exc, queue.Empty):
-                return False, "empty"
-            raise
-        try:
+        outcome = {"reason": "empty"}
+
+        def process(envelope: DispatchEnvelope) -> str:
             accepted, reason = self.gate.evaluate(
                 envelope.profile, envelope.context,
                 permission_resolver=permission_resolver,
             )
             if not accepted:
-                return False, reason
+                outcome["reason"] = reason
+                return reason
             try:
                 handler(envelope)
             except Exception:
-                return False, "handler_failed"
-            return True, "dispatched_to_handler"
-        finally:
-            self.queue._queue.task_done()
+                outcome["reason"] = "handler_failed"
+                return "handler_failed"
+            outcome["reason"] = "dispatched_to_handler"
+            return "dispatched_to_handler"
+
+        consumed, result = self.queue.process_one(process, timeout=timeout)
+        if not consumed:
+            return False, "empty"
+        return result != "handler_failed" and result == "dispatched_to_handler", str(result)
