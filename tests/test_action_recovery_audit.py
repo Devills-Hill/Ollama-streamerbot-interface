@@ -79,6 +79,50 @@ class RecoveryAuditStoreTests(unittest.TestCase):
         with self.assertRaises(audit.RecoveryAuditIntegrityError):
             self.store.snapshot()
 
+    def test_external_checkpoint_matches_current_chain_and_prefix(self):
+        self.store.append("native_action_invocation_repair_candidate_created", {"outcome": "created"})
+        checkpoint = self.store.export_checkpoint()
+        current = self.store.verify_checkpoint(checkpoint)
+        self.assertTrue(current["matched"])
+        self.assertTrue(current["checkpoint_is_current"])
+        self.store.append("native_action_invocation_journal_restore_started", {"outcome": "started"})
+        prefix = self.store.verify_checkpoint(checkpoint)
+        self.assertTrue(prefix["matched"])
+        self.assertFalse(prefix["checkpoint_is_current"])
+        self.assertEqual(prefix["current_sequence"], 2)
+
+    def test_external_checkpoint_detects_truncation_and_tampering(self):
+        self.store.append("native_action_invocation_repair_candidate_created", {"outcome": "created"})
+        self.store.append("native_action_invocation_journal_restore_started", {"outcome": "started"})
+        checkpoint = self.store.export_checkpoint()
+        lines = self.path.read_bytes().splitlines(keepends=True)
+        self.path.write_bytes(lines[0])
+        result = self.store.verify_checkpoint(checkpoint)
+        self.assertFalse(result["matched"])
+        self.assertEqual(result["status"], "mismatch")
+        self.path.write_bytes(b"".join(lines).replace(b"created", b"changed"))
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.store.verify_checkpoint(checkpoint)
+
+    def test_external_checkpoint_rejects_modified_fingerprint_and_schema(self):
+        self.store.append("native_action_invocation_repair_candidate_created", {})
+        checkpoint = self.store.export_checkpoint()
+        modified = dict(checkpoint)
+        modified["head"] = "f" * 64
+        with self.assertRaises(ValueError):
+            self.store.verify_checkpoint(modified)
+        modified = dict(checkpoint)
+        modified["schema_version"] = True
+        with self.assertRaises(ValueError):
+            self.store.verify_checkpoint(modified)
+
+    def test_genesis_checkpoint_verifies_empty_audit(self):
+        checkpoint = self.store.export_checkpoint()
+        result = self.store.verify_checkpoint(checkpoint)
+        self.assertTrue(result["matched"])
+        self.assertTrue(result["checkpoint_is_current"])
+        self.assertEqual(result["checkpoint_sequence"], 0)
+
     def test_append_failure_does_not_mutate_existing_evidence(self):
         self.store.append("native_action_invocation_repair_candidate_created", {})
         before = self.path.read_bytes()
