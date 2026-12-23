@@ -236,3 +236,12 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] Keep redeem subscriptions out of the planner until a separate authoritative redeem schema is accepted.
 - [ ] Planner is not connected to connection startup/reconnect or dynamic profile-save reconciliation. It does not issue Subscribe requests, and does not change saved user settings. Runtime wiring still requires validated catalog acquisition and acknowledgement handling.
 - [ ] Tests are committed but unexecuted; no GitHub Actions were used.
+
+
+### December 23, 2026 — Runtime command subscription reconciliation
+- [x] Add a serialized `StreamerBotConnection.update_subscriptions()` operation using the existing correlated WebSocket request path; it validates requested events against the current session's `GetEvents` catalog and commits local active subscriptions only after an exact `Subscribe` acknowledgement.
+- [x] After each successful capability discovery (including reconnect), the headless runtime reads the shared persisted command/redeem profile store and plans native command subscriptions from the saved base subscription settings.
+- [x] Enabled, non-observe-only command profiles therefore request `Command.Triggered` on the existing connection; with no eligible profiles, the planner leaves the configured subscriptions unchanged. Redeem subscriptions remain excluded.
+- [x] Add connection regression tests for exact acknowledgement, catalog rejection without sending, and failed acknowledgement without local state mutation.
+- [ ] This reconciles on initial connection/reconnect and explicit capability refresh only. Profile save/delete does not yet trigger immediate reconciliation; no typed command event dispatch, inference or outbound response is connected. The base user subscription settings are not modified.
+- [ ] Tests are committed but unexecuted in this environment; no GitHub Actions were used.
