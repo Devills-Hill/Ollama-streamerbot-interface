@@ -685,3 +685,44 @@ class NativeModerationTimeoutExecutorTests(unittest.TestCase):
                 self.assertEqual(calls, [("verified-actor", 60, "Rule violation", True)])
             finally:
                 service.shutdown()
+
+
+class NativeModerationBanExecutorTests(unittest.TestCase):
+    def _run_operation(self, operation):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            config = {"reason": "Rule ${rule}"} if operation == "moderation.ban" else {}
+            item["subactions"] = [{"id": operation, "type": operation, "enabled": True,
+                "name": operation, "config": config}]
+            store.save(item, 0)
+            calls = []
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                moderation_action=lambda op, user, reason, safety: (
+                    calls.append((op, user, reason, safety())) or
+                    DeliveryResult("twitch", "twitch", "sent", detail="confirmed")))
+            try:
+                context = ExecutionContext(arguments={"actor_id": "trusted-actor"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                job_id = service.submit("native-test", safety_check=lambda: True, context=context)
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(.01)
+                self.assertEqual(job["status"], "completed")
+                expected_reason = "Rule ${rule}" if operation == "moderation.ban" else ""
+                self.assertEqual(calls, [(operation, "trusted-actor", expected_reason, True)])
+            finally:
+                service.shutdown()
+
+    def test_ban_uses_verified_event_actor_and_reason(self):
+        self._run_operation("moderation.ban")
+
+    def test_unban_uses_verified_event_actor_without_user_supplied_target(self):
+        self._run_operation("moderation.unban")
