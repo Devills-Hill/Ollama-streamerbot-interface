@@ -4917,11 +4917,11 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 try:
                     result = RECOVERY_AUDIT_STORE.verify_checkpoint(payload["checkpoint"])
-                except ValueError:
-                    self.send_json(400, {"error": "Checkpoint format or fingerprint is invalid."})
-                    return
                 except RecoveryAuditIntegrityError:
                     self.send_json(503, {"error": "Local recovery audit integrity validation failed; checkpoint comparison was not completed.", "integrity": "failed", "replayed": False})
+                    return
+                except ValueError:
+                    self.send_json(400, {"error": "Checkpoint format or fingerprint is invalid."})
                     return
                 except OSError:
                     self.send_json(503, {"error": "Local recovery audit storage is unavailable.", "replayed": False})
