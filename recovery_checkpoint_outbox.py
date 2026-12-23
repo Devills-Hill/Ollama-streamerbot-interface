@@ -164,20 +164,22 @@ def inspect_pre_restore_evidence(directory, limit=16):
 def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
     """Read-only, bounded metadata inventory of abandoned outbox restore temporary files."""
     root = Path(directory)
+    display_limit = limit
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 64:
         raise ValueError("Restore temporary inventory limit is invalid.")
     if not isinstance(scan_limit, int) or isinstance(scan_limit, bool) or not 1 <= scan_limit <= 10000:
         raise ValueError("Restore temporary scan limit is invalid.")
+    inventory_limits = {"display_limit": display_limit, "scan_limit": scan_limit}
     try:
         before = root.lstat()
     except FileNotFoundError:
-        return {"status": "clear", "items": [], "count": 0, "truncated": False, "scanned_entries": 0}
+        return {"status": "clear", "items": [], "count": 0, "truncated": False, "scanned_entries": 0, **inventory_limits}
     except OSError:
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                "category": "data_directory_unavailable"}
+                "category": "data_directory_unavailable", **inventory_limits}
     if stat.S_ISLNK(before.st_mode) or not stat.S_ISDIR(before.st_mode):
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                "category": "unsafe_data_directory"}
+                "category": "unsafe_data_directory", **inventory_limits}
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
         directory_fd = os.open(root, flags)
@@ -193,7 +195,7 @@ def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
         if (not stat.S_ISDIR(opened.st_mode)
                 or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino)):
             return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                    "category": "data_directory_changed"}
+                    "category": "data_directory_changed", **inventory_limits}
         scan_fd = os.dup(directory_fd)
         with os.scandir(scan_fd) as entries:
             for entry in entries:
@@ -227,11 +229,11 @@ def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
                     "category": "data_directory_changed"}
     except OSError:
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                "category": "data_directory_scan_failed"}
+                "category": "data_directory_scan_failed", **inventory_limits}
     finally:
         os.close(directory_fd)
     return {"status": "detected" if count else "clear", "items": items, "count": count,
-            "truncated": truncated, "scanned_entries": scanned_entries}
+            "truncated": truncated, "scanned_entries": scanned_entries, **inventory_limits}
 
 
 class RecoveryCheckpointOutbox:
