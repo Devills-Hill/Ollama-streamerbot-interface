@@ -127,5 +127,22 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             registry.register("noop", executor)
 
 
+class ExecutionContextScopeIntegrationTests(unittest.TestCase):
+    def test_child_context_inherits_arguments_and_shadows_with_new_frame(self):
+        parent = ExecutionContext(arguments={"viewer": "alice"}, variables={"count": 2})
+        child = parent.child(arguments={"viewer": "bob"})
+        self.assertEqual(child.lookup("viewer").value, "bob")
+        self.assertEqual(parent.lookup("viewer").value, "alice")
+
+    def test_child_context_variable_changes_do_not_mutate_parent(self):
+        parent = ExecutionContext(variables={"count": 2})
+        child = parent.child()
+        child.variables.increment("count")
+        child.variables.set("child_only", True)
+        self.assertEqual(child.lookup("count").value, 3)
+        self.assertEqual(parent.lookup("count").value, 2)
+        self.assertFalse(parent.lookup("child_only").found)
+
+
 if __name__ == "__main__":
     unittest.main()
