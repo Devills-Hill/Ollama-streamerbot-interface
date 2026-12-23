@@ -27,7 +27,6 @@ class CoordinatedRecoveryPreviewTests(unittest.TestCase):
         self.outbox = RecoveryCheckpointOutbox(self.outbox_path)
 
     def tearDown(self):
-        self.outbox.close()
         self.temp.cleanup()
 
     def preview(self, backup=None, checkpoint=None, archive=None):
