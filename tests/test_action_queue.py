@@ -165,3 +165,50 @@ class ActionQueueSchedulerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ActionExecutionOutcomeQueueStatusTests(unittest.TestCase):
+    def test_queue_status_reflects_native_action_result(self):
+        from types import SimpleNamespace
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        try:
+            job_id = scheduler.submit(
+                "action-failed",
+                lambda cancel: SimpleNamespace(status=SimpleNamespace(value="failed")),
+            )
+            deadline = time.monotonic() + 2
+            job = None
+            while time.monotonic() < deadline:
+                jobs = scheduler.snapshot(include_completed=True)["jobs"]
+                job = next((item for item in jobs if item["id"] == job_id), None)
+                if job and job["status"] != "running" and job["status"] != "pending":
+                    break
+                time.sleep(0.01)
+            self.assertIsNotNone(job)
+            self.assertEqual(job["status"], "failed")
+            self.assertEqual(job["error"], "Action execution did not complete successfully.")
+        finally:
+            scheduler.shutdown(wait=True)
+
+    def test_queue_preserves_timeout_and_unsupported_outcomes(self):
+        from types import SimpleNamespace
+        scheduler = ActionQueueScheduler(default_capacity=4, default_workers=1)
+        try:
+            expected = ("timed_out", "unsupported", "not_enabled")
+            ids = [
+                scheduler.submit(
+                    f"action-{status}",
+                    lambda cancel, value=status: SimpleNamespace(status=SimpleNamespace(value=value)),
+                )
+                for status in expected
+            ]
+            deadline = time.monotonic() + 2
+            found = {}
+            while time.monotonic() < deadline:
+                found = {item["id"]: item["status"] for item in scheduler.snapshot(include_completed=True)["jobs"]}
+                if all(found.get(job_id) not in {"pending", "running", None} for job_id in ids):
+                    break
+                time.sleep(0.01)
+            self.assertEqual(tuple(found[job_id] for job_id in ids), expected)
+        finally:
+            scheduler.shutdown(wait=True)
