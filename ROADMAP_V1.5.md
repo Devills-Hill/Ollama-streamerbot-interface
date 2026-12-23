@@ -1641,3 +1641,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add per-queue dashboard controls with current policy visibility and immediate refresh after a successful update.
 - [ ] Persist queue policies across runtime recreation and application restarts; current controls update the live scheduler only.
 - [ ] Execute focused API, queue and browser tests, then verify policy behavior under concurrent load. Tests are committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — persistent queue scheduling policies — December 23, 2026
+
+- [x] Add a versioned, bounded queue-policy document with strict queue IDs, capacity/worker bounds and percentage validation.
+- [x] Persist policy updates atomically with restrictive file permissions.
+- [x] Reject symbolic links, permissive file modes, malformed schemas and invalid numeric values on load.
+- [x] Restore saved queue capacity, worker count and per-action shares before the runtime is returned.
+- [x] Package the policy store in the application image.
+- [x] Add storage round-trip, validation and unsafe-file regression tests.
+- [ ] Execute focused storage, queue and web API tests and verify restart recovery in a running deployment.
+- [ ] Add operator-visible recovery diagnostics for rejected policy files. No GitHub Actions.
