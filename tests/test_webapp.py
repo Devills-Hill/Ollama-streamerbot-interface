@@ -3559,6 +3559,21 @@ class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
         self.assertIn("if(actionId&&state.selectedId===actionId)state.selectedSetStepIds.clear();", script)
 
 
+    def test_nested_insertion_targets_are_bound_to_their_source_action(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("targetElseId:null,targetGroupId:null,targetActionId:null", script)
+        self.assertIn("const clearInsertionTarget=()=>{state.targetElseId=null;state.targetGroupId=null;state.targetActionId=null}", script)
+        self.assertIn("targetActionId!==action.id", script)
+        self.assertIn("state.targetActionId=state.selectedId", script)
+        self.assertIn("The insertion target belongs to a different action.", script)
+
+    def test_nested_group_and_condition_branch_targets_record_action_identity(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('state.targetGroupId=step.id;state.targetActionId=state.selectedId', script)
+        self.assertIn('state.targetElseId=step.id;state.targetActionId=state.selectedId', script)
+        self.assertIn('const elseId=state.targetElseId,groupId=state.targetGroupId,targetActionId=state.targetActionId;', script)
+
+
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
         root = Path(webapp.__file__).parent
