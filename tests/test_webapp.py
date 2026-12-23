@@ -3766,3 +3766,12 @@ class InvocationJournalRestoreDrainTests(unittest.TestCase):
             self.assertTrue(captured["status"].startswith("409 "), body.decode())
             self.assertEqual(active.read_bytes(), before)
             runtime.stop.assert_called_once()
+
+
+class InvocationJournalRestoreBackupDashboardTests(unittest.TestCase):
+    def test_dashboard_displays_verified_active_backup_metadata_after_restore(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const backup=result.active_backup", script)
+        self.assertIn("backup.filename", script)
+        self.assertIn("backup.size_bytes", script)
+        self.assertIn("backup.sha256", script)
