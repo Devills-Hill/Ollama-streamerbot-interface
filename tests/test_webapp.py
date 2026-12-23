@@ -2883,6 +2883,19 @@ class NativeActionGroupImportPreviewApiTests(unittest.TestCase):
         self.assertIn("Nothing has been changed yet.", script)
 
 
+class NativeActionStoreRestoreApiTests(unittest.TestCase):
+    def test_restore_route_is_allowlisted_and_dashboard_requires_confirmation(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        page = (Path(webapp.__file__).parent / "web" / "index.html").read_text(encoding="utf-8")
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/definitions/restore"', source)
+        self.assertIn('ACTION_DEFINITION_STORE.restore_backup(', source)
+        self.assertIn('id="actions-restore-backup-file"', page)
+        self.assertIn('const restoreActionStoreBackup=async file=>', script)
+        self.assertIn('This replaces the entire saved action collection.', script)
+        self.assertIn('expected_revision:state.revision', script)
+
+
 class NativeActionGroupRecoveryBackupApiTests(unittest.TestCase):
     def test_backup_endpoint_and_preimport_download_are_wired(self):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
