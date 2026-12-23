@@ -3493,3 +3493,16 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Update dashboard guidance and the operator runbook for recovery from unavailable/corrupt outbox state.
 - [ ] Execute outbox/webapp tests locally; inject evidence-write, file-fsync, directory-fsync, replacement and concurrent-filesystem failures; verify backend restart and receiver idempotency on deployment storage. No GitHub Actions.
 - [ ] Consider a pinned parent-directory descriptor throughout evidence publication and atomic replacement if deployment threat modelling requires protection against concurrent parent-directory substitution beyond the current no-follow file checks.
+
+
+**Unavailable-outbox restore race and failure-boundary hardening**
+- [x] Open the active outbox parent directory with no-follow directory flags and retain the descriptor for the complete restore transaction.
+- [x] Read and fingerprint the active file relative to the pinned parent descriptor; reject a symlinked parent leaf, symlinked active file, non-regular file, oversized file, broad permissions and identity/size/mtime changes.
+- [x] Create/open the private evidence directory relative to the pinned parent descriptor; retain its own no-follow descriptor while publishing evidence.
+- [x] Write the evidence and restore temporary files using exclusive descriptor-relative creation, complete-write loops, file fsync and directory fsync.
+- [x] Perform the final active-file fingerprint check and atomic replacement relative to the same pinned parent descriptor; synchronize that directory after replacement.
+- [x] Track ownership of the temporary filename only after successful O_EXCL creation, so a pre-existing collision is never deleted during cleanup.
+- [x] Add regression coverage for symlinked parent rejection, unowned temporary-file collision, replacement failure preserving original/evidence, and post-replacement directory-fsync uncertainty requiring restart.
+- [x] Update operator runbook with descriptor-pinning and failure-boundary behavior.
+- [ ] Execute focused outbox/webapp tests locally and verify filesystem-specific dir_fd, O_NOFOLLOW, atomic replace and fsync behavior on supported deployment filesystems. No GitHub Actions.
+- [ ] Consider cross-process locking if multiple application processes are ever permitted to mutate the same data directory; current transaction lock is process-local.
