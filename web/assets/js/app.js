@@ -5168,6 +5168,20 @@ function isValidBackupScheduleResponse(schedule){
   &&(schedule.last_run_at===null||isValidBackupScheduleTimestamp(schedule.last_run_at))
   &&(schedule.last_filename===null||(typeof schedule.last_filename==="string"&&/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(schedule.last_filename))));
 }
+function renderPreRestoreBackupInventory(root,recovery){
+ const inventory=recovery?.pre_restore_backups||{};
+ if(inventory.status==="clear"||inventory.status==="not_attempted")return;
+ const card=document.createElement("div");card.className="card";card.style.margin="8px 0";
+ const title=document.createElement("strong");
+ title.textContent=inventory.status==="detected"?"Pre-install forensic journal backups retained ("+(inventory.count??inventory.items?.length??0)+")":"Pre-install forensic backup inventory unavailable";
+ card.append(title);
+ const explanation=document.createElement("p");explanation.className="muted";
+ explanation.textContent=inventory.status==="detected"?"These are metadata-only discoveries of backups created before a journal replacement. They were not opened, validated, deleted or modified. Preserve them; do not treat them as active journals or repair candidates.":"The recovery directory could not be safely inspected. No backup cleanup or automatic recovery was attempted.";
+ card.append(explanation);
+ if(inventory.truncated===true){const note=document.createElement("p");note.className="muted";note.textContent="The inventory is capped at 16 entries; additional backups may exist.";card.append(note);}
+ for(const item of inventory.items||[]){const detail=document.createElement("p");detail.className="muted";detail.textContent=String(item.filename||"Unknown file")+" · "+(item.size_bytes==null?"size unavailable":item.size_bytes+" bytes")+" · "+String(item.category||"unverified");card.append(detail);}
+ root.append(card);
+}
 function backupScheduleSummary(schedule){
  return schedule.enabled
   ?"Enabled · every "+schedule.interval_hours+" hours · last run: "+(schedule.last_run_at?new Date(schedule.last_run_at).toLocaleString():"not yet")
@@ -6372,6 +6386,7 @@ void initialiseDashboardAccess();
      evidenceNote.textContent="Evidence preservation was not attempted for this failure category. Do not replace or delete the original journal.";
     }
     warning.after(evidenceNote);
+    renderPreRestoreBackupInventory(invocationRoot,data.recovery||{});
     const unavailableArtifacts=data.recovery?.orphaned_restore_temps||{};
     if(unavailableArtifacts.status==="detected"&&Array.isArray(unavailableArtifacts.items)&&unavailableArtifacts.items.length){
      const artifactNotice=document.createElement("div");artifactNotice.className="card";artifactNotice.style.margin="8px 0";
@@ -6424,6 +6439,7 @@ void initialiseDashboardAccess();
     startup.setAttribute("role","alert");
    }
    invocationRoot.append(startup);
+   renderPreRestoreBackupInventory(invocationRoot,recovery);
    const orphaned=recovery.orphaned_restore_temps||{};
    const orphanNotice=document.createElement("div");
    orphanNotice.className="card";
