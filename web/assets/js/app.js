@@ -6462,6 +6462,13 @@ void initialiseDashboardAccess();
     +(outbox.in_flight?" · delivery in progress":"")
     +(outbox.restart_required?" · restart required before delivery resumes":"");
    checkpointDeliveryStatus.textContent+=" · Trusted chain anchor: "+(anchor.status==="pinned"?"sequence "+anchor.sequence+" · "+String(anchor.head||"").slice(0,16)+"…":anchor.status==="not_pinned"?"not yet established":anchor.status||"unavailable");
+   const coordinated=state.coordinated_recovery||{};
+   if(coordinated.status==="applying"||coordinated.status==="failed"||coordinated.status==="unavailable"){
+    checkpointDeliveryStatus.textContent+=" · COORDINATED RECOVERY "+coordinated.status.toUpperCase()+" · checkpoint delivery is blocked. Keep the application stopped, preserve all stores and evidence, and resolve the transaction before restarting normal operation.";
+   }else if(coordinated.status==="completed"){
+    checkpointDeliveryStatus.textContent+=" · Last coordinated recovery completed; backend restart is required before normal operation.";
+   }
+
    const outboxIntegrityRestoreAllowed=outbox.status==="degraded"&&outbox.checkpoint_integrity_degraded===true&&outbox.storage_degraded!==true&&outbox.recovery_required!==true;
    const outboxMutationBlocked=(outbox.status==="degraded"&&!outboxIntegrityRestoreAllowed)||outbox.status==="restored_restart_required"||outbox.process_lock==="unavailable";
    if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured||outbox.status!=="healthy"||outbox.restart_required===true;
