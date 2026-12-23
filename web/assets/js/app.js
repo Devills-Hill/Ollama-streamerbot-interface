@@ -6147,7 +6147,7 @@ void initialiseDashboardAccess();
     detail.textContent=parts.join(" · ");
     row.append(heading,detail);recoveryAuditRoot.append(row);
    }
-   if(recoveryAuditStatus)recoveryAuditStatus.textContent=(data.retained||0)+" retained · latest "+(data.limit||50)+" maximum shown";
+   if(recoveryAuditStatus)recoveryAuditStatus.textContent=(data.integrity==="verified"?"Integrity verified":"Integrity status unavailable")+" · "+(data.retained||0)+" retained · head "+(typeof data.head==="string"?data.head.slice(0,16)+"…":"unavailable")+" · latest "+(data.limit||50)+" maximum shown";
   }catch(error){if(recoveryAuditStatus)recoveryAuditStatus.textContent="Recovery audit unavailable: "+error.message}
  };
  $("actions-invocation-recovery-audit-refresh")?.addEventListener("click",()=>void refreshInvocationRecoveryAudit());
