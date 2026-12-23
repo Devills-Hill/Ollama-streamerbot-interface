@@ -631,85 +631,113 @@ class UnavailableRecoveryCheckpointOutbox:
         if not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
             raise ValueError("Restore preview identifier is invalid.")
         document, _ = RecoveryCheckpointOutbox._validate_backup(backup)
+        payload = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        if len(payload) > MAX_BYTES:
+            raise ValueError("Restored outbox exceeds its storage limit.")
         with self._lock:
             if self.path is None or self._restore_degraded or self._restore_restart_required:
                 raise OSError("Outbox recovery cannot proceed in the current process.")
-            preview = self.preview_restore(backup)
-            if not hmac.compare_digest(preview["preview_id"], preview_id):
-                raise RuntimeError("Unavailable outbox restore preview is stale.")
-            active_bytes, active = self._active_snapshot()
-            backup_name = None
-            if active_bytes is not None:
-                recovery_dir = self.path.parent / "recovery-checkpoint-outbox-recovery"
-                try:
-                    recovery_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-                except FileExistsError:
-                    pass
-                info = recovery_dir.lstat()
-                if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-                    raise OSError("Outbox recovery directory is unsafe.")
-                if os.name == "posix" and stat.S_IMODE(info.st_mode) & 0o077:
-                    raise OSError("Outbox recovery directory permissions are too broad.")
-                backup_name = "recovery-checkpoint-outbox-pre-restore-" + secrets.token_hex(8) + ".evidence"
-                backup_path = recovery_dir / backup_name
-                fd = os.open(backup_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
-                try:
-                    with os.fdopen(fd, "wb") as handle:
-                        fd = -1
-                        handle.write(active_bytes)
-                        handle.flush()
-                        os.fsync(handle.fileno())
-                finally:
-                    if fd >= 0:
-                        os.close(fd)
-                dfd = os.open(recovery_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
-                try:
-                    os.fsync(dfd)
-                finally:
-                    os.close(dfd)
-                if self._active_snapshot()[1] != active:
-                    raise RuntimeError("Unavailable active outbox changed after evidence preservation.")
-            # Publish the already validated, normalized document through a
-            # same-directory temporary file; the damaged source is never parsed,
-            # truncated or modified before its evidence copy is durable.
-            parent = self.path.parent
-            parent.mkdir(parents=True, exist_ok=True)
-            payload = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n").encode()
-            if len(payload) > MAX_BYTES:
-                raise ValueError("Restored outbox exceeds its storage limit.")
-            fd, temp_name = tempfile.mkstemp(prefix=".recovery-checkpoint-outbox-restore-", dir=str(parent))
+            parent_fd = self._open_parent_directory()
+            recovery_fd = -1
+            evidence_fd = -1
+            temp_fd = -1
+            temp_name = None
+            evidence_name = None
+            replaced = False
             try:
-                if os.name == "posix":
-                    os.fchmod(fd, 0o600)
-                with os.fdopen(fd, "wb") as handle:
-                    fd = -1
-                    handle.write(payload)
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                if self._active_snapshot()[1] != active:
+                preview = self.preview_restore(backup)
+                if not hmac.compare_digest(preview["preview_id"], preview_id):
+                    raise RuntimeError("Unavailable outbox restore preview is stale.")
+                active_bytes, active = self._active_snapshot(parent_fd)
+                if active_bytes is not None:
+                    recovery_name = "recovery-checkpoint-outbox-recovery"
+                    try:
+                        os.mkdir(recovery_name, 0o700, dir_fd=parent_fd)
+                        os.fsync(parent_fd)
+                    except FileExistsError:
+                        pass
+                    recovery_fd = os.open(
+                        recovery_name,
+                        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+                        dir_fd=parent_fd,
+                    )
+                    recovery_info = os.fstat(recovery_fd)
+                    if not stat.S_ISDIR(recovery_info.st_mode):
+                        raise OSError("Outbox recovery path is not a directory.")
+                    if os.name == "posix" and stat.S_IMODE(recovery_info.st_mode) & 0o077:
+                        raise OSError("Outbox recovery directory permissions are too broad.")
+                    evidence_name = "recovery-checkpoint-outbox-pre-restore-" + secrets.token_hex(8) + ".evidence"
+                    evidence_fd = os.open(
+                        evidence_name,
+                        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                        0o600,
+                        dir_fd=recovery_fd,
+                    )
+                    view = memoryview(active_bytes)
+                    while view:
+                        written = os.write(evidence_fd, view)
+                        if written <= 0:
+                            raise OSError("Could not preserve active outbox evidence.")
+                        view = view[written:]
+                    os.fsync(evidence_fd)
+                    os.close(evidence_fd)
+                    evidence_fd = -1
+                    os.fsync(recovery_fd)
+                    if self._active_snapshot(parent_fd)[1] != active:
+                        raise RuntimeError("Unavailable active outbox changed after evidence preservation.")
+
+                temp_name = ".recovery-checkpoint-outbox-restore-" + secrets.token_hex(16) + ".tmp"
+                temp_fd = os.open(
+                    temp_name,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                    0o600,
+                    dir_fd=parent_fd,
+                )
+                view = memoryview(payload)
+                while view:
+                    written = os.write(temp_fd, view)
+                    if written <= 0:
+                        raise OSError("Could not write restored checkpoint outbox.")
+                    view = view[written:]
+                os.fsync(temp_fd)
+                os.close(temp_fd)
+                temp_fd = -1
+                if self._active_snapshot(parent_fd)[1] != active:
                     raise RuntimeError("Unavailable active outbox changed before installation.")
-                os.replace(temp_name, self.path)
-                dfd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
-                try:
-                    os.fsync(dfd)
-                finally:
-                    os.close(dfd)
+                os.replace(
+                    temp_name, self.path.name,
+                    src_dir_fd=parent_fd, dst_dir_fd=parent_fd,
+                )
+                replaced = True
+                temp_name = None
+                os.fsync(parent_fd)
             except OSError:
-                self._restore_degraded = True
-                self._restore_restart_required = True
+                if replaced:
+                    self._restore_degraded = True
+                    self._restore_restart_required = True
                 raise
             finally:
-                if fd >= 0:
-                    os.close(fd)
-                try:
-                    os.unlink(temp_name)
-                except FileNotFoundError:
-                    pass
+                if evidence_fd >= 0:
+                    os.close(evidence_fd)
+                if temp_fd >= 0:
+                    os.close(temp_fd)
+                if temp_name is not None:
+                    try:
+                        os.unlink(temp_name, dir_fd=parent_fd)
+                        os.fsync(parent_fd)
+                    except FileNotFoundError:
+                        pass
+                    except OSError:
+                        self._restore_degraded = True
+                        self._restore_restart_required = True
+                if recovery_fd >= 0:
+                    os.close(recovery_fd)
+                os.close(parent_fd)
             self._restore_restart_required = True
             return {
                 "restored": True, "revision": document["revision"],
                 "active_backup": ({
-                    "filename": backup_name, "size_bytes": len(active_bytes),
+                    "filename": evidence_name, "size_bytes": len(active_bytes),
                     "sha256": hashlib.sha256(active_bytes).hexdigest(),
                 } if active_bytes is not None else None),
                 "replaced_unavailable_outbox": True,
