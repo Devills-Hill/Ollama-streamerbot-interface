@@ -90,10 +90,14 @@ class RecoveryAuditStoreTests(unittest.TestCase):
         after = self.path.read_bytes()
         self.assertTrue(after.startswith(before))
         if after.endswith(b"\\n"):
-            self.assertEqual(self.store.snapshot()["retained"], 2)
+            snapshot = self.store.snapshot()
+            self.assertEqual(snapshot["retained"], 2)
+            self.assertEqual(snapshot["write_state"], "degraded")
         else:
             with self.assertRaises(audit.RecoveryAuditIntegrityError):
                 self.store.snapshot()
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.store.append("native_action_invocation_journal_restore_started", {})
 
 
 if __name__ == "__main__":
