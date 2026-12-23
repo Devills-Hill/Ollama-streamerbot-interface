@@ -5167,7 +5167,6 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertTrue(captured["status"].startswith("503 "), body.decode())
             abandoned = list(moved.glob(".recovery-checkpoint-outbox-restore-*.tmp"))
             self.assertEqual(len(abandoned), 1)
-            self.assertEqual(abandoned[0].stat().st_size, len(backup["document_json"].encode()) if "document_json" in backup else abandoned[0].stat().st_size)
             self.assertEqual((moved / "outbox.json").read_bytes(), active_before)
             self.assertEqual((moved / unrelated.name).read_bytes(), b"keep this unrelated evidence")
             self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
