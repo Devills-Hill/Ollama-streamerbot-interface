@@ -3420,3 +3420,19 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add unit/API regression coverage for in-flight supersession, operator-confirmed requeue, unavailable sentinel behavior and the requeue endpoint.
 - [ ] Execute outbox, webhook, recovery-audit and webapp tests locally; inject corrupt/partial outbox files and exercise deployment filesystem failure/restart boundaries. No GitHub Actions.
 - [ ] Add a documented operator backup/restore procedure for outbox evidence and evaluate whether exhausted history should support export before bounded eviction.
+
+
+### Native Actions — independent checkpoint-outbox backup and restore — December 23, 2026
+
+- [x] Export the complete validated outbox document, including pending checkpoint and bounded delivered/exhausted history, as a portable JSON backup.
+- [x] Bind the backup to a canonical SHA-256 document checksum and backup identifier; strictly validate envelope, schema, timestamps, state invariants and size on import.
+- [x] Add authenticated backup export, restore-preview and restore APIs with bounded request bodies; no arbitrary filesystem path is accepted.
+- [x] Bind restore preview to both the imported backup and the exact active outbox fingerprint/revision; reject stale previews and malformed/tampered backups.
+- [x] Preserve the exact pre-restore active outbox bytes in a private mode-0600 evidence file and synchronize the evidence file/directory before atomic replacement.
+- [x] Require exact operator confirmation; expose the restore summary, active evidence filename and SHA-256 to the dashboard.
+- [x] Keep restored pending delivery dormant until a fresh application process starts; restore itself never performs a network delivery or action replay.
+- [x] Refuse restore while an external delivery is in flight, preventing an old network attempt from racing the restored outbox.
+- [x] Add dashboard export/download, backup JSON import, validation preview and explicit restore confirmation.
+- [x] Add unit/API regression coverage for backup checksum tampering, stale previews, explicit confirmation, in-flight rejection, evidence preservation, packaging and no-replay semantics.
+- [ ] Execute outbox, webhook, recovery-audit and webapp tests locally; fault-inject evidence-write, file-fsync, atomic-replace and directory-fsync failures. No GitHub Actions.
+- [ ] Add read-only startup inventory for pre-restore outbox evidence and a documented operator restore/restart/verification runbook.
