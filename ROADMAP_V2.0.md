@@ -4460,3 +4460,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Apply the same bounded identity-checked verification when an evidence file already exists; mismatched or unsafe evidence aborts recovery.
 - [x] Add regression coverage for bounded lock acquisition timeout.
 - [ ] Execute focused store/API tests and browser acceptance for lock contention, evidence path races, concurrent restore attempts and process interruption. No GitHub Actions.
+
+
+## Native Actions — concurrent restore serialization and diagnostic consistency — December 24, 2026
+
+- [x] Add a competing-restore regression test using independent store instances: the first confirmed restore commits under the process lock and the second stale fingerprint is rejected with a conflict.
+- [x] Ensure regular-file classification in storage reads and health inspection is based on the already captured lstat metadata rather than additional path-following type checks.
+- [x] Preserve preview/restore serialization through the shared active-store lock and retain fingerprint revalidation immediately before recovery.
+- [ ] Execute focused store/API tests and browser acceptance for competing restore requests, external filesystem races, process interruption and recovery diagnostics. No GitHub Actions.
