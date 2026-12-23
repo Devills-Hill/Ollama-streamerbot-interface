@@ -790,6 +790,48 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 outbox.enqueue(make_checkpoint(3, "c" * 64))
 
+    def test_anchor_acknowledgement_reconciles_matching_pending_without_resend(self):
+        with tempfile.TemporaryDirectory() as directory:
+            outbox = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            checkpoint = make_checkpoint(3, "c" * 64)
+            outbox.enqueue(checkpoint)
+            verifier = lambda item: {"status": "verified", "matched": True}
+            result = outbox.verify_against_audit(verifier, checkpoint)
+            self.assertTrue(result["pending_reconciled_as_delivered"])
+            state = outbox.snapshot()
+            self.assertIsNone(state["pending"])
+            self.assertEqual(state["history"][-1]["state"], "delivered")
+            self.assertIsNone(outbox.claim_due())
+
+    def test_pending_older_than_trusted_anchor_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            outbox = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            pending = make_checkpoint(2, "b" * 64)
+            trusted = make_checkpoint(3, "c" * 64)
+            outbox.enqueue(pending)
+            result = outbox.verify_against_audit(
+                lambda item: {"status": "verified", "matched": True}, trusted
+            )
+            self.assertEqual(result["status"], "mismatch")
+            self.assertEqual(result["reason"], "pending_checkpoint_behind_or_forked_from_trusted_anchor")
+            self.assertTrue(outbox.snapshot()["checkpoint_integrity_degraded"])
+            self.assertIsNone(outbox.claim_due())
+
+    def test_delivered_checkpoint_ahead_of_trusted_anchor_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            outbox = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            checkpoint = make_checkpoint(4, "d" * 64)
+            outbox.enqueue(checkpoint)
+            outbox.claim_due()
+            outbox.finish_attempt(True)
+            trusted = make_checkpoint(3, "c" * 64)
+            result = outbox.verify_against_audit(
+                lambda item: {"status": "verified", "matched": True}, trusted
+            )
+            self.assertEqual(result["status"], "mismatch")
+            self.assertEqual(result["reason"], "delivered_checkpoint_ahead_of_trusted_anchor")
+            self.assertTrue(outbox.snapshot()["checkpoint_integrity_degraded"])
+
     def test_audit_chain_verification_checks_retained_delivered_checkpoints(self):
         with tempfile.TemporaryDirectory() as directory:
             outbox = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
