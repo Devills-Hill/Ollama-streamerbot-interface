@@ -2,7 +2,7 @@ Streamer.bot AI — automated test report
 Run ID: 20261220T224134Z
 Mode: --all
 Started (UTC): 2026-12-20T22:41:34Z
-Repository directory: /home/administrator/Ollama-streamerbot-interface
+Repository directory: /home/administrator/<project-checkout-directory>
 
 Files in this report:
   summary.txt         Overall result and exactly what to send
@@ -30,5 +30,5 @@ WHAT TO SEND:
   Attach the ZIP report if you want me to inspect the full run.
   The individual logs are also available in this directory.
 
-Report directory: /home/administrator/Ollama-streamerbot-interface/test-results/20261220T224134Z
-Shareable ZIP: /home/administrator/Ollama-streamerbot-interface/test-results/test-report-20261220T224134Z.zip
+Report directory: /home/administrator/<project-checkout-directory>/test-results/20261220T224134Z
+Shareable ZIP: /home/administrator/<project-checkout-directory>/test-results/test-report-20261220T224134Z.zip
