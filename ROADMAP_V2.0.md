@@ -3684,7 +3684,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Explain that preserved bytes are unverified forensic evidence, not a trusted anchor or an automatically usable repair candidate.
 - [x] Keep checkpoint delivery blocked when the anchor is unavailable; never silently reset or replace it.
 - [x] Add regression coverage for successful preservation, source immutability, symlink/oversize rejection and missing-file handling.
-- [ ] Add an operator-controlled anchor candidate/restore workflow requiring an independently retained external checkpoint, exact preview binding, evidence backup and restart.
+- [x] Add an operator-controlled anchor restore workflow requiring an independently retained external checkpoint, exact preview binding, evidence backup and restart (details in the December 23, 2026 restoration section).
 - [ ] Execute focused tests and validate filesystem durability in the deployment environment.
 
 - [x] Document damaged-anchor evidence handling and the distinction between forensic preservation and trusted-anchor restoration in the recovery runbook.
