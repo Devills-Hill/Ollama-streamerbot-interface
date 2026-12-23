@@ -2654,7 +2654,16 @@ class Handler(BaseHTTPRequestHandler):
             })
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/archive":
             try:
-                archive = RECOVERY_AUDIT_STORE.export_archive()
+                query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
+                if query.get("through_anchor", ["0"])[0] == "1":
+                    if RECOVERY_AUDIT_ANCHOR is None:
+                        raise RecoveryAuditIntegrityError("Trusted recovery anchor is unavailable.")
+                    anchor_document = RECOVERY_AUDIT_ANCHOR._read_locked()
+                    if anchor_document is None:
+                        raise RecoveryAuditIntegrityError("No independently pinned checkpoint is available.")
+                    archive = RECOVERY_AUDIT_STORE.export_archive(anchor_document["checkpoint"])
+                else:
+                    archive = RECOVERY_AUDIT_STORE.export_archive()
                 self.send_json(200, {"archive": archive, "replayed": False})
             except RecoveryAuditIntegrityError:
                 self.send_json(503, {"error": "Recovery audit integrity validation failed; no archive was exported.", "replayed": False})
