@@ -1,15 +1,15 @@
 # LocalCast AI — V1.3 Event Identity and Complete Event Coverage Roadmap
 
-## Latest field-level traceability audit — `Elgato.ControlCenterDeviceTemperatureChanged`
+## Latest field-level traceability audit — `Elgato.ControlCenterDisconnected`
 
-- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/control-center-device-temperature-changed
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/control-center-disconnected
 - Documentation explicitly states **No Schema Available**; the client example only subscribes and logs `event.source`, `event.type` and `data`.
 - No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
-- Temperature values/units/scales, sensors, thresholds, warnings/alerts, device identity/name/type/model/manufacturer/serial/firmware/capabilities, configuration, connection/power state, location, network/host/IP/port, owner/user/broadcaster, camera/light/accessory, content and timestamp remain unknown.
+- Disconnection state/duration/reason/error, Control Center instance identity, device lists and identities, names/types/models/manufacturer/serial/firmware/capabilities, configuration, network/host/IP/port, location, owner/user/broadcaster, camera/light/accessory, content and timestamp remain unknown.
 - Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not WebSocket payload schema.
-- Regression assertions cover the documentation boundary, whole-payload suppression, adversarial temperature/sensor/threshold/device/identity/configuration/location/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
-- [x] `Elgato.ControlCenterDeviceTemperatureChanged` — field-level schema traceability refreshed as a safe opaque disposition.
-- Next sequential field-level audit: `Elgato.ControlCenterDisconnected`.
+- Regression assertions cover the documentation boundary, whole-payload suppression, adversarial connection/reason/error/instance/device/identity/configuration/location/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.ControlCenterDisconnected` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.ControlCenterEventsConnected`.
 
 **Status:** In progress — sequential event-contract implementation is underway on `develop`. Existing V1.2 identity mappings remain partial and are being re-audited.  
 **Target branch:** `develop`  
