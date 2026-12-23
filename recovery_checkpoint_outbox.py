@@ -627,16 +627,17 @@ class RecoveryCheckpointOutbox:
                 "replayed": False, "restart_required": True,
             }
 
-    def verify_against_audit(self, verifier):
-        """Fail closed if any retained checkpoint is not a prefix of the local audit chain."""
+    def verify_against_audit(self, verifier, trusted_checkpoint=None):
+        """Cross-check retained delivery state against both the local chain and pinned receiver acknowledgement."""
         if not callable(verifier):
             raise ValueError("A checkpoint verifier is required.")
         with self._lock:
             if self._restore_degraded or self._storage_degraded or self._checkpoint_integrity_degraded:
                 return {"status": "unavailable", "verified": 0, "mismatches": 0}
             checkpoints = []
-            if self._document["pending"] is not None:
-                checkpoints.append(self._document["pending"]["checkpoint"])
+            pending = self._document["pending"]
+            if pending is not None:
+                checkpoints.append(pending["checkpoint"])
             checkpoints.extend(entry["checkpoint"] for entry in self._document["history"])
             verified = 0
             for checkpoint in checkpoints:
@@ -646,12 +647,52 @@ class RecoveryCheckpointOutbox:
                     result = None
                 if not isinstance(result, dict) or result.get("status") != "verified" or result.get("matched") is not True:
                     self._checkpoint_integrity_degraded = True
-                    return {
-                        "status": "mismatch", "verified": verified,
-                        "mismatches": 1, "checkpoint_sequence": checkpoint["sequence"],
-                    }
+                    return {"status": "mismatch", "verified": verified, "mismatches": 1,
+                            "checkpoint_sequence": checkpoint["sequence"], "reason": "checkpoint_not_in_local_chain"}
                 verified += 1
-            return {"status": "verified", "verified": verified, "mismatches": 0}
+            if trusted_checkpoint is not None:
+                try:
+                    anchor_result = verifier(trusted_checkpoint)
+                except Exception:
+                    anchor_result = None
+                if not isinstance(anchor_result, dict) or anchor_result.get("status") != "verified" or anchor_result.get("matched") is not True:
+                    self._checkpoint_integrity_degraded = True
+                    return {"status": "mismatch", "verified": verified, "mismatches": 1,
+                            "reason": "trusted_anchor_not_in_local_chain"}
+                anchor_sequence = trusted_checkpoint["sequence"]
+                delivered = [entry["checkpoint"] for entry in self._document["history"] if entry["state"] == "delivered"]
+                if any(item["sequence"] > anchor_sequence for item in delivered):
+                    self._checkpoint_integrity_degraded = True
+                    return {"status": "mismatch", "verified": verified, "mismatches": 1,
+                            "reason": "delivered_checkpoint_ahead_of_trusted_anchor"}
+                if pending is not None and pending["checkpoint"]["sequence"] <= anchor_sequence:
+                    pending_checkpoint = pending["checkpoint"]
+                    if pending_checkpoint != trusted_checkpoint:
+                        self._checkpoint_integrity_degraded = True
+                        return {"status": "mismatch", "verified": verified, "mismatches": 1,
+                                "reason": "pending_checkpoint_behind_or_forked_from_trusted_anchor"}
+                    # The anchor is written only after a matching durable receiver
+                    # acknowledgement. A crash between pinning and outbox completion
+                    # leaves this exact checkpoint pending; retire it without resending.
+                    completed = dict(pending)
+                    completed["state"] = "delivered"
+                    completed["last_error_category"] = None
+                    completed["updated_at"] = _utcnow().isoformat()
+                    self._document["pending"] = None
+                    self._document["history"].append(completed)
+                    if len(self._document["history"]) > MAX_HISTORY:
+                        self._document["history"] = self._document["history"][-MAX_HISTORY:]
+                    self._document["revision"] += 1
+                    try:
+                        self._save()
+                    except OSError:
+                        self._checkpoint_integrity_degraded = True
+                        return {"status": "unavailable", "verified": verified, "mismatches": 0,
+                                "reason": "anchor_acknowledgement_reconciliation_persistence_failed"}
+                    return {"status": "verified", "verified": verified, "mismatches": 0,
+                            "pending_reconciled_as_delivered": True}
+            return {"status": "verified", "verified": verified, "mismatches": 0,
+                    "pending_reconciled_as_delivered": False}
 
     def mark_checkpoint_integrity_degraded(self):
         with self._lock:
