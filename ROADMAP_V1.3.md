@@ -10073,3 +10073,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Extended the existing adversarial payload-invariance regression to include null, array and malformed scalar shapes in addition to nested objects, conflicting identity roles, malformed values and prompt-injection content. The test also checks exact-source isolation and context invariance.
 - Tests were added but not executed. No live packet acceptance is claimed.
 - Next field-level traceability event: `Crowd Control.TimedEffectUpdated`.
+
+
+#### Field-level reconciliation — `Crowd Control.TimedEffectUpdated`
+
+- Re-opened the exact official event page. It still explicitly states **No Schema Available**; its client example only logs `event.source`, `event.type` and `data`. This is not a payload schema.
+- Confirmed there are no documented payload properties, required fields, primitive types, nullability rules or identity roles. The exact-source implementation continues to ignore the entire payload, remain opaque/silent and authorize no public reaction.
+- Added explicit regression inputs for null, array and malformed scalar payloads to the existing adversarial field-level test. Existing nested payload, conflicting identities, injected effect/game/price/status/timing/result/message values, prompt-injection rejection and source isolation remain covered.
+- Action trigger variables, generated examples and sibling contracts remain non-schema evidence. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential event:** `Custom.CodeEvent`.
