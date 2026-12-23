@@ -301,3 +301,10 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Hardened `EventRollStore` so a retry no longer trusts cached JSON values blindly. Cached keys must exactly match the profile's configured RNG sources; integer values must be true integers within inclusive bounds; decimal values must be finite, in-range and match configured precision.
 - [x] Added regression tests for boolean-as-integer, out-of-range values, unexpected/missing RNG keys, malformed cached structures and invalid decimal precision.
 - [ ] Tests remain unexecuted in this environment. This strengthens the retry cache but does not solve the missing provider delivery-ID contract or connect RNG generation to live dispatch. No GitHub Actions were used.
+
+
+### December 23, 2026 — Multi-source RNG editor
+- [x] Replaced the single-integer RNG control in Commands & Redeems with a repeatable editor for up to 16 named sources, supporting integer and decimal types, inclusive bounds and decimal precision.
+- [x] Existing profiles now load all configured random sources into the editor and save the complete collection rather than silently discarding every source after the first.
+- [x] Template references remain `{random.name}` and the server-side profile validator remains authoritative for names, ranges, precision and duplicate detection.
+- [ ] Browser-level interaction tests and server regression tests remain unexecuted. Decimal formatting, validation feedback, and a full multi-source preview/save/reload cycle still need verification. Live event dispatch and RNG integration remain blocked on the verified provider delivery identity. No GitHub Actions were used.
