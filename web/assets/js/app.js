@@ -5812,7 +5812,10 @@ void initialiseDashboardAccess();
     appendText(row," · "+job.status+" · queue "+job.queue_id,"muted");
     if(job.status==="running"&&job.progress){
      const progress=document.createElement("div");progress.className="muted";
-     progress.textContent="Current sub-action: "+(job.progress.step_name||job.progress.step_type||"Unknown")+" · "+job.progress.state;
+     const depth=Number(job.progress.depth||0);
+     const elapsed=Number(job.elapsed_seconds||0).toFixed(1);
+     const stepElapsed=Number(job.progress.step_elapsed_seconds||0).toFixed(1);
+     progress.textContent="Current sub-action: "+(job.progress.step_name||job.progress.step_type||"Unknown")+" · "+job.progress.state+" · step "+stepElapsed+"s · action "+elapsed+"s"+(depth?" · nested depth "+depth:"");
      row.append(progress);
     }
     const id=document.createElement("div");id.className="muted";id.textContent="Job "+job.id;row.append(id);
@@ -5832,12 +5835,24 @@ void initialiseDashboardAccess();
  };
  $("actions-queues-refresh")?.addEventListener("click",()=>{void refreshNativeQueues();void refreshNativeHealth()});
  $("actions-pending-refresh")?.addEventListener("click",()=>void refreshNativePending());
+ let pendingRefreshTimer=null;
+ const pendingPanel=document.getElementById("actions-pending");
+ const syncPendingRefresh=()=>{
+  if(!pendingPanel)return;
+  if(!pendingPanel.hidden){
+   if(!pendingRefreshTimer){void refreshNativePending();pendingRefreshTimer=window.setInterval(()=>void refreshNativePending(),2000)}
+  }else if(pendingRefreshTimer){window.clearInterval(pendingRefreshTimer);pendingRefreshTimer=null}
+ };
  document.querySelectorAll('[data-workspace-panel]').forEach(panel=>{
   if(["actions-queues","actions-pending"].includes(panel.id)){
-   const observer=new MutationObserver(()=>{if(!panel.hidden){void refreshNativeQueues();void refreshNativePending()}});
+   const observer=new MutationObserver(()=>{
+    if(!panel.hidden){void refreshNativeQueues();void refreshNativePending()}
+    if(panel.id==="actions-pending")syncPendingRefresh();
+   });
    observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
   }
  });
+ syncPendingRefresh();
 })();
 
 
