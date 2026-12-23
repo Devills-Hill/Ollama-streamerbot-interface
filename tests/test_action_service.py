@@ -694,7 +694,7 @@ class NativeModerationBanExecutorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
             item = definition()
-            config = {"reason": "Rule ${rule}"} if operation == "moderation.ban" else {}
+            config = {"reason": "Rule ${rule}", "operator_confirmed": True} if operation == "moderation.ban" else {}
             item["subactions"] = [{"id": operation, "type": operation, "enabled": True,
                 "name": operation, "config": config}]
             store.save(item, 0)
