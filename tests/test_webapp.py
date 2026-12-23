@@ -3152,3 +3152,22 @@ class QueuePolicyPersistenceConsistencyTests(unittest.TestCase):
         route=source[start:end]
         self.assertIn("the previous live policy was restored",route)
         self.assertIn("Queue policy persistence failed and live scheduler rollback was unsuccessful.",source)
+
+
+class QueuePolicyLiveReconciliationTests(unittest.TestCase):
+    def test_reconciliation_endpoint_requires_live_mismatch_and_exact_confirmation(self):
+        source=(Path(webapp.__file__).parent/"webapp.py").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/queues/policy-reconcile"',source)
+        self.assertIn('"RECONCILE_SAVED_QUEUE_POLICIES"',source)
+        self.assertIn('recovery.get("category") != "live_persistence_mismatch"',source)
+        self.assertIn("scheduler.configure_many(saved)",source)
+        self.assertIn('native_action_queue_policy_reconciled',source)
+
+    def test_dashboard_only_offers_reconciliation_for_live_mismatch(self):
+        root=Path(__file__).resolve().parents[1]/"web"
+        html=(root/"index.html").read_text(encoding="utf-8")
+        script=(root/"assets"/"js"/"app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-queue-policy-reconcile"',html)
+        self.assertIn('reconcileButton.hidden=recovery.status!=="recovery_error"||recovery.category!=="live_persistence_mismatch"',script)
+        self.assertIn('api("/api/v1/actions/queues/policy-reconcile"',script)
+        self.assertIn("Every affected queue must be idle",script)
