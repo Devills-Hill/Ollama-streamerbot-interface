@@ -142,3 +142,20 @@ class OutboundMessage:
             raise ValueError("message must be non-empty bounded text.")
         if not isinstance(self.bot, bool) or not isinstance(self.internal, bool):
             raise ValueError("bot and internal flags must be booleans.")
+
+
+@dataclass(frozen=True)
+class ViewerIdentity:
+    """Provider-neutral identity for a viewer resolved on a platform."""
+
+    provider: str
+    platform: str
+    user_id: str
+    login: str | None = None
+    display_name: str | None = None
+
+    def __post_init__(self) -> None:
+        for field in ("provider", "platform", "user_id"):
+            object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
+        object.__setattr__(self, "login", _bounded_text(self.login, "login", 64, optional=True))
+        object.__setattr__(self, "display_name", _bounded_text(self.display_name, "display_name", 128, optional=True))
