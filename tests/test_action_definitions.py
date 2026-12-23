@@ -285,3 +285,26 @@ class ActionDefinitionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NativeSubscriptionTriggerConfigTests(unittest.TestCase):
+    def test_subscription_trigger_accepts_bounded_tier_and_gift_filters(self):
+        from action_definitions import validate_action_definition
+        definition = {"id": "subscription-filter", "name": "Subscription filter",
+            "enabled": True, "options": {"enabled": True},
+            "triggers": [{"id": "sub-trigger", "type": "channel.subscription",
+                "enabled": True, "config": {"tier": "2000", "is_gift": True}}],
+            "subactions": []}
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["triggers"][0]["config"]["tier"], "2000")
+        self.assertIs(normalized["triggers"][0]["config"]["is_gift"], True)
+
+    def test_subscription_trigger_rejects_invalid_tier_gift_and_unknown_fields(self):
+        from action_definitions import validate_action_definition
+        for config in ({"tier": "4000"}, {"tier": True}, {"is_gift": "yes"}, {"unknown": 1}):
+            definition = {"id": "subscription-filter", "name": "Subscription filter",
+                "enabled": True, "options": {"enabled": True},
+                "triggers": [{"id": "sub-trigger", "type": "channel.subscription",
+                    "enabled": True, "config": config}], "subactions": []}
+            with self.assertRaises(ValueError):
+                validate_action_definition(definition)
