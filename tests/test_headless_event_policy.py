@@ -11741,7 +11741,13 @@ def test_elgato_camera_hub_prompter_selected_script_changed_is_opaque_and_source
         payload, "CameraHubPrompterSelectedScriptChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterSelectedScriptChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "no payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "identity roles" in result
+    assert "Ignore the entire data object" in result
     for secret in (
         "Injected selected script", "Private script", "private-script-id",
         "Private script name", "Previous private script", "7", "active",
@@ -11761,7 +11767,7 @@ def test_elgato_camera_hub_prompter_selected_script_changed_is_opaque_and_source
 
 
 def test_elgato_camera_hub_prompter_selected_script_changed_is_opaque_for_null_and_malformed_payloads():
-    for payload in (None, [], "bad", 0, {"selectedScript": None, "scriptId": ["bad"]}):
+    for payload in (None, [], "bad", 0, True, {"selectedScript": None, "scriptId": ["bad"]}):
         result = event_context_from_data(
             payload, "CameraHubPrompterSelectedScriptChanged", "Elgato"
         )
