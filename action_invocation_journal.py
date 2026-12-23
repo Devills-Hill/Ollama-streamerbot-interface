@@ -418,6 +418,11 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
     source = Path(directory) / "journal-recovery" / filename
     source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     try:
+        source_info = os.fstat(source_fd)
+        if not stat.S_ISREG(source_info.st_mode) or source_info.st_size > MAX_BYTES:
+            raise ValueError("Journal evidence is unsafe or oversized.")
+        if os.name == "posix" and source_info.st_mode & 0o077:
+            raise PermissionError("Journal evidence permissions are too broad.")
         chunks = []
         while True:
             part = os.read(source_fd, 65536)
@@ -425,6 +430,12 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                 break
             chunks.append(part)
         payload = b"".join(chunks)
+        source_after = os.fstat(source_fd)
+        if ((source_after.st_ino, source_after.st_size, source_after.st_mtime_ns)
+                != (source_info.st_ino, source_info.st_size, source_info.st_mtime_ns)
+                or len(payload) != source_info.st_size
+                or hashlib.sha256(payload).hexdigest() != expected_evidence_sha256):
+            raise ValueError("Journal evidence changed after validation.")
     finally:
         os.close(source_fd)
     doc = json.loads(payload.decode("utf-8"))
