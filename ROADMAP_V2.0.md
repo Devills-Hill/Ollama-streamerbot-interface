@@ -3119,3 +3119,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Isolate dashboard token configuration in the subprocess restart fixtures so process-boundary tests do not depend on test discovery/import order.
 
 - [x] Add an API regression test proving an incomplete scheduler drain returns conflict and leaves the active journal bytes untouched.
+
+- [x] Resolve subprocess test working directories from the test file location rather than assuming the test runner starts in the repository root.
