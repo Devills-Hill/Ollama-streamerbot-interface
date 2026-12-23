@@ -9782,3 +9782,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - `months` accepts signed integers and rejects booleans. Timestamp strings remain unparsed. Action trigger variables are not WebSocket schema; JSONSchemaFaker examples are synthetic, not live packets.
 - Added adversarial regression coverage for redaction and trust labels on user flags, test flag, months, tags and message text. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.MembershipGift`.
+
+
+### V1.3 field-level audit reconciliation — `YouTube.MembershipGift` (trust-boundary verification)
+
+- Re-opened the exact official WebSocket page: https://docs.streamer.bot/api/websocket/events/youtube/membership-gift
+- Confirmed draft-04 `YouTubeMembershipGiftEvent`; root and both nested definitions set `additionalProperties:false`. Root fields are nullable `user`, nullable `eventId`, string `publishedAt`, nullable `broadcast`, boolean `isTest`, integer `count` and nullable string `tier`. No root or nested definition contains a JSON Schema `required` array; rendered Properties “required” labels are not machine-readable requiredness.
+- `YouTubeBaseUser` contains nullable `id/login/name/url/profileImageUrl`, string `type`, and boolean `isOwner/isModerator/isSponsor/isVerified`. `YouTubeBroadcastWebsocketData` contains nullable resource strings, five timestamp-like strings without declared date-time formats and nullable string-array `tags`.
+- Role map remains strict: `data.user` is only the event-associated user; the schema does not define a gifter, purchaser or recipient role. Broadcast is channel/resource context only. Action trigger variables and sibling `GiftMembershipReceived` schema are not evidence for this event's roles.
+- **Trust-boundary gap fixed:** user role flags and integer `count` were emitted without explicit untrusted labels. They now carry `UNTRUSTED`, matching identity/resource strings, `isTest`, event ID, timestamps, tier and tags. URL/email-shaped text is redacted across retained strings; user profile/image URLs remain withheld.
+- `count` accepts signed integers and rejects booleans. Timestamp-like values remain strings and are not parsed. Null/malformed values remain unknown; undeclared properties are ignored. JSONSchemaFaker examples are synthetic, not live packets.
+- Added adversarial regression coverage for URL/email redaction and explicit trust labels on all four user flags, `isTest`, count, tags and tier. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.Message`.
