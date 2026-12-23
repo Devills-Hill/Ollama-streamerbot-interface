@@ -1089,6 +1089,40 @@ async function refreshTwitchCredentialStatus(){
   status.textContent=result.configured?"Application credentials configured ("+result.source+"). The secret is never displayed.":"No application credentials configured.";
  }catch(error){status.textContent="Could not load credential status: "+error.message}
 }
+async function refreshTwitchOAuthStatus(){
+ const status=$("twitch-oauth-status");if(!status)return;
+ status.textContent="Checking Twitch bot account authorization…";
+ try{
+  const result=await api("/api/v1/twitch/oauth/status",{feedback:false});
+  if(typeof result.connected!=="boolean"||typeof result.configured!=="boolean")throw new Error("The account status response is invalid.");
+  status.textContent=result.connected
+   ?"Connected as "+result.login+" (ID "+result.user_id+"). Scopes: "+(Array.isArray(result.scopes)?result.scopes.join(", "):"unavailable")+"."
+   :(result.configured?"Application credentials ready; no bot account connected.":"Configure Twitch application credentials first.");
+  $("twitch-oauth-connect").disabled=!result.configured||result.connected;
+  $("twitch-oauth-disconnect").disabled=!result.connected;
+ }catch(error){status.textContent="Could not load Twitch account status: "+error.message}
+}
+async function connectTwitchOAuth(){
+ const button=$("twitch-oauth-connect"),status=$("twitch-oauth-status");
+ button.disabled=true;status.textContent="Starting Twitch authorization…";
+ try{
+  const result=await api("/api/v1/twitch/oauth/connect",{method:"POST",body:"{}"});
+  if(typeof result.authorization_url!=="string"||!result.authorization_url.startsWith("https://id.twitch.tv/oauth2/authorize?"))throw new Error("The authorization URL was invalid.");
+  window.location.assign(result.authorization_url);
+ }catch(error){status.textContent="Could not start Twitch authorization: "+error.message;button.disabled=false}
+}
+async function disconnectTwitchOAuth(){
+ if(!window.confirm("Revoke the Twitch bot account authorization and disconnect it?"))return;
+ const button=$("twitch-oauth-disconnect"),status=$("twitch-oauth-status");button.disabled=true;
+ try{
+  await api("/api/v1/twitch/oauth/disconnect",{method:"POST",body:"{}"});
+  status.textContent="Twitch bot account disconnected and authorization revoked.";
+  await refreshTwitchOAuthStatus();
+ }catch(error){status.textContent="Could not disconnect Twitch account: "+error.message;button.disabled=false}
+}
+$("twitch-oauth-connect")?.addEventListener("click",connectTwitchOAuth);
+$("twitch-oauth-refresh")?.addEventListener("click",refreshTwitchOAuthStatus);
+$("twitch-oauth-disconnect")?.addEventListener("click",disconnectTwitchOAuth);
 async function saveTwitchCredentials(){
  const clientId=$("twitch-client-id").value.trim(),clientSecret=$("twitch-client-secret").value;
  const status=$("twitch-credentials-status");
@@ -1366,6 +1400,7 @@ async function unlockDashboard(){
  try{
   await loadSettings();
   void refreshTwitchCredentialStatus();
+  void refreshTwitchOAuthStatus();
   $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
   activateTab(sessionStorage.getItem("nr5-active-tab")||"dashboard");if(accessToken)localStorage.setItem("nr5-token",accessToken);
   $("login-error").textContent="";
