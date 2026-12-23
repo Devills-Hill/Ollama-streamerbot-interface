@@ -12381,7 +12381,7 @@ def _vtube_studio_background_changed_context(data: dict | None) -> str:
     )
 
 
-def _system_cron_context(data: dict | None) str:
+def _system_cron_context(data: dict | None) -> str:
     """Validate the documented Cron payload without parsing schedules or inferring actors."""
     if not isinstance(data, dict):
         return (
