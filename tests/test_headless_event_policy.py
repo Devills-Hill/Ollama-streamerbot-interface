@@ -12987,7 +12987,16 @@ def test_elgato_camera_hub_webcam_focus_changed_is_opaque_and_source_isolated():
         payload, "CameraHubWebcamFocusChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamFocusChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "official Elgato.CameraHubWebcamFocusChanged WebSocket page" in result
+    for phrase in (
+        "No Schema Available", "subscription and logging",
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "opaque and silent", "Action trigger variables", "generated examples",
+        "sibling event contracts", "not WebSocket payload schema",
+        "prohibit public reaction",
+    ):
+        assert phrase in result
     for secret in (
         "0.75", "1.5", "meters", "manual", "focused", "True", "False",
         "Private camera", "private-camera-id", "Private webcam", "private-webcam-id",
@@ -13013,7 +13022,9 @@ def test_elgato_camera_hub_webcam_focus_changed_is_opaque_for_null_and_malformed
             payload, "CameraHubWebcamFocusChanged", "Elgato"
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamFocusChanged" in result
-        assert "no published WebSocket payload schema" in result
+        assert "official Elgato.CameraHubWebcamFocusChanged WebSocket page" in result
+        assert "Ignore the entire data object" in result
+        assert "No Schema Available" in result
 
 
 def test_elgato_camera_hub_webcam_live_iso_changed_is_opaque_and_source_isolated():
