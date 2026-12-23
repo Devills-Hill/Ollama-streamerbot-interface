@@ -3831,3 +3831,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add authenticated API execution coverage for continuation preview and confirmation, including stopped-runtime enforcement and the single-component-only result.
 
 - [x] Add a webapp regression exercising the preview and confirmed outbox-only continuation end to end; test execution remains pending.
+
+
+- [x] Inject a component-restore failure before replacement and verify the component and transaction progress marker remain unchanged.
+- [x] Inject marker publication failure after the outbox replacement and verify a fresh-process preview recognizes the already-installed target without proposing a second replacement.
+- [x] Inject marker publication followed by a reported directory-sync uncertainty and verify restart-time component inspection independently confirms the installed target.
+- [x] Document the distinct crash boundaries and operator response; deployment-level power-loss behavior remains unverified.
+- [ ] Add equivalent audit-chain replacement/marker failure injection and API-level 503 assertions for uncertain continuation outcomes.
