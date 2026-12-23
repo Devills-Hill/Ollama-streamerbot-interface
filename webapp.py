@@ -89,6 +89,7 @@ REUSABLE_SUBACTION_SET_STORE = ReusableSubactionSetStore(DATA_DIR / "reusable_su
 ACTION_EXECUTION_HISTORY = ActionExecutionHistoryStore(DATA_DIR / "action_execution_history.json")
 MODERATION_AUDIT = ModerationAuditStore(DATA_DIR / "moderation_audit.json")
 QUEUE_POLICY_STORE = QueuePolicyStore(DATA_DIR / "native_action_queue_policies.json")
+QUEUE_POLICY_LOCK = threading.RLock()
 ACTION_QUEUE_SCHEDULER = ActionQueueScheduler()
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
@@ -2779,7 +2780,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/pending/cancel"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4296,6 +4297,72 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit_event("native_action_queue_policy_reset")
                 self.send_json(200, {"reset": True, "restart_required": True})
                 return
+            if self.path == "/api/v1/actions/queues/policy-apply-saved":
+                if payload != {"confirmation": "APPLY_SAVED_QUEUE_POLICIES"}:
+                    self.send_json(400, {"error": "Exact saved-policy application confirmation is required."})
+                    return
+                with QUEUE_POLICY_LOCK:
+                    with RUNTIME_LOCK:
+                        runtime = RUNTIME
+                        recovery = dict(QUEUE_POLICY_RECOVERY)
+                    if runtime is None:
+                        self.send_json(409, {"error": "Start the runtime before repairing queue policy drift."})
+                        return
+                    if recovery.get("status") == "recovery_error":
+                        self.send_json(409, {"error": "Resolve the existing queue policy recovery state first."})
+                        return
+                    try:
+                        saved = QUEUE_POLICY_STORE.snapshot()["queues"]
+                        live = runtime.native_action_service.snapshot()["queues"]
+                        saved_by_id = {item["id"]: item for item in saved}
+                        policies = []
+                        defaults = {"capacity": 100, "workers": 1, "action_capacity_percent": 25, "action_worker_percent": 50}
+                        for queue in live:
+                            policies.append(dict(saved_by_id.pop(queue["id"], {"id": queue["id"], **defaults})))
+                        policies.extend(saved_by_id.values())
+                        runtime.native_action_service.scheduler.configure_many(policies)
+                    except QueueSchedulerError:
+                        self.send_json(409, {"error": "All affected queues must be idle. No live policy was changed."})
+                        return
+                    except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+                        self.send_json(500, {"error": "Saved queue policies could not be applied safely."})
+                        return
+                    append_audit_event("native_action_queue_policy_apply_saved")
+                    self.send_json(200, {
+                        "repaired": True, "source": "saved",
+                        "queues": runtime.native_action_service.snapshot()["queues"],
+                    })
+                    return
+            if self.path == "/api/v1/actions/queues/policy-adopt-live":
+                if payload != {"confirmation": "ADOPT_LIVE_QUEUE_POLICIES"}:
+                    self.send_json(400, {"error": "Exact live-policy adoption confirmation is required."})
+                    return
+                with QUEUE_POLICY_LOCK:
+                    with RUNTIME_LOCK:
+                        runtime = RUNTIME
+                        recovery = dict(QUEUE_POLICY_RECOVERY)
+                    if runtime is None:
+                        self.send_json(409, {"error": "Start the runtime before saving live queue policies."})
+                        return
+                    if recovery.get("status") == "recovery_error":
+                        self.send_json(409, {"error": "Resolve the existing queue policy recovery state first."})
+                        return
+                    try:
+                        live = runtime.native_action_service.snapshot()["queues"]
+                        policies = [{
+                            "id": item["id"], "capacity": item["capacity"], "workers": item["workers"],
+                            "action_capacity_percent": item["action_capacity_percent"],
+                            "action_worker_percent": item["action_worker_percent"],
+                        } for item in live]
+                        QUEUE_POLICY_STORE.replace_all(policies)
+                    except (OSError, ValueError, UnicodeError):
+                        self.send_json(500, {"error": "Live queue policies could not be saved safely."})
+                        return
+                    with RUNTIME_LOCK:
+                        QUEUE_POLICY_RECOVERY.update({"status": "healthy" if policies else "not_configured", "category": None})
+                    append_audit_event("native_action_queue_policy_adopt_live")
+                    self.send_json(200, {"repaired": True, "source": "live", "saved_queue_count": len(policies)})
+                    return
             if self.path == "/api/v1/actions/queues/policy-reconcile":
                 if payload != {"confirmation": "RECONCILE_SAVED_QUEUE_POLICIES"}:
                     self.send_json(400, {"error": "Exact queue policy reconciliation confirmation is required."})
@@ -4332,65 +4399,66 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             if self.path == "/api/v1/actions/queues/configure":
-                with RUNTIME_LOCK:
-                    if QUEUE_POLICY_RECOVERY.get("category") == "live_persistence_mismatch":
-                        self.send_json(409, {"error": "Reconcile the saved queue policy before making further changes."})
+                with QUEUE_POLICY_LOCK:
+                    with RUNTIME_LOCK:
+                        if QUEUE_POLICY_RECOVERY.get("category") == "live_persistence_mismatch":
+                            self.send_json(409, {"error": "Reconcile the saved queue policy before making further changes."})
+                            return
+                    if not isinstance(payload, dict) or set(payload) != {"queue_id", "action_capacity_percent", "action_worker_percent"}:
+                        raise ValueError("Queue policy requires queue_id and both share percentages.")
+                    queue_id = payload["queue_id"]
+                    capacity_share = payload["action_capacity_percent"]
+                    worker_share = payload["action_worker_percent"]
+                    if (not isinstance(queue_id, str)
+                            or isinstance(capacity_share, bool) or not isinstance(capacity_share, int)
+                            or isinstance(worker_share, bool) or not isinstance(worker_share, int)):
+                        raise ValueError("Queue policy fields have invalid types.")
+                    with RUNTIME_LOCK:
+                        runtime = RUNTIME
+                    if runtime is None:
+                        self.send_json(400, {"error": "Start the runtime before configuring native action queues."})
                         return
-                if not isinstance(payload, dict) or set(payload) != {"queue_id", "action_capacity_percent", "action_worker_percent"}:
-                    raise ValueError("Queue policy requires queue_id and both share percentages.")
-                queue_id = payload["queue_id"]
-                capacity_share = payload["action_capacity_percent"]
-                worker_share = payload["action_worker_percent"]
-                if (not isinstance(queue_id, str)
-                        or isinstance(capacity_share, bool) or not isinstance(capacity_share, int)
-                        or isinstance(worker_share, bool) or not isinstance(worker_share, int)):
-                    raise ValueError("Queue policy fields have invalid types.")
-                with RUNTIME_LOCK:
-                    runtime = RUNTIME
-                if runtime is None:
-                    self.send_json(400, {"error": "Start the runtime before configuring native action queues."})
-                    return
-                try:
-                    current = next((item for item in runtime.native_action_service.snapshot()["queues"] if item["id"] == queue_id), None)
-                    if current is None:
-                        raise ValueError("Unknown queue.")
-                    runtime.native_action_service.scheduler.configure(
-                        queue_id, capacity=current["capacity"], workers=current["workers"],
-                        action_capacity_percent=capacity_share, action_worker_percent=worker_share,
-                    )
-                except (ValueError, QueueSchedulerError) as exc:
-                    self.send_json(409 if isinstance(exc, QueueSchedulerError) else 400, {"error": str(exc)[:200]})
-                    return
-                try:
-                    QUEUE_POLICY_STORE.save({
-                        "id": queue_id, "capacity": current["capacity"], "workers": current["workers"],
-                        "action_capacity_percent": capacity_share, "action_worker_percent": worker_share,
-                    })
-                except (OSError, ValueError):
                     try:
+                        current = next((item for item in runtime.native_action_service.snapshot()["queues"] if item["id"] == queue_id), None)
+                        if current is None:
+                            raise ValueError("Unknown queue.")
                         runtime.native_action_service.scheduler.configure(
                             queue_id, capacity=current["capacity"], workers=current["workers"],
-                            action_capacity_percent=current["action_capacity_percent"],
-                            action_worker_percent=current["action_worker_percent"],
+                            action_capacity_percent=capacity_share, action_worker_percent=worker_share,
                         )
-                    except (ValueError, QueueSchedulerError):
-                        with RUNTIME_LOCK:
-                            QUEUE_POLICY_RECOVERY.update({
-                                "status": "recovery_error", "category": "live_persistence_mismatch",
-                            })
-                            QUEUE_POLICY_RECOVERY_TARGET[queue_id] = {
-                                "id": queue_id, "capacity": current["capacity"], "workers": current["workers"],
-                                "action_capacity_percent": current["action_capacity_percent"],
-                                "action_worker_percent": current["action_worker_percent"],
-                            }
-                        LOG.error("Queue policy persistence failed and live scheduler rollback was unsuccessful.")
-                        self.send_json(500, {"error": "Queue policy persistence failed; live policy rollback needs operator attention.", "recovery_required": True})
+                    except (ValueError, QueueSchedulerError) as exc:
+                        self.send_json(409 if isinstance(exc, QueueSchedulerError) else 400, {"error": str(exc)[:200]})
                         return
-                    self.send_json(500, {"error": "Queue policy could not be persisted; the previous live policy was restored."})
+                    try:
+                        QUEUE_POLICY_STORE.save({
+                            "id": queue_id, "capacity": current["capacity"], "workers": current["workers"],
+                            "action_capacity_percent": capacity_share, "action_worker_percent": worker_share,
+                        })
+                    except (OSError, ValueError):
+                        try:
+                            runtime.native_action_service.scheduler.configure(
+                                queue_id, capacity=current["capacity"], workers=current["workers"],
+                                action_capacity_percent=current["action_capacity_percent"],
+                                action_worker_percent=current["action_worker_percent"],
+                            )
+                        except (ValueError, QueueSchedulerError):
+                            with RUNTIME_LOCK:
+                                QUEUE_POLICY_RECOVERY.update({
+                                    "status": "recovery_error", "category": "live_persistence_mismatch",
+                                })
+                                QUEUE_POLICY_RECOVERY_TARGET[queue_id] = {
+                                    "id": queue_id, "capacity": current["capacity"], "workers": current["workers"],
+                                    "action_capacity_percent": current["action_capacity_percent"],
+                                    "action_worker_percent": current["action_worker_percent"],
+                                }
+                            LOG.error("Queue policy persistence failed and live scheduler rollback was unsuccessful.")
+                            self.send_json(500, {"error": "Queue policy persistence failed; live policy rollback needs operator attention.", "recovery_required": True})
+                            return
+                        self.send_json(500, {"error": "Queue policy could not be persisted; the previous live policy was restored."})
+                        return
+                    append_audit_event("native_action_queue_policy_updated")
+                    self.send_json(200, {"updated": True, "queues": runtime.native_action_service.snapshot()["queues"]})
                     return
-                append_audit_event("native_action_queue_policy_updated")
-                self.send_json(200, {"updated": True, "queues": runtime.native_action_service.snapshot()["queues"]})
-                return
             if self.path == "/api/v1/actions/pending/cancel":
                 if not isinstance(payload, dict) or set(payload) != {"job_id"} or not isinstance(payload["job_id"], str):
                     raise ValueError("Pending cancellation requires job_id.")
