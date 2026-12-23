@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import reusable_subaction_sets
 from reusable_subaction_sets import ReusableSubactionSetStore, validate_subaction_set
 
 
@@ -133,6 +134,39 @@ class ReusableSubactionSetPortabilityTests(unittest.TestCase):
             result = other.import_bundle(bundle, 0)
             self.assertEqual(result["imported"], 1)
             self.assertEqual(other.snapshot()["sets"][0]["id"], "welcome-pack")
+
+    def test_export_is_deterministic_and_returns_an_isolated_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            first = sample_set()
+            second = sample_set()
+            second["id"] = "second-set"
+            second["name"] = "Second"
+            store.save(first, 0)
+            store.save(second, 1)
+            exported = store.export_bundle()
+            encoded = __import__("json").dumps(exported, ensure_ascii=False, separators=(",", ":"))
+            self.assertEqual(exported, store.export_bundle())
+            exported["sets"][0]["subactions"][0]["config"]["message"] = "Tampered export copy"
+            self.assertNotEqual(store.snapshot()["sets"][0]["subactions"][0]["config"]["message"], "Tampered export copy")
+            self.assertEqual(encoded, __import__("json").dumps(store.export_bundle(), ensure_ascii=False, separators=(",", ":")))
+
+    def test_export_refuses_package_over_configured_portability_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            with patch.object(reusable_subaction_sets, "MAX_BUNDLE_BYTES", 1):
+                with self.assertRaisesRegex(ValueError, "export exceeds"):
+                    store.export_bundle()
+
+    def test_import_refuses_package_over_configured_portability_limit(self):
+        bundle = {"format": "native-subaction-sets", "schema_version": 1, "sets": [sample_set()]}
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            with patch.object(reusable_subaction_sets, "MAX_BUNDLE_BYTES", 1):
+                with self.assertRaisesRegex(ValueError, "exceeds the size limit"):
+                    store.import_bundle(bundle, 0)
+            self.assertEqual(store.snapshot()["revision"], 0)
 
     def test_import_skip_replace_and_revision_conflict(self):
         with tempfile.TemporaryDirectory() as directory:
