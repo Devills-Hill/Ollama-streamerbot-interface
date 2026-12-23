@@ -520,3 +520,50 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
             )
         self.assertEqual(after_restart["status"], "already_complete")
         self.assertIsNone(after_restart["repair_component"])
+
+
+    def test_audit_replacement_marker_failure_is_detected_without_second_restore(self):
+        from coordinated_recovery import _write_transaction_marker, read_coordinated_recovery_transaction
+        marker = self.root / "coordinated-recovery-transaction.json"
+        backup = self.outbox.export_backup()
+        self.audit_path.write_text("{corrupt")
+        now = datetime.now(timezone.utc).isoformat()
+        document = {
+            "schema_version": 2, "transaction_id": "2" * 32, "preview_id": "3" * 64,
+            "boot_id": "4" * 32, "status": "applying", "started_at": now, "updated_at": now,
+            "target": {
+                "archive_sha256": self.archive["archive_sha256"],
+                "checkpoint_id": self.checkpoint["checkpoint_id"],
+                "audit_action": "restore_from_archive",
+                "audit_active_sha256": None,
+                "input_outbox_document_sha256": backup["document_sha256"],
+                "installed_outbox_document_sha256": backup["document_sha256"],
+            },
+            "components": {"audit_chain": "not_started", "checkpoint_outbox": "kept"},
+            "error_category": "component_restore_failed",
+        }
+        _write_transaction_marker(marker, document)
+        preview = preview_coordinated_recovery_continuation(
+            self.archive, self.checkpoint, backup, marker_path=marker,
+            audit_store=self.audit, archive_recovery=self.audit_recovery,
+            anchor_store=self.anchor, outbox=self.outbox,
+        )
+        with patch("coordinated_recovery._write_transaction_marker", side_effect=OSError("injected marker publication failure")):
+            with self.assertRaises(OSError):
+                continue_coordinated_recovery(
+                    self.archive, self.checkpoint, backup, preview["continuation_id"],
+                    confirmed=True, marker_path=marker, audit_store=self.audit,
+                    archive_recovery=self.audit_recovery, anchor_store=self.anchor, outbox=self.outbox,
+                )
+        self.assertEqual(read_coordinated_recovery_transaction(marker)["components"]["audit_chain"], "not_started")
+        self.assertEqual(self.outbox.export_backup()["document_sha256"], backup["document_sha256"])
+        restarted_audit = RecoveryAuditStore(self.audit_path)
+        restarted_recovery = RecoveryAuditArchiveRecovery(self.audit_path, self.anchor)
+        self.assertTrue(restarted_audit.verify_checkpoint(self.checkpoint)["matched"])
+        after_restart = preview_coordinated_recovery_continuation(
+            self.archive, self.checkpoint, backup, marker_path=marker,
+            audit_store=restarted_audit, archive_recovery=restarted_recovery,
+            anchor_store=self.anchor, outbox=self.outbox,
+        )
+        self.assertEqual(after_restart["status"], "already_complete")
+        self.assertIsNone(after_restart["repair_component"])
