@@ -1259,3 +1259,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Insert the duplicate immediately after its source within the same parent sequence.
 - [x] Add dashboard regression coverage for recursive ID regeneration and insertion.
 - [ ] Browser-check duplicate/edit/save/reload behavior for nested groups and run focused webapp tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — sub-action drag-and-drop ordering — December 23, 2026
+
+- [x] Add a dedicated draggable handle to each sub-action card without making form controls draggable.
+- [x] Reorder steps through native drag-and-drop within the same parent sequence, including nested groups.
+- [x] Stop nested drop events from bubbling into parent groups; never move a step across parent sequences.
+- [x] Preserve move-up/move-down controls as the keyboard-accessible alternative.
+- [x] Mark the action draft dirty and rerender after a successful reorder; persistence remains through the existing revision-checked save flow.
+- [x] Add dashboard regression checks for drag handles, bounded same-sequence reorder and nested event isolation.
+- [ ] Browser-check pointer and keyboard ordering across root and nested groups and run focused webapp tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
