@@ -311,6 +311,38 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             self.assertEqual(restarted["recovery"]["status"], "clear")
             self.assertEqual(restarted["records"][0]["status"], "interrupted")
 
+    def test_parent_directory_fsync_failure_reports_visible_replacement_and_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            original_active = active.read_bytes()
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            real_fsync = os.fsync
+            calls = {"count": 0}
+
+            def fail_target_directory_sync(fd):
+                calls["count"] += 1
+                if calls["count"] == 4:
+                    raise OSError("injected target directory fsync failure")
+                return real_fsync(fd)
+
+            with patch.object(journal_module.os, "fsync", side_effect=fail_target_directory_sync):
+                with self.assertRaises(journal_module.JournalRestoreDurabilityUncertain) as raised:
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                             preview["sha256"], preview["active_sha256"])
+
+            error = raised.exception
+            self.assertEqual(error.filename, candidate["filename"])
+            self.assertTrue(error.sha256)
+            self.assertIsNotNone(error.active_backup)
+            backup = root / "journal-recovery" / error.active_backup["filename"]
+            self.assertEqual(backup.read_bytes(), original_active)
+            self.assertEqual(error.active_backup["sha256"], hashlib.sha256(original_active).hexdigest())
+            restored = json.loads(active.read_text())
+            self.assertEqual(restored["records"][0]["status"], "interrupted")
+            self.assertNotEqual(active.read_bytes(), original_active)
+
     def test_active_journal_growth_during_backup_is_bounded_and_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
