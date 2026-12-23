@@ -3969,3 +3969,4 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Render limit values from the API rather than duplicating hard-coded values in the dashboard.
 - [x] Add regression coverage for non-default limits.
 - [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
+- [x] Follow-up review ensured effective limit metadata is also returned for directory-open failures and post-scan directory substitutions.
