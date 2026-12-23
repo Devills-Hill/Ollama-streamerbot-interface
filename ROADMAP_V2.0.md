@@ -3888,3 +3888,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Assert HTTP 503, restart-required/no-replay, unchanged active outbox and transaction progress, and preservation of an unrelated operator evidence file.
 - [x] Assert only the owned temporary artifact remains for manual inspection; no broad cleanup is attempted.
 - [ ] Execute focused tests locally and validate cleanup semantics on the deployment filesystem. No GitHub Actions.
+
+
+- [x] Strengthen both coordinated-continuation API fault tests to compare preserved evidence-file bytes against the exact pre-restore active outbox, not merely assert that an evidence filename exists.
