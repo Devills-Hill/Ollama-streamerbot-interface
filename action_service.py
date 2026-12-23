@@ -16,7 +16,8 @@ from action_execution import ActionExecutionEngine, ActionExecutionStatus, Execu
 from action_history import ActionExecutionHistoryStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 from action_trigger_router import NativeActionTriggerRouter
-from provider_contracts import NormalizedEvent
+from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
+from execution_variables import interpolate_template
 
 
 class NativeActionService:
@@ -27,6 +28,7 @@ class NativeActionService:
         *,
         scheduler: ActionQueueScheduler | None = None,
         executors: SubActionExecutorRegistry | None = None,
+        chat_sender: Callable[[OutboundMessage], DeliveryResult] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -42,6 +44,7 @@ class NativeActionService:
         self._register_safe_native_executors()
         self.engine = ActionExecutionEngine(self.executors, history_store=self.history)
         self.trigger_router = NativeActionTriggerRouter()
+        self.chat_sender = chat_sender
 
     def _register_safe_native_executors(self) -> None:
         """Register deterministic, local-only primitives; no external side effects."""
@@ -118,7 +121,39 @@ class NativeActionService:
                 return StepExecutionOutcome("Nested action did not complete.")
             return None
 
+        def send_chat(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            if not callable(self.chat_sender):
+                return StepExecutionOutcome("Native chat output is not available.")
+            template = config.get("message")
+            platform = config.get("platform", "twitch")
+            if not isinstance(template, str) or not template.strip() or len(template) > 1000:
+                return StepExecutionOutcome("Chat message configuration is invalid.")
+            if not isinstance(platform, str) or platform.casefold() not in {"twitch", "youtube", "kick"}:
+                return StepExecutionOutcome("Chat output platform is invalid.")
+            try:
+                message = interpolate_template(template, context.arguments, context.variables)
+                outbound = OutboundMessage(platform=platform, message=message, bot=True, internal=False)
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Chat message interpolation or validation failed.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not callable(safety_check) or safety_check() is not True or cancellation.is_set():
+                return StepExecutionOutcome("Runtime safety interlocks no longer permit chat output.")
+            try:
+                delivery = self.chat_sender(outbound)
+            except Exception as exc:
+                return StepExecutionOutcome(f"Chat delivery failed ({type(exc).__name__}).")
+            if not isinstance(delivery, DeliveryResult):
+                return StepExecutionOutcome("Chat provider returned an invalid delivery result.")
+            if delivery.status != "sent":
+                # Unknown/timeout acknowledgements are never retried automatically:
+                # the public message may already have been delivered.
+                return StepExecutionOutcome(f"Chat delivery was not confirmed ({delivery.status}).")
+            return None
+
         for kind, executor in (
+            ("chat.send", send_chat),
             ("variable.set", set_variable),
             ("variable.increment", increment_variable),
             ("random.number", random_number),
@@ -151,6 +186,8 @@ class NativeActionService:
         frozen_context = context or ExecutionContext()
         if not isinstance(frozen_context, ExecutionContext):
             raise ValueError("A valid execution context is required.")
+
+        frozen_context.metadata["_native_action_safety_check"] = safety_check
 
         def run(cancellation: threading.Event) -> Any:
             if safety_check() is not True:
