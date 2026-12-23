@@ -267,8 +267,25 @@ class LiveProgressObserverTests(unittest.TestCase):
             action([step("safe-step-id", "slow", {"private": "must-not-be-published"})]), context=context))
         worker.start()
         self.assertTrue(started.wait(1))
-        self.assertEqual(updates[0], {"step_id": "safe-step-id", "step_type": "slow", "step_name": "", "state": "running"})
+        self.assertEqual(updates[0]["step_id"], "safe-step-id")
+        self.assertEqual(updates[0]["state"], "running")
+        self.assertIn("step_started_at_monotonic", updates[0])
         gate.set()
         worker.join(2)
         self.assertEqual(updates[-1]["state"], "completed")
         self.assertNotIn("private", repr(updates))
+
+    def test_nested_execution_progress_identifies_depth_without_arguments(self):
+        from action_execution import ExecutionBudget
+        registry = SubActionExecutorRegistry()
+        registry.register("noop", lambda config, context, cancel: None)
+        updates = []
+        context = ExecutionContext(metadata={
+            "_native_action_progress": updates.append,
+            "_native_action_execution_budget": ExecutionBudget(time.monotonic() + 2, 10, 4, action_stack=["parent"]),
+        })
+        result = ActionExecutionEngine(registry).execute(action([step("child-step", "noop")]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(updates[0]["action_id"], "test-action")
+        self.assertEqual(updates[0]["depth"], 1)
+        self.assertNotIn("arguments", updates[0])
