@@ -4825,3 +4825,63 @@ class CoordinatedRecoveryApplyApiTests(unittest.TestCase):
             self.assertEqual(result["components"], {"audit_chain": "kept", "checkpoint_outbox": "kept"})
             from coordinated_recovery import read_coordinated_recovery_transaction
             self.assertEqual(read_coordinated_recovery_transaction(marker)["status"], "completed")
+
+
+    def test_api_previews_and_finalizes_interrupted_transaction_only_when_targets_match(self):
+        from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery
+        from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
+        from coordinated_recovery import _write_transaction_marker, preview_coordinated_recovery_resolution
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit_path = root / "invocation-recovery-audit.jsonl"
+            audit = RecoveryAuditStore(audit_path)
+            audit.append("native_action_invocation_resolution_test", {"outcome": "completed"})
+            checkpoint = audit.export_checkpoint()
+            archive = audit.export_archive(checkpoint)
+            anchor = RecoveryAuditAnchorStore(root / "anchor.json")
+            anchor.pin(checkpoint, audit)
+            audit_recovery = RecoveryAuditArchiveRecovery(audit_path, anchor)
+            outbox = RecoveryCheckpointOutbox(root / "outbox.json")
+            backup = outbox.export_backup()
+            marker = root / "coordinated-recovery-transaction.json"
+            now = datetime.now(timezone.utc).isoformat()
+            _write_transaction_marker(marker, {
+                "schema_version": 2, "transaction_id": "9" * 32, "preview_id": "8" * 64,
+                "boot_id": "7" * 32, "status": "applying", "started_at": now, "updated_at": now,
+                "target": {
+                    "archive_sha256": archive["archive_sha256"],
+                    "checkpoint_id": checkpoint["checkpoint_id"],
+                    "input_outbox_document_sha256": backup["document_sha256"],
+                    "installed_outbox_document_sha256": backup["document_sha256"],
+                },
+                "components": {"audit_chain": "kept", "checkpoint_outbox": "kept"},
+                "error_category": "component_restore_failed",
+            })
+            common = {
+                "archive": archive, "checkpoint": checkpoint, "outbox_backup": backup,
+            }
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+                 patch.object(webapp, "RECOVERY_COORDINATED_TRANSACTION_PATH", marker), \
+                 patch.object(webapp, "RUNTIME", None), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview",
+                    method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(common).encode())
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                preview = json.loads(body)
+                self.assertEqual(preview["status"], "ready")
+                finalize_payload = {
+                    **common, "resolution_id": preview["resolution_id"],
+                    "confirmation": "FINALIZE_COORDINATED_RECOVERY",
+                }
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve",
+                    method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(finalize_payload).encode())
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            result = json.loads(body)
+            self.assertEqual(result["status"], "completed")
+            self.assertFalse(result["replacements_performed"])
+            self.assertTrue(result["restart_required"])
