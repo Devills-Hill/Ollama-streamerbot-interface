@@ -10169,3 +10169,11 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Autofocus state, focus mode/distance/units, focus lock, lens/camera/webcam/device details, media properties, prompter/channel data, identities, identifiers, content and timestamp remain unknown. Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket schema evidence.
 - Strengthened context and reaction guidance with explicit documentation traceability and whole-payload suppression; expanded the existing adversarial regression to assert these dispositions. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only. Next sequential event: `Elgato.CameraHubWebcamAutoWhiteBalanceDisabled`.
+
+
+#### Field-level schema traceability reconciliation — `Elgato.CameraHubWebcamAutoWhiteBalanceDisabled`
+- Re-opened the exact official WebSocket page: **No Schema Available**; its client example demonstrates subscription and logging of event metadata/data only.
+- Confirmed no payload properties, required fields, primitive types, nullability rules or identity roles are documented. The exact-source contract ignores the entire `data` object and remains opaque/silent.
+- Auto-white-balance state, mode, temperature/units, tint, previous setting, camera/lens/webcam/device identity/model, image/video properties, prompter/channel data, user/owner/broadcaster identities, identifiers, content and timestamp remain unknown. Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket schema evidence.
+- Strengthened context and reaction guidance with explicit documentation traceability and whole-payload suppression; expanded the adversarial regression to assert every documentation disposition, payload secrecy, malformed inputs, reaction suppression and source isolation. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only. Next sequential event: `Elgato.CameraHubWebcamAutoWhiteBalanceEnabled`.
