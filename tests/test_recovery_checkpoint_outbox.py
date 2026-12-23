@@ -1,6 +1,7 @@
 """Tests for durable recovery checkpoint outbox."""
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -144,7 +145,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             box.enqueue(CHECKPOINT)
             backup = box.export_backup()
             preview = box.preview_restore(backup)
-            with unittest.mock.patch.object(RecoveryCheckpointOutbox, "_save", side_effect=OSError("fsync")):
+            with patch.object(RecoveryCheckpointOutbox, "_save", side_effect=OSError("fsync")):
                 with self.assertRaises(OSError):
                     box.restore_backup(backup, preview["preview_id"], confirmed=True)
             snapshot = box.snapshot()
