@@ -6144,7 +6144,7 @@ void initialiseDashboardAccess();
    if(timers.last_error)line("Last timer error",timers.last_error);
    if(Array.isArray(timers.next_fires)){
     for(const timer of timers.next_fires){
-     line("Next timer",String(timer.action_id||"action")+" / "+String(timer.trigger_id||"trigger")+" in "+(timer.next_fire_in_seconds??"—")+"s");
+     line("Next timer",String(timer.action_id||"action")+" / "+String(timer.trigger_id||"trigger")+" in "+(timer.next_fire_in_seconds??"—")+"s (jitter "+(timer.jitter_seconds??0)+"s)");
     }
     if(timers.next_fires_truncated)line("Timer diagnostics","Additional timers omitted from this bounded view.");
    }
