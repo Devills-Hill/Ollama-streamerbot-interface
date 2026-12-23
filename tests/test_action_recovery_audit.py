@@ -133,7 +133,7 @@ class RecoveryAuditStoreTests(unittest.TestCase):
         # Either outcome is surfaced honestly; the prior bytes must remain a prefix.
         after = self.path.read_bytes()
         self.assertTrue(after.startswith(before))
-        if after.endswith(b"\\n"):
+        if after.endswith(b"\n"):
             snapshot = self.store.snapshot()
             self.assertEqual(snapshot["retained"], 2)
             self.assertEqual(snapshot["write_state"], "degraded")
