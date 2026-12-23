@@ -5320,7 +5320,7 @@ initialiseConfigurationMode();
 void initialiseDashboardAccess();
 
 
-/* Native action-definition editor: editing and persistence only; no execution path. */
+/* Native action-definition editor and guarded manual execution control. */
 (()=>{
  const state={revision:0,actions:[],selectedId:null,dirty:false};
  const byId=id=>document.getElementById(id);
@@ -5331,8 +5331,9 @@ void initialiseDashboardAccess();
   ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
   byId("actions-save").disabled=!enabled;
   byId("actions-delete").disabled=!enabled||!selected();
+  byId("actions-run").disabled=!enabled||state.dirty||!selected()?.id;
  };
- const markDirty=()=>{state.dirty=true;status("Unsaved changes. Save to persist this definition; saving never executes it.")};
+ const markDirty=()=>{state.dirty=true;byId("actions-run").disabled=true;status("Unsaved changes. Save before manual execution.")};
  const render=()=>{
   const list=byId("actions-list");list.replaceChildren();
   const query=(byId("actions-search").value||"").trim().toLowerCase();
@@ -5418,6 +5419,16 @@ void initialiseDashboardAccess();
   catch(error){status(error.status===409?"Another edit changed the action store. Reload before deleting.":"Delete failed: "+error.message)}
  };
  byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);
+ byId("actions-run").addEventListener("click",async()=>{
+  const a=selected();if(!a||state.dirty)return;
+  if(!window.confirm("Queue the saved action '"+a.name+"' for execution? Runtime safety checks must pass and the action may perform its configured operations."))return;
+  byId("actions-run").disabled=true;
+  try{
+   const result=await api("/api/v1/actions/native/execute",{method:"POST",body:JSON.stringify({action_id:a.id})});
+   status("Action queued. Job ID: "+result.job_id+". Follow its progress in Queues or Pending.");
+  }catch(error){status("Action was not queued: "+error.message)}
+  finally{byId("actions-run").disabled=state.dirty||!selected()}
+ });
  byId("actions-search").addEventListener("input",render);
  const syncDraftField=event=>{
   const a=selected();if(!a)return;const id=event.currentTarget.id;const value=event.currentTarget.type==="checkbox"?event.currentTarget.checked:event.currentTarget.value;
