@@ -1,3 +1,8 @@
+## V1.3 — YouTube.SevenTVEmoteRemoved field-level traceability
+- Revalidated the draft-04 emote resource schema, nullable strings, optional boolean discrepancy and actorless role map.
+- Confirmed retained name/type/zeroWidth values are untrusted; imageUrl is withheld and URL/email-shaped text is redacted.
+- Added exhaustive retained-field trust-label regression coverage. Tests not run; next audit: YouTube.StatisticsUpdated.
+
 ## V1.3 — YouTube.MemberMileStone schema traceability
 - Audited the exact draft-04 schema and fixed missing untrusted labels on user role flags, isTest and months.
 - Confirmed member versus broadcast-resource role separation; retained values are URL/email-redacted and profile/image URLs remain withheld.
