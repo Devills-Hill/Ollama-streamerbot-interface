@@ -1206,7 +1206,7 @@ def _queue_policy_drift(saved_queues: list[dict], live_queues: list[dict]) -> li
         changed = [field for field in fields if saved.get(field) != live.get(field)]
         if changed:
             drift.append({"queue_id": queue_id, "kind": "saved_live_mismatch", "fields": changed})
-    return drift[:32]
+    return drift[:64]
 
 
 def request_command_subscription_reconciliation() -> bool:
