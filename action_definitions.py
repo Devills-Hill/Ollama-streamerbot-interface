@@ -91,7 +91,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             message = config.get("message")
             if not isinstance(message, str) or not message.strip() or len(message) > 1000:
                 raise ValueError("Chat send requires a non-empty message of at most 1000 characters.")
-            if "platform" in config and config["platform"] not in {"twitch", "youtube", "kick"}:
+            if "platform" in config and (not isinstance(config["platform"], str)
+                                         or config["platform"].casefold() not in {"twitch", "youtube", "kick"}):
                 raise ValueError("Chat send platform is unsupported.")
             if set(config) - {"message", "platform"}:
                 raise ValueError("Chat send contains unsupported configuration fields.")
