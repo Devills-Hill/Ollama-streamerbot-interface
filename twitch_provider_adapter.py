@@ -18,6 +18,23 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         raise TypeError("event must be a NormalizedEvent.")
     if event.provider != "twitch" or event.platform != "twitch":
         raise ValueError("Only normalized Twitch events are supported.")
+    if event.event_type == "channel.follow":
+        data = event.data
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch follow event has an invalid broadcaster identity.")
+        user_id, login, display = data.get("user_id"), data.get("user_login"), data.get("user_name")
+        if not all(isinstance(value, str) and value.strip() for value in (user_id, login, display)):
+            raise ValueError("Normalized Twitch follow event has incomplete follower identity.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": "Follow",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "user": {"userId": user_id, "userLogin": login, "userName": display},
+                "followed_at": data.get("followed_at"),
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id},
+            },
+        }
     if event.event_type in STREAM_EVENT_TYPES:
         expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
         if event.data.get("broadcaster_user_id") != event.channel_id:
