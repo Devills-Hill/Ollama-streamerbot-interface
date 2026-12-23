@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Mapping
 
+from execution_variables import ExecutionArgumentStack, ExecutionVariableScope, VariableLookup, resolve_value
+
 MAX_EXECUTION_STEPS = 500
 MAX_EXECUTION_DEPTH = 12
 MAX_EXECUTION_SECONDS = 60.0
@@ -36,11 +38,34 @@ class StepExecutionStatus(str, Enum):
 
 @dataclass
 class ExecutionContext:
-    """Values scoped to one action invocation; never shared implicitly."""
+    """Typed values scoped to one invocation; child contexts inherit explicitly."""
 
-    arguments: dict[str, Any] = field(default_factory=dict)
-    variables: dict[str, Any] = field(default_factory=dict)
+    arguments: ExecutionArgumentStack = field(default_factory=ExecutionArgumentStack)
+    variables: ExecutionVariableScope = field(default_factory=ExecutionVariableScope)
     metadata: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if isinstance(self.arguments, Mapping):
+            self.arguments = ExecutionArgumentStack(self.arguments)
+        if isinstance(self.variables, Mapping):
+            self.variables = ExecutionVariableScope(self.variables)
+        if not isinstance(self.arguments, ExecutionArgumentStack) or not isinstance(self.variables, ExecutionVariableScope):
+            raise ValueError("Execution context requires typed argument and variable scopes.")
+        if not isinstance(self.metadata, dict):
+            raise ValueError("Execution metadata must be an object.")
+
+    def lookup(self, name: str) -> VariableLookup:
+        return resolve_value(name, self.arguments, self.variables)
+
+    def child(self, arguments: Mapping[str, Any] | None = None) -> "ExecutionContext":
+        child_arguments = ExecutionArgumentStack(self.arguments.snapshot())
+        if arguments is not None:
+            child_arguments.push(arguments)
+        return ExecutionContext(
+            arguments=child_arguments,
+            variables=self.variables.child(),
+            metadata=dict(self.metadata),
+        )
 
 
 @dataclass(frozen=True)
