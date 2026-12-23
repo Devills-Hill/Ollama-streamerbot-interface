@@ -53,14 +53,21 @@ def resolve_discovered_command_profile(event_data: Any, catalog: Any,
                                        profiles: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Resolve event label -> unique catalog entry -> canonical profile, fail closed."""
     event = validate_command_triggered(event_data)
-    # `command` is the explicit trigger field; do not guess that `name` has
-    # command semantics until a sanitized live packet confirms that mapping.
-    command_label = event.get("command")
-    labels = {command_label.casefold()} if command_label else set()
-    if not labels:
-        return None
     commands = normalize_command_catalog(catalog)
-    matches = [item for item in commands if item["name"].casefold() in labels]
+
+    # Streamer.bot v0.2.7 documents command ID/name in WebSocket command
+    # payloads. Root id is command-resource identity, NOT delivery identity.
+    # If supplied but unmatched, never fall back to a potentially ambiguous label.
+    provider_id = event.get("id")
+    if provider_id:
+        matches = [item for item in commands
+                   if item["provider_id"] and item["provider_id"].casefold() == provider_id.casefold()]
+    else:
+        command_label = event.get("command")
+        if not command_label:
+            return None
+        matches = [item for item in commands
+                   if item["name"].casefold() == command_label.casefold()]
     if len(matches) != 1:
         return None
     command = matches[0]
