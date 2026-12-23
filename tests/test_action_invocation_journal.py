@@ -338,6 +338,79 @@ class JournalEvidencePreservationTests(unittest.TestCase):
             self.assertEqual(list(quarantine.iterdir()), [])
 
 
+class JournalCandidateAtomicPublicationTests(unittest.TestCase):
+    def _fixture(self, root):
+        source = root / "source.json"
+        source.write_bytes(b'{"schema_version":999,"revision":0,"records":[]}')
+        evidence = preserve_corrupt_journal_evidence(source)
+        return evidence, root / "journal-recovery"
+
+    def test_partial_candidate_write_never_publishes_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            evidence, recovery = self._fixture(root)
+            real_write = os.write
+            calls = {"count": 0}
+            def fail_after_partial(fd, data):
+                calls["count"] += 1
+                if calls["count"] == 1:
+                    return real_write(fd, data[:4])
+                raise OSError("injected partial candidate write")
+            with patch.object(journal_module.os, "write", side_effect=fail_after_partial):
+                with self.assertRaises(OSError):
+                    create_journal_restore_candidate(root, evidence["filename"])
+            self.assertEqual([p.name for p in recovery.iterdir()], [evidence["filename"]])
+
+    def test_candidate_file_fsync_failure_cleans_hidden_temporary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            evidence, recovery = self._fixture(root)
+            with patch.object(journal_module.os, "fsync", side_effect=OSError("injected candidate fsync")):
+                with self.assertRaises(OSError):
+                    create_journal_restore_candidate(root, evidence["filename"])
+            self.assertEqual([p.name for p in recovery.iterdir()], [evidence["filename"]])
+
+    def test_candidate_temp_cleanup_failure_is_reported_and_not_published(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            evidence, recovery = self._fixture(root)
+            with patch.object(journal_module.os, "fsync", side_effect=OSError("injected candidate fsync")), \
+                 patch.object(journal_module.os, "unlink", side_effect=PermissionError("injected cleanup failure")):
+                with self.assertRaises(journal_module.JournalCandidateCleanupError) as raised:
+                    create_journal_restore_candidate(root, evidence["filename"])
+            self.assertTrue(raised.exception.filename.startswith(".native-action-invocation-candidate-"))
+            self.assertTrue((recovery / raised.exception.filename).exists())
+            self.assertFalse(any(p.name.endswith(".candidate") for p in recovery.iterdir()))
+
+    def test_candidate_rename_failure_cleans_hidden_temporary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            evidence, recovery = self._fixture(root)
+            with patch.object(journal_module.os, "rename", side_effect=OSError("injected publish failure")):
+                with self.assertRaises(OSError):
+                    create_journal_restore_candidate(root, evidence["filename"])
+            self.assertEqual([p.name for p in recovery.iterdir()], [evidence["filename"]])
+
+    def test_directory_sync_failure_reports_complete_visible_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            evidence, recovery = self._fixture(root)
+            real_fsync = os.fsync
+            calls = {"count": 0}
+            def fail_directory_sync(fd):
+                calls["count"] += 1
+                if calls["count"] == 2:
+                    raise OSError("injected candidate directory fsync")
+                return real_fsync(fd)
+            with patch.object(journal_module.os, "fsync", side_effect=fail_directory_sync):
+                with self.assertRaises(journal_module.JournalCandidateDurabilityUncertain) as raised:
+                    create_journal_restore_candidate(root, evidence["filename"])
+            candidate = recovery / raised.exception.filename
+            self.assertTrue(candidate.exists())
+            self.assertEqual(hashlib.sha256(candidate.read_bytes()).hexdigest(), raised.exception.sha256)
+            self.assertTrue(journal_module.inspect_journal_evidence(root, raised.exception.filename)["valid"])
+
+
 class JournalValidatedRestoreTests(unittest.TestCase):
     def _fixture(self, root):
         active = root / "native_action_invocations.json"
