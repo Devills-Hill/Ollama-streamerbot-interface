@@ -463,6 +463,71 @@ def journal_restore_preview(directory: str | Path, active_path: str | Path, file
             "preview_id": hashlib.sha256(binding).hexdigest()}
 
 
+def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
+                                       expected_sha256: str | None) -> dict[str, Any] | None:
+    """Preserve the exact active bytes before replacement; never alter the source."""
+    try:
+        source_fd = os.open(active_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except FileNotFoundError:
+        if expected_sha256 is not None:
+            raise ValueError("Active journal disappeared before backup.")
+        return None
+    try:
+        info = os.fstat(source_fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+            raise ValueError("Active journal is unsafe or oversized.")
+        chunks = []
+        while True:
+            part = os.read(source_fd, 65536)
+            if not part:
+                break
+            chunks.append(part)
+        payload = b"".join(chunks)
+        after = os.fstat(source_fd)
+        if ((after.st_ino, after.st_size, after.st_mtime_ns)
+                != (info.st_ino, info.st_size, info.st_mtime_ns)
+                or len(payload) != info.st_size):
+            raise ValueError("Active journal changed while its backup was created.")
+    finally:
+        os.close(source_fd)
+    digest = hashlib.sha256(payload).hexdigest()
+    if digest != expected_sha256:
+        raise ValueError("Active journal no longer matches the confirmed preview.")
+    recovery_path = Path(directory) / "journal-recovery"
+    directory_fd = os.open(
+        recovery_path,
+        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+    )
+    try:
+        directory_info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(directory_info.st_mode) or (
+                os.name == "posix" and directory_info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        name = (f"native_action_invocations-pre-restore-"
+                f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex}.evidence")
+        backup_fd = os.open(
+            name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o600,
+            dir_fd=directory_fd,
+        )
+        try:
+            view = memoryview(payload)
+            while view:
+                written = os.write(backup_fd, view)
+                if written <= 0:
+                    raise OSError("Active journal backup write did not complete.")
+                view = view[written:]
+            os.fsync(backup_fd)
+        finally:
+            os.close(backup_fd)
+        if os.name == "posix":
+            os.fsync(directory_fd)
+        return {"filename": name, "size_bytes": len(payload), "sha256": digest}
+    finally:
+        os.close(directory_fd)
+
+
 def restore_journal_evidence(directory: str | Path, active_path: str | Path, filename: str,
                              expected_evidence_sha256: str, expected_active_sha256: str) -> dict[str, Any]:
     """Install a validated evidence copy only after preview-bound operator confirmation.
@@ -581,6 +646,33 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                 os.close(current_fd)
         if current_active_hash != expected_active_sha256:
             raise ValueError("Active journal changed immediately before installation.")
+        # Keep a second forensic copy of the exact active bytes being replaced.
+        # This protects changes made after the initial startup evidence capture.
+        active_backup = _preserve_active_journal_snapshot(target, directory, expected_active_sha256)
+        # The backup is durable now; make one final fingerprint check before swap.
+        try:
+            final_fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        except FileNotFoundError:
+            final_hash = None
+        else:
+            try:
+                final_info = os.fstat(final_fd)
+                if not stat.S_ISREG(final_info.st_mode) or final_info.st_size > MAX_BYTES:
+                    raise ValueError("Active journal became unsafe before installation.")
+                final_chunks = []
+                while True:
+                    part = os.read(final_fd, 65536)
+                    if not part:
+                        break
+                    final_chunks.append(part)
+                final_bytes = b"".join(final_chunks)
+                if len(final_bytes) != final_info.st_size:
+                    raise ValueError("Active journal changed before installation.")
+                final_hash = hashlib.sha256(final_bytes).hexdigest()
+            finally:
+                os.close(final_fd)
+        if final_hash != expected_active_sha256:
+            raise ValueError("Active journal changed after its forensic backup.")
         os.replace(temp, target)
         if os.name == "posix":
             directory_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
@@ -596,7 +688,8 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
         raise
     return {"restored": True, "filename": filename, "sha256": hashlib.sha256(payload).hexdigest(),
             "interrupted_count": changed, "retained": len(doc["records"]),
-            "restart_required": True, "replayed": False}
+            "restart_required": True, "replayed": False,
+            "active_backup": active_backup}
 
 
 class UnavailableActionInvocationJournal:
