@@ -3619,11 +3619,17 @@ class InvocationJournalRestoreApiTests(unittest.TestCase):
             journal = webapp.UnavailableActionInvocationJournal(
                 "unsafe_or_invalid_document", evidence)
             headers = {"Content-Type": "application/json"}
+            runtime = Mock()
+            runtime.snapshot.return_value = {"running": False}
+            runtime.native_action_service.scheduler.is_stopped = True
+            runtime.native_action_service.scheduler.lifecycle_snapshot.return_value = {
+                "pending_jobs": 0, "running_jobs": 0, "workers_alive": 0,
+            }
             patches = (
                 patch.object(webapp, "WEB_AUTH_MODE", "lan"),
                 patch.object(webapp, "DATA_DIR", root),
                 patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal),
-                patch.object(webapp, "RUNTIME", None),
+                patch.object(webapp, "RUNTIME", runtime),
                 patch.object(webapp, "append_audit_event"),
             )
             with patches[0], patches[1], patches[2], patches[3], patches[4]:
@@ -3653,6 +3659,7 @@ class InvocationJournalRestoreApiTests(unittest.TestCase):
                 restored = json.loads(active.read_text())
                 self.assertEqual(restored["records"][0]["status"], "interrupted")
                 self.assertIs(webapp.ACTION_INVOCATION_JOURNAL, journal)
+                runtime.stop.assert_called_once()
                 self.assertEqual((root / "journal-recovery" / evidence["filename"]).read_bytes(), json.dumps({
                     "schema_version": 1, "revision": 3,
                     "records": [{
