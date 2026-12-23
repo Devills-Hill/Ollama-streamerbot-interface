@@ -170,6 +170,7 @@ class RecoveryCheckpointOutbox:
         self._inflight_entry = None
         self._restore_restart_required = False
         self._restore_degraded = False
+        self._storage_degraded = False
         try:
             self._document = self._load()
         except Exception:
@@ -239,39 +240,47 @@ class RecoveryCheckpointOutbox:
             raise ValueError("Outbox error category is invalid.")
 
     def _save(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = (json.dumps(self._document, sort_keys=True, separators=(",", ":")) + "\n").encode()
-        if len(payload) > MAX_BYTES:
-            raise ValueError("Outbox capacity exceeded.")
-        fd, temp_name = tempfile.mkstemp(prefix=".recovery-checkpoint-outbox-", dir=str(self.path.parent))
+        if self._storage_degraded:
+            raise OSError("Checkpoint outbox persistence is degraded; restart and inspect on-disk state.")
         try:
-            if os.name == "posix":
-                os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "wb") as handle:
-                fd = -1
-                handle.write(payload)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp_name, self.path)
-            if os.name == "posix":
-                dfd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-                try:
-                    os.fsync(dfd)
-                finally:
-                    os.close(dfd)
-        finally:
-            if fd >= 0:
-                os.close(fd)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            payload = (json.dumps(self._document, sort_keys=True, separators=(",", ":")) + "\n").encode()
+            if len(payload) > MAX_BYTES:
+                raise ValueError("Outbox capacity exceeded.")
+            fd, temp_name = tempfile.mkstemp(prefix=".recovery-checkpoint-outbox-", dir=str(self.path.parent))
             try:
-                os.unlink(temp_name)
-            except FileNotFoundError:
-                pass
+                if os.name == "posix":
+                    os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "wb") as handle:
+                    fd = -1
+                    handle.write(payload)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(temp_name, self.path)
+                if os.name == "posix":
+                    dfd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                    try:
+                        os.fsync(dfd)
+                    finally:
+                        os.close(dfd)
+            finally:
+                if fd >= 0:
+                    os.close(fd)
+                try:
+                    os.unlink(temp_name)
+                except FileNotFoundError:
+                    pass
+        except Exception:
+            # A failed persistence boundary leaves memory and disk potentially
+            # divergent. Never continue delivery or mutation in this process.
+            self._storage_degraded = True
+            raise
 
     def enqueue(self, checkpoint):
         checkpoint = _validate_checkpoint(checkpoint)
         with self._lock:
-            if self._restore_degraded:
-                raise OSError("Checkpoint outbox restore durability is uncertain; restart and inspect recovery evidence.")
+            if self._restore_degraded or self._storage_degraded:
+                raise OSError("Checkpoint outbox persistence is degraded; restart and inspect recovery evidence.")
             pending = self._document["pending"]
             if pending and pending["checkpoint"]["sequence"] >= checkpoint["sequence"]:
                 return False
@@ -293,7 +302,7 @@ class RecoveryCheckpointOutbox:
 
     def claim_due(self, now=None):
         with self._lock:
-            if self._inflight or self._restore_restart_required or self._restore_degraded:
+            if self._inflight or self._restore_restart_required or self._restore_degraded or self._storage_degraded:
                 return None
             entry = self._document["pending"]
             if entry is None or entry["state"] != "pending":
@@ -347,8 +356,8 @@ class RecoveryCheckpointOutbox:
         if not isinstance(checkpoint_id, str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint_id):
             raise ValueError("Checkpoint identifier is invalid.")
         with self._lock:
-            if self._restore_degraded:
-                raise OSError("Checkpoint outbox restore durability is uncertain.")
+            if self._restore_degraded or self._storage_degraded:
+                raise OSError("Checkpoint outbox persistence is degraded.")
             if self._document["pending"] is not None:
                 raise RuntimeError("A checkpoint is already pending.")
             match = next((item for item in reversed(self._document["history"])
@@ -562,7 +571,8 @@ class RecoveryCheckpointOutbox:
         with self._lock:
             pending = self._document["pending"]
             return {
-                "status": "degraded" if self._restore_degraded else "healthy",
+                "status": "degraded" if (self._restore_degraded or self._storage_degraded) else "healthy",
+                "storage_degraded": self._storage_degraded,
                 "process_lock": "held",
                 "revision": self._document["revision"],
                 "pending": dict(pending) if pending else None,
