@@ -123,3 +123,22 @@ class ProviderAdapter(Protocol):
 
     def capabilities(self) -> list[Capability]: ...
 
+
+
+@dataclass(frozen=True)
+class OutboundMessage:
+    """Provider-neutral request for one bounded chat message chunk."""
+
+    platform: str
+    message: str
+    bot: bool = True
+    internal: bool = False
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "platform", _bounded_text(self.platform, "platform", 32))
+        if self.platform.casefold() not in {"twitch", "youtube", "kick"}:
+            raise ValueError("Unsupported chat platform.")
+        if not isinstance(self.message, str) or not self.message.strip() or len(self.message) > MAX_TEXT:
+            raise ValueError("message must be non-empty bounded text.")
+        if not isinstance(self.bot, bool) or not isinstance(self.internal, bool):
+            raise ValueError("bot and internal flags must be booleans.")
