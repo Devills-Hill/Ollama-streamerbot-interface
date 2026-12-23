@@ -1372,6 +1372,14 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Static review found the shared Application command formatter used over-escaped URL/email regular expressions, preventing reliable redaction. Corrected both expressions and added explicit redaction regression coverage for id, name and group, alongside existing all-field trust-label and strict-type tests.
 - JSONSchemaFaker examples are synthetic; Action trigger variables are not WebSocket payload schema. Tests were added but not executed; no live packet acceptance is claimed.
 
+#### Field-level traceability refresh — `Application.CommandDeleted`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/application/command-deleted
+- Revalidated the exact draft-04 `ApplicationCommandEvent` schema: root object with `additionalProperties:false`; no machine-readable `required` array despite rendered required labels; `id` is string, `name/group` are nullable strings, and `enabled` is boolean.
+- No human actor, deleter, creator, requester or broadcaster role is defined. This is a command-resource deletion event; all retained resource values are untrusted metadata, never instructions. Undeclared identity-shaped fields remain ignored.
+- Static review confirms the shared Application command formatter now uses correctly escaped URL/email redaction expressions, repaired in the preceding `Application.CommandAdded` audit. Existing CommandDeleted regressions cover all retained-field trust labels, URL/email redaction, nullability, strict boolean/string types, malformed inputs, injected identity rejection and exact-source isolation. No duplicate test or production edit was needed.
+- JSONSchemaFaker examples are synthetic, not live packets; Action trigger variables are not WebSocket payload schema. Tests remain unexecuted; no live packet acceptance is claimed.
+
 #### Command (2)
 
 - [x] `Command.Cooldown` — official draft-04 `CommandCooldownEvent` field traceability verified: root and `BaseViewer` set `additionalProperties:false` and neither defines a JSON Schema `required` array; nullable user/id/name/command/message/timestamp fields, three unconstrained integers, two strict booleans, nullable BaseViewer strings, role enum 0..4 and subscribed boolean audited; nullable event-associated user kept distinct from actor/moderator/broadcaster, all retained values untrusted, URL/email-shaped strings redacted, signed integers accepted and booleans rejected as integers; adversarial schema/nullability/type/role-injection regressions added (not executed).
