@@ -104,7 +104,7 @@ function currentProfile(){
 async function save(){
  if(busy)return;busy=true;
  try{const data=await api("/api/v1/commands-redeems/profile/save",{method:"POST",body:JSON.stringify({profile:currentProfile(),expected_revision:revision})});
- revision=data.revision;profiles=data.profiles||[];renderList();status("Profile saved. Note: live event dispatch is not enabled in this build yet; this setting cannot trigger public output.");}
+ revision=data.revision;profiles=data.profiles||[];$("commands-redeems-delete").hidden=false;renderList();status("Profile saved. Note: live event dispatch is not enabled in this build yet; this setting cannot trigger public output.");}
  catch(error){status("Save failed; your editor draft remains visible. "+error.message)}
  finally{busy=false}
 }
