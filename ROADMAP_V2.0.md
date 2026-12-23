@@ -3142,4 +3142,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Make active-journal forensic backup creation failure-safe: remove an incomplete file when a write fails before all bytes are written, while retaining a fully written file if fsync reports uncertain durability.
 - [x] Add fault-injection regression coverage proving a partial backup is cleaned up and the active journal plus original evidence remain unchanged.
-- [ ] Execute journal restore fault-injection tests locally, including file-fsync and directory-fsync failures; verify uncertain fully-written backups are retained for operator inspection. No GitHub Actions.
+- [x] Add fault-injection regression tests for file-fsync and directory-fsync failures, proving complete but durability-uncertain backups are retained for operator inspection.
+- [ ] Execute journal restore fault-injection tests locally; verify uncertain fully-written backups and directory metadata on the deployment filesystem. No GitHub Actions.
