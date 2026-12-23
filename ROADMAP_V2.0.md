@@ -4293,3 +4293,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep reusable-library revision/data updates independent of the currently selected action.
 - [x] Add regression coverage for switching actions while selected-step save or set update is in flight.
 - [ ] Execute focused tests and browser-check action switching during reusable-set save/update, then verify the new selection and its selected-step state remain intact. No GitHub Actions.
+
+
+## Native Actions — action-bound nested insertion targets — December 24, 2026
+
+- [x] Audit reusable-set insertion and shared nested insertion-target state across action selection changes.
+- [x] Bind group and condition true/ELSE branch targets to the action that exposed the target.
+- [x] Clear the bound identity whenever insertion targets are cleared or consumed.
+- [x] Reject a nested insertion target if it is consumed against a different action; require the operator to choose the destination branch again.
+- [x] Add regression coverage for group/condition target identity, stale cross-action targets and cleanup.
+- [ ] Execute focused tests and browser-check reusable-set insertion into root, nested groups, condition branches and ELSE branches while switching actions. No GitHub Actions.
