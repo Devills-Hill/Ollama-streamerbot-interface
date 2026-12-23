@@ -51,6 +51,25 @@ Per-item controls:
 - Reuse global safety limits and outbound permissions. Per-item settings may tighten global restrictions but never bypass them.
 - No automatic response simply because an item exists.
 
+### Built-in random number generator (RNG) for responses
+
+The native Commands & Redeems system must be able to generate random values itself, so users do not need Streamer.bot actions or an external script to roll a number and pass it into a response. This directly replaces the current pattern where the Streamer.bot instance rolls a value and supplies it as the `pp length` input.
+
+- Provide a reusable **Random number** value source that can be added to a command/redeem response configuration. It is a typed runtime value, not text scraped from a prompt.
+- Let the user configure at least:
+  - Minimum and maximum values (inclusive for integer ranges).
+  - Integer or decimal output, with bounded decimal precision for decimal mode.
+  - A clear per-trigger behavior: generate a fresh value for each accepted event; retries of the same event must reuse the original value rather than reroll.
+  - A named variable/placeholder that can be referenced by fixed response templates and included in the structured context supplied to an AI prompt.
+- Support multiple named random values in one profile, each with its own range and output type, so future commands can compose more than one roll without custom code.
+- Validate ranges and precision server-side; reject inverted/out-of-bound ranges and unknown variable references. Apply strict limits to prevent pathological ranges or expensive generation.
+- Generate values using a cryptographically secure or otherwise appropriately unbiased standard-library random source; do not rely on model-generated numbers or client-side randomness for authoritative results.
+- Persist the RNG configuration with the owning command/redeem profile. A profile with RNG disabled must not generate a value implicitly.
+- Include generated values in preview using an explicitly labelled simulated roll. Allow a user to re-run the preview roll; preview must never send a live response.
+- Keep generated values distinct from untrusted viewer input. The model may use the supplied typed value but must not be asked to invent, alter or recalculate it.
+- Add regression tests for inclusive boundaries, integer/decimal formatting, multiple variables, validation failures, deterministic retry/idempotency behavior, preview rerolls and ensuring one event cannot trigger multiple rolls.
+- Migration must support replacing existing Streamer.bot-generated values such as the current `pp length` roll with a native RNG variable, while retaining the existing user-facing response behavior. Do not hard-code the feature to anatomy/body-measurement use cases; it is a general-purpose response capability.
+
 ### Native runtime and transport
 
 - Reuse the already-running `StreamerBotConnection` and correlated request/discovery mechanism. Do not spawn a subprocess, shell out, invoke a local script or create a second listener.
