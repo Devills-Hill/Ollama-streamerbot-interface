@@ -6432,7 +6432,7 @@ void initialiseDashboardAccess();
    restoreEvidenceFilename=result.filename;
    createCandidateButton.hidden=true;
    if(restorePreviewButton){restorePreviewButton.hidden=false;restorePreviewButton.textContent="Validate repair candidate";}
-   if(restorePreviewResult)restorePreviewResult.textContent="Created "+(result.relative_path||result.filename)+". Edit this candidate file manually to repair its JSON/schema, preserving the original .evidence file. Then select Validate repair candidate. The candidate is not active until a validated preview is explicitly confirmed.";
+   if(restorePreviewResult)restorePreviewResult.textContent="Created "+(result.relative_path||result.filename)+". Edit this candidate file manually to repair its JSON/schema, preserving the original .evidence file. Keep the candidate private (0600). Then select Validate repair candidate. The candidate is not active until a validated preview is explicitly confirmed.";
   }catch(error){
    if(restorePreviewResult)restorePreviewResult.textContent="Could not create repair candidate: "+error.message;
    createCandidateButton.disabled=false;
@@ -6452,6 +6452,7 @@ void initialiseDashboardAccess();
    const result=await api("/api/v1/actions/invocations/restore",{method:"POST",body:JSON.stringify({confirmation:"RESTORE_VALIDATED_INVOCATION_JOURNAL",filename:restoreEvidenceFilename,preview_id:preview.preview_id})});
    if(restorePreviewResult)restorePreviewResult.textContent="Validated journal installed. "+result.interrupted_count+" invocation(s) were marked interrupted. Restart the application to initialize the recovered journal. The current process remains fail-closed.";
    if(invocationStatus)invocationStatus.textContent="Journal restored to disk · restart required · no replay.";
+   restorePreviewButton.hidden=true;
   }catch(error){
    if(restorePreviewResult)restorePreviewResult.textContent="Journal restore was not completed: "+error.message;
   }finally{restorePreviewButton.disabled=false}
