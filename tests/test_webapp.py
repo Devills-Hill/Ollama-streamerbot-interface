@@ -245,6 +245,75 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/verify', script)
         self.assertIn('URL.createObjectURL(blob)', script)
 
+    def test_recovery_audit_append_attempts_external_delivery_after_local_persistence(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = RecoveryAuditStore(Path(directory) / "recovery.jsonl")
+            publisher = Mock()
+            publisher.snapshot.return_value = {"configured": True}
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", store), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+                 patch.object(webapp, "AUDIT_FILE", Path(directory) / "activity.jsonl"):
+                webapp.append_audit_event("native_action_invocation_journal_restored", {"outcome": "installed"})
+            publisher.publish.assert_called_once()
+            checkpoint = publisher.publish.call_args.args[0]
+            self.assertEqual(checkpoint["sequence"], 1)
+            self.assertEqual(checkpoint["head"], store.snapshot()["head"])
+
+    def test_external_delivery_failure_does_not_undo_local_recovery_audit(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = RecoveryAuditStore(Path(directory) / "recovery.jsonl")
+            publisher = Mock()
+            publisher.snapshot.return_value = {"configured": True}
+            publisher.publish.side_effect = OSError("receiver unavailable")
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", store), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+                 patch.object(webapp, "AUDIT_FILE", Path(directory) / "activity.jsonl"):
+                webapp.append_audit_event("native_action_invocation_journal_restored", {"outcome": "installed"})
+            self.assertEqual(store.snapshot()["retained"], 1)
+
+    def test_external_checkpoint_delivery_status_api_hides_destination_details(self):
+        publisher = Mock()
+        publisher.snapshot.return_value = {
+            "configured": True, "delivery_state": "failed", "attempts": 2,
+            "last_attempt_at": "2026-12-23T12:00:00+00:00",
+            "last_success_at": None, "last_sequence": 1,
+            "last_checkpoint_id": "a" * 64, "last_error_category": "timeout",
+        }
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery")
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        result = json.loads(body)
+        self.assertEqual(result["delivery_state"], "failed")
+        self.assertNotIn("url", json.dumps(result))
+        self.assertNotIn("secret", json.dumps(result))
+
+    def test_external_checkpoint_delivery_retry_api_requires_confirmation(self):
+        payload = json.dumps({"confirmation": "RETRY_EXTERNAL_CHECKPOINT_DELIVERY"}).encode()
+        publisher = Mock()
+        publisher.snapshot.return_value = {"configured": True}
+        publisher.publish.return_value = {"configured": True, "delivery_state": "delivered"}
+        store = Mock()
+        store.export_checkpoint.return_value = {"sequence": 1, "head": "a" * 64}
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+             patch.object(webapp, "RECOVERY_AUDIT_STORE", store), \
+             patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry",
+                method="POST", headers={"Content-Type": "application/json"}, body=payload)
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        publisher.publish.assert_called_once_with(store.export_checkpoint())
+
+    def test_external_checkpoint_delivery_retry_rejects_bad_confirmation(self):
+        payload = json.dumps({"confirmation": "retry"}).encode()
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry",
+                method="POST", headers={"Content-Type": "application/json"}, body=payload)
+        self.assertTrue(captured["status"].startswith("400 "), body.decode())
+
     def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
         payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "streamerbot": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "dashboard_activity_snapshot", return_value=payload):
