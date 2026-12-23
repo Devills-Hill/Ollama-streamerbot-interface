@@ -166,11 +166,14 @@ class ReusableSubactionSetStore:
                 active_status = "missing"
             except OSError:
                 return {"active_status": "unreadable", "backup_status": "unreadable", "recoverable": False}
-            try:
-                backup = ReusableSubactionSetStore(self.backup_path).snapshot()
-                backup_status = "healthy"
-            except (OSError, ValueError):
-                backup, backup_status = None, "corrupt" if self.backup_path.exists() else "missing"
+            if not self.backup_path.exists():
+                backup, backup_status = None, "missing"
+            else:
+                try:
+                    backup = ReusableSubactionSetStore(self.backup_path).snapshot()
+                    backup_status = "healthy"
+                except (OSError, ValueError):
+                    backup, backup_status = None, "corrupt"
             return {"active_status": active_status, "active_fingerprint": fingerprint,
                     "backup_status": backup_status, "backup_set_count": len(backup["sets"]) if backup else 0,
                     "backup_revision": backup["revision"] if backup else None,
