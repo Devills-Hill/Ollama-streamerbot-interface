@@ -236,7 +236,7 @@ A successful plan identifies whether the active audit chain can be kept or must 
 
 Only apply after the read-only coordinated preview reports "ready". Preserve independent copies of the audit archive, the externally retained checkpoint, the outbox backup, and the existing forensic evidence outside the application data directory.
 
-Select Apply coordinated recovery, review the component plan, confirm the browser prompt, and enter the exact phrase APPLY_COORDINATED_RECOVERY. The backend recomputes the complete preview under the shared lock order and rejects a stale preview before writing any transaction marker.
+Stop the runtime first and ensure there are no pending or running native Action jobs. The API refuses coordinated apply while the runtime is running or queue jobs remain active. Then select Apply coordinated recovery, review the component plan, confirm the browser prompt, and enter the exact phrase APPLY_COORDINATED_RECOVERY. The backend recomputes the complete preview under the shared lock order and rejects a stale preview before writing any transaction marker.
 
 The backend then durably writes coordinated-recovery-transaction.json before changing either store and freezes further audit appends for this process. The trusted anchor is never replaced. A damaged audit chain is restored only from an archive ending exactly at that anchor. A healthy active outbox is always retained; the supplied backup is installed only when the active outbox is unavailable or integrity-degraded. Each component's existing restore routine preserves its active bytes as forensic evidence before its own atomic replacement.
 
