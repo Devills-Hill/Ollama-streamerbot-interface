@@ -408,6 +408,25 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertFalse(inspection["automatic_resume"])
         self.assertFalse(inspection["automatic_repair"])
 
+    def test_checkpoint_delivery_status_preserves_unavailable_restore_temp_inventory(self):
+        outbox = Mock()
+        outbox.snapshot.return_value = {"status": "healthy", "pending": None}
+        publisher = Mock()
+        publisher.snapshot.return_value = {"configured": False}
+        unavailable = {
+            "status": "unavailable", "items": [], "count": None, "truncated": False,
+            "category": "data_directory_scan_failed", "display_limit": 16, "scan_limit": 4096,
+        }
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+             patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+             patch.object(webapp, "inspect_interrupted_restore_temps", return_value=unavailable), \
+             patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery")
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        payload = json.loads(body)
+        self.assertEqual(payload["outbox_restore_temps"], unavailable)
+
     def test_checkpoint_outbox_backup_export_endpoint(self):
         outbox = Mock()
         outbox.export_backup.return_value = {"schema_version": 1, "backup_id": "a" * 64}
