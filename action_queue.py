@@ -506,6 +506,7 @@ class ActionQueueScheduler:
                 "last_shutdown_wait_timed_out": self._shutdown_wait_timed_out,
                 "invocation_journal_enabled": self._invocation_journal is not None,
                 "invocation_journal_degraded": self._journal_degraded,
+                "invocation_journal_recovery_requires_restart": self._journal_degraded,
             }
 
     @property
