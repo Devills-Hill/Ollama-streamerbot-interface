@@ -95,6 +95,24 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
             ["Triggered"],
         )
 
+    def test_disabled_profile_does_not_retain_stale_native_subscription(self):
+        # The planner receives the configured baseline, not the previously
+        # negotiated live subscription set. A stale live Command entry must
+        # therefore not be copied forward when the profile is disabled.
+        configured = {"Twitch": ["ChatMessage"]}
+        profiles = [{"kind": "command", "enabled": False, "mode": "fixed_template"}]
+        planned = plan_native_command_subscriptions(configured, profiles, self.catalog)
+        self.assertEqual(planned, configured)
+        self.assertNotIn("Command", planned)
+
+    def test_observe_only_profile_does_not_activate_native_subscription(self):
+        configured = {"Twitch": ["ChatMessage"]}
+        profiles = [{"kind": "command", "enabled": True, "mode": "observe_only"}]
+        self.assertEqual(
+            plan_native_command_subscriptions(configured, profiles, self.catalog),
+            configured,
+        )
+
     def test_invalid_configured_shape_rejected(self):
         with self.assertRaises(ValueError):
             plan_native_command_subscriptions({"Twitch": "ChatMessage"}, [], self.catalog)
