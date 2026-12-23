@@ -1,3 +1,10 @@
+## V1.3 — Elgato.ControlCenterDisconnected field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Strengthened the exact-source contract and reaction guidance to explicitly record absent payload properties, required fields, primitive types, nullability and identity roles; the entire payload remains ignored, opaque, silent and non-reactive.
+- Expanded regression assertions for the generated-example/sibling-contract boundary and whole-payload suppression alongside existing adversarial and source-isolation coverage. Tests not run.
+- Next sequential field-level audit: Elgato.ControlCenterEventsConnected.
+
 ## V1.3 — Elgato.ControlCenterDeviceTemperatureChanged field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
