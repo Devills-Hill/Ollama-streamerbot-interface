@@ -3165,3 +3165,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage proving the successful restore response checksum matches the installed file and differs from the original candidate checksum when recovery normalization changes the document.
 - [ ] Execute journal and webapp regression tests locally and verify restore behavior on the deployment filesystem. No GitHub Actions.
 
+
+
+### Native Actions — interrupted journal-restore temporary-file diagnostics — December 23, 2026
+
+- [x] Detect orphaned restore temporary files left by process termination before atomic replacement.
+- [x] Report only a bounded inventory of generated filenames, sizes and safe file categories during journal startup diagnostics.
+- [x] Never open, promote, delete or modify orphaned temporary files automatically; they are unverified recovery artifacts, not valid journals.
+- [x] Add regression coverage for artifact preservation and the 16-entry diagnostic bound.
+- [ ] Execute journal and webapp tests locally; verify crash behavior on the deployment filesystem. No GitHub Actions.
+
