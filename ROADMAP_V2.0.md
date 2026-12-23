@@ -3704,3 +3704,19 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute focused recovery-audit and webapp tests; validate atomic replacement and directory durability on deployment storage. No GitHub Actions.
 
 - [x] Revalidate the pinned parent-directory identity after descriptor-relative replacement so a concurrent parent-path substitution is surfaced as durability uncertainty.
+
+
+## Native Actions — evidence-preserving recovery audit-chain archive — December 23, 2026
+
+- [x] Add complete verified audit-chain archive export; checkpoint-only exports remain explicitly insufficient to reconstruct records.
+- [x] Validate archive schema, content digest, record count, per-record sequence, timestamps, allowlisted metadata, previous hashes and record hashes.
+- [x] Require a healthy independently pinned anchor and the exact externally retained checkpoint matching that anchor.
+- [x] Require candidate archive to contain the exact trusted sequence/head prefix; reject forks, truncated prefixes and different checkpoints.
+- [x] Add preview binding to archive digest, trusted checkpoint ID and active audit file existence/hash/size.
+- [x] Preserve the exact damaged active audit file as private forensic evidence before replacement; never silently truncate or repair it.
+- [x] Restore through an exclusive temporary file, file fsync, pinned parent directory, descriptor-relative atomic replacement and directory fsync.
+- [x] Require explicit confirmation and backend restart; no action invocation or checkpoint delivery is replayed by restore.
+- [x] Add bounded archive restore request handling, authenticated/origin-checked APIs, dashboard export/import/preview/restore controls and evidence diagnostics.
+- [x] Add unit and API regression coverage for archive integrity, trusted-prefix match, evidence preservation, stale preview and wrong-checkpoint rejection.
+- [x] Document archive retention and restoration requirements, including the fact that a checkpoint alone cannot reconstruct missing audit records.
+- [ ] Execute focused recovery audit and webapp test suites; validate crash/durability boundaries on deployment storage. No GitHub Actions.
