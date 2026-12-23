@@ -670,7 +670,6 @@ class RecoveryCheckpointOutbox:
                 "in_flight": self._inflight,
                 "restart_required": self._restore_restart_required,
                 "recovery_required": self._restore_degraded,
-                "checkpoint_integrity_degraded": self._checkpoint_integrity_degraded,
             }
 
  
