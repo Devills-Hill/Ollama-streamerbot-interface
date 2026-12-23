@@ -1404,6 +1404,7 @@ async function unlockDashboard(){
   void refreshTwitchCredentialStatus();
   void refreshTwitchOAuthStatus();
   void refreshTwitchBroadcasterOAuthStatus();
+  void refreshTwitchModerationOAuthStatus();
   $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
   activateTab(sessionStorage.getItem("nr5-active-tab")||"dashboard");if(accessToken)localStorage.setItem("nr5-token",accessToken);
   $("login-error").textContent="";
