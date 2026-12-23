@@ -4323,3 +4323,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep bulk duplicate behavior isolated from the active target; duplicated nodes receive fresh recursive IDs and do not replace the original insertion destination.
 - [x] Add regression coverage for bulk ancestor deletion and same-parent drag/bulk reorder behavior.
 - [ ] Execute focused tests and browser-check nested insertion during drag reorder, bulk move, duplicate and delete operations. No GitHub Actions.
+
+
+## Native Actions — deeply nested reusable sub-action composition — December 24, 2026
+
+- [x] Audit recursive selected-step extraction through nested groups, conditions, true branches and ELSE branches.
+- [x] Verify reusable-set schema delegates to the canonical action sub-action validator, enforcing the same 12-level nesting and 500-step bounds.
+- [x] Add deep round-trip coverage for nested groups inside both condition branches, including export/import preservation.
+- [x] Add rejection coverage beyond the shared action nesting limit.
+- [x] Add editor regression coverage for recursive destination resolution and fresh ID regeneration throughout true/ELSE descendants on insertion.
+- [ ] Execute focused reusable-set and editor tests; browser-check insertion into root, deeply nested groups, true branches and ELSE branches, including a template whose IDs overlap existing action IDs. No GitHub Actions.
