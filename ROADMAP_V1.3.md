@@ -10153,3 +10153,11 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Auto-exposure state/value/units, previous setting, exposure lock, brightness, shutter speed, ISO, webcam/camera/device details, media properties, prompter/channel data, identities, identifiers, content and timestamp remain unknown. Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket schema evidence.
 - Strengthened context and reaction guidance with explicit documentation traceability and whole-payload suppression; expanded the existing adversarial regression to assert these dispositions. Tests were added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque disposition only. Next sequential event: `Elgato.CameraHubWebcamAutoFocusDisabled`.
+
+
+#### Field-level schema traceability reconciliation — `Elgato.CameraHubWebcamAutoFocusDisabled`
+- Re-opened the exact official WebSocket page: **No Schema Available**; its client example demonstrates subscription and logging of event metadata/data only.
+- Confirmed no payload properties, required fields, primitive types, nullability rules or identity roles are documented. The exact-source contract ignores the entire `data` object and remains opaque/silent.
+- Autofocus state, focus mode/distance/units, focus lock, lens/camera/webcam/device details, media properties, prompter/channel data, identities, identifiers, content and timestamp remain unknown. Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket schema evidence.
+- Strengthened context and reaction guidance with explicit documentation traceability and whole-payload suppression; expanded the existing adversarial regression to assert these dispositions. Tests added but not executed; no live packet acceptance is claimed.
+- Complete as a safe opaque disposition only. Next sequential event: `Elgato.CameraHubWebcamAutoFocusEnabled`.
