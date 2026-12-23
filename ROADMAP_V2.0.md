@@ -4120,3 +4120,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Fix Add Group so a pending ELSE-branch target receives the new group instead of silently appending it to the action root.
 - [x] Validate the target is still a condition before creating or using its ELSE branch; clear the one-shot target after the operation.
 - [ ] Browser-check adding groups at root, inside TRUE branches, inside ELSE branches and inside nested ELSE branches; save and reopen the action to confirm placement. No GitHub Actions.
+
+## Native Actions — shared nested insertion targeting — December 23, 2026
+
+- [x] Replace separate branch-target resolution in quick-add, Add Step and Add Group with one shared insertion-target helper.
+- [x] Resolve deeply nested TRUE/group and ELSE destinations consistently, with ELSE accepted only for condition nodes.
+- [x] Consume and clear both one-shot target markers on every insertion attempt, including stale-target fallback to the action root.
+- [ ] Browser-check all three insertion controls at root and multiple nested TRUE/ELSE levels, including stale targets after deleting a parent. No GitHub Actions.
