@@ -53,6 +53,16 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
             self.assertEqual(plan_native_command_subscriptions(self.configured, [profile], self.catalog),
                              self.configured)
 
+    def test_unknown_or_missing_mode_does_not_subscribe(self):
+        for profile in [
+            {"kind": "command", "enabled": True, "mode": "unknown"},
+            {"kind": "command", "enabled": True},
+        ]:
+            self.assertEqual(
+                plan_native_command_subscriptions(self.configured, [profile], self.catalog),
+                self.configured,
+            )
+
     def test_missing_or_malformed_catalog_fails_closed(self):
         profile = [{"kind": "command", "enabled": True, "mode": "ai_prompt"}]
         self.assertEqual(plan_native_command_subscriptions(self.configured, profile, None), self.configured)
