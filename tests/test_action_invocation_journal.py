@@ -236,13 +236,13 @@ class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
             unrelated = root / ".action-invocations-write.tmp"
             unrelated.write_bytes(b"not a restore temp")
             inventory = journal_module.inspect_interrupted_restore_temps(root)
-            self.assertEqual(inventory, {"status": "clear", "count": 0, "items": []})
+            self.assertEqual(inventory, {"status": "clear", "count": 0, "items": [], "truncated": False})
             self.assertTrue(unrelated.exists())
 
     def test_inventory_reports_directory_scan_failure_without_guessing(self):
         with patch.object(journal_module.os, "scandir", side_effect=PermissionError("denied")):
             inventory = journal_module.inspect_interrupted_restore_temps("/unavailable")
-        self.assertEqual(inventory, {"status": "unavailable", "count": 0, "items": []})
+        self.assertEqual(inventory, {"status": "unavailable", "count": 0, "items": [], "truncated": False})
 
     def test_unavailable_journal_retains_bounded_artifact_inventory(self):
         inventory = {"status": "detected", "count": 1, "items": [
@@ -276,6 +276,7 @@ class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
             recovery = journal.snapshot()["recovery"]["orphaned_restore_temps"]
             self.assertEqual(recovery["count"], 16)
             self.assertEqual(len(recovery["items"]), 16)
+            self.assertTrue(recovery["truncated"])
 
 
 class JournalStartupStatusTests(unittest.TestCase):
