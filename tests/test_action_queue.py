@@ -647,3 +647,17 @@ class DurableInvocationSchedulerIntegrationTests(unittest.TestCase):
             self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
         finally:
             scheduler.shutdown(wait=True, timeout=2)
+
+
+    def test_unavailable_journal_fails_closed_at_admission(self):
+        from action_invocation_journal import UnavailableActionInvocationJournal
+        scheduler = ActionQueueScheduler(invocation_journal=UnavailableActionInvocationJournal())
+        called = threading.Event()
+        try:
+            self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+            with self.assertRaises(OSError):
+                scheduler.submit("must-not-enter-queue", lambda cancel: called.set())
+            self.assertFalse(called.is_set())
+            self.assertEqual(scheduler.snapshot()["queues"][0]["pending"], 0)
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
