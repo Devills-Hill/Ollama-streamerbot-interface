@@ -9371,8 +9371,9 @@ def _twitch_user_banned_context(data: dict | None) -> str:
         if clean and not any(ord(ch) < 32 for ch in clean):
             parts.append(f"createdAt={clean}")
     reason = data.get("reason")
-    if isinstance(reason, str) and reason.strip():
-        clean = " ".join(reason.split())
+    if isinstance(reason, str) and reason[:1000].strip():
+        # Bound untrusted input before normalization and redaction work.
+        clean = " ".join(reason[:1000].split())
         clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
         clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
         if clean and not any(ord(ch) < 32 for ch in clean):
