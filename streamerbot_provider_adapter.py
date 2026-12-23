@@ -1,9 +1,8 @@
 """Compatibility adapter translating existing Streamer.bot events to shared contracts.
 
 This wrapper does not own another socket, infer platform/channel identity, or
-invent a delivery identifier. It is intentionally an event/lifecycle adapter;
-output remains on the existing guarded runtime path until a provider-neutral
-delivery service is implemented.
+invent a delivery identifier. It owns provider-specific transport details for lifecycle, discovery, subscriptions
+and chat delivery; runtime safety gates remain outside the adapter.
 """
 from __future__ import annotations
 
