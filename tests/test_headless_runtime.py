@@ -2531,3 +2531,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NativeOfflineActionSafetyTests(unittest.TestCase):
+    def test_offline_safety_requires_confirmed_offline_and_all_global_interlocks(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"action_execution_enabled": True, "offline_mode": False,
+                                       "bot_login": "localcastbot", "stream_url": "ws://host.docker.internal:8080/"},
+            llama_url="http://llama:8080/v1", data_dir=Path(tempfile.mkdtemp()))
+        runtime.connected.set()
+        runtime.stream_state = "offline"
+        generation = runtime.session_generation
+        self.assertTrue(runtime._native_offline_action_safety_check(generation))
+        runtime.stream_state = "live"
+        self.assertFalse(runtime._native_offline_action_safety_check(generation))
+        runtime.stream_state = "offline"
+        runtime.session_generation += 1
+        self.assertFalse(runtime._native_offline_action_safety_check(generation))
+        runtime.native_action_service.shutdown()
