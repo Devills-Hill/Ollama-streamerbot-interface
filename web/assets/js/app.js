@@ -6186,6 +6186,25 @@ void initialiseDashboardAccess();
      catch(error){if(queueStatus)queueStatus.textContent="Queue update failed: "+error.message}
      finally{button.disabled=false}
     });
+    const policy=document.createElement("div");policy.className="row";policy.style.gap="8px";policy.style.marginTop="8px";
+    appendText(policy,"Action slot share "+(queue.action_capacity_percent??25)+"% · worker share "+(queue.action_worker_percent??50)+"%","muted");
+    const configure=document.createElement("button");configure.type="button";configure.className="secondary";configure.textContent="Configure policy";
+    configure.addEventListener("click",async()=>{
+     const slotRaw=window.prompt("Maximum share of this queue's pending + running slots for one action (1–100%).",String(queue.action_capacity_percent??25));
+     if(slotRaw===null)return;
+     const workerRaw=window.prompt("Maximum share of this queue's workers for one action (1–100%).",String(queue.action_worker_percent??50));
+     if(workerRaw===null)return;
+     const slots=Number(slotRaw),workers=Number(workerRaw);
+     if(!/^\\d+$/.test(slotRaw.trim())||!/^\\d+$/.test(workerRaw.trim())||!Number.isInteger(slots)||!Number.isInteger(workers)||slots<1||slots>100||workers<1||workers>100){if(queueStatus)queueStatus.textContent="Both shares must be whole percentages from 1 to 100.";return}
+     configure.disabled=true;
+     try{
+      await api("/api/v1/actions/queues/configure",{method:"POST",body:JSON.stringify({queue_id:queue.id,action_capacity_percent:slots,action_worker_percent:workers})});
+      if(queueStatus)queueStatus.textContent="Queue policy updated.";
+      await refreshNativeQueues();
+     }catch(error){if(queueStatus)queueStatus.textContent="Queue policy update failed: "+error.message}
+     finally{configure.disabled=false}
+    });
+    policy.append(configure);card.append(policy);
     card.append(button);queueRoot.append(card);
    }
    if(!queueRoot.childElementCount)queueRoot.textContent="No queues are configured.";
