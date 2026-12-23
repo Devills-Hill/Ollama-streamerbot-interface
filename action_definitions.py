@@ -185,7 +185,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             operator = config.get("operator")
             operators = {"equals", "not_equals", "contains", "greater_than",
                          "greater_or_equal", "less_than", "less_or_equal", "truthy", "falsy"}
-            if source not in {"variable", "argument"} or operator not in operators:
+            if (not isinstance(source, str) or source not in {"variable", "argument"}
+                    or not isinstance(operator, str) or operator not in operators):
                 raise ValueError("Condition source or operator is unsupported.")
             expected_fields = {"source", "name", "operator"} | (set() if operator in {"truthy", "falsy"} else {"value"})
             if set(config) != expected_fields:
