@@ -3761,3 +3761,20 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute focused coordinated-recovery, audit, outbox and webapp test suites; validate crash boundaries and filesystem durability. No GitHub Actions.
 
 - [x] Serialize coordinated previews under the shared recovery lock order so audit, anchor and outbox fingerprints describe one consistent point-in-time state.
+
+
+## Native Actions — coordinated recovery apply and interrupted-transaction gate — December 23, 2026
+
+- [x] Add an explicit operator-confirmed apply endpoint bound to the exact read-only coordinated preview identifier.
+- [x] Recompute the complete preview under the shared archive-recovery, anchor, outbox and audit lock order immediately before mutation.
+- [x] Keep the independently trusted anchor immutable; never replace a healthy active outbox with an older backup.
+- [x] Write a durable, restrictive-permission transaction marker before the first component replacement.
+- [x] Freeze audit appends for the current process as soon as the transaction intent is durable.
+- [x] Reuse each component's evidence-preserving restore routine and record component progress.
+- [x] Treat the multi-file operation honestly as sequential and not globally atomic.
+- [x] Leave an incomplete marker after any component failure/crash; block checkpoint delivery in-process and at startup until operator resolution.
+- [x] Bind successful completion to a process boot identifier and require a backend restart before normal audit append or checkpoint delivery resumes.
+- [x] Expose transaction status in delivery diagnostics and the dashboard; show exact apply confirmation and non-atomic warning.
+- [x] Add unit and API regression coverage for successful apply, stale preview rejection, incomplete transaction refusal and restart boundary.
+- [x] Document preservation, partial-failure handling and no-blind-retry requirements in the recovery runbook.
+- [ ] Execute focused coordinated-recovery, recovery-audit, outbox and webapp test suites; validate injected crashes at every component boundary and filesystem durability. No GitHub Actions.
