@@ -408,6 +408,7 @@ runtime.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3
             env = dict(os.environ)
             env["APP_DATA_DIR"] = str(root)
             env["WEB_AUTH_MODE"] = "lan"
+            env["WEB_UI_TOKEN"] = "journal-restart-test-token-1234567890"
             env["PYTHONPATH"] = os.getcwd() + os.pathsep + env.get("PYTHONPATH", "")
             completed = subprocess.run([sys.executable, "-c", script], cwd=os.getcwd(),
                                        env=env, capture_output=True, text=True, timeout=20)
@@ -438,6 +439,7 @@ runtime.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3
             env = dict(os.environ)
             env["APP_DATA_DIR"] = str(root)
             env["WEB_AUTH_MODE"] = "lan"
+            env["WEB_UI_TOKEN"] = "journal-restart-test-token-1234567890"
             env["PYTHONPATH"] = os.getcwd() + os.pathsep + env.get("PYTHONPATH", "")
             completed = subprocess.run([sys.executable, "-c", script], cwd=os.getcwd(),
                                        env=env, capture_output=True, text=True, timeout=20)
