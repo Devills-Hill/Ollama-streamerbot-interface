@@ -5348,6 +5348,7 @@ void initialiseDashboardAccess();
  const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
  const selectionSet=kind=>kind==="trigger"?state.selectedTriggerIds:state.selectedSubactionIds;
  const collectIds=(items,kind,result=[])=>{for(const item of items||[]){result.push(item.id);if(kind==="subaction"){if(Array.isArray(item.children))collectIds(item.children,kind,result);if(Array.isArray(item.else_children))collectIds(item.else_children,kind,result)}}return result};
+ const pruneSubactionSelections=action=>{const live=new Set(collectIds(action?.subactions||[],"subaction",[]));state.selectedSubactionIds.forEach(id=>{if(!live.has(id))state.selectedSubactionIds.delete(id)});state.selectedSetStepIds.forEach(id=>{if(!live.has(id))state.selectedSetStepIds.delete(id)});byId("actions-save-selected-subaction-set").disabled=state.selectedSetStepIds.size===0};
  const refreshBulkControls=()=>{
   const action=selected();
   ["trigger","subaction"].forEach(kind=>{
@@ -5373,7 +5374,7 @@ void initialiseDashboardAccess();
   };
   if(operation==="delete"&&!window.confirm("Delete "+set.size+" selected "+(kind==="trigger"?"trigger(s)":"sub-action(s)")+" from this draft?"))return;\n  if(operation==="duplicate"&&!window.confirm("Duplicate "+set.size+" selected "+(kind==="trigger"?"trigger(s)":"sub-action(s)")+" in this draft?"))return;
   const items=kind==="trigger"?action.triggers:action.subactions;process(items);
-  if(kind==="subaction"&&operation==="delete")set.forEach(id=>state.selectedSetStepIds.delete(id));
+  if(kind==="subaction")pruneSubactionSelections(action);
   set.clear();if(kind==="subaction")state.selectedSetStepIds.clear();markDirty();renderDetail();status("Bulk "+operation+" applied to "+(kind==="trigger"?"triggers":"sub-actions")+". Save action to persist.");
  };
  const bindBulkControls=kind=>{
@@ -5399,7 +5400,7 @@ void initialiseDashboardAccess();
  };
  const copyEditorItem=(kind,item,items,index,cut=false)=>{
   state.clipboard={kind,mode:cut?"cut":"copy",item:JSON.parse(JSON.stringify(item))};
-  if(cut){items.splice(index,1);markDirty();renderDetail();status(kind==="trigger"?"Trigger cut. Paste it into another action or position.":"Sub-action cut with its nested children. Paste it into another position.");}
+  if(cut){items.splice(index,1);if(kind==="subaction"){const action=selected();if(action)pruneSubactionSelections(action)}markDirty();renderDetail();status(kind==="trigger"?"Trigger cut. Paste it into another action or position.":"Sub-action cut with its nested children. Paste it into another position.");}
   else{refreshClipboardControls();status(kind==="trigger"?"Trigger copied. Paste is available for trigger rows.":"Sub-action copied with its nested groups. Paste is available for sub-action rows.");}
  };
  const pasteEditorItem=(kind,items,index)=>{
@@ -5640,7 +5641,7 @@ void initialiseDashboardAccess();
      items.splice(index+1,0,clone);markDirty();renderDetail();
      status("Sub-action duplicated, including true and else branches, with fresh IDs.");
     });
-    remove.addEventListener("click",()=>{items.splice(index,1);markDirty();renderDetail()});
+    remove.addEventListener("click",()=>{items.splice(index,1);pruneSubactionSelections(a);markDirty();renderDetail()});
     const enabled=make("input");enabled.type="checkbox";enabled.checked=step.enabled;const label=make("label","Enabled ");label.prepend(enabled);controls.append(label);enabled.addEventListener("change",()=>{step.enabled=enabled.checked;markDirty()});
     row.append(controls);
     const stepWeight=make("input");stepWeight.type="number";stepWeight.min="1";stepWeight.max="1000000";stepWeight.value=String(step.weight||1);stepWeight.setAttribute("aria-label","Random group child weight");stepWeight.addEventListener("change",()=>{step.weight=Number(stepWeight.value);markDirty()});row.append(make("label","Selection weight "),stepWeight);
