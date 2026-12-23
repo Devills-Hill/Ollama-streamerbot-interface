@@ -1,3 +1,5 @@
+> **Superseded for forward planning:** see [ROADMAP_V2.0.md](ROADMAP_V2.0.md), the canonical unified roadmap for replacing the required Streamer.bot instance. This file is retained as historical design and implementation evidence; update the V2.0 roadmap for current scope and status.
+
 # V1.5 Roadmap — Platform Independence
 
 > Status: implementation in progress; provider-neutral contracts and compatibility integration exist, but no V1.5 release acceptance is implied.
