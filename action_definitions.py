@@ -1,0 +1,261 @@
+"""Versioned, validated native action definitions with atomic persistence.
+
+Definitions describe workflows only. This module never executes actions or grants
+permissions; execution is owned by a separate runtime service.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+
+ACTION_STORE_SCHEMA_VERSION = 1
+MAX_ACTIONS = 2000
+MAX_TRIGGERS_PER_ACTION = 64
+MAX_SUBACTIONS_PER_ACTION = 500
+MAX_NESTING_DEPTH = 12
+_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$")
+_NAME_MAX = 160
+_ALLOWED_TRIGGER_TYPES = {
+    "chat.message", "chat.command", "stream.online", "stream.offline",
+    "channel.follow", "channel.subscription", "channel.raid",
+    "channel.reward_redemption", "timer.interval", "manual",
+}
+_ALLOWED_SUBACTION_TYPES = {
+    "chat.send", "chat.reply", "delay", "action.run", "variable.set",
+    "variable.increment", "random.number", "log.write",
+}
+_ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "random_weight", "queue"}
+_ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
+_ALLOWED_STEP_FIELDS = {"id", "type", "enabled", "name", "config", "children"}
+
+
+def _bounded_text(value: Any, label: str, maximum: int, *, allow_empty: bool = False) -> str:
+    if not isinstance(value, str) or len(value) > maximum or (not allow_empty and not value.strip()):
+        raise ValueError(f"{label} must be {'empty or ' if allow_empty else ''}text no longer than {maximum} characters.")
+    return value.strip()
+
+
+def _validate_id(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not _ID_RE.fullmatch(value):
+        raise ValueError(f"{label} must be a stable identifier of 1-128 safe characters.")
+    return value
+
+
+def _validate_json_object(value: Any, label: str, *, max_bytes: int = 16_384) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be an object.")
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must contain JSON-compatible values.") from exc
+    if len(encoded.encode("utf-8")) > max_bytes:
+        raise ValueError(f"{label} exceeds the supported size.")
+    return json.loads(encoded)
+
+
+def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = None) -> list[dict[str, Any]]:
+    if depth > MAX_NESTING_DEPTH:
+        raise ValueError("Sub-action nesting exceeds the supported depth.")
+    if count is None:
+        count = [0]
+    if not isinstance(value, list):
+        raise ValueError("Sub-actions must be an ordered list.")
+    result: list[dict[str, Any]] = []
+    for raw in value:
+        count[0] += 1
+        if count[0] > MAX_SUBACTIONS_PER_ACTION:
+            raise ValueError("An action cannot contain more than 500 sub-actions.")
+        if not isinstance(raw, dict) or set(raw) - _ALLOWED_STEP_FIELDS:
+            raise ValueError("A sub-action contains unsupported fields.")
+        step_id = _validate_id(raw.get("id"), "Sub-action id")
+        kind = raw.get("type")
+        if kind not in _ALLOWED_SUBACTION_TYPES:
+            raise ValueError("Unsupported sub-action type.")
+        enabled = raw.get("enabled", True)
+        if not isinstance(enabled, bool):
+            raise ValueError("Sub-action enabled must be a boolean.")
+        config = _validate_json_object(raw.get("config", {}), "Sub-action config")
+        step = {"id": step_id, "type": kind, "enabled": enabled,
+                "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
+                "config": config}
+        if kind == "delay":
+            ms = config.get("milliseconds")
+            if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
+                raise ValueError("Delay milliseconds must be an integer from 0 to 3600000.")
+        if kind == "random.number":
+            low, high = config.get("minimum"), config.get("maximum")
+            if any(isinstance(v, bool) or not isinstance(v, int) for v in (low, high)) or low > high or low < -1_000_000_000 or high > 1_000_000_000:
+                raise ValueError("Random number bounds must be ordered integers within the supported range.")
+        if kind == "variable.set":
+            _bounded_text(config.get("name"), "Variable name", 64)
+            if "value" not in config:
+                raise ValueError("Variable set requires a value.")
+        if kind == "action.run":
+            _validate_id(config.get("action_id"), "Nested action id")
+        if kind == "chat.send" or kind == "chat.reply":
+            _bounded_text(config.get("message"), "Chat message", 4000)
+        if kind == "group":
+            raise ValueError("Group sub-actions must be represented as an ordered children collection on a group step.")
+        if "children" in raw:
+            if kind != "group":
+                raise ValueError("Only group steps may contain children.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+        result.append(step)
+    return result
+
+
+def validate_action_definition(value: Any) -> dict[str, Any]:
+    """Normalize one action definition and reject unknown or unsafe structure."""
+    if not isinstance(value, dict):
+        raise ValueError("An action definition must be an object.")
+    allowed = {"schema_version", "id", "name", "group", "description", "enabled",
+               "options", "triggers", "subactions"}
+    if set(value) - allowed:
+        raise ValueError("Action definition contains unsupported fields.")
+    if value.get("schema_version", 1) != 1:
+        raise ValueError("Unsupported action definition schema version.")
+    action_id = _validate_id(value.get("id"), "Action id")
+    name = _bounded_text(value.get("name"), "Action name", _NAME_MAX)
+    group = _bounded_text(value.get("group", "Default"), "Action group", 80)
+    description = _bounded_text(value.get("description", ""), "Description", 2000, allow_empty=True)
+    enabled = value.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ValueError("Action enabled must be a boolean.")
+    options = value.get("options", {})
+    if not isinstance(options, dict) or set(options) - _ALLOWED_ACTION_OPTIONS:
+        raise ValueError("Action options contain unsupported fields.")
+    normalized_options = {
+        "enabled": options.get("enabled", enabled),
+        "concurrent": options.get("concurrent", False),
+        "always_run": options.get("always_run", False),
+        "exclude_from_history": options.get("exclude_from_history", False),
+        "random_weight": options.get("random_weight", 1),
+        "queue": options.get("queue", "default"),
+    }
+    for key in ("enabled", "concurrent", "always_run", "exclude_from_history"):
+        if not isinstance(normalized_options[key], bool):
+            raise ValueError(f"Action option {key} must be a boolean.")
+    weight = normalized_options["random_weight"]
+    if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+        raise ValueError("Random action weight must be an integer from 1 to 1000000.")
+    normalized_options["queue"] = _bounded_text(normalized_options["queue"], "Queue name", 80)
+    triggers = value.get("triggers", [])
+    if not isinstance(triggers, list) or len(triggers) > MAX_TRIGGERS_PER_ACTION:
+        raise ValueError("Triggers must be a list of at most 64 entries.")
+    normalized_triggers: list[dict[str, Any]] = []
+    seen_trigger_ids: set[str] = set()
+    for trigger in triggers:
+        if not isinstance(trigger, dict) or set(trigger) - _ALLOWED_TRIGGER_FIELDS:
+            raise ValueError("A trigger contains unsupported fields.")
+        trigger_id = _validate_id(trigger.get("id"), "Trigger id")
+        trigger_type = trigger.get("type")
+        if trigger_type not in _ALLOWED_TRIGGER_TYPES:
+            raise ValueError("Unsupported trigger type.")
+        if trigger_id.casefold() in seen_trigger_ids:
+            raise ValueError("Trigger ids must be unique within an action.")
+        seen_trigger_ids.add(trigger_id.casefold())
+        trigger_enabled = trigger.get("enabled", True)
+        if not isinstance(trigger_enabled, bool):
+            raise ValueError("Trigger enabled must be a boolean.")
+        normalized_triggers.append({"id": trigger_id, "type": trigger_type,
+                                    "enabled": trigger_enabled,
+                                    "config": _validate_json_object(trigger.get("config", {}), "Trigger config")})
+    steps = _validate_steps(value.get("subactions", []))
+    all_ids = [step["id"] for step in steps]
+    def collect(items: list[dict[str, Any]]) -> None:
+        for item in items:
+            if "children" in item:
+                all_ids.extend(child["id"] for child in item["children"])
+                collect(item["children"])
+    collect(steps)
+    if len({item.casefold() for item in all_ids}) != len(all_ids):
+        raise ValueError("Sub-action ids must be unique within an action.")
+    return {"schema_version": 1, "id": action_id, "name": name, "group": group,
+            "description": description, "enabled": enabled, "options": normalized_options,
+            "triggers": normalized_triggers, "subactions": steps}
+
+
+class ActionDefinitionStore:
+    """Atomic versioned action store with revision-checked CRUD operations."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": 0, "actions": []}
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Stored action definitions are unreadable.") from exc
+        if (not isinstance(raw, dict) or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
+                or isinstance(raw.get("revision"), bool) or not isinstance(raw.get("revision"), int)
+                or raw["revision"] < 0 or not isinstance(raw.get("actions"), list)
+                or len(raw["actions"]) > MAX_ACTIONS):
+            raise ValueError("Stored action definition document is invalid.")
+        actions = [validate_action_definition(item) for item in raw["actions"]]
+        ids = [item["id"].casefold() for item in actions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Stored action definitions contain duplicate IDs.")
+        return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": raw["revision"], "actions": actions}
+
+    def _write(self, document: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".native-actions-", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(document, handle, ensure_ascii=False, indent=2, allow_nan=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.path)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return self._read()
+
+    def save(self, definition: Any, expected_revision: Any) -> dict[str, Any]:
+        normalized = validate_action_definition(definition)
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            actions = document["actions"]
+            index = next((i for i, item in enumerate(actions) if item["id"].casefold() == normalized["id"].casefold()), None)
+            if index is None and len(actions) >= MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            if index is None:
+                actions.append(normalized)
+            else:
+                actions[index] = normalized
+            document["revision"] += 1
+            self._write(document)
+            return document
+
+    def delete(self, action_id: Any, expected_revision: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Action id")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            remaining = [item for item in document["actions"] if item["id"].casefold() != action_id.casefold()]
+            if len(remaining) == len(document["actions"]):
+                raise KeyError("action_not_found")
+            document["actions"] = remaining
+            document["revision"] += 1
+            self._write(document)
+            return document
