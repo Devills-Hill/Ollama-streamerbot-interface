@@ -88,7 +88,7 @@ TWITCH_USER_OAUTH = TwitchUserOAuthClient(DATA_DIR)
 TWITCH_BROADCASTER_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(DATA_DIR, prefix="twitch-broadcaster-oauth-pending-")
 TWITCH_BROADCASTER_OAUTH = TwitchUserOAuthClient(
     DATA_DIR, token_file="twitch-broadcaster-user-token.json",
-    required_scopes=frozenset({"channel:read:subscriptions"}),
+    required_scopes=frozenset({"channel:read:subscriptions", "channel:read:redemptions"}),
 )
 SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
