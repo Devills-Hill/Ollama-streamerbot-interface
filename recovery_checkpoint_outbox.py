@@ -250,8 +250,8 @@ def inspect_pre_restore_evidence(directory, limit=16):
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                 "category": "data_directory_changed", **inventory_limits}
     except OSError:
-    return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-        "category": "data_directory_scan_failed", **inventory_limits}
+        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                "category": "data_directory_scan_failed", **inventory_limits}
     finally:
         os.close(directory_fd)
     return {"status": "detected" if count else "clear", "items": items, "count": count,
