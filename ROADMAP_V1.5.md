@@ -185,3 +185,15 @@ Twitch is the first direct provider and the reference implementation.
 - [x] Added `tests/test_provider_contracts.py` for identity validation, event normalization, optional delivery identity, payload/version bounds, capability states and delivery-result validation.
 - [ ] These tests have been added but not executed. No runtime is wired to the new contract yet; the existing Streamer.bot path is unchanged.
 - [ ] Next: add an adapter wrapper around the existing transport and contract tests proving it emits normalized events, without moving provider-specific packet parsing into the domain layer.
+
+
+## Streamer.bot compatibility adapter foundation — December 23, 2026
+
+- [x] Added `streamerbot_provider_adapter.py`, a wrapper around an already-created connection. It delegates lifecycle calls and translates validated callback envelopes into the provider-neutral `NormalizedEvent` contract.
+- [x] Adapter does not create a second WebSocket, infer the underlying platform/channel, or fabricate a delivery ID. Unknown platform and absent channel/delivery identity remain explicit.
+- [x] Added bounded rejection diagnostics for malformed/oversized events and a conservative capability state based on whether a validated event catalog is available.
+- [x] Kept output deliberately outside this adapter. The current guarded runtime output path remains authoritative; the connection class itself does not expose a chat-send method suitable for a generic delivery contract.
+- [x] Made normalized event channel identity optional because the existing provider callback does not guarantee a channel identifier for every event.
+- [x] Added `tests/test_streamerbot_provider_adapter.py` for lifecycle delegation, event translation, absent identity behavior, malformed/oversized rejection and capability reporting.
+- [ ] Adapter is not wired into `HeadlessChatbotRuntime`; its current callback path remains unchanged. This avoids changing production event flow before integration tests and a migration plan are ready.
+- [ ] Tests have been added but not executed. Next: wire adapter as a non-invasive callback boundary in the runtime and prove existing event behavior is unchanged with integration tests; separately define a guarded provider-neutral output service.
