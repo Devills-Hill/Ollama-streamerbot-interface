@@ -40,6 +40,9 @@ class ActionInvocationJournalTests(unittest.TestCase):
             self.assertEqual(states["done-1"], "completed")
             self.assertFalse(snap["recovery"]["replayed"])
             self.assertEqual(snap["recovery"]["interrupted_count"], 2)
+            self.assertTrue(snap["recovery"]["initialization_complete"])
+            self.assertTrue(snap["recovery"]["initialized_at"])
+            self.assertEqual(snap["recovery"]["status"], "recovered")
 
     def test_rejects_invalid_transitions_and_mutating_terminal_records(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -192,3 +195,16 @@ class ActionInvocationJournalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class JournalStartupStatusTests(unittest.TestCase):
+    def test_clean_startup_is_explicitly_reported_as_completed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = ActionInvocationJournal(Path(directory) / "empty.json").snapshot()
+            self.assertEqual(snapshot["status"], "healthy")
+            self.assertTrue(snapshot["recovery"]["initialization_complete"])
+            self.assertEqual(snapshot["recovery"]["status"], "clear")
+            self.assertEqual(snapshot["recovery"]["interrupted_count"], 0)
+            self.assertFalse(snapshot["recovery"]["replayed"])
+            self.assertTrue(snapshot["recovery"]["initialized_at"])
