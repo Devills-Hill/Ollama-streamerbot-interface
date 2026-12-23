@@ -6395,6 +6395,19 @@ void initialiseDashboardAccess();
      artifactNote.textContent="Interrupted restore temporary-file inventory is unavailable. No cleanup or automatic recovery was attempted.";
      invocationRoot.append(artifactNote);
     }
+    const unavailableCandidates=data.recovery?.orphaned_candidate_temps||{};
+    if(unavailableCandidates.status==="detected"&&Array.isArray(unavailableCandidates.items)&&unavailableCandidates.items.length){
+     const notice=document.createElement("div");notice.className="card";notice.style.margin="8px 0";
+     const title=document.createElement("strong");title.textContent="Abandoned repair-candidate temporary files detected ("+(unavailableCandidates.count??unavailableCandidates.items.length)+")";notice.append(title);
+     const explanation=document.createElement("p");explanation.className="muted";
+     explanation.textContent="These hidden files may be incomplete copies from an interrupted candidate-creation operation. They are not valid repair candidates. They were not opened, promoted, deleted or modified. Preserve them for manual inspection; never rename them to a .candidate filename.";
+     notice.append(explanation);
+     if(unavailableCandidates.truncated===true){const limit=document.createElement("p");limit.className="muted";limit.textContent="The inventory is capped at 16 entries; additional matching files may exist.";notice.append(limit);}
+     for(const artifact of unavailableCandidates.items){const detail=document.createElement("p");detail.className="muted";detail.textContent=String(artifact.filename||"Unknown file")+" · "+(artifact.size_bytes==null?"size unavailable":artifact.size_bytes+" bytes")+" · "+String(artifact.category||"unverified");notice.append(detail);}
+     invocationRoot.append(notice);
+    }else if(unavailableCandidates.status==="unavailable"){
+     const note=document.createElement("p");note.className="muted";note.textContent="Abandoned candidate temporary-file inventory is unavailable. No cleanup or automatic recovery was attempted.";invocationRoot.append(note);
+    }
     if(invocationStatus)invocationStatus.textContent="Journal unavailable · "+(data.category||"unknown cause");
     if(acknowledgeInvocationsButton)acknowledgeInvocationsButton.disabled=true;
     return;
@@ -6439,6 +6452,19 @@ void initialiseDashboardAccess();
     const note=document.createElement("p");note.className="muted";
     note.textContent="Interrupted restore temporary-file inventory is unavailable. No cleanup or automatic recovery was attempted.";
     invocationRoot.append(note);
+   }
+   const candidateTemps=recovery.orphaned_candidate_temps||{};
+   if(candidateTemps.status==="detected"&&Array.isArray(candidateTemps.items)&&candidateTemps.items.length){
+    const notice=document.createElement("div");notice.className="card";notice.style.margin="8px 0";
+    const title=document.createElement("strong");title.textContent="Abandoned repair-candidate temporary files detected ("+(candidateTemps.count??candidateTemps.items.length)+")";notice.append(title);
+    const explanation=document.createElement("p");explanation.className="muted";
+    explanation.textContent="These hidden files may be incomplete copies from an interrupted candidate-creation operation. They are not valid repair candidates. They were not opened, promoted, deleted or modified. Preserve them for manual inspection; never rename them to a .candidate filename.";
+    notice.append(explanation);
+    if(candidateTemps.truncated===true){const limit=document.createElement("p");limit.className="muted";limit.textContent="The inventory is capped at 16 entries; additional matching files may exist.";notice.append(limit);}
+    for(const artifact of candidateTemps.items){const detail=document.createElement("p");detail.className="muted";detail.textContent=String(artifact.filename||"Unknown file")+" · "+(artifact.size_bytes==null?"size unavailable":artifact.size_bytes+" bytes")+" · "+String(artifact.category||"unverified");notice.append(detail);}
+    invocationRoot.append(notice);
+   }else if(candidateTemps.status==="unavailable"){
+    const note=document.createElement("p");note.className="muted";note.textContent="Abandoned candidate temporary-file inventory is unavailable. No cleanup or automatic recovery was attempted.";invocationRoot.append(note);
    }
    const summary=document.createElement("p");summary.className="muted";
    summary.textContent=(data.interrupted_count??interrupted.length)+" interrupted · "+(data.unacknowledged_count??unacknowledged.length)+" awaiting operator acknowledgement · "+(data.retained??records.length)+" retained. Automatic replay: disabled.";
