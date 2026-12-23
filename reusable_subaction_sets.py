@@ -62,9 +62,19 @@ class ReusableSubactionSetStore:
 
     def _read(self) -> dict[str, Any]:
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            info = self.path.lstat()
         except FileNotFoundError:
             return {"schema_version": 1, "revision": 0, "sets": []}
+        except OSError as exc:
+            raise ValueError("Reusable sub-action sets are unreadable.") from exc
+        if self.path.is_symlink() or not self.path.is_file():
+            raise ValueError("Reusable sub-action set file is not a regular file.")
+        if info.st_size > MAX_BUNDLE_BYTES + 64 * 1024:
+            raise ValueError("Reusable sub-action set file exceeds the storage limit.")
+        if os.name == "posix" and info.st_mode & 0o077:
+            raise ValueError("Reusable sub-action set file permissions are too broad.")
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise ValueError("Reusable sub-action sets are unreadable.") from exc
         if (not isinstance(raw, dict) or raw.get("schema_version") != 1
@@ -97,6 +107,31 @@ class ReusableSubactionSetStore:
                 os.unlink(temporary)
             except FileNotFoundError:
                 pass
+
+    def inspect(self) -> dict[str, Any]:
+        """Return bounded, non-content diagnostics without modifying damaged data."""
+        with self._lock:
+            try:
+                info = self.path.lstat()
+            except FileNotFoundError:
+                return {"status": "missing", "recoverable": False, "size_bytes": 0}
+            except OSError:
+                return {"status": "unreadable", "recoverable": False}
+            if self.path.is_symlink() or not self.path.is_file():
+                return {"status": "unsafe_file_type", "recoverable": False}
+            details = {"size_bytes": info.st_size}
+            if os.name == "posix":
+                details["permissions"] = oct(info.st_mode & 0o777)
+                if info.st_mode & 0o077:
+                    return {"status": "unsafe_permissions", "recoverable": False, **details}
+            if info.st_size > MAX_BUNDLE_BYTES + 64 * 1024:
+                return {"status": "oversized", "recoverable": False, **details}
+            try:
+                document = self._read()
+            except (OSError, ValueError):
+                return {"status": "corrupt", "recoverable": False, **details}
+            return {"status": "healthy", "recoverable": False,
+                    "revision": document["revision"], "set_count": len(document["sets"]), **details}
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
