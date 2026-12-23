@@ -53,6 +53,13 @@ class CommandRedeemProfileTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_rng_sources(value)
 
+    def test_decimal_bounds_must_match_configured_precision(self):
+        with self.assertRaisesRegex(ValueError, "representable"):
+            validate_rng_sources([{
+                "name": "score", "minimum": 1.23, "maximum": 2.0,
+                "type": "decimal", "precision": 1,
+            }])
+
     def test_retry_reuses_persisted_value_for_same_event(self):
         profile = self.profile()
         with tempfile.TemporaryDirectory() as directory:
