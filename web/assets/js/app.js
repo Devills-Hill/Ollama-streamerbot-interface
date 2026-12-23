@@ -6227,8 +6227,9 @@ void initialiseDashboardAccess();
     }
    }
    const pending=outbox.pending;
-   if(outbox.status==="unavailable")checkpointDeliveryStatus.textContent="Outbox unavailable · "+(outbox.category||"unknown")+" · delivery is fail-closed; preserve the outbox file and investigate before repair.";
+   if(outbox.status==="unavailable")checkpointDeliveryStatus.textContent="Outbox unavailable · "+(outbox.category||"unknown")+" · delivery is fail-closed. A verified external backup can now be previewed and restored below; the unreadable active file is preserved as evidence before replacement.";
    else if(outbox.status==="degraded")checkpointDeliveryStatus.textContent="Outbox restore durability uncertain · preserve active evidence and restart only after inspecting storage. Mutations and delivery are blocked.";
+   else if(outbox.status==="restored_restart_required")checkpointDeliveryStatus.textContent="Verified backup installed over the unavailable outbox. Restart the backend before delivery resumes; no checkpoint was sent or replayed by restore.";
    else if(!publisher.configured)checkpointDeliveryStatus.textContent="Not configured · set the HTTPS receiver URL and HMAC secret in the private environment file.";
    else checkpointDeliveryStatus.textContent=(pending
      ?"Pending · attempt "+pending.attempts+" · next retry "+pending.next_attempt_at
@@ -6323,9 +6324,12 @@ void initialiseDashboardAccess();
  outboxRestoreButton?.addEventListener("click",async()=>{
   if(!validatedOutboxBackup||!validatedOutboxPreview)return;
   const preview=validatedOutboxPreview;
-  const summary="Restore checkpoint outbox revision "+preview.backup_revision+" over active revision "+preview.active_revision+"?\\n"+
+  const activeDescription=preview.active_outbox_state==="unavailable"
+   ?(preview.active_file_exists?"the unreadable active file (SHA-256 "+preview.active_sha256+")":"no existing active outbox file")
+   :("active revision "+preview.active_revision);
+  const summary="Restore checkpoint outbox backup revision "+preview.backup_revision+" over "+activeDescription+"?\\n"+
    "Backup history entries: "+preview.backup_history_count+". Pending checkpoint in backup: "+(preview.backup_pending?"yes":"no")+".\\n"+
-   "The active outbox will first be preserved as a private evidence file. This operation does not send or replay pending delivery.";
+   "The current bytes will be preserved as a private evidence file before replacement when a file exists. Restore does not send or replay pending delivery; a backend restart is required.";
   if(!window.confirm(summary))return;
   outboxRestoreButton.disabled=true;
   if(outboxRestoreStatus)outboxRestoreStatus.textContent="Preserving active outbox and installing validated backup…";
