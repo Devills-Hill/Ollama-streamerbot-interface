@@ -438,3 +438,43 @@ class ConditionalEmptyOperatorExecutionTests(unittest.TestCase):
                     self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
                     expected = is_empty if operator == "is_empty" else not is_empty
                     self.assertEqual(bool(calls), expected)
+
+
+class ConditionalExistenceOperatorExecutionTests(unittest.TestCase):
+    def test_exists_and_not_exists_distinguish_missing_from_explicit_null(self):
+        cases = (
+            ("exists", {}, False),
+            ("not_exists", {}, True),
+            ("exists", {"optional": None}, True),
+            ("not_exists", {"optional": None}, False),
+            ("exists", {"optional": False}, True),
+            ("not_exists", {"optional": False}, False),
+        )
+        for operator, variables, expected_to_run in cases:
+            with self.subTest(operator=operator, variables=variables):
+                calls = []
+                registry = SubActionExecutorRegistry()
+                registry.register("test", lambda config, context, cancel: calls.append(True))
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "optional", "operator": operator},
+                    "children": [step("inside", "test")],
+                }])
+                result = ActionExecutionEngine(registry).execute(
+                    definition, context=ExecutionContext(variables=variables))
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(bool(calls), expected_to_run)
+
+    def test_exists_checks_event_arguments(self):
+        calls = []
+        registry = SubActionExecutorRegistry()
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "argument", "name": "optional", "operator": "exists"},
+            "children": [step("inside", "test")],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(arguments={"optional": "present"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [True])
