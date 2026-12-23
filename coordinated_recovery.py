@@ -652,6 +652,9 @@ def preview_coordinated_recovery_continuation(
         validated_archive = _validate_recovery_archive(archive)
         trusted = _validate_checkpoint(checkpoint)
         RecoveryCheckpointOutbox._validate_backup(outbox_backup)
+        outbox_status = outbox.snapshot()
+        if outbox_status.get("process_lock") != "held" or outbox_status.get("in_flight"):
+            raise RecoveryAuditIntegrityError("Exclusive outbox ownership is required and delivery must not be in flight.")
         if (validated_archive["archive_sha256"] != target["archive_sha256"]
                 or trusted["checkpoint_id"] != target["checkpoint_id"]
                 or outbox_backup["document_sha256"] != target["input_outbox_document_sha256"]):
