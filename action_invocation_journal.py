@@ -365,7 +365,6 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("Journal evidence is not valid UTF-8 JSON.") from exc
     _validate_document(doc, max_records)
-    seen = {item["job_id"] for item in doc["records"]}
     counts = {}
     for item in doc["records"]:
         counts[item["status"]] = counts.get(item["status"], 0) + 1
@@ -528,7 +527,9 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
             raise ValueError("Journal evidence changed after validation.")
     finally:
         os.close(source_fd)
-    doc = json.loads(payload.decode("utf-8"))
+    doc = _validate_document(json.loads(payload.decode("utf-8")))
+    if doc["revision"] >= 2**63 - 1:
+        raise ValueError("Restored journal revision cannot be incremented safely.")
     now = _now()
     changed = 0
     for item in doc["records"]:
@@ -549,6 +550,32 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
             stream.write(encoded)
             stream.flush()
             os.fsync(stream.fileno())
+        # Recheck the active source after the replacement file is durable, as
+        # close as possible to the atomic swap, to reject operator edits made
+        # while the candidate was being prepared.
+        try:
+            current_fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        except FileNotFoundError:
+            current_active_hash = None
+        else:
+            try:
+                current_info = os.fstat(current_fd)
+                if not stat.S_ISREG(current_info.st_mode) or current_info.st_size > MAX_BYTES:
+                    raise ValueError("Active journal became unsafe before installation.")
+                current_chunks = []
+                while True:
+                    part = os.read(current_fd, 65536)
+                    if not part:
+                        break
+                    current_chunks.append(part)
+                current_bytes = b"".join(current_chunks)
+                if len(current_bytes) != current_info.st_size:
+                    raise ValueError("Active journal changed before installation.")
+                current_active_hash = hashlib.sha256(current_bytes).hexdigest()
+            finally:
+                os.close(current_fd)
+        if current_active_hash != expected_active_sha256:
+            raise ValueError("Active journal changed immediately before installation.")
         os.replace(temp, target)
         if os.name == "posix":
             directory_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
