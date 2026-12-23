@@ -15,6 +15,8 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ActionExecutionEngine, ActionExecutionStatus, ExecutionContext, SubActionExecutorRegistry, StepExecutionOutcome
 from action_history import ActionExecutionHistoryStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
+from action_trigger_router import NativeActionTriggerRouter
+from provider_contracts import NormalizedEvent
 
 
 class NativeActionService:
@@ -39,6 +41,7 @@ class NativeActionService:
         self.executors = executors or SubActionExecutorRegistry()
         self._register_safe_native_executors()
         self.engine = ActionExecutionEngine(self.executors, history_store=self.history)
+        self.trigger_router = NativeActionTriggerRouter()
 
     def _register_safe_native_executors(self) -> None:
         """Register deterministic, local-only primitives; no external side effects."""
@@ -161,6 +164,24 @@ class NativeActionService:
                 action_id, run, queue_id=queue_id,
                 allow_concurrent=action.get("options", {}).get("concurrent") is True,
             )
+
+    def dispatch_event(
+        self,
+        event: NormalizedEvent,
+        *,
+        safety_check: Callable[[], bool],
+    ) -> list[str]:
+        """Queue each enabled action matching one normalized provider event."""
+        if not isinstance(event, NormalizedEvent):
+            raise ValueError("A normalized provider event is required.")
+        if not callable(safety_check) or safety_check() is not True:
+            raise PermissionError("Runtime safety interlocks do not permit trigger execution.")
+        definitions = self.definitions.snapshot()["actions"]
+        matches = self.trigger_router.route(event, definitions)
+        job_ids: list[str] = []
+        for action_id, context in matches:
+            job_ids.append(self.submit(action_id, safety_check=safety_check, context=context))
+        return job_ids
 
     def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
         with self._scheduler_lock:
