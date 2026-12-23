@@ -401,3 +401,14 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added regression coverage for concurrent sessions, cross-session non-consumption, single-use, capacity limits and expired-record cleanup.
 - [ ] The focused OAuth tests have not been executed. The lock is process-local; this store assumes the current single-process web application deployment. If the service is later run with multiple worker processes, transaction mutation must gain an inter-process lock or shared transactional store before enabling OAuth callbacks.
 - [ ] Browser-session binding and callback routes remain unimplemented. Next: define and test the HttpOnly/SameSite session-binding cookie lifecycle and exact configured redirect/callback request validation before wiring connect/callback/status/disconnect endpoints. No live authorization or EventSub connection has been performed. No GitHub Actions were used.
+
+
+## Browser OAuth session and callback boundary — December 23, 2026
+
+- [x] Added an isolated browser OAuth boundary module for high-entropy session-binding cookies, strict cookie parsing, and callback query validation.
+- [x] Session cookies are HttpOnly, SameSite=Lax, narrowly path-scoped, short-lived and optionally Secure; Secure must be selected by trusted deployment configuration rather than an untrusted forwarded-protocol header.
+- [x] Cookie parsing rejects duplicate session-cookie names and malformed values. OAuth callback parsing rejects duplicate, unknown, mixed success/error, missing and oversized parameters before state consumption or token exchange.
+- [x] Added an exact redirect-URI validator requiring an absolute local HTTP(S) callback URI with no userinfo, query or fragment. The callback handler must use the same configured URI for authorization and exchange; it must never accept a redirect URI from callback input.
+- [ ] This is a tested boundary primitive only. No cookie issuance, callback route, connect/disconnect API, dashboard action or live Twitch authorization has been wired. The existing API supports bearer/LAN authentication but does not yet provide browser login sessions; the route integration must preserve those auth semantics and set the binding cookie only after an authenticated, same-origin connect initiation.
+- [ ] Tests have been added but not executed. No live authorization or EventSub connection has been performed. No GitHub Actions were used.
+- [ ] Before route integration, review deployment URL/HTTPS configuration and add handler-level tests proving cookie issuance, callback Host/origin checks, exact redirect URI reuse, state consumption ordering, safe Twitch error handling and cookie clearing.
