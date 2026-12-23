@@ -3309,3 +3309,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Dashboard guidance distinguishes verified, mismatched and legacy-unanchored backups; mismatched evidence must be preserved for investigation and not used for restoration.
 - [x] Add regression tests proving mismatched evidence cannot be promoted and verified evidence can be copied without modifying the source.
 - [ ] Execute journal, webapp and dashboard test suites locally; validate recovery behavior on deployment storage. No GitHub Actions.
+
+- [x] Operator guidance does not imply an automatic alternate-backup selector: mismatched pre-restore backups remain quarantined as evidence and require a separately verified, operator-controlled recovery process.
