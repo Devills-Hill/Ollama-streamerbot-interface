@@ -6227,7 +6227,8 @@ void initialiseDashboardAccess();
     }
    }
    const pending=outbox.pending;
-   if(outbox.status==="unavailable")checkpointDeliveryStatus.textContent="Outbox unavailable · "+(outbox.category||"unknown")+" · delivery is fail-closed. A verified external backup can now be previewed and restored below; the unreadable active file is preserved as evidence before replacement.";
+   if(outbox.status==="unavailable"&&outbox.process_lock==="unavailable")checkpointDeliveryStatus.textContent="Outbox ownership lock unavailable · another process may already own this data directory, or the lock file is unsafe. Do not start a second writer or attempt restore; stop the other process and inspect the lock file before restarting.";
+   else if(outbox.status==="unavailable")checkpointDeliveryStatus.textContent="Outbox unavailable · "+(outbox.category||"unknown")+" · delivery is fail-closed. A verified external backup can now be previewed and restored below; the unreadable active file is preserved as evidence before replacement.";
    else if(outbox.status==="degraded")checkpointDeliveryStatus.textContent="Outbox restore durability uncertain · preserve active evidence and restart only after inspecting storage. Mutations and delivery are blocked.";
    else if(outbox.status==="restored_restart_required")checkpointDeliveryStatus.textContent="Verified backup installed over the unavailable outbox. Restart the backend before delivery resumes; no checkpoint was sent or replayed by restore.";
    else if(!publisher.configured)checkpointDeliveryStatus.textContent="Not configured · set the HTTPS receiver URL and HMAC secret in the private environment file.";
