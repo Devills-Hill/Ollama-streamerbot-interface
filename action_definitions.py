@@ -184,7 +184,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             name = _bounded_text(config.get("name"), "Condition value name", 64)
             operator = config.get("operator")
             operators = {"equals", "not_equals", "contains", "greater_than",
-                         "greater_or_equal", "less_than", "less_or_equal", "starts_with", "ends_with", "is_empty", "is_not_empty", "exists", "not_exists", "truthy", "falsy"}
+                         "greater_or_equal", "less_than", "less_or_equal", "starts_with", "ends_with", "is_empty", "is_not_empty", "exists", "not_exists", "one_of", "not_one_of", "truthy", "falsy"}
             if (not isinstance(source, str) or source not in {"variable", "argument"}
                     or not isinstance(operator, str) or operator not in operators):
                 raise ValueError("Condition source or operator is unsupported.")
@@ -193,7 +193,13 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Condition contains unsupported or missing configuration fields.")
             if "value" in config:
                 _validate_json_object({"value": config["value"]}, "Condition comparison value")
-                if isinstance(config["value"], (dict, list)):
+                comparison = config["value"]
+                if operator in {"one_of", "not_one_of"}:
+                    if not isinstance(comparison, list) or len(comparison) > 100:
+                        raise ValueError("Membership conditions require a list of at most 100 JSON scalar values.")
+                    if any(isinstance(item, (dict, list)) for item in comparison):
+                        raise ValueError("Membership condition values must be JSON scalars.")
+                elif isinstance(comparison, (dict, list)):
                     raise ValueError("Condition comparison value must be a JSON scalar.")
             if "children" not in raw:
                 raise ValueError("Condition sub-actions require an ordered children list.")
