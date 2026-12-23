@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from provider_contracts import Capability, NormalizedEvent, ProviderIdentity
+from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
 from command_redeem_subscriptions import plan_native_command_subscriptions
 from streamerbot_protocol import StreamerBotProtocol
 
@@ -66,6 +66,33 @@ class StreamerBotProviderAdapter:
             return False
         self.connection.update_subscriptions(planned)
         return True
+
+    def send_chat(self, message: OutboundMessage) -> DeliveryResult:
+        """Deliver one validated chat chunk using this provider's transport."""
+        if not isinstance(message, OutboundMessage):
+            raise TypeError("message must be an OutboundMessage.")
+        if not self.is_connected:
+            return DeliveryResult(
+                self.identity.provider, message.platform, "retryable_failure",
+                detail="Provider is disconnected.",
+            )
+        try:
+            self.connection.request(
+                "SendMessage", timeout=10,
+                platform=message.platform, bot=message.bot,
+                internal=message.internal, message=message.message,
+            )
+        except (ConnectionError, TimeoutError):
+            return DeliveryResult(
+                self.identity.provider, message.platform, "retryable_failure",
+                detail="Provider transport unavailable.",
+            )
+        except Exception as exc:
+            return DeliveryResult(
+                self.identity.provider, message.platform, "unknown",
+                detail=f"Provider request failed ({type(exc).__name__}).",
+            )
+        return DeliveryResult(self.identity.provider, message.platform, "sent")
 
     def capabilities(self) -> list[Capability]:
         discovered = getattr(self.connection, "discovered", {})
