@@ -158,6 +158,75 @@ class ReusableSubactionSetPortabilityTests(unittest.TestCase):
             self.assertEqual(store.snapshot()["revision"], 0)
 
 
+    def test_replace_preserves_existing_case_insensitive_library_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            original = sample_set()
+            original["id"] = "Welcome-Pack"
+            store.save(original, 0)
+            replacement = sample_set()
+            replacement["id"] = "welcome-pack"
+            replacement["name"] = "Updated greeting"
+            result = store.import_bundle({
+                "format": "native-subaction-sets", "schema_version": 1,
+                "sets": [replacement],
+            }, 1, "replace")
+            self.assertEqual(result["replaced"], 1)
+            self.assertEqual(result["sets"][0]["id"], "Welcome-Pack")
+            self.assertEqual(result["sets"][0]["name"], "Updated greeting")
+            self.assertEqual(result["revision"], 2)
+
+    def test_skip_conflicts_is_a_true_noop_and_preserves_original_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            original = sample_set()
+            store.save(original, 0)
+            before = store.snapshot()
+            incoming = sample_set()
+            incoming["name"] = "Must not overwrite"
+            result = store.import_bundle({
+                "format": "native-subaction-sets", "schema_version": 1,
+                "sets": [incoming],
+            }, 1, "skip")
+            self.assertEqual(result["skipped"], 1)
+            self.assertEqual(result["revision"], before["revision"])
+            self.assertEqual(result["sets"], before["sets"])
+            self.assertEqual(store.snapshot(), before)
+
+    def test_invalid_later_import_item_leaves_store_and_revision_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            before = store.snapshot()
+            valid_new = sample_set()
+            valid_new["id"] = "another-set"
+            invalid = sample_set()
+            invalid["subactions"][0]["type"] = "unsupported.action"
+            bundle = {
+                "format": "native-subaction-sets", "schema_version": 1,
+                "sets": [valid_new, invalid],
+            }
+            with self.assertRaises(ValueError):
+                store.import_bundle(bundle, 1, "replace")
+            self.assertEqual(store.snapshot(), before)
+
+    def test_failed_atomic_write_leaves_previous_library_file_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            store = ReusableSubactionSetStore(path)
+            store.save(sample_set(), 0)
+            original_bytes = path.read_bytes()
+            incoming = sample_set()
+            incoming["name"] = "Replacement"
+            with unittest.mock.patch.object(store, "_write", side_effect=OSError("disk unavailable")):
+                with self.assertRaises(OSError):
+                    store.import_bundle({
+                        "format": "native-subaction-sets", "schema_version": 1,
+                        "sets": [incoming],
+                    }, 1, "replace")
+            self.assertEqual(path.read_bytes(), original_bytes)
+            self.assertEqual(store.snapshot()["revision"], 1)
+
 class ReusableSubactionSetMetadataTests(unittest.TestCase):
     def test_category_and_tags_are_normalized(self):
         value = sample_set()
