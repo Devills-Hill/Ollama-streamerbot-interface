@@ -69,6 +69,53 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertEqual(result, [{"timestamp": "2026-12-16T12:00:00+00:00", "event": "runtime_started"}])
         self.assertNotIn("metadata", json.dumps(result))
 
+    def test_recovery_audit_exposes_only_allowlisted_transaction_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            records = [
+                {"timestamp": "2026-12-23T12:00:00+00:00",
+                 "event": "native_action_invocation_journal_restored",
+                 "metadata": {"candidate_filename": "native_action_invocations-test.candidate",
+                              "candidate_sha256": "a" * 64,
+                              "backup_filename": "native_action_invocations-pre-restore-test.evidence",
+                              "backup_sha256": "b" * 64,
+                              "outcome": "installed_durability_confirmed",
+                              "replayed": False,
+                              "secret": "must-not-appear"}},
+                {"timestamp": "2026-12-23T12:01:00+00:00",
+                 "event": "runtime_started",
+                 "metadata": {"secret": "must-not-appear"}},
+            ]
+            audit.write_text("".join(json.dumps(item) + "\\n" for item in records), encoding="utf-8")
+            with patch.object(webapp, "AUDIT_FILE", audit):
+                result = webapp.read_recent_audit_events()
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]["event"], "runtime_started")
+        recovery = result[1]
+        self.assertEqual(recovery["event"], "native_action_invocation_journal_restored")
+        self.assertEqual(recovery["metadata"]["candidate_sha256"], "a" * 64)
+        self.assertEqual(recovery["metadata"]["backup_sha256"], "b" * 64)
+        self.assertFalse(recovery["metadata"]["replayed"])
+        self.assertNotIn("secret", json.dumps(result))
+
+    def test_audit_writer_rejects_unbounded_or_untrusted_recovery_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            with patch.object(webapp, "AUDIT_FILE", audit), patch.object(webapp, "DATA_DIR", Path(directory)):
+                with self.assertRaises(ValueError):
+                    webapp.append_audit_event("native_action_invocation_journal_restored",
+                                              {"candidate_sha256": "not-a-digest"})
+                with self.assertRaises(ValueError):
+                    webapp.append_audit_event("native_action_invocation_journal_restored",
+                                              {"secret": "not-allowlisted"})
+                webapp.append_audit_event("native_action_invocation_journal_restored",
+                                          {"candidate_sha256": "c" * 64,
+                                           "outcome": "installed_durability_confirmed",
+                                           "replayed": False})
+            written = json.loads(audit.read_text().splitlines()[0])
+            self.assertEqual(written["metadata"]["candidate_sha256"], "c" * 64)
+            self.assertNotIn("secret", written["metadata"])
+
     def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
         payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "streamerbot": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "dashboard_activity_snapshot", return_value=payload):
