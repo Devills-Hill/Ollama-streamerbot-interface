@@ -3229,3 +3229,15 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add API regression tests for both candidate cleanup failure and visible-candidate durability uncertainty.
 - [ ] Execute journal and webapp tests locally; verify same-directory rename and directory-fsync behavior on deployment storage. No GitHub Actions.
 
+
+
+### Native Actions — abandoned repair-candidate temporary startup diagnostics — December 23, 2026
+
+- [x] Add a metadata-only startup scanner for the exact hidden candidate temporary prefix/suffix inside the private journal-recovery directory.
+- [x] Bound inventory to 16 entries and signal truncation; classify symlinks/non-regular entries without following them, and oversized files using metadata only.
+- [x] Exclude published .candidate files and unrelated temporary files; never open, promote, delete or modify discovered artifacts.
+- [x] Include candidate-temp inventory in healthy journal startup and unavailable-journal diagnostics, including storage and integrity failure states.
+- [x] Display abandoned candidate temporaries in both healthy and unavailable dashboard states, explicitly warning that they are not valid candidates and must not be renamed to .candidate.
+- [x] Add regression coverage for preservation, exact filename filtering, symlinks, bounded/truncated inventory, startup wiring and dashboard diagnostics.
+- [ ] Execute journal, webapp and dashboard tests locally; inspect startup behavior on deployment storage. No GitHub Actions.
+
