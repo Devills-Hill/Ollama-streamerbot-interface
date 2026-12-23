@@ -999,3 +999,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Apply Twitch's 500-character outbound message bound both to saved definitions and again after variable interpolation at execution time; oversized dynamic messages are rejected before reaching the provider. Regression coverage added.
 - [x] New chat-send steps start with an empty message template instead of a whitespace placeholder, so the action cannot be saved with an invisible unintended public message.
 - [x] Refine the transport-boundary regression so the safety callback changes after the executor's pre-send check and is denied by the runtime sender itself; update the service contract documentation to reflect the now-enabled guarded chat output path.
+
+
+### Native Actions — verified Twitch chat.reply sub-action — December 23, 2026
+- [x] Extend the provider-neutral outbound chat contract with an optional bounded reply-parent message ID.
+- [x] Preserve the actual Twitch chat event `message_id` independently from the EventSub notification delivery ID; reject chat notifications without a valid message ID so reply targets are never fabricated.
+- [x] Add `chat.reply` definition validation with a bounded non-empty message and no caller-supplied reply target.
+- [x] Implement `chat.reply` using the triggering event's verified message ID, Twitch-only platform scope and the same variable interpolation, delivery acknowledgement and runtime safety checks as `chat.send`.
+- [x] Send the parent identity through Twitch Helix `reply_parent_message_id`; expose native Twitch reply capability and explicitly reject replies through the compatibility transport rather than silently degrading to a normal chat message.
+- [x] Add a structured dashboard editor explaining that replies target the triggering Twitch chat message.
+- [x] Add regression coverage for EventSub message identity, outbound contract validation, Helix reply payload, missing-target fail-closed behavior, definition validation, compatibility rejection and editor controls.
+- [ ] Tests have been committed but not executed in this remote session. Run focused EventSub, provider-contract, adapter, action-definition, action-service and webapp tests; complete browser verification before live use. No GitHub Actions.
+- [ ] Next: continue typed configuration and native implementations for the remaining sub-actions; then add richer action argument/trigger context and queue/history parity.
