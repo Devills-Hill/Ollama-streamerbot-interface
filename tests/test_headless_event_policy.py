@@ -12346,8 +12346,13 @@ def test_elgato_camera_hub_webcam_auto_exposure_disabled_is_opaque_and_source_is
     guidance = event_reaction_guidance(
         "Elgato", "CameraHubWebcamAutoExposureDisabled", payload
     )
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated examples", "sibling event contracts", "opaque and silent",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamAutoExposureDisabled"
     )
@@ -12547,7 +12552,13 @@ def test_elgato_camera_hub_webcam_brightness_changed_is_opaque_and_source_isolat
         payload, "CameraHubWebcamBrightnessChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamBrightnessChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "No payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "identity roles" in result
+    assert "Ignore the entire data object" in result
     for secret in (
         "0.85", "85", "percent", "%", "0.5", "1.25", "12", "20",
         "Private lens", "private-lens-id", "Private webcam", "private-webcam-id",
