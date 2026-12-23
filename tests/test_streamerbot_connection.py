@@ -14,6 +14,56 @@ class StreamerBotConnectionTests(unittest.TestCase):
             **kwargs,
         )
 
+    def test_update_subscriptions_requires_catalog_and_exact_acknowledgement(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        connection.discovered = {"GetEvents": {
+            "status": "ok",
+            "events": {"Twitch": ["ChatMessage", "StreamOnline"],
+                       "Command": ["Triggered"]},
+        }}
+        requested = {"Twitch": ["ChatMessage", "StreamOnline"],
+                     "Command": ["Triggered"]}
+        connection.request = Mock(return_value={
+            "status": "ok",
+            "events": requested,
+        })
+        result = connection.update_subscriptions(requested)
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(connection.subscriptions, requested)
+        connection.request.assert_called_once_with(
+            "Subscribe", timeout=10,
+            _connection_generation=connection._socket_generation,
+            events=requested,
+        )
+
+    def test_update_subscriptions_rejects_unadvertised_event_without_sending(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        connection.discovered = {"GetEvents": {
+            "status": "ok", "events": {"Command": ["Cooldown"]},
+        }}
+        connection.request = Mock()
+        with self.assertRaisesRegex(ValueError, "Unsupported Streamer.bot event"):
+            connection.update_subscriptions({
+                "Twitch": ["ChatMessage"], "Command": ["Triggered"],
+            })
+        connection.request.assert_not_called()
+        self.assertEqual(connection.subscriptions, {"Twitch": ["ChatMessage", "StreamOnline"]})
+
+    def test_update_subscriptions_does_not_commit_unacknowledged_request(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        connection.discovered = {"GetEvents": {
+            "status": "ok", "events": {"Command": ["Triggered"]},
+        }}
+        connection.request = Mock(return_value={
+            "status": "ok", "events": {"Command": ["Cooldown"]},
+        })
+        with self.assertRaisesRegex(ValueError, "acknowledgement"):
+            connection.update_subscriptions({"Command": ["Triggered"]})
+        self.assertEqual(connection.subscriptions, {"Twitch": ["ChatMessage", "StreamOnline"]})
+
     def test_inbound_packet_decoder_bounds_utf8_messages(self):
         valid = '{"status":"ok"}'
         self.assertEqual(StreamerBotConnection._decode_packet(valid), {"status": "ok"})
