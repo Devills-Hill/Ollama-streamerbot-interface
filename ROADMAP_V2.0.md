@@ -2978,3 +2978,13 @@ Crash semantics: a persistence exception can mean either the old or new director
 - [ ] Execute scheduler/journal tests locally, including this cancellation race test. No GitHub Actions.
 
 Safety invariant: a cancellation accepted before the runner begins prevents the runner from being entered, even if the worker has already selected the job and is waiting for durable start persistence.
+
+
+### Native Actions — graceful drain preserves active invocations — December 23, 2026
+
+- [x] Correct graceful shutdown (cancel_pending=false) so it stops new admission and drains pending work without signalling cancellation to already-running jobs.
+- [x] Keep immediate shutdown (cancel_pending=true) semantics: cancel pending jobs durably and cooperatively signal running jobs.
+- [x] Add a journal-backed scheduler regression test covering a running invocation plus queued work, repeated drain calls, cancellation-event state and durable completed outcomes.
+- [ ] Execute scheduler/journal shutdown tests locally, including graceful drain, immediate cancellation, repeated shutdown and non-cooperative worker timeout. No GitHub Actions.
+
+Shutdown distinction: graceful drain lets admitted work finish; immediate cancellation asks running work to stop cooperatively and prevents pending work from starting.
