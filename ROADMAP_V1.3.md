@@ -17,6 +17,7 @@
 - Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema.
 - Regression assertions cover the explicit documentation evidence boundary, whole-payload suppression, adversarial focus/device/identity/settings/content values, malformed/null payloads and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - [x] `Elgato.CameraHubWebcamFocusChanged` — field-level schema traceability refreshed.
+- Next sequential field-level audit: `Elgato.CameraHubWebcamISOChanged`.
 
 ## Latest field-level traceability audit — `Elgato.CameraHubWebcamFlipped`
 
