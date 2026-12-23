@@ -141,21 +141,25 @@ class ModerationAuditStore:
             raise
 
     def append(self, operation: str, target_user_id: str, status: str) -> dict[str, Any]:
-        if operation not in _ALLOWED_OPERATIONS:
+        if not isinstance(operation, str) or operation not in _ALLOWED_OPERATIONS:
             raise ValueError("Unsupported moderation audit operation.")
         if not isinstance(target_user_id, str) or not target_user_id.strip() or len(target_user_id) > 256:
             raise ValueError("Invalid moderation audit target.")
-        if status not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}:
+        allowed_statuses = {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}
+        if not isinstance(status, str) or status not in allowed_statuses:
             raise ValueError("Invalid moderation audit result.")
-        record = {
-            "id": uuid.uuid4().hex,
-            "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-            "operation": operation,
-            "target_fingerprint": hmac.new(self._fingerprint_key(), target_user_id.encode("utf-8"), hashlib.sha256).hexdigest()[:16],
-            "fingerprint_scheme": "hmac-sha256-v1",
-            "status": status,
-        }
         with self._lock:
+            fingerprint = hmac.new(
+                self._fingerprint_key(), target_user_id.encode("utf-8"), hashlib.sha256
+            ).hexdigest()[:16]
+            record = {
+                "id": uuid.uuid4().hex,
+                "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                "operation": operation,
+                "target_fingerprint": fingerprint,
+                "fingerprint_scheme": "hmac-sha256-v1",
+                "status": status,
+            }
             doc = self._read()
             doc["records"].append(record)
             doc["records"] = doc["records"][-self.max_records:]
