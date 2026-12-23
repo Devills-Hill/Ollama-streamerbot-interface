@@ -28,6 +28,7 @@ from twitch_credentials import read_twitch_credentials
 from twitch_app_token import TwitchAppTokenProvider
 from twitch_helix import TwitchHelixClient
 from command_redeem_profiles import ProfileStore
+from action_definitions import ActionDefinitionStore
 from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
 from streamerbot_protocol import StreamerBotProtocol
@@ -84,6 +85,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.data_dir = Path(data_dir)
         self.viewer_memory_file = self.data_dir / "viewer_memory.json"
         self.command_redeem_profile_store = ProfileStore(self.data_dir / "command_redeem_profiles.json")
+        self.action_definition_store = ActionDefinitionStore(self.data_dir / "action_definitions.json")
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
         self.on_log = on_log or logging.getLogger("localcast-ai-runtime").info
