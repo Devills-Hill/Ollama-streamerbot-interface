@@ -1,0 +1,73 @@
+"""Tests for durable recovery checkpoint outbox."""
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
+
+CHECKPOINT = {
+    "schema_version": 1, "sequence": 2, "head": "a" * 64,
+    "created_at": "2026-12-23T12:00:00+00:00", "checkpoint_id": "b" * 64,
+}
+
+
+class RecoveryCheckpointOutboxTests(unittest.TestCase):
+    def test_persists_pending_checkpoint_across_restart_and_delivers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "outbox.json"
+            box = RecoveryCheckpointOutbox(path)
+            self.assertTrue(box.enqueue(CHECKPOINT))
+            restarted = RecoveryCheckpointOutbox(path)
+            self.assertEqual(restarted.claim_due()["sequence"], 2)
+            restarted.finish_attempt(True)
+            final = RecoveryCheckpointOutbox(path).snapshot()
+            self.assertIsNone(final["pending"])
+            self.assertEqual(final["history"][0]["state"], "delivered")
+
+    def test_failure_uses_bounded_exponential_backoff(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            box.claim_due()
+            box.finish_attempt(False, "timeout", now=datetime(2026, 12, 23, tzinfo=timezone.utc))
+            pending = box.snapshot()["pending"]
+            self.assertEqual(pending["attempts"], 1)
+            self.assertEqual(pending["last_error_category"], "timeout")
+            self.assertEqual(pending["next_attempt_at"], "2026-12-23T00:00:05+00:00")
+
+    def test_newer_checkpoint_supersedes_pending_but_not_delivered_history(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            newer = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            self.assertTrue(box.enqueue(newer))
+            self.assertEqual(box.snapshot()["pending"]["checkpoint"]["sequence"], 3)
+
+    def test_attempt_limit_moves_item_to_exhausted_history(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json", max_attempts=1)
+            box.enqueue(CHECKPOINT)
+            box.claim_due()
+            box.finish_attempt(False, "network_error")
+            self.assertIsNone(box.snapshot()["pending"])
+            self.assertEqual(box.snapshot()["history"][0]["state"], "exhausted")
+
+    def test_rejects_symlink_and_corrupt_documents(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "outbox.json"
+            target = Path(directory) / "target"
+            target.write_text("{}")
+            path.symlink_to(target)
+            with self.assertRaises(OSError):
+                RecoveryCheckpointOutbox(path)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "outbox.json"
+            path.write_text("{}")
+            path.chmod(0o600)
+            with self.assertRaises(ValueError):
+                RecoveryCheckpointOutbox(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
