@@ -6198,7 +6198,8 @@ void initialiseDashboardAccess();
    const state=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/delivery");
    const publisher=state.publisher||{},outbox=state.outbox||{};
    const pending=outbox.pending;
-   if(!publisher.configured)checkpointDeliveryStatus.textContent="Not configured · set the HTTPS receiver URL and HMAC secret in the private environment file.";
+   if(outbox.status==="unavailable")checkpointDeliveryStatus.textContent="Outbox unavailable · "+(outbox.category||"unknown")+" · delivery is fail-closed; preserve the outbox file and investigate before repair.";
+   else if(!publisher.configured)checkpointDeliveryStatus.textContent="Not configured · set the HTTPS receiver URL and HMAC secret in the private environment file.";
    else checkpointDeliveryStatus.textContent=(pending
      ?"Pending · attempt "+pending.attempts+" · next retry "+pending.next_attempt_at
      :"No pending checkpoint")
@@ -6207,7 +6208,7 @@ void initialiseDashboardAccess();
     +(publisher.last_success_at?" · last success "+publisher.last_success_at:"")
     +(pending?.last_error_category?" · last error "+pending.last_error_category:"")
     +(outbox.in_flight?" · delivery in progress":"");
-   if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured;
+   if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured||outbox.status==="unavailable";
    const deadLetterRoot=$("actions-recovery-checkpoint-dead-letter");
    if(deadLetterRoot){
     deadLetterRoot.replaceChildren();
