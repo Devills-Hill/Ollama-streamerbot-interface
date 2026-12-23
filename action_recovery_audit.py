@@ -139,7 +139,8 @@ class RecoveryAuditStore:
             }
             record["hash"] = hashlib.sha256(_canonical(record)).hexdigest()
             encoded = _canonical(record) + b"\n"
-            current_size = self.path.stat().st_size if self.path.exists() else 0
+            created = not self.path.exists()
+            current_size = self.path.stat().st_size if not created else 0
             if current_size + len(encoded) > MAX_BYTES:
                 raise OSError("Recovery audit capacity reached; operator intervention required.")
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -160,6 +161,14 @@ class RecoveryAuditStore:
                             raise OSError("Recovery audit append was incomplete.")
                         view = view[written:]
                     os.fsync(fd)
+                    if created:
+                        directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                        try:
+                            if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+                                raise OSError("Recovery audit parent is not a directory.")
+                            os.fsync(directory_fd)
+                        finally:
+                            os.close(directory_fd)
                 except OSError as exc:
                     self._degraded_reason = type(exc).__name__
                     raise
