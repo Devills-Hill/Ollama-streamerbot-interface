@@ -72,6 +72,32 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.event_queue.task_done()
         runtime.native_action_service.shutdown()
 
+    def test_native_raid_event_dispatches_to_action_triggers(self):
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {"action_execution_enabled": True, "offline_mode": False}
+        runtime.native_action_service.dispatch_event = Mock()
+        generation = runtime.session_generation
+        event = {
+            "timestamp": "2026-12-23T12:05:00Z", "source": "Twitch", "type": "Raid", "delivery_id": "raid-1",
+            "data": {
+                "from_broadcaster": {"userId": "raider-1", "userLogin": "raider", "userName": "Raider"},
+                "to_broadcaster": {"userId": "channel-1", "userLogin": "channel", "userName": "Channel"},
+                "to_broadcaster_login": "channel", "to_broadcaster_name": "Channel", "viewers": 42,
+                "meta": {"provider": "twitch", "channel_id": "channel-1", "delivery_id": "raid-1"},
+            },
+        }
+        runtime._handle_event(event, generation)
+        runtime.native_action_service.dispatch_event.assert_called_once()
+        normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
+        self.assertIsInstance(normalized, NormalizedEvent)
+        self.assertEqual(normalized.event_type, "channel.raid")
+        self.assertEqual(normalized.actor_id, "raider-1")
+        self.assertEqual(normalized.delivery_id, "raid-1")
+        runtime.native_action_service.shutdown()
     def test_native_follow_event_dispatches_to_action_triggers(self):
         from datetime import datetime, timezone
         from provider_contracts import NormalizedEvent
