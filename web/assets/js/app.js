@@ -5340,7 +5340,7 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,targetElseId:null,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
@@ -5428,7 +5428,8 @@ void initialiseDashboardAccess();
  const quickAddStep=type=>{
   const action=selected();if(!action)return;
   let target=action.subactions;
-  if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(action.subactions)||action.subactions;state.targetGroupId=null}
+  if(state.targetElseId){const find=items=>{for(const step of items){if(step.id===state.targetElseId){step.else_children=step.else_children||[];return step.else_children}const found=find(step.children||[]);if(found)return found}return null};target=find(action.subactions)||action.subactions;state.targetElseId=null}
+  else if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(action.subactions)||action.subactions;state.targetGroupId=null}
   appendStep(target,type,"");markDirty();renderDetail();
  };
 
@@ -5656,7 +5657,8 @@ void initialiseDashboardAccess();
       const noValueOperators=["truthy","falsy","is_empty","is_not_empty","exists","not_exists"];
       if(!noValueOperators.includes(operator.value))row.append(make("label","Compare against (JSON scalar or membership list)"),expected);
       operator.addEventListener("change",()=>{expected.hidden=noValueOperators.includes(operator.value);markDirty()});
-      const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will run only when this condition matches.")});row.append(addChild);
+      const addChild=make("button","Add true-branch step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetElseId=null;state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will run only when this condition matches.")});row.append(addChild);
+      const addElse=make("button","Add else-branch step","secondary");addElse.type="button";addElse.addEventListener("click",()=>{state.targetGroupId=null;state.targetElseId=step.id;byId("actions-step-type").focus();status("New sub-actions will run only when this condition does not match.")});row.append(addElse);
       readStepConfig=()=>{const result={source:source.value,name:variable.value,operator:operator.value};if(!noValueOperators.includes(operator.value))result.value=JSON.parse(expected.value);return result};
       const apply=make("button","Apply condition","secondary");apply.type="button";apply.addEventListener("click",()=>{try{step.config=readStepConfig();markDirty();status("Condition updated in the draft.")}catch(error){status("Invalid condition: "+error.message)}});row.append(apply);
      }else{
@@ -5723,7 +5725,7 @@ void initialiseDashboardAccess();
      }
      const apply=make("button","Apply step config","secondary");apply.type="button";apply.addEventListener("click",()=>{try{step.config=readStepConfig();markDirty();status("Sub-action configuration updated in the draft.")}catch(error){status("Invalid sub-action configuration: "+error.message)}});row.append(apply);
     }
-    steps.append(row);if((step.type==="group"||step.type==="condition")&&step.children)renderSteps(step.children,depth+1);
+    steps.append(row);if((step.type==="group"||step.type==="condition")&&step.children)renderSteps(step.children,depth+1);if(step.type==="condition"&&Array.isArray(step.else_children)&&step.else_children.length){const branch=make("p","Else branch · runs when condition does not match");branch.className="muted";branch.style.marginLeft=((depth+1)*14)+"px";steps.append(branch);renderSteps(step.else_children,depth+1)}
    });
   };
   renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
@@ -6019,7 +6021,7 @@ void initialiseDashboardAccess();
  renderSubactionHelp(byId("actions-step-type").value);
  byId("actions-add-step").addEventListener("click",()=>{
   const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();
-  let target=a.subactions;if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetGroupId=null}
+  let target=a.subactions;if(state.targetElseId){const find=items=>{for(const step of items){if(step.id===state.targetElseId){step.else_children=step.else_children||[];return step.else_children}const found=find(step.children||[]);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetElseId=null}else if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetGroupId=null}
   appendStep(target,type,value);byId("actions-step-value").value="";markDirty();renderDetail();
  });
  byId("actions-add-group").addEventListener("click",()=>{
