@@ -6372,6 +6372,24 @@ void initialiseDashboardAccess();
      evidenceNote.textContent="Evidence preservation was not attempted for this failure category. Do not replace or delete the original journal.";
     }
     warning.after(evidenceNote);
+    const unavailableArtifacts=data.recovery?.orphaned_restore_temps||{};
+    if(unavailableArtifacts.status==="detected"&&Array.isArray(unavailableArtifacts.items)&&unavailableArtifacts.items.length){
+     const artifactNotice=document.createElement("div");artifactNotice.className="card";artifactNotice.style.margin="8px 0";
+     const artifactTitle=document.createElement("strong");artifactTitle.textContent="Interrupted journal-restore temporary files detected ("+(unavailableArtifacts.count??unavailableArtifacts.items.length)+")";artifactNotice.append(artifactTitle);
+     const artifactExplanation=document.createElement("p");artifactExplanation.className="muted";
+     artifactExplanation.textContent="These files are unverified restore remnants, not active journals. They were not opened, promoted, deleted or modified. Preserve them for manual inspection; do not rename them into the active journal.";
+     artifactNotice.append(artifactExplanation);
+     for(const artifact of unavailableArtifacts.items){
+      const detail=document.createElement("p");detail.className="muted";
+      detail.textContent=String(artifact.filename||"Unknown file")+" · "+(artifact.size_bytes==null?"size unavailable":artifact.size_bytes+" bytes")+" · "+String(artifact.category||"unverified");
+      artifactNotice.append(detail);
+     }
+     invocationRoot.append(artifactNotice);
+    }else if(unavailableArtifacts.status==="unavailable"){
+     const artifactNote=document.createElement("p");artifactNote.className="muted";
+     artifactNote.textContent="Interrupted restore temporary-file inventory is unavailable. No cleanup or automatic recovery was attempted.";
+     invocationRoot.append(artifactNote);
+    }
     if(invocationStatus)invocationStatus.textContent="Journal unavailable · "+(data.category||"unknown cause");
     if(acknowledgeInvocationsButton)acknowledgeInvocationsButton.disabled=true;
     return;
