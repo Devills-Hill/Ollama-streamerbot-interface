@@ -1,3 +1,8 @@
+## V1.3 — YouTube.UserBanned field-level traceability
+- Revalidated draft-04 root/user/broadcast schemas: no machine-readable required arrays; moderator, targetUser and broadcast roles remain distinct.
+- Confirmed retained identity, role, resource and event values are untrusted; profile/image URLs are withheld and URL/email-shaped values are redacted.
+- Tightened trust-label assertions and added optional-field and strict boolean-type coverage. Tests not run; next audit: YouTube.UserTimedout.
+
 ## V1.3 — YouTube.SuperSticker field-level traceability
 - Revalidated root and nested draft-04 schemas, nullable resource shapes and the absence of machine-readable required arrays; no separate human gifter/recipient/moderator/broadcaster role is defined.
 - Confirmed retained user, broadcast, sticker and payment metadata is untrusted; profile/image and sticker image URLs are withheld and URL/email-shaped text is redacted.
