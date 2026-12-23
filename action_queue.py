@@ -416,6 +416,11 @@ class ActionQueueScheduler:
                     return False
                 job.cancellation.set()
                 job.status = "cancelled"
+                if self._invocation_journal is not None:
+                    try:
+                        self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "cancelled")
+                    except Exception:
+                        self._journal_degraded = True
                 job.finished_at = time.monotonic()
                 self._condition.notify_all()
                 return True
@@ -483,6 +488,8 @@ class ActionQueueScheduler:
                 "running_jobs": running,
                 "shutdown_incomplete": self._stopping and alive > 0,
                 "last_shutdown_wait_timed_out": self._shutdown_wait_timed_out,
+                "invocation_journal_enabled": self._invocation_journal is not None,
+                "invocation_journal_degraded": self._journal_degraded,
             }
 
     @property
