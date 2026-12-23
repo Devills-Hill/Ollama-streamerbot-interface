@@ -433,6 +433,53 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             self.assertEqual(store.snapshot()["sets"][0]["name"], sample_set()["name"])
             self.assertEqual(store.snapshot()["revision"], 1)
 
+
+    def test_recovery_preview_classifies_symlink_backup_without_following_it(self):
+        if not hasattr(os, "symlink"):
+            self.skipTest("symlinks unavailable")
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            target = Path(directory) / "outside.json"
+            target.write_text(store.path.read_text(encoding="utf-8"), encoding="utf-8")
+            store.backup_path.symlink_to(target)
+            store.path.write_text("{damaged", encoding="utf-8")
+            preview = store.recovery_preview()
+            self.assertEqual(preview["backup_status"], "unsafe_file_type")
+            self.assertFalse(preview["recoverable"])
+            self.assertTrue(target.exists())
+
+    def test_recovery_preview_classifies_oversized_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            store.backup_path.write_bytes(b"x" * (reusable_subaction_sets.MAX_BUNDLE_BYTES + 64 * 1024 + 1))
+            store.path.write_text("{damaged", encoding="utf-8")
+            preview = store.recovery_preview()
+            self.assertEqual(preview["backup_status"], "oversized")
+            self.assertFalse(preview["recoverable"])
+
+    def test_recovery_can_retry_after_active_publication_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            store.path.write_text("{damaged", encoding="utf-8")
+            preview = store.recovery_preview()
+            original_write = store._atomic_write_bytes
+            def fail_active(destination, payload):
+                if destination == store.path:
+                    raise OSError("simulated disk full")
+                return original_write(destination, payload)
+            with patch.object(store, "_atomic_write_bytes", side_effect=fail_active):
+                with self.assertRaisesRegex(OSError, "simulated disk full"):
+                    store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+            self.assertEqual(store.path.read_text(encoding="utf-8"), "{damaged")
+            self.assertEqual(store.backup_path.read_bytes(), original_write.__self__._read_bounded_regular_bytes(store.backup_path))
+            retry = store.recovery_preview()
+            self.assertTrue(retry["recoverable"])
+            result = store.restore_last_good(retry["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+            self.assertTrue(result["restored"])
+
     def test_recovery_rejects_stale_fingerprint_and_never_overwrites_healthy_store(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sets.json"
