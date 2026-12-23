@@ -1538,3 +1538,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add focused tests for interval bounds, first-tick delay, no catch-up bursts, disabled definitions, safety denial and scheduler shutdown.
 - [ ] Execute focused Python tests and browser-check timer configuration, saved edits, runtime start/stop and queue/history visibility. Tests are committed but have not been executed in this remote session. No GitHub Actions.
 - [ ] Add operator-visible timer health/next-fire diagnostics and evaluate per-trigger jitter and overlap policy before release.
+
+### Native Actions — timer health and next-fire visibility — December 23, 2026
+
+- [x] Expose scheduler lifecycle, tracked timer count, polling cadence and bounded error category in the existing authenticated runtime health response.
+- [x] Report up to 200 timer next-fire estimates using monotonic time; explicitly indicate when the list is truncated.
+- [x] Display timer scheduler state, tracked triggers and next-fire estimates in Actions → Queues → Runtime health.
+- [x] Synchronize timer deadline mutation and health snapshots so diagnostics cannot iterate a concurrently-mutated deadline map.
+- [x] Add focused scheduler and dashboard contract regression tests.
+- [ ] Execute focused Python tests and browser-check live countdown refresh, stopped runtime, large timer inventories and queue submission. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+- [ ] Evaluate per-trigger jitter and overlap policy before release; current policy skips missed ticks and delegates overlap/concurrency to the configured native action queue.
