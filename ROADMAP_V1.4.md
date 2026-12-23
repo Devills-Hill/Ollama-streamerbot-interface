@@ -169,6 +169,13 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [ ] Capture sanitized command and redemption packets from the deployed Streamer.bot version and confirm event subscription names/fields before enabling live adapters.
 - [ ] Trace every runtime-reply caller and all legacy deployment/action-template references before removing `streamerbot-command.py`.
 
+### Additional implementation progress
+- [x] Added atomic profile persistence with schema validation, bounded profile count and optimistic revision checks to prevent stale editors from overwriting newer saves.
+- [x] Added authenticated GET/POST API surfaces for profile listing, save, delete and offline preview. Preview is explicitly no-send; fixed templates render allowlisted placeholders and AI profiles expose prompt/context only (no inference is implied).
+- [x] Added the Stream → STREAM & INTEGRATIONS → Commands & Redeems navigation entry and a first profile editor for discovered commands, per-item prompt/template, enabled state, permission/cooldown and one named integer RNG source.
+- [x] The UI explicitly states that live dispatch is not connected yet and the legacy passthrough must remain in place. Manual/fabricated reward creation was removed; redeem profiles must wait for real observed events.
+- [ ] Add profile-store/API/UI integration tests and execute all new tests in the local/container test workflow.
+
 ### Remaining delivery status
 - [ ] Profile persistence/API, discovery API, offline preview API and diagnostics API.
 - [ ] Live typed command/redeem dispatch, event subscription reconciliation, reconnect/deduplication and guarded output integration.
