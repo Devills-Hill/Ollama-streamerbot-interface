@@ -17,6 +17,17 @@ import _test_environment  # noqa: F401 — isolate import-time token/data initia
 import webapp
 
 
+def _checkpoint_fixture(sequence=2):
+    unsigned = {
+        "schema_version": 1, "sequence": sequence, "head": "a" * 64,
+        "created_at": "2026-12-23T12:00:00+00:00",
+    }
+    checkpoint_id = hashlib.sha256(
+        json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    return {**unsigned, "checkpoint_id": checkpoint_id}
+
+
 class NativeTwitchProviderSettingsTests(unittest.TestCase):
     def test_native_provider_settings_require_numeric_broadcaster_identity(self):
         with patch.object(webapp, "read_settings", return_value={}):
@@ -296,10 +307,7 @@ class DashboardActivityTests(unittest.TestCase):
         publisher.snapshot.return_value = {"configured": True}
         publisher.publish.return_value = {"configured": True, "delivery_state": "delivered"}
         store = Mock()
-        checkpoint = {
-            "schema_version": 1, "sequence": 1, "head": "a" * 64,
-            "created_at": "2026-12-23T12:00:00+00:00", "checkpoint_id": "b" * 64,
-        }
+        checkpoint = _checkpoint_fixture(1)
         store.export_checkpoint.return_value = checkpoint
         outbox = Mock()
         outbox.snapshot.return_value = {"pending": None, "history": [], "history_retained": 0, "in_flight": False}
@@ -359,10 +367,7 @@ class DashboardActivityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = RecoveryCheckpointOutbox(root / "source.json")
-            source.enqueue({
-                "schema_version": 1, "sequence": 2, "head": "a" * 64,
-                "created_at": "2026-12-23T12:00:00+00:00", "checkpoint_id": "b" * 64,
-            })
+            source.enqueue(_checkpoint_fixture())
             backup = source.export_backup()
             active = root / "recovery-checkpoint-outbox.json"
             original = b'{"corrupt":"keep exact bytes"'
@@ -405,10 +410,7 @@ class DashboardActivityTests(unittest.TestCase):
             evidence_dir = root / "recovery-checkpoint-outbox-recovery"
             evidence_dir.mkdir(mode=0o700)
             source = RecoveryCheckpointOutbox(root / "source.json")
-            source.enqueue({
-                "schema_version": 1, "sequence": 2, "head": "a" * 64,
-                "created_at": "2026-12-23T12:00:00+00:00", "checkpoint_id": "b" * 64,
-            })
+            source.enqueue(_checkpoint_fixture())
             backup = source.export_backup()
             sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
             preview = sentinel.preview_restore(backup)
