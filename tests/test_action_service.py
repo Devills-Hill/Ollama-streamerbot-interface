@@ -35,7 +35,7 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.scheduler.shutdown()
 
-    def test_submission_uses_saved_definition_queue_and_records_fail_closed_result(self):
+    def test_submission_uses_saved_definition_queue_and_records_execution_result(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
             store.save(definition(), 0)
@@ -54,7 +54,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 self.assertEqual(job["status"], "completed")
                 records = history.snapshot()["records"]
                 self.assertEqual(records[0]["action_id"], "native-test")
-                self.assertEqual(records[0]["status"], "unsupported")
+                self.assertEqual(records[0]["status"], "completed")
             finally:
                 service.scheduler.shutdown()
 
