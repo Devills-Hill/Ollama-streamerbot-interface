@@ -6,6 +6,7 @@ permissions; execution is owned by a separate runtime service.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import tempfile
@@ -98,6 +99,14 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             _bounded_text(config.get("name"), "Variable name", 64)
             if "value" not in config:
                 raise ValueError("Variable set requires a value.")
+        if kind == "variable.increment":
+            _bounded_text(config.get("name"), "Variable name", 64)
+            amount = config.get("amount", 1)
+            if (isinstance(amount, bool) or not isinstance(amount, (int, float))
+                    or not math.isfinite(amount)):
+                raise ValueError("Variable increment amount must be a finite number.")
+        if kind == "random.number" and "variable" in config:
+            _bounded_text(config["variable"], "Random result variable", 64)
         if kind == "action.run":
             _validate_id(config.get("action_id"), "Nested action id")
         if kind == "chat.send" or kind == "chat.reply":
