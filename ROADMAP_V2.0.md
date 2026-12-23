@@ -4490,4 +4490,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Map bounded process-lock timeouts and storage-level OS errors from reusable-set import, save and delete mutations to sanitized HTTP 503 responses.
 - [x] Preserve revision conflicts as HTTP 409 and schema/request validation as client errors; do not report a storage-busy condition as an unhandled server exception.
-- [ ] Add focused API regression coverage for import/save/delete lock contention and execute the store/API suite. No GitHub Actions.
+- [x] Add focused route-contract regression coverage proving import/save/delete storage OS errors map to HTTP 503 while save/delete revision conflicts remain HTTP 409.
+- [ ] Execute focused store/API tests and browser-check lock contention and retry behaviour. No GitHub Actions.
