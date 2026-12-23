@@ -85,10 +85,15 @@ class RecoveryAuditStoreTests(unittest.TestCase):
         with patch.object(audit.os, "fsync", side_effect=OSError("injected")):
             with self.assertRaises(OSError):
                 self.store.append("native_action_invocation_journal_restore_started", {})
-        # The append may be visible even when fsync fails; never assert rollback.
-        self.assertTrue(self.path.read_bytes().startswith(before))
-        with self.assertRaises(audit.RecoveryAuditIntegrityError):
-            self.store.snapshot() if not self.path.read_bytes().endswith(b"\\n") else (_ for _ in ()).throw(audit.RecoveryAuditIntegrityError("durability uncertain"))
+        # A failed fsync can leave a complete visible append or a partial tail.
+        # Either outcome is surfaced honestly; the prior bytes must remain a prefix.
+        after = self.path.read_bytes()
+        self.assertTrue(after.startswith(before))
+        if after.endswith(b"\\n"):
+            self.assertEqual(self.store.snapshot()["retained"], 2)
+        else:
+            with self.assertRaises(audit.RecoveryAuditIntegrityError):
+                self.store.snapshot()
 
 
 if __name__ == "__main__":
