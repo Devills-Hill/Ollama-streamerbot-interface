@@ -2197,25 +2197,3 @@ class CommandRedeemSubscriptionRefreshTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class CommandRedeemSubscriptionRefreshTests(unittest.TestCase):
-    def test_profile_mutation_refresh_is_requested_when_runtime_is_connected(self):
-        runtime = Mock()
-        runtime.connected.is_set.return_value = True
-        with patch.object(webapp, "RUNTIME", runtime):
-            self.assertTrue(webapp.request_command_subscription_reconciliation())
-        runtime.refresh_capabilities.assert_called_once_with()
-
-    def test_profile_mutation_refresh_is_deferred_when_runtime_is_stopped(self):
-        runtime = Mock()
-        runtime.connected.is_set.return_value = False
-        with patch.object(webapp, "RUNTIME", runtime):
-            self.assertFalse(webapp.request_command_subscription_reconciliation())
-        runtime.refresh_capabilities.assert_not_called()
-
-    def test_profile_mutation_refresh_is_deferred_when_runtime_does_not_exist(self):
-        with patch.object(webapp, "RUNTIME", None):
-            self.assertFalse(webapp.request_command_subscription_reconciliation())
-
-
