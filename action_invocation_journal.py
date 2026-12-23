@@ -146,6 +146,35 @@ class ActionInvocationJournal:
                     "interrupted_count": len(interrupted), "interrupted_job_ids": interrupted,
                     "replayed": False}
 
+    def acknowledge_interrupted(self, job_ids: list[str]) -> dict[str, Any]:
+        """Record operator review without changing status or replaying an invocation."""
+        if not isinstance(job_ids, list) or not 1 <= len(job_ids) <= 100:
+            raise ValueError("Select between 1 and 100 interrupted invocations.")
+        if any(not isinstance(job_id, str) or not 1 <= len(job_id) <= 64 for job_id in job_ids):
+            raise ValueError("Invocation identifiers are invalid.")
+        if len(set(job_ids)) != len(job_ids):
+            raise ValueError("Invocation identifiers must be unique.")
+        with self._lock:
+            doc = self._read()
+            by_id = {item["job_id"]: item for item in doc["records"]}
+            selected = []
+            for job_id in job_ids:
+                item = by_id.get(job_id)
+                if item is None or item["status"] != "interrupted":
+                    raise ValueError("Only retained interrupted invocations can be acknowledged.")
+                selected.append(item)
+            now = _now()
+            changed = False
+            for item in selected:
+                if not item.get("acknowledged_at"):
+                    item["acknowledged_at"] = now
+                    changed = True
+            if changed:
+                doc["revision"] += 1
+                self._write(doc)
+            return {"acknowledged": [item["job_id"] for item in selected],
+                    "revision": doc["revision"], "replayed": False}
+
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             doc = self._read()
