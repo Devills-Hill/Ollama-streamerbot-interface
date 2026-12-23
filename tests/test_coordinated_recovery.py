@@ -347,3 +347,45 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
         self.assertEqual(preview["status"], "blocked")
         self.assertIsNone(preview["repair_component"])
         self.assertFalse(preview["automatic_repair"])
+
+
+    def test_continuation_restores_only_audit_when_outbox_already_matches(self):
+        from coordinated_recovery import _write_transaction_marker
+        marker = self.root / "coordinated-recovery-transaction.json"
+        backup = self.outbox.export_backup()
+        self.audit_path.write_text("{corrupt")
+        now = datetime.now(timezone.utc).isoformat()
+        _write_transaction_marker(marker, {
+            "schema_version": 2,
+            "transaction_id": "6" * 32,
+            "preview_id": "5" * 64,
+            "boot_id": "4" * 32,
+            "status": "applying",
+            "started_at": now,
+            "updated_at": now,
+            "target": {
+                "archive_sha256": self.archive["archive_sha256"],
+                "checkpoint_id": self.checkpoint["checkpoint_id"],
+                "audit_action": "restore_from_archive",
+                "audit_active_sha256": None,
+                "input_outbox_document_sha256": backup["document_sha256"],
+                "installed_outbox_document_sha256": backup["document_sha256"],
+            },
+            "components": {"audit_chain": "not_started", "checkpoint_outbox": "kept"},
+            "error_category": "component_restore_failed",
+        })
+        preview = preview_coordinated_recovery_continuation(
+            self.archive, self.checkpoint, backup, marker_path=marker,
+            audit_store=self.audit, archive_recovery=self.audit_recovery,
+            anchor_store=self.anchor, outbox=self.outbox,
+        )
+        self.assertEqual(preview["status"], "ready")
+        self.assertEqual(preview["repair_component"], "audit_chain")
+        result = continue_coordinated_recovery(
+            self.archive, self.checkpoint, backup, preview["continuation_id"],
+            confirmed=True, marker_path=marker, audit_store=self.audit,
+            archive_recovery=self.audit_recovery, anchor_store=self.anchor, outbox=self.outbox,
+        )
+        self.assertEqual(result["repaired_component"], "audit_chain")
+        self.assertTrue(self.audit.verify_checkpoint(self.checkpoint)["matched"])
+        self.assertEqual(self.outbox.export_backup()["document_sha256"], backup["document_sha256"])
