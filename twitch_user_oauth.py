@@ -313,9 +313,9 @@ class TwitchUserOAuthClient:
                 or not isinstance(validated.get("user_id"), str) or not validated["user_id"]
                 or not isinstance(validated.get("login"), str) or not validated["login"]
                 or not isinstance(validated.get("scopes"), list)
-                or not REQUIRED_CHAT_SCOPES.issubset(set(validated["scopes"]))
-                or not REQUIRED_CHAT_SCOPES.issubset(set(scopes))):
-            raise TwitchUserOAuthError("Twitch account authorization is missing required chat permissions.")
+                or not self.required_scopes.issubset(set(validated["scopes"]))
+                or not self.required_scopes.issubset(set(scopes))):
+            raise TwitchUserOAuthError("Twitch account authorization is missing required permissions.")
         record = {
             "access_token": access, "refresh_token": refresh,
             "expires_at": int(self.clock()) + expires,
