@@ -85,11 +85,36 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(calls, ["a", "b"])
         self.assertEqual({record.step_id for record in result.steps}, {"group", "child-a", "child-b"})
 
-    def test_random_group_is_unsupported(self):
-        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(action([
-            step("group", "group", {"random": True}, children=[])
+    def test_random_group_runs_one_weighted_enabled_child(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("group", "group", {"random": True}, children=[
+                step("eligible", "test", {"value": "chosen"}),
+                step("disabled", "test", {"value": "must-not-run"}, enabled=False),
+            ])
         ]))
-        self.assertEqual(result.status, ActionExecutionStatus.UNSUPPORTED)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["chosen"])
+        child_records = [record for record in result.steps if record.step_id in {"eligible", "disabled"}]
+        self.assertEqual(len(child_records), 2)
+        self.assertEqual(
+            {record.step_id: record.status for record in child_records}["disabled"],
+            StepExecutionStatus.SKIPPED,
+        )
+
+    def test_random_group_with_no_enabled_children_completes_without_side_effects(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("group", "group", {"random": True}, children=[
+                step("disabled", "test", enabled=False),
+            ])
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
 
     def test_cancellation_is_observed_between_steps(self):
         registry = SubActionExecutorRegistry()
