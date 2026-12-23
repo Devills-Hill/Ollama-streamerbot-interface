@@ -5793,8 +5793,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/actions/subaction-sets/import":
                 if not isinstance(payload, dict) or set(payload) != {"bundle", "expected_revision", "conflict"}:
                     raise ValueError("Reusable set import requires a package, revision and conflict mode.")
-                result = REUSABLE_SUBACTION_SET_STORE.import_bundle(
-                    payload["bundle"], payload["expected_revision"], payload["conflict"])
+                try:
+                    result = REUSABLE_SUBACTION_SET_STORE.import_bundle(
+                        payload["bundle"], payload["expected_revision"], payload["conflict"])
+                except OSError:
+                    self.send_json(503, {"error": "Reusable-set storage is busy or unavailable; import was not confirmed."})
+                    return
                 append_audit_event("native_reusable_subaction_sets_imported", {
                     "imported": result["imported"], "replaced": result["replaced"], "skipped": result["skipped"]})
                 self.send_json(200, result)
@@ -5804,6 +5808,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Reusable set save requires set and expected_revision.")
                 try:
                     stored = REUSABLE_SUBACTION_SET_STORE.save(payload["set"], payload["expected_revision"])
+                except OSError:
+                    self.send_json(503, {"error": "Reusable-set storage is busy or unavailable; save was not confirmed."})
+                    return
                 except RuntimeError as exc:
                     if str(exc) == "conflict":
                         self.send_json(409, {"error": "Reusable sets changed after this editor loaded them. Reload and review before saving.", "conflict": True})
@@ -5820,6 +5827,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Reusable set delete requires set_id and expected_revision.")
                 try:
                     stored = REUSABLE_SUBACTION_SET_STORE.delete(payload["set_id"], payload["expected_revision"])
+                except OSError:
+                    self.send_json(503, {"error": "Reusable-set storage is busy or unavailable; delete was not confirmed."})
+                    return
                 except RuntimeError as exc:
                     if str(exc) == "conflict":
                         self.send_json(409, {"error": "Reusable sets changed after this editor loaded them. Reload before deleting.", "conflict": True})
