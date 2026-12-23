@@ -472,3 +472,11 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Reviewed all 20 commits returned by the repository-scoped historical name search across the preceding and current passes. This is a review of matching commit diffs, not a scan of every historical tree/blob or every reachable Git object.
 - [ ] Historical object completeness still requires a local clone and scripted traversal; no destructive history rewrite is authorized or performed.
 - [ ] Run the local/container test suite and validate deployment/volume compatibility when a local checkout is available. No GitHub Actions were used.
+
+
+### December 23, 2026 — Observer and subscription planner regression coverage
+- [x] Added tests/test_command_redeem_observer.py for successful catalog correlation, privacy-safe result shape, disabled profiles, malformed inputs, unknown commands and ambiguous catalog entries.
+- [x] Added tests/test_command_redeem_subscriptions.py for opt-in Command.Triggered planning, preserving existing subscriptions, no duplicate event insertion, observe-only/redeem suppression, malformed catalogs/settings and input immutability.
+- [x] Kept the observer strictly no-output and the planner transport-independent; neither invents an invocation/delivery identifier or enables redeem subscriptions.
+- [ ] Execute both focused test modules and the broader command/redeem regression batch using the documented local/container runner. These tests have been added but are not claimed as executed.
+- [ ] Live packet verification and exactly-once delivery identity remain blockers for public command responses; redeem event/reward discovery remains a separate blocker. No GitHub Actions.
