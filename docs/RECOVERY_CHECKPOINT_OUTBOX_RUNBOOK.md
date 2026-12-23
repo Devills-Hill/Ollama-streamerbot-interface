@@ -230,3 +230,16 @@ The preview validates the archive's complete hash chain and exact trusted endpoi
 A successful plan identifies whether the active audit chain can be kept or must be restored from the archive, confirms the anchor will remain unchanged, identifies whether the outbox backup differs from active state, and notes whether a pending checkpoint exactly matching the anchor must be reconciled as delivered without another network send. The preview runs under a consistent shared lock order across archive recovery, anchor, outbox and audit store, so its fingerprints describe one point-in-time state. The preview identifier binds all proposed inputs and active-state fingerprints.
 
 **This is currently a read-only planning step, not an authorization to restore individual stores.** It does not replace any file, alter delivery state, start the publisher or replay actions. Do not treat a successful preview as permission to perform separate manual restores; coordinated apply must revalidate the same plan and active fingerprints before any replacement is enabled.
+
+
+## Coordinated recovery apply and interrupted transactions
+
+Only apply after the read-only coordinated preview reports "ready". Preserve independent copies of the audit archive, the externally retained checkpoint, the outbox backup, and the existing forensic evidence outside the application data directory.
+
+Select Apply coordinated recovery, review the component plan, confirm the browser prompt, and enter the exact phrase APPLY_COORDINATED_RECOVERY. The backend recomputes the complete preview under the shared lock order and rejects a stale preview before writing any transaction marker.
+
+The backend then durably writes coordinated-recovery-transaction.json before changing either store and freezes further audit appends for this process. The trusted anchor is never replaced. A damaged audit chain is restored only from an archive ending exactly at that anchor. A healthy active outbox is always retained; the supplied backup is installed only when the active outbox is unavailable or integrity-degraded. Each component's existing restore routine preserves its active bytes as forensic evidence before its own atomic replacement.
+
+**The two replacements are not one globally atomic filesystem transaction.** The durable transaction marker records progress. If the process crashes or either component fails after the marker is written, its status remains applying (or becomes unavailable if the marker itself cannot be read). Checkpoint delivery is blocked both in the current process and on subsequent startup. Do not delete or edit the marker, do not retry blindly, and do not restart normal operation. Preserve the audit chain, anchor, outbox, all evidence copies and the marker; inspect which component completed and resolve the remaining state deliberately.
+
+On success the marker becomes completed, audit appends and checkpoint delivery remain blocked in the current process, and a backend restart is mandatory. On the next process start, the boot identifier proves that the restart boundary has been crossed; normal startup validation still verifies the audit chain, trusted anchor and all retained outbox checkpoints before delivery can start. No action invocation or checkpoint is replayed by coordinated apply.
