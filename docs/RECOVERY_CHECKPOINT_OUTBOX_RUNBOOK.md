@@ -255,3 +255,14 @@ Before attempting any manual recovery after an interrupted coordinated apply, op
 A component recorded as not_started is deliberately not treated as proof that no replacement happened: a crash can occur after a component's atomic replacement but before its progress marker is durably advanced. The inspection therefore reports both recorded progress and current verification, but does not guess whether an ambiguous operation completed.
 
 The inspection endpoint never resumes, repairs, acknowledges, edits or deletes a transaction. It never replays an action or sends a checkpoint. If disposition is operator_review_required or marker_unavailable, keep runtime and delivery stopped, export/preserve all available evidence, and compare the audit chain, anchor, outbox, component evidence files and marker with independently retained backups. Do not retry apply, remove the marker, or declare completion based only on the component progress field. A separate preview-bound resolution workflow is required before any interrupted transaction can be safely completed.
+
+
+## Preview-bound resolution of an interrupted coordinated transaction
+
+A transaction created by the current coordinated-apply implementation records immutable target fingerprints before the first component replacement: the archive digest, trusted checkpoint ID, original outbox backup document digest, intended installed outbox document digest, and whether the audit chain was to be retained or restored (including the exact retained-file fingerprint when applicable).
+
+After a fresh backend process starts, select **Preview interrupted transaction resolution** and provide the exact original archive, checkpoint and outbox backup. The preview verifies that these inputs match the durable transaction targets, that the trusted anchor is unchanged, that the audit component matches its exact intended state, and that the active outbox document digest matches the intended installed state.
+
+Only when both mutable components are proven to match those targets does the preview offer **Finalize verified transaction**. Finalization requires the exact phrase FINALIZE_COORDINATED_RECOVERY and a fresh matching resolution ID. It changes only the transaction marker to completed; it does not replace either store, edit the trusted anchor, retry a component, resume delivery, or replay an action. A further backend restart is mandatory before normal operation.
+
+If either component is unavailable or does not match, resolution remains blocked. Do not retry the original apply or manually edit the marker. Preserve all component files and evidence; a component-specific recovery procedure must be designed and reviewed before any remaining replacement can be attempted. Legacy schema-1 markers have no immutable target fingerprints and cannot use this automated finalization path.
