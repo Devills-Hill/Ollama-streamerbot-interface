@@ -604,3 +604,16 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] No execution engine exists yet. Trigger dispatch, sub-action implementations, variable scopes, queue scheduling, history, import/export and all side-effect safety interlocks remain open. A saved definition must never be treated as permission to execute it.
 - [ ] Tests are committed but not executed in this remote GitHub-only session. No live actions were run and no GitHub Actions were used.
 - [ ] Next: expose revision-checked, authenticated action-definition list/save/delete APIs, then connect the three-pane editor without enabling execution.
+
+
+### Native Actions authenticated definition APIs — December 23, 2026
+
+- [x] Added authenticated `GET /api/v1/actions/definitions` to return the current action list and store revision.
+- [x] Added authenticated, origin-checked `POST /api/v1/actions/definitions/save` and `POST /api/v1/actions/definitions/delete`; both require the expected store revision and return HTTP 409 on stale edits.
+- [x] Definition writes use the validated atomic store; audit events record only a hash of the action ID, not action configuration contents.
+- [x] Added the new definition module to the Docker image packaging list.
+- [x] Added API contract and container-packaging regression coverage.
+- [ ] The dashboard editor is not connected yet. No UI save/create/delete behavior is available until the client-side editor is implemented.
+- [ ] Definitions remain inert: no trigger dispatch or action execution API has been added. The separate legacy action execution endpoint is not used by this native definition store.
+- [ ] Tests are committed but unexecuted in this remote GitHub-only session. No GitHub Actions were used.
+- [ ] Next: connect the Actions workspace to list/create/select/edit/reorder/save/delete using the revision-aware APIs; retain an explicit non-executable draft state.
