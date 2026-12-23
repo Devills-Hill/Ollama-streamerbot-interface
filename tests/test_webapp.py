@@ -5072,3 +5072,74 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
                 archive_recovery=restarted_recovery, anchor_store=anchor, outbox=restarted_outbox)
             self.assertEqual(after_restart["status"], "already_complete")
             self.assertIsNone(after_restart["repair_component"])
+
+
+    def test_api_returns_503_when_evidence_file_fsync_fails_before_outbox_replace(self):
+        from coordinated_recovery import read_coordinated_recovery_transaction
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit, checkpoint, archive, anchor, audit_recovery, outbox, backup, marker, payload = self._interrupted_outbox_fixture(root)
+            active_before = outbox.path.read_bytes()
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+                 patch.object(webapp, "RECOVERY_COORDINATED_TRANSACTION_PATH", marker), \
+                 patch.object(webapp, "RUNTIME", None), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview",
+                    method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(payload).encode())
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                preview = json.loads(body)
+                request = {**payload, "continuation_id": preview["continuation_id"],
+                           "confirmation": "CONTINUE_COORDINATED_RECOVERY"}
+                with patch("recovery_checkpoint_outbox.os.fsync", side_effect=OSError("evidence file fsync fault")):
+                    captured, body = WaitressWSGIAdapterTests._request(
+                        "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue",
+                        method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(request).encode())
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            self.assertTrue(json.loads(body)["restart_required"])
+            self.assertFalse(json.loads(body)["replayed"])
+            self.assertEqual(outbox.path.read_bytes(), active_before)
+            self.assertEqual(read_coordinated_recovery_transaction(marker)["components"]["checkpoint_outbox"], "not_started")
+
+    def test_api_returns_503_when_evidence_directory_fsync_fails_before_outbox_replace(self):
+        from coordinated_recovery import read_coordinated_recovery_transaction
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit, checkpoint, archive, anchor, audit_recovery, outbox, backup, marker, payload = self._interrupted_outbox_fixture(root)
+            active_before = outbox.path.read_bytes()
+            real_fsync = os.fsync
+            calls = {"count": 0}
+            def fail_evidence_directory_sync(fd):
+                calls["count"] += 1
+                if calls["count"] == 2:
+                    raise OSError("evidence directory fsync fault")
+                return real_fsync(fd)
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+                 patch.object(webapp, "RECOVERY_COORDINATED_TRANSACTION_PATH", marker), \
+                 patch.object(webapp, "RUNTIME", None), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview",
+                    method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(payload).encode())
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                preview = json.loads(body)
+                request = {**payload, "continuation_id": preview["continuation_id"],
+                           "confirmation": "CONTINUE_COORDINATED_RECOVERY"}
+                with patch("recovery_checkpoint_outbox.os.fsync", side_effect=fail_evidence_directory_sync):
+                    captured, body = WaitressWSGIAdapterTests._request(
+                        "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue",
+                        method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(request).encode())
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            self.assertTrue(json.loads(body)["restart_required"])
+            self.assertFalse(json.loads(body)["replayed"])
+            self.assertEqual(outbox.path.read_bytes(), active_before)
+            self.assertEqual(read_coordinated_recovery_transaction(marker)["components"]["checkpoint_outbox"], "not_started")
+            evidence = list((root / "recovery-checkpoint-outbox-recovery").glob("*.evidence"))
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0].read_bytes(), active_before)
