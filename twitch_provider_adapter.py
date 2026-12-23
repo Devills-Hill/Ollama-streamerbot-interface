@@ -52,7 +52,13 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "delivery_id": event.delivery_id,
             "data": {
                 "from_broadcaster": {"userId": source_id, "userLogin": source_login, "userName": source_name},
-                "to_broadcaster": {"userId": event.channel_id},
+                "to_broadcaster": {
+                    "userId": event.channel_id,
+                    "userLogin": data.get("to_broadcaster_user_login"),
+                    "userName": data.get("to_broadcaster_user_name"),
+                },
+                "to_broadcaster_login": data.get("to_broadcaster_user_login"),
+                "to_broadcaster_name": data.get("to_broadcaster_user_name"),
                 "viewers": viewers,
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id},
             },
