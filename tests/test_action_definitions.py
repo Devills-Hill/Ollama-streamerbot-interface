@@ -694,3 +694,30 @@ class ConditionalEmptyOperatorSchemaTests(unittest.TestCase):
         }]
         with self.assertRaises(ValueError):
             validate_action_definition(definition)
+
+
+class ConditionalExistenceOperatorSchemaTests(unittest.TestCase):
+    def test_existence_operators_do_not_require_comparison_value(self):
+        for operator in ("exists", "not_exists"):
+            with self.subTest(operator=operator):
+                definition = sample_action()
+                definition["subactions"] = [{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "name": "Optional value",
+                    "config": {"source": "variable", "name": "optional", "operator": operator},
+                    "children": [],
+                }]
+                normalized = validate_action_definition(definition)
+                self.assertEqual(normalized["subactions"][0]["config"]["operator"], operator)
+
+    def test_existence_operators_reject_comparison_value(self):
+        for operator in ("exists", "not_exists"):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Optional value",
+                "config": {"source": "variable", "name": "optional", "operator": operator, "value": None},
+                "children": [],
+            }]
+            with self.subTest(operator=operator), self.assertRaises(ValueError):
+                validate_action_definition(definition)
