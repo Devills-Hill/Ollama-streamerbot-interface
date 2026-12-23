@@ -5328,7 +5328,7 @@ void initialiseDashboardAccess();
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
  const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
  const setEnabled=enabled=>{
-  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight","actions-add-trigger","actions-add-step","actions-step-value"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
+  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
   byId("actions-save").disabled=!enabled;
   byId("actions-delete").disabled=!enabled||!selected();
  };
@@ -5357,22 +5357,38 @@ void initialiseDashboardAccess();
   byId("actions-enabled").checked=a.enabled;byId("actions-concurrent").checked=a.options.concurrent;
   byId("actions-always-run").checked=a.options.always_run;byId("actions-exclude-history").checked=a.options.exclude_from_history;byId("actions-weight").value=a.options.random_weight;
   a.triggers.forEach((trigger,index)=>{
-   const row=make("div");row.style.display="flex";row.style.gap="8px";row.style.alignItems="center";
-   row.append(make("span",trigger.type+" · "+trigger.id));
-   const remove=make("button","Remove","secondary");remove.type="button";remove.addEventListener("click",()=>{a.triggers.splice(index,1);markDirty();renderDetail()});row.append(remove);triggers.append(row);
+   const row=make("div");row.style.display="grid";row.style.gap="6px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";
+   const heading=make("strong",trigger.type+" · "+trigger.id);row.append(heading);
+   const enabled=make("input");enabled.type="checkbox";enabled.checked=trigger.enabled;const enabledLabel=make("label","Enabled ");enabledLabel.prepend(enabled);row.append(enabledLabel);
+   enabled.addEventListener("change",()=>{trigger.enabled=enabled.checked;markDirty()});
+   const config=make("textarea");config.rows=3;config.value=JSON.stringify(trigger.config,null,2);config.setAttribute("aria-label","Trigger configuration JSON");row.append(config);
+   const actions=make("div");const apply=make("button","Apply trigger config","secondary");apply.type="button";apply.addEventListener("click",()=>{try{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");trigger.config=parsed;markDirty();status("Trigger configuration updated in the draft.")}catch(error){status("Invalid trigger configuration: "+error.message)}});
+   const remove=make("button","Remove trigger","secondary");remove.type="button";remove.addEventListener("click",()=>{a.triggers.splice(index,1);markDirty();renderDetail()});actions.append(apply,remove);row.append(actions);triggers.append(row);
   });
   if(!a.triggers.length)triggers.textContent="No triggers assigned.";
   const renderSteps=(items,depth=0)=>{
    items.forEach((step,index)=>{
-    const row=make("div");row.style.marginLeft=(depth*14)+"px";row.style.padding="7px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="5px";
-    row.append(make("span",(index+1)+". "+step.type+" — "+(step.name||step.id)));
-    const up=make("button","↑","secondary"),down=make("button","↓","secondary"),remove=make("button","Delete","secondary");
-    [up,down,remove].forEach(b=>{b.type="button";row.append(b)});
+    const row=make("div");row.style.marginLeft=(depth*14)+"px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="6px";row.style.display="grid";row.style.gap="6px";
+    row.append(make("strong",(index+1)+". "+step.type+" — "+(step.name||step.id)));
+    const controls=make("div");const up=make("button","↑","secondary"),down=make("button","↓","secondary"),remove=make("button","Delete","secondary");
+    [up,down,remove].forEach(b=>{b.type="button";controls.append(b)});
     up.disabled=index===0;down.disabled=index===items.length-1;
     up.addEventListener("click",()=>{[items[index-1],items[index]]=[items[index],items[index-1]];markDirty();renderDetail()});
     down.addEventListener("click",()=>{[items[index+1],items[index]]=[items[index],items[index+1]];markDirty();renderDetail()});
     remove.addEventListener("click",()=>{items.splice(index,1);markDirty();renderDetail()});
-    steps.append(row);if(step.children)renderSteps(step.children,depth+1);
+    const enabled=make("input");enabled.type="checkbox";enabled.checked=step.enabled;const label=make("label","Enabled ");label.prepend(enabled);controls.append(label);enabled.addEventListener("change",()=>{step.enabled=enabled.checked;markDirty()});
+    row.append(controls);
+    if(step.type==="group"){
+     const random=make("input");random.type="checkbox";random.checked=step.config.random===true;const randomLabel=make("label","Choose children randomly (weighted) ");randomLabel.prepend(random);row.append(randomLabel);
+     random.addEventListener("change",()=>{step.config.random=random.checked;markDirty()});
+     const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will be added inside "+step.name+".")});row.append(addChild);
+     if(step.children)renderSteps(step.children,depth+1);
+    }else{
+     const name=make("input");name.value=step.name||step.type;name.maxLength=160;name.setAttribute("aria-label","Sub-action name");name.addEventListener("input",()=>{step.name=name.value;markDirty()});row.append(name);
+     const config=make("textarea");config.rows=3;config.value=JSON.stringify(step.config,null,2);config.setAttribute("aria-label","Sub-action configuration JSON");row.append(config);
+     const apply=make("button","Apply step config","secondary");apply.type="button";apply.addEventListener("click",()=>{try{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");step.config=parsed;markDirty();status("Sub-action configuration updated in the draft.")}catch(error){status("Invalid sub-action configuration: "+error.message)}});row.append(apply);
+    }
+    steps.append(row);
    });
   };
   renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
@@ -5382,7 +5398,7 @@ void initialiseDashboardAccess();
   try{const data=await api("/api/v1/actions/definitions",{feedback:false});state.revision=data.revision;state.actions=data.actions;state.dirty=false;state.selectedId=state.actions[0]?.id||null;render();status("Loaded "+state.actions.length+" saved action definition(s). Definitions are inert and cannot execute.");}
   catch(error){state.loaded=false;status("Could not load native actions: "+error.message)}
  };
- const newAction=()=>{
+ const newAction=()=>{state.targetGroupId=null;
   if(state.dirty&&!window.confirm("Discard the unsaved action draft?"))return;
   const id="action-"+crypto.randomUUID().replaceAll("-","").slice(0,20);
   state.actions.push({schema_version:1,id,name:"New action",group:"Default",description:"",enabled:false,options:{enabled:false,concurrent:false,always_run:false,exclude_from_history:false,random_weight:1,queue:"default"},triggers:[],subactions:[]});
@@ -5416,8 +5432,8 @@ void initialiseDashboardAccess();
  };
  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight"].forEach(id=>byId(id).addEventListener("input",syncDraftField));
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
- byId("actions-add-step").addEventListener("click",()=>{
-  const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();let config={};
+ const appendStep=(items,type,value)=>{
+  let config={};
   if(type==="chat.send"||type==="chat.reply")config={message:value||" "};
   else if(type==="delay")config={milliseconds:Number(value)};
   else if(type==="random.number")config={minimum:0,maximum:Number(value)};
@@ -5425,8 +5441,17 @@ void initialiseDashboardAccess();
   else if(type==="action.run")config={action_id:value};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
   else config={message:value};
-  const step={id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config};
-  a.subactions.push(step);byId("actions-step-value").value="";markDirty();renderDetail();
+  items.push({id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config});
+ };
+ byId("actions-add-step").addEventListener("click",()=>{
+  const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();
+  let target=a.subactions;if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetGroupId=null}
+  appendStep(target,type,value);byId("actions-step-value").value="";markDirty();renderDetail();
+ });
+ byId("actions-add-group").addEventListener("click",()=>{
+  const a=selected();if(!a)return;const group={id:"group-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"group",enabled:true,name:"New group",config:{random:false},children:[]};
+  let target=a.subactions;if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetGroupId=null}
+  target.push(group);markDirty();renderDetail();
  });
  document.querySelector('[data-tab-link="actions"],#tab-actions')?.addEventListener("click",()=>{if(!state.loaded){state.loaded=true;void load()}});
  state.loaded=false;
