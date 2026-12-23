@@ -3527,6 +3527,8 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Reject a second process attempting to own the same outbox data path, preventing independent in-memory writers from racing atomic replacements.
 - [x] Reject a second outbox instance in the same process as well, while allowing fail-closed startup recovery to reuse the held process lock after an invalid outbox load.
 - [x] Keep the dashboard available when another process owns the lock, expose the safe process_lock_unavailable category, and refuse unavailable-outbox restore while ownership cannot be acquired.
+- [x] Validate lock-file regular-file type, current-user ownership, single hard link and restrictive POSIX permissions; reject symlinked and permissive lock files.
 - [x] Add subprocess regression coverage for second-writer rejection, lock-file symlink rejection and sentinel behavior when another process holds the lock.
+- [x] Add regression coverage for duplicate same-process instances, a competing process, lock-file symlink/permission rejection and sentinel behavior while another process owns the lock.
 - [x] Document the single-writer deployment contract and safe lock-conflict recovery in the operator runbook.
 - [ ] Execute focused outbox/webapp tests locally and verify advisory-lock behavior on supported deployment filesystems and process supervisors. No GitHub Actions.
