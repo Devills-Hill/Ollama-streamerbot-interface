@@ -1270,3 +1270,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Mark the action draft dirty and rerender after a successful reorder; persistence remains through the existing revision-checked save flow.
 - [x] Add dashboard regression checks for drag handles, bounded same-sequence reorder and nested event isolation.
 - [ ] Browser-check pointer and keyboard ordering across root and nested groups and run focused webapp tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — reusable sub-action set storage and API — December 23, 2026
+
+- [x] Add a separate versioned store for reusable sub-action templates, independent of action definitions.
+- [x] Validate every stored step using the native sub-action schema, including nested groups, bounds and unique IDs.
+- [x] Add atomic restrictive-permission persistence and optimistic revision checks for create/update/delete.
+- [x] Expose authenticated read/save/delete endpoints with conflict handling and hashed-ID audit events.
+- [x] Package the store in the application image and add validation, persistence and API contract tests.
+- [ ] Add editor controls to save selected workflows as reusable sets, browse/import sets into an action with fresh recursive IDs, and browser-check round-trip behavior. Focused Python tests remain committed but unexecuted in this remote session. No GitHub Actions.
