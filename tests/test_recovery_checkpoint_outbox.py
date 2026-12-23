@@ -770,5 +770,11 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             _validate_checkpoint(tampered)
 
 
+    def test_checkpoint_sequence_cannot_exceed_audit_record_limit(self):
+        from recovery_checkpoint_outbox import _validate_checkpoint
+        with self.assertRaises(ValueError):
+            _validate_checkpoint(make_checkpoint(5001))
+
+
 if __name__ == "__main__":
     unittest.main()
