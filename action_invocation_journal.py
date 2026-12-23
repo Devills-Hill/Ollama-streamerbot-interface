@@ -405,8 +405,9 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
             os.close(destination_fd)
         if os.name == "posix":
             os.fsync(directory_fd)
-        return {"status": "created", "filename": name, "size_bytes": len(payload),
-                "sha256": hashlib.sha256(payload).hexdigest(), "evidence_unchanged": True}
+        return {"status": "created", "filename": name, "relative_path": "journal-recovery/" + name,
+                "size_bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
+                "evidence_unchanged": True}
     finally:
         os.close(directory_fd)
 
