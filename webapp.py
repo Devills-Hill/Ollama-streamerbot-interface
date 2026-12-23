@@ -43,6 +43,7 @@ from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
 from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
 from action_definitions import ActionDefinitionStore
+from action_execution import ExecutionContext
 from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
@@ -2705,7 +2706,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4075,6 +4076,55 @@ class Handler(BaseHTTPRequestHandler):
                     "event_type": event.event_type,
                     "message": "Sample event matches this trigger." if matched else "Sample event does not match this trigger."
                 })
+                return
+            if self.path == "/api/v1/actions/native/trigger":
+                if not isinstance(payload, dict) or set(payload) != {"action_id", "trigger_id"}:
+                    raise ValueError("Manual trigger invocation requires exactly action_id and trigger_id.")
+                action_id, trigger_id = payload["action_id"], payload["trigger_id"]
+                identifier = re.compile(r"[A-Za-z0-9][A-Za-z0-9:_-]{0,127}")
+                if not isinstance(action_id, str) or not identifier.fullmatch(action_id):
+                    raise ValueError("action_id must be a valid bounded identifier.")
+                if not isinstance(trigger_id, str) or not identifier.fullmatch(trigger_id):
+                    raise ValueError("trigger_id must be a valid bounded identifier.")
+                action_hash = hashlib.sha256(action_id.encode("utf-8")).hexdigest()[:16]
+                try:
+                    document = ACTION_DEFINITION_STORE.snapshot()
+                    action = next((item for item in document["actions"] if item.get("id") == action_id), None)
+                    if action is None:
+                        raise KeyError("Native action definition was not found.")
+                    trigger = next((item for item in action.get("triggers", [])
+                                    if isinstance(item, dict) and item.get("id") == trigger_id), None)
+                    if trigger is None:
+                        raise KeyError("Manual trigger was not found.")
+                    if trigger.get("type") != "manual" or trigger.get("enabled") is not True:
+                        raise PermissionError("The selected trigger is not an enabled manual trigger.")
+                    if action.get("enabled") is not True or action.get("options", {}).get("enabled") is not True:
+                        raise PermissionError("Native action is disabled.")
+                    with RUNTIME_LOCK:
+                        runtime = RUNTIME
+                    if runtime is None:
+                        raise PermissionError("Start the runtime before invoking a manual trigger.")
+                    context = ExecutionContext(arguments={
+                        "event_type": "manual",
+                        "matched_trigger_types": ["manual"],
+                        "manual_trigger_id": trigger_id,
+                        "event": {},
+                    })
+                    job_id = runtime.submit_native_action(action_id, context=context)
+                except KeyError:
+                    append_audit_event("native_manual_trigger_denied", {"action_id_hash": action_hash})
+                    self.send_json(404, {"error": "Native action or manual trigger was not found."})
+                    return
+                except PermissionError as exc:
+                    append_audit_event("native_manual_trigger_denied", {"action_id_hash": action_hash})
+                    self.send_json(403, {"error": str(exc)[:240]})
+                    return
+                except (ValueError, RuntimeError) as exc:
+                    append_audit_event("native_manual_trigger_denied", {"action_id_hash": action_hash})
+                    self.send_json(409, {"error": str(exc)[:240]})
+                    return
+                append_audit_event("native_manual_trigger_queued", {"action_id_hash": action_hash})
+                self.send_json(202, {"queued": True, "job_id": job_id, "trigger_type": "manual"})
                 return
             if self.path == "/api/v1/actions/native/execute":
                 if not isinstance(payload, dict) or set(payload) != {"action_id"}:
