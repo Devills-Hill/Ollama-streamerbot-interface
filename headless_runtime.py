@@ -2065,11 +2065,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._reset_stream_context(clear_conversation=True)
                 self.last_chat_activity = time.monotonic()
                 self.stream_state = "live"
-                self.stream_state_source = "streamerbot_event"
+                native_twitch_event = isinstance(data.get("meta"), dict) and data["meta"].get("provider") == "twitch"
+                self.stream_state_source = "native_twitch_event" if native_twitch_event else "compatibility_event"
                 self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-                self.stream_state_detail = "Confirmed by Streamer.bot StreamOnline event."
+                self.stream_state_detail = "Confirmed by native Twitch EventSub." if native_twitch_event else "Confirmed by connected provider lifecycle event."
                 self._stream_state_revision += 1
                 self.stream_live.set()
+            if native_twitch_event:
+                try:
+                    self.native_action_service.dispatch_event(
+                        NormalizedEvent(
+                            provider="twitch", platform="twitch", event_type="stream.online",
+                            channel_id=data["meta"].get("channel_id"), actor_id=None,
+                            occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                            delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                            data=dict(data.get("stream") or {}),
+                        ),
+                        safety_check=lambda: self._native_action_safety_check(generation),
+                    )
+                except (TypeError, ValueError, PermissionError) as exc:
+                    self._log(f"Native stream-online action dispatch was blocked: {type(exc).__name__}.")
             self._remember_stream_context("", source, event_type, generation)
             self._maybe_react_to_event(source, event_type, generation, data)
             self._log("Stream is live; addressed-chat replies are enabled.")
@@ -2080,9 +2095,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return
                 self.stream_live.clear()
                 self.stream_state = "offline"
-                self.stream_state_source = "streamerbot_event"
+                native_twitch_event = isinstance(data.get("meta"), dict) and data["meta"].get("provider") == "twitch"
+                self.stream_state_source = "native_twitch_event" if native_twitch_event else "compatibility_event"
                 self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-                self.stream_state_detail = "Confirmed by Streamer.bot StreamOffline event."
+                self.stream_state_detail = "Confirmed by native Twitch EventSub." if native_twitch_event else "Confirmed by connected provider lifecycle event."
                 self._stream_state_revision += 1
                 self.session_generation += 1
             self._discard_queued_events()
