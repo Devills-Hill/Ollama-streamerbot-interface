@@ -3175,3 +3175,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage for artifact preservation and the 16-entry diagnostic bound.
 - [ ] Execute journal and webapp tests locally; verify crash behavior on the deployment filesystem. No GitHub Actions.
 
+
+
+### Native Actions — operator visibility for interrupted journal-restore artifacts — December 23, 2026
+
+- [x] Surface the bounded startup inventory of orphaned restore temporary files in Actions → Queues → Interrupted invocation recovery.
+- [x] Explain that these are unverified artifacts, not active journals, and that no automatic open, promotion, deletion or modification occurs.
+- [x] Display generated filename, bounded size and safe category using text-only DOM rendering.
+- [x] Add dashboard regression assertions for the warning and safe handling guidance.
+- [ ] Execute journal, API and dashboard tests locally; inspect behavior on the deployment filesystem. No GitHub Actions.
+
