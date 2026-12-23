@@ -67,7 +67,7 @@ class UpdateManagerTests(unittest.TestCase):
         self.assertNotIn('docker compose exec -T backend python -c', script)
         self.assertIn("--no-deps --no-build backend", script)
         self.assertIn("rollback_backend", script)
-        self.assertIn("ollama-streamerbot-interface-backend:${APP_IMAGE_TAG:-current}", compose)
+        self.assertIn("localcast-ai-backend:${APP_IMAGE_TAG:-current}", compose)
         self.assertNotIn("docker compose down", script)
         self.assertNotIn("docker compose pull llama", script)
         self.assertNotIn("docker rm", script)
