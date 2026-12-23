@@ -3668,3 +3668,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add backup/export and restore-preservation regression tests for the trusted anchor.
 
 - [x] Add an explicit same-sequence/different-chain-head fork regression for the independent anchor.
+
+- [x] Run trusted-anchor startup validation even when the external webhook is not configured, so temporarily disabling delivery cannot bypass rollback detection.
+- [x] Add regression coverage for anchor mismatch with webhook delivery disabled.
