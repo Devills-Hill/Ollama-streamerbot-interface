@@ -514,3 +514,11 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added a fixture regression test covering an old-session close frame followed by a valid replacement welcome.
 - [ ] EventSub lifecycle tests remain unexecuted; reconnect behavior still needs deterministic end-to-end fixture validation and Twitch CLI/mock acceptance.
 - [ ] Runtime ownership, native event queue integration, native chat delivery and provider-independent stream-state/output gates remain open. No live Twitch connection was attempted; no GitHub Actions were used.
+
+
+### EventSub closed-socket exception handling — December 23, 2026
+
+- [x] Normalized the WebSocket client's explicit connection-closed exception into the same bounded transient-failure path used for a received close frame. This covers websocket-client versions/transports that raise on receive rather than returning an opcode.
+- [x] Added a focused fixture asserting the exception is classified as transient, so the reconnect handoff can tolerate old-session termination consistently.
+- [ ] Runtime ownership, native queue integration and provider-independent stream-state/output gates remain open. The generic event-reaction pipeline still intentionally retains its existing safety checks; do not remove its compatibility connection checks until a provider-neutral stream-state and delivery authority is available.
+- [ ] Tests remain unexecuted; no live Twitch or mock-server connection was attempted. No GitHub Actions were used.
