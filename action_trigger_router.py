@@ -86,12 +86,15 @@ class NativeActionTriggerRouter:
         for action in definitions:
             if not isinstance(action, Mapping) or action.get("enabled") is not True:
                 continue
-            if action.get("options", {}).get("enabled") is not True:
+            options = action.get("options")
+            action_id = action.get("id")
+            if (not isinstance(options, Mapping) or options.get("enabled") is not True
+                    or not isinstance(action_id, str) or not action_id):
                 continue
             triggers = action.get("triggers", [])
             if not isinstance(triggers, list):
                 continue
             if any(isinstance(trigger, Mapping) and trigger.get("enabled") is True
                    and self._matches(trigger, event) for trigger in triggers):
-                matches.append((action["id"], ExecutionContext(arguments=arguments)))
+                matches.append((action_id, ExecutionContext(arguments=arguments)))
         return matches
