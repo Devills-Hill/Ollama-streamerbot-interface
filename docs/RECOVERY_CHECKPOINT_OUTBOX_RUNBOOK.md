@@ -161,3 +161,18 @@ If the anchor does not match at startup, delivery is blocked and the outbox is m
 The trusted local anchor is stored separately at `recovery-audit-checkpoint-anchor.json`. If it is malformed, unsafe or unavailable, checkpoint delivery remains blocked. On startup, the application attempts a bounded, read-only preservation of the original bytes into the private `recovery-audit-anchor-recovery` directory. A successful copy is mode 0600, synchronized before it is reported, and accompanied by a SHA-256 fingerprint. The source anchor is never renamed, truncated, repaired or deleted by this operation.
 
 The dashboard reports whether evidence was preserved, the evidence filename, size and digest. Treat this copy as unverified forensic evidence only: it is not a trusted checkpoint, not a repair candidate and not authorization to reset the anchor. If preservation fails, make a separate filesystem-level copy of the original before any manual work. Retain the evidence and obtain the independently trusted external checkpoint; do not generate a replacement trust anchor from the suspect local audit chain. The operator-controlled anchor candidate/restore workflow remains outstanding.
+
+
+### Operator-controlled anchor restoration
+
+Anchor restoration is available only when the active anchor cannot be validated. It is not a way to move a healthy anchor backwards or replace it with a merely convenient checkpoint.
+
+1. Preserve the damaged anchor using the dashboard's evidence diagnostics. Keep the evidence copy and its SHA-256 outside the application data directory.
+2. Obtain a checkpoint from a previously trusted external receiver or independently retained operator copy. Do not use a checkpoint freshly exported from the suspect local audit file as the source of trust.
+3. The checkpoint must verify against the **current local audit-chain head**, not merely an older prefix. If it is behind, from another chain, or malformed, restoration is refused.
+4. Paste the checkpoint into Actions → History → Invocation recovery audit and select **Preview anchor recovery**. Review the sequence, head, active-file fingerprint and evidence requirement.
+5. Confirm **Restore trusted anchor** only if the preview matches the intended external checkpoint. The preview identifier binds the checkpoint and current active-anchor bytes; any intervening file change invalidates it.
+6. The application preserves the exact active anchor as private evidence before writing the new anchor. The replacement uses an exclusive temporary file, file synchronization, a pinned parent-directory descriptor, atomic replacement and directory synchronization.
+7. Restart the backend before resuming checkpoint delivery. The restore endpoint does not publish checkpoints, execute actions or replay invocations.
+
+If the current audit head does not match the independently trusted checkpoint, stop. Do not reset the audit chain or pin a new checkpoint generated from that suspect chain. Investigate the missing/divergent records and recover the audit chain first.
