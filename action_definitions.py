@@ -31,7 +31,7 @@ _ALLOWED_SUBACTION_TYPES = {
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
-_ALLOWED_STEP_FIELDS = {"id", "type", "enabled", "name", "config", "children"}
+_ALLOWED_STEP_FIELDS = {"id", "type", "enabled", "name", "config", "children", "weight"}
 
 
 def _bounded_text(value: Any, label: str, maximum: int, *, allow_empty: bool = False) -> str:
@@ -80,9 +80,12 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         if not isinstance(enabled, bool):
             raise ValueError("Sub-action enabled must be a boolean.")
         config = _validate_json_object(raw.get("config", {}), "Sub-action config")
+        weight = raw.get("weight", 1)
+        if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+            raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
         step = {"id": step_id, "type": kind, "enabled": enabled,
                 "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
-                "config": config}
+                "config": config, "weight": weight}
         if kind == "delay":
             ms = config.get("milliseconds")
             if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
