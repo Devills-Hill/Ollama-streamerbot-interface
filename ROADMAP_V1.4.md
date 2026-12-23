@@ -245,3 +245,12 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] Add connection regression tests for exact acknowledgement, catalog rejection without sending, and failed acknowledgement without local state mutation.
 - [ ] This reconciles on initial connection/reconnect and explicit capability refresh only. Profile save/delete does not yet trigger immediate reconciliation; no typed command event dispatch, inference or outbound response is connected. The base user subscription settings are not modified.
 - [ ] Tests are committed but unexecuted in this environment; no GitHub Actions were used.
+
+
+### December 23, 2026 — Native command event observation (no-output boundary)
+- [x] Add a strict observer for normalized `Command.Triggered` events. It validates the documented payload, resolves the event's explicit `command` label against the validated `GetCommands` catalog, and maps only an unambiguous canonical profile.
+- [x] Route `Command.Triggered` through this observer before generic event routing, so command events are not accidentally interpreted as unrelated generic event reactions.
+- [x] Observer results expose only bounded correlation metadata (profile ID, enabled/mode, identity provenance and explicit unverified delivery identity); provider message/input text is not logged or retained by this observer.
+- [x] Observer never queues work, generates RNG values, invokes inference, executes actions or sends output. It remains safe for diagnostics while delivery identity is unresolved.
+- [ ] The provider's documented `Command.Triggered.id` has not been proven to be a unique delivery ID. Do not feed this event into `NativeDispatchService` or activate a response until an authoritative idempotency contract exists (or a documented alternative is implemented).
+- [ ] Add live-instance sanitized event contract evidence, runtime integration tests and execute the focused test suite. No GitHub Actions were used.
