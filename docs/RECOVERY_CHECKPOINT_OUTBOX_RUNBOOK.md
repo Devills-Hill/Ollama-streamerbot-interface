@@ -51,8 +51,8 @@ Use this when the active outbox is readable and healthy, but you need to restore
    - replayed: false.
 5. If the active state changed since the preview, the restore is rejected. Reload the current state and create a fresh preview; do not retry with a stale preview.
 6. Choose **Restore validated outbox** and read the browser confirmation carefully.
-7. On success, record the displayed active-evidence filename and SHA-256. The pre-restore active outbox is preserved in the private /data/recovery-checkpoint-outbox-recovery/ directory before replacement.
-8. The restored pending item is held until process restart. Restart only the backend service using the deployment's normal service procedure, then reopen the dashboard.
+7. On success, record the displayed active-evidence filename and SHA-256 when an active file existed. If the active outbox file did not yet exist, there is no pre-restore file to preserve. Otherwise, the exact pre-restore active bytes are preserved in the private /data/recovery-checkpoint-outbox-recovery/ directory before replacement.
+8. The restored pending item is held until process restart. Restart only the backend service using the deployment's normal service procedure (for the standard Compose deployment: docker compose restart backend), then reopen the dashboard.
 9. Verify the outbox is healthy, check the pending/history state, and confirm the receiver has the expected checkpoint. The worker retries due items in the background when webhook delivery is configured.
 
 The restore preview is bound to the exact backup and active outbox fingerprint. A stale preview, malformed backup, in-flight network delivery, or failed evidence/durability operation must stop the restore.
