@@ -5746,9 +5746,32 @@ void initialiseDashboardAccess();
  const appendText=(parent,text,className)=>{
   const node=document.createElement("span");node.textContent=text;if(className)node.className=className;parent.append(node);return node;
  };
+ const healthRoot=$("actions-runtime-health");
+ const refreshNativeHealth=async()=>{
+  if(!healthRoot)return;
+  healthRoot.textContent="Checking runtime health…";
+  try{
+   const health=await api("/api/v1/actions/health");
+   healthRoot.replaceChildren();
+   const scheduler=health.scheduler||{},history=health.history||{};
+   const line=(label,value)=>{
+    const row=document.createElement("div");row.className="muted";
+    const strong=document.createElement("strong");strong.textContent=label+": ";row.append(strong);
+    row.append(document.createTextNode(String(value)));healthRoot.append(row);
+   };
+   line("Scheduler",scheduler.status||"unknown");
+   line("Queues",scheduler.queue_count??0);
+   line("Workload",(scheduler.pending_jobs??0)+" pending · "+(scheduler.running_jobs??0)+" running · "+(scheduler.paused_queues??0)+" paused");
+   line("History persistence",history.status||"unknown");
+   line("History writes",(history.write_attempts??0)+" attempts · "+(history.write_failures??0)+" failures");
+   if(history.last_success_at)line("Last history write",history.last_success_at);
+   if(history.last_failure_at)line("Last history failure",history.last_failure_at+" ("+(history.last_failure_category||"unknown")+")");
+  }catch(error){healthRoot.textContent="Runtime health unavailable: "+error.message}
+ };
  const refreshNativeQueues=async()=>{
   if(!queueRoot)return;
   if(queueStatus)queueStatus.textContent="Loading…";
+  void refreshNativeHealth();
   try{
    const data=await api("/api/v1/actions/queues");
    queueRoot.replaceChildren();
@@ -5796,7 +5819,7 @@ void initialiseDashboardAccess();
    if(pendingStatus)pendingStatus.textContent=jobs.length+" active job(s).";
   }catch(error){if(pendingStatus)pendingStatus.textContent="Pending jobs unavailable: "+error.message}
  };
- $("actions-queues-refresh")?.addEventListener("click",()=>void refreshNativeQueues());
+ $("actions-queues-refresh")?.addEventListener("click",()=>{void refreshNativeQueues();void refreshNativeHealth()});
  $("actions-pending-refresh")?.addEventListener("click",()=>void refreshNativePending());
  document.querySelectorAll('[data-workspace-panel]').forEach(panel=>{
   if(["actions-queues","actions-pending"].includes(panel.id)){
