@@ -1148,3 +1148,63 @@ class JournalRestoreBackupBoundaryTests(unittest.TestCase):
             leftovers = [item.name for item in root.iterdir()
                          if item.name.startswith(".action-invocations-restore-")]
             self.assertEqual(leftovers, [])
+
+
+class PreRestoreBackupInventoryTests(unittest.TestCase):
+    def test_startup_reports_preserved_pre_restore_backups_without_opening_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            backup = recovery / "native_action_invocations-pre-restore-crash.evidence"
+            backup.write_bytes(b"forensic bytes")
+            before = backup.stat()
+            snapshot = ActionInvocationJournal(root / "journal.json").snapshot()
+            inventory = snapshot["recovery"]["pre_restore_backups"]
+            self.assertEqual(inventory["status"], "detected")
+            self.assertEqual(inventory["count"], 1)
+            self.assertEqual(inventory["items"][0]["filename"], backup.name)
+            self.assertEqual(inventory["items"][0]["category"], "preserved_unverified")
+            self.assertEqual(backup.read_bytes(), b"forensic bytes")
+            after = backup.stat()
+            self.assertEqual((before.st_ino, before.st_size, before.st_mtime_ns),
+                             (after.st_ino, after.st_size, after.st_mtime_ns))
+
+    def test_inventory_ignores_unrelated_and_symlink_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            unrelated = recovery / "other.evidence"
+            unrelated.write_bytes(b"ignore")
+            target = recovery / "target"
+            target.write_bytes(b"do not follow")
+            link = recovery / "native_action_invocations-pre-restore-link.evidence"
+            link.symlink_to(target)
+            inventory = journal_module.inspect_pre_restore_backups(recovery)
+            self.assertEqual(inventory["count"], 1)
+            self.assertEqual(inventory["items"][0]["category"], "not_regular")
+            self.assertEqual(target.read_bytes(), b"do not follow")
+
+    def test_inventory_is_bounded_and_signals_truncation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory) / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            for index in range(18):
+                (recovery / f"native_action_invocations-pre-restore-{index}.evidence").write_bytes(b"x")
+            inventory = journal_module.inspect_pre_restore_backups(recovery)
+            self.assertEqual(inventory["count"], 16)
+            self.assertEqual(len(inventory["items"]), 16)
+            self.assertTrue(inventory["truncated"])
+
+    def test_symlinked_or_permissive_recovery_directory_is_unavailable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            real = root / "real"
+            real.mkdir(mode=0o700)
+            link = root / "linked"
+            link.symlink_to(real, target_is_directory=True)
+            self.assertEqual(journal_module.inspect_pre_restore_backups(link)["status"], "unavailable")
+            if os.name == "posix":
+                real.chmod(0o755)
+                self.assertEqual(journal_module.inspect_pre_restore_backups(real)["status"], "unavailable")
