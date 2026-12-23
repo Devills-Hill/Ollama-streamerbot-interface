@@ -5318,3 +5318,104 @@ window.addEventListener("beforeunload",event=>{
 });
 initialiseConfigurationMode();
 void initialiseDashboardAccess();
+
+
+/* Native action-definition editor: editing and persistence only; no execution path. */
+(()=>{
+ const state={revision:0,actions:[],selectedId:null,dirty:false};
+ const byId=id=>document.getElementById(id);
+ const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
+ const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
+ const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
+ const setEnabled=enabled=>{
+  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight","actions-add-trigger","actions-add-step","actions-step-value"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
+  byId("actions-save").disabled=!enabled;
+  byId("actions-delete").disabled=!enabled||!selected();
+ };
+ const markDirty=()=>{state.dirty=true;status("Unsaved changes. Save to persist this definition; saving never executes it.")};
+ const render=()=>{
+  const list=byId("actions-list");list.replaceChildren();
+  const query=(byId("actions-search").value||"").trim().toLowerCase();
+  const grouped=new Map();
+  state.actions.filter(a=>(a.name+" "+a.group+" "+a.id).toLowerCase().includes(query)).forEach(a=>{if(!grouped.has(a.group))grouped.set(a.group,[]);grouped.get(a.group).push(a)});
+  [...grouped.keys()].sort().forEach(group=>{
+   list.append(make("h4",group));
+   grouped.get(group).sort((a,b)=>a.name.localeCompare(b.name)).forEach(a=>{
+    const button=make("button",a.name+(a.enabled?"":" (disabled)"));button.type="button";button.className="secondary";button.style.display="block";button.style.width="100%";button.style.margin="3px 0";button.setAttribute("aria-pressed",String(a.id===state.selectedId));
+    button.addEventListener("click",()=>select(a.id));list.append(button);
+   });
+  });
+  if(!state.actions.length)list.textContent="No saved actions. Create one to begin.";
+  renderDetail();
+  byId("actions-revision").textContent="Revision "+state.revision;
+ };
+ const renderDetail=()=>{
+  const a=selected();setEnabled(Boolean(a));
+  const triggers=byId("actions-triggers"),steps=byId("actions-subactions");triggers.replaceChildren();steps.replaceChildren();
+  if(!a){triggers.textContent="Create or select an action.";steps.textContent="Create or select an action.";return}
+  byId("actions-name").value=a.name;byId("actions-group").value=a.group;byId("actions-queue").value=a.options.queue;
+  byId("actions-enabled").checked=a.enabled;byId("actions-concurrent").checked=a.options.concurrent;
+  byId("actions-always-run").checked=a.options.always_run;byId("actions-exclude-history").checked=a.options.exclude_from_history;byId("actions-weight").value=a.options.random_weight;
+  a.triggers.forEach((trigger,index)=>{
+   const row=make("div");row.style.display="flex";row.style.gap="8px";row.style.alignItems="center";
+   row.append(make("span",trigger.type+" · "+trigger.id));
+   const remove=make("button","Remove","secondary");remove.type="button";remove.addEventListener("click",()=>{a.triggers.splice(index,1);markDirty();renderDetail()});row.append(remove);triggers.append(row);
+  });
+  if(!a.triggers.length)triggers.textContent="No triggers assigned.";
+  const renderSteps=(items,depth=0)=>{
+   items.forEach((step,index)=>{
+    const row=make("div");row.style.marginLeft=(depth*14)+"px";row.style.padding="7px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="5px";
+    row.append(make("span",(index+1)+". "+step.type+" — "+(step.name||step.id)));
+    const up=make("button","↑","secondary"),down=make("button","↓","secondary"),remove=make("button","Delete","secondary");
+    [up,down,remove].forEach(b=>{b.type="button";row.append(b)});
+    up.disabled=index===0;down.disabled=index===items.length-1;
+    up.addEventListener("click",()=>{[items[index-1],items[index]]=[items[index],items[index-1]];markDirty();renderDetail()});
+    down.addEventListener("click",()=>{[items[index+1],items[index]]=[items[index],items[index+1]];markDirty();renderDetail()});
+    remove.addEventListener("click",()=>{items.splice(index,1);markDirty();renderDetail()});
+    steps.append(row);if(step.children)renderSteps(step.children,depth+1);
+   });
+  };
+  renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
+ };
+ const select=id=>{state.selectedId=id;render();status("Editing a local draft. Changes are not persisted until Save action is selected.")};
+ const load=async()=>{
+  try{const data=await api("/api/v1/actions/definitions",{feedback:false});state.revision=data.revision;state.actions=data.actions;state.dirty=false;state.selectedId=state.actions[0]?.id||null;render();status("Loaded "+state.actions.length+" saved action definition(s). Definitions are inert and cannot execute.");}
+  catch(error){status("Could not load native actions: "+error.message)}
+ };
+ const newAction=()=>{
+  if(state.dirty&&!window.confirm("Discard the unsaved action draft?"))return;
+  const id="action-"+crypto.randomUUID().replaceAll("-","").slice(0,20);
+  state.actions.push({schema_version:1,id,name:"New action",group:"Default",description:"",enabled:false,options:{enabled:false,concurrent:false,always_run:false,exclude_from_history:false,random_weight:1,queue:"default"},triggers:[],subactions:[]});
+  state.selectedId=id;state.dirty=true;render();status("New unsaved action draft. It remains disabled and cannot execute.");
+ };
+ const save=async()=>{
+  const a=selected();if(!a)return;
+  a.name=byId("actions-name").value.trim();a.group=byId("actions-group").value.trim()||"Default";a.enabled=byId("actions-enabled").checked;
+  a.options={enabled:a.enabled,concurrent:byId("actions-concurrent").checked,always_run:byId("actions-always-run").checked,exclude_from_history:byId("actions-exclude-history").checked,random_weight:Number(byId("actions-weight").value),queue:byId("actions-queue").value.trim()||"default"};
+  try{const data=await api("/api/v1/actions/definitions/save",{method:"POST",body:JSON.stringify({action:a,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.dirty=false;render();status("Action saved. Definitions are stored only; no action was queued or executed.");}
+  catch(error){status(error.status===409?"Another edit changed the action store. Reload before continuing.":"Save failed: "+error.message)}
+ };
+ const remove=async()=>{
+  const a=selected();if(!a||!window.confirm("Delete the saved action definition '"+a.name+"'? This does not execute or affect any external workflow."))return;
+  try{const data=await api("/api/v1/actions/definitions/delete",{method:"POST",body:JSON.stringify({action_id:a.id,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.selectedId=state.actions[0]?.id||null;state.dirty=false;render();status("Action definition deleted.");}
+  catch(error){status(error.status===409?"Another edit changed the action store. Reload before deleting.":"Delete failed: "+error.message)}
+ };
+ byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);
+ byId("actions-search").addEventListener("input",render);
+ ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-weight"].forEach(id=>byId(id).addEventListener("input",markDirty));
+ byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
+ byId("actions-add-step").addEventListener("click",()=>{
+  const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();let config={};
+  if(type==="chat.send"||type==="chat.reply")config={message:value||" "};
+  else if(type==="delay")config={milliseconds:Number(value)};
+  else if(type==="random.number")config={minimum:0,maximum:Number(value)};
+  else if(type==="variable.set")config={name:value||"value",value:""};
+  else if(type==="action.run")config={action_id:value};
+  else if(type==="variable.increment")config={name:value||"value",amount:1};
+  else config={message:value};
+  const step={id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config};
+  a.subactions.push(step);byId("actions-step-value").value="";markDirty();renderDetail();
+ });
+ document.querySelector('[data-tab-link="actions"],#tab-actions')?.addEventListener("click",()=>{if(!state.loaded){state.loaded=true;void load()}});
+ state.loaded=false;
+})();
