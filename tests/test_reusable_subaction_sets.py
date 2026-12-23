@@ -121,3 +121,47 @@ class ReusableSubactionSetMetadataTests(unittest.TestCase):
         value["tags"] = ["valid", 4]
         with self.assertRaises(ValueError):
             validate_subaction_set(value)
+
+
+class ReusableSubactionSetElseBranchTests(unittest.TestCase):
+    def test_rejects_duplicate_ids_across_true_and_else_branches(self):
+        value = sample_set()
+        value["subactions"].append({
+            "id": "decision", "type": "condition", "enabled": True,
+            "name": "Branch", "config": {
+                "source": "variable", "name": "approved",
+                "operator": "equals", "value": True,
+            },
+            "children": [{
+                "id": "shared-child", "type": "delay", "enabled": True,
+                "name": "True wait", "config": {"milliseconds": 10},
+            }],
+            "else_children": [{
+                "id": "shared-child", "type": "delay", "enabled": True,
+                "name": "Else wait", "config": {"milliseconds": 20},
+            }],
+        })
+        with self.assertRaises(ValueError):
+            validate_subaction_set(value)
+
+    def test_preserves_unique_ids_in_nested_else_branches(self):
+        value = sample_set()
+        value["subactions"].append({
+            "id": "decision", "type": "condition", "enabled": True,
+            "name": "Branch", "config": {
+                "source": "variable", "name": "approved",
+                "operator": "equals", "value": True,
+            },
+            "children": [],
+            "else_children": [{
+                "id": "else-group", "type": "group", "enabled": True,
+                "name": "Else group", "config": {"random": False},
+                "children": [{
+                    "id": "else-delay", "type": "delay", "enabled": True,
+                    "name": "Else wait", "config": {"milliseconds": 20},
+                }],
+            }],
+        })
+        normalized = validate_subaction_set(value)
+        branch = normalized["subactions"][1]
+        self.assertEqual(branch["else_children"][0]["children"][0]["id"], "else-delay")
