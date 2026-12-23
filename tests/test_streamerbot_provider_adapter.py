@@ -24,6 +24,14 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
         self.connection.start.assert_called_once_with()
         self.connection.stop.assert_called_once_with()
 
+    def test_compatibility_sender_rejects_threaded_reply_instead_of_dropping_target(self):
+        self.connection.is_connected = True
+        result = self.adapter.send_chat(OutboundMessage(
+            "twitch", "reply", reply_parent_message_id="parent-1",
+        ))
+        self.assertEqual(result.status, "rejected")
+        self.connection.request.assert_not_called()
+
     def test_event_is_normalized_without_fabricated_platform_or_delivery_id(self):
         self.adapter.handle_event({
             "source": "Twitch", "type": "Command.Triggered",
