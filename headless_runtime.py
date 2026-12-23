@@ -2262,12 +2262,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.native_action_service.dispatch_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
-                        event_type=native_event_type,
+                        event_type="channel.subscription",
                         channel_id=data["meta"].get("channel_id"),
                         actor_id=subscription_data.get("user_id") if isinstance(subscription_data.get("user_id"), str) else None,
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
-                        data=subscription_data,
+                        data={**subscription_data, "event_type": native_event_type},
                     ),
                     safety_check=lambda: self._native_action_safety_check(generation),
                 )
