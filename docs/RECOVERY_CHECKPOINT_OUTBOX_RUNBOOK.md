@@ -188,7 +188,7 @@ To restore:
 
 1. First ensure the separate trusted anchor file is healthy and its checkpoint is independently retained. If the anchor itself is unavailable, recover it first using the anchor restoration procedure above.
 2. Obtain a complete archive exported from a previously healthy instance. Do not construct an archive from the damaged active file.
-3. Supply the external checkpoint whose full content exactly matches the separately pinned anchor. The candidate archive must contain that checkpoint's sequence and exact chain head. It may contain later records, but it cannot omit or fork the trusted prefix.
+3. Supply the external checkpoint whose full content exactly matches the separately pinned anchor. The candidate archive must end exactly at that checkpoint's sequence and chain head. Records after the trusted checkpoint are not restored because they are not covered by the independent trust anchor.
 4. In Actions → History → Invocation recovery audit, select the archive JSON file and provide the independently retained checkpoint in the checkpoint field. Preview the restore and review the archive digest, record count, trusted sequence and active-file fingerprint.
 5. Confirm **Restore audit chain** only after reviewing the preview. The preview binds the archive digest, trusted checkpoint and exact active-file state. Any changed input or active file invalidates it.
 6. The application preserves the active audit file as private evidence, writes the fully validated archive through an exclusive temporary file, fsyncs it, atomically replaces the active file using a pinned directory descriptor, and fsyncs the directory.
