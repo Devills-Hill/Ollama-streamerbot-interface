@@ -6161,6 +6161,7 @@ void initialiseDashboardAccess();
    line("Shutdown wait",scheduler.last_shutdown_wait_timed_out?"A previous wait timed out":"No timeout recorded");
    line("Queue shutdown mode",scheduler.draining?"Draining pending jobs":"Cancel pending jobs on shutdown");
    line("Job retention",(scheduler.retained_job_records??0)+" / "+(scheduler.retention_capacity??2000)+" records");
+   line("Invocation journal",scheduler.invocation_journal_enabled===true?(scheduler.invocation_journal_degraded===true?"Degraded — new actions are blocked if durable admission fails":"Enabled and healthy"):"Disabled");
    if(Array.isArray(scheduler.degraded_reasons)&&scheduler.degraded_reasons.length)line("Scheduler warnings",scheduler.degraded_reasons.join(", "));
    line("History persistence",history.status||"unknown");
    line("History writes",(history.write_attempts??0)+" attempts · "+(history.write_failures??0)+" failures");
