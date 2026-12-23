@@ -5343,6 +5343,7 @@ void initialiseDashboardAccess();
  const refreshClipboardControls=()=>{
   const has=Boolean(state.clipboard&&selected());
   ["actions-paste-trigger","actions-paste-subaction"].forEach(id=>{const node=byId(id);if(node)node.disabled=!has||state.clipboard.kind!==(id.endsWith("trigger")?"trigger":"subaction")});
+  document.querySelectorAll("[data-clipboard-paste]").forEach(node=>{node.disabled=!has||state.clipboard.kind!==node.dataset.clipboardPaste});
  };
  const copyEditorItem=(kind,item,items,index,cut=false)=>{
   state.clipboard={kind,mode:cut?"cut":"copy",item:JSON.parse(JSON.stringify(item))};
@@ -5518,7 +5519,7 @@ void initialiseDashboardAccess();
    [copyTrigger,cutTrigger,pasteTrigger].forEach(button=>{button.type="button";actions.append(button)});
    copyTrigger.addEventListener("click",()=>copyEditorItem("trigger",trigger,a.triggers,index,false));
    cutTrigger.addEventListener("click",()=>copyEditorItem("trigger",trigger,a.triggers,index,true));
-   pasteTrigger.disabled=!state.clipboard||state.clipboard.kind!=="trigger";pasteTrigger.addEventListener("click",()=>pasteEditorItem("trigger",a.triggers,index+1));
+   pasteTrigger.dataset.clipboardPaste="trigger";pasteTrigger.disabled=!state.clipboard||state.clipboard.kind!=="trigger";pasteTrigger.addEventListener("click",()=>pasteEditorItem("trigger",a.triggers,index+1));
    const apply=make("button","Apply trigger filters","secondary");apply.type="button";apply.addEventListener("click",()=>{try{trigger.config=readConfig();markDirty();status("Trigger filters updated in the draft.")}catch(error){status("Invalid trigger configuration: "+error.message)}});
    const up=make("button","Move up","secondary"),down=make("button","Move down","secondary"),duplicate=make("button","Duplicate trigger","secondary"),remove=make("button","Remove trigger","secondary");
    [up,down,duplicate,remove].forEach(button=>{button.type="button";actions.append(button)});
@@ -5561,7 +5562,7 @@ void initialiseDashboardAccess();
     [up,down,duplicate,copyStep,cutStep,pasteStep,remove].forEach(b=>{b.type="button";controls.append(b)});
     copyStep.addEventListener("click",()=>copyEditorItem("subaction",step,items,index,false));
     cutStep.addEventListener("click",()=>copyEditorItem("subaction",step,items,index,true));
-    pasteStep.disabled=!state.clipboard||state.clipboard.kind!=="subaction";pasteStep.addEventListener("click",()=>pasteEditorItem("subaction",items,index+1));
+    pasteStep.dataset.clipboardPaste="subaction";pasteStep.disabled=!state.clipboard||state.clipboard.kind!=="subaction";pasteStep.addEventListener("click",()=>pasteEditorItem("subaction",items,index+1));
     up.disabled=index===0;down.disabled=index===items.length-1;
     up.addEventListener("click",()=>{[items[index-1],items[index]]=[items[index],items[index-1]];markDirty();renderDetail()});
     down.addEventListener("click",()=>{[items[index+1],items[index]]=[items[index],items[index+1]];markDirty();renderDetail()});
