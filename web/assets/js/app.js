@@ -5425,11 +5425,12 @@ void initialiseDashboardAccess();
    known.forEach(item=>{const button=make("button",item.label,"secondary");button.type="button";button.disabled=!selected();button.addEventListener("click",()=>quickAddStep(item.type));root.append(button)});
   });
  };
+ const findNestedStep=(items,id)=>{for(const step of items||[]){if(step.id===id)return step;const found=findNestedStep(step.children,id)||findNestedStep(step.else_children,id);if(found)return found}return null};
  const quickAddStep=type=>{
   const action=selected();if(!action)return;
   let target=action.subactions;
-  if(state.targetElseId){const find=items=>{for(const step of items){if(step.id===state.targetElseId){step.else_children=step.else_children||[];return step.else_children}const found=find(step.children||[]);if(found)return found}return null};target=find(action.subactions)||action.subactions;state.targetElseId=null}
-  else if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(action.subactions)||action.subactions;state.targetGroupId=null}
+  if(state.targetElseId){const parent=findNestedStep(action.subactions,state.targetElseId);if(parent){parent.else_children=parent.else_children||[];target=parent.else_children}state.targetElseId=null}
+  else if(state.targetGroupId){const parent=findNestedStep(action.subactions,state.targetGroupId);if(parent&&Array.isArray(parent.children))target=parent.children;state.targetGroupId=null}
   appendStep(target,type,"");markDirty();renderDetail();
  };
 
@@ -5782,15 +5783,17 @@ void initialiseDashboardAccess();
  const regenerateSubactionIds=items=>items.forEach(node=>{
   node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
   if(Array.isArray(node.children))regenerateSubactionIds(node.children);
+  if(Array.isArray(node.else_children))regenerateSubactionIds(node.else_children);
  });
  const collectSelectedSetSteps=(items)=>{
   const result=[];
-  items.forEach(step=>{
-   const selected=state.selectedSetStepIds.has(step.id);
-   if(selected){result.push(JSON.parse(JSON.stringify(step)));return}
-   if(step.type==="group"&&Array.isArray(step.children)){
-    const children=collectSelectedSetSteps(step.children);
-    if(children.length){const shell=JSON.parse(JSON.stringify(step));shell.children=children;result.push(shell)}
+  (items||[]).forEach(step=>{
+   if(state.selectedSetStepIds.has(step.id)){result.push(JSON.parse(JSON.stringify(step)));return}
+   if(step.type==="group"||step.type==="condition"){
+    const shell=JSON.parse(JSON.stringify(step));
+    shell.children=collectSelectedSetSteps(step.children||[]);
+    if(step.type==="condition")shell.else_children=collectSelectedSetSteps(step.else_children||[]);
+    if(shell.children.length||(Array.isArray(shell.else_children)&&shell.else_children.length))result.push(shell);
    }
   });
   return result;
@@ -6017,12 +6020,12 @@ void initialiseDashboardAccess();
  renderSubactionHelp(byId("actions-step-type").value);
  byId("actions-add-step").addEventListener("click",()=>{
   const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();
-  let target=a.subactions;if(state.targetElseId){const find=items=>{for(const step of items){if(step.id===state.targetElseId){step.else_children=step.else_children||[];return step.else_children}const found=find(step.children||[]);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetElseId=null}else if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetGroupId=null}
+  let target=a.subactions;if(state.targetElseId){const parent=findNestedStep(a.subactions,state.targetElseId);if(parent){parent.else_children=parent.else_children||[];target=parent.else_children}state.targetElseId=null}else if(state.targetGroupId){const parent=findNestedStep(a.subactions,state.targetGroupId);if(parent&&Array.isArray(parent.children))target=parent.children;state.targetGroupId=null}
   appendStep(target,type,value);byId("actions-step-value").value="";markDirty();renderDetail();
  });
  byId("actions-add-group").addEventListener("click",()=>{
   const a=selected();if(!a)return;const group={id:"group-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"group",enabled:true,name:"New group",config:{random:false},children:[]};
-  let target=a.subactions;if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetGroupId=null}
+  let target=a.subactions;if(state.targetGroupId){const parent=findNestedStep(a.subactions,state.targetGroupId);if(parent&&Array.isArray(parent.children))target=parent.children;state.targetGroupId=null}
   target.push(group);markDirty();renderDetail();
  });
  renderQuickAdd();
