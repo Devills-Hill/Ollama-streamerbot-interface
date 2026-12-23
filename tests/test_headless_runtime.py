@@ -1591,6 +1591,30 @@ class HeadlessRuntimeTests(unittest.TestCase):
         send.assert_not_called()
 
 
+    def test_runtime_routes_transport_events_through_provider_adapter(self):
+        runtime = self.make_runtime()
+        runtime._ensure_background_workers = Mock()
+        runtime._reset_stream_context = Mock()
+        with patch("headless_runtime.StreamerBotConnection") as connection_class, \\
+             patch("headless_runtime.threading.Thread"):
+            runtime.start()
+            connection = connection_class.return_value
+            connection.start.assert_called_once_with()
+            self.assertIsNotNone(runtime.provider_adapter)
+            connection_class.call_args.kwargs["on_event"]({
+                "timestamp": "2026-12-23T12:00:00Z",
+                "source": "Twitch",
+                "type": "ChatMessage",
+                "data": {"message": {"message": "hello"}},
+                "raw": {},
+            })
+        queued, generation = runtime.event_queue.get_nowait()
+        self.assertEqual(queued["source"], "Twitch")
+        self.assertEqual(queued["type"], "ChatMessage")
+        self.assertEqual(queued["data"]["message"]["message"], "hello")
+        self.assertEqual(generation, runtime.session_generation)
+        self.assertNotIn("raw", queued)
+
     def test_streamerbot_environment_host_and_port_are_used_as_default_url(self):
         runtime = self.make_runtime()
         runtime._ensure_background_workers = Mock()
