@@ -9770,3 +9770,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Integers accept signed values and reject booleans; booleans require actual booleans. Timestamp strings remain unparsed. Action trigger variables are not WebSocket schema; JSONSchemaFaker examples are synthetic, not live packets.
 - Added adversarial regression coverage for URL/email redaction and trust labels across every retained field class. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.MemberMileStone`.
+
+
+### V1.3 field-level audit reconciliation — `YouTube.MemberMileStone`
+
+- Re-opened the exact official WebSocket page: https://docs.streamer.bot/api/websocket/events/youtube/member-mile-stone
+- Confirmed draft-04 `YouTubeMemberMilestoneEvent`, root object and both nested definitions with `additionalProperties:false`. Root fields: nullable `user`, nullable `eventId`, string `publishedAt`, nullable `broadcast`, boolean `isTest`, integer `months`, nullable strings `levelName` and `message`. There are no root or nested `required` arrays; rendered Properties “required” labels do not establish JSON Schema requiredness.
+- `YouTubeBaseUser`: nullable string `id/login/name/url/profileImageUrl`, string `type`, four boolean role flags. `YouTubeBroadcastWebsocketData`: nullable string resource metadata, five timestamp-like strings without declared formats, nullable string-array tags.
+- Role map: `data.user` is the membership milestone member; broadcast is channel/resource context only. No gifter, purchaser, recipient or moderator actor role is established. Null/malformed values remain unknown; no cross-role substitution.
+- **Trust-boundary discrepancy found and fixed:** user role flags, `isTest` and `months` were retained without explicit untrusted labels. All retained provider-controlled values now carry untrusted labels; URL/email-shaped text is redacted across retained strings and tags. User profile/image URLs remain withheld.
+- `months` accepts signed integers and rejects booleans. Timestamp strings remain unparsed. Action trigger variables are not WebSocket schema; JSONSchemaFaker examples are synthetic, not live packets.
+- Added adversarial regression coverage for redaction and trust labels on user flags, test flag, months, tags and message text. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.MembershipGift`.
