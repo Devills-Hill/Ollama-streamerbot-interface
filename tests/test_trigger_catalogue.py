@@ -14,7 +14,7 @@ class NativeTriggerCatalogueTests(unittest.TestCase):
         self.assertEqual(by_type["channel.raid"]["category"], "Channel")
         self.assertEqual(by_type["stream.offline"]["status"], "supported_with_safety_gate")
         self.assertEqual(by_type["timer.interval"]["status"], "configuration_only")
-        self.assertEqual(by_type["manual"]["status"], "configuration_only")
+        self.assertEqual(by_type["manual"]["status"], "supported")
         self.assertTrue(all(item["description"] and isinstance(item["fields"], list) for item in items))
 
     def test_catalogue_returns_detached_field_schemas(self):
