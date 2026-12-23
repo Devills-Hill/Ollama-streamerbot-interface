@@ -244,6 +244,36 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual(evidence[0].read_bytes(), original)
             self.assertEqual(sentinel.snapshot()["status"], "unavailable")
 
+    def test_unavailable_restore_detects_parent_directory_substitution(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "data"
+            root.mkdir()
+            moved = Path(directory) / "data-original"
+            other = Path(directory) / "replacement"
+            other.mkdir()
+            active = root / "recovery-checkpoint-outbox.json"
+            active.write_bytes(b"corrupt")
+            active.chmod(0o600)
+            backup_source = RecoveryCheckpointOutbox(Path(directory) / "source.json")
+            backup_source.enqueue(CHECKPOINT)
+            backup = backup_source.export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            real_replace = os.replace
+            def swap_parent_then_replace(src, dst, **kwargs):
+                root.rename(moved)
+                root.symlink_to(other, target_is_directory=True)
+                return real_replace(src, dst, **kwargs)
+            with patch("recovery_checkpoint_outbox.os.replace", side_effect=swap_parent_then_replace):
+                with self.assertRaises(OSError):
+                    sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertEqual(sentinel.snapshot()["status"], "degraded")
+            self.assertTrue(sentinel.snapshot()["restart_required"])
+            installed = RecoveryCheckpointOutbox(moved / "recovery-checkpoint-outbox.json")
+            self.assertEqual(installed.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
+            self.assertFalse((other / "recovery-checkpoint-outbox.json").exists())
+
     def test_unavailable_restore_directory_fsync_failure_after_replace_requires_restart(self):
         from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
         with tempfile.TemporaryDirectory() as directory:
