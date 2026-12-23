@@ -454,6 +454,10 @@ class ActionGroupImportPreviewTests(unittest.TestCase):
                       "group": "Chat", "actions": [sample_action()]}
             with self.assertRaisesRegex(ValueError, "Conflict policy"):
                 store.preview_group_import(bundle, conflict="merge")
+            with self.assertRaisesRegex(ValueError, "Conflict policy"):
+                store.preview_group_import(bundle, conflict=[])
+            with self.assertRaisesRegex(ValueError, "schema version"):
+                store.preview_group_import(dict(bundle, schema_version=True))
 
 
 class ActionGroupPortabilityTests(unittest.TestCase):
