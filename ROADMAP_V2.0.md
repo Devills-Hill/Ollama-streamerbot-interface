@@ -3009,3 +3009,14 @@ Safety invariant: once any journal write fails, the scheduler remains admission-
 - [ ] Execute journal, webapp and dashboard tests locally; verify recovery after fixing filesystem permissions and after replacing a corrupt journal with a verified backup. No GitHub Actions.
 
 Recovery boundary: an unavailable journal is not evidence that there were no interrupted invocations. The dashboard must not display an empty journal as a clean recovery; new action admissions remain blocked until the journal can be safely opened and startup reconciliation completes.
+
+
+### Native Actions — explicit restart boundary for journal recovery — December 23, 2026
+
+- [x] Expose a dedicated scheduler lifecycle diagnostic when journal recovery requires a fresh scheduler/process instance.
+- [x] Set the diagnostic for startup-unavailable journals and keep it sticky after any journal persistence failure.
+- [x] Add regression coverage proving unavailable journals remain admission-closed and recovery is not implied by an in-memory status change.
+- [ ] Recovery remains restart-based: repair or restore the durable journal, restart the application, and allow journal initialization to validate and reconcile pending/running records as interrupted before creating a healthy scheduler.
+- [ ] Execute scheduler/journal/API tests locally and verify the full repair-and-restart procedure. No GitHub Actions.
+
+Safety boundary: the running scheduler never hot-swaps an unavailable or degraded journal. A repaired file alone does not reopen admissions; only a new process startup can establish a fresh validated journal and scheduler pair. No interrupted invocation is replayed.
