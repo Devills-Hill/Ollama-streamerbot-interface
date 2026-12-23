@@ -322,3 +322,10 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Random-value substitutions now reject NaN, infinities and values outside the same absolute range enforced by the RNG profile schema, in addition to existing name/type checks.
 - [x] Added regression tests for non-finite/unbounded random values and non-scalar/non-finite context values.
 - [ ] Focused Python tests remain unexecuted in this environment. This is output validation hardening only; it does not connect command dispatch or remove the Python passthrough. Provider delivery identity remains unresolved. No GitHub Actions were used.
+
+
+### December 23, 2026 — Authoritative RNG orchestration boundary
+- [x] Extended `NativeDispatchService` with an explicitly injected persistent `EventRollStore`. After the eligibility gate accepts an event, the service creates the configured random values using the provider delivery ID and attaches them to the typed context before handing it to the response processor.
+- [x] Caller-supplied `context.random_values` are discarded; unconfigured profiles receive an empty RNG context. Configured RNG profiles fail closed if persistent RNG storage is unavailable or generation/cache validation fails.
+- [x] Added regression coverage for caller-value forgery, restart/retry reuse through the persistent roll store, and missing-store suppression.
+- [ ] This connects RNG only inside the transport-independent service primitive; the service is still not wired to live Streamer.bot events, inference or outbound delivery. The provider delivery ID remains unverified, so no runtime caller may supply the generic command `id` as a substitute. Focused tests remain unexecuted; no GitHub Actions were used.
