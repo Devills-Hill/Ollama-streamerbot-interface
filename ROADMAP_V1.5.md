@@ -927,3 +927,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add static regression coverage for native mode detection and stream-state diagnostics.
 - [ ] Execute dashboard/webapp regression tests and browser interaction checks locally; not run in this remote session. No GitHub Actions.
 - [ ] Next: implement native Twitch follow EventSub subscription, normalization, mapping and runtime routing, then proceed to subscription/raid/reward events. Complete native Actions output executors remains a parallel milestone.
+
+
+### Native Twitch follow EventSub v2 — December 23, 2026
+- [x] Add a version-2 `channel.follow` WebSocket subscription scoped to the configured broadcaster and authorized moderator account.
+- [x] Validate follow notifications against the exact broadcaster identity, real EventSub delivery ID, follower ID/login/display name and followed timestamp before normalization.
+- [x] Dispatch follow notifications through the WebSocket callback and preserve provider, channel, actor and delivery identity in the runtime event mapping.
+- [x] Route native follow events into the native action trigger router using the existing live-stream, session, action-enabled, Offline mode and emergency-stop safety interlocks.
+- [x] Request Twitch `moderator:read:followers` during user OAuth and require it before starting native EventSub; existing authorizations must reconnect and grant the added permission.
+- [x] Advertise the native `channel.follow` capability and add fixture coverage for subscription body, normalization, broadcaster mismatch, websocket delivery, mapping and action dispatch.
+- [ ] Tests are committed but have not been executed in this remote session. No live Twitch OAuth/EventSub acceptance or browser test has been performed. No GitHub Actions.
+- [ ] Next: implement native subscription notifications, then raids and reward redemptions; review OAuth migration messaging and capability behavior when individual event scopes are unavailable.
