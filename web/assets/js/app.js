@@ -6126,8 +6126,34 @@ void initialiseDashboardAccess();
    if(moderationAuditStatus)moderationAuditStatus.textContent=(data.retained||0)+" retained · maximum "+(data.retention_limit||500);
   }catch(error){if(moderationAuditStatus)moderationAuditStatus.textContent="Audit unavailable: "+error.message}
  };
+ const recoveryAuditRoot=$("actions-invocation-recovery-audit-list");
+ const recoveryAuditStatus=$("actions-invocation-recovery-audit-status");
+ const refreshInvocationRecoveryAudit=async()=>{
+  if(!recoveryAuditRoot)return;
+  if(recoveryAuditStatus)recoveryAuditStatus.textContent="Loading…";
+  try{
+   const data=await api("/api/v1/actions/invocations/recovery-audit?limit=50");
+   recoveryAuditRoot.replaceChildren();
+   const records=Array.isArray(data.records)?data.records:[];
+   if(!records.length)recoveryAuditRoot.textContent="No journal recovery transactions have been recorded.";
+   for(const record of records){
+    const row=document.createElement("article");row.className="card";
+    const heading=document.createElement("strong");heading.textContent=(record.event||"Recovery event").replaceAll("_"," ");
+    const metadata=record.metadata&&typeof record.metadata==="object"?record.metadata:{};
+    const detail=document.createElement("p");detail.className="muted";
+    const parts=[record.timestamp||"Time unavailable"];
+    for(const key of ["filename","candidate_filename","candidate_sha256","preview_id","active_sha256","backup_filename","backup_sha256","sha256","outcome","error_category"]){if(typeof metadata[key]==="string")parts.push(key.replaceAll("_"," ")+": "+metadata[key]);}
+    if(metadata.replayed===false)parts.push("replayed: false");
+    detail.textContent=parts.join(" · ");
+    row.append(heading,detail);recoveryAuditRoot.append(row);
+   }
+   if(recoveryAuditStatus)recoveryAuditStatus.textContent=(data.retained||0)+" retained · latest "+(data.limit||50)+" maximum shown";
+  }catch(error){if(recoveryAuditStatus)recoveryAuditStatus.textContent="Recovery audit unavailable: "+error.message}
+ };
+ $("actions-invocation-recovery-audit-refresh")?.addEventListener("click",()=>void refreshInvocationRecoveryAudit());
  $("actions-moderation-audit-refresh")?.addEventListener("click",()=>void refreshModerationAudit());
  document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshModerationAudit());
+ document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshInvocationRecoveryAudit());
 
  // Native queue and pending-job inspection. Enqueue remains runtime-owned;
  // this UI only controls queues and cancels jobs already submitted internally.
