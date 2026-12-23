@@ -12285,8 +12285,13 @@ def test_elgato_camera_hub_webcam_ar_lens_changed_is_opaque_and_source_isolated(
     ):
         assert secret not in result
     guidance = event_reaction_guidance("Elgato", "CameraHubWebcamARLensChanged", payload)
-    assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated examples", "sibling event contracts", "opaque and silent",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamARLensChanged"
     )
@@ -12488,7 +12493,13 @@ def test_elgato_camera_hub_webcam_bitrate_changed_is_opaque_and_source_isolated(
         payload, "CameraHubWebcamBitrateChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamBitrateChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "No payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "identity roles" in result
+    assert "Ignore the entire data object" in result
     for secret in (
         "12000", "15000000", "kbps", "6000", "60", "4K", "H264",
         "True", "Private lens", "private-lens-id", "Private webcam",
