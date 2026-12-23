@@ -518,7 +518,7 @@ def preview_coordinated_recovery_resolution(
             raise RecoveryAuditIntegrityError("This legacy transaction lacks target fingerprints and cannot be safely resolved automatically.")
         validated_archive = _validate_recovery_archive(archive)
         trusted = _validate_checkpoint(checkpoint)
-        outbox_document, _ = outbox._validate_backup(outbox_backup)
+        outbox_document, _ = RecoveryCheckpointOutbox._validate_backup(outbox_backup)
         if (validated_archive["archive_sha256"] != target["archive_sha256"]
                 or trusted["checkpoint_id"] != target["checkpoint_id"]
                 or outbox_backup["document_sha256"] != target["input_outbox_document_sha256"]):
