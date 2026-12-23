@@ -5347,7 +5347,7 @@ void initialiseDashboardAccess();
 
  const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
  const selectionSet=kind=>kind==="trigger"?state.selectedTriggerIds:state.selectedSubactionIds;
- const collectIds=(items,kind,result=[])=>{for(const item of items||[]){result.push(item.id);if(kind==="subaction"&&Array.isArray(item.children))collectIds(item.children,kind,result)}return result};
+ const collectIds=(items,kind,result=[])=>{for(const item of items||[]){result.push(item.id);if(kind==="subaction"){if(Array.isArray(item.children))collectIds(item.children,kind,result);if(Array.isArray(item.else_children))collectIds(item.else_children,kind,result)}}return result};
  const refreshBulkControls=()=>{
   const action=selected();
   ["trigger","subaction"].forEach(kind=>{
@@ -5362,7 +5362,7 @@ void initialiseDashboardAccess();
   const action=selected();if(!action)return;
   const set=selectionSet(kind);if(!set.size)return;
   const process=items=>{
-   if(kind==="subaction")items.slice().forEach(item=>{if(Array.isArray(item.children))process(item.children)});
+   if(kind==="subaction")items.slice().forEach(item=>{if(Array.isArray(item.children))process(item.children);if(Array.isArray(item.else_children))process(item.else_children)});
    if(operation==="delete"){for(let i=items.length-1;i>=0;i--)if(set.has(items[i].id))items.splice(i,1)}
    else if(operation==="up"){for(let i=1;i<items.length;i++)if(set.has(items[i].id)&&!set.has(items[i-1].id))[items[i-1],items[i]]=[items[i],items[i-1]]}
    else if(operation==="down"){for(let i=items.length-2;i>=0;i--)if(set.has(items[i].id)&&!set.has(items[i+1].id))[items[i],items[i+1]]=[items[i+1],items[i]]}
@@ -5387,7 +5387,7 @@ void initialiseDashboardAccess();
  const regenerateClipboardIds=(item,kind)=>{
   if(kind==="trigger")item.id="trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
   else{
-   const visit=node=>{node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);if(Array.isArray(node.children))node.children.forEach(visit)};
+   const visit=node=>{node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);if(Array.isArray(node.children))node.children.forEach(visit);if(Array.isArray(node.else_children))node.else_children.forEach(visit)};
    visit(item);
   }
   return item;
