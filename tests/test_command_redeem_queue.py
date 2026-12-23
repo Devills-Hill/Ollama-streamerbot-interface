@@ -81,6 +81,14 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertEqual(dispatch.size, 0)
         dispatch._queue.join()
 
+    def test_generic_worker_failure_releases_delivery_for_retry(self):
+        dispatch = BoundedDispatchQueue()
+        self.assertTrue(dispatch.submit("retry-id", {}, {})[0])
+        self.assertFalse(dispatch.run_one(
+            lambda _: (_ for _ in ()).throw(RuntimeError("temporary"))))
+        self.assertEqual(dispatch.submit("retry-id", {}, {}), (True, "queued"))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+
     def test_handler_exception_does_not_leave_queue_task_unfinished(self):
         dispatch = BoundedDispatchQueue()
         dispatch.submit("provider-1", {}, {})
