@@ -147,6 +147,14 @@ class NativeActionsEditorTests(unittest.TestCase):
         self.assertIn("Random result variable", script)
         self.assertIn("Nested action arguments JSON", script)
 
+    def test_native_log_write_editor_has_message_and_level_controls(self):
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('step.type==="log.write"', script)
+        self.assertIn("Log message (supports ${variable} interpolation)", script)
+        self.assertIn('["warning","Warning"]', script)
+        self.assertIn('["error","Error"]', script)
+
     def test_native_reward_trigger_editor_exposes_typed_filters(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
