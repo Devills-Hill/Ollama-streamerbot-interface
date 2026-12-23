@@ -32,6 +32,7 @@ class ModerationAuditStore:
     def _fingerprint_key(self) -> bytes:
         """Load or create a private per-installation key used to prevent offline ID guessing."""
         key_path = self.path.with_name(self.path.name + ".key")
+        key_path.parent.mkdir(parents=True, exist_ok=True)
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
         try:
             fd = os.open(key_path, flags)
@@ -58,7 +59,8 @@ class ModerationAuditStore:
                 raise
         try:
             info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_size != 32:
+            if (not stat.S_ISREG(info.st_mode) or info.st_size != 32
+                    or (hasattr(os, "getuid") and info.st_mode & 0o077)):
                 raise ValueError("Moderation audit fingerprint key is invalid.")
             with os.fdopen(fd, "rb") as stream:
                 key = stream.read(33)
@@ -92,10 +94,12 @@ class ModerationAuditStore:
                     or not isinstance(record["id"], str) or len(record["id"]) != 32
                     or any(ch not in "0123456789abcdef" for ch in record["id"])
                     or not isinstance(record["timestamp"], str) or len(record["timestamp"]) > 40
+                    or not isinstance(record["operation"], str)
                     or record["operation"] not in _ALLOWED_OPERATIONS
                     or not isinstance(record["target_fingerprint"], str)
                     or len(record["target_fingerprint"]) != 16
                     or any(ch not in "0123456789abcdef" for ch in record["target_fingerprint"])
+                    or not isinstance(record["status"], str)
                     or record["status"] not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}):
                 raise ValueError("Moderation audit record is invalid.")
         return doc
