@@ -9659,7 +9659,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Crosshair enabled/disabled state, settings, prompter, chapter, script, channel, device, user, owner, broadcaster, identifiers, content, timestamp and all other facts remain unknown. Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket schemas.
 - Regression assertions now verify the documentation disposition, whole-payload suppression, injected state/settings and identity/content fields, malformed/null payloads, source isolation and public-reaction prohibition. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque field-level traceability disposition only.
-- **Next sequential field-level event:** `Elgato.CameraHubPrompterCrosshairEnabled`.
+- **Next sequential field-level event:** `Elgato.CameraHubPrompterSelectedScriptChanged` (CrosshairEnabled and the intervening crosshair/font/typography events already have field-level traceability entries).
 
 
 ### V1.3 field-level audit reconciliation — `Twitch.UserTimedOut`
@@ -10101,3 +10101,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Extended the schema-traceability regression with a hostile event name containing prompt-injection text, a URL and an email; assertions verify explicit untrusted labeling and redaction. Existing cases continue to cover nullable/invalid values, strict boolean typing, opaque nested args, ignored undocumented properties and exact source/event isolation.
 - Tests were added but not executed. No live packet acceptance is claimed.
 - **Next field-level event:** `DonorDrive.Donation`.
+
+### V1.3 field-level traceability refresh — `Elgato.CameraHubPrompterSelectedScriptChanged` (safely opaque)
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-prompter-selected-script-changed. It explicitly says **No Schema Available** and provides only a generic client subscription/logging example that prints source/type and data.
+- No payload properties, required fields, primitive types, nullability rules or identity roles can be established. The entire `data` object is ignored; the event remains opaque and silent.
+- Selected/current/previous script, script name/identifier/count, selection state, prompter, chapter, channel, device, user, owner, broadcaster, content, timestamp and all other payload facts remain unknown. Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema.
+- Strengthened the exact-source context and event guidance to state the official no-schema disposition, whole-payload suppression and prohibition on public reaction. Extended the existing adversarial regression to assert the documentation facts and include a boolean malformed-payload shape; existing assertions cover injected script/device/identity/content facts, malformed values and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `Elgato.CameraHubPrompterVerticalMarginChanged`.
