@@ -1379,3 +1379,8 @@
 ### December 23, 2026 — Command subscription planning foundation
 - [x] Backend planner can determine when a verified Command.Triggered subscription is needed for enabled native command profiles while preserving existing subscriptions.
 - [ ] Runtime/reconnect reconciliation and UI visibility of effective native subscriptions remain outstanding. No live dispatch or output path is connected.
+
+
+### December 23, 2026 — Runtime subscription reconciliation
+- [x] Runtime now reconciles enabled native command profiles against the live Streamer.bot event catalog after capability discovery, including reconnects, and requires a matching Subscribe acknowledgement.
+- [ ] The workspace does not yet display effective/acknowledged native subscription state or trigger immediate reconciliation after profile edits. Typed event handling and output remain disconnected.
