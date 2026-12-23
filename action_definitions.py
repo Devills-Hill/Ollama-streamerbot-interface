@@ -87,6 +87,12 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         step = {"id": step_id, "type": kind, "enabled": enabled,
                 "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
                 "config": config, "weight": weight}
+        if kind == "chat.reply":
+            message = config.get("message")
+            if not isinstance(message, str) or not message.strip() or len(message) > 500:
+                raise ValueError("Chat reply requires a non-empty message of at most 500 characters.")
+            if set(config) - {"message"}:
+                raise ValueError("Chat reply contains unsupported configuration fields.")
         if kind == "chat.send":
             message = config.get("message")
             if not isinstance(message, str) or not message.strip() or len(message) > 1000:
