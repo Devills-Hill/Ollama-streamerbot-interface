@@ -312,6 +312,43 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             clock=lambda: 100.0, sleeper=lambda delay: None,
         )
 
+    def test_broadcaster_subscription_events_use_separate_authorized_client(self):
+        class BroadcasterSubscriptions:
+            def __init__(self): self.calls = []
+            def subscribe_channel_subscriptions(self, **kwargs):
+                self.calls.append(kwargs)
+                return {"channel.subscribe": {"status": "enabled"}}
+        broadcaster = BroadcasterSubscriptions()
+        self.client.broadcaster_subscription_client = broadcaster
+        result = self.client._subscribe("session-1")
+        self.assertEqual(broadcaster.calls, [{
+            "broadcaster_user_id": "channel-1", "session_id": "session-1",
+        }])
+        self.assertIn("channel_subscriptions", result)
+
+    def test_subscription_notification_is_broadcaster_bound_and_normalized(self):
+        from twitch_eventsub import normalize_subscription_notification
+        frame = {
+            "metadata": {"message_id": "sub-event-1", "message_type": "notification",
+                         "subscription_type": "channel.subscription.message",
+                         "message_timestamp": "2026-12-23T12:10:00Z"},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+                "cumulative_months": 4, "message": {"text": "Thanks!"},
+            }},
+        }
+        event = normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.subscription.message")
+        self.assertEqual(event.actor_id, "viewer-1")
+        self.assertEqual(event.delivery_id, "sub-event-1")
+        self.assertEqual(event.data["message"]["text"], "Thanks!")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="other")
+        frame["metadata"]["subscription_type"] = []
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
     def test_stop_is_safe_when_called_from_worker_thread(self):
         self.client._thread = threading.current_thread()
         self.client.stop()
