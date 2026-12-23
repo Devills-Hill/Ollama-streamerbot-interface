@@ -254,3 +254,13 @@ The earlier statement that V1.5 implementation had not started was accurate at t
 - [x] Updated runtime regression coverage for delivery through the adapter; legacy test-injected connections are adopted behind the adapter boundary.
 - [ ] Execute provider-contract, adapter, registry and headless-runtime tests; no tests have been run in this remote session.
 - [ ] This is an output seam around the existing transport, not native platform delivery. Other runtime operations still call provider-specific request APIs. Native Twitch auth/chat/EventSub, provider selection, startup without the compatibility provider, and V1.4 live acceptance remain outstanding. No GitHub Actions were used.
+
+
+## Provider-neutral viewer identity and lookup — December 23, 2026
+
+- [x] Added the `ViewerIdentity` contract with provider, platform, stable user ID and optional login/display name; identifiers are bounded and validated.
+- [x] Moved active-viewer lookup and provider-specific response parsing into the compatibility adapter. Login matching is case-insensitive and preferred over display-name matching; ambiguous display names and malformed catalogs fail closed.
+- [x] Runtime `resolve_twitch_user_id` now delegates through the adapter and returns only the stable user ID needed by existing viewer-memory/command flows.
+- [x] Added contract and adapter tests for identity validation, login precedence, platform isolation, ambiguous display names and malformed responses. Existing runtime compatibility tests remain in place.
+- [ ] Execute provider-contract, adapter and headless-runtime tests; they have not been run in this remote session.
+- [ ] This is a provider-neutral domain result over the existing active-viewer API, not native identity resolution. The compatibility provider still supplies the active viewer list; direct Twitch API identity lookup, OAuth scopes, viewer-not-in-active-list handling and non-Twitch resolvers remain open. Other provider-specific action requests and startup dependencies remain. No GitHub Actions were used.
