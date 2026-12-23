@@ -7933,10 +7933,10 @@ def _youtube_statistics_updated_context(data: dict | None) -> str:
                   "favoriteCount", "likeCount", "viewCount"):
         value = data.get(field)
         if integer(value):
-            parts.append(f"statistics.{field}={value}")
+            parts.append(f"UNTRUSTED statistics.{field}={value}")
     is_test = data.get("isTest")
     if isinstance(is_test, bool):
-        parts.append(f"isTest={str(is_test).lower()}")
+        parts.append(f"UNTRUSTED isTest={str(is_test).lower()}")
     return "; ".join(parts)[:1800]
 
 
