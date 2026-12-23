@@ -4207,3 +4207,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Clear pending ELSE or group insertion destinations when their target node was removed or no longer supports that destination in the restored snapshot.
 - [x] Refresh bulk controls after reconciliation while preserving still-valid selections and insertion targets.
 - [ ] Browser-check undo/redo across nested TRUE/ELSE/group edits, including deleting and restoring selected targets; verify no stale bulk selection or insertion destination affects subsequent edits. Execute focused editor tests locally. No GitHub Actions.
+
+
+## Native Actions — undo/redo metadata and selection regression coverage — December 24, 2026
+
+- [x] Verify action metadata and execution options are part of the JSON draft snapshot and are restored through the same snapshot path as triggers and sub-actions.
+- [x] Verify metadata input handlers synchronize draft values before recording undo history, so undo/redo covers name, group, queue, enabled state and execution options.
+- [x] Add focused source-contract regression coverage for metadata snapshots, recursive reusable-set selection pruning, trigger selection pruning and invalid nested insertion targets.
+- [ ] Execute the focused undo/redo regression test and browser-check metadata edits followed by undo/redo, including nested reusable-set selections. No GitHub Actions.
