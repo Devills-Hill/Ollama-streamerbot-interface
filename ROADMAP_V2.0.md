@@ -3808,3 +3808,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Document the workflow and explicitly block automated finalization for legacy markers or components that do not match.
 - [ ] Design a separately preview-bound component-specific continuation workflow for a genuinely missing component; preserve the no-blind-retry rule.
 - [ ] Execute focused coordinated-recovery and webapp tests and inject crashes before/after each replacement and marker update. No GitHub Actions.
+
+- [x] Make the retained audit-file fingerprint unambiguous when the valid empty-chain file is absent, so interrupted resolution remains safe at the genesis checkpoint.
