@@ -62,7 +62,7 @@ class QueuePolicyStore:
                 with os.fdopen(fd, "w", encoding="utf-8") as handle:
                     os.fchmod(handle.fileno(), 0o600)
                     json.dump(candidate, handle, separators=(",", ":"), sort_keys=True)
-                    handle.write("\\n")
+                    handle.write("\n")
                     handle.flush()
                     os.fsync(handle.fileno())
                 os.replace(tmp, self.path)
@@ -84,7 +84,7 @@ class QueuePolicyStore:
                 with os.fdopen(fd, "w", encoding="utf-8") as handle:
                     os.fchmod(handle.fileno(), 0o600)
                     json.dump(candidate, handle, separators=(",", ":"), sort_keys=True)
-                    handle.write("\\n")
+                    handle.write("\n")
                     handle.flush()
                     os.fsync(handle.fileno())
                 os.replace(tmp, self.path)
@@ -108,7 +108,7 @@ class QueuePolicyStore:
                 with os.fdopen(fd,"w",encoding="utf-8") as handle:
                     os.fchmod(handle.fileno(),0o600)
                     json.dump(candidate,handle,separators=(",",":"),sort_keys=True)
-                    handle.write("\\n");handle.flush();os.fsync(handle.fileno())
+                    handle.write("\n");handle.flush();os.fsync(handle.fileno())
                 os.replace(tmp,self.path)
             except Exception:
                 try: os.unlink(tmp)
