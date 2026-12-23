@@ -561,6 +561,23 @@ class JournalValidatedRestoreTests(unittest.TestCase):
         evidence = preserve_corrupt_journal_evidence(source)
         return active, evidence, original
 
+    def _pinned_directory_fixture(self, root, active_dir):
+        active_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        active = active_dir / "native_action_invocations.json"
+        active.write_text("corrupt original")
+        source = root / "candidate.json"
+        document = {
+            "schema_version": 1,
+            "revision": 7,
+            "records": [
+                {"job_id": "job-pending", "action_id": "action-a", "queue_id": "default",
+                 "status": "pending", "created_at": "2026-12-23T10:00:00Z", "updated_at": "2026-12-23T10:00:00Z"}
+            ],
+        }
+        source.write_text(json.dumps(document, separators=(",", ":")))
+        evidence = preserve_corrupt_journal_evidence(source)
+        return active, evidence
+
     def test_restore_temp_is_removed_when_initial_file_sync_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -616,7 +633,7 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             root = Path(directory)
             active_dir = root / "active-data"
             active_dir.mkdir(mode=0o700)
-            active, evidence, _ = self._fixture(active_dir)
+            active, evidence = self._pinned_directory_fixture(root, active_dir)
             candidate = create_journal_restore_candidate(root, evidence["filename"])
             preview = journal_restore_preview(root, active, candidate["filename"])
             attacker_dir = root / "attacker-data"
@@ -648,7 +665,7 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             root = Path(directory)
             real_dir = root / "real-data"
             real_dir.mkdir(mode=0o700)
-            active, evidence, _ = self._fixture(real_dir)
+            active, evidence = self._pinned_directory_fixture(root, real_dir)
             candidate = create_journal_restore_candidate(root, evidence["filename"])
             preview = journal_restore_preview(root, active, candidate["filename"])
             linked_dir = root / "linked-data"
