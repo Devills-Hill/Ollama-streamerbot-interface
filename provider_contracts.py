@@ -41,7 +41,7 @@ class NormalizedEvent:
     provider: str
     platform: str
     event_type: str
-    channel_id: str
+    channel_id: str | None
     actor_id: str | None
     occurred_at: str | None
     delivery_id: str | None
@@ -49,8 +49,9 @@ class NormalizedEvent:
     version: int = CONTRACT_VERSION
 
     def __post_init__(self) -> None:
-        for field in ("provider", "platform", "channel_id"):
+        for field in ("provider", "platform"):
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
+        object.__setattr__(self, "channel_id", _bounded_text(self.channel_id, "channel_id", optional=True))
         object.__setattr__(self, "event_type", _bounded_text(self.event_type, "event_type", MAX_EVENT_TYPE))
         object.__setattr__(self, "actor_id", _bounded_text(self.actor_id, "actor_id", optional=True))
         object.__setattr__(self, "occurred_at", _bounded_text(self.occurred_at, "occurred_at", 80, optional=True))
@@ -122,4 +123,3 @@ class ProviderAdapter(Protocol):
 
     def capabilities(self) -> list[Capability]: ...
 
-    def send_chat(self, channel_id: str, message: str) -> DeliveryResult: ...
