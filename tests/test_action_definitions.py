@@ -378,3 +378,21 @@ class ModerationTimeoutDefinitionTests(unittest.TestCase):
             action["subactions"][0]["config"] = config
             with self.assertRaises(ValueError):
                 validate_action_definition(action)
+
+
+class ModerationBanDefinitionTests(unittest.TestCase):
+    def test_ban_reason_is_bounded_and_unban_rejects_configuration(self):
+        action = sample_action()
+        action["subactions"] = [{"id": "ban", "type": "moderation.ban", "enabled": True,
+            "name": "Ban", "config": {"reason": "Repeated harassment"}}]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["reason"],
+                         "Repeated harassment")
+        action["subactions"][0]["config"] = {"reason": "x" * 501}
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action["subactions"] = [{"id": "unban", "type": "moderation.unban", "enabled": True,
+            "name": "Unban", "config": {}}]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["config"], {})
+        action["subactions"][0]["config"] = {"user_id": "untrusted"}
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
