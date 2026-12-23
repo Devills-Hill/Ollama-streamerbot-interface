@@ -3839,3 +3839,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Document the distinct crash boundaries and operator response; deployment-level power-loss behavior remains unverified.
 - [x] Add audit-chain replacement/marker failure injection and verify a fresh-process preview recognizes the restored archive without proposing a second replacement.
 - [ ] Add API-level 503 assertions for uncertain continuation outcomes.
+
+
+## Native Actions — continuation API durability failure contract — December 23, 2026
+
+- [x] Add an API regression for a component restore failure before replacement; assert HTTP 503, restart-required and no-replay indicators, and unchanged transaction progress.
+- [x] Add an API regression for successful outbox replacement followed by transaction-marker publication failure; assert HTTP 503 and preserve the original marker progress rather than assuming the replacement did not happen.
+- [x] Reopen the outbox and audit store after the post-replacement failure and verify the read-only continuation preview recognizes the already-installed target without proposing a second replacement.
+- [x] Assert the API's uncertainty response does not imply rollback or safe blind retry.
+- [ ] Execute the coordinated-recovery unit and API suites, plus focused audit/outbox regression suites, in a local environment; record exact results. No GitHub Actions.
+- [ ] Extend fault injection to evidence-file write/fsync, component directory-fsync, temporary-file cleanup and parent-directory substitution failures through the HTTP boundary.
+- [ ] Validate crash and power-loss behavior on the actual deployment filesystem before treating recovery continuation as operationally accepted.
