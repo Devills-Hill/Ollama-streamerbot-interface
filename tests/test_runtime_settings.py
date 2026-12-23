@@ -20,7 +20,7 @@ class RuntimeSettingsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"
             path.write_text(json.dumps({
-                "legacy_inference_url": "http://127.0.0.1:11434",
+                "legacy_inference_url": "http://127.0.0.1:8081",
                 "legacy_gpu_selection": "GPU-old-device",
                 "model": "kept-model",
             }), encoding="utf-8")
