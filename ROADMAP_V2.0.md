@@ -3532,3 +3532,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage for duplicate same-process instances, a competing process, lock-file symlink/permission rejection and sentinel behavior while another process owns the lock.
 - [x] Document the single-writer deployment contract and safe lock-conflict recovery in the operator runbook.
 - [ ] Execute focused outbox/webapp tests locally and verify advisory-lock behavior on supported deployment filesystems and process supervisors. No GitHub Actions.
+
+
+### Native Actions — checkpoint outbox persistence-failure fail-closed boundary — December 23, 2026
+
+- [x] Make any outbox save failure sticky for the lifetime of the process because in-memory state may no longer match the durable document.
+- [x] Block subsequent enqueue, claim/delivery and requeue mutations after a persistence failure; expose a distinct storage-degraded diagnostic.
+- [x] Add deterministic fsync-failure regression coverage proving the worker cannot claim or deliver after failed persistence.
+- [ ] Execute focused outbox/webhook/webapp suites and deployment-filesystem crash tests locally. No GitHub Actions.
