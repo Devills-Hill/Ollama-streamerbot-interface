@@ -5008,7 +5008,9 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertTrue(root.is_symlink())
             self.assertEqual((moved / "outbox.json").read_bytes(), active_before)
             self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
-            self.assertTrue(list((moved / "recovery-checkpoint-outbox-recovery").glob("*.evidence")))
+            evidence = list((moved / "recovery-checkpoint-outbox-recovery").glob("*.evidence"))
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0].read_bytes(), active_before)
 
     def test_api_reports_owned_temp_cleanup_failure_without_touching_unrelated_files(self):
         from coordinated_recovery import read_coordinated_recovery_transaction
@@ -5060,6 +5062,9 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertEqual((moved / "outbox.json").read_bytes(), active_before)
             self.assertEqual((moved / unrelated.name).read_bytes(), b"keep this unrelated evidence")
             self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
+            evidence = list((moved / "recovery-checkpoint-outbox-recovery").glob("*.evidence"))
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0].read_bytes(), active_before)
             abandoned = list(moved.glob(".recovery-checkpoint-outbox-restore-*.tmp"))
             self.assertEqual(len(abandoned), 1)
 
