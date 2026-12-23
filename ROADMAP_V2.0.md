@@ -3392,3 +3392,17 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Consider a durable delivery outbox with persistent attempt history and scheduled backoff if operators require guaranteed delivery across repeated receiver outages; current retry state is process-local and startup re-sends the latest chain head.
 
 - [x] Refresh delivery status whenever the Actions history workspace is opened; display only bounded operational state and safe error categories, never the configured endpoint or HMAC secret.
+
+
+### Native Actions — durable external recovery-checkpoint delivery outbox — December 23, 2026
+
+- [x] Add a separate, bounded, atomically persisted checkpoint outbox under the application data directory; it stores only validated checkpoint metadata and safe delivery state.
+- [x] Persist the newest pending chain-head checkpoint before attempting external delivery; a process crash or receiver outage leaves it queued for restart.
+- [x] Add a background retry worker with bounded exponential backoff, a configurable-in-code attempt ceiling, and no unbounded retry loop for one item.
+- [x] Coalesce superseded pending checkpoints to the newest verified chain head while preserving bounded completed/exhausted delivery history.
+- [x] Keep local recovery-audit persistence authoritative; remote delivery remains asynchronous and cannot roll back a local audit append.
+- [x] Route operator retry through the durable outbox and expose pending attempt count, next retry time, in-flight state and bounded delivery history in the dashboard.
+- [x] Validate outbox schema, checkpoint fingerprints, timestamps, state transitions, file type, permissions and size; use atomic replacement, file fsync and directory fsync.
+- [x] Add unit tests for restart persistence, successful completion, exponential backoff, superseding pending checkpoints, attempt exhaustion, symlink rejection and corrupt documents.
+- [ ] Execute outbox, webhook, recovery-audit and webapp tests locally; test power-loss boundaries and receiver outage/restart recovery on deployment storage. No GitHub Actions.
+- [ ] Consider operator-configurable retry ceiling/retention and an explicit dead-letter requeue workflow after observing deployment behavior.
