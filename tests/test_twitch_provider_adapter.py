@@ -236,3 +236,24 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NativeTwitchModerationAdapterTests(unittest.TestCase):
+    def test_timeout_is_exposed_only_with_dedicated_grant_and_transport(self):
+        from twitch_moderation import MODERATION_SCOPE
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            oauth.store.status.return_value["scopes"].append(MODERATION_SCOPE)
+            sender = Mock()
+            sender.timeout_user.return_value = __import__("provider_contracts").DeliveryResult(
+                "twitch", "twitch", "sent", detail="confirmed")
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1", on_event=lambda event: None,
+                oauth_client=oauth, websocket_client=FakeSocket(), chat_sender=Mock(),
+                moderation_oauth_client=oauth, moderation_client=sender,
+            )
+            capability = next(item for item in adapter.capabilities() if item.name == "chat.moderation")
+            self.assertEqual(capability.state, "supported")
+            result = adapter.timeout_user("viewer-1", 60, "reason")
+            self.assertEqual(result.status, "sent")
+            sender.timeout_user.assert_called_once_with("viewer-1", 60, "reason")
