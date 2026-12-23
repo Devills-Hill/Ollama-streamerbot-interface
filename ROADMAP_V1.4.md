@@ -165,8 +165,10 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 ### Contract findings
 - [x] Existing connection owns one reconnecting WebSocket and supports correlated requests after subscription handshake.
 - [x] Existing discovery requests `GetCommands`; protocol validation confirms a bounded `commands` array with selected string identity fields.
+- [x] Confirmed the repository already contains an official-schema-backed `Command.Triggered` event policy, including the nullable invoking user and bounded field semantics; the exact GetCommands-to-event identity mapping still needs a sanitized live sample.
+- [x] Confirmed `Kick.RewardRedemption` is explicitly opaque in the current event policy and cannot be used for native redeem responses.
 - [x] No reward-list request/validator is present in the current discovery implementation. Reward enumeration is therefore **not implemented or assumed**; redeem discovery must initially use observed, validated events after their exact event schema is confirmed.
-- [ ] Capture sanitized command and redemption packets from the deployed Streamer.bot version and confirm event subscription names/fields before enabling live adapters.
+- [ ] Capture sanitized command and Twitch redemption packets from the deployed Streamer.bot version and confirm event subscription names/fields before enabling live adapters. Kick RewardRedemption remains blocked by the documented opaque schema.
 - [ ] Trace every runtime-reply caller and all legacy deployment/action-template references before removing `streamerbot-command.py`.
 
 ### Additional implementation progress
