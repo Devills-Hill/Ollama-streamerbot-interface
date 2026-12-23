@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import random
 import threading
 import time
 from typing import Any, Callable, Mapping
@@ -27,6 +28,7 @@ class NativeActionTimerScheduler:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._deadlines: dict[tuple[str, str], float] = {}
+        self._jitter_by_trigger: dict[tuple[str, str], float] = {}
         self._safety_check: Callable[[], bool] | None = None
         self._last_error = ""
         self._skipped_overlaps = 0
@@ -53,6 +55,17 @@ class NativeActionTimerScheduler:
                     "Timer scheduler iteration failed (%s).", type(exc).__name__
                 )
 
+    @staticmethod
+    def _jitter_for_interval(interval: int) -> float:
+        """Return positive-only bounded jitter, capped at 10% or 30 seconds."""
+        maximum = min(30.0, float(interval) * 0.10)
+        return random.SystemRandom().uniform(0.0, maximum)
+
+    def _schedule_next(self, key: tuple[str, str], now: float, interval: int) -> None:
+        jitter = self._jitter_for_interval(interval)
+        self._jitter_by_trigger[key] = round(jitter, 3)
+        self._deadlines[key] = now + interval + jitter
+
     def _tick(self) -> None:
         with self._lock:
             now = time.monotonic()
@@ -77,7 +90,7 @@ class NativeActionTimerScheduler:
                     active.add(key)
                     due = self._deadlines.get(key)
                     if due is None:
-                        self._deadlines[key] = now + interval
+                        self._schedule_next(key, now, interval)
                         continue
                     if now < due:
                         continue
@@ -89,7 +102,7 @@ class NativeActionTimerScheduler:
                         try:
                             if self.active_check(action_id) is True:
                                 self._skipped_overlaps += 1
-                                self._deadlines[key] = now + interval
+                                self._schedule_next(key, now, interval)
                                 continue
                         except Exception as exc:
                             self._last_error = type(exc).__name__
@@ -105,8 +118,9 @@ class NativeActionTimerScheduler:
                     except Exception as exc:
                         self._last_error = type(exc).__name__
                     # Never burst/catch up after delays, queue pauses or downtime.
-                    self._deadlines[key] = now + interval
+                    self._schedule_next(key, now, interval)
             self._deadlines = {key: value for key, value in self._deadlines.items() if key in active}
+            self._jitter_by_trigger = {key: value for key, value in self._jitter_by_trigger.items() if key in active}
 
     def stop(self, *, timeout: float = 2.0) -> None:
         with self._lock:
@@ -118,6 +132,7 @@ class NativeActionTimerScheduler:
             if thread is None or not thread.is_alive():
                 self._thread = None
                 self._deadlines.clear()
+                self._jitter_by_trigger.clear()
                 self._safety_check = None
 
     def snapshot(self) -> dict[str, Any]:
@@ -125,6 +140,7 @@ class NativeActionTimerScheduler:
             thread = self._thread
             running = bool(thread and thread.is_alive() and not self._stop.is_set())
             deadlines = dict(self._deadlines)
+            jitters = dict(self._jitter_by_trigger)
             last_error = self._last_error
             skipped_overlaps = self._skipped_overlaps
         now = time.monotonic()
@@ -134,6 +150,7 @@ class NativeActionTimerScheduler:
                 "action_id": action_id,
                 "trigger_id": trigger_id,
                 "next_fire_in_seconds": round(max(0.0, deadline - now), 2),
+                "jitter_seconds": jitters.get((action_id, trigger_id), 0.0),
             })
         return {
             "status": "running" if running else "stopped",
