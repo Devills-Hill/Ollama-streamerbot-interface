@@ -116,6 +116,20 @@ class TwitchEventSubTests(unittest.TestCase):
                 session_id="session-1",
             )
 
+    def test_stream_lifecycle_helpers_reject_unhashable_event_types(self):
+        with self.assertRaises(ValueError):
+            build_stream_lifecycle_subscription(
+                event_type=["stream.online"], broadcaster_user_id="channel-1",
+                session_id="session-1",
+            )
+        frame = {
+            "metadata": {"message_id": "id", "message_type": "notification",
+                         "subscription_type": ["stream.online"]},
+            "payload": {"event": {"broadcaster_user_id": "channel-1"}},
+        }
+        with self.assertRaises(TwitchEventSubError):
+            normalize_stream_lifecycle_notification(frame, broadcaster_user_id="channel-1")
+
     def test_stream_lifecycle_notification_normalizes_delivery_and_channel(self):
         for event_type in ("stream.online", "stream.offline"):
             frame = {
