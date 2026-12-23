@@ -68,8 +68,12 @@ def validate_rng_sources(value: Any) -> list[dict[str, Any]]:
                     raise ValueError(f"{name}.{label} must be a finite number.")
                 if abs(Decimal(str(number))) > MAX_RANGE_ABS:
                     raise ValueError(f"{name}.{label} exceeds the supported range.")
-            minimum, maximum = float(minimum), float(maximum)
             precision = _bounded_int(item.get("precision", 2), f"{name}.precision", 0, MAX_DECIMAL_PLACES)
+            scale = Decimal(10) ** precision
+            if any((Decimal(str(number)) * scale) != (Decimal(str(number)) * scale).to_integral_value()
+                   for number in (minimum, maximum)):
+                raise ValueError(f"{name} bounds must be representable at {precision} decimal places.")
+            minimum, maximum = float(minimum), float(maximum)
         if minimum > maximum:
             raise ValueError(f"{name}.minimum must not exceed its maximum.")
         result.append({"name": name, "minimum": minimum, "maximum": maximum,
