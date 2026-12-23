@@ -1559,3 +1559,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add regression coverage for active/inactive action checks, overlap skip, deadline advancement and dashboard diagnostics.
 - [ ] Execute focused queue, timer scheduler and webapp tests; browser-check long-running actions, multiple timers on one action and queue transitions. Tests are committed but not executed in this remote session. No GitHub Actions.
 - [ ] Review jitter and cross-process scheduling semantics before release; current scheduler is intentionally single-process and uses monotonic deadlines.
+
+### Native Actions — bounded timer jitter — December 23, 2026
+
+- [x] Add positive-only randomized jitter to initial and subsequent timer deadlines to spread synchronized workloads without firing earlier than the configured interval.
+- [x] Bound jitter to the smaller of 10% of the configured interval or 30 seconds.
+- [x] Apply jitter after normal ticks and overlap skips; retain no-catch-up semantics and bounded retry behavior on safety or queue errors.
+- [x] Expose the selected per-trigger jitter in bounded next-fire diagnostics and the Actions runtime health panel.
+- [x] Add deterministic regression coverage for jitter bounds and deadline calculation.
+- [ ] Execute focused timer/queue/webapp Python tests and browser-check multiple timers with synchronized intervals. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+- [ ] Review cross-process coordination and persistence semantics before multi-instance deployment; jitter reduces synchronized bursts but is not a distributed lock.
