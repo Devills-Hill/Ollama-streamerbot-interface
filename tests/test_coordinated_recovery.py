@@ -131,7 +131,8 @@ class CoordinatedRecoveryApplyTests(CoordinatedRecoveryPreviewTests):
         marker = self.root / "coordinated-recovery-transaction.json"
         now = datetime.now(timezone.utc).isoformat()
         _write_transaction_marker(marker, {
-            "schema_version": 1, "transaction_id": "a" * 32, "preview_id": "b" * 64,\n            "boot_id": __import__("coordinated_recovery")._PROCESS_BOOT_ID,
+            "schema_version": 1, "transaction_id": "a" * 32, "preview_id": "b" * 64,
+            "boot_id": __import__("coordinated_recovery")._PROCESS_BOOT_ID,
             "status": "applying", "started_at": now, "updated_at": now,
             "components": {"audit_chain": "installed", "checkpoint_outbox": "not_started"},
             "error_category": None,
