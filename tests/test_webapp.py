@@ -5012,6 +5012,56 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertEqual(len(evidence), 1)
             self.assertEqual(evidence[0].read_bytes(), active_before)
 
+    def test_parent_substitution_failure_is_reinspected_safely_after_process_restart(self):
+        import recovery_checkpoint_outbox as outbox_module
+        from coordinated_recovery import read_coordinated_recovery_transaction, preview_coordinated_recovery_continuation
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "data"
+            root.mkdir()
+            audit, checkpoint, archive, anchor_store, audit_recovery, outbox, backup, marker, payload = self._interrupted_outbox_fixture(root)
+            active_before = outbox.path.read_bytes()
+            moved = Path(directory) / "data-original"
+            real_fsync = os.fsync
+            calls = {"count": 0}
+            def substitute_parent_after_staged_file_sync(fd):
+                calls["count"] += 1
+                result = real_fsync(fd)
+                if calls["count"] == 3:
+                    os.rename(root, moved)
+                    os.symlink(moved, root, target_is_directory=True)
+                return result
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor_store), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+                 patch.object(webapp, "RECOVERY_COORDINATED_TRANSACTION_PATH", marker), \
+                 patch.object(webapp, "RUNTIME", None), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview",
+                    method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(payload).encode())
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                preview = json.loads(body)
+                request = {**payload, "continuation_id": preview["continuation_id"],
+                           "confirmation": "CONTINUE_COORDINATED_RECOVERY"}
+                with patch("recovery_checkpoint_outbox.os.fsync", side_effect=substitute_parent_after_staged_file_sync):
+                    captured, body = WaitressWSGIAdapterTests._request(
+                        "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue",
+                        method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(request).encode())
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
+            # Simulate process exit: release the lifetime singleton lock before
+            # loading the exact original directory as a fresh process would.
+            with outbox_module._OUTBOX_PROCESS_LOCKS_GUARD:
+                os.close(outbox._process_lock_fd)
+                outbox_module._OUTBOX_ACTIVE_INSTANCES.discard(outbox._process_lock_key)
+                outbox._process_lock_fd = -1
+            restarted_outbox = outbox_module.RecoveryCheckpointOutbox(moved / "outbox.json")
+            self.assertEqual(restarted_outbox.path.read_bytes(), active_before)
+            self.assertEqual(restarted_outbox.export_backup()["document_sha256"], backup["document_sha256"])
+            self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
+            self.assertEqual(restarted_outbox.snapshot()["status"], "healthy")
+
     def test_api_reports_owned_temp_cleanup_failure_without_touching_unrelated_files(self):
         from coordinated_recovery import read_coordinated_recovery_transaction
         with tempfile.TemporaryDirectory() as directory:
