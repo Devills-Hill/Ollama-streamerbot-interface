@@ -66,7 +66,6 @@ class QueuePolicyStore:
                     handle.flush()
                     os.fsync(handle.fileno())
                 os.replace(tmp, self.path)
-                os.chmod(self.path, 0o600)
             except Exception:
                 try:
                     os.unlink(tmp)
@@ -88,7 +87,7 @@ class QueuePolicyStore:
                     os.fchmod(handle.fileno(),0o600)
                     json.dump(candidate,handle,separators=(",",":"),sort_keys=True)
                     handle.write("\\n");handle.flush();os.fsync(handle.fileno())
-                os.replace(tmp,self.path);os.chmod(self.path,0o600)
+                os.replace(tmp,self.path)
             except Exception:
                 try: os.unlink(tmp)
                 except OSError: pass
