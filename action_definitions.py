@@ -342,6 +342,15 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
                                     "enabled": trigger_enabled,
                                     "config": _validate_trigger_config(trigger_type, trigger.get("config", {}))})
     steps = _validate_steps(value.get("subactions", []))
+    def contains_permanent_ban(items: list[dict[str, Any]]) -> bool:
+        for item in items:
+            if item["type"] == "moderation.ban" or ("children" in item and contains_permanent_ban(item["children"])):
+                return True
+        return False
+    if contains_permanent_ban(steps):
+        active_triggers = [trigger for trigger in normalized_triggers if trigger["enabled"]]
+        if (not active_triggers or any(trigger["type"] != "chat.command" for trigger in active_triggers)):
+            raise ValueError("Permanent ban actions require explicit chat-command triggers only; broad event triggers are not allowed.")
     all_ids = [step["id"] for step in steps]
     def collect(items: list[dict[str, Any]]) -> None:
         for item in items:
