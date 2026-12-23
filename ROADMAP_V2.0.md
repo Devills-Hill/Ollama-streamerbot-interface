@@ -3961,3 +3961,4 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Update the dashboard to distinguish a complete clear result from a truncated scan, including the number of entries examined and both independent truncation limits.
 - [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
 - [x] Add dashboard-source regression coverage for scanned-entry counts and truncated-but-clear inventory messaging.
+- [x] Add an API integration regression proving a newly created abandoned restore temp is detected by the next diagnostics request without restarting the application, while file bytes remain unchanged.
