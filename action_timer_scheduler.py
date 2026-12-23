@@ -12,13 +12,16 @@ from action_execution import ExecutionContext
 class NativeActionTimerScheduler:
     """Poll saved definitions on one daemon thread; queue at most one tick per interval."""
 
-    def __init__(self, definitions: Any, submit: Callable[..., str], *, poll_seconds: float = 0.5):
+    def __init__(self, definitions: Any, submit: Callable[..., str], *, active_check: Callable[[str], bool] | None = None, poll_seconds: float = 0.5):
         if not callable(getattr(definitions, "snapshot", None)) or not callable(submit):
             raise ValueError("Timer scheduler dependencies are invalid.")
         if isinstance(poll_seconds, bool) or not isinstance(poll_seconds, (int, float)) or not 0.1 <= poll_seconds <= 5:
             raise ValueError("Timer poll interval is out of bounds.")
         self.definitions = definitions
         self.submit = submit
+        if active_check is not None and not callable(active_check):
+            raise ValueError("Timer active-job check must be callable.")
+        self.active_check = active_check
         self.poll_seconds = float(poll_seconds)
         self._lock = threading.RLock()
         self._stop = threading.Event()
@@ -26,6 +29,7 @@ class NativeActionTimerScheduler:
         self._deadlines: dict[tuple[str, str], float] = {}
         self._safety_check: Callable[[], bool] | None = None
         self._last_error = ""
+        self._skipped_overlaps = 0
 
     def start(self, safety_check: Callable[[], bool]) -> None:
         if not callable(safety_check):
@@ -81,6 +85,16 @@ class NativeActionTimerScheduler:
                     if safety is None or safety() is not True:
                         self._deadlines[key] = now + min(interval, 5)
                         continue
+                    if self.active_check is not None:
+                        try:
+                            if self.active_check(action_id) is True:
+                                self._skipped_overlaps += 1
+                                self._deadlines[key] = now + interval
+                                continue
+                        except Exception as exc:
+                            self._last_error = type(exc).__name__
+                            self._deadlines[key] = now + min(interval, 5)
+                            continue
                     context = ExecutionContext(arguments={
                         "event_type": "timer.interval",
                         "matched_trigger_types": ["timer.interval"],
@@ -112,6 +126,7 @@ class NativeActionTimerScheduler:
             running = bool(thread and thread.is_alive() and not self._stop.is_set())
             deadlines = dict(self._deadlines)
             last_error = self._last_error
+            skipped_overlaps = self._skipped_overlaps
         now = time.monotonic()
         triggers = []
         for (action_id, trigger_id), deadline in sorted(deadlines.items()):
@@ -125,6 +140,7 @@ class NativeActionTimerScheduler:
             "tracked_triggers": len(deadlines),
             "poll_seconds": self.poll_seconds,
             "last_error": last_error,
+            "skipped_overlaps": skipped_overlaps,
             "next_fires": triggers[:200],
             "next_fires_truncated": len(triggers) > 200,
         }
