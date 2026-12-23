@@ -4333,3 +4333,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add rejection coverage beyond the shared action nesting limit.
 - [x] Add editor regression coverage for recursive destination resolution and fresh ID regeneration throughout true/ELSE descendants on insertion.
 - [ ] Execute focused reusable-set and editor tests; browser-check insertion into root, deeply nested groups, true branches and ELSE branches, including a template whose IDs overlap existing action IDs. No GitHub Actions.
+
+
+## Native Actions — overlapping reusable sub-action selections — December 24, 2026
+
+- [x] Audit selected-step extraction when both an ancestor and one or more descendants are selected.
+- [x] Make the selected-ID set an explicit recursive input to extraction, preserving identical selection semantics across nested groups and condition branches.
+- [x] Ensure a selected ancestor is emitted once with its complete subtree; traversal stops below that ancestor so selected descendants cannot be duplicated.
+- [x] Preserve partial branch shells when only selected descendants of a group or either condition branch are included.
+- [x] Add editor regression coverage for overlapping ancestor/descendant selection and partial true/ELSE branch preservation; both selection-based save and reusable-set update use the same extraction path.
+- [ ] Execute focused editor and reusable-set tests; browser-check parent+child, sibling, nested true/ELSE and mixed-branch selections, then inspect the resulting template for unique IDs and exact structure. No GitHub Actions.
