@@ -342,6 +342,7 @@ def apply_coordinated_recovery(
             "schema_version": 1,
             "transaction_id": secrets.token_hex(16),
             "preview_id": preview_id,
+            "boot_id": _PROCESS_BOOT_ID,
             "status": "applying",
             "started_at": now,
             "updated_at": now,
