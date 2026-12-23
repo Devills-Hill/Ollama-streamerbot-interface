@@ -188,6 +188,8 @@ class ActionExecutionEngine:
         with self._history_health_lock:
             if self.history_store is None:
                 status = "not_configured"
+            elif self._history_write_attempts == 0:
+                status = "not_checked"
             elif self._history_last_failure_at and (
                 self._history_last_success_at is None
                 or self._history_last_failure_at > self._history_last_success_at
