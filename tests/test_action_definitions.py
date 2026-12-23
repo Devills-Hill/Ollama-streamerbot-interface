@@ -157,6 +157,19 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_action_definition(action)
 
+    def test_chat_reply_requires_bounded_message_and_no_untrusted_target(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "reply", "type": "chat.reply", "enabled": True,
+            "name": "Reply", "config": {"message": "Hello ${viewer}"},
+        }]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["type"], "chat.reply")
+        for config in ({"message": ""}, {"message": "x" * 501},
+                       {"message": "hello", "reply_parent_message_id": "forged"}):
+            action["subactions"][0]["config"] = config
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+
     def test_store_revision_checked_create_update_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
