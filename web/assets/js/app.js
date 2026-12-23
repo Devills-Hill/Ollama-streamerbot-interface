@@ -5418,8 +5418,16 @@ void initialiseDashboardAccess();
      const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will be added inside "+step.name+".")});row.append(addChild);
     }else{
      const name=make("input");name.value=step.name||step.type;name.maxLength=160;name.setAttribute("aria-label","Sub-action name");name.addEventListener("input",()=>{step.name=name.value;markDirty()});row.append(name);
-     const config=make("textarea");config.rows=3;config.value=JSON.stringify(step.config,null,2);config.setAttribute("aria-label","Sub-action configuration JSON");row.append(config);
-     const apply=make("button","Apply step config","secondary");apply.type="button";apply.addEventListener("click",()=>{try{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");step.config=parsed;markDirty();status("Sub-action configuration updated in the draft.")}catch(error){status("Invalid sub-action configuration: "+error.message)}});row.append(apply);
+     let readStepConfig;
+     if(step.type==="chat.send"){
+      const message=make("textarea");message.rows=3;message.maxLength=1000;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);
+      const platform=make("select");[["twitch","Twitch"],["youtube","YouTube"],["kick","Kick"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform"),platform);
+      readStepConfig=()=>({message:message.value,platform:platform.value});
+     }else{
+      const config=make("textarea");config.rows=3;config.value=JSON.stringify(step.config,null,2);config.setAttribute("aria-label","Sub-action configuration JSON");row.append(config);
+      readStepConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};
+     }
+     const apply=make("button","Apply step config","secondary");apply.type="button";apply.addEventListener("click",()=>{try{step.config=readStepConfig();markDirty();status("Sub-action configuration updated in the draft.")}catch(error){status("Invalid sub-action configuration: "+error.message)}});row.append(apply);
     }
     steps.append(row);if(step.type==="group"&&step.children)renderSteps(step.children,depth+1);
    });
