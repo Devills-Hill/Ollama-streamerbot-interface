@@ -3454,6 +3454,22 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn("state.selectedId=selectedId;state.dirty=true;if(savedIds.has(selectedId))resetDraftHistory();render()", save_all)
         self.assertIn("Remaining unsaved drafts were preserved.", save_all)
 
+    def test_save_all_reconciles_concurrent_edits_without_overwriting_current_selection(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        start = script.index("const saveAllDrafts=async()=>")
+        end = script.index('const remove=async()=>', start)
+        save_all = script[start:end]
+        self.assertIn("const baselineById=new Map(drafts.map(action=>[action.id,JSON.stringify(action)]))", save_all)
+        self.assertIn("const selectedAtStart=state.selectedId", save_all)
+        self.assertIn("const reconcile=(server,local)=>", save_all)
+        self.assertIn("JSON.stringify(current)!==baseline?current:stored", save_all)
+        self.assertIn("local.forEach(action=>{if(!mergedIds.has(action.id)&&!baselineById.has(action.id))merged.push(action)})", save_all)
+        self.assertIn("const localActions=state.actions", save_all)
+        self.assertIn("state.actions=reconcile(serverActions,localActions)", save_all)
+        self.assertNotIn("state.selectedId=selectedId", save_all)
+        self.assertIn("Changes made during Save All remain as unsaved drafts.", save_all)
+        self.assertIn("Concurrent edits and remaining unsaved drafts were preserved.", save_all)
+
 
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
