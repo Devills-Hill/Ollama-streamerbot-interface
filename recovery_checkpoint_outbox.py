@@ -709,14 +709,3 @@ class UnavailableRecoveryCheckpointOutbox:
             "recovery_required": self._restore_degraded,
         }
 
-    def _legacy_snapshot_removed(self):
-        return {
-            "status": "unavailable",
-            "category": self.category,
-            "revision": None,
-            "pending": None,
-            "history": [],
-            "history_retained": 0,
-            "max_attempts": MAX_ATTEMPTS,
-            "in_flight": False,
-        }
