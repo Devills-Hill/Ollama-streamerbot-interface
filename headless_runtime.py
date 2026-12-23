@@ -32,6 +32,7 @@ from twitch_helix import TwitchHelixClient
 from command_redeem_profiles import ProfileStore
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
+from moderation_audit import ModerationAuditStore
 from action_service import NativeActionService
 from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
@@ -91,6 +92,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.command_redeem_profile_store = ProfileStore(self.data_dir / "command_redeem_profiles.json")
         self.action_definition_store = ActionDefinitionStore(self.data_dir / "action_definitions.json")
         self.action_execution_history = ActionExecutionHistoryStore(self.data_dir / "action_execution_history.json")
+        self.moderation_audit = ModerationAuditStore(self.data_dir / "moderation_audit.json")
         self.native_action_service = NativeActionService(
             self.action_definition_store, self.action_execution_history,
             chat_sender=self._send_native_action_chat,
@@ -1026,10 +1028,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support moderation.")
             try:
-                return moderator(user_id, duration_seconds, reason)
+                result = moderator(user_id, duration_seconds, reason)
             except Exception as exc:
-                return DeliveryResult("twitch", "twitch", "unknown",
-                                      detail=f"Moderation outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+                result = DeliveryResult("twitch", "twitch", "unknown",
+                                        detail=f"Moderation outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+            self._record_moderation_audit("timeout", user_id, result)
+            return result
 
     def _moderate_native_action_user(self, operation: str, user_id: str, reason: str,
                                      safety_check: Callable[[], bool]):
@@ -1050,10 +1054,22 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support this moderation operation.")
             try:
-                return method(user_id, reason) if operation == "ban" else method(user_id)
+                result = method(user_id, reason) if operation == "ban" else method(user_id)
             except Exception as exc:
-                return DeliveryResult("twitch", "twitch", "unknown",
-                                      detail=f"Moderation outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+                result = DeliveryResult("twitch", "twitch", "unknown",
+                                        detail=f"Moderation outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+            self._record_moderation_audit(operation, user_id, result)
+            return result
+
+    def _record_moderation_audit(self, operation: str, user_id: str, result: Any) -> None:
+        """Record outcome metadata only; never persist raw user IDs, reasons or credentials."""
+        try:
+            status = getattr(result, "status", "unknown")
+            self.moderation_audit.append(operation, user_id, status)
+        except Exception:
+            logging.getLogger("native_actions.moderation_audit").exception(
+                "Moderation audit persistence failed; moderation transport result is unchanged."
+            )
 
     def submit_native_action(self, action_id: str, *, context: Any | None = None) -> str:
         """Queue a saved native action only while all current runtime interlocks pass."""
