@@ -138,6 +138,16 @@ class CommandRedeemProfileTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             render_template("{unknown}", {}, {})
 
+    def test_template_rejects_non_finite_or_unbounded_random_values(self):
+        for value in (float("nan"), float("inf"), float("-inf"), 1_000_000_001):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                render_template("{random.roll}", {}, {"roll": value})
+
+    def test_template_rejects_non_scalar_or_non_finite_context_values(self):
+        for value in ({"nested": "object"}, ["list"], float("nan"), float("inf")):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                render_template("{user}", {"user": value}, {})
+
 
 if __name__ == "__main__":
     unittest.main()
