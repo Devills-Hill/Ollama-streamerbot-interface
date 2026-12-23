@@ -2764,9 +2764,15 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError):
                 self.send_json(500, {"error": "Native action definitions could not be loaded safely."})
         elif self.path == "/api/v1/actions/subaction-sets/health":
-            self.send_json(200, REUSABLE_SUBACTION_SET_STORE.inspect())
+            try:
+                self.send_json(200, REUSABLE_SUBACTION_SET_STORE.inspect())
+            except (OSError, ValueError):
+                self.send_json(503, {"error": "Reusable sub-action storage diagnostics are temporarily unavailable."})
         elif self.path == "/api/v1/actions/subaction-sets/recovery/preview":
-            self.send_json(200, REUSABLE_SUBACTION_SET_STORE.recovery_preview())
+            try:
+                self.send_json(200, REUSABLE_SUBACTION_SET_STORE.recovery_preview())
+            except (OSError, ValueError):
+                self.send_json(503, {"error": "Reusable sub-action recovery preview is temporarily unavailable."})
         elif self.path == "/api/v1/actions/subaction-sets":
             try:
                 document = REUSABLE_SUBACTION_SET_STORE.snapshot()
@@ -5757,9 +5763,15 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/actions/subaction-sets/recovery/restore":
                 if not isinstance(payload, dict) or set(payload) != {"expected_fingerprint", "confirmation"}:
                     raise ValueError("Reusable set recovery requires a fingerprint and exact confirmation.")
+                if payload["confirmation"] != "RESTORE_LAST_GOOD_REUSABLE_SETS":
+                    self.send_json(400, {"error": "Exact recovery confirmation is required."})
+                    return
                 try:
                     result = REUSABLE_SUBACTION_SET_STORE.restore_last_good(
                         payload["expected_fingerprint"], payload["confirmation"])
+                except OSError:
+                    self.send_json(503, {"error": "Reusable-set recovery could not safely access storage or preserve evidence."})
+                    return
                 except RuntimeError as exc:
                     if str(exc) == "conflict":
                         self.send_json(409, {"error": "Reusable-set storage changed after recovery preview. Inspect it again.", "conflict": True})
