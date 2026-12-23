@@ -1167,3 +1167,9 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Execute `tests/test_moderation_audit.py` and the broader moderation/action regression batch locally. Tests are committed but not executed in this remote session.
 - [ ] Validate key and audit persistence across container recreation using the configured persistent data volume. Back up the audit file and its adjacent `.key` file together; losing the key prevents correlating fingerprints across old/new records.
 - [ ] Browser and controlled moderator-account acceptance remain outstanding. No live moderation request has been made. No GitHub Actions.
+
+
+#### Legacy audit compatibility regression
+
+- [x] Add an explicit fixture proving pre-HMAC schema-v1 records remain readable without requiring or creating a new fingerprint key during read-only access.
+- [ ] Execute the expanded audit test module locally; test execution remains outstanding.
