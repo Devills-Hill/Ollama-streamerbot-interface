@@ -155,7 +155,7 @@ class ActionQueueScheduler:
         for job_id, job in tuple(self._jobs.items()):
             if excess <= 0:
                 break
-            if job.status in {"completed", "failed", "cancelled"}:
+            if job.status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
                 self._jobs.pop(job_id, None)
                 excess -= 1
         if excess > 0:
