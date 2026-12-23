@@ -151,3 +151,28 @@ The native Commands & Redeems system must be able to generate random values itse
 ### Relationship to V1.3
 
 The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-23. V1.4 is the dedicated delivery roadmap for that initiative; the V1.3 proposal remains historical context and must not be interpreted as evidence that the feature is implemented.
+
+
+## Implementation progress — 2026-12-23
+
+### Completed foundation
+- [x] Added `command_redeem_profiles.py` with a versioned, bounded profile validator, safe disabled/observe-only defaults, explicit reaction modes, permission/cooldown/rate-limit fields, bounded named RNG configuration and allowlisted template rendering.
+- [x] Added backend-generated integer and decimal random values using `secrets.randbelow`; integer endpoints are inclusive and decimal precision is bounded.
+- [x] Added an atomic, bounded event-roll cache keyed by profile kind/identity and provider event ID so retries reuse the first value. Preview rolls are simulated, rerollable and not persisted.
+- [x] Added focused regression tests in `tests/test_command_redeem_profiles.py` for defaults, inclusive ranges, decimals, multiple values, invalid configuration, event retry reuse, distinct events, preview rerolls and placeholder validation.
+- [x] Added `docs/V1.4_COMMAND_REDEEM_CONTRACT_INVENTORY.md` documenting the verified current WebSocket/discovery architecture, legacy script call graph and reward-discovery decision.
+
+### Contract findings
+- [x] Existing connection owns one reconnecting WebSocket and supports correlated requests after subscription handshake.
+- [x] Existing discovery requests `GetCommands`; protocol validation confirms a bounded `commands` array with selected string identity fields.
+- [x] No reward-list request/validator is present in the current discovery implementation. Reward enumeration is therefore **not implemented or assumed**; redeem discovery must initially use observed, validated events after their exact event schema is confirmed.
+- [ ] Capture sanitized command and redemption packets from the deployed Streamer.bot version and confirm event subscription names/fields before enabling live adapters.
+- [ ] Trace every runtime-reply caller and all legacy deployment/action-template references before removing `streamerbot-command.py`.
+
+### Remaining delivery status
+- [ ] Profile persistence/API, discovery API, offline preview API and diagnostics API.
+- [ ] Live typed command/redeem dispatch, event subscription reconciliation, reconnect/deduplication and guarded output integration.
+- [ ] Stream navigation entry and complete Commands & Redeems dashboard editor.
+- [ ] Legacy migration/import as disabled drafts, live parity acceptance and eventual passthrough retirement.
+- [ ] Execute the focused tests and the project's relevant existing test batches in the repository's local/container workflow; no GitHub Actions.
+- [ ] Do not mark the feature complete or remove the legacy script until all acceptance criteria and controlled live-instance checks pass.
