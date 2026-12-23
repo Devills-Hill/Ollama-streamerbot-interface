@@ -1011,3 +1011,4 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add regression coverage for EventSub message identity, outbound contract validation, Helix reply payload, missing-target fail-closed behavior, definition validation, compatibility rejection and editor controls.
 - [ ] Tests have been committed but not executed in this remote session. Run focused EventSub, provider-contract, adapter, action-definition, action-service and webapp tests; complete browser verification before live use. No GitHub Actions.
 - [ ] Next: continue typed configuration and native implementations for the remaining sub-actions; then add richer action argument/trigger context and queue/history parity.
+- [x] Add an explicit native Twitch capability regression asserting `chat.reply` is supported; compatibility capability remains explicitly unsupported whether or not its event catalogue has been discovered.
