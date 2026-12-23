@@ -6150,6 +6150,46 @@ void initialiseDashboardAccess();
    if(recoveryAuditStatus)recoveryAuditStatus.textContent=(data.integrity==="verified"?"Integrity verified":"Integrity status unavailable")+" · "+(data.write_state==="degraded"?"writes blocked after persistence error":"writes healthy")+" · "+(data.retained||0)+" retained · head "+(typeof data.head==="string"?data.head.slice(0,16)+"…":"unavailable")+" · latest "+(data.limit||50)+" maximum shown";
   }catch(error){if(recoveryAuditStatus)recoveryAuditStatus.textContent="Recovery audit unavailable: "+error.message}
  };
+ const checkpointExportButton=$("actions-recovery-checkpoint-export");
+ const checkpointExportStatus=$("actions-recovery-checkpoint-export-status");
+ const checkpointInput=$("actions-recovery-checkpoint-input");
+ const checkpointVerifyButton=$("actions-recovery-checkpoint-verify");
+ const checkpointVerifyStatus=$("actions-recovery-checkpoint-verify-status");
+ const checkpointResult=$("actions-recovery-checkpoint-result");
+ checkpointExportButton?.addEventListener("click",async()=>{
+  checkpointExportButton.disabled=true;
+  if(checkpointExportStatus)checkpointExportStatus.textContent="Creating checkpoint from verified audit…";
+  try{
+   const response=await api("/api/v1/actions/invocations/recovery-audit/checkpoint");
+   const checkpoint=response.checkpoint;
+   if(!checkpoint||typeof checkpoint!=="object")throw new Error("Server returned an invalid checkpoint.");
+   const serialized=JSON.stringify(checkpoint,null,2);
+   if(checkpointInput)checkpointInput.value=serialized;
+   const blob=new Blob([serialized+"\\n"],{type:"application/json"});
+   const url=URL.createObjectURL(blob);
+   const anchor=document.createElement("a");
+   anchor.href=url;anchor.download="invocation-recovery-audit-checkpoint-"+checkpoint.sequence+".json";
+   document.body.append(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+   if(checkpointExportStatus)checkpointExportStatus.textContent="Checkpoint exported · sequence "+checkpoint.sequence+" · "+checkpoint.head;
+  }catch(error){if(checkpointExportStatus)checkpointExportStatus.textContent="Checkpoint export failed: "+error.message}
+  finally{checkpointExportButton.disabled=false}
+ });
+ checkpointVerifyButton?.addEventListener("click",async()=>{
+  if(!checkpointInput||!checkpointInput.value.trim())return;
+  checkpointVerifyButton.disabled=true;
+  if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Verifying external checkpoint…";
+  if(checkpointResult)checkpointResult.textContent="";
+  try{
+   let checkpoint;
+   try{checkpoint=JSON.parse(checkpointInput.value)}catch(_){throw new Error("Checkpoint must be valid JSON.")}
+   const result=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/verify",{method:"POST",body:JSON.stringify({checkpoint})});
+   if(checkpointResult)checkpointResult.textContent=JSON.stringify(result,null,2);
+   if(checkpointVerifyStatus)checkpointVerifyStatus.textContent=result.matched
+    ?(result.checkpoint_is_current?"MATCH · checkpoint is the current chain head":"MATCH · checkpoint prefix is present; newer records exist")
+    :"MISMATCH · the local chain does not contain the externally retained checkpoint at its recorded sequence";
+  }catch(error){if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Checkpoint verification failed: "+error.message}
+  finally{checkpointVerifyButton.disabled=false}
+ });
  $("actions-invocation-recovery-audit-refresh")?.addEventListener("click",()=>void refreshInvocationRecoveryAudit());
  $("actions-moderation-audit-refresh")?.addEventListener("click",()=>void refreshModerationAudit());
  document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshModerationAudit());
