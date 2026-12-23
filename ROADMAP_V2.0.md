@@ -3254,3 +3254,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Bound candidate/evidence and active-journal preview reads to the journal maximum while reading, not only after EOF; reject concurrent growth and metadata changes.
 - [x] Add regression coverage for symlinked and overly permissive recovery directories and bounded reads during candidate inspection and preview.
 - [ ] Execute journal and webapp tests locally; verify descriptor-relative scanning, no-follow behavior and filesystem race handling on deployment storage. No GitHub Actions.
+
+
+### Native Actions — pinned-directory journal restoration — December 23, 2026
+
+- [x] Open and pin the active journal parent directory with `O_DIRECTORY | O_NOFOLLOW` before preparing the replacement; reject a symlinked/non-directory parent.
+- [x] Create the restore temporary exclusively relative to the pinned directory descriptor, with restrictive permissions and a unique generated name.
+- [x] Perform final active-journal fingerprint checks, forensic backup reads, atomic replacement, cleanup and directory fsync relative to the pinned directory descriptor.
+- [x] Use same-directory descriptor-relative `os.replace` so swapping the parent pathname during installation cannot redirect the replacement into an attacker-controlled directory.
+- [x] Add deterministic regression coverage that swaps the parent path immediately before rename and verifies the attacker-controlled directory remains untouched; cover symlinked parent rejection.
+- [ ] Execute journal and webapp tests locally; verify descriptor-relative replace and fsync behavior on deployment storage. No GitHub Actions.
