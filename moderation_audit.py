@@ -75,10 +75,24 @@ class ModerationAuditStore:
             raise
 
     def _read(self) -> dict[str, Any]:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
         try:
-            raw = self.path.read_bytes()
+            fd = os.open(self.path, flags)
         except FileNotFoundError:
             return {"schema_version": 1, "revision": 0, "records": []}
+        try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES
+                    or (hasattr(os, "getuid") and info.st_mode & 0o077)):
+                raise ValueError("Moderation audit file is unsafe or exceeds its size limit.")
+            with os.fdopen(fd, "rb") as stream:
+                raw = stream.read(MAX_BYTES + 1)
+        except Exception:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            raise
         if len(raw) > MAX_BYTES:
             raise ValueError("Moderation audit exceeds size limit.")
         doc = json.loads(raw.decode("utf-8"))
