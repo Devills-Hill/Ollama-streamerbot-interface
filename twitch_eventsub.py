@@ -120,14 +120,17 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     ):
         if key in event:
             value = event[key]
-            if isinstance(value, (str, bool, int)) or value is None:
-                if isinstance(value, str) and len(value) > 512:
-                    raise TwitchEventSubError("EventSub subscription field exceeds its size limit.")
-                if isinstance(value, int) and not isinstance(value, bool) and abs(value) > 10000000:
-                    raise TwitchEventSubError("EventSub subscription numeric field is invalid.")
-                data[key] = value
-            else:
-                raise TwitchEventSubError("EventSub subscription field has an invalid type.")
+            boolean_fields = {"is_gift", "is_free_trial", "is_anonymous", "is_prime", "gifter_is_sub_tenure"}
+            numeric_fields = {"total", "cumulative_total", "cumulative_months", "streak_months", "duration_months"}
+            if key in boolean_fields and value is not None and not isinstance(value, bool):
+                raise TwitchEventSubError("EventSub subscription boolean field is invalid.")
+            if key in numeric_fields and value is not None and (
+                    isinstance(value, bool) or not isinstance(value, int) or value < 0 or value > 10000000):
+                raise TwitchEventSubError("EventSub subscription numeric field is invalid.")
+            if key not in boolean_fields | numeric_fields and value is not None and (
+                    not isinstance(value, str) or len(value) > 512):
+                raise TwitchEventSubError("EventSub subscription text field is invalid.")
+            data[key] = value
     message = event.get("message")
     if message is not None:
         message = _object(message, "subscription message")
