@@ -5646,7 +5646,7 @@ async function refreshTwitchBroadcasterOAuthStatus(){
   const result=await api("/api/v1/twitch/oauth/broadcaster/status",{feedback:false});
   if(typeof result.connected!=="boolean"||typeof result.configured!=="boolean")throw new Error("The broadcaster status response is invalid.");
   status.textContent=result.connected
-   ?"Connected as "+result.login+" (ID "+result.user_id+"). "+(result.missing_required_scopes?.length?"Missing: "+result.missing_required_scopes.join(", "):"Subscription permission granted.") 
+   ?"Connected as "+result.login+" (ID "+result.user_id+"). "+(result.missing_required_scopes?.length?"Missing: "+result.missing_required_scopes.join(", "):"Subscription and Channel Points permissions granted.") 
    :(result.configured?"Application credentials ready; broadcaster authorization required.":"Configure Twitch application credentials first.");
   $("twitch-broadcaster-oauth-connect").disabled=!result.configured||result.connected;
   $("twitch-broadcaster-oauth-disconnect").disabled=!result.connected;
