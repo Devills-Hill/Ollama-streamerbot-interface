@@ -39,7 +39,7 @@ class NativeTwitchProviderSettingsTests(unittest.TestCase):
         self.assertIn("provider_mode", webapp.SETTING_RESTART_KEYS)
         self.assertIn("twitch_broadcaster_user_id", webapp.SETTING_RESTART_KEYS)
         self.assertEqual(
-            webapp.setting_apply_info("provider_mode")["apply_timing"],
+            webapp.setting_apply_info("provider_mode")["mode"],
             "runtime_restart",
         )
 
