@@ -982,11 +982,13 @@ class UnavailableActionInvocationJournal:
         evidence: dict[str, Any] | None = None,
         recovery_artifacts: dict[str, Any] | None = None,
         candidate_artifacts: dict[str, Any] | None = None,
+        backup_artifacts: dict[str, Any] | None = None,
     ) -> None:
         self.category = category if category in {"unsafe_or_invalid_document", "storage_unavailable"} else "storage_unavailable"
         self.evidence = dict(evidence or {"status": "not_attempted"})
         self.recovery_artifacts = dict(recovery_artifacts or {"status": "not_attempted", "count": 0, "items": [], "truncated": False})
         self.candidate_artifacts = dict(candidate_artifacts or {"status": "not_attempted", "count": 0, "items": [], "truncated": False})
+        self.backup_artifacts = dict(backup_artifacts or {"status": "not_attempted", "count": 0, "items": [], "truncated": False})
 
     def record(self, job_id: str, action_id: str, queue_id: str, status: str) -> dict[str, Any]:
         raise OSError("Durable invocation journal is unavailable.")
@@ -1010,5 +1012,6 @@ class UnavailableActionInvocationJournal:
                 "replayed": False,
                 "orphaned_restore_temps": dict(self.recovery_artifacts),
                 "orphaned_candidate_temps": dict(self.candidate_artifacts),
+                "pre_restore_backups": dict(self.backup_artifacts),
             },
         }
