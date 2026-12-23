@@ -137,6 +137,25 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_action_definition(action)
 
+    def test_chat_send_requires_bounded_message_and_supported_platform(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "send", "type": "chat.send", "enabled": True,
+            "name": "Send", "config": {"message": "Hello ${viewer}", "platform": "twitch"},
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["subactions"][0]["config"]["platform"], "twitch")
+        for config in (
+            {"message": ""},
+            {"message": "x" * 1001},
+            {"message": "hello", "platform": ["twitch"]},
+            {"message": "hello", "platform": "discord"},
+            {"message": "hello", "unknown": True},
+        ):
+            action["subactions"][0]["config"] = config
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+
     def test_store_revision_checked_create_update_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
