@@ -3196,3 +3196,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage for symlink classification without following targets, oversized-file classification from metadata, unavailable-sentinel retention, and startup wiring.
 - [ ] Execute journal and dashboard tests locally and verify diagnostics on deployment storage. No GitHub Actions.
 
+
+
+### Native Actions — bounded restore-artifact inventory accuracy — December 23, 2026
+
+- [x] Correct the orphan inventory's previous ambiguity: reaching the 16-entry display limit now triggers an explicit `truncated` indicator after checking for one additional matching entry.
+- [x] Expose the truncation warning in both healthy-journal and unavailable-journal dashboard states; operators are told additional files may exist.
+- [x] Keep scan failures distinct from a clear directory and retain a consistent inventory response shape.
+- [x] Add regression coverage for symlink classification, oversized metadata-only classification, unrelated invocation-temp exclusion, scan failure, bounded/truncated inventories and unavailable-journal retention.
+- [ ] Execute journal and dashboard tests locally and verify on deployment storage. No GitHub Actions.
+
