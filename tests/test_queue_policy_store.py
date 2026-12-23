@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from queue_policy_store import QueuePolicyStore
 
@@ -33,6 +34,20 @@ class QueuePolicyStoreTests(unittest.TestCase):
             self.assertEqual(store.reset(), {"schema_version":1,"queues":[]})
             self.assertEqual(store.snapshot(), {"schema_version":1,"queues":[]})
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_failed_atomic_replace_preserves_previous_policy_document(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"policies.json"
+            store=QueuePolicyStore(path)
+            original={"id":"default","capacity":100,"workers":4,"action_capacity_percent":25,"action_worker_percent":50}
+            store.save(original)
+            before=path.read_bytes()
+            updated=dict(original, action_capacity_percent=40)
+            with patch("queue_policy_store.os.replace", side_effect=OSError("simulated replace failure")):
+                with self.assertRaises(OSError):
+                    store.save(updated)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(store.snapshot()["queues"], [original])
 
     def test_rejects_symlink_and_permissive_policy_file(self):
         with tempfile.TemporaryDirectory() as directory:
