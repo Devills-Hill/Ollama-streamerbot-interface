@@ -46,7 +46,7 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
-from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
+from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
@@ -96,11 +96,17 @@ try:
     ACTION_INVOCATION_JOURNAL = ActionInvocationJournal(DATA_DIR / "native_action_invocations.json")
 except OSError:
     # Storage/permission failures are distinct from a document that failed validation.
-    ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal("storage_unavailable")
+    recovery_artifacts = inspect_interrupted_restore_temps(DATA_DIR)
+    ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal(
+        "storage_unavailable", recovery_artifacts=recovery_artifacts
+    )
 except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
     # Preserve a private, bounded evidence copy; never rewrite or delete the source.
     evidence = preserve_corrupt_journal_evidence(DATA_DIR / "native_action_invocations.json")
-    ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
+    recovery_artifacts = inspect_interrupted_restore_temps(DATA_DIR)
+    ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal(
+        "unsafe_or_invalid_document", evidence, recovery_artifacts
+    )
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
 TWITCH_OAUTH_COOKIE_SECURE = os.environ.get("TWITCH_OAUTH_COOKIE_SECURE", "false").strip().lower() == "true"
