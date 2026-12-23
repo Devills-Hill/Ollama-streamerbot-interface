@@ -102,3 +102,8 @@ Compare the received checkpoint's sequence and head hash with the dashboard's ex
 - Restore confirmation is exact and preview-bound. It preserves the exact active file bytes before replacement and requires restart before delivery resumes. If the API reports `replacement_visible: true` and `durability_confirmed: false`, the atomic replacement occurred but parent-directory durability was not confirmed: keep the application stopped, preserve the active backup and evidence, verify the mounted filesystem, and only then start a fresh process. A 503 with `replacement_visible: false` is a pre-install failure; the active file was not intentionally replaced.
 - The startup evidence inventory is read-only and metadata-only. It is not a checksum verification mechanism; the unavailable-outbox restore flow creates new evidence from the active bytes before replacement.
 - Tests are present in the repository, but deployment filesystem durability, receiver idempotency and end-to-end restart acceptance must still be exercised in the target environment.
+
+
+## Remote acceptance with failed local acknowledgement
+
+Webhook delivery is at-least-once, not exactly-once. A receiver can accept a checkpoint while the local process fails to persist the delivered acknowledgement. In that case the outbox becomes storage-degraded and stops further delivery in that process, but the last durable outbox document may still show the checkpoint as pending. After storage inspection and restart, that checkpoint may be sent again. The receiver must treat the immutable `checkpoint_id` as its idempotency key and deduplicate repeated deliveries. Do not interpret a local persistence error as proof that the receiver rejected the checkpoint.
