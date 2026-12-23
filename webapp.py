@@ -50,6 +50,7 @@ from action_invocation_journal import (ActionInvocationJournal, UnavailableActio
 from moderation_audit import ModerationAuditStore
 from action_recovery_audit import RecoveryAuditStore, RecoveryAuditIntegrityError
 from recovery_checkpoint_webhook import CheckpointWebhookPublisher
+from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
 from action_trigger_router import NativeActionTriggerRouter
@@ -139,18 +140,48 @@ RECOVERY_CHECKPOINT_PUBLISHER = CheckpointWebhookPublisher(
     os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL", "").strip(),
     os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET", ""),
 )
-def _retry_latest_recovery_checkpoint_on_startup() -> None:
+RECOVERY_CHECKPOINT_OUTBOX = RecoveryCheckpointOutbox(DATA_DIR / "recovery-checkpoint-outbox.json")
+
+
+def _process_recovery_checkpoint_outbox_once() -> bool:
+    if not RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
+        return False
+    checkpoint = RECOVERY_CHECKPOINT_OUTBOX.claim_due()
+    if checkpoint is None:
+        return False
+    try:
+        delivery = RECOVERY_CHECKPOINT_PUBLISHER.publish(checkpoint)
+        RECOVERY_CHECKPOINT_OUTBOX.finish_attempt(
+            delivery.get("delivery_state") == "delivered",
+            delivery.get("last_error_category"),
+        )
+    except (OSError, ValueError):
+        try:
+            RECOVERY_CHECKPOINT_OUTBOX.finish_attempt(False, "storage_error")
+        except (OSError, ValueError, RuntimeError):
+            LOG.error("External checkpoint outbox persistence failed; operator attention required.")
+        return False
+    return True
+
+
+def _start_recovery_checkpoint_outbox_worker() -> None:
     if not RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
         return
-    def deliver() -> None:
-        try:
-            RECOVERY_CHECKPOINT_PUBLISHER.publish(RECOVERY_AUDIT_STORE.export_checkpoint())
-        except (OSError, ValueError):
-            LOG.warning("Startup external invocation checkpoint delivery failed safely.")
-    threading.Thread(target=deliver, name="recovery-checkpoint-startup", daemon=True).start()
+    def run() -> None:
+        while True:
+            try:
+                _process_recovery_checkpoint_outbox_once()
+            except (OSError, ValueError, RuntimeError):
+                LOG.warning("External checkpoint outbox is unavailable; retry worker remains active.")
+            time.sleep(5)
+    threading.Thread(target=run, name="recovery-checkpoint-outbox", daemon=True).start()
+    try:
+        RECOVERY_CHECKPOINT_OUTBOX.enqueue(RECOVERY_AUDIT_STORE.export_checkpoint())
+    except (OSError, ValueError, RecoveryAuditIntegrityError):
+        LOG.warning("Latest recovery checkpoint could not be queued at startup.")
 
 
-_retry_latest_recovery_checkpoint_on_startup()
+_start_recovery_checkpoint_outbox_worker()
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/models"))
 TOKEN_FILE = DATA_DIR / "web-ui-token"
 HOST = os.environ.get("WEB_HOST", "0.0.0.0")
@@ -1861,12 +1892,12 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
             # activity log is touched; ordinary log damage cannot erase it.
             RECOVERY_AUDIT_STORE.append(event, metadata)
             if RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
-                # Local hash-chain persistence is authoritative; remote delivery is
-                # best-effort and independently observable/retryable.
+                # Persist the newest verified chain head before any remote attempt.
+                # A crash/outage leaves a durable item for the retry worker.
                 try:
-                    RECOVERY_CHECKPOINT_PUBLISHER.publish(RECOVERY_AUDIT_STORE.export_checkpoint())
-                except (OSError, ValueError):
-                    LOG.warning("External invocation checkpoint delivery failed safely.")
+                    RECOVERY_CHECKPOINT_OUTBOX.enqueue(RECOVERY_AUDIT_STORE.export_checkpoint())
+                except (OSError, ValueError, RecoveryAuditIntegrityError):
+                    LOG.warning("External invocation checkpoint could not be queued durably.")
         _append_audit_event_locked(event, metadata)
 
 def read_recent_audit_events(limit: int = 80) -> list[dict]:
@@ -2530,7 +2561,10 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {"error": "Invocation journal is unavailable or failed integrity validation."})
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery":
-            self.send_json(200, RECOVERY_CHECKPOINT_PUBLISHER.snapshot())
+            self.send_json(200, {
+                "publisher": RECOVERY_CHECKPOINT_PUBLISHER.snapshot(),
+                "outbox": RECOVERY_CHECKPOINT_OUTBOX.snapshot(),
+            })
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint":
             try:
                 checkpoint = RECOVERY_AUDIT_STORE.export_checkpoint()
@@ -4946,14 +4980,20 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 try:
                     checkpoint = RECOVERY_AUDIT_STORE.export_checkpoint()
-                    delivery = RECOVERY_CHECKPOINT_PUBLISHER.publish(checkpoint)
+                    RECOVERY_CHECKPOINT_OUTBOX.enqueue(checkpoint)
+                    attempted = _process_recovery_checkpoint_outbox_once()
+                    self.send_json(202, {
+                        "queued": True, "attempted_now": attempted,
+                        "publisher": RECOVERY_CHECKPOINT_PUBLISHER.snapshot(),
+                        "outbox": RECOVERY_CHECKPOINT_OUTBOX.snapshot(),
+                    })
                 except RecoveryAuditIntegrityError:
-                    self.send_json(503, {"error": "Recovery audit integrity validation failed; checkpoint was not delivered.", "integrity": "failed"})
+                    self.send_json(503, {"error": "Recovery audit integrity validation failed; checkpoint was not queued.", "integrity": "failed"})
                     return
-                except (OSError, ValueError):
-                    self.send_json(503, {"error": "Recovery audit checkpoint could not be prepared safely."})
+                except (OSError, ValueError, RuntimeError):
+                    self.send_json(503, {"error": "Recovery audit checkpoint could not be queued safely."})
                     return
-                self.send_json(200, delivery)
+                return
                 return
             if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/verify":
                 if not isinstance(payload, dict) or set(payload) != {"checkpoint"}:
