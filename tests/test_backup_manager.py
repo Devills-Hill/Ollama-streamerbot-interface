@@ -303,5 +303,28 @@ class BackupManagerTests(unittest.TestCase):
             self.assertEqual(json.loads((root / "settings.json").read_text())["value"], "old")
 
 
+    def test_backup_excludes_trusted_recovery_checkpoint_anchor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "recovery-audit-checkpoint-anchor.json").write_text('{"trusted":"anchor"}', encoding="utf-8")
+            (root / "settings.json").write_text('{"theme":"dark"}', encoding="utf-8")
+            result = create_backup(root)
+            archive_path = root / "backups" / result["filename"]
+            with tarfile.open(archive_path, "r:gz") as archive:
+                names = archive.getnames()
+            self.assertNotIn("recovery-audit-checkpoint-anchor.json", names)
+
+    def test_restore_preserves_current_trusted_recovery_checkpoint_anchor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text('{"theme":"dark"}', encoding="utf-8")
+            result = create_backup(root)
+            anchor = root / "recovery-audit-checkpoint-anchor.json"
+            anchor.write_text('{"sequence":17,"head":"trusted"}', encoding="utf-8")
+            restored = restore_backup(root, result["filename"])
+            self.assertTrue(restored["restored"])
+            self.assertEqual(anchor.read_text(encoding="utf-8"), '{"sequence":17,"head":"trusted"}')
+
+
 if __name__ == "__main__":
     unittest.main()
