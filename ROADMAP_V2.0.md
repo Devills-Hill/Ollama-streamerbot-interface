@@ -3624,3 +3624,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add outbox and webhook regression tests for sequence values beyond the audit retention bound.
 
 - [x] Align webapp restore tests with content-bound checkpoint fingerprints so real backup/restore paths exercise the stricter validator.
+
+
+### Native Actions — restored checkpoint startup chain validation — December 23, 2026
+
+- [x] Verify every retained pending, delivered and exhausted checkpoint against the active local recovery-audit hash chain before external delivery starts.
+- [x] Fail closed with a distinct checkpoint-integrity-degraded state when any retained checkpoint is not a valid local chain prefix.
+- [x] Queue the latest local audit checkpoint before starting the background delivery worker, eliminating the startup race that could publish restored stale state first.
+- [x] Add regression tests for pending mismatch, retained delivered checkpoint verification, startup ordering and worker suppression on mismatch.
+- [x] Document the operator response to a restored outbox/audit-chain mismatch.
+- [ ] Execute focused outbox, audit, webhook and webapp test suites; validate restart behavior on the deployment filesystem. No GitHub Actions.
