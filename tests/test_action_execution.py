@@ -478,3 +478,30 @@ class ConditionalExistenceOperatorExecutionTests(unittest.TestCase):
             definition, context=ExecutionContext(arguments={"optional": "present"}))
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(calls, [True])
+
+
+class ConditionalMembershipOperatorExecutionTests(unittest.TestCase):
+    def test_membership_operators_preserve_json_scalar_types(self):
+        cases = (
+            ("one_of", "vip", ["guest", "vip"], True),
+            ("one_of", 1, [True, 2], False),
+            ("one_of", False, [0, False], True),
+            ("not_one_of", "guest", ["vip", "moderator"], True),
+            ("not_one_of", None, [None, "vip"], False),
+            ("not_one_of", 2, [True, 1], True),
+        )
+        for operator, actual, expected, should_run in cases:
+            with self.subTest(operator=operator, actual=actual):
+                calls = []
+                registry = SubActionExecutorRegistry()
+                registry.register("test", lambda config, context, cancel: calls.append(True))
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "value",
+                               "operator": operator, "value": expected},
+                    "children": [step("inside", "test")],
+                }])
+                result = ActionExecutionEngine(registry).execute(
+                    definition, context=ExecutionContext(variables={"value": actual}))
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(bool(calls), should_run)
