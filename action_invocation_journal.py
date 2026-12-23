@@ -349,6 +349,37 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
             "valid": True}
 
 
+def journal_restore_preview(directory: str | Path, active_path: str | Path, filename: str) -> dict[str, Any]:
+    """Bind a restore preview to both evidence bytes and current active-file bytes."""
+    evidence = inspect_journal_evidence(directory, filename)
+    target = Path(active_path)
+    try:
+        fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except FileNotFoundError:
+        active_hash = None
+    else:
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+                raise ValueError("Active journal is unsafe or oversized.")
+            chunks = []
+            while True:
+                part = os.read(fd, 65536)
+                if not part:
+                    break
+                chunks.append(part)
+            raw = b"".join(chunks)
+            if len(raw) != info.st_size:
+                raise ValueError("Active journal changed during preview.")
+            active_hash = hashlib.sha256(raw).hexdigest()
+        finally:
+            os.close(fd)
+    binding = json.dumps({"filename": filename, "evidence": evidence["sha256"],
+                          "active": active_hash}, sort_keys=True, separators=(",", ":")).encode()
+    return {**evidence, "active_sha256": active_hash,
+            "preview_id": hashlib.sha256(binding).hexdigest()}
+
+
 def restore_journal_evidence(directory: str | Path, active_path: str | Path, filename: str,
                              expected_evidence_sha256: str, expected_active_sha256: str) -> dict[str, Any]:
     """Install a validated evidence copy only after preview-bound operator confirmation.
