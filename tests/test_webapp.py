@@ -3443,6 +3443,17 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn("clearInsertionTarget();clearEditorSelections();resetDraftHistory();render()", remove)
         self.assertIn("const select=id=>{clearInsertionTarget();clearEditorSelections();state.selectedId=id;resetDraftHistory();render()", script)
 
+    def test_partial_save_resets_history_only_when_selected_action_was_persisted(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        start = script.index("const saveAllDrafts=async()=>")
+        end = script.index('const remove=async()=>', start)
+        save_all = script[start:end]
+        self.assertIn("const savedIds=new Set()", save_all)
+        self.assertIn("savedIds.add(draft.id)", save_all)
+        self.assertIn("state.actions=drafts.map(draft=>savedIds.has(draft.id)?(storedById.get(draft.id)||draft):draft)", save_all)
+        self.assertIn("state.selectedId=selectedId;state.dirty=true;if(savedIds.has(selectedId))resetDraftHistory();render()", save_all)
+        self.assertIn("Remaining unsaved drafts were preserved.", save_all)
+
 
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
