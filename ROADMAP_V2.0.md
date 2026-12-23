@@ -2867,3 +2867,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add separate dashboard controls with clear descriptions of which side changes; keep recovery-only reconciliation separate.
 - [x] Add storage, API-source and dashboard regression coverage for both repair directions and atomic replacement.
 - [ ] Execute focused queue-policy storage, scheduler and webapp tests; exercise simultaneous configuration/repair requests and verify restart restoration on a running deployment. No GitHub Actions.
+
+
+### Native Actions — queue-policy repair previews and preview-bound confirmation — December 23, 2026
+
+- [x] Add an authenticated read-only preview endpoint for both saved-to-runtime and live-to-saved repair directions.
+- [x] Show exact queue-by-queue before/after values, operations (create/update/reset/remove), affected fields and current pending/running/paused context before confirmation.
+- [x] Identify queues that are currently busy when applying saved policies; retain the scheduler's atomic idle check as the final authority at mutation time.
+- [x] Bind each repair confirmation to a SHA-256 digest of the exact saved/live queue membership and policy values previewed; reject stale previews and require a fresh preview.
+- [x] Keep preview digests independent of volatile pending/running counts so ordinary job completion does not invalidate an otherwise identical policy preview.
+- [x] Update both dashboard repair flows to fetch and display the preview before presenting the final confirmation dialog.
+- [x] Add regression coverage for exact field previews, new/reset/remove operations, busy queues, digest changes, volatile queue activity, stale-preview guards and dashboard wiring.
+- [ ] Execute focused webapp tests and browser validation; verify stale-preview rejection under concurrent policy edits and busy-queue changes in a running deployment. No GitHub Actions.
