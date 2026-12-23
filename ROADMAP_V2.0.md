@@ -3778,3 +3778,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add unit and API regression coverage for successful apply, stale preview rejection, incomplete transaction refusal and restart boundary.
 - [x] Document preservation, partial-failure handling and no-blind-retry requirements in the recovery runbook.
 - [ ] Execute focused coordinated-recovery, recovery-audit, outbox and webapp test suites; validate injected crashes at every component boundary and filesystem durability. No GitHub Actions.
+
+- [x] Require the runtime stopped and native action queues idle before coordinated apply; block application writes, audit appends, runtime start and checkpoint delivery across the restart boundary.
