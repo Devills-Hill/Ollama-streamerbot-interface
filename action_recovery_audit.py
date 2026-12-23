@@ -582,6 +582,19 @@ class RecoveryAuditStore:
                 os.close(fd)
             return {"sequence": record["sequence"], "hash": record["hash"]}
 
+    def export_archive(self) -> dict:
+        """Export the complete verified audit chain for independently retained backup."""
+        with self._lock:
+            state = self._read_locked()
+        unsigned = {
+            "schema_version": 1,
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "record_count": len(state["records"]),
+            "head": state["head"],
+            "records": state["records"],
+        }
+        return {**unsigned, "archive_sha256": hashlib.sha256(_canonical(unsigned)).hexdigest()}
+
     def export_checkpoint(self) -> dict:
         """Return a portable external anchor for the current verified chain head."""
         with self._lock:
