@@ -256,6 +256,30 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.scheduler.shutdown()
 
+    def test_nested_action_depth_limit_is_enforced_at_boundary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            chain = []
+            for index in range(13):
+                item = definition()
+                item.update({"id": f"depth-{index}", "name": f"Depth {index}"})
+                item["subactions"] = ([] if index == 12 else [{
+                    "id": f"next-{index}", "type": "action.run", "enabled": True,
+                    "name": "Next", "config": {"action_id": f"depth-{index + 1}"},
+                }])
+                chain.append(item)
+            revision = 0
+            for item in chain:
+                revision = store.save(item, revision)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                result = service.engine.execute(chain[0])
+                self.assertEqual(result.status.value, "failed")
+                self.assertEqual(result.steps[0].status.value, "failed")
+                self.assertIn("depth", result.steps[0].error.lower())
+            finally:
+                service.shutdown()
+
     def test_native_delay_honours_cancellation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
