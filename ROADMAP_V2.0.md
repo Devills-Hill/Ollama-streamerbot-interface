@@ -3914,3 +3914,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
 
 - [x] Close simulated fresh-process outbox ownership descriptors after restart assertions in both API restart-boundary tests, avoiding process-local lock registry and file-descriptor leakage across the test suite.
+
+## Native Actions — abandoned outbox restore temporary-file inventory — December 23, 2026
+
+- [x] Add bounded, read-only startup inventory for exact generated outbox restore temporary filenames.
+- [x] Pin the data-directory descriptor without following symlinks; report only regular-file metadata and never open, promote, rename, delete or modify artifacts.
+- [x] Expose the inventory through checkpoint delivery diagnostics and the Actions dashboard.
+- [x] Add tests for exact-name matching, bounded results, read-only behavior, missing directories and symlink rejection.
+- [x] Document that this is a startup snapshot and artifacts require operator inspection, not automatic recovery.
+- [ ] Execute focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
