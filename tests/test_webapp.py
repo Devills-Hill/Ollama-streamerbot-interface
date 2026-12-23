@@ -2490,3 +2490,14 @@ class NativeSubscriptionTriggerEditorTests(unittest.TestCase):
         self.assertIn('"Tier 1"', source)
         self.assertIn('"Gifted"', source)
         self.assertIn('"is_gift"', source)
+
+
+class FollowRaidTriggerEditorTests(unittest.TestCase):
+    def test_follow_and_raid_have_typed_filter_controls(self):
+        from pathlib import Path
+        source = Path("web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn('trigger.type==="channel.follow"', source)
+        self.assertIn('trigger.type==="channel.raid"', source)
+        self.assertIn('"source_channel_id"', source)
+        self.assertIn('"minimum_viewers"', source)
+        self.assertIn('"maximum_viewers"', source)
