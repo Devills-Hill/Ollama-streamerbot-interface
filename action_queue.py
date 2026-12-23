@@ -46,6 +46,7 @@ class _Job:
     finished_at: float | None = None
     result: Any = None
     error: str | None = None
+    allow_concurrent: bool = False
 
 
 @dataclass
@@ -69,6 +70,8 @@ class ActionQueueScheduler:
         }
         self._jobs: dict[str, _Job] = {}
         self._stopping = False
+        self._drain_on_shutdown = False
+        self._active_serial_actions: set[str] = set()
         self._workers = [
             threading.Thread(target=self._worker, name=f"native-action-queue-{index}", daemon=True)
             for index in range(MAX_QUEUE_WORKERS)
@@ -110,14 +113,15 @@ class ActionQueueScheduler:
         queue_id: str = DEFAULT_QUEUE_ID,
         block: bool = False,
         timeout: float | None = None,
+        allow_concurrent: bool = False,
     ) -> str:
         queue_id = self._validate_queue_id(queue_id)
         if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
             raise ValueError("Action id must contain 1-128 characters.")
         if not callable(runner):
             raise ValueError("A trusted execution runner is required.")
-        if not isinstance(block, bool):
-            raise ValueError("block must be a boolean.")
+        if not isinstance(block, bool) or not isinstance(allow_concurrent, bool):
+            raise ValueError("Queue flags must be booleans.")
         if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 <= timeout <= 30):
             raise ValueError("Queue wait timeout must be between 0 and 30 seconds.")
         deadline = None if timeout is None else time.monotonic() + float(timeout)
@@ -138,7 +142,7 @@ class ActionQueueScheduler:
                     raise QueueStoppedError("Queue scheduler is stopping.")
             self._prune_job_records_locked()
             job_id = uuid.uuid4().hex
-            job = _Job(job_id, queue_id, action_id, runner, time.monotonic())
+            job = _Job(job_id, queue_id, action_id, runner, time.monotonic(), allow_concurrent=allow_concurrent)
             self._jobs[job_id] = job
             queue.pending.append(job_id)
             self._condition.notify_all()
@@ -162,20 +166,28 @@ class ActionQueueScheduler:
             with self._condition:
                 selected: tuple[_Queue, _Job] | None = None
                 while selected is None:
-                    if self._stopping:
+                    if self._stopping and (not self._drain_on_shutdown or not any(queue.pending for queue in self._queues.values())):
                         return
                     for queue in self._queues.values():
                         if queue.paused or len(queue.running) >= queue.workers or not queue.pending:
                             continue
-                        job_id = queue.pending.popleft()
-                        job = self._jobs.get(job_id)
-                        if job is None or job.status != "pending":
-                            continue
-                        job.status = "running"
-                        job.started_at = time.monotonic()
-                        queue.running.add(job_id)
-                        selected = (queue, job)
-                        break
+                        for _ in range(len(queue.pending)):
+                            job_id = queue.pending.popleft()
+                            job = self._jobs.get(job_id)
+                            if job is None or job.status != "pending":
+                                continue
+                            if not job.allow_concurrent and job.action_id in self._active_serial_actions:
+                                queue.pending.append(job_id)
+                                continue
+                            job.status = "running"
+                            job.started_at = time.monotonic()
+                            queue.running.add(job_id)
+                            if not job.allow_concurrent:
+                                self._active_serial_actions.add(job.action_id)
+                            selected = (queue, job)
+                            break
+                        if selected is not None:
+                            break
                     if selected is None:
                         self._condition.wait()
             queue, job = selected
@@ -189,6 +201,8 @@ class ActionQueueScheduler:
                 job.finished_at = time.monotonic()
                 with self._condition:
                     queue.running.discard(job.job_id)
+                    if not job.allow_concurrent:
+                        self._active_serial_actions.discard(job.action_id)
                     self._condition.notify_all()
 
     def pause(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
@@ -257,12 +271,20 @@ class ActionQueueScheduler:
             jobs.sort(key=lambda item: item["submitted_at_monotonic"])
             return {"queues": queues, "jobs": jobs}
 
+    @property
+    def is_stopped(self) -> bool:
+        with self._condition:
+            return self._stopping and not any(worker.is_alive() for worker in self._workers)
+
     def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
         if not isinstance(cancel_pending, bool) or not isinstance(wait, bool):
             raise ValueError("Shutdown flags must be booleans.")
         with self._condition:
             self._stopping = True
+            self._drain_on_shutdown = not cancel_pending
             for queue in self._queues.values():
+                if not cancel_pending:
+                    queue.paused = False
                 if cancel_pending:
                     while queue.pending:
                         job_id = queue.pending.popleft()
