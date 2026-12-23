@@ -117,6 +117,11 @@ class StreamerBotProviderAdapter:
         """Deliver one validated chat chunk using this provider's transport."""
         if not isinstance(message, OutboundMessage):
             raise TypeError("message must be an OutboundMessage.")
+        if message.reply_parent_message_id is not None:
+            return DeliveryResult(
+                self.identity.provider, message.platform, "rejected",
+                detail="This compatibility transport does not support threaded chat replies.",
+            )
         if not self.is_connected:
             return DeliveryResult(
                 self.identity.provider, message.platform, "retryable_failure",
