@@ -1,3 +1,10 @@
+## V1.3 — Elgato.CameraHubWebcamSaturationChanged field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Confirmed the existing exact-source contract suppresses the entire payload and remains opaque, silent and non-reactive; no payload properties, types, nullability or identity roles are inferred.
+- Audited existing adversarial coverage for saturation/color/settings/device/identity/content injection, malformed inputs, public-reaction suppression and source isolation. No code or test changes were necessary; tests not run.
+- Next sequential field-level audit: Elgato.CameraHubWebcamSharpnessChanged.
+
 ## V1.3 — Elgato.CameraHubWebcamrDisconnected field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
