@@ -358,7 +358,10 @@ def apply_coordinated_recovery(
                 "checkpoint_id": checkpoint["checkpoint_id"],
                 "audit_action": preview["plan"]["audit_chain"],
                 "audit_active_sha256": (
-                    archive_recovery._active_fingerprint()["sha256"]
+                    (
+                        archive_recovery._active_fingerprint()["sha256"]
+                        or hashlib.sha256(b"coordinated-audit-file-absent").hexdigest()
+                    )
                     if preview["plan"]["audit_chain"] == "keep_existing"
                     else None
                 ),
@@ -530,7 +533,7 @@ def preview_coordinated_recovery_resolution(
         if target["audit_action"] == "keep_existing":
             audit_matches = (
                 audit_verification.get("matched") is True
-                and audit_fingerprint.get("sha256") == target["audit_active_sha256"]
+                and (audit_fingerprint.get("sha256") or hashlib.sha256(b"coordinated-audit-file-absent").hexdigest()) == target["audit_active_sha256"]
             )
         else:
             audit_matches = (
