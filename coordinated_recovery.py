@@ -81,7 +81,20 @@ def _build_coordinated_recovery_preview_locked(
         active_audit_check = audit_store.verify_checkpoint(trusted)
     except Exception:
         active_audit_check = {"matched": False}
-    audit_action = "keep_existing" if active_audit_check.get("matched") is True else "restore_from_archive"
+    active_audit_usable = active_audit_check.get("matched") is True
+    audit_action = "keep_existing" if active_audit_usable else "restore_from_archive"
+
+    def verify_outbox_checkpoint(item_checkpoint: dict, state: str) -> None:
+        if item_checkpoint["sequence"] <= sequence:
+            _assert_checkpoint_in_archive(item_checkpoint, validated_archive)
+            return
+        if state == "delivered":
+            raise RecoveryAuditIntegrityError("Delivered outbox history is newer than the independently trusted anchor.")
+        if not active_audit_usable:
+            raise RecoveryAuditIntegrityError("A checkpoint newer than the anchor cannot be proven because the active audit chain is unavailable.")
+        observed = audit_store.verify_checkpoint(item_checkpoint)
+        if observed.get("matched") is not True:
+            raise RecoveryAuditIntegrityError("A newer outbox checkpoint does not match the healthy active audit chain.")
 
     outbox_document, backup_id = RecoveryCheckpointOutbox._validate_backup(outbox_backup)
     pending = outbox_document["pending"]
@@ -91,20 +104,19 @@ def _build_coordinated_recovery_preview_locked(
 
     if pending is not None:
         pending_checkpoint = _validate_checkpoint(pending["checkpoint"])
-        _assert_checkpoint_in_archive(pending_checkpoint, validated_archive)
+        verify_outbox_checkpoint(pending_checkpoint, "pending")
         checked += 1
-        if pending_checkpoint["sequence"] != sequence or pending_checkpoint != trusted:
-            raise RecoveryAuditIntegrityError(
-                "The proposed outbox has a pending checkpoint behind the trusted anchor; it cannot be safely reconciled."
-            )
-        pending_reconciled = True
+        if pending_checkpoint["sequence"] < sequence:
+            raise RecoveryAuditIntegrityError("The proposed outbox has a pending checkpoint behind the trusted anchor.")
+        if pending_checkpoint["sequence"] == sequence:
+            if pending_checkpoint != trusted:
+                raise RecoveryAuditIntegrityError("Pending checkpoint forks from the trusted anchor.")
+            pending_reconciled = True
 
     for entry in history:
         item_checkpoint = _validate_checkpoint(entry["checkpoint"])
-        _assert_checkpoint_in_archive(item_checkpoint, validated_archive)
+        verify_outbox_checkpoint(item_checkpoint, entry["state"])
         checked += 1
-        if entry["state"] == "delivered" and item_checkpoint["sequence"] > sequence:
-            raise RecoveryAuditIntegrityError("Delivered outbox history is newer than the trusted anchor.")
 
     outbox_state = outbox.snapshot()
     if outbox_state.get("process_lock") != "held":
