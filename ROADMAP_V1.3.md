@@ -9866,3 +9866,11 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - JSONSchemaFaker output is synthetic, not a live packet. Poll Closed Action trigger variables are not WebSocket schema.
 - Added exhaustive retained-field regression coverage, including all numeric values and broadcast resource metadata. Existing adversarial tests cover URL/email redaction, malformed/null values, injected identities and exact-source isolation. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.PollStarted`.
+
+#### Field-level audit reconciliation — `YouTube.PollStarted`
+
+- Revalidated the exact official `YouTubeGenericPollEvent` draft-04 schema. The root and nested definitions set `additionalProperties: false`; none defines a machine-readable `required` array, notwithstanding required labels in the rendered Properties view. Nullable strings remain nullable; `options` and `broadcast` may be null; timestamps are strings without a schema date-time format; vote totals and option votes are integers (including signed values), while booleans are strict booleans.
+- Role map: poll and broadcast resources only. No human actor, voter identity, moderator or broadcaster actor is defined. Injected identity-shaped properties are ignored. `winningOption` is not part of this event's schema and remains ignored.
+- Fixed missing `UNTRUSTED` labels on poll vote totals, option counts and option vote counts. All retained schema-derived values are marked untrusted; URLs and email addresses are redacted; no URLs are fetched.
+- Added exhaustive field-level regression coverage for poll fields, option values, broadcast metadata, negative integers, unformatted timestamp strings and URL/email redaction. Tests added but not run.
+- Next field-level reconciliation: `YouTube.PollUpdated`.
