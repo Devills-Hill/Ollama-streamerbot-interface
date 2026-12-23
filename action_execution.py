@@ -318,6 +318,14 @@ class ActionExecutionEngine:
             step_id = str(step.get("id", ""))
             step_type = step.get("type")
             step_started = time.monotonic()
+            progress_callback = context.metadata.get("_native_action_progress")
+            progress = {"step_id": step_id[:128], "step_type": str(step_type)[:64],
+                        "step_name": str(step.get("name", ""))[:100], "state": "running"}
+            if callable(progress_callback):
+                try:
+                    progress_callback(progress)
+                except Exception:
+                    logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
             if step_type == "group":
                 config = step.get("config", {})
                 children = step.get("children", [])
@@ -359,6 +367,11 @@ class ActionExecutionEngine:
                     step_id, str(step_type), self._step_status(outcome_status),
                     step_started, step_finished, outcome_error,
                 ))
+                if callable(progress_callback):
+                    try:
+                        progress_callback({**progress, "state": "completed" if outcome_status is ActionExecutionStatus.COMPLETED else outcome_status.value})
+                    except Exception:
+                        logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
                 if outcome_status is not ActionExecutionStatus.COMPLETED:
                     return outcome_status, outcome_error
                 continue
@@ -389,6 +402,11 @@ class ActionExecutionEngine:
                 step_id, str(step_type), self._step_status(status),
                 step_started, finished, message,
             ))
+            if callable(progress_callback):
+                try:
+                    progress_callback({**progress, "state": status.value})
+                except Exception:
+                    logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
             if status is not ActionExecutionStatus.COMPLETED:
                 return status, message
         return ActionExecutionStatus.COMPLETED, None
