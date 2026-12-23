@@ -190,10 +190,9 @@ def _process_recovery_checkpoint_outbox_once() -> bool:
 
 
 def _start_recovery_checkpoint_outbox_worker() -> None:
-    if not RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
-        return
-    # Validate every retained pending/delivered/exhausted checkpoint against
-    # the current local audit chain before allowing restored state to publish.
+    # Validate trust state even when remote delivery is not configured. A
+    # local restore must not silently roll back the audit chain just because
+    # the operator temporarily disabled the webhook.
     try:
         if RECOVERY_AUDIT_ANCHOR is None:
             LOG.error("Recovery audit checkpoint anchor is unavailable; delivery is blocked.")
@@ -211,12 +210,13 @@ def _start_recovery_checkpoint_outbox_worker() -> None:
         if integrity.get("status") != "verified":
             LOG.error("External checkpoint outbox does not match the local recovery audit chain; delivery is blocked.")
             return
-        # Queue the newest local head before starting the worker. This lets a
-        # newer local checkpoint supersede an older valid pending prefix and
-        # removes the startup race that could publish restored stale state.
+        if not RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
+            return
+        # Queue the newest local head before starting the worker so a restored
+        # older pending prefix cannot be published first.
         RECOVERY_CHECKPOINT_OUTBOX.enqueue(RECOVERY_AUDIT_STORE.export_checkpoint())
     except (OSError, ValueError, RecoveryAuditIntegrityError, RuntimeError):
-        LOG.error("Latest recovery checkpoint could not be validated or queued at startup; delivery is blocked.")
+        LOG.error("Recovery checkpoint trust validation or startup queueing failed; delivery is blocked.")
         return
 
     def run() -> None:
