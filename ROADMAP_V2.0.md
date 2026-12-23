@@ -2948,6 +2948,7 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add an Actions → Queues recovery panel showing action/queue/job identity, timestamps, unknown-outcome warning and review-only acknowledgement controls.
 - [x] Require explicit per-record operator selection and a second confirmation before recording acknowledgement.
 - [x] Keep the control plane available if the journal file is missing unsafe/corrupt; expose journal diagnostics as unavailable and fail closed on all new action admissions rather than silently resetting the journal.
+- [x] Surface journal-enabled/degraded state in scheduler health and keep the degraded flag sticky after admission or pre-execution persistence failures; expose all retained interrupted records within the journal's bounded retention.
 - [x] Add journal, scheduler, authenticated WSGI API and dashboard source regression coverage for acknowledgement and no-replay behavior.
 - [ ] Harden crash consistency for terminal-write failures and retention/pruning coordination between in-memory jobs and durable records.
 - [ ] Execute journal, scheduler and WSGI integration tests plus process-kill/restart tests locally. No GitHub Actions.
