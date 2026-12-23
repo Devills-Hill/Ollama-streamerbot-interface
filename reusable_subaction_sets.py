@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import secrets
+import stat
 import tempfile
 import threading
 from pathlib import Path
@@ -120,6 +121,33 @@ class ReusableSubactionSetStore:
             except FileNotFoundError:
                 pass
 
+    def _atomic_create_bytes(self, destination: Path, payload: bytes) -> None:
+        """Publish evidence without ever replacing an existing evidence file."""
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(destination, flags, 0o600)
+        try:
+            if os.name == "posix":
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            try:
+                directory_fd = os.open(destination.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            except OSError:
+                pass
+        except BaseException:
+            try:
+                destination.unlink()
+            except OSError:
+                pass
+            raise
+
     def _write(self, document: dict[str, Any], *, preserve_current: bool = True) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if preserve_current and self.path.exists():
@@ -131,25 +159,6 @@ class ReusableSubactionSetStore:
             self._atomic_write_bytes(self.backup_path, self.path.read_bytes())
         encoded = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self._atomic_write_bytes(self.path, encoded)
-
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd, temporary = tempfile.mkstemp(prefix=".native-subaction-sets-", dir=self.path.parent)
-        try:
-            os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(document, handle, ensure_ascii=False, separators=(",", ":"))
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, self.path)
-            try:
-                os.chmod(self.path, 0o600)
-            except OSError:
-                pass
-        finally:
-            try:
-                os.unlink(temporary)
-            except FileNotFoundError:
-                pass
 
     def recovery_preview(self) -> dict[str, Any]:
         with self._lock:
@@ -186,15 +195,32 @@ class ReusableSubactionSetStore:
             raise ValueError("A valid active-file fingerprint is required.")
         with self._lock:
             try:
-                active_bytes = self.path.read_bytes()
+                before = self.path.lstat()
             except FileNotFoundError:
-                active_bytes = b""
+                before = None
             except OSError as exc:
                 raise ValueError("Active reusable-set storage cannot be fingerprinted.") from exc
+            if before is None:
+                active_bytes = b""
+            else:
+                if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_BUNDLE_BYTES + 64 * 1024:
+                    raise ValueError("Active reusable-set storage is not a bounded regular file.")
+                flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                try:
+                    descriptor = os.open(self.path, flags)
+                    with os.fdopen(descriptor, "rb") as handle:
+                        current = os.fstat(handle.fileno())
+                        if not stat.S_ISREG(current.st_mode) or (current.st_dev, current.st_ino) != (before.st_dev, before.st_ino):
+                            raise ValueError("Active reusable-set storage changed during recovery inspection.")
+                        active_bytes = handle.read(MAX_BUNDLE_BYTES + 64 * 1024 + 1)
+                except OSError as exc:
+                    raise ValueError("Active reusable-set storage cannot be fingerprinted safely.") from exc
+                if len(active_bytes) > MAX_BUNDLE_BYTES + 64 * 1024:
+                    raise ValueError("Active reusable-set storage exceeds the recovery size limit.")
             fingerprint = hashlib.sha256(active_bytes).hexdigest()
             if not secrets.compare_digest(fingerprint, expected_fingerprint):
                 raise RuntimeError("conflict")
-            if self.path.exists():
+            if before is not None:
                 try:
                     self._read()
                 except (OSError, ValueError):
@@ -204,17 +230,24 @@ class ReusableSubactionSetStore:
             backup = ReusableSubactionSetStore(self.backup_path).snapshot()
             encoded = json.dumps(backup, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             evidence_path = None
-            if self.path.exists():
-                if self.path.is_symlink() or not self.path.is_file():
-                    raise ValueError("Unsafe active storage cannot be preserved for recovery.")
+            if before is not None:
                 evidence_path = self.path.with_name(self.path.name + ".corrupt-" + fingerprint + ".evidence")
-                if evidence_path.exists():
-                    if evidence_path.is_symlink() or not evidence_path.is_file() or evidence_path.read_bytes() != active_bytes:
-                        raise ValueError("Existing corruption evidence does not match; recovery aborted.")
-                else:
-                    self._atomic_write_bytes(evidence_path, active_bytes)
-                    if evidence_path.read_bytes() != active_bytes:
-                        raise OSError("Corruption evidence verification failed; recovery aborted.")
+                try:
+                    self._atomic_create_bytes(evidence_path, active_bytes)
+                except FileExistsError:
+                    try:
+                        evidence_info = evidence_path.lstat()
+                        if (not stat.S_ISREG(evidence_info.st_mode) or evidence_info.st_size != len(active_bytes)
+                                or evidence_path.read_bytes() != active_bytes):
+                            raise ValueError("Existing corruption evidence does not match; recovery aborted.")
+                    except OSError as exc:
+                        raise ValueError("Existing corruption evidence cannot be verified; recovery aborted.") from exc
+                except OSError as exc:
+                    raise OSError("Corruption evidence could not be preserved; recovery aborted.") from exc
+                evidence_info = evidence_path.lstat()
+                if (not stat.S_ISREG(evidence_info.st_mode) or evidence_info.st_size != len(active_bytes)
+                        or evidence_path.read_bytes() != active_bytes):
+                    raise OSError("Corruption evidence verification failed; recovery aborted.")
             self._write(backup, preserve_current=False)
             return {"restored": True, "revision": backup["revision"], "set_count": len(backup["sets"]),
                     "restored_fingerprint": hashlib.sha256(encoded).hexdigest(),
