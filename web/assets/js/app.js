@@ -6163,14 +6163,14 @@ void initialiseDashboardAccess();
  });
  auditArchiveExportButton?.addEventListener("click",async()=>{
   auditArchiveExportButton.disabled=true;
-  if(auditArchiveStatus)auditArchiveStatus.textContent="Exporting complete verified audit chain…";
+  if(auditArchiveStatus)auditArchiveStatus.textContent="Exporting archive through the independently pinned checkpoint…";
   try{
-   const result=await api("/api/v1/actions/invocations/recovery-audit/archive");
+   const result=await api("/api/v1/actions/invocations/recovery-audit/archive?through_anchor=1");
    const blob=new Blob([JSON.stringify(result.archive,null,2)],{type:"application/json"});
    const url=URL.createObjectURL(blob);const link=document.createElement("a");
    link.href=url;link.download="invocation-recovery-audit-archive.json";link.click();
    setTimeout(()=>URL.revokeObjectURL(url),1000);
-   if(auditArchiveStatus)auditArchiveStatus.textContent="Verified archive exported · "+result.archive.record_count+" records · SHA-256 "+result.archive.archive_sha256+". Store it outside the application data directory.";
+   if(auditArchiveStatus)auditArchiveStatus.textContent="Trusted recovery archive exported · "+result.archive.record_count+" records · SHA-256 "+result.archive.archive_sha256+". Store it outside the application data directory.";
   }catch(error){if(auditArchiveStatus)auditArchiveStatus.textContent="Archive export failed: "+error.message}
   finally{auditArchiveExportButton.disabled=false}
  });
