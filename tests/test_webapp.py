@@ -2534,3 +2534,14 @@ class TwitchModerationOAuthSurfaceTests(unittest.TestCase):
                       "/api/v1/twitch/oauth/moderation/disconnect"):
             self.assertIn(route, source)
         self.assertIn("TWITCH_MODERATION_OAUTH_TRANSACTIONS.consume", source)
+
+
+class NativeModerationActionEditorTests(unittest.TestCase):
+    def test_ban_and_unban_are_available_with_safe_event_targeting(self):
+        html = Path("web/index.html").read_text(encoding="utf-8")
+        js = Path("web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn('value="moderation.ban"', html)
+        self.assertIn('value="moderation.unban"', html)
+        self.assertIn('step.type==="moderation.ban"', js)
+        self.assertIn('step.type==="moderation.unban"', js)
+        self.assertIn('verified actor ID from the triggering event', js)
