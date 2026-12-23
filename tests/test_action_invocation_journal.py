@@ -279,6 +279,44 @@ class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
             self.assertTrue(recovery["truncated"])
 
 
+class JournalRecoveryBoundedReadTests(unittest.TestCase):
+    def test_evidence_inspection_stops_when_file_grows_past_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            candidate = recovery / "native_action_invocations-test.candidate"
+            candidate.write_text(json.dumps({"schema_version": 1, "revision": 0, "records": []}))
+            if os.name == "posix":
+                candidate.chmod(0o600)
+            with patch.object(journal_module.os, "read", return_value=b"x" * (journal_module.MAX_BYTES + 1)):
+                with self.assertRaises(ValueError):
+                    journal_module.inspect_journal_evidence(root, candidate.name)
+
+    def test_active_preview_read_is_bounded_when_file_grows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            candidate = recovery / "native_action_invocations-test.candidate"
+            candidate.write_text(json.dumps({"schema_version": 1, "revision": 0, "records": []}))
+            if os.name == "posix":
+                candidate.chmod(0o600)
+            active = root / "native_action_invocations.json"
+            active.write_text(json.dumps({"schema_version": 1, "revision": 0, "records": []}))
+            if os.name == "posix":
+                active.chmod(0o600)
+            original_read = os.read
+            calls = {"count": 0}
+            def bounded_growth_read(fd, size):
+                calls["count"] += 1
+                if calls["count"] == 1:
+                    return original_read(fd, size)
+                return b"x" * (journal_module.MAX_BYTES + 1)
+            with patch.object(journal_module.os, "read", side_effect=bounded_growth_read):
+                with self.assertRaises(ValueError):
+                    journal_module.journal_restore_preview(root, active, candidate.name)
+
 class InterruptedCandidateTemporaryDiagnosticsTests(unittest.TestCase):
     def test_inventory_reports_candidate_temp_without_opening_or_modifying_it(self):
         with tempfile.TemporaryDirectory() as directory:
