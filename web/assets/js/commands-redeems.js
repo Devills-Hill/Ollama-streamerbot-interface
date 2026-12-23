@@ -30,9 +30,7 @@ function selectItem(item,existing){
  $("commands-redeems-id").value=profile.id;$("commands-redeems-kind").value=profile.kind;$("commands-redeems-name").value=profile.display_name;
  $("commands-redeems-enabled").checked=profile.enabled;$("commands-redeems-mode").value=profile.mode;
  $("commands-redeems-prompt").value=profile.prompt;$("commands-redeems-template").value=profile.template;
- const rng=(profile.random_values||[])[0]||{name:"result",minimum:1,maximum:30,type:"integer",precision:0};
- $("commands-redeems-rng-enabled").checked=(profile.random_values||[]).length>0;
- $("commands-redeems-rng-name").value=rng.name;$("commands-redeems-rng-min").value=rng.minimum;$("commands-redeems-rng-max").value=rng.maximum;
+ renderRandomSources(profile.random_values||[]);
  $("commands-redeems-cooldown").value=profile.cooldown_seconds;
  $("commands-redeems-permission").value=profile.permission;
  $("commands-redeems-editor-title").textContent=item.kind==="command"?"Command profile":"Redeem profile";
@@ -45,11 +43,42 @@ async function load(){
   renderList();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
  }catch(error){status("Could not load profiles: "+error.message)}
 }
+function renderRandomSources(sources){
+ const root=$("commands-redeems-rng-sources");if(!root)return;root.replaceChildren();
+ (Array.isArray(sources)?sources:[]).slice(0,16).forEach((source,index)=>addRandomSourceRow(source,index));
+}
+function addRandomSourceRow(source={},index){
+ const root=$("commands-redeems-rng-sources");if(!root||root.children.length>=16)return;
+ const row=document.createElement("div");row.className="card";row.style.cssText="margin:6px 0;padding:10px";
+ const grid=document.createElement("div");grid.className="grid";
+ const field=(label,type,value,step)=>{
+  const wrap=document.createElement("div"),caption=document.createElement("label"),input=document.createElement("input");
+  caption.textContent=label;input.type=type;input.value=value??"";if(type==="number"){input.step=step||"1";}
+  wrap.append(caption,input);grid.append(wrap);return input;
+ };
+ const name=field("Variable name","text",source.name||("result"+(index+1)));
+ name.maxLength=32;
+ const kindWrap=document.createElement("div"),kindLabel=document.createElement("label"),kind=document.createElement("select");
+ kindLabel.textContent="Number type";[["integer","Integer"],["decimal","Decimal"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;kind.append(o)});kind.value=source.type||"integer";kindWrap.append(kindLabel,kind);grid.append(kindWrap);
+ const min=field("Minimum (inclusive)","number",source.minimum??1,kind.value==="integer"?"1":"any");
+ const max=field("Maximum (inclusive)","number",source.maximum??30,kind.value==="integer"?"1":"any");
+ const precision=field("Decimal places","number",source.precision??2,"1");precision.min="0";precision.max="6";
+ const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove value";
+ const sync=()=>{min.step=max.step=kind.value==="integer"?"1":"any";precision.parentElement.hidden=kind.value!=="decimal";};
+ kind.addEventListener("change",sync);sync();
+ remove.addEventListener("click",()=>row.remove());
+ row.append(grid,remove);root.append(row);
+}
+function readRandomSources(){
+ const root=$("commands-redeems-rng-sources");if(!root)return[];
+ return Array.from(root.children).map(row=>{
+  const inputs=row.querySelectorAll("input"),kind=row.querySelector("select").value;
+  return {name:inputs[0].value,minimum:Number(inputs[1].value),maximum:Number(inputs[2].value),
+   type:kind,...(kind==="decimal"?{precision:Number(inputs[3].value)}:{})};
+ });
+}
 function currentProfile(){
- const random_values=$("commands-redeems-rng-enabled").checked?[{
-  name:$("commands-redeems-rng-name").value,minimum:Number($("commands-redeems-rng-min").value),
-  maximum:Number($("commands-redeems-rng-max").value),type:"integer"
- }]:[];
+ const random_values=readRandomSources();
  return {schema_version:1,id:$("commands-redeems-id").value,kind:$("commands-redeems-kind").value,
   display_name:$("commands-redeems-name").value,enabled:$("commands-redeems-enabled").checked,
   mode:$("commands-redeems-mode").value,prompt:$("commands-redeems-prompt").value,
@@ -73,6 +102,7 @@ function init(){
  if(!$("commands-redeems-workspace")||typeof api!=="function")return;
  $("commands-redeems-refresh").onclick=load;$("commands-redeems-search").oninput=renderList;
  $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;
+ $("commands-redeems-rng-add").onclick=()=>addRandomSourceRow({name:"result",minimum:1,maximum:30,type:"integer"});
  $("commands-redeems-new-command").onclick=()=>{const name=prompt("Enter the exact Streamer.bot command name/trigger:");if(!name?.trim())return;selectItem({kind:"command",id:"streamerbot:command-name:"+name.trim(),name:name.trim()})};
  load();
 }
