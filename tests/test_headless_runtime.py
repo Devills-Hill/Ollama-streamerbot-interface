@@ -49,6 +49,16 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.event_reaction_times, [])
         self.assertFalse(hasattr(runtime, "recent_movie_reference_keys"))
 
+    def test_event_consumer_gate_depends_on_runtime_session_not_provider_connection(self):
+        runtime = self.make_runtime()
+        generation = runtime.session_generation
+        self.connected = False
+        self.assertTrue(runtime._is_current_runtime_event(generation))
+        runtime.session_generation += 1
+        self.assertFalse(runtime._is_current_runtime_event(generation))
+        runtime.stop_event.set()
+        self.assertFalse(runtime._is_current_runtime_event(runtime.session_generation))
+
     def test_stream_state_starts_unknown_until_a_lifecycle_event_arrives(self):
         runtime = self.make_runtime()
         self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
