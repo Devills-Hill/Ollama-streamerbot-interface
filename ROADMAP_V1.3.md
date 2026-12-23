@@ -9921,3 +9921,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added regression coverage confirming schema-optional fields remain absent when omitted and validating decimalAmount versus integer-field type boundaries. Existing adversarial coverage verifies URL/email redaction, role isolation, malformed values, sticker-image withholding and exact-source dispatch.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.UserBanned`.
+
+### V1.3 field-level audit reconciliation — `YouTube.UserBanned`
+
+- Re-opened the exact official WebSocket event reference: https://docs.streamer.bot/api/websocket/events/youtube/user-banned. Confirmed draft-04 `YouTubeModerationBanEvent`; root, `YouTubeBaseUser` and `YouTubeBroadcastWebsocketData` set `additionalProperties:false`. None contains a machine-readable JSON Schema `required` array, notwithstanding the rendered Properties labels.
+- Root properties are nullable moderator/eventId/broadcast/targetUser, non-nullable string publishedAt and boolean isTest. User objects contain nullable id/login/name/url/profileImageUrl strings, non-nullable type string and four boolean role flags. Broadcast has nullable resource strings, five timestamp-like strings without a declared date-time format and nullable string-array tags.
+- Role map: `data.moderator` is the nullable moderator actor; `data.targetUser` is the nullable banned person; broadcast is channel/resource context only. No broadcaster-person, actor alias, recipient or generic user role is defined. Profile/image URLs remain withheld. Action trigger variables `banDuration` and `banType` are not WebSocket payload fields; JSONSchemaFaker example is synthetic, not a live packet.
+- Existing policy already keeps moderator, target and broadcast distinct; marks retained identities, role flags, broadcast metadata, eventId, publishedAt and isTest as `UNTRUSTED`; redacts URL/email-shaped values; withholds profile/image URLs; requires actual booleans; and leaves null/malformed roles unknown. No production policy change was necessary.
+- Reconciled regression assertions to explicitly require `UNTRUSTED` markers on moderator identity/flags, target flags, broadcast identifiers and `isTest`. Added coverage for omitted optional fields and rejection of string/integer substitutes for booleans.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.UserTimedout`.
