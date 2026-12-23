@@ -12718,10 +12718,11 @@ def test_elgato_camera_hub_webcam_noise_reduction_disabled_is_opaque_for_null_an
 
 def test_elgato_camera_hub_webcam_overscan_changed_is_opaque_and_source_isolated():
     payload = {
-        "overscan": True, "overscanEnabled": True, "value": 1.25,
-        "amount": 20, "percentage": 15, "crop": "private-crop",
-        "framing": "private-framing", "zoom": 2.0, "scaling": "fit",
-        "imageBoundaries": {"left": 1, "right": 99},
+        "overscan": True, "overscanEnabled": True, "enabled": True,
+        "state": "enabled", "value": 1.25, "amount": 20, "percentage": 15,
+        "crop": "private-crop", "cropAmount": 12, "framing": "private-framing",
+        "zoom": 2.0, "scaling": "fit", "aspectRatio": "16:9",
+        "fieldOfView": 90, "imageBoundaries": {"left": 1, "right": 99},
         "previousSetting": False, "currentSetting": True,
         "camera": {"name": "Private camera", "id": "private-camera-id"},
         "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
@@ -12736,11 +12737,19 @@ def test_elgato_camera_hub_webcam_overscan_changed_is_opaque_and_source_isolated
     result = event_context_from_data(
         payload, "CameraHubWebcamOverscanChanged", "Elgato"
     )
-    assert "OPAQUE EVENT: Elgato.CameraHubWebcamOverscanChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "The official Elgato.CameraHubWebcamOverscanChanged WebSocket page" in result
+    for phrase in (
+        "No Schema Available", "subscription and logging",
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "opaque and silent", "Action trigger variables", "generated examples",
+        "sibling event contracts", "not WebSocket payload schema",
+        "prohibit public reaction",
+    ):
+        assert phrase in result
     for secret in (
-        "True", "1.25", "20", "15", "private-crop", "private-framing",
-        "2.0", "fit", "False", "Private camera", "private-camera-id",
+        "True", "enabled", "1.25", "20", "15", "private-crop", "12",
+        "private-framing", "2.0", "fit", "16:9", "90", "False", "Private camera", "private-camera-id",
         "Private webcam", "private-webcam-id", "Private device",
         "private-device-id", "Private model", "4K", "Private lens",
         "private-lens-id", "Private prompter", "Private channel",
@@ -12764,8 +12773,9 @@ def test_elgato_camera_hub_webcam_overscan_changed_is_opaque_for_null_and_malfor
         result = event_context_from_data(
             payload, "CameraHubWebcamOverscanChanged", "Elgato"
         )
-        assert "OPAQUE EVENT: Elgato.CameraHubWebcamOverscanChanged" in result
-        assert "no published WebSocket payload schema" in result
+        assert "The official Elgato.CameraHubWebcamOverscanChanged WebSocket page" in result
+        assert "Ignore the entire data object" in result
+        assert "No Schema Available" in result
 
 
 def test_elgato_camera_hub_webcam_noise_reduction_enabled_is_opaque_and_source_isolated():
