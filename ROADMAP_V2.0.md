@@ -3983,3 +3983,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Report other candidate-stat failures as an unavailable inventory instead of silently skipping a potentially matching file.
 - [x] Add fault-injection coverage proving permission errors do not produce a false clean result and leave evidence untouched.
 - [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
+
+## Native Actions — restore-temp inventory failure boundaries — December 23, 2026
+
+- [x] Recheck candidate metadata failures: only concurrent `FileNotFoundError` is ignored; permission and other filesystem errors make the inventory unavailable.
+- [x] Explicitly close the duplicated scan descriptor if `os.scandir()` fails before returning an iterator.
+- [x] Add regression coverage for candidate-stat failure and scan-iterator initialization failure.
+- [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
