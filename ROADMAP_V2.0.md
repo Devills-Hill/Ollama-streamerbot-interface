@@ -3264,3 +3264,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Use same-directory descriptor-relative `os.replace` so swapping the parent pathname during installation cannot redirect the replacement into an attacker-controlled directory.
 - [x] Add deterministic regression coverage that swaps the parent path immediately before rename and verifies the attacker-controlled directory remains untouched; cover symlinked parent rejection.
 - [ ] Execute journal and webapp tests locally; verify descriptor-relative replace and fsync behavior on deployment storage. No GitHub Actions.
+
+- [x] Pin the private recovery directory separately while writing the pre-install forensic backup; create and sync the backup relative to that descriptor rather than resolving the recovery path again.
+- [x] Add a deterministic recovery-directory pathname-swap test proving the forensic backup remains in the originally opened private directory and is not redirected to an attacker-controlled replacement.
