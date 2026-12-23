@@ -543,7 +543,7 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Validates the connected bot account and both required chat scopes before starting EventSub; broadcaster and bot identities remain distinct.
 - [x] Refuses to reuse a WebSocket instance if the authorized bot identity has changed; adapter identity is scoped to the configured broadcaster.
 - [x] Exposes explicit capability states: chat receive/send supported, stream lifecycle and moderation unsupported (not silently inferred).
-- [x] Added offline adapter tests for identity, lifecycle start/stop, missing scopes, changed bot identity and outbound delegation. Fixture path was corrected to match the private credential store's canonical filename.
+- [x] Added offline adapter tests for identity, lifecycle start/stop, missing scopes, changed bot identity and outbound delegation. Fixtures use the private credential store's canonical filename and provide the OAuth token-provider interface expected by the EventSub subscription client.
 - [ ] Tests are committed but have not been executed. No live EventSub connection or chat delivery has been performed.
 - [ ] The adapter is not yet registered/selected by `HeadlessChatbotRuntime`. Its normalized event callback still needs a provider-neutral bounded-queue bridge; runtime stream-state authority and final output safety interlock must be decoupled from the compatibility connection before native activation. Broadcaster ID still needs a verified dashboard configuration flow. No GitHub Actions were used.
 - [ ] Next: integrate the adapter into runtime lifecycle without changing the existing default path, then add queue mapping/dedup and explicit stream-state provider contracts with fail-closed output tests.
