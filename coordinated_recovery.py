@@ -677,7 +677,12 @@ def preview_coordinated_recovery_continuation(
         else:
             try:
                 current_archive = audit_store.export_archive(trusted)
-                audit_matches = current_archive.get("archive_sha256") == target["archive_sha256"]
+                current_verification = audit_store.verify_checkpoint(trusted)
+                audit_matches = (
+                    current_archive.get("archive_sha256") == target["archive_sha256"]
+                    and current_verification.get("matched") is True
+                    and current_verification.get("current_sequence") == trusted["sequence"]
+                )
             except Exception:
                 audit_matches = False
 
