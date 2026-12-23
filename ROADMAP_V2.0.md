@@ -3045,3 +3045,18 @@ Operator procedure: stop the application, verify/repair or restore the durable i
 - [ ] Execute journal/API tests locally and verify the dashboard against a fresh application restart with both clean and interrupted journal fixtures. No GitHub Actions.
 
 The startup indicator reports only completed local journal initialization and reconciliation. It does not claim that external side effects from interrupted invocations succeeded or failed.
+
+
+### Native Actions — preserve invalid invocation-journal evidence — December 23, 2026
+
+- [x] On startup schema/integrity failure, attempt a bounded evidence copy into a dedicated private `journal-recovery` directory.
+- [x] Preserve source bytes without renaming, truncating, replacing or deleting the original journal.
+- [x] Use no-follow regular-file reads, private directory/file permissions, exclusive destination creation, file and directory fsync, and a SHA-256 fingerprint.
+- [x] Reject symlinks, non-regular sources, oversized files and sources that change during copying; never follow or copy their targets.
+- [x] Remove incomplete evidence copies when a preservation write fails, while leaving the source untouched.
+- [x] Expose only bounded evidence metadata (status, generated filename, size, hash and safe failure category) through authenticated diagnostics; never return journal contents.
+- [x] Show operators whether evidence was preserved and explain that both the original and evidence copy should be backed up before manual repair.
+- [x] Add regression coverage for exact-byte preservation, source immutability, restrictive permissions, oversized files, symlinks and API metadata.
+- [ ] Execute journal and webapp tests locally; exercise startup with malformed, oversized, symlink and permission-restricted journal files. No GitHub Actions.
+
+Recovery boundary: evidence preservation is not repair. The application remains fail-closed and requires operator-led inspection and a fresh process restart with a valid journal. No evidence copy or original journal is automatically promoted, overwritten or deleted.
