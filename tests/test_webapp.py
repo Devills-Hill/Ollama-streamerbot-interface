@@ -3671,3 +3671,25 @@ class InvocationJournalRestoreApiTests(unittest.TestCase):
                     headers=headers, body=json.dumps(payload).encode())
                 self.assertTrue(captured["status"].startswith("409 "))
                 self.assertEqual(active.read_text(), "changed after preview")
+
+
+class InvocationJournalCandidateApiTests(unittest.TestCase):
+    def test_candidate_creation_is_authenticated_and_preserves_original_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "corrupt.json"
+            original = b'{"schema_version":999,"revision":0,"records":[]}'
+            source.write_bytes(original)
+            evidence = webapp.preserve_corrupt_journal_evidence(source)
+            journal = webapp.UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
+            headers = {"Content-Type": "application/json"}
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal), patch.object(webapp, "append_audit_event"):
+                payload = {"confirmation": "CREATE_JOURNAL_REPAIR_CANDIDATE", "filename": evidence["filename"]}
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore-candidate", method="POST",
+                    headers=headers, body=json.dumps(payload).encode())
+                self.assertTrue(captured["status"].startswith("201 "), body.decode())
+                candidate = json.loads(body)
+                self.assertTrue(candidate["filename"].endswith(".candidate"))
+                self.assertEqual((root / "journal-recovery" / evidence["filename"]).read_bytes(), original)
+                self.assertEqual((root / "journal-recovery" / candidate["filename"]).read_bytes(), original)
