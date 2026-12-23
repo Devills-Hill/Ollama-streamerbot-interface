@@ -13629,8 +13629,16 @@ def test_elgato_camera_hub_webcam_live_white_balance_changed_is_opaque_and_sourc
     result = event_context_from_data(
         payload, "CameraHubWebcamLiveWhiteBalanceChanged", "Elgato"
     )
-    assert "OPAQUE EVENT: Elgato.CameraHubWebcamLiveWhiteBalanceChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "The official Elgato.CameraHubWebcamLiveWhiteBalanceChanged WebSocket page" in result
+    for phrase in (
+        "No Schema Available", "subscription and logging",
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "opaque and silent", "Action trigger variables", "generated examples",
+        "sibling event contracts", "not WebSocket payload schema",
+        "prohibit public reaction",
+    ):
+        assert phrase in result
     for secret in (
         "5600", "4800", "3200", "-12", "magenta", "kelvin", "manual",
         "True", "4000", "1.5", "1.2", "800", "20", "1/60",
@@ -13709,7 +13717,9 @@ def test_elgato_camera_hub_webcam_live_white_balance_changed_is_opaque_for_null_
             payload, "CameraHubWebcamLiveWhiteBalanceChanged", "Elgato"
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamLiveWhiteBalanceChanged" in result
-        assert "no published WebSocket payload schema" in result
+        assert "The official Elgato.CameraHubWebcamLiveWhiteBalanceChanged WebSocket page" in result
+        assert "Ignore the entire data object" in result
+        assert "No Schema Available" in result
 
 
 def test_elgato_control_center_connected_is_opaque_and_source_isolated():
