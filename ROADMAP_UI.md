@@ -1384,3 +1384,8 @@
 ### December 23, 2026 — Runtime subscription reconciliation
 - [x] Runtime now reconciles enabled native command profiles against the live Streamer.bot event catalog after capability discovery, including reconnects, and requires a matching Subscribe acknowledgement.
 - [ ] The workspace does not yet display effective/acknowledged native subscription state or trigger immediate reconciliation after profile edits. Typed event handling and output remain disconnected.
+
+
+### December 23, 2026 — Native command event observation
+- [x] Runtime now observes and correlates incoming `Command.Triggered` events against the discovered command catalog and saved profiles, without sending output.
+- [ ] UI still needs bounded observation/acknowledgement diagnostics and clear delivery-identity status. Do not expose raw event payloads. Live responses remain disabled pending verified provider delivery identity.
