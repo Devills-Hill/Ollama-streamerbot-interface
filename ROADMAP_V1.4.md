@@ -456,3 +456,11 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [ ] Removing those historical subjects would require rewriting published Git history and force-updating branches/tags; this is intentionally not performed as part of routine cleanup.
 - [ ] The repository slug itself also remains unchanged. A repository rename and any history rewrite require an explicit repository-level decision.
 - [ ] Continue historical blob inspection where the GitHub API exposes individual commit trees/blobs; complete object-database verification and local test execution still require a local clone/checkout. No GitHub Actions were used.
+
+
+### December 23, 2026 — Historical diff inspection
+- [x] Extended the first-parent commit-subject review through pages 7–9 (commits 601–900); no matches for the retired product name, old service port, or former repository identifier appeared in those additional commits.
+- [x] Inspected diffs for representative historical commits returned by the repository-scoped search. The remaining name-bearing history is associated with deleted legacy test/example/evaluation files and older documentation/roadmap edits; these are historical diffs, not files present in the current develop tree.
+- [x] Confirmed the currently tracked-file audit and the historical-diff audit are distinct: a deleted file can still appear in its original commit diff even though it is absent from the current tree.
+- [ ] Continue sampling the remaining historical matches and, where possible, inspect the exact old tree/blob objects. A complete reachable-object scan still requires a local clone.
+- [ ] Local test-suite execution and deployment/volume validation remain outstanding. No GitHub Actions were used.
