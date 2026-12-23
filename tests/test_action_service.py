@@ -775,3 +775,27 @@ class NativeActionServiceHealthTests(unittest.TestCase):
             finally:
                 service.shutdown(wait=True)
             self.assertEqual(service.health_snapshot()["scheduler"]["status"], "stopped")
+
+class NativeActionLiveProgressTests(unittest.TestCase):
+    def test_service_wires_engine_progress_into_running_job_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{"id": "wait-step", "type": "delay", "enabled": True,
+                "name": "Wait here", "config": {"milliseconds": 800}}]
+            store.save(item, 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                job_id = service.submit("native-test", safety_check=lambda: True)
+                deadline = time.monotonic() + 1
+                found = None
+                while time.monotonic() < deadline:
+                    found = next((job for job in service.snapshot()["jobs"] if job["id"] == job_id), None)
+                    if found and found.get("progress"): break
+                    time.sleep(.01)
+                self.assertIsNotNone(found)
+                self.assertEqual(found["progress"]["step_id"], "wait-step")
+                self.assertEqual(found["progress"]["step_name"], "Wait here")
+                self.assertEqual(found["progress"]["state"], "running")
+            finally:
+                service.shutdown(wait=True)
