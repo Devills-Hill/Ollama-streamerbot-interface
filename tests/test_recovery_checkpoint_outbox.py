@@ -70,6 +70,17 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
                 if process.returncode not in (0, None):
                     self.fail(process.stderr.read())
 
+    @unittest.skipUnless(os.name == "posix", "POSIX lock-file permissions")
+    def test_outbox_process_lock_rejects_permissive_lock_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "recovery-checkpoint-outbox.json"
+            lock = root / "recovery-checkpoint-outbox.lock"
+            lock.write_bytes(b"")
+            lock.chmod(0o644)
+            with self.assertRaises(OSError):
+                RecoveryCheckpointOutbox(path)
+
     def test_outbox_process_lock_rejects_symlink_lock_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
