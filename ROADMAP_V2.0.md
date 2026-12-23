@@ -3241,3 +3241,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage for preservation, exact filename filtering, symlinks, bounded/truncated inventory, startup wiring and dashboard diagnostics.
 - [ ] Execute journal, webapp and dashboard tests locally; inspect startup behavior on deployment storage. No GitHub Actions.
 
+
+- [x] Treat a not-yet-created recovery directory as a clear candidate-temp inventory on fresh installations; reserve unavailable status for actual scan failures.
+- [x] Add regression coverage for the missing-directory startup case.
