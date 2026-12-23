@@ -154,6 +154,9 @@ class NativeActionTimerScheduler:
             })
         return {
             "status": "running" if running else "stopped",
+            "restart_policy": "full_interval_after_start",
+            "missed_tick_policy": "skip_without_catch_up",
+            "deadlines_persisted": False,
             "tracked_triggers": len(deadlines),
             "poll_seconds": self.poll_seconds,
             "last_error": last_error,
