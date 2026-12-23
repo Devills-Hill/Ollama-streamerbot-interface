@@ -23,6 +23,8 @@ STREAM_OFFLINE_TYPE = "stream.offline"
 STREAM_EVENT_TYPES = {STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE}
 FOLLOW_EVENT_TYPE = "channel.follow"
 FOLLOW_EVENT_VERSION = "2"
+RAID_EVENT_TYPE = "channel.raid"
+RAID_EVENT_VERSION = "1"
 
 
 def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id: str,
@@ -75,6 +77,61 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
         delivery_id=delivery_id,
         data={"broadcaster_user_id": broadcaster_user_id, "user_id": user_id,
               "user_login": login, "user_name": display, "followed_at": followed_at},
+    )
+
+
+def build_raid_subscription(*, broadcaster_user_id: str, session_id: str) -> dict[str, Any]:
+    values = (broadcaster_user_id, session_id)
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
+           or any(ord(char) < 32 for char in value) for value in values):
+        raise ValueError("Verified Twitch broadcaster and session IDs are required.")
+    return {
+        "type": RAID_EVENT_TYPE, "version": RAID_EVENT_VERSION,
+        "condition": {"to_broadcaster_user_id": broadcaster_user_id.strip()},
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != RAID_EVENT_TYPE:
+        raise TwitchEventSubError("EventSub notification is not a raid event.")
+    delivery_id = metadata.get("message_id")
+    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
+        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "raid event")
+    if event.get("to_broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub raid notification is for a different broadcaster.")
+    source_values = (
+        event.get("from_broadcaster_user_id"), event.get("from_broadcaster_user_login"),
+        event.get("from_broadcaster_user_name"),
+    )
+    target_values = (
+        event.get("to_broadcaster_user_id"), event.get("to_broadcaster_user_login"),
+        event.get("to_broadcaster_user_name"),
+    )
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
+           for value in (*source_values, *target_values)):
+        raise TwitchEventSubError("EventSub raid broadcaster identity is incomplete.")
+    viewers = event.get("viewers")
+    if isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0 or viewers > 10000000:
+        raise TwitchEventSubError("EventSub raid viewer count is invalid.")
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=RAID_EVENT_TYPE,
+        channel_id=broadcaster_user_id, actor_id=source_values[0],
+        occurred_at=metadata.get("message_timestamp") if isinstance(metadata.get("message_timestamp"), str) else None,
+        delivery_id=delivery_id,
+        data={
+            "from_broadcaster_user_id": source_values[0],
+            "from_broadcaster_user_login": source_values[1],
+            "from_broadcaster_user_name": source_values[2],
+            "to_broadcaster_user_id": target_values[0],
+            "to_broadcaster_user_login": target_values[1],
+            "to_broadcaster_user_name": target_values[2],
+            "viewers": viewers,
+        },
     )
 
 
@@ -287,6 +344,10 @@ class TwitchEventSubSubscriptionClient:
         )
         return self._create_subscription(body, expected_type=FOLLOW_EVENT_TYPE, session_id=session_id)
 
+    def subscribe_raids(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
+        body = build_raid_subscription(broadcaster_user_id=broadcaster_user_id, session_id=session_id)
+        return self._create_subscription(body, expected_type=RAID_EVENT_TYPE, session_id=session_id)
+
     def subscribe_stream_lifecycle(self, *, broadcaster_user_id: str,
                                    session_id: str) -> list[dict[str, str]]:
         results = []
@@ -457,6 +518,8 @@ class TwitchEventSubWebSocketClient:
                 )
             elif subscription_type == FOLLOW_EVENT_TYPE:
                 event = normalize_follow_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type == RAID_EVENT_TYPE:
+                event = normalize_raid_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
                 return
             self.on_event(event)
@@ -464,7 +527,7 @@ class TwitchEventSubWebSocketClient:
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
             revoked_type = subscription.get("type")
-            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, *STREAM_EVENT_TYPES}:
+            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, *STREAM_EVENT_TYPES}:
                 status = subscription.get("status", "revoked")
                 if not isinstance(status, str) or len(status) > 80:
                     status = "revoked"
@@ -495,6 +558,11 @@ class TwitchEventSubWebSocketClient:
             result["follows"] = follows(
                 broadcaster_user_id=self.broadcaster_user_id,
                 moderator_user_id=self.bot_user_id, session_id=session_id,
+            )
+        raids = getattr(self.subscription_client, "subscribe_raids", None)
+        if callable(raids):
+            result["raids"] = raids(
+                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
             )
         self._session_id = session_id
         return result
