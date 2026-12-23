@@ -38,6 +38,17 @@ class StepExecutionStatus(str, Enum):
 
 
 @dataclass
+class ExecutionBudget:
+    """Shared limits for a root action and all nested action invocations."""
+
+    deadline: float
+    max_steps: int
+    max_depth: int
+    counter: list[int] = field(default_factory=lambda: [0])
+    action_stack: list[str] = field(default_factory=list)
+
+
+@dataclass
 class ExecutionContext:
     """Typed values scoped to one invocation; child contexts inherit explicitly."""
 
@@ -179,15 +190,45 @@ class ActionExecutionEngine:
             context = ExecutionContext()
         if cancellation is None:
             cancellation = threading.Event()
-        deadline = started + self.max_seconds
-        counter = [0]
-        status, error = self._run_sequence(
-            action.get("subactions", []), context, cancellation, deadline,
-            counter, records, depth=0,
-        )
-        result = ActionExecutionResult(
-            action_id, status, started, time.monotonic(), tuple(records), error,
-        )
+        budget_key = "_native_action_execution_budget"
+        budget = context.metadata.get(budget_key)
+        owns_budget = not isinstance(budget, ExecutionBudget)
+        if owns_budget:
+            budget = ExecutionBudget(
+                deadline=started + self.max_seconds,
+                max_steps=self.max_steps,
+                max_depth=self.max_depth,
+            )
+            context.metadata[budget_key] = budget
+        if not action_id or action_id in budget.action_stack:
+            result = ActionExecutionResult(
+                action_id, ActionExecutionStatus.FAILED, started, time.monotonic(), (),
+                "Nested action cycle detected.",
+            )
+        elif len(budget.action_stack) >= budget.max_depth:
+            result = ActionExecutionResult(
+                action_id, ActionExecutionStatus.FAILED, started, time.monotonic(), (),
+                "Maximum nested action depth exceeded.",
+            )
+        elif time.monotonic() >= budget.deadline:
+            result = ActionExecutionResult(
+                action_id, ActionExecutionStatus.TIMED_OUT, started, time.monotonic(), (),
+                "Execution time limit exceeded.",
+            )
+        else:
+            budget.action_stack.append(action_id)
+            try:
+                status, error = self._run_sequence(
+                    action.get("subactions", []), context, cancellation, budget.deadline,
+                    budget.counter, records, depth=len(budget.action_stack) - 1,
+                )
+                result = ActionExecutionResult(
+                    action_id, status, started, time.monotonic(), tuple(records), error,
+                )
+            finally:
+                budget.action_stack.pop()
+        if owns_budget:
+            context.metadata.pop(budget_key, None)
         if self.history_store is not None:
             self.history_store.append(result)
         return result
