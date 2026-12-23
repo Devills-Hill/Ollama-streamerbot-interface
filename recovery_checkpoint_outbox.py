@@ -207,7 +207,12 @@ def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
             return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                     "category": "data_directory_changed", **inventory_limits}
         scan_fd = os.dup(directory_fd)
-        with os.scandir(scan_fd) as entries:
+        try:
+            entries = os.scandir(scan_fd)
+        except Exception:
+            os.close(scan_fd)
+            raise
+        with entries:
             for entry in entries:
                 if scanned_entries >= scan_limit:
                     truncated = True
@@ -218,8 +223,12 @@ def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
                     continue
                 try:
                     info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
-                except OSError:
+                except FileNotFoundError:
+                    # Concurrent removal after enumeration is harmless.
                     continue
+                except OSError:
+                    # An uninspectable matching entry makes the inventory incomplete.
+                    raise
                 if not stat.S_ISREG(info.st_mode):
                     continue
                 count += 1
