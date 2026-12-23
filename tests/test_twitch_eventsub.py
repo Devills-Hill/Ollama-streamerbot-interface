@@ -1,6 +1,7 @@
 """Fixture-driven tests for the Twitch EventSub protocol boundary."""
 import json
 import unittest
+import threading
 import websocket
 
 from twitch_eventsub import (
@@ -52,6 +53,12 @@ class TwitchEventSubTests(unittest.TestCase):
                 "message": {"text": "hello"},
             }},
         }
+
+    def test_stop_is_safe_when_called_from_worker_thread(self):
+        client = self.make_client([])
+        client._thread = threading.current_thread()
+        client.stop()
+        self.assertEqual(client.state, "stopped")
 
     def test_parse_validates_json_envelope_and_frame_size(self):
         parsed = parse_eventsub_frame(json.dumps(self.frame()))
