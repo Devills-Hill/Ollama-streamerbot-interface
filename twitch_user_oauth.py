@@ -96,22 +96,25 @@ def _read_private_json(path: Path, max_bytes: int) -> dict[str, Any] | None:
 class TwitchOAuthTransactionStore:
     """Bounded, per-state, single-use OAuth state and PKCE transaction storage."""
 
-    def __init__(self, data_dir: Path, *, clock=time.time, ttl_seconds: int = 600):
+    def __init__(self, data_dir: Path, *, clock=time.time, ttl_seconds: int = 600, prefix: str = _TRANSACTION_PREFIX):
         self.data_dir = Path(data_dir)
         self.clock = clock
         self.ttl_seconds = max(60, min(int(ttl_seconds), 900))
+        if not isinstance(prefix, str) or not re.fullmatch(r"[a-z0-9-]{1,48}-", prefix):
+            raise ValueError("OAuth transaction namespace is invalid.")
+        self.prefix = prefix
         self._lock = threading.Lock()
 
     def _path_for_state(self, state: str) -> Path:
         digest = hashlib.sha256(state.encode("utf-8")).hexdigest()
-        return self.data_dir / f"{_TRANSACTION_PREFIX}{digest}.json"
+        return self.data_dir / f"{self.prefix}{digest}.json"
 
     def _prune_expired_locked(self) -> list[Path]:
         self.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         active = []
         now = int(self.clock())
-        pattern = re.compile(re.escape(_TRANSACTION_PREFIX) + r"[0-9a-f]{64}\.json")
-        for path in self.data_dir.glob(_TRANSACTION_PREFIX + "*.json"):
+        pattern = re.compile(re.escape(self.prefix) + r"[0-9a-f]{64}\.json")
+        for path in self.data_dir.glob(self.prefix + "*.json"):
             if not pattern.fullmatch(path.name):
                 continue
             record = _read_private_json(path, _MAX_TRANSACTION_BYTES)
@@ -168,8 +171,14 @@ class TwitchOAuthTransactionStore:
 class TwitchUserTokenStore:
     """Private atomic storage for rotating Twitch user access/refresh tokens."""
 
-    def __init__(self, data_dir: Path):
-        self.path = Path(data_dir) / _TOKEN_FILE
+    def __init__(self, data_dir: Path, *, token_file: str = _TOKEN_FILE,
+                 required_scopes: frozenset[str] = REQUIRED_CHAT_SCOPES):
+        if not isinstance(token_file, str) or not re.fullmatch(r"[a-z0-9-]{1,64}\.json", token_file):
+            raise ValueError("Twitch token storage name is invalid.")
+        if not isinstance(required_scopes, frozenset) or not all(isinstance(v, str) for v in required_scopes):
+            raise ValueError("Twitch required scopes are invalid.")
+        self.path = Path(data_dir) / token_file
+        self.required_scopes = required_scopes
         self._lock = threading.RLock()
 
     def read(self) -> dict[str, Any] | None:
@@ -214,24 +223,29 @@ class TwitchUserTokenStore:
     def status(self) -> dict[str, Any]:
         record = self.read()
         if record is None:
-            return {"connected": False, "user_id": None, "login": None, "scopes": []}
+            return {"connected": False, "user_id": None, "login": None, "scopes": [],
+                    "missing_required_scopes": sorted(self.required_scopes)}
         return {
             "connected": True,
             "user_id": record["user_id"],
             "login": record["login"],
             "scopes": list(record["scopes"]),
             "missing_chat_scopes": sorted(REQUIRED_CHAT_SCOPES - set(record["scopes"])),
+            "missing_required_scopes": sorted(self.required_scopes - set(record["scopes"])),
         }
 
 
 class TwitchUserOAuthClient:
     """Authorization-code exchange, validation, refresh and revocation."""
 
-    def __init__(self, data_dir: Path, *, session=None, clock=time.time):
+    def __init__(self, data_dir: Path, *, session=None, clock=time.time,
+                 token_file: str = _TOKEN_FILE,
+                 required_scopes: frozenset[str] = REQUIRED_CHAT_SCOPES):
         self.data_dir = Path(data_dir)
         self.session = session or requests.Session()
         self.clock = clock
-        self.store = TwitchUserTokenStore(data_dir)
+        self.required_scopes = required_scopes
+        self.store = TwitchUserTokenStore(data_dir, token_file=token_file, required_scopes=required_scopes)
         self._refresh_lock = threading.Lock()
 
     def authorization_url(self, *, redirect_uri: str, state: str, code_challenge: str) -> str:
@@ -246,7 +260,7 @@ class TwitchUserOAuthClient:
             "client_id": credentials["client_id"],
             "redirect_uri": redirect_uri,
             "response_type": "code",
-            "scope": " ".join(sorted(REQUIRED_CHAT_SCOPES)),
+            "scope": " ".join(sorted(self.required_scopes)),
             "state": state,
             "code_challenge": code_challenge,
             "code_challenge_method": "S256",
