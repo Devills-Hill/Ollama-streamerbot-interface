@@ -204,6 +204,9 @@ class ActionExecutionEngine:
                 "last_success_at": self._history_last_success_at,
                 "last_failure_at": self._history_last_failure_at,
                 "last_failure_category": self._history_last_failure_category,
+                "storage": (self.history_store.storage_health()
+                            if callable(getattr(self.history_store, "storage_health", None))
+                            else {"status": "unknown", "category": None}),
             }
 
     def _append_history_safely(self, result: ActionExecutionResult) -> None:
