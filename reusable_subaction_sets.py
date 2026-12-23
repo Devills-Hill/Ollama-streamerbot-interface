@@ -102,7 +102,16 @@ class ReusableSubactionSetStore:
         if os.name == "posix" and info.st_mode & 0o077:
             raise ValueError("Reusable sub-action set file permissions are too broad.")
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            descriptor = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            with os.fdopen(descriptor, "rb") as handle:
+                current = os.fstat(handle.fileno())
+                if (not stat.S_ISREG(current.st_mode)
+                        or (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino)):
+                    raise ValueError("Reusable sub-action set file changed during inspection.")
+                encoded = handle.read(MAX_BUNDLE_BYTES + 64 * 1024 + 1)
+            if len(encoded) > MAX_BUNDLE_BYTES + 64 * 1024:
+                raise ValueError("Reusable sub-action set file exceeds the storage limit.")
+            raw = json.loads(encoded.decode("utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise ValueError("Reusable sub-action sets are unreadable.") from exc
         if (not isinstance(raw, dict) or raw.get("schema_version") != 1
@@ -188,7 +197,20 @@ class ReusableSubactionSetStore:
     def recovery_preview(self) -> dict[str, Any]:
         with self._lock, self._process_lock():
             try:
-                active_bytes = self.path.read_bytes()
+                active_info = self.path.lstat()
+                if not stat.S_ISREG(active_info.st_mode):
+                    return {"active_status": "unsafe_file_type", "backup_status": "unknown", "recoverable": False}
+                if active_info.st_size > MAX_BUNDLE_BYTES + 64 * 1024:
+                    return {"active_status": "oversized", "backup_status": "unknown", "recoverable": False}
+                descriptor = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+                with os.fdopen(descriptor, "rb") as handle:
+                    current = os.fstat(handle.fileno())
+                    if (not stat.S_ISREG(current.st_mode)
+                            or (current.st_dev, current.st_ino) != (active_info.st_dev, active_info.st_ino)):
+                        return {"active_status": "unreadable", "backup_status": "unknown", "recoverable": False}
+                    active_bytes = handle.read(MAX_BUNDLE_BYTES + 64 * 1024 + 1)
+                if len(active_bytes) > MAX_BUNDLE_BYTES + 64 * 1024:
+                    return {"active_status": "oversized", "backup_status": "unknown", "recoverable": False}
                 fingerprint = hashlib.sha256(active_bytes).hexdigest()
                 try:
                     self._read()
