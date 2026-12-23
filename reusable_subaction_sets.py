@@ -105,7 +105,7 @@ class ReusableSubactionSetStore:
             return {"schema_version": 1, "revision": 0, "sets": []}
         except OSError as exc:
             raise ValueError("Reusable sub-action sets are unreadable.") from exc
-        if self.path.is_symlink() or not self.path.is_file():
+        if not stat.S_ISREG(info.st_mode):
             raise ValueError("Reusable sub-action set file is not a regular file.")
         if info.st_size > MAX_BUNDLE_BYTES + 64 * 1024:
             raise ValueError("Reusable sub-action set file exceeds the storage limit.")
@@ -365,7 +365,7 @@ class ReusableSubactionSetStore:
                 return {"status": "missing", "recoverable": False, "size_bytes": 0}
             except OSError:
                 return {"status": "unreadable", "recoverable": False}
-            if self.path.is_symlink() or not self.path.is_file():
+            if not stat.S_ISREG(info.st_mode):
                 return {"status": "unsafe_file_type", "recoverable": False}
             details = {"size_bytes": info.st_size}
             if os.name == "posix":
