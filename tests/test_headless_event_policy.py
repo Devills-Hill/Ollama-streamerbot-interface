@@ -7426,7 +7426,7 @@ def test_youtube_membership_gift_rejects_boolean_count_and_malformed_schema_valu
     for forbidden in ("count=", "UNTRUSTED isTest=", "UNTRUSTED eventId=", "UNTRUSTED tier=",
                       "injected-gifter", "injected-recipient"):
         assert forbidden not in result
-    assert "user.isOwner=false" in result and "user.isVerified=true" in result
+    assert "UNTRUSTED user.isOwner=false" in result and "UNTRUSTED user.isVerified=true" in result
     assert "UNTRUSTED broadcast.tags=safe" in result
 
 
@@ -7646,7 +7646,7 @@ def test_youtube_jewels_gifted_rejects_boolean_integers_and_malformed_primitives
                       "UNTRUSTED eventId=", "UNTRUSTED publishedAt=", "private.example"):
         assert forbidden not in result
     assert "user.isOwner=false" in result and "user.isVerified=true" in result
-    assert "broadcast.tags=ok" in result
+    assert "UNTRUSTED broadcast.tags=ok" in result
 
 
 def test_youtube_jewels_gifted_keeps_user_and_broadcast_distinct_and_bounds_gift_facts():
@@ -7678,9 +7678,9 @@ def test_youtube_jewels_gifted_keeps_user_and_broadcast_distinct_and_bounds_gift
     assert "YOUTUBE JEWELS GIFTED" in result
     assert "USER{provider_id=viewer-101, login=jewel_sender, display_name=Jewel Sender, type=user}" in result
     assert "broadcast.id=broadcast-202" in result and "UNTRUSTED broadcast.channelId=channel-303" in result
-    assert "jewelsAmount=25" in result and "durationSeconds=3" in result
-    assert "durationNanoSeconds=3000000000" in result and "comboCount=1" in result
-    assert "hasVisualEffect=true" in result and "isCombo=false" in result and "UNTRUSTED isTest=true" in result
+    assert "UNTRUSTED jewelsAmount=25" in result and "UNTRUSTED durationSeconds=3" in result
+    assert "UNTRUSTED durationNanoSeconds=3000000000" in result and "UNTRUSTED comboCount=1" in result
+    assert "UNTRUSTED hasVisualEffect=true" in result and "UNTRUSTED isCombo=false" in result and "UNTRUSTED isTest=true" in result
     assert "UNTRUSTED name=Thumbs up" in result and "UNTRUSTED altText=A thumbs up gift" in result
     for secret in ("private.example", "injected-gifter", "injected-recipient", "injected-moderator"):
         assert secret not in result
@@ -7715,6 +7715,34 @@ def test_youtube_jewels_gifted_handles_null_and_malformed_schema_fields_strictly
     for value in (None, [], "bad", 0, {"user": None, "broadcast": None}):
         assert "YOUTUBE JEWELS GIFTED" in event_context_from_data(value, "JewelsGifted", "YouTube")
 
+
+
+def test_youtube_jewels_gifted_redacts_urls_and_emails_and_marks_every_retained_value_untrusted():
+    payload = {
+        "user": {"id": "viewer@example.com", "login": "https://private.example/login",
+                 "name": "Jewel sender", "type": "user", "isOwner": True,
+                 "isModerator": False, "isSponsor": True, "isVerified": False},
+        "broadcast": {"id": "broadcast-id", "title": "visit https://private.example",
+                      "publishedAt": "stream@example.com", "tags": ["www.private.example/tag", "safe-tag"]},
+        "eventId": "event-id", "publishedAt": "published@example.com",
+        "jewelsAmount": 25, "durationSeconds": 3, "durationNanoSeconds": 300,
+        "comboCount": 2, "hasVisualEffect": True, "isCombo": False, "isTest": True,
+        "name": "Gift name", "altText": "contact gift@example.com", "language": "en",
+        "url": "https://private.example/gift",
+    }
+    result = event_context_from_data(payload, "JewelsGifted", "YouTube")
+    for secret in ("viewer@example.com", "private.example", "stream@example.com",
+                   "published@example.com", "gift@example.com"):
+        assert secret not in result
+    for marker in ("UNTRUSTED provider_id=", "UNTRUSTED login=", "UNTRUSTED display_name=",
+                   "UNTRUSTED user.isOwner=true", "UNTRUSTED broadcast.id=",
+                   "UNTRUSTED broadcast.title=", "UNTRUSTED broadcast.publishedAt=",
+                   "UNTRUSTED broadcast.tags=", "UNTRUSTED eventId=", "UNTRUSTED publishedAt=",
+                   "UNTRUSTED jewelsAmount=", "UNTRUSTED durationSeconds=",
+                   "UNTRUSTED durationNanoSeconds=", "UNTRUSTED comboCount=",
+                   "UNTRUSTED hasVisualEffect=", "UNTRUSTED isCombo=", "UNTRUSTED isTest=",
+                   "UNTRUSTED name=", "UNTRUSTED altText=", "UNTRUSTED language="):
+        assert marker in result
 
 def test_youtube_message_schema_traceability_marks_provider_strings_untrusted():
     payload = {
