@@ -186,6 +186,7 @@ The V1.5 roadmap records a substantial Native Actions implementation stream targ
 - [ ] Complete the Streamer.bot trigger/sub-action catalogue parity matrix, including unsupported states.
 - [ ] Complete agreed core sub-action families, argument types, conditions, flow control, variables, macros, event triggers and provider operations.
 - [x] Implement revision-checked native action duplication; copies preserve triggers and ordered steps but are saved disabled by default.
+  - Added store-level regression coverage for disabled copies, preserved content, stale revisions, missing source IDs and duplicate IDs; API/UI contract tests cover the route, audit event and editor control. Tests are committed but remain pending execution.
 - [ ] Browser-test create/edit/reorder/duplicate/group/undo/redo/import/export/backup/restore and failure recovery.
 - [ ] Stress-test nested execution, variable scoping, error propagation, cancellation, timeouts, concurrency, fairness and shutdown.
 - [ ] Validate timer behavior across process restart and deployment lifecycle.
