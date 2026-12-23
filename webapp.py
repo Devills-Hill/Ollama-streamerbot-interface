@@ -46,7 +46,7 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
-from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
+from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, inspect_pre_restore_backups, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
@@ -98,6 +98,7 @@ except OSError:
     # Storage/permission failures are distinct from a document that failed validation.
     recovery_artifacts = inspect_interrupted_restore_temps(DATA_DIR)
     candidate_artifacts = inspect_interrupted_candidate_temps(DATA_DIR / "journal-recovery")
+    backup_artifacts = inspect_pre_restore_backups(DATA_DIR / "journal-recovery")
     ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal(
         "storage_unavailable", recovery_artifacts=recovery_artifacts,
         candidate_artifacts=candidate_artifacts
