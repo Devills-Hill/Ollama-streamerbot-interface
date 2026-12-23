@@ -3423,6 +3423,26 @@ class NativeActionUndoRedoTests(unittest.TestCase):
             self.assertIn('"'+field+'"', script)
         self.assertIn("state.selectedSetStepIds.forEach", script)
 
+    def test_new_action_and_persisted_boundaries_reset_undo_redo_history(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        new_start = script.index("const newAction=")
+        new_end = script.index("const save=async()=>", new_start)
+        new_action = script[new_start:new_end]
+        self.assertIn("state.actions.push(", new_action)
+        self.assertIn("state.selectedId=id", new_action)
+        self.assertIn("resetDraftHistory();render()", new_action)
+        save_start = script.index("const save=async()=>")
+        save_end = script.index("let pendingActionGroupImport", save_start)
+        save = script[save_start:save_end]
+        self.assertIn("state.dirty=false;resetDraftHistory();render()", save)
+        remove_start = script.index("const remove=async()=>")
+        remove_end = script.index('byId("actions-save-subaction-set")', remove_start)
+        remove = script[remove_start:remove_end]
+        self.assertIn("state.actions=data.actions", remove)
+        self.assertIn("state.selectedId=state.actions[0]?.id||null", remove)
+        self.assertIn("clearInsertionTarget();clearEditorSelections();resetDraftHistory();render()", remove)
+        self.assertIn("const select=id=>{clearInsertionTarget();clearEditorSelections();state.selectedId=id;resetDraftHistory();render()", script)
+
 
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
