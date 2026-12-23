@@ -1354,3 +1354,8 @@
 ### December 23, 2026 — V1.4 typed command adapter
 - [x] Strictly validate the documented Command.Triggered event shape and resolve only one exact matching command profile.
 - [ ] Connect the typed adapter to the dedicated native dispatch worker after provider identity and delivery-deduplication contracts are verified. No live command/redeem response path is enabled yet.
+
+
+### December 23, 2026 — V1.4 dispatch policy foundation
+- [x] Add a transport-independent eligibility gate for disabled/observe-only profiles, explicit permission checks, profile/per-user cooldowns and rolling rate limits.
+- [ ] Live worker integration, provider role mapping verification, event deduplication, output delivery, browser acceptance and test execution remain outstanding. Legacy passthrough remains required.
