@@ -1425,3 +1425,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep group moves in the unsaved draft and retain the moved selection.
 - [x] Add regression coverage for drag payload, row handles, group drop targets and multi-selection behavior.
 - [ ] Browser-check single and multi-action drops, collapsed destination groups, filtering, undo/redo and save; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+ 
+### Native Actions — custom group ordering, duplication and safe deletion — December 23, 2026
+
+- [x] Add per-group move-up/move-down controls and preserve custom group order in browser-local storage.
+- [x] Duplicate the currently filtered group into a uniquely named group with fresh action, trigger and recursive sub-action IDs.
+- [x] Preserve source definitions and configurations when duplicating; cloned actions remain drafts until explicitly saved.
+- [x] Delete a group only by explicitly reassigning every action to another existing group first.
+- [x] Reject invalid reassignment targets and prevent deletion of the last remaining group.
+- [x] Keep group deletion non-destructive: no action definition is deleted by the group operation.
+- [x] Add regression coverage for ordering, fresh IDs, and safe reassignment.
+- [ ] Browser-check group ordering persistence, duplicate nested workflows, reassignment, filtering, and save; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
