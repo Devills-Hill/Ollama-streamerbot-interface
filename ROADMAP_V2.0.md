@@ -3793,3 +3793,18 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Document preservation and investigation steps for operator_review_required and marker_unavailable states.
 - [ ] Implement a separate preview-bound operator resolution workflow that proves each component's current state before advancing an interrupted transaction; no marker editing or blind retry.
 - [ ] Execute focused inspection, coordinated recovery and webapp tests; inject crashes between each component replacement and marker update. No GitHub Actions.
+
+
+## Native Actions — preview-bound interrupted transaction finalization — December 23, 2026
+
+- [x] Version coordinated transaction markers to schema 2 and persist immutable target fingerprints before any component replacement.
+- [x] Record exact audit archive digest, trusted checkpoint ID, audit action and retained audit-file fingerprint where applicable, plus original and intended outbox document digests.
+- [x] Retain read compatibility for schema-1 markers while refusing automated resolution when immutable target fingerprints are absent.
+- [x] Add a read-only resolution preview that requires the original recovery inputs and a fresh process, and verifies the trusted anchor plus exact current audit/outbox target states.
+- [x] Add explicit finalization bound to the resolution preview ID and exact confirmation phrase; it only advances the marker when both components already match and performs no replacement.
+- [x] Keep runtime stopped and queues idle; retain restart boundary after finalization; no delivery or action replay.
+- [x] Expose authenticated, origin-checked preview/finalize APIs and dashboard controls.
+- [x] Add unit and API regression coverage for successful finalization and component mismatch refusal.
+- [x] Document the workflow and explicitly block automated finalization for legacy markers or components that do not match.
+- [ ] Design a separately preview-bound component-specific continuation workflow for a genuinely missing component; preserve the no-blind-retry rule.
+- [ ] Execute focused coordinated-recovery and webapp tests and inject crashes before/after each replacement and marker update. No GitHub Actions.
