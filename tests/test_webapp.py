@@ -2816,6 +2816,6 @@ class NativeActionBulkOrganizationTests(unittest.TestCase):
         self.assertIn('items.splice(i,1)', script)
         self.assertIn('if(set.has(items[i].id)&&!set.has(items[i-1].id))', script)
         self.assertIn('if(set.has(items[i].id)&&!set.has(items[i+1].id))', script)
-        self.assertIn('if(Array.isArray(item.children))collectIds(item.children,kind,result)', script)
+        self.assertIn('if(kind==="subaction"&&Array.isArray(item.children))collectIds(item.children,kind,result)', script)
         self.assertIn('state.selectedTriggerIds.clear();state.selectedSubactionIds.clear()', script)
         self.assertIn('markDirty();renderDetail();status("Bulk "+operation', script)
