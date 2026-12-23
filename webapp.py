@@ -1185,6 +1185,30 @@ def get_runtime():
                 LOG.warning("Native action queue policy recovery failed: storage unavailable.")
         return RUNTIME
 
+def _queue_policy_drift(saved_queues: list[dict], live_queues: list[dict]) -> list[dict]:
+    """Compare durable queue policy with the live scheduler without mutating either."""
+    fields = ("capacity", "workers", "action_capacity_percent", "action_worker_percent")
+    defaults = {"capacity": 100, "workers": 1, "action_capacity_percent": 25, "action_worker_percent": 50}
+    saved_by_id = {item["id"]: item for item in saved_queues}
+    live_by_id = {item["id"]: item for item in live_queues}
+    drift = []
+    for queue_id in sorted(set(saved_by_id) | set(live_by_id)):
+        saved = saved_by_id.get(queue_id)
+        live = live_by_id.get(queue_id)
+        if saved is not None and live is None:
+            drift.append({"queue_id": queue_id, "kind": "saved_queue_missing_live", "fields": list(fields)})
+            continue
+        if live is not None and saved is None:
+            changed = [field for field in fields if live.get(field) != defaults[field]]
+            if changed:
+                drift.append({"queue_id": queue_id, "kind": "live_policy_not_saved", "fields": changed})
+            continue
+        changed = [field for field in fields if saved.get(field) != live.get(field)]
+        if changed:
+            drift.append({"queue_id": queue_id, "kind": "saved_live_mismatch", "fields": changed})
+    return drift[:32]
+
+
 def request_command_subscription_reconciliation() -> bool:
     """Refresh the connected Streamer.bot event catalog after profile mutations.
 
@@ -2239,6 +2263,23 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/v1/actions/queues/policy-health":
             with RUNTIME_LOCK:
                 recovery = dict(QUEUE_POLICY_RECOVERY)
+                runtime = RUNTIME
+            try:
+                saved = QUEUE_POLICY_STORE.snapshot()["queues"]
+                live = runtime.native_action_service.snapshot()["queues"] if runtime else []
+                drift = _queue_policy_drift(saved, live) if runtime else []
+                recovery.update({
+                    "drift_status": "detected" if drift else ("clear" if runtime else "not_checked"),
+                    "drift_count": len(drift),
+                    "drift": drift,
+                    "drift_checked_at": datetime.now(timezone.utc).isoformat(),
+                })
+            except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+                recovery.update({
+                    "drift_status": "unavailable",
+                    "drift_count": 0,
+                    "drift": [],
+                })
             self.send_json(200, recovery)
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
