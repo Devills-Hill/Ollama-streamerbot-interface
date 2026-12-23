@@ -44,6 +44,11 @@ class StreamerBotProviderAdapter:
     def disconnect(self) -> None:
         self.connection.stop()
 
+    @property
+    def is_connected(self) -> bool:
+        connected = getattr(self.connection, "connected", None)
+        return bool(connected is not None and connected.is_set())
+
     def discover_capabilities(self) -> dict[str, dict[str, Any]]:
         """Run provider-specific discovery without exposing its transport to the runtime."""
         return self.connection.discover_capabilities()
