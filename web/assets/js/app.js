@@ -5842,11 +5842,20 @@ void initialiseDashboardAccess();
    if(generation===state.setsLoadGeneration&&!state.setsWriteInFlight)status("Reusable sub-action sets unavailable: "+error.message);
   }
  };
- const regenerateSubactionIds=items=>items.forEach(node=>{
-  node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
-  if(Array.isArray(node.children))regenerateSubactionIds(node.children);
-  if(Array.isArray(node.else_children))regenerateSubactionIds(node.else_children);
- });
+ const regenerateSubactionIds=(items,reservedIds=new Set())=>{
+  (items||[]).forEach(node=>{
+   let nextId="",attempts=0;
+   do{
+    nextId="step-"+crypto.randomUUID().replaceAll("-","");
+    attempts++;
+    if(attempts>32)throw new Error("Could not allocate unique IDs for this reusable set. Nothing was inserted.");
+   }while(reservedIds.has(nextId.toLowerCase()));
+   node.id=nextId;
+   reservedIds.add(nextId.toLowerCase());
+   if(Array.isArray(node.children))regenerateSubactionIds(node.children,reservedIds);
+   if(Array.isArray(node.else_children))regenerateSubactionIds(node.else_children,reservedIds);
+  });
+ };
  // Emit only the highest selected node on each path. Selecting a parent
  // includes its complete subtree; selected descendants must not be emitted twice.
  const collectSelectedSetSteps=(items,selectedIds=state.selectedSetStepIds)=>{
@@ -5935,9 +5944,12 @@ void initialiseDashboardAccess();
   const action=selected(),item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
   if(!action||!item)return;
   const destination=consumeInsertionTarget(action);if(!destination)return;
-  const copies=JSON.parse(JSON.stringify(item.subactions));regenerateSubactionIds(copies);
+  const copies=JSON.parse(JSON.stringify(item.subactions));
+  try{
+   regenerateSubactionIds(copies,new Set(collectIds(action.subactions,"subaction",[]).map(id=>String(id).toLowerCase())));
+  }catch(error){status(error.message);return}
   destination.push(...copies);markDirty();renderDetail();
-  status("Inserted "+copies.length+" sub-action(s) from "+item.name+" with fresh IDs at the selected branch. Save the action to persist the insertion.");
+  status("Inserted "+copies.length+" sub-action(s) from "+item.name+" with collision-checked IDs at the selected branch. Save the action to persist the insertion.");
  };
  const deleteSelectedSubactionSet=async()=>{
   const item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
