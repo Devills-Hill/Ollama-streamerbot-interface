@@ -165,3 +165,13 @@ Twitch is the first direct provider and the reference implementation.
 - [ ] V1.4 automated tests and local/container validation remain unexecuted; controlled live-instance evidence is also outstanding. These are release gates, not reasons to fabricate provider contracts.
 - [ ] V1.5 implementation has not started. Do not remove or bypass the existing provider path yet. The next valid gate is to execute the committed V1.4 test batches and finish the provider-neutral event/capability contract inventory; then begin the direct Twitch adapter against current official API contracts, with Streamer.bot retained as an optional adapter until native parity is accepted.
 - [ ] No GitHub Actions were introduced or used.
+
+
+## Architecture inventory progress — December 23, 2026
+
+- [x] Added `docs/V1.5_PROVIDER_INDEPENDENCE_CONTRACT_INVENTORY.md` with source-backed findings for runtime ownership, the existing WebSocket transport seam, reusable Commands & Redeems domain modules, and the missing provider-neutral contracts.
+- [x] Recorded explicit gaps for lifecycle, authentication, capabilities, normalized events, deduplication, discovery, redemptions, output and diagnostics.
+- [x] Recorded the required migration boundary: keep provider-specific payloads and subscription semantics inside adapters; preserve global safety at the final output boundary.
+- [ ] Provider-neutral interfaces, registry and normalized event bus are not implemented. This inventory is documentation only.
+- [ ] V1.4 tests/live evidence remain outstanding. Native Twitch OAuth, EventSub, chat input/output and live acceptance have not started.
+- [ ] Next code gate: extract a minimal provider interface and normalized envelope with contract tests, while retaining the current Streamer.bot adapter unchanged. No GitHub Actions were added or used.
