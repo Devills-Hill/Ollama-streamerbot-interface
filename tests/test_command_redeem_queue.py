@@ -1,0 +1,49 @@
+"""Tests for bounded, non-blocking typed dispatch handoff."""
+import unittest
+
+from command_redeem_queue import BoundedDispatchQueue
+
+
+class BoundedDispatchQueueTests(unittest.TestCase):
+    def test_requires_verified_provider_event_id(self):
+        dispatch = BoundedDispatchQueue()
+        self.assertEqual(dispatch.submit("", {}, {})[1], "provider_event_id_required")
+        self.assertEqual(dispatch.submit(None, {}, {})[1], "provider_event_id_required")
+
+    def test_queue_is_bounded_and_producer_does_not_block(self):
+        dispatch = BoundedDispatchQueue(maxsize=1)
+        self.assertTrue(dispatch.submit("event-1", {"id": "p"}, {})[0])
+        self.assertEqual(dispatch.submit("event-2", {"id": "p"}, {})[1], "queue_full")
+        self.assertEqual(dispatch.dropped, 1)
+        self.assertEqual(dispatch.size, 1)
+
+    def test_duplicate_is_suppressed_until_dedupe_eviction(self):
+        dispatch = BoundedDispatchQueue(maxsize=4, dedupe_entries=1)
+        self.assertTrue(dispatch.submit("event-1", {}, {})[0])
+        self.assertEqual(dispatch.submit("event-1", {}, {})[1], "duplicate")
+        self.assertTrue(dispatch.submit("event-2", {}, {})[0])
+        self.assertTrue(dispatch.submit("event-1", {}, {})[0])
+
+    def test_worker_receives_typed_envelope_and_marks_task_done(self):
+        dispatch = BoundedDispatchQueue()
+        profile = {"id": "command:hello"}
+        context = {"kind": "command"}
+        self.assertTrue(dispatch.submit("provider-123", profile, context)[0])
+        received = []
+        self.assertTrue(dispatch.run_one(received.append))
+        self.assertEqual(received[0].provider_event_id, "provider-123")
+        self.assertEqual(received[0].profile, profile)
+        self.assertEqual(received[0].context, context)
+        self.assertEqual(dispatch.size, 0)
+        dispatch._queue.join()
+
+    def test_handler_exception_does_not_leave_queue_task_unfinished(self):
+        dispatch = BoundedDispatchQueue()
+        dispatch.submit("provider-1", {}, {})
+        with self.assertRaises(RuntimeError):
+            dispatch.run_one(lambda _: (_ for _ in ()).throw(RuntimeError("failed")))
+        dispatch._queue.join()
+
+
+if __name__ == "__main__":
+    unittest.main()
