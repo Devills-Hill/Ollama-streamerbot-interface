@@ -3828,4 +3828,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Add an audit-only continuation regression proving the exact original archive is restored while the already-verified outbox remains unchanged.
 - [x] Reject retained-audit fingerprint mismatches and unanchored audit tails rather than treating a trusted prefix as an exact component match.
-- [ ] Add authenticated API execution coverage for continuation preview and confirmation, including stopped-runtime enforcement and stale preview rejection.
+- [x] Add authenticated API execution coverage for continuation preview and confirmation, including stopped-runtime enforcement and the single-component-only result.
+
+- [x] Add a webapp regression exercising the preview and confirmed outbox-only continuation end to end; test execution remains pending.
