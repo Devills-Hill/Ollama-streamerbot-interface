@@ -659,10 +659,13 @@ class ConditionalStringOperatorSchemaTests(unittest.TestCase):
     def test_starts_with_and_ends_with_are_valid_condition_operators(self):
         for operator in ("starts_with", "ends_with"):
             with self.subTest(operator=operator):
-                definition = action([{
+                definition = sample_action()
+                definition["subactions"] = [{
                     "id": "condition", "type": "condition", "enabled": True,
+                    "name": "Condition",
                     "config": {"source": "variable", "name": "message",
                                "operator": operator, "value": "hello"},
                     "children": [],
-                }])
-                self.assertEqual(definition["subactions"][0]["config"]["operator"], operator)
+                }]
+                normalized = validate_action_definition(definition)
+                self.assertEqual(normalized["subactions"][0]["config"]["operator"], operator)
