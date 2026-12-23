@@ -2905,3 +2905,20 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Execute focused queue tests and controlled failure/retry tests locally. No GitHub Actions.
 
 **Safety note:** this is operator-directed retry, not exactly-once delivery. A timeout or failure can occur after an external side effect; operators must verify destination state before retrying. Process-crash recovery must remain non-replaying until idempotency is established.
+
+
+### Native Actions — durable non-replaying invocation journal — December 23, 2026
+
+- [x] Add a versioned, bounded durable journal for invocation identity and lifecycle state (pending, running and terminal).
+- [x] Persist updates atomically with fsync, restrictive 0600 permissions, bounded document size and record retention.
+- [x] Store only job/action/queue identifiers, lifecycle status and timestamps; never persist invocation arguments, variables, sub-action configuration or secrets.
+- [x] Enforce valid state transitions and immutable terminal records.
+- [x] On journal initialization, classify prior pending/running invocations as **interrupted**; do not replay or enqueue them.
+- [x] Reject symlink, non-regular, oversized and permissively-modeled journal files.
+- [x] Add regression coverage for lifecycle transitions, restart reconciliation, no-replay behavior, privacy and unsafe-file rejection.
+- [x] Package the journal module in the application image.
+- [ ] Integrate journal writes into scheduler admission, worker start and terminal completion; fail closed before executing if the durable running transition cannot be committed.
+- [ ] Expose interrupted invocation diagnostics and operator acknowledgement/reconciliation in the dashboard/API; do not offer automatic replay.
+- [ ] Execute journal tests and crash/restart integration tests locally. No GitHub Actions.
+
+**Recovery semantics:** an interrupted invocation has an unknown external outcome. It is never automatically retried; an operator must inspect destination state before deciding whether a new invocation is safe.
