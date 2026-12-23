@@ -1,6 +1,10 @@
 """Tests for fail-closed native dispatch service orchestration."""
 import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 
+from command_redeem_profiles import EventRollStore
 from command_redeem_service import NativeDispatchService
 
 
@@ -84,6 +88,50 @@ class NativeDispatchServiceTests(unittest.TestCase):
         reached = []
         self.assertEqual(service.run_one(reached.append)[0], True)
         self.assertEqual(len(reached), 1)
+
+    def test_service_attaches_authoritative_rng_and_reuses_it_on_retry(self):
+        profile = valid_profile(random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ])
+        with tempfile.TemporaryDirectory() as directory:
+            store = EventRollStore(Path(directory) / "rolls.json")
+            service = NativeDispatchService(roll_store=store)
+            received = []
+            with patch("command_redeem_profiles.secrets.randbelow", return_value=4) as random:
+                self.assertEqual(service.submit("delivery-1", profile, {
+                    "kind": "command", "random_values": {"roll": 999}
+                }), (True, "queued"))
+                self.assertEqual(service.run_one(received.append),
+                                 (True, "dispatched_to_handler"))
+                # A fresh service models a process restart; the persistent roll
+                # cache must preserve the value for the same provider delivery.
+                restarted = NativeDispatchService(roll_store=store)
+                restarted.submit("delivery-1", profile, {"kind": "command"})
+                second = []
+                self.assertEqual(restarted.run_one(second.append),
+                                 (True, "dispatched_to_handler"))
+            self.assertEqual(received[0].context["random_values"], {"roll": 5})
+            self.assertEqual(second[0].context["random_values"], {"roll": 5})
+            random.assert_called_once()
+
+    def test_configured_rng_fails_closed_without_persistent_roll_store(self):
+        service = NativeDispatchService()
+        service.submit("delivery-1", valid_profile(random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ]), {"kind": "command"})
+        reached = []
+        self.assertEqual(service.run_one(reached.append), (False, "rng_unavailable"))
+        self.assertEqual(reached, [])
+
+    def test_unconfigured_rng_overwrites_caller_supplied_values(self):
+        service = NativeDispatchService()
+        service.submit("delivery-1", valid_profile(), {
+            "kind": "command", "random_values": {"forged": 123}
+        })
+        received = []
+        self.assertEqual(service.run_one(received.append),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["random_values"], {})
 
 
 if __name__ == "__main__":
