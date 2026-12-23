@@ -19,6 +19,29 @@ class RuntimeSettingsTests(unittest.TestCase):
             Settings(native_twitch_viewer_lookup_enabled=True).save(config_file=path)
             self.assertTrue(Settings.load(config_file=path).native_twitch_viewer_lookup_enabled)
 
+    def test_native_provider_selection_settings_default_and_persist(self):
+        defaults = Settings()
+        self.assertEqual(defaults.provider_mode, "compatibility")
+        self.assertEqual(defaults.twitch_broadcaster_user_id, "")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            Settings(provider_mode="native_twitch",
+                     twitch_broadcaster_user_id="123456").save(config_file=path)
+            loaded = Settings.load(config_file=path)
+            self.assertEqual(loaded.provider_mode, "native_twitch")
+            self.assertEqual(loaded.twitch_broadcaster_user_id, "123456")
+
+    def test_native_provider_selection_rejects_unknown_mode_and_bounds_account_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            path.write_text(json.dumps({
+                "provider_mode": "unknown-provider",
+                "twitch_broadcaster_user_id": "x" * 300,
+            }), encoding="utf-8")
+            loaded = Settings.load(config_file=path)
+            self.assertEqual(loaded.provider_mode, "compatibility")
+            self.assertEqual(loaded.twitch_broadcaster_user_id, "")
+
     def test_default_settings_directory_uses_the_current_product_identity(self):
         self.assertEqual(APP_DIR.name, "localcast-ai")
         self.assertEqual(CONFIG_FILE, APP_DIR / "settings.json")
