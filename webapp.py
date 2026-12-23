@@ -1964,6 +1964,10 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
 
 
 def append_audit_event(event: str, metadata: dict | None = None) -> None:
+    if event.startswith("native_action_invocation_"):
+        transaction = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
+        if transaction.get("status") not in {"clear", "completed"} or transaction.get("restart_required") is True:
+            raise RuntimeError("Recovery audit writes are blocked by a coordinated recovery transaction; restart or resolve the transaction first.")
     # Rotation and append must be one critical section; the threaded HTTP server
     # can otherwise rotate an audit file while another request is appending to it.
     with AUDIT_LOCK:
@@ -3223,6 +3227,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(415, {"error": "Content-Type must be application/json"})
                 return
         if self.path == "/api/v1/runtime/start":
+            transaction = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
+            if transaction.get("status") not in {"clear", "completed"} or transaction.get("restart_required") is True:
+                self.send_json(503, {"error": "Runtime start is blocked by coordinated recovery. Restart or resolve the recovery transaction first.", "transaction": transaction})
+                return
             try:
                 # Serialize lifecycle transitions with backup restore so the
                 # runtime cannot start after restore has checked it is stopped.
@@ -3245,6 +3253,13 @@ class Handler(BaseHTTPRequestHandler):
                     snapshot = {"running": False}
             append_audit_event("runtime_stopped")
             self.send_json(200, {"stopped": True, "runtime": snapshot})
+            return
+        transaction = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
+        if transaction.get("status") not in {"clear", "completed"} or transaction.get("restart_required") is True:
+            self.send_json(503, {
+                "error": "Writes are blocked by coordinated recovery. Preserve all recovery stores and evidence; restart only after a completed transaction or resolve an incomplete transaction.",
+                "transaction": transaction, "restart_required": True, "replayed": False,
+            })
             return
         try:
             payload = self.read_json_body()
