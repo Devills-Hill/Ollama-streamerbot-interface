@@ -2444,6 +2444,15 @@ class NativeActionTimerDiagnosticsTests(unittest.TestCase):
         self.assertIn('"next_fires_truncated"', scheduler)
 
 
+
+class NativeActionTimerOverlapDashboardTests(unittest.TestCase):
+    def test_overlap_counter_is_visible_in_runtime_health(self):
+        import pathlib
+        root = pathlib.Path(__file__).resolve().parents[1]
+        dashboard = (root / "web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn('line("Timer ticks skipped (action already active)"', dashboard)
+
+
 if __name__ == "__main__":
     unittest.main()
 
