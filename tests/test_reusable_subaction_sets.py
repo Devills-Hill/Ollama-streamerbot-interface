@@ -64,3 +64,40 @@ class ReusableSubactionSetStoreTests(unittest.TestCase):
 
 if ( __name__ == "__main__" ):
     unittest.main()
+
+
+class ReusableSubactionSetPortabilityTests(unittest.TestCase):
+    def test_export_bundle_round_trips_validated_nested_templates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            bundle = store.export_bundle()
+            self.assertEqual(bundle["format"], "native-subaction-sets")
+            other = ReusableSubactionSetStore(Path(directory) / "other.json")
+            result = other.import_bundle(bundle, 0)
+            self.assertEqual(result["imported"], 1)
+            self.assertEqual(other.snapshot()["sets"][0]["id"], "welcome-pack")
+
+    def test_import_skip_replace_and_revision_conflict(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            changed = sample_set()
+            changed["name"] = "Updated greeting"
+            bundle = {"format": "native-subaction-sets", "schema_version": 1, "sets": [changed]}
+            skipped = store.import_bundle(bundle, 1, "skip")
+            self.assertEqual(skipped["skipped"], 1)
+            replaced = store.import_bundle(bundle, 1, "replace")
+            self.assertEqual(replaced["replaced"], 1)
+            self.assertEqual(store.snapshot()["sets"][0]["name"], "Updated greeting")
+            with self.assertRaises(RuntimeError):
+                store.import_bundle(bundle, 1, "replace")
+
+    def test_import_rejects_invalid_package_and_duplicate_ids_atomically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            bundle = {"format": "native-subaction-sets", "schema_version": 1,
+                      "sets": [sample_set(), sample_set()]}
+            with self.assertRaises(ValueError):
+                store.import_bundle(bundle, 0)
+            self.assertEqual(store.snapshot()["revision"], 0)
