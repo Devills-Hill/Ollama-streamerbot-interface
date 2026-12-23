@@ -255,6 +255,11 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('id="actions-recovery-checkpoint-pin"', html)
         self.assertIn('id="actions-recovery-anchor-restore-preview"', html)
         self.assertIn('id="actions-recovery-anchor-restore"', html)
+        self.assertIn('id="actions-recovery-audit-archive-export"', html)
+        self.assertIn('id="actions-recovery-audit-archive-preview"', html)
+        self.assertIn('id="actions-recovery-audit-archive-restore"', html)
+        self.assertIn('/api/v1/actions/invocations/recovery-audit/archive/restore/preview', script)
+        self.assertIn('/api/v1/actions/invocations/recovery-audit/archive/restore', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/anchor', script)
@@ -4525,6 +4530,71 @@ class RecoveryAuditAnchorApiTests(unittest.TestCase):
                     "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery")
             self.assertTrue(captured["status"].startswith("200 "), body.decode())
             self.assertEqual(json.loads(body)["anchor"]["status"], "not_pinned")
+
+class RecoveryAuditArchiveRestoreApiTests(unittest.TestCase):
+    def test_operator_can_preview_and_restore_audit_archive(self):
+        from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = RecoveryAuditStore(root / "source.jsonl")
+            source.append("native_action_invocation_archive_test", {"outcome": "source"})
+            checkpoint = source.export_checkpoint()
+            archive = source.export_archive()
+            anchor = RecoveryAuditAnchorStore(root / "anchor.json")
+            anchor.pin(checkpoint, source)
+            active = root / "invocation-recovery-audit.jsonl"
+            active.write_bytes(b'{"broken":')
+            active.chmod(0o600)
+            recovery = RecoveryAuditArchiveRecovery(active, anchor)
+            with patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", recovery), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                preview_body = json.dumps({"archive": archive, "checkpoint": checkpoint}).encode()
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/archive/restore/preview",
+                    method="POST", headers={"Content-Type": "application/json"}, body=preview_body)
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                preview = json.loads(body)["preview"]
+                restore_body = json.dumps({
+                    "confirmation": "RESTORE_RECOVERY_AUDIT_CHAIN",
+                    "archive": archive, "checkpoint": checkpoint, "preview_id": preview["preview_id"],
+                }).encode()
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/archive/restore",
+                    method="POST", headers={"Content-Type": "application/json"}, body=restore_body)
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            result = json.loads(body)
+            self.assertTrue(result["restored"])
+            self.assertTrue(result["restart_required"])
+            self.assertFalse(result["replayed"])
+            self.assertEqual(result["evidence"]["status"], "preserved")
+            self.assertEqual(RecoveryAuditStore(active).snapshot()["head"], checkpoint["head"])
+
+    def test_audit_archive_restore_api_rejects_untrusted_checkpoint(self):
+        from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = RecoveryAuditStore(root / "source.jsonl")
+            source.append("native_action_invocation_archive_test", {})
+            checkpoint = source.export_checkpoint()
+            archive = source.export_archive()
+            anchor = RecoveryAuditAnchorStore(root / "anchor.json")
+            anchor.pin(checkpoint, source)
+            active = root / "invocation-recovery-audit.jsonl"
+            active.write_bytes(b"corrupt")
+            active.chmod(0o600)
+            recovery = RecoveryAuditArchiveRecovery(active, anchor)
+            other = RecoveryAuditStore(root / "other.jsonl")
+            other.append("native_action_invocation_other_chain", {})
+            bad_checkpoint = other.export_checkpoint()
+            payload = json.dumps({"archive": archive, "checkpoint": bad_checkpoint}).encode()
+            with patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", recovery), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/archive/restore/preview",
+                    method="POST", headers={"Content-Type": "application/json"}, body=payload)
+            self.assertTrue(captured["status"].startswith("409 "), body.decode())
+            self.assertEqual(active.read_bytes(), b"corrupt")
+
 
 class RecoveryAuditAnchorRestoreApiTests(unittest.TestCase):
     def test_operator_can_preview_and_restore_anchor_from_current_external_checkpoint(self):
