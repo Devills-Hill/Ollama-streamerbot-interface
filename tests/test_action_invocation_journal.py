@@ -660,6 +660,43 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             self.assertEqual(installed["records"][0]["status"], "interrupted")
             self.assertTrue((root / "journal-recovery" / result["active_backup"]["filename"]).exists())
 
+    def test_restore_forensic_backup_stays_in_pinned_recovery_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active_dir = root / "active-data"
+            active, evidence = self._pinned_directory_fixture(root, active_dir)
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            recovery = root / "journal-recovery"
+            held_recovery = root / "journal-recovery-held"
+            attacker_recovery = root / "attacker-recovery"
+            attacker_recovery.mkdir(mode=0o700)
+            real_open = os.open
+            calls = {"recovery_directory": 0}
+            swapped = {"done": False}
+
+            def swap_recovery_path_after_open(path, flags, *args, **kwargs):
+                is_recovery_directory = (
+                    isinstance(path, (str, Path)) and Path(path) == recovery
+                    and bool(flags & getattr(os, "O_DIRECTORY", 0))
+                )
+                if is_recovery_directory:
+                    calls["recovery_directory"] += 1
+                fd = real_open(path, flags, *args, **kwargs)
+                if is_recovery_directory and calls["recovery_directory"] == 3 and not swapped["done"]:
+                    os.rename(recovery, held_recovery)
+                    recovery.symlink_to(attacker_recovery, target_is_directory=True)
+                    swapped["done"] = True
+                return fd
+
+            with patch.object(journal_module.os, "open", side_effect=swap_recovery_path_after_open):
+                result = restore_journal_evidence(root, active, candidate["filename"],
+                                                  preview["sha256"], preview["active_sha256"])
+            self.assertTrue(result["restored"])
+            self.assertTrue(swapped["done"])
+            self.assertTrue((held_recovery / result["active_backup"]["filename"]).exists())
+            self.assertEqual(list(attacker_recovery.iterdir()), [])
+
     def test_restore_rejects_symlinked_active_parent_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
