@@ -184,6 +184,60 @@ class RecoveryAuditStore:
                 os.close(fd)
             return {"sequence": record["sequence"], "hash": record["hash"]}
 
+    def export_checkpoint(self) -> dict:
+        """Return a portable external anchor for the current verified chain head."""
+        with self._lock:
+            state = self._read_locked()
+        unsigned = {
+            "schema_version": 1,
+            "sequence": state["next_sequence"] - 1,
+            "head": state["head"],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        return {**unsigned, "checkpoint_id": hashlib.sha256(_canonical(unsigned)).hexdigest()}
+
+    def verify_checkpoint(self, checkpoint: dict) -> dict:
+        """Verify an externally retained checkpoint against this chain prefix."""
+        if not isinstance(checkpoint, dict) or set(checkpoint) != {
+            "schema_version", "sequence", "head", "created_at", "checkpoint_id"
+        }:
+            raise ValueError("Checkpoint document has unsupported fields.")
+        sequence = checkpoint["sequence"]
+        if (type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1
+                or type(sequence) is not int or sequence < 0 or sequence > MAX_RECORDS):
+            raise ValueError("Checkpoint schema or sequence is invalid.")
+        for key in ("head", "checkpoint_id"):
+            value = checkpoint[key]
+            if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+                raise ValueError("Checkpoint digest is invalid.")
+        if not isinstance(checkpoint["created_at"], str) or not 1 <= len(checkpoint["created_at"]) <= 64:
+            raise ValueError("Checkpoint timestamp is invalid.")
+        unsigned = {key: checkpoint[key] for key in ("schema_version", "sequence", "head", "created_at")}
+        expected_id = hashlib.sha256(_canonical(unsigned)).hexdigest()
+        if checkpoint["checkpoint_id"] != expected_id:
+            raise ValueError("Checkpoint fingerprint does not match its contents.")
+        with self._lock:
+            state = self._read_locked()
+        if sequence == 0:
+            observed = GENESIS
+        elif sequence <= len(state["records"]):
+            observed = state["records"][sequence - 1]["hash"]
+        else:
+            observed = None
+        matched = observed == checkpoint["head"]
+        return {
+            "status": "verified" if matched else "mismatch",
+            "matched": matched,
+            "checkpoint_sequence": sequence,
+            "current_sequence": len(state["records"]),
+            "checkpoint_is_current": matched and sequence == len(state["records"]),
+            "observed_hash": observed,
+            "checkpoint_head": checkpoint["head"],
+            "current_head": state["head"],
+            "checkpoint_id": checkpoint["checkpoint_id"],
+            "replayed": False,
+        }
+
     def snapshot(self, limit: int = 100) -> dict:
         bounded = max(1, min(int(limit), 100))
         with self._lock:
