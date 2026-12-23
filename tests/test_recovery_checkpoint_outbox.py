@@ -167,6 +167,30 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual(result["scanned_entries"], 5)
             self.assertTrue(result["truncated"])
 
+    def test_interrupted_restore_temp_inventory_rejects_directory_substitution_during_scan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "data"
+            root.mkdir()
+            moved = Path(directory) / "moved"
+            replacement = Path(directory) / "replacement"
+            replacement.mkdir()
+            real_scandir = os.scandir
+            def substitute_then_scan(fd):
+                root.rename(moved)
+                root.symlink_to(replacement, target_is_directory=True)
+                return real_scandir(fd)
+            with patch("recovery_checkpoint_outbox.os.scandir", side_effect=substitute_then_scan):
+                result = inspect_interrupted_restore_temps(root)
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(result["category"], "data_directory_changed")
+            self.assertTrue(root.is_symlink())
+            self.assertTrue(moved.is_dir())
+
+    def test_interrupted_restore_temp_inventory_rejects_boolean_scan_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                inspect_interrupted_restore_temps(directory, scan_limit=True)
+
     def test_interrupted_restore_temp_inventory_reports_missing_and_unsafe_directories(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = Path(directory) / "missing"
