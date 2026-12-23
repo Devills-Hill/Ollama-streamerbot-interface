@@ -2937,3 +2937,19 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Execute scheduler/journal integration tests and process-kill/restart tests locally. No GitHub Actions.
 
 **Operational caveat:** the scheduler refuses to start an action if the durable running transition cannot be written. If terminal persistence fails after an action has run, the in-memory result remains available and journal health is marked degraded; on restart the durable record remains pending/running and is conservatively classified as interrupted.
+
+
+### Native Actions — operator-facing interrupted invocation recovery — December 23, 2026
+
+- [x] Add an authenticated, read-only invocation journal endpoint with bounded records, interrupted/unacknowledged counts, recovery metadata and explicit no-replay status.
+- [x] Add a separate authenticated acknowledgement endpoint requiring the exact operator confirmation and one or more retained interrupted job IDs.
+- [x] Keep invocation status immutable as interrupted; acknowledgement adds only a timestamp and never changes execution state or queues work.
+- [x] Reject acknowledgement of pending, running, completed, failed, missing or duplicate invocation IDs.
+- [x] Add an Actions → Queues recovery panel showing action/queue/job identity, timestamps, unknown-outcome warning and review-only acknowledgement controls.
+- [x] Require explicit per-record operator selection and a second confirmation before recording acknowledgement.
+- [x] Keep the control plane available if the journal file is missing unsafe/corrupt; expose journal diagnostics as unavailable and fail closed on all new action admissions rather than silently resetting the journal.
+- [x] Add journal, scheduler, authenticated WSGI API and dashboard source regression coverage for acknowledgement and no-replay behavior.
+- [ ] Harden crash consistency for terminal-write failures and retention/pruning coordination between in-memory jobs and durable records.
+- [ ] Execute journal, scheduler and WSGI integration tests plus process-kill/restart tests locally. No GitHub Actions.
+
+**Operator rule:** acknowledgement means the operator has inspected the uncertain external outcome. It is not proof that the action succeeded or failed, and it does not authorize an automatic retry.
