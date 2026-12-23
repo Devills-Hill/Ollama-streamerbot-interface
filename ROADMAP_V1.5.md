@@ -1621,3 +1621,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Confirm pending cancellation removes the job and wakes capacity waiters; running cancellation remains cooperative and releases capacity only when the runner exits.
 - [x] Add regression coverage for failed/timed-out/cancelled jobs followed by healthy work, running cancellation handoff, queue-share rejection and worker-share fairness.
 - [ ] Execute focused queue/service tests and stress tests locally, including blocking submitters and repeated failure bursts. A non-cooperative runner cannot be forcibly preempted; it continues to occupy its worker until it returns, but its action's admission share remains bounded. No GitHub Actions.
+
+### Native Actions — configurable per-action queue shares — December 23, 2026
+
+- [x] Make per-action pending-plus-running queue admission share configurable per named queue (integer percentage, 1–100; default 25%).
+- [x] Make per-action concurrent worker share configurable per named queue (integer percentage, 1–100; default 50%; at least two workers when a queue has two or more workers, capped by queue worker count).
+- [x] Validate configuration strictly, reject booleans and out-of-range values, and prevent reconfiguration while that queue has pending or running work.
+- [x] Expose active share policy in queue snapshots for operator diagnostics.
+- [x] Add regression coverage for configured admission limits, invalid percentages and active-queue reconfiguration.
+- [ ] Add authenticated dashboard controls and persisted per-queue policy settings; current configuration is supplied through the trusted scheduler configure interface and resets to defaults when recreated.
+- [ ] Execute focused queue/service tests and stress tests locally. No GitHub Actions.
