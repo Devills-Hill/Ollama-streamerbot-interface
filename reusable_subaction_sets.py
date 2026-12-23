@@ -138,9 +138,9 @@ class ReusableSubactionSetStore:
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
+            # The temporary file already has mode 0600. Avoid fallible work after
+            # replace that could report failure after the new file is published.
             os.replace(temporary, destination)
-            if os.name == "posix":
-                os.chmod(destination, 0o600)
             try:
                 directory_fd = os.open(destination.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
                 try:
@@ -148,6 +148,8 @@ class ReusableSubactionSetStore:
                 finally:
                     os.close(directory_fd)
             except OSError:
+                # The rename has committed. Directory fsync is best-effort on
+                # filesystems/platforms that do not support it.
                 pass
         finally:
             try:
@@ -182,15 +184,33 @@ class ReusableSubactionSetStore:
                 pass
             raise
 
+    def _read_bounded_regular_bytes(self, source: Path) -> bytes:
+        info = source.lstat()
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Reusable sub-action storage is not a regular file.")
+        limit = MAX_BUNDLE_BYTES + 64 * 1024
+        if info.st_size > limit:
+            raise ValueError("Reusable sub-action storage exceeds the size limit.")
+        descriptor = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(descriptor, "rb") as handle:
+            current = os.fstat(handle.fileno())
+            if (not stat.S_ISREG(current.st_mode)
+                    or (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino)):
+                raise ValueError("Reusable sub-action storage changed during inspection.")
+            payload = handle.read(limit + 1)
+        if len(payload) > limit:
+            raise ValueError("Reusable sub-action storage exceeds the size limit.")
+        return payload
+
     def _write(self, document: dict[str, Any], *, preserve_current: bool = True) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        if preserve_current and self.path.exists():
-            info = self.path.lstat()
-            if self.path.is_symlink() or not self.path.is_file():
-                raise ValueError("Cannot back up an unsafe reusable sub-action set file.")
-            if info.st_size > MAX_BUNDLE_BYTES + 64 * 1024:
-                raise ValueError("Cannot back up an oversized reusable sub-action set file.")
-            self._atomic_write_bytes(self.backup_path, self.path.read_bytes())
+        if preserve_current:
+            try:
+                previous = self._read_bounded_regular_bytes(self.path)
+            except FileNotFoundError:
+                previous = None
+            if previous is not None:
+                self._atomic_write_bytes(self.backup_path, previous)
         encoded = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self._atomic_write_bytes(self.path, encoded)
 
