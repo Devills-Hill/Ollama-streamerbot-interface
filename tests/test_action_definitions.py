@@ -619,3 +619,38 @@ class ActionGroupPortabilityTests(unittest.TestCase):
                 store.import_group(bundle, 1)
             with self.assertRaisesRegex(ValueError, "Conflict policy"):
                 store.import_group(bundle, 0, conflict="merge")
+
+
+class ConditionalActionDefinitionTests(unittest.TestCase):
+    def test_validates_typed_condition_group(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "condition-1", "type": "condition", "enabled": True,
+            "name": "Viewer level", "config": {
+                "source": "variable", "name": "viewer_level",
+                "operator": "greater_or_equal", "value": 10,
+            },
+            "children": [{"id": "inside", "type": "log.write", "enabled": True,
+                          "name": "Inside", "config": {"message": "matched", "level": "info"}}],
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual(validated["subactions"][0]["type"], "condition")
+        self.assertEqual(validated["subactions"][0]["children"][0]["id"], "inside")
+
+    def test_rejects_invalid_condition_source_operator_value_and_children(self):
+        base = {"id": "condition-1", "type": "condition", "enabled": True,
+                "name": "Check", "config": {"source": "variable", "name": "x",
+                "operator": "equals", "value": 1}, "children": []}
+        for change in (
+            {"config": {"source": "environment", "name": "x", "operator": "equals", "value": 1}},
+            {"config": {"source": "variable", "name": "x", "operator": "execute", "value": 1}},
+            {"config": {"source": "variable", "name": "x", "operator": "equals", "value": {"secret": 1}}},
+            {"config": {"source": "variable", "name": "x", "operator": "truthy", "value": True}},
+            {"children": None},
+        ):
+            action = sample_action()
+            step = dict(base)
+            step.update(change)
+            action["subactions"] = [step]
+            with self.assertRaises((ValueError, TypeError)):
+                validate_action_definition(action)
