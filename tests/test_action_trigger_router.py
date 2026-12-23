@@ -85,6 +85,38 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             router = NativeActionTriggerRouter()
             self.assertEqual(router.route(event, [action("no-match", "channel.reward_redemption", config=config)]), [])
 
+    def test_chat_command_matches_exact_first_token_case_insensitively_by_default(self):
+        definition = [action("command", "chat.command", config={"command": "!hello"})]
+        self.assertEqual(len(NativeActionTriggerRouter().route(
+            self.event(text="!HELLO Ada"), definition)), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            self.event(text="!helloworld Ada"), definition), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            self.event(text="hello"), definition), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            self.event(text="!hello", event_type="channel.chat.message"),
+            [action("sensitive", "chat.command", config={
+                "command": "!Hello", "case_sensitive": True,
+            })]), [])
+
+    def test_chat_command_case_sensitive_and_message_filters_coexist(self):
+        event = self.event(text="!Hello world")
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [
+            action("match", "chat.command", config={
+                "command": "!Hello", "case_sensitive": True,
+                "platform": "twitch", "actor_id": "actor-1",
+            })
+        ])), 1)
+        self.assertEqual(router.route(self.event(text="!hello world"), [
+            action("case-miss", "chat.command", config={
+                "command": "!Hello", "case_sensitive": True,
+            })
+        ]), [])
+        self.assertEqual(len(router.route(self.event(text="Hello there"), [
+            action("contains", "chat.message", config={"message_contains": "hello"})
+        ])), 1)
+
     def test_unknown_trigger_types_and_unknown_filter_keys_fail_closed(self):
         router = NativeActionTriggerRouter()
         self.assertEqual(router.route(self.event(event_type="unknown.event"),
