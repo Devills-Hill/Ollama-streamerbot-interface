@@ -252,6 +252,8 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('id="actions-recovery-checkpoint-export"', html)
         self.assertIn('id="actions-recovery-checkpoint-input"', html)
         self.assertIn('id="actions-recovery-checkpoint-verify"', html)
+        self.assertIn('id="actions-recovery-checkpoint-pin"', html)
+        self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/anchor', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint', script)
         self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/verify', script)
         self.assertIn('URL.createObjectURL(blob)', script)
