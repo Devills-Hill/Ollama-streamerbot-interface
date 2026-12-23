@@ -243,6 +243,21 @@ class ActiveActionLookupTests(unittest.TestCase):
             scheduler.shutdown(cancel_pending=True, wait=True)
 
 
+    def test_shutdown_persists_pending_invocation_cancellation(self):
+        import tempfile
+        from pathlib import Path
+        from action_invocation_journal import ActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            scheduler = ActionQueueScheduler(invocation_journal=journal)
+            scheduler.pause("default")
+            job_id = scheduler.submit("shutdown-cancel", lambda cancel: self.fail("runner must not execute"))
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+            records = {item["job_id"]: item for item in journal.snapshot()["records"]}
+            self.assertEqual(records[job_id]["status"], "cancelled")
+
+
+
 if __name__ == "__main__":
     unittest.main()
 
