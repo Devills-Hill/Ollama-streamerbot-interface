@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -802,3 +803,49 @@ class NativeActionLiveProgressTests(unittest.TestCase):
                 self.assertEqual(found["progress"]["depth"], 0)
             finally:
                 service.shutdown(wait=True)
+
+
+class NativeActionServiceLifecycleRaceTests(unittest.TestCase):
+    def test_concurrent_start_and_shutdown_leave_timers_stopped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            entered = threading.Event()
+            release = threading.Event()
+            original_start = service.timer_scheduler.start
+            def delayed_start(safety_check):
+                entered.set()
+                if not release.wait(2):
+                    raise RuntimeError("test start gate timed out")
+                original_start(safety_check)
+            service.timer_scheduler.start = delayed_start
+            errors = []
+            starter = threading.Thread(target=lambda: self._capture(errors, lambda: service.start(timer_safety_check=lambda: True)))
+            stopper = threading.Thread(target=lambda: self._capture(errors, service.shutdown))
+            try:
+                starter.start()
+                self.assertTrue(entered.wait(1))
+                stopper.start()
+                time.sleep(0.05)
+                self.assertTrue(stopper.is_alive(), "shutdown should wait for the in-flight start transition")
+                release.set()
+                starter.join(2)
+                stopper.join(2)
+                self.assertFalse(starter.is_alive())
+                self.assertFalse(stopper.is_alive())
+                self.assertEqual(errors, [])
+                self.assertEqual(service.timer_scheduler.snapshot()["status"], "stopped")
+                self.assertTrue(service.scheduler.is_stopped)
+            finally:
+                release.set()
+                starter.join(2)
+                stopper.join(2)
+                service.shutdown()
+
+    @staticmethod
+    def _capture(errors, operation):
+        try:
+            operation()
+        except Exception as exc:
+            errors.append(type(exc).__name__)
+
