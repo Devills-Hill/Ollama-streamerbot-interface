@@ -72,3 +72,29 @@ class ActionInvocationJournalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_operator_acknowledgement_is_metadata_only_and_never_replays(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "journal.json"
+            journal = ActionInvocationJournal(path)
+            journal.record("interrupted-1", "action-a", "default", "pending")
+            restarted = ActionInvocationJournal(path)
+            result = restarted.acknowledge_interrupted(["interrupted-1"])
+            self.assertEqual(result["acknowledged"], ["interrupted-1"])
+            self.assertFalse(result["replayed"])
+            record = restarted.snapshot()["records"][0]
+            self.assertEqual(record["status"], "interrupted")
+            self.assertTrue(record["acknowledged_at"])
+            with self.assertRaises(ValueError):
+                restarted.acknowledge_interrupted(["interrupted-1"])
+            self.assertEqual(ActionInvocationJournal(path).snapshot()["records"][0]["status"], "interrupted")
+
+    def test_operator_cannot_acknowledge_non_interrupted_or_unknown_invocations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            journal.record("pending-1", "action-a", "default", "pending")
+            with self.assertRaises(ValueError):
+                journal.acknowledge_interrupted(["pending-1"])
+            with self.assertRaises(ValueError):
+                journal.acknowledge_interrupted(["missing"])
