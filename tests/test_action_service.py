@@ -46,6 +46,55 @@ class NativeActionServiceTests(unittest.TestCase):
             self.assertEqual(job["status"], "completed")
             service.shutdown()
 
+    def test_normalized_event_dispatch_queues_each_matching_action_once(self):
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["triggers"] = [{"id": "chat-trigger", "type": "chat.message",
+                                 "enabled": True, "config": {}}]
+            store.save(item, 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id="channel", actor_id="actor", occurred_at=None,
+                    delivery_id="delivery", data={"text": "hello"},
+                )
+                first = service.dispatch_event(event, safety_check=lambda: True)
+                second = service.dispatch_event(event, safety_check=lambda: True)
+                self.assertEqual(len(first), 1)
+                self.assertEqual(second, [])
+                deadline = time.monotonic() + 2
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == first[0]), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(job["status"], "completed")
+            finally:
+                service.shutdown()
+
+    def test_normalized_event_dispatch_requires_safety_interlocks(self):
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["triggers"] = [{"id": "chat-trigger", "type": "chat.message",
+                                 "enabled": True, "config": {}}]
+            store.save(item, 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.chat.message",
+                channel_id="channel", actor_id="actor", occurred_at=None,
+                delivery_id="delivery", data={"text": "hello"},
+            )
+            try:
+                with self.assertRaises(PermissionError):
+                    service.dispatch_event(event, safety_check=lambda: False)
+            finally:
+                service.shutdown()
+
     def test_submit_requires_runtime_safety_interlock(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
