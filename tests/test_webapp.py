@@ -314,6 +314,23 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertTrue(captured["status"].startswith("202 "), body.decode())
         outbox.enqueue.assert_called_once_with(checkpoint)
 
+    def test_checkpoint_delivery_status_includes_preserved_evidence_inventory(self):
+        outbox = Mock()
+        outbox.snapshot.return_value = {"status": "healthy", "pending": None}
+        publisher = Mock()
+        publisher.snapshot.return_value = {"configured": False}
+        inventory = {"status": "detected", "count": 1, "truncated": False,
+                     "items": [{"filename": "recovery-checkpoint-outbox-pre-restore-" + "a" * 16 + ".evidence",
+                                "size_bytes": 64, "category": "preserved_pre_restore_evidence_unverified"}]}
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+             patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY", inventory), \
+             patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery")
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        self.assertEqual(json.loads(body)["outbox_evidence"], inventory)
+
     def test_checkpoint_outbox_backup_export_endpoint(self):
         outbox = Mock()
         outbox.export_backup.return_value = {"schema_version": 1, "backup_id": "a" * 64}
