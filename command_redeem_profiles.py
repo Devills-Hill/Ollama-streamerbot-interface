@@ -1,0 +1,231 @@
+"""Validated command/redeem reaction profiles and event-scoped random values.
+
+This module is deliberately transport- and UI-independent. Live dispatch must call
+these helpers only after validating the provider event and resolving an enabled
+profile; preview callers must pass preview=True and never deliver output.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import tempfile
+import threading
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+PROFILE_SCHEMA_VERSION = 1
+MAX_PROFILES = 2000
+MAX_PROMPT_LENGTH = 8000
+MAX_TEMPLATE_LENGTH = 4000
+MAX_RNG_SOURCES = 16
+MAX_RANGE_ABS = 1_000_000_000
+MAX_DECIMAL_PLACES = 6
+MAX_ROLL_CACHE_ENTRIES = 5000
+_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
+_PROFILE_ID_RE = re.compile(r"^[a-zA-Z0-9:_-]{1,200}$")
+_ALLOWED_MODES = {"ai_prompt", "fixed_template", "built_in", "observe_only"}
+_ALLOWED_PLACEHOLDERS = {"user", "command", "reward", "reward_cost", "input", "channel"}
+
+
+def _bounded_int(value: Any, label: str, minimum: int, maximum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+        raise ValueError(f"{label} must be an integer between {minimum} and {maximum}.")
+    return value
+
+
+def validate_rng_sources(value: Any) -> list[dict[str, Any]]:
+    """Validate a list of independent, named integer/decimal random sources."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_RNG_SOURCES:
+        raise ValueError(f"random_values must be a list of at most {MAX_RNG_SOURCES} entries.")
+    result: list[dict[str, Any]] = []
+    names: set[str] = set()
+    for item in value:
+        if not isinstance(item, dict) or set(item) - {"name", "minimum", "maximum", "type", "precision"}:
+            raise ValueError("Each random value must contain only name, minimum, maximum, type and precision.")
+        name = item.get("name")
+        if not isinstance(name, str) or not _NAME_RE.fullmatch(name):
+            raise ValueError("Random value names must start with a letter and contain only letters, numbers or underscores (max 32).")
+        if name.casefold() in names:
+            raise ValueError(f"Random value name {name!r} is duplicated.")
+        names.add(name.casefold())
+        kind = item.get("type", "integer")
+        if kind not in {"integer", "decimal"}:
+            raise ValueError("Random value type must be integer or decimal.")
+        minimum = item.get("minimum")
+        maximum = item.get("maximum")
+        if kind == "integer":
+            minimum = _bounded_int(minimum, f"{name}.minimum", -MAX_RANGE_ABS, MAX_RANGE_ABS)
+            maximum = _bounded_int(maximum, f"{name}.maximum", -MAX_RANGE_ABS, MAX_RANGE_ABS)
+            precision = 0
+        else:
+            for label, number in (("minimum", minimum), ("maximum", maximum)):
+                if isinstance(number, bool) or not isinstance(number, (int, float)) or not Decimal(str(number)).is_finite():
+                    raise ValueError(f"{name}.{label} must be a finite number.")
+                if abs(Decimal(str(number))) > MAX_RANGE_ABS:
+                    raise ValueError(f"{name}.{label} exceeds the supported range.")
+            minimum, maximum = float(minimum), float(maximum)
+            precision = _bounded_int(item.get("precision", 2), f"{name}.precision", 0, MAX_DECIMAL_PLACES)
+        if minimum > maximum:
+            raise ValueError(f"{name}.minimum must not exceed its maximum.")
+        result.append({"name": name, "minimum": minimum, "maximum": maximum,
+                       "type": kind, "precision": precision})
+    return result
+
+
+def validate_profile(value: Any) -> dict[str, Any]:
+    """Return a normalized, safe profile or raise ValueError."""
+    if not isinstance(value, dict):
+        raise ValueError("A command/redeem profile must be an object.")
+    allowed = {"schema_version", "id", "kind", "display_name", "enabled", "mode",
+               "prompt", "template", "handler", "cooldown_seconds",
+               "per_user_cooldown_seconds", "rate_limit_per_minute", "permission",
+               "output_destination", "random_values"}
+    if set(value) - allowed:
+        raise ValueError("Profile contains unsupported fields.")
+    if value.get("schema_version", PROFILE_SCHEMA_VERSION) != PROFILE_SCHEMA_VERSION:
+        raise ValueError("Unsupported command/redeem profile schema version.")
+    profile_id = value.get("id")
+    if not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+        raise ValueError("Profile id must be a stable, bounded provider identity.")
+    kind = value.get("kind")
+    if kind not in {"command", "redeem"}:
+        raise ValueError("Profile kind must be command or redeem.")
+    display_name = value.get("display_name", "")
+    if not isinstance(display_name, str) or not display_name.strip() or len(display_name) > 160:
+        raise ValueError("Profile display_name must contain 1-160 characters.")
+    mode = value.get("mode", "observe_only")
+    if mode not in _ALLOWED_MODES:
+        raise ValueError("Unsupported reaction mode.")
+    prompt = value.get("prompt", "")
+    template = value.get("template", "")
+    if not isinstance(prompt, str) or len(prompt) > MAX_PROMPT_LENGTH:
+        raise ValueError("Prompt must be text no longer than 8000 characters.")
+    if not isinstance(template, str) or len(template) > MAX_TEMPLATE_LENGTH:
+        raise ValueError("Template must be text no longer than 4000 characters.")
+    if mode == "fixed_template" and not template.strip():
+        raise ValueError("A fixed-template profile requires a non-empty template.")
+    if mode == "ai_prompt" and not prompt.strip():
+        raise ValueError("An AI-prompt profile requires non-empty instructions.")
+    handler = value.get("handler", "")
+    if not isinstance(handler, str) or len(handler) > 80:
+        raise ValueError("Built-in handler must be a bounded identifier.")
+    permission = value.get("permission", "everyone")
+    if permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}:
+        raise ValueError("Unsupported permission policy.")
+    destination = value.get("output_destination", "default")
+    if destination not in {"default", "twitch", "youtube", "kick"}:
+        raise ValueError("Unsupported output destination.")
+    normalized = {
+        "schema_version": PROFILE_SCHEMA_VERSION, "id": profile_id, "kind": kind,
+        "display_name": display_name.strip(), "enabled": value.get("enabled", False) is True,
+        "mode": mode, "prompt": prompt, "template": template, "handler": handler,
+        "cooldown_seconds": _bounded_int(value.get("cooldown_seconds", 0), "cooldown_seconds", 0, 86400),
+        "per_user_cooldown_seconds": _bounded_int(value.get("per_user_cooldown_seconds", 0), "per_user_cooldown_seconds", 0, 86400),
+        "rate_limit_per_minute": _bounded_int(value.get("rate_limit_per_minute", 1), "rate_limit_per_minute", 1, 120),
+        "permission": permission, "output_destination": destination,
+        "random_values": validate_rng_sources(value.get("random_values", [])),
+    }
+    return normalized
+
+
+def generate_random_values(sources: list[dict[str, Any]]) -> dict[str, int | float]:
+    """Generate authoritative values with unbiased secrets.randbelow sampling."""
+    normalized = validate_rng_sources(sources)
+    values: dict[str, int | float] = {}
+    for source in normalized:
+        name, low, high = source["name"], source["minimum"], source["maximum"]
+        if source["type"] == "integer":
+            values[name] = low + secrets.randbelow(high - low + 1)
+        else:
+            precision = source["precision"]
+            scale = 10 ** precision
+            low_scaled = int(Decimal(str(low)) * scale)
+            high_scaled = int(Decimal(str(high)) * scale)
+            if Decimal(str(low)) * scale != low_scaled or Decimal(str(high)) * scale != high_scaled:
+                raise ValueError(f"{name} bounds cannot be represented at the configured precision.")
+            values[name] = round((low_scaled + secrets.randbelow(high_scaled - low_scaled + 1)) / scale, precision)
+    return values
+
+
+class EventRollStore:
+    """Atomic, bounded event-id cache so retries reuse the first generated roll."""
+
+    def __init__(self, path: str | Path, max_entries: int = MAX_ROLL_CACHE_ENTRIES):
+        self.path = Path(path)
+        self.max_entries = _bounded_int(max_entries, "max_entries", 1, MAX_ROLL_CACHE_ENTRIES)
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            raw = self.path.read_text(encoding="utf-8")
+            value = json.loads(raw)
+        except FileNotFoundError:
+            return {}
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Stored command/redeem random-roll cache is unreadable.") from exc
+        if not isinstance(value, dict) or len(value) > self.max_entries:
+            raise ValueError("Stored command/redeem random-roll cache is invalid or oversized.")
+        return value
+
+    def _write(self, value: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".event-rolls-", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(value, handle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.path)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def values_for_event(self, profile: dict[str, Any], event_id: str, *, preview: bool = False) -> dict[str, int | float]:
+        validated = validate_profile(profile)
+        if not isinstance(event_id, str) or not event_id.strip() or len(event_id) > 256:
+            raise ValueError("A provider event id is required to generate retry-safe random values.")
+        if preview:
+            return generate_random_values(validated["random_values"])
+        key = validated["kind"] + ":" + validated["id"] + ":" + event_id
+        with self._lock:
+            cache = self._read()
+            if key in cache:
+                existing = cache[key]
+                if not isinstance(existing, dict):
+                    raise ValueError("Stored event random values are invalid.")
+                return dict(existing)
+            generated = generate_random_values(validated["random_values"])
+            cache[key] = generated
+            while len(cache) > self.max_entries:
+                del cache[next(iter(cache))]
+            self._write(cache)
+            return dict(generated)
+
+
+def render_template(template: str, context: dict[str, Any], random_values: dict[str, Any]) -> str:
+    """Render only explicit safe placeholders; no Python formatting/evaluation."""
+    if not isinstance(template, str) or len(template) > MAX_TEMPLATE_LENGTH:
+        raise ValueError("Template is invalid or too long.")
+    if not isinstance(context, dict) or not isinstance(random_values, dict):
+        raise ValueError("Template context and random values must be objects.")
+    values = {key: str(context.get(key, ""))[:500] for key in _ALLOWED_PLACEHOLDERS}
+    for key, value in random_values.items():
+        if not isinstance(key, str) or not _NAME_RE.fullmatch(key):
+            raise ValueError("Random value reference contains an invalid name.")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("Random value references must be numeric.")
+        values["random." + key] = str(value)
+    pattern = re.compile(r"\{([A-Za-z][A-Za-z0-9_.]{0,40})\}")
+    def replace(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name not in values:
+            raise ValueError("Unknown template placeholder: " + name)
+        return values[name]
+    return pattern.sub(replace, template)
