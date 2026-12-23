@@ -3298,3 +3298,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Dashboard displays checksum status and computed SHA-256 while preserving all evidence without modification or automatic cleanup.
 - [x] Add regression coverage for matching digests, tampering, legacy evidence, and read-only preservation.
 - [ ] Execute journal, webapp and dashboard test suites locally and validate behavior on deployment storage. No GitHub Actions.
+
+
+### Native Actions — fail-closed handling for checksum-mismatched forensic backups — December 23, 2026
+
+- [x] Add an explicit checksum-mismatch error when a filename-bound pre-restore backup is considered for candidate promotion.
+- [x] Recompute the digest from the exact bounded bytes read for candidate creation and compare it with the immutable filename digest before publishing any candidate.
+- [x] Refuse promotion on mismatch; do not modify, rename, delete or overwrite the original forensic backup, and do not publish a candidate.
+- [x] Return a safe operator-facing conflict response and bounded audit event for checksum mismatch.
+- [x] Dashboard guidance distinguishes verified, mismatched and legacy-unanchored backups; mismatched evidence must be preserved for investigation and not used for restoration.
+- [x] Add regression tests proving mismatched evidence cannot be promoted and verified evidence can be copied without modifying the source.
+- [ ] Execute journal, webapp and dashboard test suites locally; validate recovery behavior on deployment storage. No GitHub Actions.
