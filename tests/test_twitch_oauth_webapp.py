@@ -31,6 +31,8 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
         request_headers = dict(self.auth)
         request_headers.update(headers or {})
         data = None if body is None else json.dumps(body).encode()
+        if data is not None:
+            request_headers.setdefault("Content-Type", "application/json")
         request = urllib.request.Request(
             self.base + path, data=data, headers=request_headers, method=method
         )
