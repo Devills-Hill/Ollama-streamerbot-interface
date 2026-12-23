@@ -4049,3 +4049,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Reject comparison operands for existence operators and expose the operators in the Actions editor.
 - [x] Add schema and execution regression coverage for absent, null, false and present event-argument values.
 - [ ] Execute focused definition/execution tests and browser-check condition editor behavior locally. No GitHub Actions.
+
+
+## Native Actions — typed membership conditions — December 23, 2026
+
+- [x] Add `one_of` and `not_one_of` operators for checking a variable or event argument against a bounded list of JSON scalar values.
+- [x] Preserve strict JSON type equality so booleans are not conflated with numbers and explicit null remains distinguishable.
+- [x] Limit membership lists to 100 scalar entries and reject nested arrays/objects.
+- [x] Expose both operators in the Actions editor with JSON list configuration.
+- [x] Add schema and execution regression coverage for matching, non-matching and mixed scalar types.
+- [ ] Execute focused definition/execution tests and browser-check condition editor behavior locally. No GitHub Actions.
