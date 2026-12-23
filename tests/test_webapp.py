@@ -57,6 +57,22 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('api("/api/v1/dashboard")', app_js)
 
 
+
+class NativeActionDefinitionApiContractTests(unittest.TestCase):
+    def test_action_definition_routes_are_authenticated_and_revision_checked(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('if self.path == "/api/v1/actions/definitions":', source)
+        self.assertIn('if self.path == "/api/v1/actions/definitions/save":', source)
+        self.assertIn('if self.path == "/api/v1/actions/definitions/delete":', source)
+        self.assertIn('ACTION_DEFINITION_STORE.save(payload["action"], payload["expected_revision"])', source)
+        self.assertIn('ACTION_DEFINITION_STORE.delete(payload["action_id"], payload["expected_revision"])', source)
+        self.assertIn('"conflict": True', source)
+        self.assertIn('if not self.authorized():', source)
+
+    def test_action_definition_module_is_included_in_container_image(self):
+        dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("action_definitions.py", dockerfile)
+
 class DockerImagePackagingTests(unittest.TestCase):
     def test_dockerfile_copies_every_new_runtime_module(self):
         dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
