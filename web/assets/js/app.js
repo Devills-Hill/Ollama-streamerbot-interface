@@ -5635,6 +5635,26 @@ void initialiseDashboardAccess();
    status("Reusable set saved. It is a template and is not executed until inserted into an action and explicitly saved.");
   }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before saving.":"Reusable set save failed: "+error.message)}
  };
+ const exportSubactionSets=async()=>{
+  try{
+   const bundle=await api("/api/v1/actions/subaction-sets/export",{feedback:false});
+   const blob=new Blob([JSON.stringify(bundle,null,2)],{type:"application/json"});
+   const url=URL.createObjectURL(blob),link=make("a");link.href=url;link.download="native-subaction-sets.json";link.click();URL.revokeObjectURL(url);
+   status("Reusable sub-action templates exported. The package contains definitions only, not executable runtime state.");
+  }catch(error){status("Export failed: "+error.message)}
+ };
+ const importSubactionSets=async()=>{
+  const input=byId("actions-import-subaction-sets"),file=input.files?.[0];if(!file){status("Choose a JSON template package first.");return}
+  if(file.size>2*1024*1024){status("Import package exceeds the 2 MiB upload limit.");return}
+  let bundle;try{bundle=JSON.parse(await file.text())}catch(_){status("Import file is not valid JSON.");return}
+  const conflict=byId("actions-import-conflict").value;
+  if(!window.confirm("Import reusable templates using the '"+conflict+"' conflict policy? This changes the template library only; existing actions are not modified."))return;
+  try{
+   const result=await api("/api/v1/actions/subaction-sets/import",{method:"POST",body:JSON.stringify({bundle,expected_revision:state.setsRevision,conflict})});
+   state.setsRevision=result.revision;state.sets=result.sets;input.value="";renderSubactionSets();
+   status("Import complete: "+result.imported+" added, "+result.replaced+" replaced, "+result.skipped+" skipped. Existing actions remain unchanged.");
+  }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before importing.":"Import failed: "+error.message)}
+ };
  const updateSelectedSubactionSet=async()=>{
   const item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
   if(!item){status("Choose a reusable set to edit.");return}
@@ -5690,6 +5710,8 @@ void initialiseDashboardAccess();
  byId("actions-insert-subaction-set").addEventListener("click",insertSelectedSubactionSet);
  byId("actions-delete-subaction-set").addEventListener("click",()=>void deleteSelectedSubactionSet());
  byId("actions-update-subaction-set").addEventListener("click",()=>void updateSelectedSubactionSet());
+ byId("actions-export-subaction-sets").addEventListener("click",()=>void exportSubactionSets());
+ byId("actions-import-subaction-sets-button").addEventListener("click",()=>void importSubactionSets());
  byId("actions-subaction-set-picker").addEventListener("change",renderSubactionSets);
  byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);
  byId("actions-run").addEventListener("click",async()=>{
