@@ -4077,3 +4077,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep branch steps within the shared nesting and total-sub-action bounds.
 - [x] Add schema and execution regression tests for both branch outcomes and invalid branch placement.
 - [ ] Execute focused definition/execution tests and browser-check branch editing and history display locally. No GitHub Actions.
+
+
+## Native Actions — recursive ELSE-branch integrity — December 23, 2026
+
+- [x] Include ELSE-branch descendants in recursive editor selection and bulk operations.
+- [x] Regenerate identifiers throughout both true and ELSE branches when duplicating or pasting nested sub-actions.
+- [x] Apply permanent-ban trigger restrictions recursively to ELSE branches; a ban hidden in a false branch cannot bypass the chat-command-only policy.
+- [x] Enforce sub-action ID uniqueness across true and ELSE branches.
+- [x] Add regression coverage for ELSE-branch permanent-ban restrictions and cross-branch duplicate IDs.
+- [ ] Execute focused definition tests and browser-check select-all, bulk edit, duplicate, copy/paste and branch ordering locally. No GitHub Actions.
