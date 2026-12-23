@@ -5763,14 +5763,23 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/actions/subaction-sets/recovery/restore":
                 if not isinstance(payload, dict) or set(payload) != {"expected_fingerprint", "confirmation"}:
                     raise ValueError("Reusable set recovery requires a fingerprint and exact confirmation.")
-                if payload["confirmation"] != "RESTORE_LAST_GOOD_REUSABLE_SETS":
-                    self.send_json(400, {"error": "Exact recovery confirmation is required."})
+                fingerprint = payload["expected_fingerprint"]
+                if (payload["confirmation"] != "RESTORE_LAST_GOOD_REUSABLE_SETS"
+                        or not isinstance(fingerprint, str) or len(fingerprint) != 64
+                        or any(character not in "0123456789abcdef" for character in fingerprint)):
+                    self.send_json(400, {"error": "A valid preview fingerprint and exact recovery confirmation are required."})
                     return
                 try:
                     result = REUSABLE_SUBACTION_SET_STORE.restore_last_good(
-                        payload["expected_fingerprint"], payload["confirmation"])
+                        fingerprint, payload["confirmation"])
                 except OSError:
                     self.send_json(503, {"error": "Reusable-set recovery could not safely access storage or preserve evidence."})
+                    return
+                except ValueError as exc:
+                    if "healthy" in str(exc):
+                        self.send_json(409, {"error": "Active reusable-set storage is healthy; recovery was not performed."})
+                    else:
+                        self.send_json(503, {"error": "Reusable-set recovery could not safely validate storage or preserve evidence."})
                     return
                 except RuntimeError as exc:
                     if str(exc) == "conflict":
