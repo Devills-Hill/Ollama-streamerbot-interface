@@ -502,7 +502,7 @@ def preview_coordinated_recovery_resolution(
     """Preview finalization only when both durable components already match the recorded target."""
     with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
         transaction = read_coordinated_recovery_transaction(marker_path)
-        if transaction.get("status") != "applying" or transaction.get("restart_required") is not False:
+        if transaction.get("status") != "applying" or transaction.get("boot_id") == _PROCESS_BOOT_ID:
             raise RecoveryAuditIntegrityError("Only an interrupted transaction from an earlier process can be resolved.")
         target = transaction.get("target")
         if not isinstance(target, dict):
