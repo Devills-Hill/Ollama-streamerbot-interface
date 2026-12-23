@@ -23,6 +23,7 @@ STREAM_OFFLINE_TYPE = "stream.offline"
 STREAM_EVENT_TYPES = {STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE}
 FOLLOW_EVENT_TYPE = "channel.follow"
 FOLLOW_EVENT_VERSION = "2"
+REWARD_REDEMPTION_TYPE = "channel.channel_points_custom_reward_redemption.add"
 RAID_EVENT_TYPE = "channel.raid"
 RAID_EVENT_VERSION = "1"
 
@@ -147,6 +148,55 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
         channel_id=broadcaster_user_id, actor_id=actor_id if isinstance(actor_id, str) else None,
         occurred_at=occurred_at if isinstance(occurred_at, str) else None,
         delivery_id=delivery_id, data=data,
+    )
+
+
+def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if (metadata.get("message_type") != "notification"
+            or metadata.get("subscription_type") != REWARD_REDEMPTION_TYPE):
+        raise TwitchEventSubError("EventSub notification is not a custom reward redemption.")
+    delivery_id = metadata.get("message_id")
+    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
+        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "reward redemption")
+    if event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub reward redemption is for a different broadcaster.")
+    user_id, login, display = event.get("user_id"), event.get("user_login"), event.get("user_name")
+    if not all(isinstance(value, str) and value.strip() and len(value) <= 256
+               for value in (user_id, login, display)):
+        raise TwitchEventSubError("EventSub reward redeemer identity is incomplete.")
+    redemption_id = event.get("id")
+    redeemed_at = event.get("redeemed_at")
+    status = event.get("status")
+    user_input = event.get("user_input", "")
+    if (not isinstance(redemption_id, str) or not redemption_id.strip() or len(redemption_id) > 256
+            or not isinstance(redeemed_at, str) or not redeemed_at.strip() or len(redeemed_at) > 80
+            or not isinstance(status, str) or not status.strip() or len(status) > 64
+            or not isinstance(user_input, str) or len(user_input) > 5000):
+        raise TwitchEventSubError("EventSub reward redemption metadata is invalid.")
+    reward = _object(event.get("reward"), "reward")
+    reward_id, title, prompt, cost = (
+        reward.get("id"), reward.get("title"), reward.get("prompt"), reward.get("cost")
+    )
+    if (not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
+            or not isinstance(title, str) or not title.strip() or len(title) > 256
+            or not isinstance(prompt, str) or len(prompt) > 1000
+            or isinstance(cost, bool) or not isinstance(cost, int) or not 0 <= cost <= 10000000):
+        raise TwitchEventSubError("EventSub reward definition is invalid.")
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+        channel_id=broadcaster_user_id, actor_id=user_id, occurred_at=redeemed_at,
+        delivery_id=delivery_id,
+        data={
+            "broadcaster_user_id": broadcaster_user_id,
+            "redemption_id": redemption_id,
+            "user_id": user_id, "user_login": login, "user_name": display,
+            "user_input": user_input, "status": status, "redeemed_at": redeemed_at,
+            "reward": {"id": reward_id, "title": title, "prompt": prompt, "cost": cost},
+        },
     )
 
 
@@ -406,6 +456,14 @@ class TwitchEventSubSubscriptionClient:
         body = build_raid_subscription(broadcaster_user_id=broadcaster_user_id, session_id=session_id)
         return self._create_subscription(body, expected_type=RAID_EVENT_TYPE, session_id=session_id)
 
+    def subscribe_reward_redemptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
+        body = {
+            "type": REWARD_REDEMPTION_TYPE, "version": "1",
+            "condition": {"broadcaster_user_id": broadcaster_user_id},
+            "transport": {"method": "websocket", "session_id": session_id},
+        }
+        return self._create_subscription(body, expected_type=REWARD_REDEMPTION_TYPE, session_id=session_id)
+
     def subscribe_channel_subscriptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
         """Create broadcaster-authorized subscription notifications on this WebSocket."""
         results = {}
@@ -599,6 +657,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_raid_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
                 event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type == REWARD_REDEMPTION_TYPE:
+                event = normalize_reward_redemption_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
                 return
             self.on_event(event)
@@ -606,7 +666,7 @@ class TwitchEventSubWebSocketClient:
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
             revoked_type = subscription.get("type")
-            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES}:
+            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES}:
                 status = subscription.get("status", "revoked")
                 if not isinstance(status, str) or len(status) > 80:
                     status = "revoked"
@@ -644,6 +704,9 @@ class TwitchEventSubWebSocketClient:
                 broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
             )
         if self.broadcaster_subscription_client is not None:
+            result["reward_redemptions"] = self.broadcaster_subscription_client.subscribe_reward_redemptions(
+                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
+            )
             result["channel_subscriptions"] = self.broadcaster_subscription_client.subscribe_channel_subscriptions(
                 broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
             )
