@@ -511,3 +511,9 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 
 - [x] V1.5 now has an initial provider-neutral contract module and focused contract tests, tracked in `ROADMAP_V1.5.md`.
 - [ ] This does not complete V1.4 or authorize retiring its current Streamer.bot-backed path. V1.4 test execution, validated command/redeem event contracts, live delivery identity and controlled acceptance remain release gates.
+
+
+### V1.5 handoff update — runtime adapter integration
+
+- [x] The existing runtime now routes provider callbacks through the compatibility adapter and retains the bounded queue and existing event-processing behavior.
+- [ ] This is not a V1.4 acceptance milestone and does not change the open V1.4 test, verified delivery identity, redeem contract or controlled live-instance gates. See `ROADMAP_V1.5.md` for the integration details.
