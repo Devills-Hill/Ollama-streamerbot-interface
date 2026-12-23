@@ -2956,8 +2956,6 @@ class NativeActionShutdownHealthDashboardTests(unittest.TestCase):
         self.assertTrue(result["restart_required"])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 
@@ -4559,3 +4557,6 @@ class RecoveryAuditAnchorDeliveryTests(unittest.TestCase):
         outbox.mark_checkpoint_integrity_degraded.assert_called_once()
         outbox.verify_against_audit.assert_not_called()
         thread_factory.assert_not_called()
+
+if __name__ == "__main__":
+    unittest.main()
