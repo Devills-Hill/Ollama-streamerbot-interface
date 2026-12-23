@@ -318,3 +318,8 @@ A regression test substitutes the parent pathname with a symlink after the stage
 ### Coordinated-continuation parent-path substitution fault
 
 The confirmed coordinated-continuation API uses the same pinned-directory restore boundary as direct outbox restoration. Its regression test changes the outbox parent pathname to a symlink after the staged replacement file is synchronized but before the restore helper performs its pre-replacement identity check. The API must return an unavailable/durability response, require a restart, report `replayed: false`, leave the transaction marker at `not_started`, and preserve the original outbox bytes and evidence copy. This is a deterministic process-level fault injection, not a power-loss or deployment-filesystem guarantee.
+
+
+### Temporary-file cleanup failure during continuation
+
+If cleanup of the exact temporary file created by the restore fails, the operation remains failed and restart-required. The temporary file is not promoted, and cleanup never broadens to unrelated files. Preserve the data directory and inspect the specifically named `.recovery-checkpoint-outbox-restore-*.tmp` artifact before any operator-directed recovery. Do not delete it automatically; verify whether the active outbox remains unchanged and retain the transaction marker and evidence copy.
