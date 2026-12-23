@@ -5390,6 +5390,30 @@ void initialiseDashboardAccess();
      });
      return result;
     };
+   }else if(trigger.type==="chat.message"||trigger.type==="chat.command"){
+    const draft={...trigger.config};
+    const field=(label,key,placeholder="")=>{
+     const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=key==="command"?64:500;
+     input.value=draft[key]===undefined?"":String(draft[key]);if(placeholder)input.placeholder=placeholder;
+     input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);
+    };
+    field("Platform filter (optional)","platform");
+    field("Channel ID filter (optional)","channel_id");
+    field("Actor ID filter (optional)","actor_id");
+    if(trigger.type==="chat.message"){
+     field("Message contains (case-insensitive)","message_contains");
+    }else{
+     field("Command token (for example !hello)","command");
+     const sensitive=make("input");sensitive.type="checkbox";sensitive.checked=draft.case_sensitive===true;
+     const sensitiveLabel=make("label","Case-sensitive command matching ");sensitiveLabel.prepend(sensitive);row.append(sensitiveLabel);
+     sensitive.addEventListener("change",()=>{draft.case_sensitive=sensitive.checked});
+    }
+    readConfig=()=>{
+     const keys=trigger.type==="chat.message"?["platform","channel_id","actor_id","message_contains"]:["platform","channel_id","actor_id","command"];
+     const result={};keys.forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});
+     if(trigger.type==="chat.command")result.case_sensitive=draft.case_sensitive===true;
+     return result;
+    };
    }else{
     const config=make("textarea");config.rows=3;config.value=JSON.stringify(trigger.config,null,2);config.setAttribute("aria-label","Trigger configuration JSON");row.append(config);
     readConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};
