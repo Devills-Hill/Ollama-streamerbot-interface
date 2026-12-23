@@ -107,3 +107,16 @@ Compare the received checkpoint's sequence and head hash with the dashboard's ex
 ## Remote acceptance with failed local acknowledgement
 
 Webhook delivery is at-least-once, not exactly-once. A receiver can accept a checkpoint while the local process fails to persist the delivered acknowledgement. In that case the outbox becomes storage-degraded and stops further delivery in that process, but the last durable outbox document may still show the checkpoint as pending. After storage inspection and restart, that checkpoint may be sent again. The receiver must treat the immutable `checkpoint_id` as its idempotency key and deduplicate repeated deliveries. Do not interpret a local persistence error as proof that the receiver rejected the checkpoint.
+
+
+## Receiver acknowledgement contract
+
+A successful HTTP status alone is not sufficient to mark a checkpoint delivered. The sender now includes the immutable checkpoint identifier in the `Idempotency-Key` request header, alongside the signed canonical checkpoint payload. A receiver must:
+
+1. Verify the HMAC signature over the exact request body and validate the checkpoint schema.
+2. Use `checkpoint.checkpoint_id` (and verify it matches `Idempotency-Key`) as a durable idempotency key.
+3. Atomically persist or otherwise durably accept the checkpoint before acknowledging it.
+4. Return a 2xx response with `X-Invocation-Checkpoint-Ack: <checkpoint_id>` only after that durable acceptance is complete.
+5. For a duplicate delivery with the same identifier and identical content, return the same acknowledgement without applying the checkpoint twice. Reject reuse of an identifier with different content.
+
+The sender treats a missing or mismatched acknowledgement as a failed delivery and retries within the outbox's bounded retry policy. This is a stronger acknowledgement contract, but it does not create exactly-once network delivery: the receiver must implement durable deduplication, and an acknowledgement lost in transit can still cause a duplicate request.
