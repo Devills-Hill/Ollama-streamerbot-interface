@@ -305,11 +305,12 @@ class JournalValidatedRestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             active, evidence, _ = self._fixture(root)
-            preview = journal_restore_preview(root, active, evidence["filename"])
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
             active.write_text("operator changed active journal")
             before = active.read_bytes()
             with self.assertRaises(ValueError):
-                restore_journal_evidence(root, active, evidence["filename"],
+                restore_journal_evidence(root, active, candidate["filename"],
                                          preview["sha256"], preview["active_sha256"])
             self.assertEqual(active.read_bytes(), before)
 
