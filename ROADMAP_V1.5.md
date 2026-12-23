@@ -1146,3 +1146,11 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Execute the Python audit, action-definition, action-service, runtime and webapp regression tests locally; they are committed but not executed in this remote session.
 - [ ] Browser-check the audit panel, validate file persistence across container restart and review audit file backup/retention behavior.
 - [ ] Controlled moderator-account acceptance remains outstanding. No live timeout, ban or unban operation has been made. No GitHub Actions.
+
+
+#### Permanent-ban runtime context enforcement
+
+- [x] Router now attaches the exact trigger types that matched a normalized event to the execution argument context.
+- [x] The permanent-ban executor independently requires a Twitch chat-message event whose matched trigger type is exactly `chat.command`; nested/manual/broad-event contexts without that provenance fail closed.
+- [x] Added router and executor regression fixtures for the provenance context.
+- [ ] Execute the focused router, action-service and definition test modules locally. No Python tests have been run in this remote session.
