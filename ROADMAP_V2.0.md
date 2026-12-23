@@ -3970,3 +3970,9 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage for non-default limits.
 - [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
 - [x] Follow-up review ensured effective limit metadata is also returned for directory-open failures and post-scan directory substitutions.
+
+## Native Actions — restore-temp inventory descriptor cleanup — December 23, 2026
+
+- [x] Close the duplicated directory descriptor if `os.scandir()` fails before taking ownership of it.
+- [x] Add fault-injection coverage asserting the descriptor is closed and the inventory fails safely.
+- [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
