@@ -347,3 +347,13 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] Native lookup currently has no dashboard live probe; credential status is displayed separately. Add a safe test-lookup/connection status only after rate-limit and privacy behavior is defined.
 - [ ] Execute focused tests for runtime settings, web settings, credential storage, token lifecycle, Helix and runtime integration. Review any failures before recommending enablement.
 - [ ] Next: verify end-to-end settings propagation from dashboard through the runtime's settings provider and prove native lookup works with a configured application credential. Then document the separate user-consent OAuth contract needed for user-scoped operations. No GitHub Actions were used.
+
+
+### Follow-up verification of native viewer-lookup selection
+
+- [x] Verified the web runtime is constructed with `settings_provider=safe_settings`; the persisted selector therefore feeds the same settings snapshot consumed by `HeadlessChatbotRuntime.resolve_twitch_user_id()`.
+- [x] Added a regression test that saves the enabled setting through the validated settings path and confirms `safe_settings()` exposes it to the runtime.
+- [x] Corrected apply metadata from the generic provider-event label to `next_viewer_lookup`, matching the actual per-lookup settings read. No reconnect/restart is needed.
+- [x] Added a regression assertion for the precise apply mode and description.
+- [ ] The focused tests remain unexecuted. This is static/injected integration coverage, not a live Twitch credential/API acceptance test.
+- [ ] Next: run the focused settings, credential, token, Helix and runtime tests in the project's supported local/container environment; then verify a real non-sensitive lookup with configured application credentials. Keep V1.4's command/redeem contract and controlled acceptance gates open until separately satisfied. No GitHub Actions were used.
