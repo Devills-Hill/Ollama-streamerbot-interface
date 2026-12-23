@@ -664,6 +664,7 @@ class RecoveryAuditStore:
         self.path = Path(path)
         self._lock = threading.RLock()
         self._degraded_reason: str | None = None
+        self._restore_restart_required = False
 
     @staticmethod
     def _safe_metadata(metadata: dict | None) -> dict:
@@ -760,6 +761,8 @@ class RecoveryAuditStore:
             raise ValueError("Unsupported recovery audit event.")
         safe = self._safe_metadata(metadata)
         with self._lock:
+            if self._restore_restart_required:
+                raise RecoveryAuditIntegrityError("Recovery audit writes require a fresh process after archive restoration.")
             if self._degraded_reason is not None:
                 raise RecoveryAuditIntegrityError("Recovery audit writes are blocked after an uncertain persistence failure.")
             snapshot = self._read_locked()
@@ -817,6 +820,11 @@ class RecoveryAuditStore:
             finally:
                 os.close(fd)
             return {"sequence": record["sequence"], "hash": record["hash"]}
+
+    def require_restart_after_restore(self) -> None:
+        """Block this process from appending until the restored chain is reloaded."""
+        with self._lock:
+            self._restore_restart_required = True
 
     def export_archive(self) -> dict:
         """Export the complete verified audit chain for independently retained backup."""
