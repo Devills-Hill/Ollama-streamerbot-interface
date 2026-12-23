@@ -1,5 +1,6 @@
 """Offline regression tests for the Docker web control plane."""
 import importlib
+import hashlib
 import importlib.util
 import json
 import os
@@ -3685,6 +3686,68 @@ class InvocationJournalRestoreApiTests(unittest.TestCase):
                         "updated_at": "2026-12-23T10:00:00Z",
                     }],
                 }).encode())
+
+    def test_verified_pre_restore_backup_can_be_selected_as_repair_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            active = root / "native_action_invocations.json"
+            active.write_text("invalid journal")
+            evidence = webapp.preserve_corrupt_journal_evidence(active)
+            journal = webapp.UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
+            payload_bytes = json.dumps({"schema_version": 1, "revision": 4, "records": []},
+                                       separators=(",", ":")).encode()
+            digest = hashlib.sha256(payload_bytes).hexdigest()
+            backup_name = f"native_action_invocations-pre-restore-test-{digest}.evidence"
+            backup = recovery / backup_name
+            backup.write_bytes(payload_bytes)
+            backup.chmod(0o600)
+            headers = {"Content-Type": "application/json"}
+            request_payload = {"confirmation": "CREATE_CANDIDATE_FROM_VERIFIED_BACKUP",
+                               "filename": backup_name, "sha256": digest}
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+                 patch.object(webapp, "DATA_DIR", root), \
+                 patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal), \
+                 patch.object(webapp, "append_audit_event"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore-candidate-from-backup",
+                    method="POST", headers=headers, body=json.dumps(request_payload).encode())
+            self.assertTrue(captured["status"].startswith("201 "), body.decode())
+            result = json.loads(body)
+            candidate = recovery / result["filename"]
+            self.assertEqual(candidate.read_bytes(), payload_bytes)
+            self.assertEqual(backup.read_bytes(), payload_bytes)
+            self.assertEqual(result["sha256"], digest)
+
+    def test_verified_backup_endpoint_rejects_mismatched_digest_without_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            active = root / "native_action_invocations.json"
+            active.write_text("invalid journal")
+            evidence = webapp.preserve_corrupt_journal_evidence(active)
+            journal = webapp.UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
+            payload_bytes = b"not the recorded bytes"
+            recorded = hashlib.sha256(b"original bytes").hexdigest()
+            backup_name = f"native_action_invocations-pre-restore-test-{recorded}.evidence"
+            backup = recovery / backup_name
+            backup.write_bytes(payload_bytes)
+            backup.chmod(0o600)
+            headers = {"Content-Type": "application/json"}
+            request_payload = {"confirmation": "CREATE_CANDIDATE_FROM_VERIFIED_BACKUP",
+                               "filename": backup_name, "sha256": hashlib.sha256(payload_bytes).hexdigest()}
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+                 patch.object(webapp, "DATA_DIR", root), \
+                 patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal), \
+                 patch.object(webapp, "append_audit_event"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore-candidate-from-backup",
+                    method="POST", headers=headers, body=json.dumps(request_payload).encode())
+            self.assertTrue(captured["status"].startswith("409 "), body.decode())
+            self.assertEqual(backup.read_bytes(), payload_bytes)
+            self.assertEqual(list(recovery.glob("*.candidate")), [])
 
     def test_restore_api_reports_retained_temp_when_cleanup_fails(self):
         with tempfile.TemporaryDirectory() as directory:
