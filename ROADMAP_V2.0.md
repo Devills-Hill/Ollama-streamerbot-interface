@@ -3344,3 +3344,17 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add an Actions → History recovery audit panel showing timestamps, selected source, candidate fingerprint, preview and active fingerprints, outcome and retained active-backup fingerprint.
 - [x] Add tests for metadata allowlisting, secret exclusion, audit writer validation, recovery-only API filtering and bounded limits.
 - [ ] Execute webapp and dashboard tests locally and verify audit rotation/retention behavior on deployment storage. No GitHub Actions.
+
+
+### Native Actions — independent integrity-protected recovery audit — December 23, 2026
+
+- [x] Add a dedicated recovery audit file separate from the ordinary activity log; every native invocation recovery event is written to the independent store first.
+- [x] Implement canonical JSON SHA-256 hash chaining with monotonic sequence numbers, previous-record hashes and a verifiable chain head.
+- [x] Verify the entire bounded chain on every read and before every append; reject tampering, reordering, truncation, partial final records, malformed metadata, symlinks, non-regular files, permissive permissions and oversized stores.
+- [x] Fail closed on damaged evidence; never silently truncate, repair, rotate or overwrite the recovery audit. Capacity is bounded at 5,000 records / 4 MiB; exhaustion refuses additional recovery-audit writes rather than discarding history.
+- [x] Keep recovery API independent of ordinary `audit.jsonl`; it reports verified chain status/head or HTTP 503 with integrity failure while preserving the evidence file.
+- [x] Display verified integrity state and a shortened chain-head fingerprint in Actions → History.
+- [x] Add tests for append/chain verification, tampering, incomplete tail, symlink/permissions, metadata allowlisting, oversized file, append uncertainty and continued recovery audit visibility when the ordinary log is damaged.
+- [x] Package the new module in the application image.
+- [ ] Execute the recovery audit and webapp test suites locally; validate crash/power-loss and capacity-exhaustion behavior on deployment storage. No GitHub Actions.
+- [ ] For stronger protection against complete suffix truncation or full-disk compromise, operators should retain the displayed chain-head fingerprint outside the application data directory; the local hash chain alone is not an external trust anchor.
