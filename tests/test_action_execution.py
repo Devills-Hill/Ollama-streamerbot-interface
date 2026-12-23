@@ -254,3 +254,21 @@ class ActionHistoryHealthDiagnosticsTests(unittest.TestCase):
                 raise AssertionError("not called")
         configured = ActionExecutionEngine(SubActionExecutorRegistry(), history_store=UnusedHistory())
         self.assertEqual(configured.history_health()["status"], "not_checked")
+
+class LiveProgressObserverTests(unittest.TestCase):
+    def test_engine_reports_started_and_completed_steps_without_config(self):
+        registry = SubActionExecutorRegistry()
+        gate = threading.Event()
+        started = threading.Event()
+        registry.register("slow", lambda config, context, cancel: (started.set(), gate.wait(2)))
+        updates = []
+        context = ExecutionContext(metadata={"_native_action_progress": updates.append})
+        worker = threading.Thread(target=lambda: ActionExecutionEngine(registry).execute(
+            action([step("safe-step-id", "slow", {"private": "must-not-be-published"})]), context=context))
+        worker.start()
+        self.assertTrue(started.wait(1))
+        self.assertEqual(updates[0], {"step_id": "safe-step-id", "step_type": "slow", "step_name": "", "state": "running"})
+        gate.set()
+        worker.join(2)
+        self.assertEqual(updates[-1]["state"], "completed")
+        self.assertNotIn("private", repr(updates))
