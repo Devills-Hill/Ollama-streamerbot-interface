@@ -433,3 +433,10 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] The current tracked text-file content pass is complete. This does not scan historical Git objects, binary asset contents, external deployment copies, or GitHub's repository slug/URL.
 - [ ] Run the project's local/container test suite and deployment validation; neither has been executed as part of this remote content audit. No GitHub Actions were used.
 - [ ] Historical commit objects and the repository's own current name remain separate unresolved cleanup decisions; no history rewrite or repository rename has been performed.
+
+
+### December 23, 2026 — Historical repository audit started
+- [x] Reviewed the latest 300 first-parent commits reachable from `develop` through the GitHub commits API; the sampled commit subjects contain no retired-provider branding.
+- [x] Confirmed the history is substantially larger than the current tracked-file set, so checking commit subjects is not a substitute for scanning historical trees/blobs.
+- [ ] Historical blob/content audit remains incomplete. The remote GitHub connector does not provide a local object database or a complete packfile export, so a true all-object scan requires a local clone and scripted traversal of reachable Git objects.
+- [ ] Continue with a local clone-based historical scan and run the project's documented local test/deployment checks. No GitHub Actions were used.
