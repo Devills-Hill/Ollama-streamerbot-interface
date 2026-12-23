@@ -3121,3 +3121,16 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add an API regression test proving an incomplete scheduler drain returns conflict and leaves the active journal bytes untouched.
 
 - [x] Resolve subprocess test working directories from the test file location rather than assuming the test runner starts in the repository root.
+
+
+### Native Actions — preserve the exact active journal during operator restoration — December 23, 2026
+
+- [x] Before replacing the active journal, create a second private, exclusive, fsynced evidence copy of the exact active bytes observed by the preview.
+- [x] Verify the active-file SHA-256 against the confirmed preview while making that backup; abort installation if the active file changed or is unsafe.
+- [x] Recheck the active-file fingerprint after the backup is durable and immediately before atomic replacement.
+- [x] Return bounded backup metadata (filename, size and SHA-256) from the restore operation; never return journal contents.
+- [x] Add storage and API regression assertions that the exact replaced active bytes survive in a mode-0600 recovery evidence file.
+- [x] Serialize the full runtime drain, final preview validation and installation under the runtime lifecycle lock, preventing a concurrent runtime start from admitting new journal writes after the drain check.
+- [ ] Execute journal and webapp tests locally; exercise concurrent runtime start/stop attempts during restore and verify backup recovery on the deployment filesystem. No GitHub Actions.
+
+**Safety invariant:** a successful restore now preserves both the original startup evidence and a second snapshot of the exact active file that was replaced. The restore remains restart-only and never replays recovered invocations.
