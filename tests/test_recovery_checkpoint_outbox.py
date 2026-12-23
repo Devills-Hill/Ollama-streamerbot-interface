@@ -5,7 +5,7 @@ from unittest.mock import patch
 from datetime import datetime, timezone
 from pathlib import Path
 
-from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
+from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, inspect_pre_restore_evidence
 
 CHECKPOINT = {
     "schema_version": 1, "sequence": 2, "head": "a" * 64,
@@ -14,6 +14,38 @@ CHECKPOINT = {
 
 
 class RecoveryCheckpointOutboxTests(unittest.TestCase):
+    def test_pre_restore_evidence_inventory_is_read_only_and_bounded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory) / "recovery"
+            recovery.mkdir(mode=0o700)
+            evidence = recovery / ("recovery-checkpoint-outbox-pre-restore-" + "a" * 16 + ".evidence")
+            original = b'{"forensic":"do not modify"}\\n'
+            evidence.write_bytes(original)
+            evidence.chmod(0o600)
+            for index in range(17):
+                path = recovery / ("recovery-checkpoint-outbox-pre-restore-" + format(index, "016x") + ".evidence")
+                path.write_bytes(b"evidence")
+                path.chmod(0o600)
+            result = inspect_pre_restore_evidence(recovery)
+            self.assertEqual(result["status"], "detected")
+            self.assertEqual(result["count"], 18)
+            self.assertEqual(len(result["items"]), 16)
+            self.assertTrue(result["truncated"])
+            self.assertEqual(evidence.read_bytes(), original)
+            self.assertEqual(result["items"][0]["category"], "preserved_pre_restore_evidence_unverified")
+
+    def test_pre_restore_evidence_inventory_reports_missing_and_unsafe_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "missing"
+            self.assertEqual(inspect_pre_restore_evidence(missing)["status"], "clear")
+            actual = Path(directory) / "actual"
+            actual.mkdir(mode=0o700)
+            link = Path(directory) / "link"
+            link.symlink_to(actual, target_is_directory=True)
+            result = inspect_pre_restore_evidence(link)
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(result["category"], "unsafe_recovery_directory")
+
     def test_persists_pending_checkpoint_across_restart_and_delivers(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "outbox.json"
