@@ -1197,3 +1197,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Execute `tests/test_action_execution.py`, `tests/test_action_service.py`, `tests/test_webapp.py` and the queue/runtime regression batch locally. Tests are committed but not executed in this remote session.
 - [ ] Browser-check the health panel with an intentionally unavailable history path and after recovery; confirm status refresh and mobile layout.
 - [ ] Add persistent-store read/permission/space preflight diagnostics without making health probes mutate history or perform provider side effects. No GitHub Actions.
+
+
+### Native Actions — persistent history-store preflight diagnostics — December 23, 2026
+
+- [x] Add a read-only history storage preflight that checks parent/file safety, regular-file status, file size, restrictive permissions, JSON/schema readability, write access and available disk space.
+- [x] Report bounded categories only; never expose storage paths, raw OS errors, history content or credentials.
+- [x] Keep the probe non-mutating: it does not create directories/files, write test data, clear history or contact providers.
+- [x] Include persistent-store health in the authenticated Actions health snapshot while retaining the execution-time write/recovery counters.
+- [x] Add regression coverage for uninitialized, healthy, corrupt and symlinked stores, including the no-path-leak boundary.
+- [ ] Execute focused Python tests and browser-check health rendering; tests remain committed but unexecuted in this remote session.
+- [ ] Confirm disk-space and permission diagnostics on the deployment's actual persistent volume. A read-only preflight is advisory; only a real atomic write can prove end-to-end write success. No GitHub Actions.
