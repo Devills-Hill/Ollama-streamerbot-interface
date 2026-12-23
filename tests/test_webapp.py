@@ -3532,6 +3532,15 @@ class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
         self.assertIn("byId(\"actions-delete-subaction-set\").disabled=!canEditSets", script)
 
 
+    def test_reusable_import_confirmation_discloses_conflicts_before_replace(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('const existingById=new Map(state.sets.map(item=>[String(item.id).toLowerCase(),item]));', script)
+        self.assertIn('const conflicts=Array.isArray(bundle?.sets)?bundle.sets.filter', script)
+        self.assertIn('conflict==="replace"&&conflicts.length', script)
+        self.assertIn('Existing library IDs will be preserved.', script)
+        self.assertIn('conflicting template(s) will be skipped; existing content will remain unchanged.', script)
+        self.assertIn('if(!window.confirm("Import reusable templates using the \'"+conflict+"\' conflict policy?"+conflictSummary', script)
+
     def test_reusable_set_refresh_ignores_stale_responses_and_write_overlap(self):
         script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn("if(state.setsWriteInFlight)return;", script)
