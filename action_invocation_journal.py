@@ -112,7 +112,7 @@ def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
 
 
 def inspect_pre_restore_backups(directory: str | Path) -> dict[str, Any]:
-    """Inventory pre-install forensic backups by metadata only; never open or alter them."""
+    """Read-only checksum inventory of retained pre-install forensic backups."""
     found = []
     truncated = False
     directory_fd = None
@@ -130,17 +130,54 @@ def inspect_pre_restore_backups(directory: str | Path) -> dict[str, Any]:
                 if len(found) >= 16:
                     truncated = True
                     break
+                record = {"filename": entry.name, "size_bytes": None,
+                          "category": "unavailable", "sha256": None, "checksum_status": "unavailable"}
                 try:
-                    item = entry.stat(follow_symlinks=False)
-                    if not stat.S_ISREG(item.st_mode):
-                        category, size = "not_regular", None
-                    elif item.st_size > MAX_BYTES:
-                        category, size = "oversized", item.st_size
+                    file_info = entry.stat(follow_symlinks=False)
+                    if not stat.S_ISREG(file_info.st_mode):
+                        record["category"] = "not_regular"
+                    elif file_info.st_size > MAX_BYTES:
+                        record.update(category="oversized", size_bytes=file_info.st_size,
+                                      checksum_status="not_checked")
                     else:
-                        category, size = "preserved_unverified", item.st_size
-                except OSError:
-                    category, size = "unavailable", None
-                found.append({"filename": entry.name, "size_bytes": size, "category": category})
+                        fd = os.open(entry.name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+                                     dir_fd=directory_fd)
+                        try:
+                            opened = os.fstat(fd)
+                            if (not stat.S_ISREG(opened.st_mode)
+                                    or (opened.st_ino, opened.st_dev) != (file_info.st_ino, file_info.st_dev)
+                                    or (os.name == "posix" and opened.st_mode & 0o077)
+                                    or opened.st_size > MAX_BYTES):
+                                raise ValueError("Backup file changed or is unsafe.")
+                            digest = hashlib.sha256()
+                            total = 0
+                            while total <= MAX_BYTES:
+                                chunk = os.read(fd, min(65536, MAX_BYTES + 1 - total))
+                                if not chunk:
+                                    break
+                                digest.update(chunk)
+                                total += len(chunk)
+                            after = os.fstat(fd)
+                            if (total > MAX_BYTES or total != opened.st_size
+                                    or (after.st_ino, after.st_dev, after.st_size, after.st_mtime_ns)
+                                    != (opened.st_ino, opened.st_dev, opened.st_size, opened.st_mtime_ns)):
+                                raise ValueError("Backup changed while being checked.")
+                            actual = digest.hexdigest()
+                            suffix = entry.name[:-len(".evidence")].rsplit("-", 1)[-1]
+                            recorded = suffix if len(suffix) == 64 and all(ch in "0123456789abcdef" for ch in suffix) else None
+                            if recorded is not None:
+                                record.update(category="checksum_match" if actual == recorded else "checksum_mismatch",
+                                              checksum_status="verified" if actual == recorded else "mismatch")
+                            else:
+                                record.update(category="legacy_checksum_unanchored",
+                                              checksum_status="computed_unanchored")
+                            record.update(size_bytes=total, sha256=actual)
+                        finally:
+                            os.close(fd)
+                except (OSError, ValueError):
+                    record["category"] = "changed_or_unreadable"
+                    record["checksum_status"] = "not_verified"
+                found.append(record)
     except FileNotFoundError:
         return {"status": "clear", "count": 0, "items": [], "truncated": False}
     except OSError:
@@ -702,7 +739,7 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
                 os.name == "posix" and directory_info.st_mode & 0o077):
             raise PermissionError("Journal recovery directory is not private.")
         name = (f"native_action_invocations-pre-restore-"
-                f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex}.evidence")
+                f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex}-{digest}.evidence")
         backup_fd = os.open(
             name,
             os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
