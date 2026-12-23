@@ -196,6 +196,8 @@ class ActionQueueScheduler:
         with self._condition:
             if self._stopping:
                 raise QueueStoppedError("Queue scheduler is stopping.")
+            if self._invocation_journal is not None and self._journal_degraded:
+                raise OSError("Durable invocation journal is degraded; new actions are blocked.")
             if queue_id not in self._queues:
                 raise ValueError("Unknown queue.")
             queue = self._queues[queue_id]
