@@ -2195,5 +2195,24 @@ class CommandRedeemSubscriptionRefreshTests(unittest.TestCase):
             self.assertFalse(webapp.request_command_subscription_reconciliation())
 
 
+class CommandRedeemEditorContractTests(unittest.TestCase):
+    def test_editor_exposes_local_profile_delete_without_provider_mutation(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn('id="commands-redeems-delete"', html)
+        self.assertIn('/api/v1/commands-redeems/profile/delete', script)
+        self.assertIn('The Streamer.bot command or reward will not be changed.', script)
+        self.assertIn('Delete only this local response profile?', script)
+        self.assertIn('expected_revision:revision', script)
+        self.assertIn('selected=null', script)
+
+    def test_unsaved_profiles_do_not_offer_delete(self):
+        script = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn('hidden=!existing', script)
+        self.assertIn('if(!profile){status("This profile has not been saved yet.");return;}', script)
+
+
+
 if __name__ == "__main__":
     unittest.main()
