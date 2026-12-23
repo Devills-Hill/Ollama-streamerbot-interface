@@ -201,3 +201,11 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] Bound in-memory profile/user tracking and add focused tests for disabled/observe-only profiles, permission failures, cooldowns, missing user identity and rolling rate limits.
 - [ ] This gate is not connected to a live worker, durable cross-process throttling, event deduplication or output delivery. Those remain blocked on verified provider identity/event delivery contracts and runtime integration.
 - [ ] Tests are committed but unexecuted in this session; no live dispatch is enabled and no GitHub Actions were used.
+
+
+### December 23, 2026 — V1.4 bounded asynchronous handoff
+- [x] Add a bounded, non-blocking typed dispatch queue with a required provider delivery ID, in-memory duplicate suppression and explicit queue-full rejection; it does not infer identity from the documented command event's generic `id` field.
+- [x] Snapshot profile/context data at enqueue time so later caller mutations cannot alter queued work; worker processing always marks queue tasks complete, including handler exceptions.
+- [x] Add focused tests for missing delivery IDs, bounded queue behavior, duplicate suppression, immutable snapshots and worker task completion.
+- [ ] The queue remains an isolated primitive: no WebSocket event subscription, worker lifecycle, persistent deduplication, inference or outbound delivery is connected. Wire it only after a verified provider delivery-ID contract is available.
+- [ ] Tests remain committed but unexecuted; no GitHub Actions or live output path was used.
