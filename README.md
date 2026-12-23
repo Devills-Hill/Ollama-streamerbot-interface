@@ -285,6 +285,9 @@ Never use `docker compose down -v` as a routine stop/update command. The `-v` op
 
 ### External invocation-recovery checkpoints
 
+For the durable outbox backup, restore, evidence-preservation and receiver-verification procedure, see the [checkpoint outbox operator runbook](docs/RECOVERY_CHECKPOINT_OUTBOX_RUNBOOK.md). The runbook also documents the current fail-closed limitation when the active outbox is corrupt or unavailable.
+
+
 The independent invocation-recovery audit can automatically publish a signed chain-head checkpoint to an operator-controlled HTTPS receiver. This is optional and disabled unless both environment variables are configured in `.env`:
 
 ```dotenv
