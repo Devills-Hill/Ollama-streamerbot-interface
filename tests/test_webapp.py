@@ -4547,6 +4547,7 @@ class RecoveryAuditArchiveRestoreApiTests(unittest.TestCase):
             active.chmod(0o600)
             recovery = RecoveryAuditArchiveRecovery(active, anchor)
             with patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", recovery), \
+                 patch.object(webapp, "RECOVERY_AUDIT_STORE", RecoveryAuditStore(active)), \
                  patch.object(webapp, "WEB_AUTH_MODE", "lan"):
                 preview_body = json.dumps({"archive": archive, "checkpoint": checkpoint}).encode()
                 captured, body = WaitressWSGIAdapterTests._request(
@@ -4588,6 +4589,7 @@ class RecoveryAuditArchiveRestoreApiTests(unittest.TestCase):
             bad_checkpoint = other.export_checkpoint()
             payload = json.dumps({"archive": archive, "checkpoint": bad_checkpoint}).encode()
             with patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", recovery), \
+                 patch.object(webapp, "RECOVERY_AUDIT_STORE", RecoveryAuditStore(active)), \
                  patch.object(webapp, "WEB_AUTH_MODE", "lan"):
                 captured, body = WaitressWSGIAdapterTests._request(
                     "/api/v1/actions/invocations/recovery-audit/archive/restore/preview",
