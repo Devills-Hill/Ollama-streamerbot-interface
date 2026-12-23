@@ -3510,3 +3510,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Recheck the pathname identity against the pinned parent directory before and after atomic installation; a detected directory substitution fails closed and requires a fresh process.
 - [x] Add a fault-injection regression that swaps the parent pathname during replacement and verifies installation remains confined to the pinned directory while the live sentinel becomes degraded.
+
+
+**Unavailable-outbox evidence and install failure boundaries**
+- [x] Inject evidence-write failure and verify the active source remains byte-for-byte unchanged.
+- [x] Inject evidence-file fsync failure and verify the original remains intact while any partial/full evidence is retained for inspection.
+- [x] Inject evidence-directory fsync failure and verify replacement is aborted and original bytes remain unchanged.
+- [x] Inject restore-temporary-file fsync failure and verify original bytes remain unchanged and only the owned temporary file is cleaned up.
+- [x] Distinguish post-replacement directory durability uncertainty in the restore API (replacement_visible, durability_confirmed, restart_required, replayed:false) rather than reporting it as an ordinary pre-install failure.
+- [x] Add API regression coverage for post-replacement durability uncertainty and verify the installed document is visible but the live sentinel remains degraded.
+- [ ] Execute focused outbox/webapp tests locally; inspect evidence outcomes on supported deployment filesystems and validate restart recovery. No GitHub Actions.
