@@ -3707,6 +3707,10 @@ class InvocationJournalCandidateApiTests(unittest.TestCase):
             journal = webapp.UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
             headers = {"Content-Type": "application/json"}
             with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal), patch.object(webapp, "append_audit_event"):
+                direct_preview, direct_body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore-preview?filename=" + evidence["filename"],
+                    headers=headers)
+                self.assertTrue(direct_preview["status"].startswith("409 "), direct_body.decode())
                 payload = {"confirmation": "CREATE_JOURNAL_REPAIR_CANDIDATE", "filename": evidence["filename"]}
                 captured, body = WaitressWSGIAdapterTests._request(
                     "/api/v1/actions/invocations/restore-candidate", method="POST",
