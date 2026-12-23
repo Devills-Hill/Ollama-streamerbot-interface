@@ -3129,3 +3129,26 @@ class QueuePolicyRecoveryResetTests(unittest.TestCase):
         self.assertIn('api("/api/v1/actions/queues/policy-reset"',script)
         self.assertIn('recovery.status!=="recovery_error"',script)
         self.assertIn("restart_required",script)
+
+
+class QueuePolicyPersistenceConsistencyTests(unittest.TestCase):
+    def test_failed_policy_persistence_rolls_live_scheduler_back(self):
+        source=(Path(__file__).resolve().parents[1]/"webapp.py").read_text(encoding="utf-8")
+        start=source.index('if self.path == "/api/v1/actions/queues/configure":')
+        end=source.index('if self.path == "/api/v1/actions/pending/cancel":',start)
+        route=source[start:end]
+        persist=route.index("QUEUE_POLICY_STORE.save(")
+        rollback=route.index("runtime.native_action_service.scheduler.configure(",persist)
+        self.assertLess(persist,rollback)
+        self.assertIn('action_capacity_percent=current["action_capacity_percent"]',route[rollback:])
+        self.assertIn('action_worker_percent=current["action_worker_percent"]',route[rollback:])
+        self.assertIn('"live_persistence_mismatch"',route[rollback:])
+        self.assertIn('"recovery_required": True',route[rollback:])
+
+    def test_policy_update_returns_failure_after_successful_live_rollback(self):
+        source=(Path(__file__).resolve().parents[1]/"webapp.py").read_text(encoding="utf-8")
+        start=source.index('if self.path == "/api/v1/actions/queues/configure":')
+        end=source.index('if self.path == "/api/v1/actions/pending/cancel":',start)
+        route=source[start:end]
+        self.assertIn("the previous live policy was restored",route)
+        self.assertIn("Queue policy persistence failed and live scheduler rollback was unsuccessful.",source)
