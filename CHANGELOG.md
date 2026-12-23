@@ -1,3 +1,9 @@
+## V1.3 — Application.CommandDeleted field-level traceability
+
+- Revalidated the official draft-04 ApplicationCommandEvent schema: no machine-readable required array; string id, nullable name/group and boolean enabled; no human deleter/actor role.
+- Confirmed the shared command formatter's corrected URL/email redaction and existing adversarial coverage for trust labels, nullability, strict types, malformed values, injected identities and source isolation. No duplicate test or production change was necessary.
+- Tests not run. Next sequential event: Application.CommandUpdated.
+
 ## V1.3 — Application.CommandAdded field-level traceability
 
 - Revalidated the official draft-04 ApplicationCommandEvent schema: no machine-readable required array; string id, nullable name/group and boolean enabled; no human creator/actor role.
