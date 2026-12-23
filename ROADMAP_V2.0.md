@@ -3656,3 +3656,8 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Expose anchor health in delivery diagnostics and document that the checkpoint must also be retained outside the application data directory.
 - [x] Add regression coverage for restart verification, rollback rejection, stale-chain detection, symlink rejection, API pinning and acknowledgement ordering.
 - [ ] Execute focused recovery audit, outbox, webhook and webapp test suites; validate atomic anchor replacement and directory fsync on deployment storage. No GitHub Actions.
+
+- [x] Harden anchor reads against short reads and concurrent file replacement; use a real newline-delimited canonical JSON document.
+- [x] Make anchor persistence failures sticky for the process and report anchor storage/integrity unavailability without allowing delivery to proceed.
+- [x] Keep operator pinning and delivery diagnostics usable without exposing anchor contents beyond bounded checkpoint metadata.
+- [x] Cover anchor dashboard control wiring and API status reporting.
