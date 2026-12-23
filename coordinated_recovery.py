@@ -289,12 +289,20 @@ def read_coordinated_recovery_transaction(path: str | Path) -> dict:
     try:
         document = json.loads(raw)
         if (not isinstance(document, dict)
-                or set(document) != {"schema_version", "transaction_id", "preview_id", "boot_id", "status", "started_at", "updated_at", "components", "error_category"}
-                or type(document["schema_version"]) is not int or document["schema_version"] != 1
+                or not isinstance(document, dict)
+                or document.get("schema_version") not in {1, 2}
+                or (document["schema_version"] == 1 and set(document) != {"schema_version", "transaction_id", "preview_id", "boot_id", "status", "started_at", "updated_at", "components", "error_category"})
+                or (document["schema_version"] == 2 and set(document) != {"schema_version", "transaction_id", "preview_id", "boot_id", "target", "status", "started_at", "updated_at", "components", "error_category"})
+                or type(document["schema_version"]) is not int
                 or not isinstance(document["transaction_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", document["transaction_id"])
                 or not isinstance(document["preview_id"], str) or not re.fullmatch(r"[0-9a-f]{64}", document["preview_id"])
                 or not isinstance(document["boot_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", document["boot_id"])
                 or document["status"] not in _TRANSACTION_STATES
+                or (document["schema_version"] == 2 and (
+                    not isinstance(document["target"], dict)
+                    or set(document["target"]) != {"archive_sha256", "checkpoint_id", "input_outbox_document_sha256", "installed_outbox_document_sha256"}
+                    or any(not isinstance(document["target"][key], str) or not re.fullmatch(r"[0-9a-f]{64}", document["target"][key]) for key in document["target"])
+                ))
                 or not isinstance(document["components"], dict)
                 or set(document["components"]) != {"audit_chain", "checkpoint_outbox"}
                 or any(value not in {"not_started", "kept", "installed"} for value in document["components"].values())
@@ -339,10 +347,20 @@ def apply_coordinated_recovery(
             raise RecoveryAuditIntegrityError("Coordinated recovery preview is stale.")
         now = datetime.now().astimezone().isoformat()
         transaction = {
-            "schema_version": 1,
+            "schema_version": 2,
             "transaction_id": secrets.token_hex(16),
             "preview_id": preview_id,
             "boot_id": _PROCESS_BOOT_ID,
+            "target": {
+                "archive_sha256": archive["archive_sha256"],
+                "checkpoint_id": checkpoint["checkpoint_id"],
+                "input_outbox_document_sha256": RecoveryCheckpointOutbox._validate_backup(outbox_backup)[0]["revision"] and outbox_backup["document_sha256"] or outbox_backup["document_sha256"],
+                "installed_outbox_document_sha256": (
+                    outbox.export_backup()["document_sha256"]
+                    if preview["plan"]["checkpoint_outbox"] == "keep_existing"
+                    else outbox_backup["document_sha256"]
+                ),
+            },
             "status": "applying",
             "started_at": now,
             "updated_at": now,
