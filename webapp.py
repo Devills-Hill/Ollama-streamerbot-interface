@@ -2393,6 +2393,21 @@ class Handler(BaseHTTPRequestHandler):
                     })
             except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
                 self.send_json(500, {"error": "Queue policy preview is unavailable because saved settings could not be read safely."})
+        elif self.path == "/api/v1/actions/invocations":
+            try:
+                snapshot = ACTION_INVOCATION_JOURNAL.snapshot()
+                records = snapshot["records"]
+                self.send_json(200, {
+                    "revision": snapshot["revision"],
+                    "retained": snapshot["retained"],
+                    "recovery": snapshot["recovery"],
+                    "records": records[-500:],
+                    "interrupted_count": sum(1 for item in records if item["status"] == "interrupted"),
+                    "unacknowledged_count": sum(1 for item in records if item["status"] == "interrupted" and not item.get("acknowledged_at")),
+                    "replayed": False,
+                })
+            except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+                self.send_json(503, {"error": "Invocation journal is unavailable or failed integrity validation."})
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
                 query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
@@ -2891,7 +2906,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/acknowledge"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4597,6 +4612,22 @@ class Handler(BaseHTTPRequestHandler):
                     append_audit_event("native_action_queue_policy_updated")
                     self.send_json(200, {"updated": True, "queues": runtime.native_action_service.snapshot()["queues"]})
                     return
+            if self.path == "/api/v1/actions/invocations/acknowledge":
+                if (not isinstance(payload, dict) or set(payload) != {"confirmation", "job_ids"}
+                        or payload.get("confirmation") != "ACKNOWLEDGE_INTERRUPTED_INVOCATIONS"):
+                    self.send_json(400, {"error": "Explicit acknowledgement confirmation and job_ids are required."})
+                    return
+                try:
+                    result = ACTION_INVOCATION_JOURNAL.acknowledge_interrupted(payload["job_ids"])
+                except ValueError:
+                    self.send_json(409, {"error": "One or more selected invocations are missing or no longer interrupted. Refresh the journal."})
+                    return
+                except (OSError, PermissionError, UnicodeError, json.JSONDecodeError):
+                    self.send_json(503, {"error": "Invocation acknowledgement could not be durably recorded."})
+                    return
+                append_audit_event("native_action_interrupted_invocations_acknowledged")
+                self.send_json(200, result)
+                return
             if self.path == "/api/v1/actions/pending/cancel":
                 if not isinstance(payload, dict) or set(payload) != {"job_id"} or not isinstance(payload["job_id"], str):
                     raise ValueError("Pending cancellation requires job_id.")
