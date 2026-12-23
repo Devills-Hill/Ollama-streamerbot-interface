@@ -4332,14 +4332,15 @@ class Handler(BaseHTTPRequestHandler):
                             action_worker_percent=current["action_worker_percent"],
                         )
                     except (ValueError, QueueSchedulerError):
-                        QUEUE_POLICY_RECOVERY.update({
-                            "status": "recovery_error", "category": "live_persistence_mismatch",
-                        })
-                        QUEUE_POLICY_RECOVERY_TARGET[queue_id] = {
-                            "id": queue_id, "capacity": current["capacity"], "workers": current["workers"],
-                            "action_capacity_percent": current["action_capacity_percent"],
-                            "action_worker_percent": current["action_worker_percent"],
-                        }
+                        with RUNTIME_LOCK:
+                            QUEUE_POLICY_RECOVERY.update({
+                                "status": "recovery_error", "category": "live_persistence_mismatch",
+                            })
+                            QUEUE_POLICY_RECOVERY_TARGET[queue_id] = {
+                                "id": queue_id, "capacity": current["capacity"], "workers": current["workers"],
+                                "action_capacity_percent": current["action_capacity_percent"],
+                                "action_worker_percent": current["action_worker_percent"],
+                            }
                         LOG.error("Queue policy persistence failed and live scheduler rollback was unsuccessful.")
                         self.send_json(500, {"error": "Queue policy persistence failed; live policy rollback needs operator attention.", "recovery_required": True})
                         return
