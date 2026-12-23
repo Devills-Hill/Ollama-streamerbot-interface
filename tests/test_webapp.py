@@ -2464,6 +2464,17 @@ class NativeActionTimerRestartPolicyDashboardTests(unittest.TestCase):
         self.assertIn('line("Persisted deadlines"', dashboard)
 
 
+
+class NativeActionShutdownHealthDashboardTests(unittest.TestCase):
+    def test_incomplete_shutdown_diagnostics_are_visible(self):
+        import pathlib
+        root = pathlib.Path(__file__).resolve().parents[1]
+        dashboard = (root / "web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn('line("Shutdown state"', dashboard)
+        self.assertIn('line("Shutdown wait"', dashboard)
+        self.assertIn('line("Queue shutdown mode"', dashboard)
+
+
 if __name__ == "__main__":
     unittest.main()
 
