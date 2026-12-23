@@ -354,7 +354,7 @@ def apply_coordinated_recovery(
             "target": {
                 "archive_sha256": archive["archive_sha256"],
                 "checkpoint_id": checkpoint["checkpoint_id"],
-                "input_outbox_document_sha256": RecoveryCheckpointOutbox._validate_backup(outbox_backup)[0]["revision"] and outbox_backup["document_sha256"] or outbox_backup["document_sha256"],
+                "input_outbox_document_sha256": outbox_backup["document_sha256"],
                 "installed_outbox_document_sha256": (
                     outbox.export_backup()["document_sha256"]
                     if preview["plan"]["checkpoint_outbox"] == "keep_existing"
