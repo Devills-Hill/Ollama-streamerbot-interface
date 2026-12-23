@@ -2125,7 +2125,17 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/actions/definitions":
+        if self.path == "/api/v1/actions/catalogue/core":
+            try:
+                catalogue_path = Path(__file__).parent / "data" / "reference" / "sub_actions.core.index.json"
+                catalogue = json.loads(catalogue_path.read_text(encoding="utf-8"))
+                if (not isinstance(catalogue, dict) or catalogue.get("kind") != "documentation-reference-index"
+                        or not isinstance(catalogue.get("records"), list) or len(catalogue["records"]) > 200):
+                    raise ValueError("Invalid catalogue")
+                self.send_json(200, catalogue)
+            except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
+                self.send_json(503, {"error": "Core reference catalogue is unavailable."})
+        elif self.path == "/api/v1/actions/definitions":
             try:
                 document = ACTION_DEFINITION_STORE.snapshot()
                 self.send_json(200, {"revision": document["revision"], "actions": document["actions"]})
