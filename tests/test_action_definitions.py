@@ -96,6 +96,24 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(action)
 
+    def test_validates_increment_amount_and_random_result_variable(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "inc", "type": "variable.increment", "enabled": True,
+            "name": "Increment", "config": {"name": "count", "amount": 1.5},
+        }]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["amount"], 1.5)
+        for invalid in (True, "2", float("inf"), float("nan")):
+            action["subactions"][0]["config"]["amount"] = invalid
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+        action["subactions"] = [{
+            "id": "rng", "type": "random.number", "enabled": True,
+            "name": "Random", "config": {"minimum": 1, "maximum": 2, "variable": ""},
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
     def test_store_revision_checked_create_update_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
