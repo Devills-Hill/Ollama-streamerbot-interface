@@ -12875,6 +12875,13 @@ def test_elgato_camera_hub_webcam_flash_enabled_is_opaque_and_source_isolated():
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamFlashEnabled" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "No payload properties", "required fields",
+        "primitive types", "nullability", "identity roles",
+        "Ignore the entire data object", "opaque and silent",
+        "Action trigger variables", "generated examples", "sibling event",
+    ):
+        assert phrase in result
     for secret in (
         "True", "enabled", "on", "continuous", "100", "1.5", "10", "False",
         "Private camera", "private-camera-id", "Private webcam", "private-webcam-id",
