@@ -5871,8 +5871,8 @@ void initialiseDashboardAccess();
   const action=selected(),item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
   if(!action||!item)return;
   const copies=JSON.parse(JSON.stringify(item.subactions));regenerateSubactionIds(copies);
-  action.subactions.push(...copies);markDirty();renderDetail();
-  status("Inserted "+copies.length+" sub-action(s) from "+item.name+" with fresh IDs. Save the action to persist the insertion.");
+  consumeInsertionTarget(action).push(...copies);markDirty();renderDetail();
+  status("Inserted "+copies.length+" sub-action(s) from "+item.name+" with fresh IDs at the selected branch. Save the action to persist the insertion.");
  };
  const deleteSelectedSubactionSet=async()=>{
   const item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
