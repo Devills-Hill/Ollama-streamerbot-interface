@@ -2597,3 +2597,12 @@ class ActionsLiveProgressDashboardTests(unittest.TestCase):
         self.assertIn('job.progress.step_elapsed_seconds', source)
         self.assertIn('job.elapsed_seconds', source)
         self.assertIn('nested depth', source)
+
+class ActionsTriggerOrganizationTests(unittest.TestCase):
+    def test_trigger_rows_support_reordering_duplication_and_removal(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('make("button","Move up","secondary")', source)
+        self.assertIn('make("button","Move down","secondary")', source)
+        self.assertIn('make("button","Duplicate trigger","secondary")', source)
+        self.assertIn('copy.id="trigger-"+crypto.randomUUID()', source)
+        self.assertIn('a.triggers.splice(index,1)', source)
