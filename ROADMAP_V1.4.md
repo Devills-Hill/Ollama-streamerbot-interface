@@ -308,3 +308,10 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Existing profiles now load all configured random sources into the editor and save the complete collection rather than silently discarding every source after the first.
 - [x] Template references remain `{random.name}` and the server-side profile validator remains authoritative for names, ranges, precision and duplicate detection.
 - [ ] Browser-level interaction tests and server regression tests remain unexecuted. Decimal formatting, validation feedback, and a full multi-source preview/save/reload cycle still need verification. Live event dispatch and RNG integration remain blocked on the verified provider delivery identity. No GitHub Actions were used.
+
+
+### December 23, 2026 — RNG precision and editor validation hardening
+- [x] Server-side profile validation now rejects decimal RNG bounds that cannot be represented exactly at the configured precision, preventing profiles that save successfully but fail only when generating a roll.
+- [x] Added regression coverage for bounds/precision mismatch.
+- [x] Browser editor now validates variable names, case-insensitive duplicates, finite/bounded ranges, integer whole-number bounds and decimal precision before save or preview; generated labels are programmatically associated with their inputs.
+- [ ] Browser interaction and Python regression suites still need execution. Decimal-bound representability remains authoritatively checked by the server. No live dispatch or output path is enabled; provider delivery identity remains unresolved and the Python passthrough remains active. No GitHub Actions were used.
