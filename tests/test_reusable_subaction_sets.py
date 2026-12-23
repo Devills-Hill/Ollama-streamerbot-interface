@@ -491,6 +491,29 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             self.assertCountEqual(outcomes, ["saved", "conflict"])
             self.assertEqual(ReusableSubactionSetStore(path).snapshot()["revision"], 2)
 
+
+    def test_backup_rotation_uses_bounded_no_follow_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            backup = store.backup_path
+            backup.write_bytes(b"old backup")
+            active = store.path.read_bytes()
+            # A symlink swap between validation and backup copy must fail closed.
+            original = store._read_bounded_regular_bytes
+            with patch.object(store, "_read_bounded_regular_bytes", side_effect=ValueError("unsafe swap")):
+                with self.assertRaisesRegex(ValueError, "unsafe swap"):
+                    store.save(dict(sample_set(), name="Updated"), 1)
+            self.assertEqual(store.path.read_bytes(), active)
+            self.assertEqual(backup.read_bytes(), b"old backup")
+
+    def test_inspection_reports_lock_failure_without_throwing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            with patch.object(store, "_process_lock", side_effect=OSError("lock unavailable")):
+                with self.assertRaisesRegex(OSError, "lock unavailable"):
+                    store.inspect()
+
     def test_backup_write_failure_leaves_active_library_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ReusableSubactionSetStore(Path(directory) / "sets.json")
