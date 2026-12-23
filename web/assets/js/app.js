@@ -5326,11 +5326,33 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[],selectedSetStepIds:new Set()};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[]};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
+
  const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
+ const stepTypeLabels=()=>Array.from(byId("actions-step-type").options).map(option=>({type:option.value,label:option.textContent}));
+ const readTypeList=(key,limit)=>{try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter(item=>typeof item==="string").slice(0,limit):[]}catch(_){return []}};
+ state.favoriteTypes=readTypeList("native-action-favorite-types",20);
+ state.recentTypes=readTypeList("native-action-recent-types",5);
+ const saveTypeLists=()=>{try{localStorage.setItem("native-action-favorite-types",JSON.stringify(state.favoriteTypes));localStorage.setItem("native-action-recent-types",JSON.stringify(state.recentTypes))}catch(_){}};
+ const renderQuickAdd=()=>{
+  const labels=stepTypeLabels();
+  [["actions-favorite-steps",state.favoriteTypes,"No favorites yet."],["actions-recent-steps",state.recentTypes,"No recently used sub-actions."]].forEach(entry=>{
+   const id=entry[0],types=entry[1],empty=entry[2],root=byId(id);if(!root)return;root.replaceChildren();
+   const known=types.map(type=>labels.find(item=>item.type===type)).filter(Boolean);
+   if(!known.length){root.append(make("span",empty,"muted"));return}
+   known.forEach(item=>{const button=make("button",item.label,"secondary");button.type="button";button.addEventListener("click",()=>quickAddStep(item.type));root.append(button)});
+  });
+ };
+ const quickAddStep=type=>{
+  const action=selected();if(!action)return;
+  let target=action.subactions;
+  if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(action.subactions)||action.subactions;state.targetGroupId=null}
+  appendStep(target,type,"");recordRecentType(type);markDirty();renderDetail();
+ };
+
  const setEnabled=enabled=>{
   ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value","actions-save-subaction-set","actions-save-selected-subaction-set","actions-insert-subaction-set","actions-delete-subaction-set","actions-subaction-set-picker","actions-edit-set-name","actions-edit-set-description","actions-update-subaction-set"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
   byId("actions-save").disabled=!enabled;
@@ -5474,6 +5496,8 @@ void initialiseDashboardAccess();
      items.splice(destination,0,moved);draggedIndex=null;markDirty();renderDetail();
     });
     row.append(dragHandle);
+    const favorite=make("button",state.favoriteTypes.includes(step.type)?"★ Remove favorite":"☆ Add favorite","secondary");favorite.type="button";
+    favorite.addEventListener("click",()=>{state.favoriteTypes=state.favoriteTypes.includes(step.type)?state.favoriteTypes.filter(type=>type!==step.type):[...state.favoriteTypes,step.type].slice(-20);saveTypeLists();renderQuickAdd();renderDetail()});row.append(favorite);
     const chooseStep=make("input");chooseStep.type="checkbox";chooseStep.checked=state.selectedSetStepIds.has(step.id);chooseStep.setAttribute("aria-label","Include "+(step.name||step.type)+" in reusable set");
     const chooseLabel=make("label","Include in reusable set ");chooseLabel.prepend(chooseStep);row.append(chooseLabel);
     chooseStep.addEventListener("change",()=>{if(chooseStep.checked)state.selectedSetStepIds.add(step.id);else state.selectedSetStepIds.delete(step.id);byId("actions-save-selected-subaction-set").disabled=state.selectedSetStepIds.size===0});
@@ -5764,7 +5788,9 @@ void initialiseDashboardAccess();
   else if(type==="variable.increment")config={name:value||"value",amount:1};
   else config={message:value};
   items.push({id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config,weight:1});
+  recordRecentType(type);
  };
+ const recordRecentType=type=>{state.recentTypes=[type,...state.recentTypes.filter(item=>item!==type)].slice(0,5);saveTypeLists();renderQuickAdd()};
  byId("actions-add-step").addEventListener("click",()=>{
   const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();
   let target=a.subactions;if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetGroupId=null}
@@ -5775,6 +5801,7 @@ void initialiseDashboardAccess();
   let target=a.subactions;if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(a.subactions)||a.subactions;state.targetGroupId=null}
   target.push(group);markDirty();renderDetail();
  });
+ renderQuickAdd();
  document.querySelector('[data-tab-link="actions"],#tab-actions')?.addEventListener("click",()=>{if(!state.loaded){state.loaded=true;void load()}});
  state.loaded=false;
 
