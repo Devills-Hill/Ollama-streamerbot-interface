@@ -3174,3 +3174,40 @@ class QueuePolicyLiveReconciliationTests(unittest.TestCase):
         self.assertIn('reconcileButton.hidden=recovery.status!=="recovery_error"||recovery.category!=="live_persistence_mismatch"',script)
         self.assertIn('api("/api/v1/actions/queues/policy-reconcile"',script)
         self.assertIn("Every affected queue must be idle",script)
+
+
+class QueuePolicyDriftDetectionTests(unittest.TestCase):
+    def test_default_live_queues_without_saved_policy_are_not_drift(self):
+        live=[{"id":"default","capacity":100,"workers":1,"action_capacity_percent":25,"action_worker_percent":50}]
+        self.assertEqual(webapp._queue_policy_drift([],live),[])
+
+    def test_saved_and_live_policy_mismatch_reports_only_changed_fields(self):
+        saved=[{"id":"default","capacity":100,"workers":1,"action_capacity_percent":25,"action_worker_percent":50}]
+        live=[{"id":"default","capacity":100,"workers":1,"action_capacity_percent":40,"action_worker_percent":50}]
+        self.assertEqual(webapp._queue_policy_drift(saved,live),[{
+            "queue_id":"default","kind":"saved_live_mismatch","fields":["action_capacity_percent"],
+        }])
+
+    def test_saved_missing_live_and_non_default_live_missing_saved_are_reported(self):
+        saved=[{"id":"alerts","capacity":20,"workers":2,"action_capacity_percent":30,"action_worker_percent":40}]
+        live=[
+            {"id":"default","capacity":100,"workers":1,"action_capacity_percent":25,"action_worker_percent":50},
+            {"id":"custom","capacity":200,"workers":2,"action_capacity_percent":25,"action_worker_percent":50},
+        ]
+        drift=webapp._queue_policy_drift(saved,live)
+        self.assertEqual([item["kind"] for item in drift],["live_policy_not_saved","saved_queue_missing_live"])
+        self.assertEqual([item["queue_id"] for item in drift],["custom","alerts"])
+
+    def test_policy_drift_diagnostics_are_bounded(self):
+        saved=[{"id":f"q{index}","capacity":20,"workers":2,"action_capacity_percent":30,"action_worker_percent":40} for index in range(40)]
+        self.assertEqual(len(webapp._queue_policy_drift(saved,[])),32)
+
+    def test_policy_health_endpoint_computes_drift_without_mutating_recovery_state(self):
+        source=(Path(webapp.__file__).parent/"webapp.py").read_text(encoding="utf-8")
+        start=source.index('elif self.path == "/api/v1/actions/queues/policy-health":')
+        end=source.index('elif urlsplit(self.path).path == "/api/v1/actions/history":',start)
+        route=source[start:end]
+        self.assertIn("QUEUE_POLICY_STORE.snapshot()",route)
+        self.assertIn("_queue_policy_drift(saved, live)",route)
+        self.assertIn('"drift_status"',route)
+        self.assertIn('"drift_checked_at"',route)
