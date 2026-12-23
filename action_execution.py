@@ -1,0 +1,246 @@
+"""Bounded native action execution contracts and inert sequential engine.
+
+No built-in executor is registered: public side effects remain impossible until
+an explicitly reviewed executor is supplied by the application runtime.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any, Callable, Mapping
+
+MAX_EXECUTION_STEPS = 500
+MAX_EXECUTION_DEPTH = 12
+MAX_EXECUTION_SECONDS = 60.0
+
+
+class ActionExecutionStatus(str, Enum):
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    TIMED_OUT = "timed_out"
+    UNSUPPORTED = "unsupported"
+    NOT_ENABLED = "not_enabled"
+
+
+class StepExecutionStatus(str, Enum):
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    TIMED_OUT = "timed_out"
+    UNSUPPORTED = "unsupported"
+    SKIPPED = "skipped"
+
+
+@dataclass
+class ExecutionContext:
+    """Values scoped to one action invocation; never shared implicitly."""
+
+    arguments: dict[str, Any] = field(default_factory=dict)
+    variables: dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class StepExecutionRecord:
+    step_id: str
+    step_type: str
+    status: StepExecutionStatus
+    started_at: float
+    finished_at: float
+    error: str | None = None
+
+    @property
+    def duration_seconds(self) -> float:
+        return max(0.0, self.finished_at - self.started_at)
+
+
+@dataclass(frozen=True)
+class ActionExecutionResult:
+    action_id: str
+    status: ActionExecutionStatus
+    started_at: float
+    finished_at: float
+    steps: tuple[StepExecutionRecord, ...]
+    error: str | None = None
+
+    @property
+    def duration_seconds(self) -> float:
+        return max(0.0, self.finished_at - self.started_at)
+
+
+@dataclass(frozen=True)
+class StepExecutionOutcome:
+    """Executor return value; errors are sanitized before entering history."""
+
+    error: str | None = None
+
+
+StepExecutor = Callable[[Mapping[str, Any], ExecutionContext, threading.Event], StepExecutionOutcome | None]
+
+
+class SubActionExecutorRegistry:
+    """Explicit allowlist of native executors keyed by sub-action type."""
+
+    def __init__(self) -> None:
+        self._executors: dict[str, StepExecutor] = {}
+        self._lock = threading.RLock()
+
+    def register(self, step_type: str, executor: StepExecutor) -> None:
+        if not isinstance(step_type, str) or not step_type.strip() or not callable(executor):
+            raise ValueError("A valid sub-action type and callable executor are required.")
+        with self._lock:
+            if step_type in self._executors:
+                raise ValueError("An executor is already registered for this sub-action type.")
+            self._executors[step_type] = executor
+
+    def get(self, step_type: str) -> StepExecutor | None:
+        with self._lock:
+            return self._executors.get(step_type)
+
+    def supported_types(self) -> tuple[str, ...]:
+        with self._lock:
+            return tuple(sorted(self._executors))
+
+
+class ActionExecutionEngine:
+    """Sequential fail-closed runner with cancellation and strict resource bounds.
+
+    The engine is intentionally not wired to HTTP, provider events, queues, or
+    chat output. Only explicitly registered executors can perform work.
+    """
+
+    def __init__(
+        self,
+        registry: SubActionExecutorRegistry,
+        *,
+        max_steps: int = MAX_EXECUTION_STEPS,
+        max_depth: int = MAX_EXECUTION_DEPTH,
+        max_seconds: float = MAX_EXECUTION_SECONDS,
+    ) -> None:
+        if isinstance(max_steps, bool) or not isinstance(max_steps, int) or not 1 <= max_steps <= MAX_EXECUTION_STEPS:
+            raise ValueError("max_steps is outside the supported bound.")
+        if isinstance(max_depth, bool) or not isinstance(max_depth, int) or not 1 <= max_depth <= MAX_EXECUTION_DEPTH:
+            raise ValueError("max_depth is outside the supported bound.")
+        if isinstance(max_seconds, bool) or not isinstance(max_seconds, (int, float)) or not 0 < max_seconds <= MAX_EXECUTION_SECONDS:
+            raise ValueError("max_seconds is outside the supported bound.")
+        self.registry = registry
+        self.max_steps = max_steps
+        self.max_depth = max_depth
+        self.max_seconds = float(max_seconds)
+
+    def execute(
+        self,
+        action: Mapping[str, Any],
+        context: ExecutionContext | None = None,
+        cancellation: threading.Event | None = None,
+    ) -> ActionExecutionResult:
+        started = time.monotonic()
+        records: list[StepExecutionRecord] = []
+        action_id = str(action.get("id", ""))
+        if action.get("enabled") is not True or action.get("options", {}).get("enabled") is not True:
+            return ActionExecutionResult(action_id, ActionExecutionStatus.NOT_ENABLED, started, time.monotonic(), ())
+        if context is None:
+            context = ExecutionContext()
+        if cancellation is None:
+            cancellation = threading.Event()
+        deadline = started + self.max_seconds
+        counter = [0]
+        status, error = self._run_sequence(
+            action.get("subactions", []), context, cancellation, deadline,
+            counter, records, depth=0,
+        )
+        return ActionExecutionResult(
+            action_id, status, started, time.monotonic(), tuple(records), error,
+        )
+
+    def _run_sequence(
+        self,
+        steps: Any,
+        context: ExecutionContext,
+        cancellation: threading.Event,
+        deadline: float,
+        counter: list[int],
+        records: list[StepExecutionRecord],
+        *,
+        depth: int,
+    ) -> tuple[ActionExecutionStatus, str | None]:
+        if depth > self.max_depth:
+            return ActionExecutionStatus.FAILED, "Maximum nested group depth exceeded."
+        if not isinstance(steps, list):
+            return ActionExecutionStatus.FAILED, "Sub-actions must be an ordered list."
+        for step in steps:
+            if cancellation.is_set():
+                return ActionExecutionStatus.CANCELLED, "Execution was cancelled."
+            if time.monotonic() >= deadline:
+                return ActionExecutionStatus.TIMED_OUT, "Execution time limit exceeded."
+            if not isinstance(step, Mapping):
+                return ActionExecutionStatus.FAILED, "Malformed sub-action definition."
+            if step.get("enabled", True) is not True:
+                continue
+            counter[0] += 1
+            if counter[0] > self.max_steps:
+                return ActionExecutionStatus.FAILED, "Maximum sub-action count exceeded."
+            step_id = str(step.get("id", ""))
+            step_type = step.get("type")
+            step_started = time.monotonic()
+            if step_type == "group":
+                config = step.get("config", {})
+                if not isinstance(config, Mapping) or config.get("random", False) is not False:
+                    outcome_status, outcome_error = ActionExecutionStatus.UNSUPPORTED, "Random group selection is not implemented."
+                else:
+                    outcome_status, outcome_error = self._run_sequence(
+                        step.get("children", []), context, cancellation, deadline,
+                        counter, records, depth=depth + 1,
+                    )
+                step_finished = time.monotonic()
+                records.append(StepExecutionRecord(
+                    step_id, str(step_type), self._step_status(outcome_status),
+                    step_started, step_finished, outcome_error,
+                ))
+                if outcome_status is not ActionExecutionStatus.COMPLETED:
+                    return outcome_status, outcome_error
+                continue
+            executor = self.registry.get(str(step_type))
+            if executor is None:
+                finished = time.monotonic()
+                records.append(StepExecutionRecord(
+                    step_id, str(step_type), StepExecutionStatus.UNSUPPORTED,
+                    step_started, finished, "No native executor is registered.",
+                ))
+                return ActionExecutionStatus.UNSUPPORTED, "No native executor is registered for this sub-action."
+            try:
+                outcome = executor(step.get("config", {}), context, cancellation)
+                if cancellation.is_set():
+                    status, message = ActionExecutionStatus.CANCELLED, "Execution was cancelled."
+                elif time.monotonic() >= deadline:
+                    status, message = ActionExecutionStatus.TIMED_OUT, "Execution time limit exceeded."
+                elif outcome is not None and not isinstance(outcome, StepExecutionOutcome):
+                    status, message = ActionExecutionStatus.FAILED, "Executor returned an invalid result."
+                elif outcome is not None and outcome.error:
+                    status, message = ActionExecutionStatus.FAILED, "Sub-action execution failed."
+                else:
+                    status, message = ActionExecutionStatus.COMPLETED, None
+            except Exception:
+                status, message = ActionExecutionStatus.FAILED, "Sub-action executor raised an exception."
+            finished = time.monotonic()
+            records.append(StepExecutionRecord(
+                step_id, str(step_type), self._step_status(status),
+                step_started, finished, message,
+            ))
+            if status is not ActionExecutionStatus.COMPLETED:
+                return status, message
+        return ActionExecutionStatus.COMPLETED, None
+
+    @staticmethod
+    def _step_status(status: ActionExecutionStatus) -> StepExecutionStatus:
+        return {
+            ActionExecutionStatus.COMPLETED: StepExecutionStatus.COMPLETED,
+            ActionExecutionStatus.FAILED: StepExecutionStatus.FAILED,
+            ActionExecutionStatus.CANCELLED: StepExecutionStatus.CANCELLED,
+            ActionExecutionStatus.TIMED_OUT: StepExecutionStatus.TIMED_OUT,
+            ActionExecutionStatus.UNSUPPORTED: StepExecutionStatus.UNSUPPORTED,
+            ActionExecutionStatus.NOT_ENABLED: StepExecutionStatus.SKIPPED,
+        }[status]
