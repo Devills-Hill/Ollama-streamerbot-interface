@@ -2409,6 +2409,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {
                     "status": snapshot.get("status", "healthy"),
                     "category": snapshot.get("category"),
+                    "evidence": snapshot.get("evidence", {"status": "not_attempted"}),
                     "revision": snapshot["revision"],
                     "retained": snapshot["retained"],
                     "recovery": snapshot["recovery"],
