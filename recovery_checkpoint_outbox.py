@@ -650,6 +650,10 @@ class RecoveryCheckpointOutbox:
                     return {"status": "mismatch", "verified": verified, "mismatches": 1,
                             "checkpoint_sequence": checkpoint["sequence"], "reason": "checkpoint_not_in_local_chain"}
                 verified += 1
+            if trusted_checkpoint is None and any(entry["state"] == "delivered" for entry in self._document["history"]):
+                self._checkpoint_integrity_degraded = True
+                return {"status": "mismatch", "verified": verified, "mismatches": 1,
+                        "reason": "delivered_history_without_trusted_anchor"}
             if trusted_checkpoint is not None:
                 try:
                     anchor_result = verifier(trusted_checkpoint)
