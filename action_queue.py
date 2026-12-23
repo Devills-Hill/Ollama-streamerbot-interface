@@ -16,6 +16,7 @@ from typing import Any, Callable
 MAX_QUEUES = 32
 MAX_QUEUE_CAPACITY = 1000
 MAX_QUEUE_WORKERS = 32
+MAX_RETAINED_JOB_RECORDS = 2000
 MAX_JOB_ID_LENGTH = 64
 DEFAULT_QUEUE_ID = "default"
 
@@ -135,12 +136,26 @@ class ActionQueueScheduler:
                 self._condition.wait(remaining)
                 if self._stopping:
                     raise QueueStoppedError("Queue scheduler is stopping.")
+            self._prune_job_records_locked()
             job_id = uuid.uuid4().hex
             job = _Job(job_id, queue_id, action_id, runner, time.monotonic())
             self._jobs[job_id] = job
             queue.pending.append(job_id)
             self._condition.notify_all()
             return job_id
+
+    def _prune_job_records_locked(self) -> None:
+        excess = len(self._jobs) - MAX_RETAINED_JOB_RECORDS + 1
+        if excess <= 0:
+            return
+        for job_id, job in tuple(self._jobs.items()):
+            if excess <= 0:
+                break
+            if job.status in {"completed", "failed", "cancelled"}:
+                self._jobs.pop(job_id, None)
+                excess -= 1
+        if excess > 0:
+            raise QueueFullError("Scheduler job history is full; wait for active jobs to finish.")
 
     def _worker(self) -> None:
         while True:
