@@ -201,3 +201,15 @@ class StreamLifecycleTriggerRouterTests(unittest.TestCase):
             self.assertEqual(len(router.route(event, [matching])), 1)
             mismatch = action("stream-mismatch", trigger_type, config={"channel_id": "other"})
             self.assertEqual(router.route(event, [mismatch]), [])
+
+
+class MatchedTriggerContextTests(unittest.TestCase):
+    def test_context_carries_only_the_trigger_types_that_matched(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.message", actor_id="actor-1", delivery_id="delivery",
+            data={"text": "!ban"})
+        matches = router.route(event, [action("ban", "chat.command", config={"command": "!ban"})])
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0][1].lookup("matched_trigger_types").value, ["chat.command"])
+        self.assertEqual(matches[0][1].lookup("event_type").value, "channel.chat.message")
