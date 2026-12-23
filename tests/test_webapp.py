@@ -123,6 +123,17 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('source ${streamSource} · checked ${streamChecked}', script)
 
 class NativeActionsEditorTests(unittest.TestCase):
+    def test_native_chat_send_editor_exposes_message_template_and_platform_controls(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('step.type==="chat.send"', script)
+        self.assertIn("Chat message template", script)
+        self.assertIn("Message (supports ${variable} interpolation)", script)
+        self.assertIn('["twitch","Twitch"]', script)
+        self.assertIn('["youtube","YouTube"]', script)
+        self.assertIn('["kick","Kick"]', script)
+
     def test_native_reward_trigger_editor_exposes_typed_filters(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
