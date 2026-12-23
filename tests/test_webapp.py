@@ -2589,3 +2589,11 @@ class ActionsLiveProgressDashboardTests(unittest.TestCase):
         source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('job.status==="running"&&job.progress', source)
         self.assertIn('"Current sub-action: "', source)
+
+    def test_pending_panel_refreshes_while_visible_and_shows_elapsed_time(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('window.setInterval(()=>void refreshNativePending(),2000)', source)
+        self.assertIn('window.clearInterval(pendingRefreshTimer)', source)
+        self.assertIn('job.progress.step_elapsed_seconds', source)
+        self.assertIn('job.elapsed_seconds', source)
+        self.assertIn('nested depth', source)
