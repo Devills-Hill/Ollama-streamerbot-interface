@@ -5365,8 +5365,36 @@ void initialiseDashboardAccess();
    const heading=make("strong",trigger.type+" · "+trigger.id);row.append(heading);
    const enabled=make("input");enabled.type="checkbox";enabled.checked=trigger.enabled;const enabledLabel=make("label","Enabled ");enabledLabel.prepend(enabled);row.append(enabledLabel);
    enabled.addEventListener("change",()=>{trigger.enabled=enabled.checked;markDirty()});
-   const config=make("textarea");config.rows=3;config.value=JSON.stringify(trigger.config,null,2);config.setAttribute("aria-label","Trigger configuration JSON");row.append(config);
-   const actions=make("div");const apply=make("button","Apply trigger config","secondary");apply.type="button";apply.addEventListener("click",()=>{try{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");trigger.config=parsed;markDirty();status("Trigger configuration updated in the draft.")}catch(error){status("Invalid trigger configuration: "+error.message)}});
+   let readConfig=()=>trigger.config;
+   if(trigger.type==="channel.reward_redemption"){
+    const draft={...trigger.config};
+    const field=(label,key,type="text",placeholder="")=>{
+     const wrap=make("label",label);const input=make("input");input.type=type;input.maxLength=type==="text"?500:undefined;
+     if(type==="number"){input.min="0";input.max="10000000";input.step="1"}
+     input.value=draft[key]===undefined?"":String(draft[key]);if(placeholder)input.placeholder=placeholder;
+     input.addEventListener("input",()=>{draft[key]=type==="number"?(input.value===""?undefined:Number(input.value)):input.value});
+     wrap.append(input);row.append(wrap);
+    };
+    field("Reward ID (exact)","reward_id");
+    field("Reward title (exact)","reward_title");
+    const statusWrap=make("label","Redemption status");const statusSelect=make("select");
+    [["","Any status"],["unfulfilled","Unfulfilled"],["fulfilled","Fulfilled"],["canceled","Canceled"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;statusSelect.append(option)});
+    statusSelect.value=draft.status||"";statusSelect.addEventListener("change",()=>{draft.status=statusSelect.value||undefined});statusWrap.append(statusSelect);row.append(statusWrap);
+    field("Minimum reward cost","minimum_cost","number");
+    field("Maximum reward cost","maximum_cost","number");
+    field("User input contains (case-insensitive)","user_input_contains");
+    readConfig=()=>{
+     const result={};
+     ["reward_id","reward_title","status","minimum_cost","maximum_cost","user_input_contains"].forEach(key=>{
+      if(draft[key]!==undefined&&draft[key]!=="")result[key]=draft[key];
+     });
+     return result;
+    };
+   }else{
+    const config=make("textarea");config.rows=3;config.value=JSON.stringify(trigger.config,null,2);config.setAttribute("aria-label","Trigger configuration JSON");row.append(config);
+    readConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};
+   }
+   const actions=make("div");const apply=make("button","Apply trigger filters","secondary");apply.type="button";apply.addEventListener("click",()=>{try{trigger.config=readConfig();markDirty();status("Trigger filters updated in the draft.")}catch(error){status("Invalid trigger configuration: "+error.message)}});
    const remove=make("button","Remove trigger","secondary");remove.type="button";remove.addEventListener("click",()=>{a.triggers.splice(index,1);markDirty();renderDetail()});actions.append(apply,remove);row.append(actions);triggers.append(row);
   });
   if(!a.triggers.length)triggers.textContent="No triggers assigned.";
