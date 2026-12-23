@@ -172,14 +172,15 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             state="b" * 43, code_challenge="c" * 43,
         )
         self.assertIn("channel%3Aread%3Asubscriptions", url)
+        self.assertIn("channel%3Aread%3Aredemptions", url)
         self.assertNotIn("user%3Awrite%3Achat", url)
         self.session.post.return_value = FakeResponse(payload={
             "access_token": "broadcaster-access", "refresh_token": "broadcaster-refresh",
-            "expires_in": 3600, "scope": ["channel:read:subscriptions"],
+            "expires_in": 3600, "scope": ["channel:read:subscriptions", "channel:read:redemptions"],
         })
         self.session.get.return_value = FakeResponse(payload={
             "client_id": "client-id", "user_id": "123", "login": "channel",
-            "scopes": ["channel:read:subscriptions"], "expires_in": 3600,
+            "scopes": ["channel:read:subscriptions", "channel:read:redemptions"], "expires_in": 3600,
         })
         result = broadcaster.exchange_code(
             code="broadcaster-code", redirect_uri="http://localhost/callback", verifier="v" * 64,
