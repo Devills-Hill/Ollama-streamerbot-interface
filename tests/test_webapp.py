@@ -2799,3 +2799,23 @@ class NativeActionClipboardTests(unittest.TestCase):
         self.assertIn('if(Array.isArray(node.children))node.children.forEach(visit)', script)
         self.assertIn('if(clip.mode==="cut")state.clipboard=null', script)
         self.assertIn('items.splice(index,0,item)', script)
+
+
+class NativeActionBulkOrganizationTests(unittest.TestCase):
+    def test_bulk_selection_controls_and_operations_cover_triggers_and_nested_steps(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        for kind in ("trigger", "subaction"):
+            for operation in ("select-all", "clear-selection", "move-up-selected", "move-down-selected", "delete-selected"):
+                self.assertIn(f'id="actions-{kind}-{operation}"', page)
+        self.assertIn('selectedTriggerIds:new Set(),selectedSubactionIds:new Set()', script)
+        self.assertIn('const collectIds=', script)
+        self.assertIn('const bulkOperate=', script)
+        self.assertIn('const bindBulkControls=', script)
+        self.assertIn('items.splice(i,1)', script)
+        self.assertIn('if(set.has(items[i].id)&&!set.has(items[i-1].id))', script)
+        self.assertIn('if(set.has(items[i].id)&&!set.has(items[i+1].id))', script)
+        self.assertIn('if(Array.isArray(item.children))collectIds(item.children,kind,result)', script)
+        self.assertIn('state.selectedTriggerIds.clear();state.selectedSubactionIds.clear()', script)
+        self.assertIn('markDirty();renderDetail();status("Bulk "+operation', script)
