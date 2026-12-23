@@ -3593,3 +3593,81 @@ class JournalEvidenceDiagnosticsApiTests(unittest.TestCase):
             self.assertEqual(payload["evidence"], evidence)
             self.assertEqual(payload["records"], [])
             self.assertFalse(payload["replayed"])
+
+
+class InvocationJournalRestoreApiTests(unittest.TestCase):
+    def test_preview_and_confirmed_restore_require_exact_preview_and_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "native_action_invocations.json"
+            active.write_text("invalid journal")
+            candidate = root / "candidate.json"
+            candidate.write_text(json.dumps({
+                "schema_version": 1, "revision": 3,
+                "records": [{
+                    "job_id": "job-pending", "action_id": "action-a", "queue_id": "default",
+                    "status": "pending", "created_at": "2026-12-23T10:00:00Z",
+                    "updated_at": "2026-12-23T10:00:00Z",
+                }],
+            }))
+            evidence = webapp.preserve_corrupt_journal_evidence(candidate)
+            journal = webapp.UnavailableActionInvocationJournal(
+                "unsafe_or_invalid_document", evidence)
+            headers = {"Content-Type": "application/json"}
+            patches = (
+                patch.object(webapp, "WEB_AUTH_MODE", "lan"),
+                patch.object(webapp, "DATA_DIR", root),
+                patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal),
+                patch.object(webapp, "RUNTIME", None),
+                patch.object(webapp, "append_audit_event"),
+            )
+            with patches[0], patches[1], patches[2], patches[3], patches[4]:
+                path = "/api/v1/actions/invocations/restore-preview?filename=" + evidence["filename"]
+                captured, body = WaitressWSGIAdapterTests._request(path, headers=headers)
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                preview = json.loads(body)["preview"]
+                payload = {
+                    "confirmation": "RESTORE_VALIDATED_INVOCATION_JOURNAL",
+                    "filename": evidence["filename"],
+                    "preview_id": preview["preview_id"],
+                }
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore", method="POST",
+                    headers=headers, body=json.dumps(payload).encode())
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                result = json.loads(body)
+                self.assertTrue(result["restart_required"])
+                self.assertFalse(result["replayed"])
+                restored = json.loads(active.read_text())
+                self.assertEqual(restored["records"][0]["status"], "interrupted")
+
+    def test_restore_api_rejects_stale_preview_and_wrong_confirmation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "native_action_invocations.json"
+            active.write_text("invalid journal")
+            candidate = root / "candidate.json"
+            candidate.write_text(json.dumps({"schema_version": 1, "revision": 0, "records": []}))
+            evidence = webapp.preserve_corrupt_journal_evidence(candidate)
+            journal = webapp.UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
+            headers = {"Content-Type": "application/json"}
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal), patch.object(webapp, "RUNTIME", None):
+                path = "/api/v1/actions/invocations/restore-preview?filename=" + evidence["filename"]
+                captured, body = WaitressWSGIAdapterTests._request(path, headers=headers)
+                preview = json.loads(body)["preview"]
+                active.write_text("changed after preview")
+                payload = {
+                    "confirmation": "wrong",
+                    "filename": evidence["filename"],
+                    "preview_id": preview["preview_id"],
+                }
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore", method="POST",
+                    headers=headers, body=json.dumps(payload).encode())
+                self.assertTrue(captured["status"].startswith("400 "))
+                payload["confirmation"] = "RESTORE_VALIDATED_INVOCATION_JOURNAL"
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore", method="POST",
+                    headers=headers, body=json.dumps(payload).encode())
+                self.assertTrue(captured["status"].startswith("409 "))
+                self.assertEqual(active.read_text(), "changed after preview")
