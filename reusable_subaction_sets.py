@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import contextmanager
 import json
 import os
 import secrets
@@ -62,6 +63,30 @@ class ReusableSubactionSetStore:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self._lock = threading.RLock()
+
+    @contextmanager
+    def _process_lock(self):
+        """Serialize library reads and mutations across worker processes on POSIX."""
+        if os.name != "posix":
+            yield
+            return
+        lock_path = self.path.with_name(self.path.name + ".lock")
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        descriptor = os.open(lock_path, flags, 0o600)
+        try:
+            info = os.fstat(descriptor)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("Reusable sub-action set lock is not a regular file.")
+            os.fchmod(descriptor, 0o600)
+            import fcntl
+            fcntl.flock(descriptor, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(descriptor, fcntl.LOCK_UN)
+        finally:
+            os.close(descriptor)
 
     def _read(self) -> dict[str, Any]:
         try:
@@ -161,7 +186,7 @@ class ReusableSubactionSetStore:
         self._atomic_write_bytes(self.path, encoded)
 
     def recovery_preview(self) -> dict[str, Any]:
-        with self._lock:
+        with self._lock, self._process_lock():
             try:
                 active_bytes = self.path.read_bytes()
                 fingerprint = hashlib.sha256(active_bytes).hexdigest()
@@ -193,7 +218,7 @@ class ReusableSubactionSetStore:
             raise ValueError("Exact recovery confirmation is required.")
         if not isinstance(expected_fingerprint, str) or len(expected_fingerprint) != 64:
             raise ValueError("A valid active-file fingerprint is required.")
-        with self._lock:
+        with self._lock, self._process_lock():
             try:
                 before = self.path.lstat()
             except FileNotFoundError:
@@ -256,7 +281,7 @@ class ReusableSubactionSetStore:
 
     def inspect(self) -> dict[str, Any]:
         """Return bounded, non-content diagnostics without modifying damaged data."""
-        with self._lock:
+        with self._lock, self._process_lock():
             try:
                 info = self.path.lstat()
             except FileNotFoundError:
@@ -280,14 +305,14 @@ class ReusableSubactionSetStore:
                     "revision": document["revision"], "set_count": len(document["sets"]), **details}
 
     def snapshot(self) -> dict[str, Any]:
-        with self._lock:
+        with self._lock, self._process_lock():
             return self._read()
 
     def save(self, value: Any, expected_revision: Any) -> dict[str, Any]:
         item = validate_subaction_set(value)
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
+        with self._lock, self._process_lock():
             document = self._read()
             if document["revision"] != expected_revision:
                 raise RuntimeError("conflict")
@@ -304,7 +329,7 @@ class ReusableSubactionSetStore:
             raise ValueError("Reusable set ID is invalid.")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
+        with self._lock, self._process_lock():
             document = self._read()
             if document["revision"] != expected_revision:
                 raise RuntimeError("conflict")
@@ -318,7 +343,7 @@ class ReusableSubactionSetStore:
 
     def export_bundle(self) -> dict[str, Any]:
         """Return a portable, validated template-only package."""
-        with self._lock:
+        with self._lock, self._process_lock():
             document = self._read()
             bundle = {"format": "native-subaction-sets", "schema_version": 1,
                       "sets": document["sets"]}
@@ -345,7 +370,7 @@ class ReusableSubactionSetStore:
             raise ValueError("Import package contains duplicate reusable set IDs.")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
+        with self._lock, self._process_lock():
             current = self._read()
             if current["revision"] != expected_revision:
                 raise RuntimeError("conflict")
