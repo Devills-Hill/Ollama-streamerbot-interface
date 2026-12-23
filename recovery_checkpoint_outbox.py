@@ -171,6 +171,7 @@ class RecoveryCheckpointOutbox:
         self._restore_restart_required = False
         self._restore_degraded = False
         self._storage_degraded = False
+        self._delivery_outcome_uncertain = False
         try:
             self._document = self._load()
         except Exception:
@@ -347,7 +348,11 @@ class RecoveryCheckpointOutbox:
             # A newer pending checkpoint is never overwritten by an older
             # in-flight attempt completing out of order.
             self._document["revision"] += 1
-            self._save()
+            try:
+                self._save()
+            except OSError:
+                self._delivery_outcome_uncertain = True
+                raise
 
 
     def requeue_exhausted(self, checkpoint_id, confirmed=False):
@@ -574,6 +579,7 @@ class RecoveryCheckpointOutbox:
             return {
                 "status": "degraded" if (self._restore_degraded or self._storage_degraded) else "healthy",
                 "storage_degraded": self._storage_degraded,
+                "delivery_outcome_uncertain": self._delivery_outcome_uncertain,
                 "process_lock": "held",
                 "revision": self._document["revision"],
                 "pending": dict(pending) if pending else None,
