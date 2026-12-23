@@ -1054,3 +1054,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add definition validation, router matching and dashboard contract regression coverage.
 - [ ] Tests have been committed but have not been executed in this remote session. Browser verification and live provider acceptance remain outstanding. No GitHub Actions.
 - [ ] Next: review and complete lifecycle trigger semantics, then continue native moderation and provider-specific sub-actions under explicit capability and authorization gates.
+
+
+### Native Actions — typed stream lifecycle trigger configuration — December 23, 2026
+
+- [x] Add strict typed configuration for stream.online and stream.offline triggers using optional platform, channel and actor identity filters.
+- [x] Add dedicated dashboard controls for both lifecycle trigger types; unsupported fields are rejected at definition save.
+- [x] Keep router matching bound to normalized event platform/channel/actor identity and preserve existing stream lifecycle safety policy at dispatch.
+- [x] Add definition validation, router identity matching and dashboard contract regression tests.
+- [ ] Tests are committed but have not been executed in this remote session. Browser verification and native EventSub lifecycle acceptance remain outstanding.
+- [ ] Important safety boundary: stream.offline trigger matching does not relax the runtime's live-stream execution gate; offline actions require a separately reviewed lifecycle execution policy before they can run while offline.
+- [ ] Next: design the narrow lifecycle execution policy for offline-only actions, then continue native moderation sub-actions behind explicit provider capability and authorization checks. No GitHub Actions.
