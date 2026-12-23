@@ -6243,7 +6243,8 @@ void initialiseDashboardAccess();
     +(pending?.last_error_category?" · last error "+pending.last_error_category:"")
     +(outbox.in_flight?" · delivery in progress":"")
     +(outbox.restart_required?" · restart required before delivery resumes":"");
-   const outboxMutationBlocked=outbox.status==="degraded"||outbox.status==="restored_restart_required"||outbox.process_lock==="unavailable";
+   const outboxIntegrityRestoreAllowed=outbox.status==="degraded"&&outbox.checkpoint_integrity_degraded===true&&outbox.storage_degraded!==true&&outbox.recovery_required!==true;
+   const outboxMutationBlocked=(outbox.status==="degraded"&&!outboxIntegrityRestoreAllowed)||outbox.status==="restored_restart_required"||outbox.process_lock==="unavailable";
    if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured||outbox.status!=="healthy"||outbox.restart_required===true;
    if(outboxExportButton)outboxExportButton.disabled=outbox.status!=="healthy"||outbox.process_lock==="unavailable";
    if(outboxPreviewButton)outboxPreviewButton.disabled=outboxMutationBlocked;
