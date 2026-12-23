@@ -5905,13 +5905,14 @@ void initialiseDashboardAccess();
   try{
    const bundle=await api("/api/v1/actions/subaction-sets/export",{feedback:false});
    const blob=new Blob([JSON.stringify(bundle,null,2)],{type:"application/json"});
-   const url=URL.createObjectURL(blob),link=make("a");link.href=url;link.download="native-subaction-sets.json";link.click();URL.revokeObjectURL(url);
-   status("Reusable sub-action templates exported. The package contains definitions only, not executable runtime state.");
+   const url=URL.createObjectURL(blob),link=make("a");link.href=url;link.download="native-subaction-sets.json";link.click();
+   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+   status("Reusable sub-action templates exported from one validated library snapshot. The package contains definitions only, not executable runtime state.");
   }catch(error){status("Export failed: "+error.message)}
  };
  const importSubactionSets=async()=>{
   const input=byId("actions-import-subaction-sets"),file=input.files?.[0];if(!file){status("Choose a JSON template package first.");return}
-  if(file.size>2*1024*1024){status("Import package exceeds the 2 MiB upload limit.");return}
+  if(file.size>50*1024*1024+128*1024){status("Import package exceeds the reusable-template package limit.");return}
   let bundle;try{bundle=JSON.parse(await file.text())}catch(_){status("Import file is not valid JSON.");return}
   const conflict=byId("actions-import-conflict").value;
   const existingById=new Map(state.sets.map(item=>[String(item.id).toLowerCase(),item]));
