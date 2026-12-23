@@ -832,3 +832,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep nested-depth failure surfaced as a failed parent step with sanitized diagnostics; do not expose internal stack details.
 - [ ] Execute focused queue, action execution, action service and runtime lifecycle tests locally; remote GitHub editing cannot execute them.
 - [ ] Always Run semantics remain intentionally unimplemented pending reliable reference evidence. Manual invocation, trigger routing and reviewed provider-output executors remain open. No GitHub Actions.
+
+
+### Native Actions guarded manual execution — December 23, 2026
+- [x] Add an authenticated POST endpoint accepting only a saved action ID; callers cannot supply action definitions, arbitrary execution context or arguments.
+- [x] Route manual requests through the runtime-owned NativeActionService and its generation, connected/live-stream, global action switch, Offline mode and emergency-stop checks.
+- [x] Return a queued job ID rather than claiming synchronous completion; audit only a hash of the action ID.
+- [x] Add a confirmation-gated Run now control in the Actions editor; unsaved drafts and dirty edits cannot be run.
+- [x] Make queue snapshots, pause/resume and pending cancellation operate on the runtime-owned scheduler rather than the separate webapp scheduler.
+- [x] Add API/UI contract regression coverage for guarded manual invocation and runtime-owned queue routing.
+- [ ] Verify endpoint behavior with authenticated HTTP integration tests, including absent runtime, disabled action, offline mode, unknown stream state, emergency stop, generation change and successful enqueue.
+- [ ] Queue configuration APIs still need a clear ownership/persistence design; Always Run semantics, trigger routing and reviewed provider-output executors remain open. Tests are committed but not executed. No GitHub Actions.
