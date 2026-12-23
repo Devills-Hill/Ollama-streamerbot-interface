@@ -3872,3 +3872,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Add the same parent-substitution fault at the coordinated-continuation HTTP API boundary, including fresh-process inspection.
 - [ ] Add temporary-file cleanup failure injection through the API.
 - [ ] Execute focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
+
+
+## Native Actions — coordinated continuation parent-substitution API fault — December 23, 2026
+
+- [x] Inject a parent-directory pathname replacement with a symlink after staged outbox-file fsync and before descriptor-relative replacement, through the confirmed coordinated-continuation HTTP API.
+- [x] Assert HTTP 503, restart-required/no-replay, unchanged original outbox bytes, preserved evidence, and unchanged transaction component marker.
+- [ ] Add temporary-file cleanup failure injection through the API and verify no unrelated files are removed.
+- [ ] Run focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
