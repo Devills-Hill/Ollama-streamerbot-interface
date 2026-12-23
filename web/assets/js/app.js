@@ -5419,10 +5419,15 @@ void initialiseDashboardAccess();
     }else{
      const name=make("input");name.value=step.name||step.type;name.maxLength=160;name.setAttribute("aria-label","Sub-action name");name.addEventListener("input",()=>{step.name=name.value;markDirty()});row.append(name);
      let readStepConfig;
-     if(step.type==="chat.send"){
+     if(step.type==="chat.send"||step.type==="chat.reply"){
       const message=make("textarea");message.rows=3;message.maxLength=1000;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);
-      const platform=make("select");[["twitch","Twitch"],["youtube","YouTube"],["kick","Kick"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform"),platform);
-      readStepConfig=()=>({message:message.value,platform:platform.value});
+      if(step.type==="chat.send"){
+       const platform=make("select");[["twitch","Twitch"],["youtube","YouTube"],["kick","Kick"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform"),platform);
+       readStepConfig=()=>({message:message.value,platform:platform.value});
+      }else{
+       row.append(make("p","Replies use the verified message ID from the triggering Twitch chat event."));
+       readStepConfig=()=>({message:message.value});
+      }
      }else{
       const config=make("textarea");config.rows=3;config.value=JSON.stringify(step.config,null,2);config.setAttribute("aria-label","Sub-action configuration JSON");row.append(config);
       readStepConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};
