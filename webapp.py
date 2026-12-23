@@ -5254,7 +5254,15 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(409, {"error": "The coordinated preview is stale or inconsistent; create a fresh preview."})
                     return
                 except (ValueError, TypeError, KeyError):
-                    self.send_json(400, {"error": "Coordinated recovery documents or confirmation are invalid."})
+                    transaction = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
+                    if transaction.get("status") not in {"clear", "completed"}:
+                        RECOVERY_COORDINATED_TRANSACTION = transaction
+                        self.send_json(503, {
+                            "error": "Coordinated recovery is incomplete. Keep the application stopped, preserve all stores and evidence, and resolve the transaction before restarting.",
+                            "transaction": transaction, "restart_required": True, "replayed": False,
+                        })
+                    else:
+                        self.send_json(400, {"error": "Coordinated recovery documents or confirmation are invalid."})
                     return
                 except (OSError, RuntimeError):
                     RECOVERY_COORDINATED_TRANSACTION = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
