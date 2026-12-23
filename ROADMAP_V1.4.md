@@ -274,3 +274,11 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 ## Follow-on architecture — V1.5 platform independence
 
 A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on initiative to make Streamer.bot optional and introduce direct platform adapters, beginning with a native Twitch implementation. V1.4 remains responsible for completing and validating the native Commands & Redeems domain using Streamer.bot as its initial event/output provider. Do not treat this V1.5 planning document as evidence that direct platform connectivity exists, and do not remove or bypass the V1.4 provider while the native replacement is incomplete. V1.5 must reuse V1.4's validated profiles, permissions, cooldowns, RNG, dispatch and safety boundaries rather than creating a parallel command engine.
+
+
+### December 23, 2026 — Profile-mutation subscription refresh
+- [x] After a command/redeem profile save or delete commits successfully, the API now requests asynchronous capability refresh when the runtime is connected. The existing successful-discovery path then recalculates and acknowledges the Command.Triggered subscription from the latest persisted profiles.
+- [x] The API reports whether reconciliation was requested; disconnected/stopped runtimes defer naturally to the existing startup/reconnect reconciliation path.
+- [ ] This is a refresh request, not a synchronous subscription-acknowledgement guarantee. The runtime diagnostics/logs remain authoritative for whether the provider accepted the updated subscription.
+- [ ] This does not connect command event dispatch, inference, RNG, permission resolution or outbound responses. Delivery identity remains unverified; the Python passthrough stays active.
+- [ ] Focused tests and runtime integration tests remain unexecuted in this environment. No GitHub Actions were used.
