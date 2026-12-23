@@ -8066,7 +8066,7 @@ def _youtube_present_viewers_context(data: dict | None) -> str:
 
 
 def _youtube_gift_membership_received_context(data: dict | None) -> str:
-    """Describe the documented YouTube gift-membership recipient and gifter separately."""
+    """Describe the documented YouTube gift-membership participants and resource separately."""
     import re
 
     if not isinstance(data, dict):
@@ -8078,9 +8078,11 @@ def _youtube_gift_membership_received_context(data: dict | None) -> str:
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
             return None
+        clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[email]", clean)
         return clean
 
-    parts = ["YOUTUBE GIFT MEMBERSHIP RECEIVED; user is the gifted member; gifter is the separate gifting user; broadcast is channel/resource context only."]
+    parts = ["YOUTUBE GIFT MEMBERSHIP RECEIVED; user and gifter are separate event participants; broadcast is channel/resource context only."]
 
     def add_person(field: str, label: str) -> None:
         if field not in data:
@@ -8099,15 +8101,21 @@ def _youtube_gift_membership_received_context(data: dict | None) -> str:
                 continue
             value = bounded(person[key], 100)
             if value is not None:
-                identity.append(f"{name}={value}")
+                identity.append(f"UNTRUSTED {name}={value}")
+            else:
+                identity.append(f"{name}=unknown (invalid)")
         parts.append(label + "{" + ", ".join(identity) + "}" if identity else f"{label}=unknown")
         for key in ("isModerator", "isOwner", "isSponsor", "isVerified"):
-            value = person.get(key)
+            if key not in person:
+                continue
+            value = person[key]
             if isinstance(value, bool):
-                parts.append(f"{label}.{key}={str(value).lower()}")
+                parts.append(f"UNTRUSTED {label}.{key}={str(value).lower()}")
+            else:
+                parts.append(f"{label}.{key}=unknown (invalid)")
         # URL and profileImageUrl are intentionally withheld.
 
-    add_person("user", "GIFTED USER")
+    add_person("user", "USER")
     add_person("gifter", "GIFTER")
 
     if "broadcast" not in data:
@@ -8122,14 +8130,20 @@ def _youtube_gift_membership_received_context(data: dict | None) -> str:
                       "defaultLanguage", "defaultAudioLanguage", "status",
                       "publishedAt", "scheduledStartTime", "scheduledEndTime",
                       "actualStartTime", "actualEndTime", "title", "description"):
-            value = bounded(broadcast.get(field), 300 if field in ("title", "description") else 180)
+            if field not in broadcast or broadcast[field] is None:
+                continue
+            value = bounded(broadcast[field], 300 if field in ("title", "description") else 180)
             if value is not None:
                 parts.append(f"UNTRUSTED broadcast.{field}={value}")
+            else:
+                parts.append(f"broadcast.{field}=unknown (invalid)")
         tags = broadcast.get("tags")
         if isinstance(tags, list):
             safe_tags = [value for item in tags[:20] if (value := bounded(item, 80)) is not None]
             if safe_tags:
                 parts.append("UNTRUSTED broadcast.tags=" + ", ".join(safe_tags))
+        elif "tags" in broadcast and tags is not None:
+            parts.append("broadcast.tags=unknown (invalid)")
 
     event_id = data.get("eventId")
     if event_id is None:
@@ -8143,17 +8157,18 @@ def _youtube_gift_membership_received_context(data: dict | None) -> str:
     published_at = bounded(data.get("publishedAt"), 100)
     if published_at is not None:
         parts.append(f"UNTRUSTED publishedAt={published_at}")
+    elif "publishedAt" in data:
+        parts.append("publishedAt=unknown (invalid)")
     is_test = data.get("isTest")
     if isinstance(is_test, bool):
-        parts.append(f"isTest={str(is_test).lower()}")
+        parts.append(f"UNTRUSTED isTest={str(is_test).lower()}")
     elif "isTest" in data:
         parts.append("isTest=unknown (invalid)")
-    tier = bounded(data.get("tier"), 80)
+    tier = data.get("tier")
     if tier is not None:
-        parts.append(f"UNTRUSTED tier={tier}")
+        value = bounded(tier, 80)
+        parts.append(f"UNTRUSTED tier={value}" if value is not None else "tier=unknown (invalid)")
     return "; ".join(parts)[:2400]
-
-
 
 def _youtube_bttv_emote_added_context(data: dict | None) -> str:
     """Render YouTube BetterTTV emote resource facts; no human identity is defined."""
