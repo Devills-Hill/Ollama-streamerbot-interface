@@ -20,14 +20,14 @@ class RuntimeSettingsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"
             path.write_text(json.dumps({
-                "ollama_url": "http://127.0.0.1:11434",
-                "ollama_gpu_selection": "GPU-old-device",
+                "legacy_inference_url": "http://127.0.0.1:11434",
+                "legacy_gpu_selection": "GPU-old-device",
                 "model": "kept-model",
             }), encoding="utf-8")
             settings = Settings.load(config_file=path)
             self.assertEqual(settings.model, "kept-model")
-            self.assertFalse(hasattr(settings, "ollama_url"))
-            self.assertFalse(hasattr(settings, "ollama_gpu_selection"))
+            self.assertFalse(hasattr(settings, "legacy_inference_url"))
+            self.assertFalse(hasattr(settings, "legacy_gpu_selection"))
 
     def test_module_has_no_desktop_ui_dependency(self):
         import runtime_settings
