@@ -2404,7 +2404,7 @@ class Handler(BaseHTTPRequestHandler):
                 snapshot = ACTION_INVOCATION_JOURNAL.snapshot()
                 records = snapshot["records"]
                 unavailable = snapshot.get("status") == "unavailable"
-                self.send_json(200 if not unavailable else 503, {
+                self.send_json(200, {
                     "status": snapshot.get("status", "healthy"),
                     "category": snapshot.get("category"),
                     "revision": snapshot["revision"],
