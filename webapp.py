@@ -4695,9 +4695,12 @@ class Handler(BaseHTTPRequestHandler):
                         # process; only a fresh application process may resume admissions.
                         runtime = RUNTIME
                         if runtime is not None:
+                            scheduler = runtime.native_action_service.scheduler
+                            if getattr(scheduler, "_invocation_journal", None) is not journal:
+                                self.send_json(409, {"error": "The active runtime scheduler is not bound to the unavailable startup journal; restart the application before recovery."})
+                                return
                             runtime.stop()
                             runtime_state = runtime.snapshot()
-                            scheduler = runtime.native_action_service.scheduler
                             lifecycle = scheduler.lifecycle_snapshot()
                             if (runtime_state.get("running") is True or not scheduler.is_stopped
                                     or lifecycle.get("pending_jobs", 0) or lifecycle.get("running_jobs", 0)
