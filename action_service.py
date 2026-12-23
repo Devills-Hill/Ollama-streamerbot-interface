@@ -245,6 +245,24 @@ class NativeActionService:
                 allow_concurrent=action.get("options", {}).get("concurrent") is True,
             )
 
+    @staticmethod
+    def _offline_safe_definition(action: Mapping[str, Any] | None) -> bool:
+        if not isinstance(action, Mapping) or action.get("options", {}).get("offline_safe") is not True:
+            return False
+        safe_types = {"delay", "variable.set", "variable.increment", "random.number", "log.write", "group"}
+        def safe_steps(steps: Any, depth: int = 0) -> bool:
+            if not isinstance(steps, list) or depth > 12:
+                return False
+            for step in steps:
+                if not isinstance(step, Mapping) or step.get("enabled", True) is not True:
+                    continue
+                if step.get("type") not in safe_types:
+                    return False
+                if step.get("type") == "group" and not safe_steps(step.get("children", []), depth + 1):
+                    return False
+            return True
+        return safe_steps(action.get("subactions", []))
+
     def dispatch_event(
         self,
         event: NormalizedEvent,
@@ -258,6 +276,14 @@ class NativeActionService:
             raise PermissionError("Runtime safety interlocks do not permit trigger execution.")
         definitions = self.definitions.snapshot()["actions"]
         matches = self.trigger_router.route(event, definitions)
+        if event.event_type == "stream.offline":
+            # Offline lifecycle actions are opt-in and limited to local-only
+            # primitives. Nested actions are excluded to prevent indirect effects.
+            by_id = {item.get("id"): item for item in definitions if isinstance(item, Mapping)}
+            matches = [
+                (action_id, context) for action_id, context in matches
+                if self._offline_safe_definition(by_id.get(action_id))
+            ]
         job_ids: list[str] = []
         for action_id, context in matches:
             job_ids.append(self.submit(action_id, safety_check=safety_check, context=context))
