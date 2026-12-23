@@ -915,4 +915,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Guard the result with connection generation and stream-state revision so stale requests cannot overwrite newer EventSub lifecycle notifications or a stopped/replaced runtime.
 - [x] Add fixtures for live, offline, malformed/mismatched response, authentication failure and EventSub-vs-query race behavior.
 - [ ] Tests are committed but have not been executed in this remote session. No live Twitch API request or controlled live-channel acceptance has been performed. No GitHub Actions.
-- [ ] Next: make stream-state reconciliation observable in the native provider status UI, then continue native event coverage (follow, subscription, raid and reward redemption) and complete native Actions output executors.
+- [x] Make native provider status visible in the runtime dashboard: identify native Twitch mode, show live/offline/unknown state, authoritative state source, last-check time and diagnostic detail.
+- [ ] Continue native event coverage (follow, subscription, raid and reward redemption) and complete native Actions output executors.
+
+
+### Native Twitch runtime diagnostics UI — December 23, 2026
+- [x] Detect native Twitch mode from the active runtime-start snapshot rather than from saved settings, so pending restart changes cannot mislabel the active provider.
+- [x] Show a native-specific connected/live/offline/unknown status label.
+- [x] Surface the authoritative stream-state source, last successful check timestamp and safe diagnostic detail in runtime status.
+- [x] Keep compatibility-mode status behavior unchanged.
+- [x] Add static regression coverage for native mode detection and stream-state diagnostics.
+- [ ] Execute dashboard/webapp regression tests and browser interaction checks locally; not run in this remote session. No GitHub Actions.
+- [ ] Next: implement native Twitch follow EventSub subscription, normalization, mapping and runtime routing, then proceed to subscription/raid/reward events. Complete native Actions output executors remains a parallel milestone.
