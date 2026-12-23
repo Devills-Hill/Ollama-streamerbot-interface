@@ -369,3 +369,18 @@ class ConditionalTypeSafetyTests(unittest.TestCase):
         statuses = {record.step_id: record.status for record in result.steps}
         self.assertEqual(statuses["outer"], StepExecutionStatus.SKIPPED)
         self.assertEqual(statuses["inner"], StepExecutionStatus.SKIPPED)
+
+
+    def test_contains_comparison_preserves_json_scalar_types(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "values", "operator": "contains", "value": 1},
+            "children": [step("inside", "test")],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"values": [True]}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
