@@ -608,7 +608,8 @@ def journal_restore_preview(directory: str | Path, active_path: str | Path, file
 
 def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
                                        expected_sha256: str | None,
-                                       *, active_directory_fd: int | None = None) -> dict[str, Any] | None:
+                                       *, active_directory_fd: int | None = None,
+                                       recovery_directory_fd: int | None = None) -> dict[str, Any] | None:
     """Preserve the exact active bytes before replacement; never alter the source."""
     try:
         source_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
@@ -646,10 +647,13 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
     if digest != expected_sha256:
         raise ValueError("Active journal no longer matches the confirmed preview.")
     recovery_path = Path(directory) / "journal-recovery"
-    directory_fd = os.open(
-        recovery_path,
-        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
-    )
+    owns_directory_fd = recovery_directory_fd is None
+    directory_fd = recovery_directory_fd
+    if directory_fd is None:
+        directory_fd = os.open(
+            recovery_path,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+        )
     try:
         directory_info = os.fstat(directory_fd)
         if not stat.S_ISDIR(directory_info.st_mode) or (
@@ -691,7 +695,8 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
             os.fsync(directory_fd)
         return {"filename": name, "size_bytes": len(payload), "sha256": digest}
     finally:
-        os.close(directory_fd)
+        if owns_directory_fd:
+            os.close(directory_fd)
 
 
 class JournalRestoreDurabilityUncertain(OSError):
@@ -866,10 +871,22 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
             if active_hash_from_pinned_directory() != expected_active_sha256:
                 raise ValueError("Active journal changed immediately before installation.")
             # Preserve the exact bytes from this same pinned parent directory.
-            active_backup = _preserve_active_journal_snapshot(
-                target, directory, expected_active_sha256,
-                active_directory_fd=target_directory_fd,
+            recovery_backup_fd = os.open(
+                Path(directory) / "journal-recovery",
+                os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
             )
+            try:
+                recovery_backup_info = os.fstat(recovery_backup_fd)
+                if (not stat.S_ISDIR(recovery_backup_info.st_mode)
+                        or (os.name == "posix" and recovery_backup_info.st_mode & 0o077)):
+                    raise PermissionError("Journal recovery directory is not private.")
+                active_backup = _preserve_active_journal_snapshot(
+                    target, directory, expected_active_sha256,
+                    active_directory_fd=target_directory_fd,
+                    recovery_directory_fd=recovery_backup_fd,
+                )
+            finally:
+                os.close(recovery_backup_fd)
             if active_hash_from_pinned_directory() != expected_active_sha256:
                 raise ValueError("Active journal changed after its forensic backup.")
 
