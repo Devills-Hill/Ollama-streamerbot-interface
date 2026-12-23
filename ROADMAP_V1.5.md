@@ -1173,3 +1173,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 
 - [x] Add an explicit fixture proving pre-HMAC schema-v1 records remain readable without requiring or creating a new fingerprint key during read-only access.
 - [ ] Execute the expanded audit test module locally; test execution remains outstanding.
+
+
+### Native Actions — execution outcome and history-failure consistency — December 23, 2026
+
+- [x] Make action-history persistence best-effort at the execution-engine boundary: a disk/serialization failure is logged but cannot turn an already-completed side effect into an apparent execution failure or mask the actual disabled-action result.
+- [x] Preserve the native execution result status in queue job state instead of reporting every non-throwing runner return as `completed`. Queue snapshots now distinguish `failed`, `cancelled`, `timed_out`, `unsupported` and `not_enabled` outcomes from successful completion.
+- [x] Keep unexpected runner exceptions as generic failed jobs and avoid exposing exception details in queue snapshots.
+- [x] Add regression coverage for history write failures and propagation of native execution outcomes into queue snapshots.
+- [ ] Execute `tests/test_action_execution.py`, `tests/test_action_queue.py`, `tests/test_action_service.py` and the broader Actions regression batch locally. These tests are committed but not executed in this remote session.
+- [ ] Verify dashboard rendering for every expanded queue status and inspect whether the UI offers a safe refresh path after a failure. Browser-level verification remains outstanding.
+- [ ] History persistence still needs an operator-visible health signal; best-effort behavior prevents duplicate-side-effect ambiguity but must not hide a degraded history store from diagnostics. No GitHub Actions.
