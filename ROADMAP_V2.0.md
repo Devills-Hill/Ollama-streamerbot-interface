@@ -3375,3 +3375,18 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Bind appends to the file identity observed during verified chain reading; use exclusive creation when the chain file is initially absent and synchronize the parent directory after first creation.
 - [ ] Execute the recovery audit and webapp test suites locally; validate export/download behavior in supported browsers and perform crash/power-loss testing on deployment storage. No GitHub Actions.
 - [ ] Consider an independently managed signing key or remote append-only checkpoint destination if cryptographic authenticity beyond external file custody is required.
+
+
+### Native Actions — automated external recovery-checkpoint delivery — December 23, 2026
+
+- [x] Add an optional operator-configured HTTPS webhook publisher for recovery-audit chain-head checkpoints.
+- [x] Require URL and HMAC secret together; require HTTPS, reject URL user-info/fragments, enforce a minimum 32-byte secret, and never expose endpoint or secret through status APIs.
+- [x] Sign the exact canonical request body with HMAC-SHA256 and send schema/signature headers for independent receiver verification.
+- [x] Bound connect/read timeouts, reject redirects, avoid buffering receiver response bodies, and classify HTTP/network/timeout failures without logging sensitive endpoint data.
+- [x] Automatically attempt delivery after each locally durable recovery-audit append; local evidence remains authoritative and delivery failure does not roll back or block the local audit.
+- [x] Retry the latest verified chain head asynchronously at process startup, on subsequent recovery events, or by explicit operator request.
+- [x] Add authenticated delivery-status and operator-confirmed retry APIs, plus dashboard status and retry controls.
+- [x] Add deployment configuration in the private environment file and Compose environment, package the delivery module, and document receiver HMAC verification requirements and trust boundaries.
+- [x] Add tests for URL/secret validation, canonical HMAC, redirects, response handling, network/timeout failures, local audit isolation, API confirmation and deployment/dashboard wiring.
+- [ ] Execute webhook, recovery-audit and webapp test suites locally; validate a real receiver's HMAC verification, append-only retention and outage/restart recovery. No GitHub Actions.
+- [ ] Consider a durable delivery outbox with persistent attempt history and scheduled backoff if operators require guaranteed delivery across repeated receiver outages; current retry state is process-local and startup re-sends the latest chain head.
