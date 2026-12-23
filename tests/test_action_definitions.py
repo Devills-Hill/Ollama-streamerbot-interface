@@ -420,3 +420,42 @@ class PermanentBanTriggerScopeTests(unittest.TestCase):
             {"id": "follow", "type": "channel.follow", "enabled": True, "config": {}}]
         with self.assertRaises(ValueError):
             validate_action_definition(action)
+
+
+class ActionGroupPortabilityTests(unittest.TestCase):
+    def test_group_export_import_round_trip_and_retarget(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            bundle = store.export_group("Chat")
+            self.assertEqual(bundle["format"], "native-action-group")
+            self.assertEqual(len(bundle["actions"]), 1)
+            target = store.import_group(bundle, 1, target_group="Imported", conflict="skip")
+            self.assertEqual(target["imported"], 0)
+            self.assertEqual(target["skipped"], 1)
+            self.assertEqual(target["revision"], 1)
+            replacement = store.import_group(bundle, 1, target_group="Imported", conflict="replace")
+            self.assertEqual(replacement["replaced"], 1)
+            self.assertEqual(replacement["actions"][0]["group"], "Imported")
+            self.assertEqual(replacement["revision"], 2)
+
+    def test_import_rejects_malformed_or_mixed_group_package_atomically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            before = store.snapshot()
+            bundle = {"format": "native-action-group", "schema_version": 1,
+                      "group": "Chat", "actions": [sample_action()]}
+            bundle["actions"][0]["group"] = "Other"
+            with self.assertRaises(ValueError):
+                store.import_group(bundle, 0)
+            self.assertEqual(store.snapshot(), before)
+
+    def test_import_checks_revision_and_unknown_conflict_policy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            bundle = {"format": "native-action-group", "schema_version": 1,
+                      "group": "Chat", "actions": [sample_action()]}
+            with self.assertRaisesRegex(RuntimeError, "conflict"):
+                store.import_group(bundle, 1)
+            with self.assertRaisesRegex(ValueError, "Conflict policy"):
+                store.import_group(bundle, 0, conflict="merge")
