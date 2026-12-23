@@ -1,3 +1,10 @@
+## V1.3 — Elgato.CameraHubWebcamLensChanged field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Hardened the exact-source contract to state the absent payload properties, required fields, primitive types, nullability and identity roles; the entire payload remains ignored, opaque, silent and non-reactive.
+- Expanded adversarial regression assertions for the documentation boundary, whole-payload suppression, malformed inputs and source isolation. Tests not run.
+- Next sequential field-level audit: Elgato.CameraHubWebcamLiveISOChanged.
+
 ## V1.3 — Elgato.CameraHubWebcamISOChanged field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
