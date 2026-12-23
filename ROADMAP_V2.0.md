@@ -4492,3 +4492,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve revision conflicts as HTTP 409 and schema/request validation as client errors; do not report a storage-busy condition as an unhandled server exception.
 - [x] Add focused route-contract regression coverage proving import/save/delete storage OS errors map to HTTP 503 while save/delete revision conflicts remain HTTP 409.
 - [ ] Execute focused store/API tests and browser-check lock contention and retry behaviour. No GitHub Actions.
+
+## Native Actions — reusable-set post-commit audit failure semantics — December 24, 2026
+
+- [x] Prevent audit-log failure after a successful reusable-set import/save/delete from turning a committed mutation into an ambiguous HTTP 500 that could prompt an unsafe client retry.
+- [x] Return the committed revision and data with an explicit `audit_recorded` boolean; emit a server-side diagnostic when the audit append fails.
+- [x] Add regression coverage for post-commit audit failure semantics across import, save and delete.
+- [ ] Execute focused store/API tests and verify dashboard clients surface audit-recording warnings without retrying committed mutations. No GitHub Actions.
