@@ -9245,8 +9245,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Current direct WebSocket documentation publishes a schema, contradicting the earlier direct-page “No Schema Available” audit. Corrected the prior opaque formatter/guidance; Action trigger variables were not imported as extra WebSocket properties.
 - Added four dedicated adversarial regressions covering subject/moderator/channel separation, null/malformed values, strict booleans, private-message suppression, undeclared/trigger-shaped fields and exact source/event isolation. Tests added but not executed; no live packet acceptance is claimed.
 - Static documentation/source inspection only. No tests, builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
-- **Next sequential event for field-level traceability:** `Twitch.UpcomingAd`.
+- **Next sequential event for field-level traceability:** `Twitch.UserBanned` (reconcile against the previously recorded schema-backed field-level audit).
 
+
+### Field-level traceability refresh — `Twitch.UpcomingAd` (safely opaque)
+
+- Re-opened the exact official [Twitch.UpcomingAd WebSocket event page](https://docs.streamer.bot/api/websocket/events/twitch/upcoming-ad): it explicitly says **No Schema Available** and provides only a generic client subscription/logging example.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact `Twitch + UpcomingAd` contract ignores the entire `data` object and remains opaque/silent.
+- The separate Upcoming Ad Action trigger variables `adLength`, `minutes`, `nextAdAt` and `snoozesLeft` are not WebSocket payload schema. Generated examples and sibling event contracts are not schema. No ad schedule, duration, countdown, snooze count, broadcaster/requestor/user identity, timestamp or other payload fact is established.
+- Expanded regression assertions cover official documentation traceability, whole-payload suppression, plausible Action-variable and identity injection, malformed/null/non-object payloads, nested/trigger-shaped injection, payload invariance and exact source/event isolation. Tests added but not executed.
 
 ### Field-level schema traceability — `Twitch.VipAdded` (schema-backed)
 
