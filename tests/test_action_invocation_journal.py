@@ -297,6 +297,11 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             self.assertEqual(restored["records"][0]["status"], "interrupted")
             self.assertEqual(restored["records"][1]["status"], "completed")
             self.assertEqual((root / "journal-recovery" / evidence["filename"]).read_bytes(), original)
+            self.assertIsNotNone(result["active_backup"])
+            active_backup = root / "journal-recovery" / result["active_backup"]["filename"]
+            self.assertEqual(active_backup.read_bytes(), b"corrupt original")
+            self.assertEqual(result["active_backup"]["sha256"], hashlib.sha256(b"corrupt original").hexdigest())
+            self.assertEqual(stat.S_IMODE(active_backup.stat().st_mode), 0o600)
             restarted = ActionInvocationJournal(active).snapshot()
             self.assertEqual(restarted["recovery"]["status"], "clear")
             self.assertEqual(restarted["records"][0]["status"], "interrupted")
