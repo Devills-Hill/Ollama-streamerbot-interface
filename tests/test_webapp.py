@@ -16,6 +16,43 @@ import _test_environment  # noqa: F401 — isolate import-time token/data initia
 import webapp
 
 
+class NativeTwitchProviderSettingsTests(unittest.TestCase):
+    def test_native_provider_settings_require_numeric_broadcaster_identity(self):
+        with patch.object(webapp, "read_settings", return_value={}):
+            with self.assertRaisesRegex(ValueError, "numeric Twitch broadcaster"):
+                webapp.validate_settings({"provider_mode": "native_twitch"})
+            validated = webapp.validate_settings({
+                "provider_mode": "native_twitch",
+                "twitch_broadcaster_user_id": "123456789",
+            })
+        self.assertEqual(validated["provider_mode"], "native_twitch")
+        self.assertEqual(validated["twitch_broadcaster_user_id"], "123456789")
+
+    def test_native_provider_settings_reject_non_numeric_identity(self):
+        with patch.object(webapp, "read_settings", return_value={}):
+            with self.assertRaisesRegex(ValueError, "numeric Twitch user ID"):
+                webapp.validate_settings({"twitch_broadcaster_user_id": "channel-name"})
+
+    def test_native_provider_settings_are_restart_bound_and_allowlisted(self):
+        self.assertEqual(webapp.SAFE_SETTINGS["provider_mode"], str)
+        self.assertEqual(webapp.SAFE_SETTINGS["twitch_broadcaster_user_id"], str)
+        self.assertIn("provider_mode", webapp.SETTING_RESTART_KEYS)
+        self.assertIn("twitch_broadcaster_user_id", webapp.SETTING_RESTART_KEYS)
+        self.assertEqual(
+            webapp.setting_apply_info("provider_mode")["apply_timing"],
+            "runtime_restart",
+        )
+
+    def test_native_provider_settings_have_dashboard_controls(self):
+        root = Path(__file__).resolve().parents[1] / "web"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        script = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="provider-mode"', html)
+        self.assertIn('id="twitch-broadcaster-user-id"', html)
+        self.assertIn('provider_mode:$("provider-mode").value', script)
+        self.assertIn('twitch_broadcaster_user_id:$("twitch-broadcaster-user-id").value.trim()', script)
+
+
 class DashboardActivityTests(unittest.TestCase):
     def test_audit_feed_returns_only_timestamp_and_event(self):
         with tempfile.TemporaryDirectory() as directory:
