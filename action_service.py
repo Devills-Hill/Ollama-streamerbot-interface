@@ -410,6 +410,7 @@ class NativeActionService:
         degraded_reasons = []
         if lifecycle["shutdown_incomplete"]: degraded_reasons.append("shutdown_incomplete")
         if lifecycle["last_shutdown_wait_timed_out"]: degraded_reasons.append("shutdown_wait_timed_out")
+        if lifecycle.get("invocation_journal_degraded"): degraded_reasons.append("invocation_journal_degraded")
         if pending_ages and max(pending_ages) >= 120: degraded_reasons.append("pending_jobs_over_120_seconds")
         if running_ages and max(running_ages) >= 300: degraded_reasons.append("running_jobs_over_300_seconds")
         if workers_alive < len(self.scheduler._workers) and scheduler_status == "running": degraded_reasons.append("worker_threads_unavailable")
@@ -431,6 +432,8 @@ class NativeActionService:
                 "worker_threads_expected": lifecycle["workers_expected"],
                 "shutdown_incomplete": lifecycle["shutdown_incomplete"],
                 "last_shutdown_wait_timed_out": lifecycle["last_shutdown_wait_timed_out"],
+                "invocation_journal_enabled": lifecycle.get("invocation_journal_enabled", False),
+                "invocation_journal_degraded": lifecycle.get("invocation_journal_degraded", False),
                 "draining": lifecycle["draining"],
                 "retained_job_records": retained,
                 "retention_capacity": 2000,
