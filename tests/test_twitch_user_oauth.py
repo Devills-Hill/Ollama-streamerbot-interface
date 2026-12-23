@@ -28,6 +28,21 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         self.clock = Mock(return_value=1000)
 
+    def test_oauth_transaction_namespaces_are_isolated_by_grant(self):
+        root = Path(tempfile.mkdtemp())
+        bot_transactions = TwitchOAuthTransactionStore(root)
+        broadcaster_transactions = TwitchOAuthTransactionStore(
+            root, prefix="twitch-broadcaster-oauth-pending-",
+        )
+        bot = bot_transactions.create(session_binding="b" * 43)
+        broadcaster = broadcaster_transactions.create(session_binding="b" * 43)
+        with self.assertRaises(TwitchUserOAuthError):
+            bot_transactions.consume(state=broadcaster["state"], session_binding="b" * 43)
+        with self.assertRaises(TwitchUserOAuthError):
+            broadcaster_transactions.consume(state=bot["state"], session_binding="b" * 43)
+        self.assertTrue(bot_transactions.consume(state=bot["state"], session_binding="b" * 43))
+        self.assertTrue(broadcaster_transactions.consume(state=broadcaster["state"], session_binding="b" * 43))
+
     def test_follow_scope_is_included_in_authorization_request(self):
         from urllib.parse import parse_qs, urlsplit
         self.assertIn("moderator:read:followers", REQUIRED_CHAT_SCOPES)
