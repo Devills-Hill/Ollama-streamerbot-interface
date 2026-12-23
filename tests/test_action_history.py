@@ -79,5 +79,43 @@ class ActionExecutionHistoryStoreTests(unittest.TestCase):
                 store.append({"action_id": "not-a-result"})
 
 
+    def test_storage_health_is_read_only_and_reports_uninitialized_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nested" / "history.json"
+            store = ActionExecutionHistoryStore(path)
+            before = path.parent.exists()
+            health = store.storage_health()
+            self.assertEqual(health, {"status": "not_initialized", "category": None})
+            self.assertEqual(path.parent.exists(), before)
+
+    def test_storage_health_reports_healthy_after_append(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            store = ActionExecutionHistoryStore(path)
+            store.append(make_result())
+            self.assertEqual(store.storage_health()["status"], "healthy")
+
+    def test_storage_health_reports_corrupt_document_without_exposing_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_text("{broken", encoding="utf-8")
+            store = ActionExecutionHistoryStore(path)
+            health = store.storage_health()
+            self.assertEqual(health["status"], "degraded")
+            self.assertEqual(health["category"], "invalid_or_unreadable")
+            self.assertNotIn(str(path), json.dumps(health))
+
+    def test_storage_health_rejects_symlinked_history_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target.json"
+            target.write_text('{"schema_version":1,"revision":0,"records":[]}', encoding="utf-8")
+            link = root / "history.json"
+            link.symlink_to(target)
+            health = ActionExecutionHistoryStore(link).storage_health()
+            self.assertEqual(health, {"status": "degraded", "category": "unsafe_file"})
+
+
+
 if __name__ == "__main__":
     unittest.main()
