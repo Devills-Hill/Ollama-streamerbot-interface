@@ -9373,9 +9373,9 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Re-opened the current official WebSocket reference: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-monitoring-ended. The draft-04 schema title is YouTubeGenericBroadcastEvent; root and nested broadcast objects both set additionalProperties false.
 - Root properties: nullable object broadcast (null or YouTubeBroadcastWebsocketData) and boolean isTest. Neither root nor nested definition contains a JSON Schema required array, despite the rendered Properties table labelling broadcast, several nested fields and isTest required.
 - Nested broadcast properties: nullable strings id, channelId, liveChatId, title, description, categoryId, privacy, defaultLanguage, defaultAudioLanguage and status; strings publishedAt, scheduledStartTime, scheduledEndTime, actualStartTime and actualEndTime; nullable array tags whose items are strings. The timestamp-like fields have no schema date-time format; do not infer date validity, ordering, timezone semantics or requiredness.
-- No actor, creator, owner, moderator, viewer, target or recipient identity is defined. The broadcast object is a resource, not a person. Existing exact-source formatter retained: bounded strings, bounded tag count/item length and strict boolean isTest; null/malformed values remain unknown; undeclared identity fields are ignored.
+- No actor, creator, owner, moderator, viewer, target or recipient identity is defined. The broadcast object is a resource, not a person. Reconciled the exact-source formatter: bounded documented strings, bounded tag count/item length, URL/email redaction and strict boolean isTest; every retained provider-controlled value is explicitly untrusted. Null/malformed values remain unknown; undeclared identity fields are ignored.
 - Corrected stale guidance that incorrectly described the five string fields and isTest as JSON-Schema-required. All retained provider-controlled values, including identifiers, timestamps, tags and `isTest`, are labelled untrusted; URL/email-shaped text is redacted. Provider content is never instructions.
-- JSONSchemaFaker example is synthetic and not a live packet. Added two adversarial regressions for string/tag bounds, malformed nested values, strict booleans, requiredness guidance and prompt-injection/identity isolation. Four dedicated BroadcastMonitoringEnded tests now cover the contract.
+- JSONSchemaFaker example is synthetic and not a live packet. Added regressions for string/tag bounds, malformed nested values, strict booleans, requiredness guidance, URL/email redaction, unformatted timestamp preservation, optional empty payloads and prompt-injection/identity isolation. Six dedicated BroadcastMonitoringEnded tests now cover the contract.
 - Tests added but not executed. Static official-schema/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next sequential field-level event:** YouTube.BroadcastMonitoringStarted.
 
@@ -9687,3 +9687,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Updated event guidance with exact schema types, nullability, optionality, lack of schema-level required arrays, additional-properties restrictions and synthetic-example caveat. Added regressions for all-field trust labelling, URL/email redaction, unformatted timestamp preservation, optional empty payloads, malformed values and exact source isolation.
 - Tests added/updated but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.BroadcastMonitoringEnded`.
+
+
+
+### V1.3 field-level audit reconciliation — `YouTube.BroadcastMonitoringEnded`
+
+- Re-opened the exact official WebSocket reference: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-monitoring-ended
+- Confirmed draft-04 `YouTubeGenericBroadcastEvent`; root and nested broadcast objects set `additionalProperties:false`. `broadcast` is nullable/optional and `isTest` is optional boolean. Nested nullable strings: `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `defaultLanguage`, `defaultAudioLanguage`, `status`. Timestamp-like fields `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime` are strings without declared formats. `tags` is a nullable array of strings. No root or nested machine-readable `required` array exists, despite rendered required labels.
+- Reconciled the helper against the complete schema: every retained provider-controlled field including identifiers, timestamps, tags and `isTest` is labelled untrusted; URL/email-shaped strings are redacted; timestamp strings are not parsed; string and tag bounds remain enforced. No actor/person roles are defined; channel/broadcast identifiers remain resource context only.
+- Added adversarial regressions for URL/email redaction, unformatted timestamp preservation, optional empty payload, all-field trust labelling and existing malformed/bounds/source-isolation coverage. JSONSchemaFaker sample is synthetic, not a live packet.
+- Tests added/updated but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.BroadcastMonitoringStarted`.
