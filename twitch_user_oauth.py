@@ -149,6 +149,7 @@ class TwitchUserTokenStore:
             if (set(record) != required or not all(isinstance(record.get(k), str) and record[k] for k in
                     ("access_token", "refresh_token", "user_id", "login"))
                     or not isinstance(record.get("expires_at"), int)
+                    or isinstance(record.get("expires_at"), bool)
                     or not isinstance(record.get("scopes"), list)
                     or not all(isinstance(scope, str) for scope in record["scopes"])):
                 raise ValueError("Twitch user token storage has an invalid format.")
