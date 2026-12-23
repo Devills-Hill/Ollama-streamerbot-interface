@@ -1,3 +1,11 @@
+## 539-event inventory reconciliation — 2026-12-23
+
+- Recounted the canonical Sections 3.3–3.5 event queue by unique exact event key: **539 documented events across 47 source groups; 539/539 have checked dispositions; 0 unchecked documented events remain**.
+- The five Kick entries that previously appeared absent from line-based counts — `Kick.ChatMessage`, `Kick.FirstWords`, `Kick.Follow`, `Kick.GiftSubscription`, and `Kick.KicksGifted` — already had completed implementation notes and checked dispositions. Their section had literal escaped newline sequences, which obscured them from line-oriented counting. Restored normal Markdown line breaks; no new event implementation was required for these five.
+- Verified exact-source handlers in `headless_event_policy.py` and 20 targeted regression tests in `tests/test_headless_event_policy.py` (four per event). Tests have **not** been executed here; no runtime/live compatibility acceptance is claimed.
+- The latest sequential pointer to `Elgato.WaveLinkFilterBypassStateChanged` was stale: that event is already checked in the canonical inventory. Event-by-event documentation dispositions are complete for the 539-event baseline.
+- **V1.3 is not release-complete**: remaining gates include executing the regression suite, clean compile/startup and runtime checks, installed-instance catalogue drift review where available, and controlled live acceptance. No GitHub Actions are used.
+
 ## Latest field-level traceability audit — `Elgato.WaveLinkFilterAdded`
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/wave-link-filter-added
@@ -7,7 +15,7 @@
 - Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling Wave Link event contracts are not WebSocket payload schema.
 - Implemented exact-source `Elgato.WaveLinkFilterAdded` guidance in `headless_event_policy.py`: the event ignores the entire payload and explicitly remains opaque, silent and non-reactive. Added `tests/test_elgato_wave_link_filter_added.py` for payload suppression, source isolation, null input and reaction suppression. Tests have not been executed in this environment; no live packet acceptance is claimed.
 - [x] `Elgato.WaveLinkFilterAdded` — field-level schema traceability recorded as a safe opaque disposition; no parser or inferred schema added.
-- Next sequential field-level audit: `Elgato.WaveLinkFilterBypassStateChanged`.
+- Inventory reconciliation: `Elgato.WaveLinkFilterBypassStateChanged` is already checked in the canonical event queue; no unchecked event remains in the 539-event documentation baseline.
 
 ## Latest field-level traceability audit — `Elgato.WaveLinkDisconnected`
 
@@ -4980,11 +4988,47 @@ The official WebSocket page explicitly states No Schema Available. Autofocus sta
 - Added four adversarial regression tests for schema fields, strict types, null/missing/invalid values, injected identities/credentials, malformed payloads and source isolation. Tests not run.
 
 - [x] `Kick.ChannelUpdate`
-\n#### Completed event disposition — `Kick.ChatMessage`\n\n- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/kick/chat-message publishes a schema-backed object with `additionalProperties:false`; the generated JSON example is not treated as live packet proof.\n- Implemented exact-source handling: `user` is the message sender and `reply.sender` is the distinct replied-to author. `isAnonymous=true` suppresses sender identity. Missing/null/invalid identities remain unknown; no broadcaster or moderator is inferred.\n- Text, reply content, message identifiers and untyped `parts` items are withheld as untrusted; undocumented properties are ignored. Internal/test flags suppress public reactions.\n- Added four adversarial regression tests for role separation, anonymity/internal/test handling, malformed/null/wrong-type fields, injected identities/content and source isolation. Tests not run; no live packet acceptance is claimed.\n\n- [x] `Kick.ChatMessage`
-\n#### Completed event disposition — `Kick.FirstWords`\n\n- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/kick/first-words publishes `KickFirstWordEvent`, with documented nullable sender/reply identities, strict booleans, nullable message/text/parts and nested KickUser/KickReplyData/KickPartBase structures. The generated JSON example is not treated as live packet proof.\n- Implemented exact-source handling: `user` is the message sender; `reply.sender` is the distinct replied-to author. `isAnonymous=true` suppresses sender identity. No broadcaster or moderator is inferred.\n- Text, reply content, message IDs and untyped parts are withheld as untrusted; missing/null/invalid identities remain unknown. Internal/test flags suppress public reactions.\n- Added four adversarial regression tests for sender/reply role separation, anonymous/internal/test handling, malformed/null/wrong-type fields, injected identities/content and source isolation. Tests not run; no live packet acceptance is claimed.\n\n- [x] `Kick.FirstWords`
-\n#### Completed event disposition — `Kick.Follow`\n\n- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/kick/follow publishes `KickUserFollow`. The top-level schema has optional `user` (nullable KickBaseUser) and `timestamp` string properties; no top-level `required` array is present. KickBaseUser documents nullable string `id`, `login`, `name`, `profilePicture`, string `type`, integer `role` enum 0–4 and boolean `isSubscribed`; the generated JSON example is not treated as live packet proof.\n- Implemented exact-source handling: `user` is the follower. No broadcaster, moderator or event requester is defined. Timestamp remains an unparsed optional string; profile-picture URLs are withheld and never fetched.\n- Missing, null and invalid values remain distinct; undocumented properties are ignored. Added four adversarial regression tests for follower identity, nullable/missing fields, wrong types, injected properties and source isolation. Tests not run; no live packet acceptance is claimed.\n\n- [x] `Kick.Follow`
-\n#### Completed event disposition — `Kick.GiftSubscription`\n\n- Official WebSocket documentation publishes `KickGiftSubscriptionEvent`. Its JSON Schema is authoritative for implementation: optional top-level `isAnonymous`, nullable `user` and `recipient`, string `subscribedAt`/`expiresAt`, and boolean `isTest`; the schema contains no top-level `required` array, notwithstanding the rendered property list's required labels. The generated JSONSchemaFaker example is not treated as a live packet.\n- `user` is the gifter and `recipient` is the distinct gifted subscriber. `isAnonymous=true` suppresses only gifter identity. No broadcaster, moderator or event requester is defined. Profile-picture URLs are withheld, timestamps are not parsed, and missing/null/invalid states remain distinct.\n- Added four adversarial regression tests covering role separation, anonymity, malformed/null/wrong-type fields, test-event silence, injected properties and exact-source isolation. Tests not run; no live packet acceptance is claimed.\n\n- [x] `Kick.GiftSubscription`
-\n#### Completed event disposition — `Kick.KicksGifted`\n\n- Official WebSocket documentation explicitly states **No Schema Available**. The client example only demonstrates event subscription and logging; it is not a payload schema. Kick Action trigger variables and other event contracts are not substitutes for the missing WebSocket schema.\n- Implemented exact-source opaque/silent handling. No gifter, recipient, broadcaster, channel, user, moderator, Kicks amount, currency, gift count, transaction, subscription, timestamp, status or message is inferred or exposed. Supplied payload content remains untrusted and cannot authorize a public reaction.\n- Added four adversarial regression tests covering identity/fact leakage, malformed and empty payloads, injected Action-variable-like fields, and exact-source isolation. Tests not run; no live packet acceptance is claimed.\n\n- [x] `Kick.KicksGifted`
+\n#### Completed event disposition — `Kick.ChatMessage`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/kick/chat-message publishes a schema-backed object with `additionalProperties:false`; the generated JSON example is not treated as live packet proof.
+- Implemented exact-source handling: `user` is the message sender and `reply.sender` is the distinct replied-to author. `isAnonymous=true` suppresses sender identity. Missing/null/invalid identities remain unknown; no broadcaster or moderator is inferred.
+- Text, reply content, message identifiers and untyped `parts` items are withheld as untrusted; undocumented properties are ignored. Internal/test flags suppress public reactions.
+- Added four adversarial regression tests for role separation, anonymity/internal/test handling, malformed/null/wrong-type fields, injected identities/content and source isolation. Tests not run; no live packet acceptance is claimed.
+
+- [x] `Kick.ChatMessage`
+
+#### Completed event disposition — `Kick.FirstWords`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/kick/first-words publishes `KickFirstWordEvent`, with documented nullable sender/reply identities, strict booleans, nullable message/text/parts and nested KickUser/KickReplyData/KickPartBase structures. The generated JSON example is not treated as live packet proof.
+- Implemented exact-source handling: `user` is the message sender; `reply.sender` is the distinct replied-to author. `isAnonymous=true` suppresses sender identity. No broadcaster or moderator is inferred.
+- Text, reply content, message IDs and untyped parts are withheld as untrusted; missing/null/invalid identities remain unknown. Internal/test flags suppress public reactions.
+- Added four adversarial regression tests for sender/reply role separation, anonymous/internal/test handling, malformed/null/wrong-type fields, injected identities/content and source isolation. Tests not run; no live packet acceptance is claimed.
+
+- [x] `Kick.FirstWords`
+
+#### Completed event disposition — `Kick.Follow`
+
+- Official WebSocket documentation: https://docs.streamer.bot/api/websocket/events/kick/follow publishes `KickUserFollow`. The top-level schema has optional `user` (nullable KickBaseUser) and `timestamp` string properties; no top-level `required` array is present. KickBaseUser documents nullable string `id`, `login`, `name`, `profilePicture`, string `type`, integer `role` enum 0–4 and boolean `isSubscribed`; the generated JSON example is not treated as live packet proof.
+- Implemented exact-source handling: `user` is the follower. No broadcaster, moderator or event requester is defined. Timestamp remains an unparsed optional string; profile-picture URLs are withheld and never fetched.
+- Missing, null and invalid values remain distinct; undocumented properties are ignored. Added four adversarial regression tests for follower identity, nullable/missing fields, wrong types, injected properties and source isolation. Tests not run; no live packet acceptance is claimed.
+
+- [x] `Kick.Follow`
+
+#### Completed event disposition — `Kick.GiftSubscription`
+
+- Official WebSocket documentation publishes `KickGiftSubscriptionEvent`. Its JSON Schema is authoritative for implementation: optional top-level `isAnonymous`, nullable `user` and `recipient`, string `subscribedAt`/`expiresAt`, and boolean `isTest`; the schema contains no top-level `required` array, notwithstanding the rendered property list's required labels. The generated JSONSchemaFaker example is not treated as a live packet.
+- `user` is the gifter and `recipient` is the distinct gifted subscriber. `isAnonymous=true` suppresses only gifter identity. No broadcaster, moderator or event requester is defined. Profile-picture URLs are withheld, timestamps are not parsed, and missing/null/invalid states remain distinct.
+- Added four adversarial regression tests covering role separation, anonymity, malformed/null/wrong-type fields, test-event silence, injected properties and exact-source isolation. Tests not run; no live packet acceptance is claimed.
+
+- [x] `Kick.GiftSubscription`
+
+#### Completed event disposition — `Kick.KicksGifted`
+
+- Official WebSocket documentation explicitly states **No Schema Available**. The client example only demonstrates event subscription and logging; it is not a payload schema. Kick Action trigger variables and other event contracts are not substitutes for the missing WebSocket schema.
+- Implemented exact-source opaque/silent handling. No gifter, recipient, broadcaster, channel, user, moderator, Kicks amount, currency, gift count, transaction, subscription, timestamp, status or message is inferred or exposed. Supplied payload content remains untrusted and cannot authorize a public reaction.
+- Added four adversarial regression tests covering identity/fact leakage, malformed and empty payloads, injected Action-variable-like fields, and exact-source isolation. Tests not run; no live packet acceptance is claimed.
+
+- [x] `Kick.KicksGifted`
 #### Completed event disposition — `Kick.MassGiftSubscription` (schema-backed)
 
 - Official WebSocket documentation publishes `KickMassGiftSubscriptionEvent`. The JSON Schema defines optional nullable `user`, optional nullable `recipients` array of `KickBaseUser`, optional `isAnonymous`/`isTest` booleans, and optional `subscribedAt`/`expiresAt` strings; it has no top-level `required` array. The generated JSONSchemaFaker example is not treated as a live packet.
