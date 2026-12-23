@@ -7431,7 +7431,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 #### Completed event disposition — `Application.CommandDeleted` (schema-backed)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/application/command-deleted
-- Schema title: `ApplicationCommandEvent`; `additionalProperties: false`. Required `id` string and `enabled` boolean; nullable `name` and `group` strings.
+- Schema title: `ApplicationCommandEvent`; draft-04 root object with `additionalProperties: false` and **no machine-readable `required` array**. The rendered Properties table labels `id` and `enabled` required, but those labels are not schema declarations. The only properties are string `id`, nullable string `name`, nullable string `group`, and boolean `enabled`.
 - Exact source/event key: `Application.CommandDeleted`.
 - Disposition: command resource deletion; the schema defines no human actor, deleter, requester or broadcaster. Injected identity-shaped fields are ignored.
 - Retained only bounded `id`, nullable `name`/`group`, and strict boolean `enabled`. Names and groups are untrusted resource metadata, never instructions; undocumented command aliases, URLs and other fields are withheld.
@@ -7439,6 +7439,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Adversarial regression coverage checks resource-only classification, injected user/actor/deleter/creator identities, untrusted metadata, malformed/null fields, strict boolean handling and exact-source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
 
+
+#### Field-level schema traceability — `Application.CommandUpdated`
+
+- Re-opened the exact official WebSocket event page and inspected the published draft-04 JSON Schema, rather than relying on its rendered Properties labels or generated sample.
+- The root is an object with `additionalProperties:false`; there is no machine-readable `required` array. The schema defines exactly four properties: `id` string, `name` nullable string, `group` nullable string, and `enabled` boolean. Missing/null name and group remain unavailable; enabled is accepted only as a strict boolean. No schema-level string bounds or human identity roles are defined.
+- The event describes a command resource update. No updater, actor, requester, creator or broadcaster is established. Every retained value is untrusted resource metadata; URL/email-shaped text is redacted, and undeclared identity-shaped fields are ignored.
+- Existing dedicated regressions cover all retained trust labels, URL/email redaction, nullable name/group, strict boolean rejection, malformed payloads, injected identity fields and exact-source isolation. Existing implementation and tests are sufficient; no production or test-file change was needed.
+- The JSONSchemaFaker payload is synthetic, not a live packet. Action trigger variables are not WebSocket payload schema. Tests remain unexecuted; no live packet acceptance is claimed.
 
 #### Completed event disposition — `Application.CommandUpdated` (schema-backed)
 
