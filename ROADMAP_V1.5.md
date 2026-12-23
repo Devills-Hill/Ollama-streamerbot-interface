@@ -808,5 +808,6 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Propagate the same cancellation event and shared step/deadline/depth budget through nested calls; nested executions are recorded in durable history.
 - [x] Bound optional nested argument payloads during definition validation.
 - [x] Add regression coverage for nested execution, self-cycle rejection and shared step-budget exhaustion.
-- [ ] Add indirect-cycle, nested-depth and cancellation regression cases; decide explicit argument/variable write-back semantics before offering shared mutable scopes.
+- [x] Add direct and indirect cycle rejection plus parent-cancellation propagation regression cases.
+- [ ] Add an explicit nested-depth boundary regression and decide argument/variable write-back semantics before offering shared mutable scopes.
 - [ ] Queue lifecycle management, guarded manual invocation APIs, trigger routing and reviewed provider-output executors remain open. Tests are committed but not executed in this remote session. No GitHub Actions.
