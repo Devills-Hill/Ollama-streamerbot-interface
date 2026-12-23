@@ -6207,7 +6207,7 @@ void initialiseDashboardAccess();
          "\n\nThis changes the live scheduler only. Saved settings remain unchanged."+
          (plan.requires_idle_queues?"\nEvery affected queue must be idle before changes can be applied.":"");
         if(!window.confirm(detail))return;
-        await api("/api/v1/actions/queues/policy-apply-saved",{method:"POST",body:JSON.stringify({confirmation:"APPLY_SAVED_QUEUE_POLICIES"})});
+        await api("/api/v1/actions/queues/policy-apply-saved",{method:"POST",body:JSON.stringify({confirmation:"APPLY_SAVED_QUEUE_POLICIES",preview_id:result.preview_id})});
         if(queueStatus)queueStatus.textContent="Saved queue policies applied to the live scheduler.";
         await refreshNativeQueues();
        }catch(error){recoveryNode.textContent="Applying saved policies failed: "+error.message}
@@ -6229,7 +6229,7 @@ void initialiseDashboardAccess();
          "\n\nAffected saved queue policies: "+plan.change_count+
          "\n\nThis overwrites saved policies with the live scheduler values. The running scheduler will not change.";
         if(!window.confirm(detail))return;
-        await api("/api/v1/actions/queues/policy-adopt-live",{method:"POST",body:JSON.stringify({confirmation:"ADOPT_LIVE_QUEUE_POLICIES"})});
+        await api("/api/v1/actions/queues/policy-adopt-live",{method:"POST",body:JSON.stringify({confirmation:"ADOPT_LIVE_QUEUE_POLICIES",preview_id:result.preview_id})});
         if(queueStatus)queueStatus.textContent="Live queue policies saved as authoritative.";
         await refreshNativeQueues();
        }catch(error){recoveryNode.textContent="Saving live policies failed: "+error.message}
