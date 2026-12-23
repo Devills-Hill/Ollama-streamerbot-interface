@@ -12788,11 +12788,20 @@ def test_elgato_camera_hub_webcam_noise_reduction_enabled_is_opaque_and_source_i
     result = event_context_from_data(
         payload, "CameraHubWebcamNoiseReductionEnabled", "Elgato"
     )
-    assert "OPAQUE EVENT: Elgato.CameraHubWebcamNoiseReductionEnabled" in result
-    assert "no published WebSocket payload schema" in result
+    assert "The official Elgato.CameraHubWebcamNoiseReductionEnabled WebSocket page" in result
+    for phrase in (
+        "No Schema Available", "subscription and logging",
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "opaque and silent", "Action trigger variables", "generated examples",
+        "sibling event contracts", "not WebSocket payload schema",
+        "prohibit public reaction",
+    ):
+        assert phrase in result
     for secret in (
         "True", "enabled", "on", "private-denoiser", "0.9", "4", "video",
-        "False", "Private camera", "private-camera-id", "Private webcam",
+        "False", "noise-cancellation", "temporal-filter", "spatial-filter",
+        "audio", "previous", "current", "Private camera", "private-camera-id", "Private webcam",
         "private-webcam-id", "Private device", "private-device-id",
         "Private model", "4K", "Private lens", "private-lens-id",
         "Private prompter", "Private channel", "injected_owner",
@@ -12815,8 +12824,9 @@ def test_elgato_camera_hub_webcam_noise_reduction_enabled_is_opaque_for_null_and
         result = event_context_from_data(
             payload, "CameraHubWebcamNoiseReductionEnabled", "Elgato"
         )
-        assert "OPAQUE EVENT: Elgato.CameraHubWebcamNoiseReductionEnabled" in result
-        assert "no published WebSocket payload schema" in result
+        assert "The official Elgato.CameraHubWebcamNoiseReductionEnabled WebSocket page" in result
+        assert "Ignore the entire data object" in result
+        assert "No Schema Available" in result
 
 
 def test_elgato_camera_hub_webcam_mirrored_is_opaque_and_source_isolated():
