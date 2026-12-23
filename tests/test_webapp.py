@@ -135,6 +135,18 @@ class NativeActionsEditorTests(unittest.TestCase):
         self.assertIn('["youtube","YouTube"]', script)
         self.assertIn('["kick","Kick"]', script)
 
+    def test_native_local_subaction_editors_are_typed_and_not_raw_json(self):
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('step.type==="delay"', script)
+        self.assertIn('step.type==="variable.set"', script)
+        self.assertIn('step.type==="variable.increment"', script)
+        self.assertIn('step.type==="random.number"', script)
+        self.assertIn('step.type==="action.run"', script)
+        self.assertIn("Variable value as JSON", script)
+        self.assertIn("Random result variable", script)
+        self.assertIn("Nested action arguments JSON", script)
+
     def test_native_reward_trigger_editor_exposes_typed_filters(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
