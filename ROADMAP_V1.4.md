@@ -193,3 +193,11 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [ ] Legacy migration/import as disabled drafts, live parity acceptance and eventual passthrough retirement.
 - [ ] Execute the focused tests and the project's relevant existing test batches in the repository's local/container workflow; no GitHub Actions.
 - [ ] Do not mark the feature complete or remove the legacy script until all acceptance criteria and controlled live-instance checks pass.
+
+
+### December 23, 2026 — V1.4 dispatch eligibility and throttling foundation
+- [x] Add transport-independent `DispatchGate` for enabled-state and observe-only suppression, profile cooldown, per-user cooldown, and rolling per-minute rate limits.
+- [x] Require explicit permission resolution for every non-`everyone` policy; missing, failing or negative permission checks fail closed. Provider role-number semantics are deliberately not guessed.
+- [x] Bound in-memory profile/user tracking and add focused tests for disabled/observe-only profiles, permission failures, cooldowns, missing user identity and rolling rate limits.
+- [ ] This gate is not connected to a live worker, durable cross-process throttling, event deduplication or output delivery. Those remain blocked on verified provider identity/event delivery contracts and runtime integration.
+- [ ] Tests are committed but unexecuted in this session; no live dispatch is enabled and no GitHub Actions were used.
