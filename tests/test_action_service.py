@@ -24,6 +24,83 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_native_chat_reply_uses_verified_trigger_message_id(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "reply", "type": "chat.reply", "enabled": True,
+                "name": "Reply", "config": {"message": "Thanks ${viewer}!"},
+            }]
+            store.save(item, 0)
+            sent = []
+            def sender(message, safety_check):
+                self.assertTrue(safety_check())
+                sent.append(message)
+                return DeliveryResult("twitch", message.platform, "sent", delivery_id="reply-1")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=sender,
+            )
+            try:
+                job_id = service.submit(
+                    "native-test", safety_check=lambda: True,
+                    context=ExecutionContext(arguments={
+                        "viewer": "Ada", "event": {"message_id": "original-chat-42"},
+                    }),
+                )
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(job["status"], "completed")
+                self.assertEqual(len(sent), 1)
+                self.assertEqual(sent[0].message, "Thanks Ada!")
+                self.assertEqual(sent[0].reply_parent_message_id, "original-chat-42")
+            finally:
+                service.shutdown()
+
+    def test_native_chat_reply_fails_closed_without_verified_message_id(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "reply", "type": "chat.reply", "enabled": True,
+                "name": "Reply", "config": {"message": "No fabricated target"},
+            }]
+            store.save(item, 0)
+            sent = []
+            def sender(message, safety_check):
+                sent.append(message)
+                return DeliveryResult("twitch", message.platform, "sent")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=sender,
+            )
+            try:
+                job_id = service.submit(
+                    "native-test", safety_check=lambda: True,
+                    context=ExecutionContext(arguments={"event": {"message": "hello"}}),
+                )
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(job["status"], "failed")
+                self.assertEqual(sent, [])
+            finally:
+                service.shutdown()
+
     def test_native_chat_send_interpolates_and_uses_injected_provider(self):
         from action_execution import ExecutionContext
         from provider_contracts import DeliveryResult
