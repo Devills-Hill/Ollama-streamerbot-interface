@@ -3711,7 +3711,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add complete verified audit-chain archive export; checkpoint-only exports remain explicitly insufficient to reconstruct records.
 - [x] Validate archive schema, content digest, record count, per-record sequence, timestamps, allowlisted metadata, previous hashes and record hashes.
 - [x] Require a healthy independently pinned anchor and the exact externally retained checkpoint matching that anchor.
-- [x] Require candidate archive to contain the exact trusted sequence/head prefix; reject forks, truncated prefixes and different checkpoints.
+- [x] Require candidate archive to end exactly at the independently trusted sequence/head; reject unanchored tail records, forks, truncated prefixes and different checkpoints.
 - [x] Add preview binding to archive digest, trusted checkpoint ID and active audit file existence/hash/size.
 - [x] Preserve the exact damaged active audit file as private forensic evidence before replacement; never silently truncate or repair it.
 - [x] Restore through an exclusive temporary file, file fsync, pinned parent directory, descriptor-relative atomic replacement and directory fsync.
