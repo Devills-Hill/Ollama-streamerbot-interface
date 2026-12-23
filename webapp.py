@@ -2140,7 +2140,9 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
                 self.send_json(503, {"error": "Core reference catalogue is unavailable."})
         elif self.path == "/api/v1/actions/queues":
-            self.send_json(200, ACTION_QUEUE_SCHEDULER.snapshot())
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            self.send_json(200, runtime.native_action_service.snapshot() if runtime else {"queues": [], "jobs": []})
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
                 query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
@@ -2597,7 +2599,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Transfer-Encoding"):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/native/execute", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -3931,6 +3933,30 @@ class Handler(BaseHTTPRequestHandler):
                 start_model_download(payload)
                 self.send_json(202, {"started": True, "download": model_download_snapshot()})
                 return
+            if self.path == "/api/v1/actions/native/execute":
+                if not isinstance(payload, dict) or set(payload) != {"action_id"}:
+                    raise ValueError("Native action execution requires exactly action_id.")
+                action_id = payload["action_id"]
+                if not isinstance(action_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:_-]{0,127}", action_id):
+                    raise ValueError("action_id must be a valid bounded identifier.")
+                action_hash = hashlib.sha256(action_id.encode("utf-8")).hexdigest()[:16]
+                try:
+                    with RUNTIME_LOCK:
+                        runtime = RUNTIME
+                    if runtime is None:
+                        raise PermissionError("Start the runtime before manually executing native actions.")
+                    job_id = runtime.submit_native_action(action_id)
+                except PermissionError as exc:
+                    append_audit_event("native_action_execution_denied", {"action_id_hash": action_hash})
+                    self.send_json(403, {"error": str(exc)[:240]})
+                    return
+                except (ValueError, RuntimeError) as exc:
+                    append_audit_event("native_action_execution_denied", {"action_id_hash": action_hash})
+                    self.send_json(409, {"error": str(exc)[:240]})
+                    return
+                append_audit_event("native_action_execution_queued", {"action_id_hash": action_hash})
+                self.send_json(202, {"queued": True, "job_id": job_id})
+                return
             if self.path == "/api/v1/actions/execute":
                 if not isinstance(payload, dict) or set(payload) != {"action_id", "confirmation"}:
                     raise ValueError("Action execution requires exactly action_id and confirmation.")
@@ -3963,21 +3989,31 @@ class Handler(BaseHTTPRequestHandler):
                 queue_id = payload["queue_id"]
                 try:
                     if self.path.endswith("/pause"):
-                        ACTION_QUEUE_SCHEDULER.pause(queue_id)
+                        with RUNTIME_LOCK:
+                            runtime = RUNTIME
+                        if runtime is None:
+                            raise ValueError("Start the runtime before controlling native action queues.")
+                        runtime.native_action_service.scheduler.pause(queue_id)
                         event_name = "native_action_queue_paused"
                     else:
-                        ACTION_QUEUE_SCHEDULER.resume(queue_id)
+                        with RUNTIME_LOCK:
+                            runtime = RUNTIME
+                        if runtime is None:
+                            raise ValueError("Start the runtime before controlling native action queues.")
+                        runtime.native_action_service.scheduler.resume(queue_id)
                         event_name = "native_action_queue_resumed"
                 except ValueError as exc:
                     self.send_json(400, {"error": str(exc)[:200]})
                     return
                 append_audit_event(event_name)
-                self.send_json(200, {"updated": True, "queues": ACTION_QUEUE_SCHEDULER.snapshot()["queues"]})
+                self.send_json(200, {"updated": True, "queues": runtime.native_action_service.snapshot()["queues"]})
                 return
             if self.path == "/api/v1/actions/pending/cancel":
                 if not isinstance(payload, dict) or set(payload) != {"job_id"} or not isinstance(payload["job_id"], str):
                     raise ValueError("Pending cancellation requires job_id.")
-                cancelled = ACTION_QUEUE_SCHEDULER.cancel(payload["job_id"])
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                cancelled = runtime.native_action_service.cancel(payload["job_id"]) if runtime else False
                 if not cancelled:
                     self.send_json(409, {"cancelled": False, "error": "Job is no longer pending or running."})
                     return
