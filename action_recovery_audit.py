@@ -482,8 +482,8 @@ class RecoveryAuditArchiveRecovery:
         observed = GENESIS if sequence == 0 else (
             validated["records"][sequence - 1]["hash"] if sequence <= validated["record_count"] else None
         )
-        if observed != trusted["head"]:
-            raise RecoveryAuditIntegrityError("Candidate archive does not contain the independently trusted chain prefix.")
+        if observed != trusted["head"] or validated["record_count"] != sequence or validated["head"] != trusted["head"]:
+            raise RecoveryAuditIntegrityError("Candidate archive must end exactly at the independently trusted checkpoint; unanchored tail records are not restored.")
         active = self._active_fingerprint()
         material = {"archive_sha256": validated["archive_sha256"], "trusted_checkpoint_id": trusted["checkpoint_id"],
                     "active_exists": active["exists"], "active_sha256": active["sha256"], "active_size": active["size_bytes"]}
