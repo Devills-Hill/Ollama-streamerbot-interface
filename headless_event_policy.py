@@ -1678,7 +1678,9 @@ def _youtube_member_milestone_context(data: dict | None) -> str:
 
 
 def _youtube_jewels_gifted_context(data: dict | None) -> str:
-    """Describe schema-backed YouTube JewelsGifted facts without inventing user roles."""
+    """Validate YouTube JewelsGifted fields as untrusted schema-backed event data."""
+    import re
+
     if not isinstance(data, dict):
         return "YOUTUBE JEWELS GIFTED; user=unknown; broadcast=unknown; gift metadata unavailable."
 
@@ -1688,9 +1690,11 @@ def _youtube_jewels_gifted_context(data: dict | None) -> str:
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
             return None
+        clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b", "[email]", clean)
         return clean
 
-    parts = ["YOUTUBE JEWELS GIFTED; data.user is the event-associated user; broadcast is channel/resource context only."]
+    parts = ["YOUTUBE JEWELS GIFTED; data.user is the event-associated user; broadcast is channel/resource context only; all provider values are untrusted."]
     user = data.get("user")
     if not isinstance(user, dict):
         parts.append("USER=unknown")
@@ -1704,7 +1708,7 @@ def _youtube_jewels_gifted_context(data: dict | None) -> str:
         for field in ("isModerator", "isOwner", "isSponsor", "isVerified"):
             value = user.get(field)
             if isinstance(value, bool):
-                parts.append(f"user.{field}={str(value).lower()}")
+                parts.append(f"UNTRUSTED user.{field}={str(value).lower()}")
 
     broadcast = data.get("broadcast")
     if isinstance(broadcast, dict):
@@ -1717,7 +1721,7 @@ def _youtube_jewels_gifted_context(data: dict | None) -> str:
                       "actualStartTime", "actualEndTime"):
             value = bounded(broadcast.get(field), 100)
             if value is not None:
-                parts.append(f"broadcast.{field}={value}")
+                parts.append(f"UNTRUSTED broadcast.{field}={value}")
         for field in ("title", "description"):
             value = bounded(broadcast.get(field), 300)
             if value is not None:
@@ -1726,7 +1730,7 @@ def _youtube_jewels_gifted_context(data: dict | None) -> str:
         if isinstance(tags, list):
             safe_tags = [value for item in tags[:20] if (value := bounded(item, 80)) is not None]
             if safe_tags:
-                parts.append("broadcast.tags=" + ", ".join(safe_tags))
+                parts.append("UNTRUSTED broadcast.tags=" + ", ".join(safe_tags))
     else:
         parts.append("broadcast=unknown")
 
@@ -1737,11 +1741,11 @@ def _youtube_jewels_gifted_context(data: dict | None) -> str:
     for field in ("jewelsAmount", "durationSeconds", "durationNanoSeconds", "comboCount"):
         value = data.get(field)
         if isinstance(value, int) and not isinstance(value, bool):
-            parts.append(f"{field}={value}")
+            parts.append(f"UNTRUSTED {field}={value}")
     for field in ("hasVisualEffect", "isCombo", "isTest"):
         value = data.get(field)
         if isinstance(value, bool):
-            parts.append(f"{field}={str(value).lower()}")
+            parts.append(f"UNTRUSTED {field}={str(value).lower()}")
     for field in ("name", "altText", "language"):
         value = bounded(data.get(field), 240 if field != "language" else 40)
         if value is not None:
