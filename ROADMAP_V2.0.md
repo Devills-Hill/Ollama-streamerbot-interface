@@ -3311,3 +3311,15 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute journal, webapp and dashboard test suites locally; validate recovery behavior on deployment storage. No GitHub Actions.
 
 - [x] Operator guidance does not imply an automatic alternate-backup selector: mismatched pre-restore backups remain quarantined as evidence and require a separately verified, operator-controlled recovery process.
+
+
+### Native Actions — operator-selected recovery from verified pre-restore backups — December 23, 2026
+
+- [x] Expose an authenticated, origin-checked candidate-creation endpoint for selecting an independently retained pre-restore backup.
+- [x] Require the startup journal to be in the preserved invalid-document recovery state; require an exact filename and SHA-256 confirmation.
+- [x] Re-scan the private recovery directory and accept only an entry currently marked checksum-verified with the same digest; reject legacy-unanchored, mismatched, unreadable, truncated-out and stale selections.
+- [x] Re-hash the selected file during bounded candidate copy and refuse publication if it changes or no longer matches its filename-bound checksum.
+- [x] Add dashboard controls only for verified backups in the invalid-journal recovery state; create a separate candidate, then route through existing schema preview, explicit confirmation, runtime drain, final fingerprint checks, forensic active backup and non-replaying installation.
+- [x] Keep source forensic backup unchanged; pending/running records in restored journal are normalized to interrupted, never replayed.
+- [x] Add API regression tests for verified selection, source preservation and mismatched checksum rejection; add dashboard wiring assertions.
+- [ ] Execute journal/webapp/dashboard suites locally and validate full recovery on deployment storage. No GitHub Actions.
