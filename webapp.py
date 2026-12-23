@@ -340,6 +340,8 @@ def setting_apply_info(key: str) -> dict:
         return {"mode": "next_obs_reconciliation", "description": "After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection."}
     if key == "bot_login":
         return {"mode": "next_event", "description": "Takes effect when the next matching Streamer.bot event or queue operation is processed."}
+    if key == "native_twitch_viewer_lookup_enabled":
+        return {"mode": "next_viewer_lookup", "description": "The selected identity source is read from saved settings for each Twitch viewer lookup; the next lookup uses native Twitch Helix or the compatibility-provider catalogue according to this selection."}
     if key in {"stream_url", "stream_events_json"}:
         return {
             "mode": "runtime_restart",
