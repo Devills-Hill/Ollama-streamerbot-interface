@@ -28,6 +28,11 @@ class NativeTwitchProviderSettingsTests(unittest.TestCase):
         self.assertEqual(validated["provider_mode"], "native_twitch")
         self.assertEqual(validated["twitch_broadcaster_user_id"], "123456789")
 
+    def test_native_provider_settings_cannot_clear_active_broadcaster_identity(self):
+        with patch.object(webapp, "read_settings", return_value={"provider_mode": "native_twitch", "twitch_broadcaster_user_id": "123456789"}):
+            with self.assertRaisesRegex(ValueError, "required while native Twitch is selected"):
+                webapp.validate_settings({"twitch_broadcaster_user_id": ""})
+
     def test_native_provider_settings_reject_non_numeric_identity(self):
         with patch.object(webapp, "read_settings", return_value={}):
             with self.assertRaisesRegex(ValueError, "numeric Twitch user ID"):
