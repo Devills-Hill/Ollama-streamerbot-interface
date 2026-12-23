@@ -3608,3 +3608,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Prevent history churn from exhausted attempts from erasing the sender's only delivered-sequence watermark.
 - [x] Add regression coverage that churns more than the history limit and then verifies stale enqueue remains blocked.
 - [ ] Execute focused outbox tests and verify migration/restore behavior against deployed outbox backups. No GitHub Actions.
+
+
+### Native Actions — checkpoint fingerprint integrity validation — December 23, 2026
+
+- [x] Recompute checkpoint identifiers from canonical schema version, sequence, chain head and timestamp during outbox admission and document/backup validation.
+- [x] Use constant-time digest comparison when validating the content-bound checkpoint identifier.
+- [x] Validate webhook checkpoint fields, types, timezone-aware timestamp and content fingerprint before any network request.
+- [x] Update deterministic test fixtures to use correctly computed checkpoint identifiers.
+- [x] Add regression coverage proving tampered checkpoint content is rejected before persistence or network delivery.
+- [ ] Execute focused outbox, webhook and webapp test suites; verify compatibility with any deployed outbox backups containing older non-content-bound test/experimental records. No GitHub Actions.
