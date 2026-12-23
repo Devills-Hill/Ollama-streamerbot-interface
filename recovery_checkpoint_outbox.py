@@ -80,7 +80,10 @@ def inspect_pre_restore_evidence(directory, limit=16):
         if os.name == "posix" and stat.S_IMODE(opened.st_mode) & 0o077:
             return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                     "category": "recovery_directory_permissions"}
-        with os.scandir(directory_fd) as entries:
+        # scandir owns and closes a descriptor passed as its path; use a
+        # duplicate so the pinned descriptor remains valid for no-follow stat.
+        scan_fd = os.dup(directory_fd)
+        with os.scandir(scan_fd) as entries:
             for entry in entries:
                 name = entry.name
                 if not re.fullmatch(r"recovery-checkpoint-outbox-pre-restore-[0-9a-f]{16}\.evidence", name):
