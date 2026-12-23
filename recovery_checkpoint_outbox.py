@@ -416,6 +416,15 @@ class UnavailableRecoveryCheckpointOutbox:
     def requeue_exhausted(self, checkpoint_id, confirmed=False):
         raise OSError("Recovery checkpoint outbox is unavailable.")
 
+    def export_backup(self):
+        raise OSError("Recovery checkpoint outbox is unavailable.")
+
+    def preview_restore(self, backup):
+        raise OSError("Recovery checkpoint outbox is unavailable.")
+
+    def restore_backup(self, backup, preview_id, confirmed=False):
+        raise OSError("Recovery checkpoint outbox is unavailable.")
+
     def snapshot(self):
         return {
             "status": "unavailable",
