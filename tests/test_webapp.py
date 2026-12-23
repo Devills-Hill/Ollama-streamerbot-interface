@@ -2820,6 +2820,20 @@ class NativeActionBulkOrganizationTests(unittest.TestCase):
         self.assertIn('state.selectedTriggerIds.clear();state.selectedSubactionIds.clear()', script)
         self.assertIn('markDirty();renderDetail();status("Bulk "+operation', script)
 
+ 
+class NativeActionGroupDragDropTests(unittest.TestCase):
+    def test_group_headers_accept_action_drag_payload_and_rows_expose_drag_handles(self):
+        root = Path(webapp.__file__).parent
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('heading.addEventListener("dragover"', script)
+        self.assertIn('heading.addEventListener("drop"', script)
+        self.assertIn("handle.draggable=true", script)
+        self.assertIn('event.dataTransfer.setData("application/x-native-action-ids",JSON.stringify(ids))', script)
+        self.assertIn("const actionDragPayload=event=>", script)
+        self.assertIn("const moveActionsToGroup=(ids,targetGroup)=>", script)
+        self.assertIn("state.selectedActionIds.has(a.id)?[...state.selectedActionIds]:[a.id]", script)
+        self.assertIn("moving.forEach(a=>a.group=group)", script)
+
 
 class NativeActionGroupManagementTests(unittest.TestCase):
     def test_action_list_supports_group_filter_collapse_multiselect_and_bulk_management(self):
