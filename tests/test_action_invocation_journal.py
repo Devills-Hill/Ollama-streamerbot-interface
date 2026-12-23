@@ -296,6 +296,12 @@ class InterruptedCandidateTemporaryDiagnosticsTests(unittest.TestCase):
             self.assertEqual(inventory["items"][0]["category"], "unverified")
             self.assertEqual(orphan.read_bytes(), payload)
 
+    def test_missing_recovery_directory_is_a_clear_inventory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "journal-recovery"
+            inventory = journal_module.inspect_interrupted_candidate_temps(missing)
+            self.assertEqual(inventory, {"status": "clear", "count": 0, "items": [], "truncated": False})
+
     def test_inventory_ignores_published_candidates_and_unrelated_files(self):
         with tempfile.TemporaryDirectory() as directory:
             recovery = Path(directory)
