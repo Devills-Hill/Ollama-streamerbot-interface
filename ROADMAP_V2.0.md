@@ -3824,3 +3824,8 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add unit coverage for single-outbox continuation and refusal when both components need repair; assert dashboard controls.
 - [ ] Add end-to-end API tests and crash/fault-injection tests at each continuation boundary, including replacement success with marker-write failure.
 - [ ] Execute focused coordinated-recovery, audit, outbox and webapp tests. No GitHub Actions.
+
+
+- [x] Add an audit-only continuation regression proving the exact original archive is restored while the already-verified outbox remains unchanged.
+- [x] Reject retained-audit fingerprint mismatches and unanchored audit tails rather than treating a trusted prefix as an exact component match.
+- [ ] Add authenticated API execution coverage for continuation preview and confirmation, including stopped-runtime enforcement and stale preview rejection.
