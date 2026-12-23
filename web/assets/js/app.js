@@ -6156,6 +6156,22 @@ void initialiseDashboardAccess();
  const checkpointVerifyButton=$("actions-recovery-checkpoint-verify");
  const checkpointVerifyStatus=$("actions-recovery-checkpoint-verify-status");
  const checkpointResult=$("actions-recovery-checkpoint-result");
+ const checkpointPinButton=$("actions-recovery-checkpoint-pin");
+ checkpointPinButton?.addEventListener("click",async()=>{
+  if(!checkpointInput||!checkpointInput.value.trim())return;
+  if(!window.confirm("Pin this independently retained checkpoint as the trusted recovery-chain anchor? Only proceed if this JSON came from a previously trusted external copy or receiver. This prevents the local audit chain from being restored behind this point."))return;
+  checkpointPinButton.disabled=true;
+  if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Validating and pinning trusted checkpoint…";
+  try{
+   let checkpoint;
+   try{checkpoint=JSON.parse(checkpointInput.value)}catch(_){throw new Error("Checkpoint must be valid JSON.")}
+   const result=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/anchor",{method:"POST",body:JSON.stringify({confirmation:"PIN_EXTERNAL_RECOVERY_CHECKPOINT",checkpoint})});
+   if(checkpointResult)checkpointResult.textContent=JSON.stringify(result,null,2);
+   if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Trusted anchor pinned · sequence "+result.anchor.sequence+" · "+result.anchor.head;
+   refreshCheckpointDeliveryStatus();
+  }catch(error){if(checkpointVerifyStatus)checkpointVerifyStatus.textContent="Checkpoint anchor pin failed: "+error.message}
+  finally{checkpointPinButton.disabled=false}
+ });
  checkpointExportButton?.addEventListener("click",async()=>{
   checkpointExportButton.disabled=true;
   if(checkpointExportStatus)checkpointExportStatus.textContent="Creating checkpoint from verified audit…";
@@ -6197,7 +6213,7 @@ void initialiseDashboardAccess();
   try{
    const state=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/delivery");
    const publisher=state.publisher||{},outbox=state.outbox||{};
-   const evidenceInventory=state.outbox_evidence||{};
+   const evidenceInventory=state.outbox_evidence||{};\n   const anchor=state.anchor||{};
    const evidenceRoot=$("actions-recovery-outbox-evidence-inventory");
    if(evidenceRoot){
     evidenceRoot.replaceChildren();
@@ -6277,7 +6293,7 @@ void initialiseDashboardAccess();
  checkpointDeliveryRetry?.addEventListener("click",async()=>{
   if(!window.confirm("Retry delivery of the latest verified recovery-audit checkpoint to the configured external HTTPS receiver?"))return;
   checkpointDeliveryRetry.disabled=true;
-  if(checkpointDeliveryStatus)checkpointDeliveryStatus.textContent="Delivering latest checkpoint…";
+  if(checkpointDeliveryStatus)checkpointDeliveryStatus.textContent="Trusted chain anchor: "+(anchor.status==="pinned"?"sequence "+anchor.sequence+" · "+String(anchor.head||"").slice(0,16)+"…":anchor.status==="not_pinned"?"not yet established":anchor.status||"unavailable")+" · "+"Delivering latest checkpoint…";
   try{
    await api("/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry",{
     method:"POST",body:JSON.stringify({confirmation:"RETRY_EXTERNAL_CHECKPOINT_DELIVERY"})
