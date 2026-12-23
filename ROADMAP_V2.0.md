@@ -4406,3 +4406,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Extend the recovery path to support a missing active library as well as a corrupt one, while still requiring the exact preview fingerprint and operator confirmation.
 - [x] Distinguish an absent backup from an empty valid backup; missing backup is never reported as recoverable.
+
+
+## Native Actions — reusable-set forensic preservation and operator recovery UI — December 24, 2026
+
+- [x] Before restoring a corrupt active library, preserve its exact bytes in a separate fingerprint-addressed evidence file with restrictive permissions.
+- [x] Verify preserved evidence bytes before replacing the active library; abort recovery if evidence preservation or verification fails.
+- [x] Return evidence filename and fingerprint in the successful recovery result; missing active libraries correctly produce no evidence file.
+- [x] Add an Actions editor recovery panel with read-only inspection, metadata-only preview, explicit confirmation phrase and a separate restore action.
+- [x] Refresh library state and recovery diagnostics after a successful restore; stale preview conflicts require a fresh inspection.
+- [x] Add regression coverage for exact evidence preservation and dashboard recovery controls.
+- [ ] Execute focused store/API/editor tests and browser-check evidence retention, corrupt/missing recovery, stale preview and no-backup behavior. No GitHub Actions.
