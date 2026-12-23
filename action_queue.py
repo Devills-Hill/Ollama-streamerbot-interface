@@ -69,7 +69,7 @@ class ActionQueueScheduler:
     def __init__(self, *, default_capacity: int = 100, default_workers: int = 1, invocation_journal: Any | None = None) -> None:
         self._validate_limits(default_capacity, default_workers)
         self._invocation_journal = invocation_journal
-        self._journal_degraded = False
+        self._journal_degraded = bool(getattr(invocation_journal, "unavailable", False))
         self._condition = threading.Condition(threading.RLock())
         self._queues: dict[str, _Queue] = {
             DEFAULT_QUEUE_ID: _Queue(DEFAULT_QUEUE_ID, default_capacity, default_workers)
