@@ -5867,6 +5867,7 @@ def test_twitch_user_banned_bounds_untrusted_reason_before_redaction():
     reason_field = next(part for part in result.split("; ")
                         if part.startswith("moderation_reason_untrusted="))
     assert len(reason_field.split("=", 1)[1]) <= 240
+    assert reason_field.endswith("A" * 240)
     assert "must-not-be-scanned.invalid" not in result
     assert "https://" not in result
 
