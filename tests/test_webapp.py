@@ -3481,6 +3481,7 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn("state.saveAllInFlight=true", save_all)
         self.assertIn('byId("actions-delete").disabled=true;byId("actions-duplicate").disabled=true', save_all)
         self.assertIn("state.saveAllInFlight=false", save_all)
+        self.assertIn("setEnabled(hasDashboardSession())", save_all)
         remove_start = script.index("const remove=async()=>")
         remove_end = script.index('byId("actions-save-subaction-set")', remove_start)
         self.assertIn("if(state.saveAllInFlight)", script[remove_start:remove_end])
