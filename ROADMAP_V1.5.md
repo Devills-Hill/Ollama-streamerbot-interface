@@ -380,3 +380,13 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] These tests have not been executed. No local/container runtime is available through the remote repository connector; no passing result is implied. Do not use GitHub Actions.
 - [ ] This slice intentionally does not expose a callback route or dashboard action yet. The callback must bind state to an authenticated dashboard session using a short-lived HttpOnly/SameSite cookie or equivalent server-side session binding, enforce the exact registered redirect URI, and reject OAuth error/malformed/duplicate parameters before the token exchange.
 - [ ] Next: implement the authenticated connect initiation and narrowly scoped OAuth callback/status/disconnect routes with callback-origin, session-binding and redirect-URI tests. Only then add the EventSub WebSocket transport.
+
+
+## OAuth storage validation hardening — December 23, 2026
+
+- [x] Tightened persisted Twitch user-token validation so JSON boolean values cannot pass as integer expiry timestamps when loading an existing token file. This matches the strict validation already applied when saving tokens.
+- [x] Added a regression test for a tampered token record containing `expires_at: true`.
+- [ ] The focused OAuth tests have not been executed.
+- [ ] Before adding browser callback routes, replace the single global pending OAuth transaction slot with bounded multi-transaction storage so separate dashboard sessions do not overwrite each other's state. Ensure invalid state/session attempts cannot consume another session's transaction, while valid transactions remain single-use and expire automatically.
+- [ ] The web application currently authenticates API requests with bearer auth or LAN mode; it has no demonstrated browser-session binding suitable for OAuth callback correlation. Do not expose connect/callback routes until a secure HttpOnly session-binding mechanism, exact configured redirect URI, callback origin/Host validation, and callback error handling have tests.
+- [ ] Next: design and test that session-binding/callback boundary first; only then add authenticated connect initiation, callback, status and disconnect controls. No live authorization or EventSub connection has been performed. No GitHub Actions were used.
