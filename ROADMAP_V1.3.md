@@ -171,3 +171,15 @@ Status: **Proposed architecture / not implemented.** Existing generic event subs
 - Regression assertions cover absent schema metadata, empty displayed schema/example, whole-payload suppression, generated-example/sibling-contract separation, adversarial connection/device/audio/routing/network/identity/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
 - [x] `Elgato.WaveLinkConnected` — field-level schema traceability refreshed as a safe opaque disposition.
 - Next sequential field-level audit: `Elgato.WaveLinkDisconnected`.
+
+
+## Overall progress snapshot — 2026-12-23
+
+- Repository status review performed against `develop`; this snapshot distinguishes documented inventory completion from release validation and proposed feature work.
+- **Documented Streamer.bot event inventory:** 539/539 unique documented events across 47 source groups have checked dispositions; zero unchecked events remain in the current canonical baseline. This is documentation/implementation-disposition coverage, not proof that every event has been accepted against a live provider instance.
+- **Backend connection:** user-supplied runtime logs confirm a successful backend container startup, Streamer.bot 1.0.7 connection, acknowledged subscriptions, OBS state reconciliation, and 6/6 capability discovery. These logs do not establish full regression or release acceptance.
+- **Validation still outstanding:** a clean full Python compile, full regression suite execution, targeted runtime checks, installed-instance catalogue drift review where available, and controlled live acceptance. Tests that are merely present in the repository are not counted as passing until executed.
+- **Native Commands & Redeems:** remains proposed architecture / not implemented. The six-step implementation sequence and acceptance criteria above remain the plan; discovery must remain silent until explicit configuration and enablement.
+- **Recent Actions execution work:** the latest `develop` commits include per-action queue fairness, worker-share/capacity reservation, and failure/cancellation isolation tests and implementation. Commit history alone does not establish that the user's requested full Streamer.bot-parity Actions workspace is complete; UI parity and end-to-end acceptance must be assessed separately.
+- **Release assessment:** V1.3 is not release-complete. Do not calculate overall completion as 100% from the completed 539-event inventory; integration, validation and the proposed Commands & Redeems subsystem remain separate gates.
+- No GitHub Actions are used or to be introduced.
