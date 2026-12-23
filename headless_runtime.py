@@ -24,6 +24,9 @@ from streamerbot_connection import StreamerBotConnection
 from streamerbot_provider_adapter import StreamerBotProviderAdapter
 from provider_registry import ProviderRegistry
 from provider_contracts import OutboundMessage
+from twitch_credentials import read_twitch_credentials
+from twitch_app_token import TwitchAppTokenProvider
+from twitch_helix import TwitchHelixClient
 from command_redeem_profiles import ProfileStore
 from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
@@ -107,6 +110,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.connection: StreamerBotConnection | None = None
         self.provider_adapter: StreamerBotProviderAdapter | None = None
         self.provider_registry = ProviderRegistry()
+        self._native_twitch_helix_client: TwitchHelixClient | None = None
+        self._native_twitch_credential_id = ""
         self._connection_generation = 0
         self._background_shutdown = threading.Event()
         self._lock = threading.RLock()
@@ -2148,11 +2153,31 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._generation_active = False
                     self._current_viewer = ""
 
+    def _get_native_twitch_helix_client(self) -> TwitchHelixClient:
+        """Build or reuse the direct Helix client without exposing credential material."""
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Native Twitch lookup is enabled but application credentials are not configured.")
+        client_id = credentials["client_id"]
+        if self._native_twitch_helix_client is None or self._native_twitch_credential_id != client_id:
+            token_provider = TwitchAppTokenProvider(self.data_dir)
+            self._native_twitch_helix_client = TwitchHelixClient(client_id, token_provider)
+            self._native_twitch_credential_id = client_id
+        return self._native_twitch_helix_client
+
     def resolve_twitch_user_id(self, username: str) -> str:
-        """Resolve a Twitch viewer through the active provider adapter."""
+        """Resolve a Twitch viewer through the explicitly selected identity source."""
         name = str(username or "").strip().lstrip("@")
         if not name or len(name) > 64:
             raise ValueError("A Twitch username is required to resolve the command viewer.")
+        settings = self.settings_provider()
+        if settings.get("native_twitch_viewer_lookup_enabled") is True:
+            # Do not silently fall back to an active-viewer catalogue: native Helix
+            # can resolve viewers who are not currently present in chat.
+            identity = self._get_native_twitch_helix_client().resolve_viewer(name)
+            if identity is None:
+                raise LookupError("The Twitch user could not be found.")
+            return identity.user_id
         if not self.connected.is_set():
             raise ConnectionError("The provider is not connected; cannot resolve the command viewer.")
         adapter = self._active_provider_adapter()
