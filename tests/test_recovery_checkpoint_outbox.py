@@ -217,7 +217,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             preview = sentinel.preview_restore(backup)
             collision = root / (".recovery-checkpoint-outbox-restore-" + "1" * 32 + ".tmp")
             collision.write_bytes(b"unowned")
-            with patch("recovery_checkpoint_outbox.secrets.token_hex", return_value="1" * 32):
+            with patch("secrets.token_hex", return_value="1" * 32):
                 with self.assertRaises(FileExistsError):
                     sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
             self.assertEqual(collision.read_bytes(), b"unowned")
