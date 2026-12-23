@@ -2837,6 +2837,7 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Preserve each queue's paused state during reconciliation and prevent worker dispatch from racing the batch update by holding the scheduler condition lock.
 - [x] Add an authenticated, origin-checked reconciliation endpoint restricted to the `live_persistence_mismatch` recovery state and an exact operator confirmation.
 - [x] Reapply the validated saved policy document to the running scheduler without restarting the runtime; keep the saved document unchanged and restore healthy/not-configured diagnostics on success.
+- [x] Retain the exact pre-failure live policy in bounded in-memory recovery state when rollback is blocked by active work; reconciliation merges this target with saved policies so even a previously unpersisted default policy can be restored. Block further policy edits until reconciliation completes.
 - [x] Add an Actions → Queues control visible only for the live/saved mismatch state, with explicit idle-queue and no-data-loss confirmation.
 - [x] Add regression coverage for batch validation, all-or-nothing behavior when any affected queue is busy, API gating and dashboard visibility.
 - [ ] Execute focused scheduler, queue-policy and webapp tests; verify reconciliation under concurrent submissions and in a running deployment. No GitHub Actions.
