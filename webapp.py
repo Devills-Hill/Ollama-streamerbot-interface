@@ -4280,23 +4280,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"updated": True, "queues": runtime.native_action_service.snapshot()["queues"]})
                 return
             if self.path == "/api/v1/actions/queues/policy-reset":
-                if payload != {"confirmation": "RESET_SAVED_QUEUE_POLICIES"}:
-                    self.send_json(400, {"error": "Explicit queue policy reset confirmation is required."})
+                with QUEUE_POLICY_LOCK:
+                    if payload != {"confirmation": "RESET_SAVED_QUEUE_POLICIES"}:
+                        self.send_json(400, {"error": "Explicit queue policy reset confirmation is required."})
+                        return
+                    with RUNTIME_LOCK:
+                        if QUEUE_POLICY_RECOVERY.get("status") != "recovery_error":
+                            self.send_json(409, {"error": "Queue policy reset is only available after a policy recovery error."})
+                            return
+                        try:
+                            QUEUE_POLICY_STORE.reset()
+                        except OSError:
+                            self.send_json(500, {"error": "Queue policies could not be reset safely."})
+                            return
+                        QUEUE_POLICY_RECOVERY.update({"status": "reset_pending_restart", "category": None})
+                        QUEUE_POLICY_RECOVERY_TARGET.clear()
+                    append_audit_event("native_action_queue_policy_reset")
+                    self.send_json(200, {"reset": True, "restart_required": True})
                     return
-                with RUNTIME_LOCK:
-                    if QUEUE_POLICY_RECOVERY.get("status") != "recovery_error":
-                        self.send_json(409, {"error": "Queue policy reset is only available after a policy recovery error."})
-                        return
-                    try:
-                        QUEUE_POLICY_STORE.reset()
-                    except OSError:
-                        self.send_json(500, {"error": "Queue policies could not be reset safely."})
-                        return
-                    QUEUE_POLICY_RECOVERY.update({"status": "reset_pending_restart", "category": None})
-                    QUEUE_POLICY_RECOVERY_TARGET.clear()
-                append_audit_event("native_action_queue_policy_reset")
-                self.send_json(200, {"reset": True, "restart_required": True})
-                return
             if self.path == "/api/v1/actions/queues/policy-apply-saved":
                 if payload != {"confirmation": "APPLY_SAVED_QUEUE_POLICIES"}:
                     self.send_json(400, {"error": "Exact saved-policy application confirmation is required."})
@@ -4371,40 +4372,41 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(200, {"repaired": True, "source": "live", "saved_queue_count": len(policies)})
                     return
             if self.path == "/api/v1/actions/queues/policy-reconcile":
-                if payload != {"confirmation": "RECONCILE_SAVED_QUEUE_POLICIES"}:
-                    self.send_json(400, {"error": "Exact queue policy reconciliation confirmation is required."})
+                with QUEUE_POLICY_LOCK:
+                    if payload != {"confirmation": "RECONCILE_SAVED_QUEUE_POLICIES"}:
+                        self.send_json(400, {"error": "Exact queue policy reconciliation confirmation is required."})
+                        return
+                    with RUNTIME_LOCK:
+                        runtime = RUNTIME
+                        recovery = dict(QUEUE_POLICY_RECOVERY)
+                        recovery_target = dict(QUEUE_POLICY_RECOVERY_TARGET)
+                    if recovery.get("status") != "recovery_error" or recovery.get("category") != "live_persistence_mismatch":
+                        self.send_json(409, {"error": "Reconciliation is only available for a live/saved policy mismatch."})
+                        return
+                    if runtime is None:
+                        self.send_json(409, {"error": "Start the runtime before reconciling saved queue policies."})
+                        return
+                    try:
+                        saved = QUEUE_POLICY_STORE.snapshot()["queues"]
+                        saved_by_id = {item["id"]: item for item in saved}
+                        saved_by_id.update(recovery_target)
+                        runtime.native_action_service.scheduler.configure_many(list(saved_by_id.values()))
+                    except QueueSchedulerError:
+                        self.send_json(409, {"error": "Affected queues must be idle. No queue policy was changed."})
+                        return
+                    except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+                        self.send_json(500, {"error": "Saved queue policies could not be reconciled safely."})
+                        return
+                    with RUNTIME_LOCK:
+                        QUEUE_POLICY_RECOVERY.update({"status": "healthy" if saved_by_id else "not_configured", "category": None})
+                        QUEUE_POLICY_RECOVERY_TARGET.clear()
+                    append_audit_event("native_action_queue_policy_reconciled")
+                    self.send_json(200, {
+                        "reconciled": True,
+                        "status": QUEUE_POLICY_RECOVERY["status"],
+                        "queues": runtime.native_action_service.snapshot()["queues"],
+                    })
                     return
-                with RUNTIME_LOCK:
-                    runtime = RUNTIME
-                    recovery = dict(QUEUE_POLICY_RECOVERY)
-                    recovery_target = dict(QUEUE_POLICY_RECOVERY_TARGET)
-                if recovery.get("status") != "recovery_error" or recovery.get("category") != "live_persistence_mismatch":
-                    self.send_json(409, {"error": "Reconciliation is only available for a live/saved policy mismatch."})
-                    return
-                if runtime is None:
-                    self.send_json(409, {"error": "Start the runtime before reconciling saved queue policies."})
-                    return
-                try:
-                    saved = QUEUE_POLICY_STORE.snapshot()["queues"]
-                    saved_by_id = {item["id"]: item for item in saved}
-                    saved_by_id.update(recovery_target)
-                    runtime.native_action_service.scheduler.configure_many(list(saved_by_id.values()))
-                except QueueSchedulerError:
-                    self.send_json(409, {"error": "Affected queues must be idle. No queue policy was changed."})
-                    return
-                except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
-                    self.send_json(500, {"error": "Saved queue policies could not be reconciled safely."})
-                    return
-                with RUNTIME_LOCK:
-                    QUEUE_POLICY_RECOVERY.update({"status": "healthy" if saved_by_id else "not_configured", "category": None})
-                    QUEUE_POLICY_RECOVERY_TARGET.clear()
-                append_audit_event("native_action_queue_policy_reconciled")
-                self.send_json(200, {
-                    "reconciled": True,
-                    "status": QUEUE_POLICY_RECOVERY["status"],
-                    "queues": runtime.native_action_service.snapshot()["queues"],
-                })
-                return
             if self.path == "/api/v1/actions/queues/configure":
                 with QUEUE_POLICY_LOCK:
                     with RUNTIME_LOCK:
