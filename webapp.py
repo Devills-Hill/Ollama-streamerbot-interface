@@ -2001,7 +2001,12 @@ class Handler(BaseHTTPRequestHandler):
         if len(length_headers) != 1 or not re.fullmatch(r"[0-9]{1,10}", length_headers[0]):
             raise ValueError("Request must contain exactly one valid Content-Length header")
         length = int(length_headers[0])
-        if length <= 0 or length > MAX_BODY:
+        body_limit = MAX_BODY
+        if self.path in {"/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/group/preview"}:
+            body_limit = 3 * 1024 * 1024
+        elif self.path == "/api/v1/actions/definitions/restore":
+            body_limit = 6 * 1024 * 1024
+        if length <= 0 or length > body_limit:
             raise ValueError("Request body is empty or too large")
         body = self.rfile.read(length)
         if len(body) != length:
