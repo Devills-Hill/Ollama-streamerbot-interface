@@ -3577,6 +3577,7 @@ class InterruptedInvocationRecoveryApiTests(unittest.TestCase):
         self.assertIn('api("/api/v1/actions/invocations")', script)
         self.assertIn('recovery.orphaned_restore_temps', script)
         self.assertIn("Interrupted journal-restore temporary files detected", script)
+        self.assertIn("The inventory is capped at 16 entries; additional matching files may exist.", script)
         self.assertIn("These files are unverified restore remnants, not active journals", script)
         self.assertIn("They are unverified and are not active journals", script)
         self.assertIn('api("/api/v1/actions/invocations/acknowledge"', script)
