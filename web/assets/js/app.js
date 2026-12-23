@@ -6213,7 +6213,8 @@ void initialiseDashboardAccess();
   try{
    const state=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/delivery");
    const publisher=state.publisher||{},outbox=state.outbox||{};
-   const evidenceInventory=state.outbox_evidence||{};\n   const anchor=state.anchor||{};
+   const evidenceInventory=state.outbox_evidence||{};
+   const anchor=state.anchor||{};
    const evidenceRoot=$("actions-recovery-outbox-evidence-inventory");
    if(evidenceRoot){
     evidenceRoot.replaceChildren();
