@@ -464,3 +464,11 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Confirmed the currently tracked-file audit and the historical-diff audit are distinct: a deleted file can still appear in its original commit diff even though it is absent from the current tree.
 - [ ] Continue sampling the remaining historical matches and, where possible, inspect the exact old tree/blob objects. A complete reachable-object scan still requires a local clone.
 - [ ] Local test-suite execution and deployment/volume validation remain outstanding. No GitHub Actions were used.
+
+
+### December 23, 2026 — Historical commit diff review expanded
+- [x] Inspected the next eight name-matching historical commits (search matches 9–16 of 20). They concern legacy GPU-selection tests, inference-specific settings, the retired model-evaluation harness, and historical documentation; these files/settings are not part of the current tracked-file scan.
+- [x] Inspected the final four name-matching commits (matches 17–20), including the original application introduction. This confirms the retired terminology is embedded in the earliest application/configuration history and later legacy tooling/documentation commits.
+- [x] Reviewed all 20 commits returned by the repository-scoped historical name search across the preceding and current passes. This is a review of matching commit diffs, not a scan of every historical tree/blob or every reachable Git object.
+- [ ] Historical object completeness still requires a local clone and scripted traversal; no destructive history rewrite is authorized or performed.
+- [ ] Run the local/container test suite and validate deployment/volume compatibility when a local checkout is available. No GitHub Actions were used.
