@@ -141,6 +141,38 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         self.assertAlmostEqual(scheduler._deadlines[key] - before, 6.25, delta=0.1)
         self.assertEqual(scheduler.snapshot()["next_fires"][0]["jitter_seconds"], 1.25)
 
+    def test_editing_interval_resets_existing_deadline_to_new_full_interval(self):
+        class Store:
+            def __init__(self):
+                self.definition = action(interval=5)
+            def snapshot(self):
+                return {"actions": [self.definition]}
+        store = Store()
+        submitted = []
+        scheduler = NativeActionTimerScheduler(
+            store, lambda *args, **kwargs: submitted.append(args) or "job")
+        scheduler._safety_check = lambda: True
+        key = ("timer-action", "timer-trigger")
+        scheduler._tick()
+        self.assertEqual(scheduler._interval_by_trigger[key], 5)
+
+        store.definition["triggers"][0]["config"]["interval_seconds"] = 60
+        scheduler._deadlines[key] = time.monotonic() - 1
+        scheduler._tick()
+
+        self.assertEqual(submitted, [])
+        self.assertEqual(scheduler._interval_by_trigger[key], 60)
+        self.assertGreater(scheduler._deadlines[key], time.monotonic() + 59)
+        snapshot = scheduler.snapshot()
+        self.assertEqual(snapshot["next_fires"][0]["interval_seconds"], 60)
+
+        store.definition["triggers"][0]["config"]["interval_seconds"] = 5
+        scheduler._deadlines[key] = time.monotonic() - 1
+        scheduler._tick()
+        self.assertEqual(submitted, [])
+        self.assertEqual(scheduler._interval_by_trigger[key], 5)
+        self.assertGreater(scheduler._deadlines[key], time.monotonic() + 4)
+
     def test_restart_resets_deadlines_and_waits_full_interval(self):
         class Store:
             def snapshot(self):
