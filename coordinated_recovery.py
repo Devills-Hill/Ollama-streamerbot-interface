@@ -81,7 +81,7 @@ def _build_coordinated_recovery_preview_locked(
         active_audit_check = audit_store.verify_checkpoint(trusted)
     except Exception:
         active_audit_check = {"matched": False}
-    audit_action = "keep_existing" if active_audit_check.get("matched") is True else "restore_from_archive"
+    audit_action = "keep_existing" if (active_audit_check.get("matched") is True and active_audit_check.get("checkpoint_is_current") is True) else "restore_from_archive"
 
     outbox_document, backup_id = RecoveryCheckpointOutbox._validate_backup(outbox_backup)
     pending = outbox_document["pending"]
@@ -188,3 +188,178 @@ def build_coordinated_recovery_preview(
             anchor_store=anchor_store,
             outbox=outbox,
         )
+
+
+import json
+import os
+import secrets
+import stat
+import threading
+from pathlib import Path
+
+_TRANSACTION_LOCK = threading.RLock()
+_TRANSACTION_MAX_BYTES = 16 * 1024
+_TRANSACTION_STATES = {"applying", "completed", "failed"}
+
+
+def _write_transaction_marker(path: str | Path, document: dict) -> None:
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = _audit_canonical(document) + b"\\n"
+    if len(payload) > _TRANSACTION_MAX_BYTES:
+        raise OSError("Coordinated recovery transaction marker exceeds its size limit.")
+    parent = target.parent
+    before = parent.lstat()
+    if stat.S_ISLNK(before.st_mode) or not stat.S_ISDIR(before.st_mode):
+        raise OSError("Coordinated recovery marker directory is unsafe.")
+    parent_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    temp_name = ".coordinated-recovery-" + secrets.token_hex(12) + ".tmp"
+    try:
+        opened = os.fstat(parent_fd)
+        if (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
+            raise OSError("Coordinated recovery marker directory changed.")
+        fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=parent_fd)
+        try:
+            view = memoryview(payload)
+            while view:
+                written = os.write(fd, view)
+                if written <= 0:
+                    raise OSError("Coordinated recovery marker write was incomplete.")
+                view = view[written:]
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        latest = parent.lstat()
+        if stat.S_ISLNK(latest.st_mode) or (latest.st_dev, latest.st_ino) != (opened.st_dev, opened.st_ino):
+            raise OSError("Coordinated recovery marker directory changed before publication.")
+        os.replace(temp_name, target.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+        temp_name = None
+        os.fsync(parent_fd)
+    finally:
+        if temp_name is not None:
+            try:
+                os.unlink(temp_name, dir_fd=parent_fd)
+                os.fsync(parent_fd)
+            except OSError:
+                pass
+        os.close(parent_fd)
+
+
+def read_coordinated_recovery_transaction(path: str | Path) -> dict:
+    target = Path(path)
+    try:
+        before = target.lstat()
+    except FileNotFoundError:
+        return {"status": "clear", "restart_required": False, "transaction_id": None}
+    if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode) or before.st_size > _TRANSACTION_MAX_BYTES:
+        return {"status": "unavailable", "restart_required": True, "category": "unsafe_or_oversized_marker"}
+    if os.name == "posix" and stat.S_IMODE(before.st_mode) & 0o077:
+        return {"status": "unavailable", "restart_required": True, "category": "unsafe_marker_permissions"}
+    fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        opened = os.fstat(fd)
+        if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
+            raise OSError("Coordinated recovery marker changed during open.")
+        raw = os.read(fd, _TRANSACTION_MAX_BYTES + 1)
+        after = os.fstat(fd)
+        if len(raw) != opened.st_size or len(raw) > _TRANSACTION_MAX_BYTES or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns):
+            raise OSError("Coordinated recovery marker changed during read.")
+    finally:
+        os.close(fd)
+    try:
+        document = json.loads(raw)
+        if (not isinstance(document, dict)
+                or set(document) != {"schema_version", "transaction_id", "preview_id", "status", "started_at", "updated_at", "components", "error_category"}
+                or type(document["schema_version"]) is not int or document["schema_version"] != 1
+                or not isinstance(document["transaction_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", document["transaction_id"])
+                or not isinstance(document["preview_id"], str) or not re.fullmatch(r"[0-9a-f]{64}", document["preview_id"])
+                or document["status"] not in _TRANSACTION_STATES
+                or not isinstance(document["components"], dict)
+                or set(document["components"]) != {"audit_chain", "checkpoint_outbox"}
+                or any(value not in {"not_started", "kept", "installed"} for value in document["components"].values())
+                or not isinstance(document["started_at"], str) or not isinstance(document["updated_at"], str)
+                or document["error_category"] is not None and not isinstance(document["error_category"], str)):
+            raise ValueError("Invalid coordinated recovery marker schema.")
+        return {**document, "restart_required": document["status"] != "completed"}
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError):
+        return {"status": "unavailable", "restart_required": True, "category": "marker_integrity_error"}
+
+
+def apply_coordinated_recovery(
+    archive: dict,
+    checkpoint: dict,
+    outbox_backup: dict,
+    preview_id: str,
+    *,
+    confirmed: bool,
+    marker_path: str | Path,
+    audit_store,
+    archive_recovery,
+    anchor_store,
+    outbox,
+) -> dict:
+    """Apply validated component restores under a durable incomplete-transaction gate.
+
+    The marker deliberately remains incomplete if either component fails or the
+    process crashes. This is not a globally atomic multi-file transaction.
+    """
+    if confirmed is not True or not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
+        raise ValueError("Exact coordinated recovery confirmation and preview identifier are required.")
+    with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+        prior = read_coordinated_recovery_transaction(marker_path)
+        if prior["status"] not in {"clear", "completed"}:
+            raise RecoveryAuditIntegrityError("An earlier coordinated recovery transaction is incomplete; manual recovery is required.")
+        preview = _build_coordinated_recovery_preview_locked(
+            archive, checkpoint, outbox_backup,
+            audit_store=audit_store, archive_recovery=archive_recovery,
+            anchor_store=anchor_store, outbox=outbox,
+        )
+        if not hmac.compare_digest(preview["preview_id"], preview_id):
+            raise RecoveryAuditIntegrityError("Coordinated recovery preview is stale.")
+        now = datetime.now().astimezone().isoformat()
+        transaction = {
+            "schema_version": 1,
+            "transaction_id": secrets.token_hex(16),
+            "preview_id": preview_id,
+            "status": "applying",
+            "started_at": now,
+            "updated_at": now,
+            "components": {"audit_chain": "not_started", "checkpoint_outbox": "not_started"},
+            "error_category": None,
+        }
+        _write_transaction_marker(marker_path, transaction)
+        try:
+            if preview["plan"]["audit_chain"] == "restore_from_archive":
+                audit_preview = archive_recovery.preview_restore(archive, checkpoint)
+                archive_recovery.restore(archive, checkpoint, audit_preview["preview_id"], confirmed=True)
+                transaction["components"]["audit_chain"] = "installed"
+            else:
+                transaction["components"]["audit_chain"] = "kept"
+            transaction["updated_at"] = datetime.now().astimezone().isoformat()
+            _write_transaction_marker(marker_path, transaction)
+
+            if preview["plan"]["checkpoint_outbox"] == "replace_from_backup":
+                outbox_preview = outbox.preview_restore(outbox_backup)
+                outbox.restore_backup(outbox_backup, outbox_preview["preview_id"], confirmed=True)
+                transaction["components"]["checkpoint_outbox"] = "installed"
+            else:
+                transaction["components"]["checkpoint_outbox"] = "kept"
+            transaction["updated_at"] = datetime.now().astimezone().isoformat()
+            transaction["status"] = "completed"
+            _write_transaction_marker(marker_path, transaction)
+        except Exception as exc:
+            transaction["updated_at"] = datetime.now().astimezone().isoformat()
+            transaction["error_category"] = "component_restore_failed"
+            try:
+                _write_transaction_marker(marker_path, transaction)
+            except OSError:
+                pass
+            raise
+        return {
+            "status": "completed",
+            "transaction_id": transaction["transaction_id"],
+            "components": dict(transaction["components"]),
+            "restart_required": True,
+            "replayed": False,
+            "atomic_across_files": False,
+        }
