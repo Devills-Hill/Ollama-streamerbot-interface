@@ -203,9 +203,23 @@ class ReusableSubactionSetStore:
                     raise ValueError("Active reusable-set storage is healthy; recovery is not permitted.")
             backup = ReusableSubactionSetStore(self.backup_path).snapshot()
             encoded = json.dumps(backup, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            evidence_path = None
+            if self.path.exists():
+                if self.path.is_symlink() or not self.path.is_file():
+                    raise ValueError("Unsafe active storage cannot be preserved for recovery.")
+                evidence_path = self.path.with_name(self.path.name + ".corrupt-" + fingerprint + ".evidence")
+                if evidence_path.exists():
+                    if evidence_path.is_symlink() or not evidence_path.is_file() or evidence_path.read_bytes() != active_bytes:
+                        raise ValueError("Existing corruption evidence does not match; recovery aborted.")
+                else:
+                    self._atomic_write_bytes(evidence_path, active_bytes)
+                    if evidence_path.read_bytes() != active_bytes:
+                        raise OSError("Corruption evidence verification failed; recovery aborted.")
             self._write(backup, preserve_current=False)
             return {"restored": True, "revision": backup["revision"], "set_count": len(backup["sets"]),
-                    "restored_fingerprint": hashlib.sha256(encoded).hexdigest()}
+                    "restored_fingerprint": hashlib.sha256(encoded).hexdigest(),
+                    "evidence_file": evidence_path.name if evidence_path else None,
+                    "evidence_fingerprint": fingerprint if evidence_path else None}
 
     def inspect(self) -> dict[str, Any]:
         """Return bounded, non-content diagnostics without modifying damaged data."""
