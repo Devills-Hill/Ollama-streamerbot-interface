@@ -12236,6 +12236,11 @@ def test_elgato_camera_hub_webcam_ar_lens_changed_is_opaque_and_source_isolated(
     result = event_context_from_data(payload, "CameraHubWebcamARLensChanged", "Elgato")
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamARLensChanged" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in ("No Schema Available", "subscription/logging only",
+                   "no payload properties", "required fields", "primitive types",
+                   "nullability", "identity roles", "Ignore the entire data object",
+                   "generated examples", "sibling event contracts"):
+        assert phrase in result
     for secret in (
         "wide", "Private lens", "private-lens-id", "injected-lens-id",
         "telephoto", "portrait", "private-filter", "Private webcam",
@@ -12260,6 +12265,11 @@ def test_elgato_camera_hub_webcam_ar_lens_changed_is_opaque_for_null_and_malform
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamARLensChanged" in result
         assert "no published WebSocket payload schema" in result
+        assert "Ignore the entire data object" in result
+        for phrase in ("No Schema Available", "required fields", "primitive types",
+                       "nullability", "identity roles", "generated examples",
+                       "sibling event contracts"):
+            assert phrase in result
 
 
 
