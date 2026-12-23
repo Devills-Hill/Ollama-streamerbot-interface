@@ -6193,6 +6193,15 @@ void initialiseDashboardAccess();
  const coordinatedRecoveryPreviewButton=$("actions-recovery-coordinated-preview");
  const coordinatedRecoveryStatus=$("actions-recovery-coordinated-status");
  const coordinatedRecoveryResult=$("actions-recovery-coordinated-result");
+ const coordinatedRecoveryApplyButton=$("actions-recovery-coordinated-apply");
+ let coordinatedRecoveryBundle=null,coordinatedRecoveryPreview=null;
+ const invalidateCoordinatedRecoveryPreview=()=>{
+  coordinatedRecoveryBundle=null;coordinatedRecoveryPreview=null;
+  if(coordinatedRecoveryApplyButton)coordinatedRecoveryApplyButton.disabled=true;
+ };
+ auditArchiveFile?.addEventListener("change",invalidateCoordinatedRecoveryPreview);
+ checkpointInput?.addEventListener("input",invalidateCoordinatedRecoveryPreview);
+ outboxInput?.addEventListener("input",invalidateCoordinatedRecoveryPreview);
  coordinatedRecoveryPreviewButton?.addEventListener("click",async()=>{
   if(!auditArchiveFile?.files?.length||!checkpointInput?.value.trim()||!outboxInput?.value.trim()){
    if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Select an audit archive, provide the independently pinned checkpoint, and paste the outbox backup above.";
@@ -6209,11 +6218,41 @@ void initialiseDashboardAccess();
     method:"POST",body:JSON.stringify({archive,checkpoint,outbox_backup})
    });
    const preview=response.preview;
+   coordinatedRecoveryBundle={archive,checkpoint,outbox_backup};
+   coordinatedRecoveryPreview=preview;
+   if(coordinatedRecoveryApplyButton)coordinatedRecoveryApplyButton.disabled=false;
    if(coordinatedRecoveryResult)coordinatedRecoveryResult.textContent=JSON.stringify(preview,null,2);
    if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Coordinated preview ready · audit: "+preview.plan.audit_chain+" · anchor: verified and retained · outbox: "+preview.plan.checkpoint_outbox+" · pending: "+preview.plan.pending_checkpoint_reconciliation+". Read-only; no files changed and no actions replayed.";
   }catch(error){
    if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Coordinated recovery preview blocked: "+error.message;
   }finally{coordinatedRecoveryPreviewButton.disabled=false}
+ });
+ coordinatedRecoveryApplyButton?.addEventListener("click",async()=>{
+  if(!coordinatedRecoveryBundle||!coordinatedRecoveryPreview)return;
+  const p=coordinatedRecoveryPreview;
+  const summary="Apply coordinated recovery?\\nAudit chain: "+p.plan.audit_chain+
+   "\\nTrusted anchor: keep existing verified anchor"+
+   "\\nCheckpoint outbox: "+p.plan.checkpoint_outbox+
+   "\\nPending checkpoint: "+p.plan.pending_checkpoint_reconciliation+
+   "\\n\\nEach component replacement is individually atomic with its own evidence preservation, but the three-file operation is NOT globally atomic. A durable transaction marker blocks checkpoint delivery if the process stops part-way through. A backend restart is required after completion.";
+  if(!window.confirm(summary))return;
+  const phrase=window.prompt("Type APPLY_COORDINATED_RECOVERY to authorize this exact preview:");
+  if(phrase!=="APPLY_COORDINATED_RECOVERY")return;
+  coordinatedRecoveryApplyButton.disabled=true;
+  if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Applying coordinated recovery. Do not stop or restart the application until the result is reported…";
+  try{
+   const result=await api("/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply",{
+    method:"POST",body:JSON.stringify({
+     ...coordinatedRecoveryBundle,preview_id:p.preview_id,confirmation:phrase
+    })
+   });
+   if(coordinatedRecoveryResult)coordinatedRecoveryResult.textContent=JSON.stringify(result,null,2);
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Coordinated recovery completed. Both component states are recorded. Restart the backend before resuming normal operation. No actions or checkpoint sends were replayed.";
+   invalidateCoordinatedRecoveryPreview();
+  }catch(error){
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Coordinated recovery failed or is incomplete. Keep the application stopped, preserve all stores and evidence, inspect the transaction status, and do not retry blindly: "+error.message;
+   invalidateCoordinatedRecoveryPreview();
+  }
  });
  auditArchiveRestoreButton?.addEventListener("click",async()=>{
   if(!validatedAuditArchivePreview)return;
