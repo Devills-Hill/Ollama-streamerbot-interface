@@ -330,6 +330,9 @@ def apply_coordinated_recovery(
             "error_category": None,
         }
         _write_transaction_marker(marker_path, transaction)
+        # Freeze further audit appends immediately after the durable transaction
+        # intent is published. The caller must restart before normal operation.
+        audit_store.require_restart_after_restore()
         try:
             if preview["plan"]["audit_chain"] == "restore_from_archive":
                 audit_preview = archive_recovery.preview_restore(archive, checkpoint)
