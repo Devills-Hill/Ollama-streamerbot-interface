@@ -8,6 +8,7 @@ from twitch_eventsub import (
     EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     normalize_chat_notification, normalize_stream_lifecycle_notification,
+    normalize_follow_notification, build_follow_subscription,
     build_stream_lifecycle_subscription, parse_eventsub_frame,
     TwitchEventSubWebSocketClient, _ReconnectRequested,
 )
@@ -54,6 +55,28 @@ class TwitchEventSubTests(unittest.TestCase):
                 "message": {"text": "hello"},
             }},
         }
+
+    def follow_frame(self):
+        return {
+            "metadata": {"message_id": "follow-1", "message_type": "notification",
+                         "subscription_type": "channel.follow"},
+            "payload": {"event": {"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                                  "user_login": "viewer", "user_name": "Viewer",
+                                  "followed_at": "2026-12-23T12:00:00Z"}},
+        }
+
+    def test_follow_subscription_v2_and_normalization(self):
+        body = build_follow_subscription(
+            broadcaster_user_id="channel-1", moderator_user_id="bot-1", session_id="session-1",
+        )
+        self.assertEqual(body["version"], "2")
+        self.assertEqual(body["condition"]["moderator_user_id"], "bot-1")
+        event = normalize_follow_notification(self.follow_frame(), broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.follow")
+        self.assertEqual(event.actor_id, "viewer-1")
+        self.assertEqual(event.delivery_id, "follow-1")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_follow_notification(self.follow_frame(), broadcaster_user_id="other")
 
     def test_parse_validates_json_envelope_and_frame_size(self):
         parsed = parse_eventsub_frame(json.dumps(self.frame()))
