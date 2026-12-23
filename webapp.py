@@ -2560,6 +2560,8 @@ class Handler(BaseHTTPRequestHandler):
                             or parsed_origin.hostname.casefold() != parsed_host.hostname.casefold()
                             or (parsed_origin.port or 80) != (parsed_host.port or 80)):
                         raise TwitchOAuthBrowserError("Twitch authorization must be started from this local dashboard.")
+                    if read_twitch_credentials(DATA_DIR) is None:
+                        raise TwitchUserOAuthError("Twitch application credentials are not configured.")
                     redirect_uri = validate_redirect_uri(TWITCH_OAUTH_REDIRECT_URI)
                     parsed_redirect = urlsplit(redirect_uri)
                     if (parsed_redirect.scheme != parsed_origin.scheme
