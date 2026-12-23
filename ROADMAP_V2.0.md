@@ -4402,3 +4402,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Restore without rotating corrupt active bytes over the last-good backup; emit a coarse audit event for successful recovery.
 - [x] Add regression coverage for backup rotation, explicit recovery, invalid confirmation, stale fingerprints and healthy-store protection.
 - [ ] Execute focused store/API tests and browser-check preview/restore against corrupt, missing, stale and valid storage. Consider preserving corrupt active bytes separately before restoration and adding an operator-visible recovery panel. No GitHub Actions.
+
+
+- [x] Extend the recovery path to support a missing active library as well as a corrupt one, while still requiring the exact preview fingerprint and operator confirmation.
+- [x] Distinguish an absent backup from an empty valid backup; missing backup is never reported as recoverable.
