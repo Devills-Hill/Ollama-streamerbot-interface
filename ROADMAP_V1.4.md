@@ -505,3 +505,9 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Added static UI contract regression tests for the delete action, confirmation, revision guard and unsaved-draft behavior.
 - [ ] Execute the focused webapp tests and browser-level interaction checks. These changes have not been run in the local/container test environment during this remote session.
 - [ ] Provider delivery identity, public dispatch, redeem event contract, bounded diagnostics/history, migration acceptance and live verification remain open. No GitHub Actions were used.
+
+
+### Platform-independence handoff — 2026-12-23
+
+- [x] V1.5 now has an initial provider-neutral contract module and focused contract tests, tracked in `ROADMAP_V1.5.md`.
+- [ ] This does not complete V1.4 or authorize retiring its current Streamer.bot-backed path. V1.4 test execution, validated command/redeem event contracts, live delivery identity and controlled acceptance remain release gates.
