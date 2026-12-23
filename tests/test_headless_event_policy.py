@@ -14293,6 +14293,13 @@ def test_elgato_camera_hub_webcam_sharpness_changed_is_opaque_and_source_isolate
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamSharpnessChanged" in result
     assert "no published WebSocket payload schema" in result
+    for boundary in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "ignore the entire data object",
+        "generated examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert boundary in result
     for secret in (
         "91", "0.91", "True", "percent", "0-100", "soft", "sharp",
         "aggressive", "4K", "75", "44", "55", "Private camera",
