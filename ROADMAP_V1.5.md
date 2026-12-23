@@ -1065,3 +1065,16 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Tests are committed but have not been executed in this remote session. Browser verification and native EventSub lifecycle acceptance remain outstanding.
 - [ ] Important safety boundary: stream.offline trigger matching does not relax the runtime's live-stream execution gate; offline actions require a separately reviewed lifecycle execution policy before they can run while offline.
 - [ ] Next: design the narrow lifecycle execution policy for offline-only actions, then continue native moderation sub-actions behind explicit provider capability and authorization checks. No GitHub Actions.
+
+
+### Native Actions — restricted offline lifecycle execution policy — December 23, 2026
+
+- [x] Add an explicit opt-in `offline_safe` action option, default false and strictly boolean.
+- [x] Permit Stream Offline triggers only for actions opted into offline-safe execution.
+- [x] Restrict offline-safe definitions to local-only delay, variable, random-number, log and nested group primitives; reject chat output and nested action invocation to prevent indirect external effects.
+- [x] Add a separate runtime safety gate requiring confirmed offline state, active provider connection, current session generation, global action execution permission, Offline test mode disabled and emergency stop inactive.
+- [x] Dispatch native Twitch Stream Offline events only after the runtime has committed the offline state and advanced the session generation.
+- [x] Add regression coverage for option validation, safe/unsafe action filtering, nested action rejection and runtime interlocks.
+- [ ] Tests have been committed but not executed in this remote session. Browser verification and native EventSub lifecycle acceptance remain outstanding.
+- [ ] Offline-safe actions intentionally cannot send chat, invoke other actions or perform provider operations. Expand only after each new operation has an explicit offline safety classification and dedicated tests. No GitHub Actions.
+- [ ] Next: native moderation sub-actions, beginning with a capability/authorization design and no implicit permission escalation.
