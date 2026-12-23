@@ -12931,6 +12931,13 @@ def test_elgato_camera_hub_webcam_flipped_is_opaque_and_source_isolated():
     result = event_context_from_data(payload, "CameraHubWebcamFlipped", "Elgato")
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamFlipped" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "No payload properties", "required fields",
+        "primitive types", "nullability", "identity roles",
+        "Ignore the entire data object", "opaque and silent",
+        "Action trigger variables", "generated examples", "sibling event",
+    ):
+        assert phrase in result
     for secret in (
         "True", "horizontal", "flipped", "portrait", "180", "vertical", "False",
         "Private camera", "private-camera-id", "Private webcam", "private-webcam-id",
