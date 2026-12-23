@@ -9845,3 +9845,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added exhaustive field-by-field regression coverage for all retained schema-backed values. Existing adversarial tests cover nullability, malformed types, injected non-schema roles, URL withholding and exact source isolation. No production policy code change was necessary.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.NewSubscriber`.
+
+### V1.3 field-level audit reconciliation — `YouTube.NewSubscriber` (trust-boundary verification)
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/new-subscriber. Confirmed draft-04 `YouTubeNewSubscriberEvent`; root and `YouTubeBaseUser` set `additionalProperties:false` and contain no machine-readable JSON Schema `required` arrays. Root properties are boolean `isTest` and nullable `user`.
+- `YouTubeBaseUser` contains nullable string `id/login/name/url/profileImageUrl`, string `type`, and boolean `isOwner/isModerator/isSponsor/isVerified`. Rendered Properties “required” labels are not treated as machine-readable requiredness. The generated JSONSchemaFaker example is synthetic, not a live packet.
+- Role map: `data.user` is the nullable event-associated subscriber. No separate broadcaster, recipient, gifter or moderator actor is defined. The New Subscriber Action trigger variables are not WebSocket payload schema.
+- Reconciled the helper against every retained schema field: subscriber identity/type, all four role flags and `isTest` already carry explicit `UNTRUSTED` labels. No production policy change was necessary. URL/email-shaped text is redacted; profile/image URLs and undeclared properties are withheld. Booleans require actual booleans; malformed/null identity remains unknown.
+- Added exhaustive field-level regression coverage for all retained schema-backed values, supplementing existing nullable/malformed-type, injected-role and exact-source isolation tests.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.PollClosed`.
