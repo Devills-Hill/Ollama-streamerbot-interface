@@ -120,9 +120,12 @@ def validate_profile(value: Any) -> dict[str, Any]:
     destination = value.get("output_destination", "default")
     if destination not in {"default", "twitch", "youtube", "kick"}:
         raise ValueError("Unsupported output destination.")
+    enabled = value.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ValueError("enabled must be a boolean.")
     normalized = {
         "schema_version": PROFILE_SCHEMA_VERSION, "id": profile_id, "kind": kind,
-        "display_name": display_name.strip(), "enabled": value.get("enabled", False) is True,
+        "display_name": display_name.strip(), "enabled": enabled,
         "mode": mode, "prompt": prompt, "template": template, "handler": handler,
         "cooldown_seconds": _bounded_int(value.get("cooldown_seconds", 0), "cooldown_seconds", 0, 86400),
         "per_user_cooldown_seconds": _bounded_int(value.get("per_user_cooldown_seconds", 0), "per_user_cooldown_seconds", 0, 86400),
