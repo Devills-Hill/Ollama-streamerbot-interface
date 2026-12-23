@@ -1,3 +1,11 @@
+## Development update — Misc.ProcessStarted dispatcher restoration — 2026-12-23
+
+- Final review of the affected dispatcher region found the earlier line-removal operation had also displaced the `Misc.ProcessStarted` condition, leaving its policy return orphaned after `SpeechToText.Log`.
+- Restored the exact-source `misc/processstarted` condition immediately above its existing opaque-policy return. This retains the original policy text and ensures the branch is reachable only for its matching source/event pair.
+- Source fix commit: 82d9c47a20630dedf2ce7df25d65b6413a30206b.
+- A complete `py_compile` and regression run remain required on the user's rebuilt container; no successful validation is claimed yet.
+- No GitHub Actions are used.
+
 ## Development update — Shopify policy return indentation follow-up — 2026-12-23
 
 - Follow-up inspection of the Shopify dispatcher repair found the two moved `return` statements had lost their function-block indentation, and an extra displaced `OrderCreated` return remained after the SpeechToText branch.
