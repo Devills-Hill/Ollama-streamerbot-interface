@@ -1762,6 +1762,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "native_action_invocation_verified_backup_candidate_created",
         "native_action_invocation_evidence_checksum_mismatch",
         "native_action_invocation_journal_restore_started",
+        "native_action_invocation_journal_restore_aborted",
         "native_action_invocation_journal_restored",
         "native_action_invocation_journal_restore_durability_uncertain",
         "native_action_invocation_journal_restore_temp_cleanup_failed",
@@ -4791,7 +4792,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, ValueError, TypeError):
                     self.send_json(409, {"error": "A repair candidate could not be created safely."})
                     return
-                append_audit_event("native_action_invocation_repair_candidate_created", {"candidate_filename": result["filename"], "candidate_sha256": result["sha256"], "outcome": "candidate_created", "replayed": False})
+                append_audit_event("native_action_invocation_repair_candidate_created", {"filename": payload["filename"], "sha256": result["sha256"], "candidate_filename": result["filename"], "candidate_sha256": result["sha256"], "outcome": "candidate_created", "replayed": False})
                 self.send_json(201, result)
                 return
             if self.path == "/api/v1/actions/invocations/restore":
@@ -4843,12 +4844,14 @@ class Handler(BaseHTTPRequestHandler):
                                 if (runtime_state.get("running") is True or not scheduler.is_stopped
                                         or lifecycle.get("pending_jobs", 0) or lifecycle.get("running_jobs", 0)
                                         or lifecycle.get("workers_alive", 0)):
+                                    append_audit_event("native_action_invocation_journal_restore_aborted", {"candidate_filename": payload["filename"], "candidate_sha256": preview["sha256"], "outcome": "runtime_shutdown_incomplete", "replayed": False})
                                     self.send_json(409, {"error": "Runtime shutdown is incomplete; journal installation was not attempted. Resolve active workers and retry after refreshing the preview."})
                                     return
                             # Shutdown can take time; bind confirmation to a second
                             # fresh read so edits during shutdown invalidate it.
                             final_preview = journal_restore_preview(DATA_DIR, active_path, payload["filename"])
                             if final_preview["preview_id"] != payload["preview_id"]:
+                                append_audit_event("native_action_invocation_journal_restore_aborted", {"candidate_filename": payload["filename"], "candidate_sha256": final_preview["sha256"], "outcome": "preview_changed_during_shutdown", "replayed": False})
                                 self.send_json(409, {"error": "Journal evidence or active journal changed while stopping the runtime. Refresh the preview."})
                                 return
                             result = restore_journal_evidence(
@@ -4884,6 +4887,7 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     except Exception as exc:
                         LOG.warning("Invocation journal restoration aborted safely: %s", type(exc).__name__)
+                        append_audit_event("native_action_invocation_journal_restore_aborted", {"candidate_filename": payload["filename"], "outcome": "aborted_before_confirmed_install", "error_category": type(exc).__name__, "replayed": False})
                         self.send_json(409, {"error": "Validated journal restoration failed before installation. The preserved evidence remains unchanged; restart is still required."})
                         return
                 append_audit_event("native_action_invocation_journal_restored", {"candidate_filename": result["filename"], "candidate_sha256": result["sha256"], **({"backup_filename": result["active_backup"]["filename"], "backup_sha256": result["active_backup"]["sha256"]} if result.get("active_backup") else {}), "outcome": "installed_durability_confirmed", "replayed": False})
