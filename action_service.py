@@ -296,6 +296,12 @@ class NativeActionService:
 
         frozen_context.metadata["_native_action_safety_check"] = safety_check
 
+        job_reference: list[str] = []
+        def report_progress(progress: dict[str, Any]) -> None:
+            if job_reference:
+                self.scheduler.update_progress(job_reference[0], progress)
+        frozen_context.metadata["_native_action_progress"] = report_progress
+
         def run(cancellation: threading.Event) -> Any:
             if safety_check() is not True:
                 raise PermissionError("Runtime safety interlocks changed before execution.")
@@ -304,10 +310,12 @@ class NativeActionService:
         with self._scheduler_lock:
             if self._scheduler_stopped:
                 raise QueueSchedulerError("Native action service is stopped.")
-            return self.scheduler.submit(
+            job_id = self.scheduler.submit(
                 action_id, run, queue_id=queue_id,
                 allow_concurrent=action.get("options", {}).get("concurrent") is True,
             )
+            job_reference.append(job_id)
+            return job_id
 
     @staticmethod
     def _offline_safe_definition(action: Mapping[str, Any] | None) -> bool:
