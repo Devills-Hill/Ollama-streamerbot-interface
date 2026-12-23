@@ -1,0 +1,330 @@
+"""Secure Twitch user OAuth transaction and token lifecycle primitives.
+
+This module deliberately has no web-server dependency. The HTTP callback and
+dashboard integration are a later, separately tested layer.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import secrets
+import stat
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode
+
+import requests
+
+from twitch_credentials import read_twitch_credentials
+
+AUTHORIZE_URL = "https://id.twitch.tv/oauth2/authorize"
+TOKEN_URL = "https://id.twitch.tv/oauth2/token"
+REVOKE_URL = "https://id.twitch.tv/oauth2/revoke"
+VALIDATE_URL = "https://id.twitch.tv/oauth2/validate"
+REQUIRED_CHAT_SCOPES = frozenset({"user:read:chat", "user:write:chat"})
+_TIMEOUT = (5, 15)
+_MAX_TOKEN_BYTES = 32 * 1024
+_MAX_TRANSACTION_BYTES = 16 * 1024
+_TRANSACTION_FILE = "twitch-oauth-pending.json"
+_TOKEN_FILE = "twitch-user-token.json"
+
+
+class TwitchUserOAuthError(RuntimeError):
+    """Sanitized user OAuth failure."""
+
+
+def _atomic_private_json(path: Path, payload: dict[str, Any], max_bytes: int) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if path.is_symlink():
+        raise ValueError("OAuth storage must not be a symbolic link.")
+    raw = (json.dumps(payload, separators=(",", ":"), sort_keys=True) + "\n").encode()
+    if len(raw) > max_bytes:
+        raise ValueError("OAuth storage exceeds its size limit.")
+    fd, temporary = tempfile.mkstemp(prefix=".twitch-oauth-", dir=path.parent)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        os.chmod(path, 0o600)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def _read_private_json(path: Path, max_bytes: int) -> dict[str, Any] | None:
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(path, flags)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise ValueError("OAuth storage must be a regular, non-symlink file.") from exc
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > max_bytes:
+            raise ValueError("OAuth storage file is invalid.")
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1
+            raw = handle.read(max_bytes + 1)
+        if len(raw) > max_bytes:
+            raise ValueError("OAuth storage exceeds its size limit.")
+        value = json.loads(raw.decode("utf-8"))
+        if not isinstance(value, dict):
+            raise ValueError("OAuth storage has an invalid shape.")
+        return value
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("OAuth storage is unreadable.") from exc
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
+class TwitchOAuthTransactionStore:
+    """Single-use, short-lived OAuth state and PKCE verifier storage."""
+
+    def __init__(self, data_dir: Path, *, clock=time.time, ttl_seconds: int = 600):
+        self.path = Path(data_dir) / _TRANSACTION_FILE
+        self.clock = clock
+        self.ttl_seconds = max(60, min(int(ttl_seconds), 900))
+        self._lock = threading.Lock()
+
+    def create(self, *, session_binding: str) -> dict[str, str]:
+        if not isinstance(session_binding, str) or not 32 <= len(session_binding) <= 256:
+            raise ValueError("A strong dashboard session binding is required.")
+        state = secrets.token_urlsafe(32)
+        verifier = secrets.token_urlsafe(64)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        with self._lock:
+            _atomic_private_json(self.path, {
+                "state": state,
+                "verifier": verifier,
+                "session_binding_hash": hashlib.sha256(session_binding.encode()).hexdigest(),
+                "expires_at": int(self.clock()) + self.ttl_seconds,
+            }, _MAX_TRANSACTION_BYTES)
+        return {"state": state, "code_challenge": challenge, "code_challenge_method": "S256"}
+
+    def consume(self, *, state: str, session_binding: str) -> str:
+        if not isinstance(state, str) or not state or not isinstance(session_binding, str):
+            raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
+        with self._lock:
+            record = _read_private_json(self.path, _MAX_TRANSACTION_BYTES)
+            self.path.unlink(missing_ok=True)
+        if not isinstance(record, dict):
+            raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
+        expected_binding = hashlib.sha256(session_binding.encode()).hexdigest()
+        if (not secrets.compare_digest(str(record.get("state", "")), state)
+                or not secrets.compare_digest(str(record.get("session_binding_hash", "")), expected_binding)
+                or not isinstance(record.get("expires_at"), int)
+                or record["expires_at"] < int(self.clock())
+                or not isinstance(record.get("verifier"), str)):
+            raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
+        return record["verifier"]
+
+
+class TwitchUserTokenStore:
+    """Private atomic storage for rotating Twitch user access/refresh tokens."""
+
+    def __init__(self, data_dir: Path):
+        self.path = Path(data_dir) / _TOKEN_FILE
+        self._lock = threading.RLock()
+
+    def read(self) -> dict[str, Any] | None:
+        with self._lock:
+            record = _read_private_json(self.path, _MAX_TOKEN_BYTES)
+            if record is None:
+                return None
+            required = {"access_token", "refresh_token", "expires_at", "scopes", "user_id", "login"}
+            if (set(record) != required or not all(isinstance(record.get(k), str) and record[k] for k in
+                    ("access_token", "refresh_token", "user_id", "login"))
+                    or not isinstance(record.get("expires_at"), int)
+                    or not isinstance(record.get("scopes"), list)
+                    or not all(isinstance(scope, str) for scope in record["scopes"])):
+                raise ValueError("Twitch user token storage has an invalid format.")
+            return record
+
+    def save(self, payload: object) -> None:
+        if not isinstance(payload, dict) or set(payload) != {
+            "access_token", "refresh_token", "expires_at", "scopes", "user_id", "login"
+        }:
+            raise ValueError("Twitch user token payload is invalid.")
+        if any(not isinstance(payload.get(key), str) or not payload[key] or len(payload[key]) > 8192
+               for key in ("access_token", "refresh_token", "user_id", "login")):
+            raise ValueError("Twitch user token fields are invalid.")
+        if any(ord(ch) < 33 for key in ("access_token", "refresh_token", "user_id", "login") for ch in payload[key]):
+            raise ValueError("Twitch user token fields are invalid.")
+        if (not isinstance(payload.get("expires_at"), int) or isinstance(payload["expires_at"], bool)
+                or not isinstance(payload.get("scopes"), list)
+                or len(payload["scopes"]) > 64
+                or not all(isinstance(scope, str) and 1 <= len(scope) <= 128 for scope in payload["scopes"])):
+            raise ValueError("Twitch user token metadata is invalid.")
+        with self._lock:
+            _atomic_private_json(self.path, payload, _MAX_TOKEN_BYTES)
+
+    def clear(self) -> None:
+        with self._lock:
+            if self.path.is_symlink():
+                raise ValueError("OAuth storage must not be a symbolic link.")
+            self.path.unlink(missing_ok=True)
+
+    def status(self) -> dict[str, Any]:
+        record = self.read()
+        if record is None:
+            return {"connected": False, "user_id": None, "login": None, "scopes": []}
+        return {
+            "connected": True,
+            "user_id": record["user_id"],
+            "login": record["login"],
+            "scopes": list(record["scopes"]),
+            "missing_chat_scopes": sorted(REQUIRED_CHAT_SCOPES - set(record["scopes"])),
+        }
+
+
+class TwitchUserOAuthClient:
+    """Authorization-code exchange, validation, refresh and revocation."""
+
+    def __init__(self, data_dir: Path, *, session=None, clock=time.time):
+        self.data_dir = Path(data_dir)
+        self.session = session or requests.Session()
+        self.clock = clock
+        self.store = TwitchUserTokenStore(data_dir)
+        self._refresh_lock = threading.Lock()
+
+    def authorization_url(self, *, redirect_uri: str, state: str, code_challenge: str) -> str:
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise TwitchUserOAuthError("Twitch application credentials are not configured.")
+        if not isinstance(redirect_uri, str) or not redirect_uri.startswith(("http://", "https://")):
+            raise ValueError("A registered absolute OAuth redirect URI is required.")
+        if not isinstance(state, str) or len(state) < 32 or not isinstance(code_challenge, str) or len(code_challenge) != 43:
+            raise ValueError("OAuth state and PKCE challenge are invalid.")
+        query = urlencode({
+            "client_id": credentials["client_id"],
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": " ".join(sorted(REQUIRED_CHAT_SCOPES)),
+            "state": state,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+        })
+        return AUTHORIZE_URL + "?" + query
+
+    def exchange_code(self, *, code: str, redirect_uri: str, verifier: str) -> dict[str, Any]:
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise TwitchUserOAuthError("Twitch application credentials are not configured.")
+        if not all(isinstance(value, str) and value for value in (code, redirect_uri, verifier)):
+            raise ValueError("OAuth authorization response is incomplete.")
+        try:
+            response = self.session.post(TOKEN_URL, data={
+                "client_id": credentials["client_id"], "client_secret": credentials["client_secret"],
+                "code": code, "grant_type": "authorization_code", "redirect_uri": redirect_uri,
+                "code_verifier": verifier,
+            }, timeout=_TIMEOUT)
+            if response.status_code != 200:
+                raise TwitchUserOAuthError("Twitch authorization-code exchange was rejected.")
+            payload = response.json()
+        except TwitchUserOAuthError:
+            raise
+        except (requests.RequestException, ValueError, TypeError):
+            raise TwitchUserOAuthError("Twitch authorization-code exchange failed.") from None
+        return self._validate_and_store(payload)
+
+    def _validate_and_store(self, payload: Any) -> dict[str, Any]:
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None or not isinstance(payload, dict):
+            raise TwitchUserOAuthError("Twitch token response is invalid.")
+        access = payload.get("access_token")
+        refresh = payload.get("refresh_token")
+        expires = payload.get("expires_in")
+        scopes = payload.get("scope")
+        if (not isinstance(access, str) or not access or not isinstance(refresh, str) or not refresh
+                or not isinstance(expires, int) or isinstance(expires, bool) or expires <= 0
+                or not isinstance(scopes, list) or not all(isinstance(s, str) for s in scopes)):
+            raise TwitchUserOAuthError("Twitch token response is invalid.")
+        try:
+            response = self.session.get(VALIDATE_URL, headers={"Authorization": "OAuth " + access}, timeout=_TIMEOUT)
+            if response.status_code != 200:
+                raise TwitchUserOAuthError("Twitch user token validation failed.")
+            validated = response.json()
+        except TwitchUserOAuthError:
+            raise
+        except (requests.RequestException, ValueError, TypeError):
+            raise TwitchUserOAuthError("Twitch user token validation failed.") from None
+        if (not isinstance(validated, dict) or validated.get("client_id") != credentials["client_id"]
+                or not isinstance(validated.get("user_id"), str) or not validated["user_id"]
+                or not isinstance(validated.get("login"), str) or not validated["login"]
+                or not isinstance(validated.get("scopes"), list)
+                or not REQUIRED_CHAT_SCOPES.issubset(set(validated["scopes"]))
+                or not REQUIRED_CHAT_SCOPES.issubset(set(scopes))):
+            raise TwitchUserOAuthError("Twitch account authorization is missing required chat permissions.")
+        record = {
+            "access_token": access, "refresh_token": refresh,
+            "expires_at": int(self.clock()) + expires,
+            "scopes": sorted(set(validated["scopes"])),
+            "user_id": validated["user_id"], "login": validated["login"],
+        }
+        self.store.save(record)
+        return self.store.status()
+
+    def get_valid_access_token(self) -> str:
+        with self._refresh_lock:
+            record = self.store.read()
+            if record is None:
+                raise TwitchUserOAuthError("A Twitch bot account has not been connected.")
+            if record["expires_at"] > int(self.clock()) + 120:
+                return record["access_token"]
+            credentials = read_twitch_credentials(self.data_dir)
+            if credentials is None:
+                raise TwitchUserOAuthError("Twitch application credentials are not configured.")
+            try:
+                response = self.session.post(TOKEN_URL, data={
+                    "client_id": credentials["client_id"], "client_secret": credentials["client_secret"],
+                    "grant_type": "refresh_token", "refresh_token": record["refresh_token"],
+                }, timeout=_TIMEOUT)
+                if response.status_code != 200:
+                    raise TwitchUserOAuthError("Twitch user token refresh was rejected; reconnect the bot account.")
+                payload = response.json()
+            except TwitchUserOAuthError:
+                raise
+            except (requests.RequestException, ValueError, TypeError):
+                raise TwitchUserOAuthError("Twitch user token refresh failed.") from None
+            # Twitch rotates refresh tokens. Validate and atomically persist the
+            # replacement pair before returning the new access token.
+            status = self._validate_and_store(payload)
+            updated = self.store.read()
+            if not updated or status["user_id"] != record["user_id"]:
+                self.store.clear()
+                raise TwitchUserOAuthError("Twitch refreshed a different account; reconnect the bot account.")
+            return updated["access_token"]
+
+    def revoke_and_clear(self) -> None:
+        record = self.store.read()
+        if record is None:
+            self.store.clear()
+            return
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise TwitchUserOAuthError("Twitch application credentials are required to revoke the grant.")
+        try:
+            response = self.session.post(REVOKE_URL, data={
+                "client_id": credentials["client_id"], "token": record["access_token"],
+            }, timeout=_TIMEOUT)
+            if response.status_code not in (200, 204):
+                raise TwitchUserOAuthError("Twitch token revocation was rejected; local credentials were retained.")
+        except TwitchUserOAuthError:
+            raise
+        except requests.RequestException:
+            raise TwitchUserOAuthError("Twitch token revocation failed; local credentials were retained.") from None
+        self.store.clear()
