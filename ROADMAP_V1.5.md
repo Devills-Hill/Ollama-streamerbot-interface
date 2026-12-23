@@ -873,3 +873,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 
 - [x] Add an explicit runtime entry point for supported normalized Twitch chat events; it maps into the established event envelope and enters the existing bounded queue with the active runtime generation.
 - [ ] Native Twitch adapter lifecycle is not yet attached to this entry point. Runtime-owned provider selection, stream lifecycle authority and native EventSub online/offline subscriptions must be completed before claiming end-to-end native trigger operation.
+
+
+### Native Twitch stream lifecycle EventSub — December 23, 2026
+- [x] Add version-1 WebSocket subscriptions for `stream.online` and `stream.offline` alongside native chat messages, using the broadcaster ID and the existing user-token WebSocket session.
+- [x] Validate each subscription acknowledgement (enabled status, exact event type and exact session ID); transient/auth/rejection outcomes remain bounded and sanitized.
+- [x] Normalize lifecycle notifications only after validating provider event type, real EventSub message ID and exact broadcaster identity.
+- [x] Map lifecycle events into the runtime event envelope with provider, channel and delivery identity preserved.
+- [x] Update runtime stream state from native EventSub lifecycle notifications; stream state remains unknown until an authoritative lifecycle event is received.
+- [x] Add fixtures for request bodies, both event normalizers, WebSocket callback delivery, adapter mapping and runtime live/offline transitions.
+- [ ] Native adapter lifecycle still needs to be selected and started by the runtime. The current runtime startup still starts the compatibility transport; broadcaster-account configuration and provider selection must be implemented before native operation can replace it.
+- [ ] Offline-trigger execution remains blocked by the current live-stream action interlock and needs an explicit, narrowly scoped lifecycle safety policy. Tests are committed but not executed. No GitHub Actions.
