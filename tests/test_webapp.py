@@ -2718,3 +2718,17 @@ class ReusableSubactionSetPortabilityApiTests(unittest.TestCase):
         self.assertIn('native_reusable_subaction_sets_imported', app)
         self.assertIn('native-subaction-sets.json', script)
         self.assertIn('expected_revision:state.setsRevision', script)
+
+
+class ReusableSubactionSetLibrarySearchTests(unittest.TestCase):
+    def test_dashboard_supports_search_category_filter_and_metadata_editing(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-subaction-set-search"', page)
+        self.assertIn('id="actions-subaction-set-category-filter"', page)
+        self.assertIn('id="actions-edit-set-category"', page)
+        self.assertIn('id="actions-edit-set-tags"', page)
+        self.assertIn('item.name,item.description,item.category,...(item.tags||[])', script)
+        self.assertIn('byId("actions-subaction-set-search").addEventListener("input",renderSubactionSets)', script)
+        self.assertIn('category,tags,subactions', script)
