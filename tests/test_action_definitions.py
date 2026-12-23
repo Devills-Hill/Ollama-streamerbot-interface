@@ -170,6 +170,42 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_action_definition(action)
 
+    def test_native_local_subactions_reject_unknown_config_fields(self):
+        cases = [
+            ("delay", {"milliseconds": 10, "shell": "no"}),
+            ("variable.set", {"name": "x", "value": 1, "extra": True}),
+            ("variable.increment", {"name": "x", "amount": 1, "extra": True}),
+            ("random.number", {"minimum": 1, "maximum": 2, "extra": True}),
+            ("action.run", {"action_id": "other", "extra": True}),
+        ]
+        for kind, config in cases:
+            with self.subTest(kind=kind):
+                action = sample_action()
+                action["subactions"] = [{
+                    "id": "step", "type": kind, "enabled": True,
+                    "name": kind, "config": config,
+                }]
+                with self.assertRaises(ValueError):
+                    validate_action_definition(action)
+
+    def test_native_local_subaction_typed_values_enforce_numeric_bounds(self):
+        cases = [
+            ("delay", {"milliseconds": True}),
+            ("delay", {"milliseconds": 3_600_001}),
+            ("variable.increment", {"name": "x", "amount": float("inf")}),
+            ("random.number", {"minimum": 2, "maximum": 1}),
+            ("random.number", {"minimum": 0, "maximum": 1, "variable": ""}),
+        ]
+        for kind, config in cases:
+            with self.subTest(kind=kind, config=config):
+                action = sample_action()
+                action["subactions"] = [{
+                    "id": "step", "type": kind, "enabled": True,
+                    "name": kind, "config": config,
+                }]
+                with self.assertRaises(ValueError):
+                    validate_action_definition(action)
+
     def test_store_revision_checked_create_update_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
