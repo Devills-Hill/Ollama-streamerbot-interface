@@ -2315,3 +2315,28 @@ class NativeActionsReferenceCatalogueTests(unittest.TestCase):
         self.assertIn('id="actions-catalogue-results"', html)
         self.assertIn("Reference only · not executable", script)
         self.assertIn('/api/v1/actions/catalogue/core', script)
+
+
+class NativeActionHistoryApiTests(unittest.TestCase):
+    def test_history_read_api_is_authenticated_and_bounded(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('urlsplit(self.path).path == "/api/v1/actions/history"', source)
+        self.assertIn('ACTION_EXECUTION_HISTORY.snapshot(limit=limit)', source)
+        self.assertIn('if not self.authorized()', source)
+
+    def test_history_clear_requires_revision_and_origin_guard(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/history/clear"', source)
+        self.assertIn('set(payload) != {"expected_revision"}', source)
+        self.assertIn('ACTION_EXECUTION_HISTORY.clear(expected_revision=payload["expected_revision"])', source)
+        self.assertIn("if not self.mutation_origin_allowed():", source)
+
+    def test_history_ui_has_refresh_limit_and_confirmed_clear(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-history-limit"', html)
+        self.assertIn('id="actions-history-refresh"', html)
+        self.assertIn('id="actions-history-clear"', html)
+        self.assertIn('"/api/v1/actions/history?limit="+encodeURIComponent(limit)', script)
+        self.assertIn("Clear all retained native action execution history?", script)
