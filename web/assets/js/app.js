@@ -6136,6 +6136,17 @@ void initialiseDashboardAccess();
     row.append(document.createTextNode(String(value)));healthRoot.append(row);
    };
    line("Scheduler",scheduler.status||"unknown");
+   const timers=health.timers||{};
+   line("Timer scheduler",timers.status||"unknown");
+   line("Tracked timer triggers",timers.tracked_triggers??0);
+   line("Timer polling",timers.poll_seconds??"—");
+   if(timers.last_error)line("Last timer error",timers.last_error);
+   if(Array.isArray(timers.next_fires)){
+    for(const timer of timers.next_fires){
+     line("Next timer",String(timer.action_id||"action")+" / "+String(timer.trigger_id||"trigger")+" in "+(timer.next_fire_in_seconds??"—")+"s");
+    }
+    if(timers.next_fires_truncated)line("Timer diagnostics","Additional timers omitted from this bounded view.");
+   }
    if(scheduler.lifecycle&&scheduler.lifecycle!==scheduler.status)line("Scheduler lifecycle",scheduler.lifecycle);
    line("Queues",scheduler.queue_count??0);
    line("Workload",(scheduler.pending_jobs??0)+" pending · "+(scheduler.running_jobs??0)+" running · "+(scheduler.paused_queues??0)+" paused");
