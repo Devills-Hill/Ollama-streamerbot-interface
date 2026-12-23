@@ -1840,7 +1840,7 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
         _append_audit_event_locked(event, metadata)
 
 def read_recent_audit_events(limit: int = 80) -> list[dict]:
-    """Return bounded, metadata-free audit entries for the authenticated dashboard."""
+    """Return bounded audit entries; expose only allowlisted recovery fingerprints."""
     with AUDIT_LOCK:
         if AUDIT_FILE.is_symlink():
             return []
