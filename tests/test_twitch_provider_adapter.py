@@ -16,6 +16,9 @@ class FakeOAuth:
             "scopes": ["user:read:chat", "user:write:chat"],
         }
 
+    def get_valid_access_token(self):
+        return "fixture-token"
+
 
 class FakeSocket:
     def __init__(self, bot_user_id="bot-1"):
