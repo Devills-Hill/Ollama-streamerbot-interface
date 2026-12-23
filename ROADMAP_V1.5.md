@@ -1249,3 +1249,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Preserve existing explicit Apply filters and Remove trigger controls.
 - [x] Add dashboard regression coverage for trigger reorder, duplicate ID generation and removal.
 - [ ] Browser-check trigger reorder/duplicate/edit/save/reload behavior and run focused webapp tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — recursive sub-action duplication — December 23, 2026
+
+- [x] Add a Duplicate control to each native sub-action editor card.
+- [x] Deep-copy the selected sub-action configuration without sharing mutable nested objects.
+- [x] Regenerate the IDs of the duplicated step and every nested child, preserving group structure and execution order.
+- [x] Insert the duplicate immediately after its source within the same parent sequence.
+- [x] Add dashboard regression coverage for recursive ID regeneration and insertion.
+- [ ] Browser-check duplicate/edit/save/reload behavior for nested groups and run focused webapp tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
