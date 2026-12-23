@@ -69,5 +69,18 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
                 RecoveryCheckpointOutbox(path)
 
 
+    def test_newer_checkpoint_survives_older_inflight_completion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            in_flight = box.claim_due()
+            newer = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            box.enqueue(newer)
+            box.finish_attempt(True)
+            snapshot = box.snapshot()
+            self.assertEqual(snapshot["pending"]["checkpoint"]["checkpoint_id"], newer["checkpoint_id"])
+            self.assertEqual(snapshot["history"][0]["checkpoint"]["checkpoint_id"], in_flight["checkpoint_id"])
+
+
 if __name__ == "__main__":
     unittest.main()
