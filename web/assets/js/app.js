@@ -6347,6 +6347,15 @@ void initialiseDashboardAccess();
   try{
    const data=await api("/api/v1/actions/invocations");
    invocationRoot.replaceChildren();
+   if(data.status==="unavailable"){
+    const warning=document.createElement("p");warning.className="muted";
+    const labels={storage_unavailable:"Journal storage cannot currently be read or written (permissions, filesystem or I/O failure).",unsafe_or_invalid_document:"Journal file failed safety or integrity validation."};
+    warning.textContent=(labels[data.category]||"Journal diagnostics are unavailable.")+" New action admissions are blocked. No automatic replay is performed. Repair the underlying storage or document, then restart the application.";
+    invocationRoot.append(warning);
+    if(invocationStatus)invocationStatus.textContent="Journal unavailable · "+(data.category||"unknown cause");
+    if(acknowledgeInvocationsButton)acknowledgeInvocationsButton.disabled=true;
+    return;
+   }
    const records=Array.isArray(data.records)?data.records:[];
    const interrupted=records.filter(item=>item.status==="interrupted");
    const unacknowledged=interrupted.filter(item=>!item.acknowledged_at);
