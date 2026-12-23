@@ -125,7 +125,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
         settings = {
             "provider_mode": "native_twitch",
-            "twitch_broadcaster_user_id": "broadcaster-1",
+            "twitch_broadcaster_user_id": "123456789",
             "action_execution_enabled": True,
             "offline_mode": False,
         }
