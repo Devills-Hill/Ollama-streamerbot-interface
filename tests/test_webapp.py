@@ -5758,3 +5758,31 @@ class ReusableSubactionSetWriteContentionApiTests(unittest.TestCase):
             route = source[source.index(start):source.index('if self.path == "/api/v1/commands-redeems/profile/save":')]
             self.assertIn('if str(exc) == "conflict":', route)
             self.assertIn('self.send_json(409', route)
+
+class ReusableSubactionSetPostCommitAuditTests(unittest.TestCase):
+    def test_committed_mutations_return_revision_even_when_audit_recording_fails(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        helper = source[source.index("def _append_reusable_set_audit_event"):
+                        source.index("def read_recent_audit_events")]
+        self.assertIn("append_audit_event(event, metadata)", helper)
+        self.assertIn("except Exception:", helper)
+        self.assertIn("return False", helper)
+        self.assertIn("return True", helper)
+        for event in ("native_reusable_subaction_sets_imported", "native_reusable_subaction_set_saved",
+                      "native_reusable_subaction_set_deleted"):
+            with self.subTest(event=event):
+                self.assertIn(event, source)
+        self.assertGreaterEqual(source.count('"audit_recorded": audit_recorded'), 3)
+        self.assertIn("Reusable sub-action mutation committed but its audit event could not be recorded.", source)
+
+    def test_post_commit_audit_failure_is_not_reported_as_mutation_failure(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        for start, end in (
+            ("/api/v1/actions/subaction-sets/import", "/api/v1/actions/subaction-sets/save"),
+            ("/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete"),
+            ("/api/v1/actions/subaction-sets/delete", "/api/v1/commands-redeems/profile/save"),
+        ):
+            route = source[source.index(f'if self.path == "{start}":'):
+                           source.index(f'if self.path == "{end}":')]
+            self.assertIn("audit_recorded = _append_reusable_set_audit_event", route)
+            self.assertIn("self.send_json(200", route)
