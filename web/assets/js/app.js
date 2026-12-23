@@ -5937,7 +5937,50 @@ void initialiseDashboardAccess();
  const restoreActionStoreBackup=async file=>{pendingActionStoreRestore=null;byId("actions-restore-preview").hidden=true;if(!file)return;if(state.dirty){status("Save or discard current editor drafts before restoring a backup.");return}if(file.size>40*1024*1024){status("Recovery backup exceeds the 40 MiB limit.");return}let bundle;try{bundle=JSON.parse(await file.text())}catch(_){status("The selected recovery file is not valid JSON.");return}if(!bundle||bundle.format!=="native-action-store-backup"||bundle.schema_version!==1||!Array.isArray(bundle.actions)||!bundle.integrity){status("The selected file is not a supported full action-store backup.");return}try{const preview=await api("/api/v1/actions/definitions/restore/preview",{method:"POST",body:JSON.stringify({bundle,expected_revision:state.revision})});pendingActionStoreRestore={bundle,preview};byId("actions-restore-preview-summary").textContent="Verified SHA-256 checksum · backup revision "+preview.backup_revision+" · "+preview.action_count+" actions · "+preview.enabled_count+" enabled · "+preview.disabled_count+" disabled · current store revision "+preview.current_revision;const list=byId("actions-restore-preview-groups");list.replaceChildren();for(const group of preview.groups){const li=document.createElement("li");li.textContent=group.name+" — "+group.count+" action(s)";list.append(li)}byId("actions-restore-preview-warning").textContent=preview.warning;byId("actions-restore-preview").hidden=false;status("Backup validated. Review the complete replacement before confirming.");}catch(error){status(error.status===409?"Action definitions changed elsewhere. Reload before previewing this backup.":"Backup preview rejected: "+error.message)}};
  const applyActionStoreRestore=async()=>{const pending=pendingActionStoreRestore;if(!pending)return;if(state.dirty){status("Unsaved editor changes block restoration.");return}if(!window.confirm("Restore "+pending.preview.action_count+" action definitions from backup revision "+pending.preview.backup_revision+"? This replaces the entire saved action collection. No action will execute."))return;byId("actions-restore-preview-apply").disabled=true;try{const result=await api("/api/v1/actions/definitions/restore",{method:"POST",body:JSON.stringify({bundle:pending.bundle,expected_revision:pending.preview.current_revision})});state.revision=result.revision;state.actions=result.actions;state.selectedId=state.actions[0]?.id||null;state.dirty=false;resetDraftHistory();render();pendingActionStoreRestore=null;byId("actions-restore-preview").hidden=true;status("Recovery complete: restored "+result.actions.length+" action definitions. Store revision "+result.revision+".")}catch(error){status(error.status===409?"Action definitions changed since preview. Reload and preview the backup again.":"Recovery rejected. Existing definitions were not changed: "+error.message)}finally{byId("actions-restore-preview-apply").disabled=false}};
 
- const saveAllDrafts=async()=>{if(!state.dirty)return;const drafts=JSON.parse(JSON.stringify(state.actions));const selectedId=state.selectedId,savedIds=new Set();let saved=0;byId("actions-save-all").disabled=true;try{for(const draft of drafts){const response=await api("/api/v1/actions/definitions/save",{method:"POST",body:JSON.stringify({action:draft,expected_revision:state.revision})});state.revision=response.revision;state.actions=response.actions;saved++;savedIds.add(draft.id)}state.selectedId=selectedId;state.dirty=false;resetDraftHistory();render();status("Saved "+saved+" action definition(s). No action was queued or executed.")}catch(error){const storedById=new Map(state.actions.map(item=>[item.id,item]));state.actions=drafts.map(draft=>savedIds.has(draft.id)?(storedById.get(draft.id)||draft):draft);state.selectedId=selectedId;state.dirty=true;if(savedIds.has(selectedId))resetDraftHistory();render();status("Saved "+saved+" definition(s) before the next save failed: "+error.message+" Remaining unsaved drafts were preserved.")}finally{byId("actions-save-all").disabled=false}};
+ const saveAllDrafts=async()=>{
+  if(!state.dirty)return;
+  const drafts=JSON.parse(JSON.stringify(state.actions));
+  const baselineById=new Map(drafts.map(action=>[action.id,JSON.stringify(action)]));
+  const selectedAtStart=state.selectedId,savedIds=new Set();
+  let serverActions=state.actions.map(action=>JSON.parse(JSON.stringify(action))),saved=0;
+  const reconcile=(server,local)=>{
+   const localById=new Map(local.map(action=>[action.id,action]));
+   const merged=server.map(stored=>{
+    const current=localById.get(stored.id),baseline=baselineById.get(stored.id);
+    return current&&baseline!==undefined&&JSON.stringify(current)!==baseline?current:stored;
+   });
+   const mergedIds=new Set(merged.map(action=>action.id));
+   local.forEach(action=>{if(!mergedIds.has(action.id)&&!baselineById.has(action.id))merged.push(action)});
+   return merged;
+  };
+  byId("actions-save-all").disabled=true;
+  try{
+   for(const draft of drafts){
+    const response=await api("/api/v1/actions/definitions/save",{method:"POST",body:JSON.stringify({action:draft,expected_revision:state.revision})});
+    state.revision=response.revision;serverActions=response.actions;saved++;savedIds.add(draft.id);
+   }
+   const localActions=state.actions;
+   state.actions=reconcile(serverActions,localActions);
+   const selected=state.actions.find(action=>action.id===state.selectedId);
+   const selectedUnchanged=selected&&baselineById.get(selected.id)===JSON.stringify(selected);
+   const localDiffersFromStore=JSON.stringify(state.actions)!==JSON.stringify(serverActions);
+   state.dirty=localDiffersFromStore;
+   if(savedIds.has(state.selectedId)&&selectedUnchanged)resetDraftHistory();
+   else if(state.selectedId!==selectedAtStart)updateUndoRedo();
+   render();
+   status(state.dirty?"Saved "+saved+" definition(s). Changes made during Save All remain as unsaved drafts.":"Saved "+saved+" action definition(s). No action was queued or executed.");
+  }catch(error){
+   const localActions=state.actions;
+   state.actions=reconcile(serverActions,localActions);
+   const selected=state.actions.find(action=>action.id===state.selectedId);
+   const selectedUnchanged=selected&&baselineById.get(selected.id)===JSON.stringify(selected);
+   state.dirty=true;
+   if(savedIds.has(state.selectedId)&&selectedUnchanged)resetDraftHistory();
+   else updateUndoRedo();
+   render();
+   status("Saved "+saved+" definition(s) before the next save failed: "+error.message+" Concurrent edits and remaining unsaved drafts were preserved.");
+  }finally{byId("actions-save-all").disabled=false}
+ };
  const remove=async()=>{
   const a=selected();if(!a||!window.confirm("Delete the saved action definition '"+a.name+"'? This does not execute or affect any external workflow."))return;
   try{const data=await api("/api/v1/actions/definitions/delete",{method:"POST",body:JSON.stringify({action_id:a.id,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.selectedId=state.actions[0]?.id||null;state.dirty=false;clearInsertionTarget();clearEditorSelections();resetDraftHistory();render();status("Action definition deleted.");}
