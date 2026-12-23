@@ -6200,7 +6200,7 @@ void initialiseDashboardAccess();
         const plan=result.preview;
         if(result.drift_status!=="detected"||!plan.change_count){recoveryNode.textContent="No queue policy drift remains to repair.";await refreshNativeQueues();return}
         const describe=value=>value===null||value===undefined?"(new)":String(value);
-        const lines=plan.changes.map(item=>item.queue_id+" — "+item.operation+": "+item.fields.map(change=>change.field+" "+describe(change.before)+" → "+describe(change.after)).join("; "));
+        const lines=plan.changes.map(item=>item.queue_id+" — "+item.operation+": "+item.fields.map(change=>change.field+" "+describe(change.before)+" → "+describe(change.after)).join("; ")+" (pending "+item.pending+", running "+item.running+", paused "+(item.paused?"yes":"no")+")");
         const busy=plan.blocked_queue_ids.length?"\nQueues currently busy: "+plan.blocked_queue_ids.join(", "):"";
         const detail="Preview — make SAVED policies authoritative?\n\n"+lines.join("\n")+
          "\n\nAffected queues: "+plan.change_count+busy+
