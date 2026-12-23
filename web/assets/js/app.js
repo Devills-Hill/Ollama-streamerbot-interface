@@ -5179,7 +5179,7 @@ function renderPreRestoreBackupInventory(root,recovery){
  explanation.textContent=inventory.status==="detected"?"These are metadata-only discoveries of backups created before a journal replacement. They were not opened, validated, deleted or modified. Preserve them; do not treat them as active journals or repair candidates.":"The recovery directory could not be safely inspected. No backup cleanup or automatic recovery was attempted.";
  card.append(explanation);
  if(inventory.truncated===true){const note=document.createElement("p");note.className="muted";note.textContent="The inventory is capped at 16 entries; additional backups may exist.";card.append(note);}
- for(const item of inventory.items||[]){const detail=document.createElement("p");detail.className="muted";detail.textContent=String(item.filename||"Unknown file")+" · "+(item.size_bytes==null?"size unavailable":item.size_bytes+" bytes")+" · "+String(item.category||"unverified");card.append(detail);}
+ for(const item of inventory.items||[]){const detail=document.createElement("p");detail.className="muted";detail.textContent=String(item.filename||"Unknown file")+" · "+(item.size_bytes==null?"size unavailable":item.size_bytes+" bytes")+" · "+String(item.checksum_status||"not verified")+" · "+String(item.category||"unverified")+(item.sha256?" · SHA-256 "+item.sha256:"");card.append(detail);}
  root.append(card);
 }
 function backupScheduleSummary(schedule){
