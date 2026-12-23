@@ -692,3 +692,9 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Expand the same extraction pipeline to the remaining 339 documented non-Core sub-actions and 454 individual trigger pages, retaining original source paths and configuration-schema status.
 - [ ] Build typed native parameter forms only from reviewed schemas; do not generate executable steps from documentation titles alone.
 - [ ] Verify endpoint authorization, container packaging and browser behavior through local tests before marking this UI work validated.
+
+
+### Reference browser regression coverage — December 23, 2026
+
+- [x] Added static regression checks for the authenticated catalogue route, bounded catalogue envelope, container packaging and non-executable UI labels.
+- [ ] Execute the focused tests and perform a browser smoke test; these checks are committed but not run in this remote-only session.
