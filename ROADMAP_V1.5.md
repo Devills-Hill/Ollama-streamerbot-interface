@@ -1122,3 +1122,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add an unchecked-by-default explicit confirmation checkbox to the Actions editor. The saved definition must carry the operator's opt-in before a permanent ban action can be saved.
 - [x] Extend schema and dashboard regression coverage for the opt-in boundary.
 - [ ] This is configuration-time authorization, not per-event approval. Operators should only enable a ban action when they intentionally want its configured trigger to permanently ban matching users. Live acceptance and audit review remain required.
+
+
+#### Permanent moderation operations — implementation verification snapshot
+
+- [x] Ban/unban methods are exposed by the native Twitch adapter and share the existing moderator grant; capability text now describes all three operations.
+- [x] Dashboard authorization copy identifies timeout, permanent ban and unban.
+- [x] Dashboard JavaScript parsed successfully after the editor changes.
+- [x] Repository source checks confirmed the service registrations, runtime safety callback, schema types, transport methods, UI options and regression test additions are present.
+- [ ] These source checks are not a substitute for executing Python tests; all Python regression tests remain unexecuted in this remote session.
+- [ ] Permanent-ban opt-in is saved with the action definition and applies to all events that trigger that action. Review trigger scope carefully before enabling. No live moderation calls were made.
