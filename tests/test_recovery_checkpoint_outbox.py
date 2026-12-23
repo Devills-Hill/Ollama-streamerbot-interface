@@ -174,16 +174,16 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual(result["scanned_entries"], 5)
             self.assertTrue(result["truncated"])
 
-    def test_interrupted_restore_temp_inventory_reports_uninspectable_candidate(self):
+    def test_interrupted_restore_temp_inventory_fails_closed_on_candidate_stat_error(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            candidate = root / (".recovery-checkpoint-outbox-restore-" + "d" * 32 + ".tmp")
-            candidate.write_bytes(b"evidence")
-            with patch("recovery_checkpoint_outbox.os.stat", side_effect=PermissionError("stat denied")):
+            candidate = root / (".recovery-checkpoint-outbox-restore-" + "a" * 32 + ".tmp")
+            candidate.write_bytes(b"preserve me")
+            with patch("recovery_checkpoint_outbox.os.stat", side_effect=PermissionError("denied")):
                 result = inspect_interrupted_restore_temps(root)
             self.assertEqual(result["status"], "unavailable")
             self.assertEqual(result["category"], "data_directory_scan_failed")
-            self.assertEqual(candidate.read_bytes(), b"evidence")
+            self.assertEqual(candidate.read_bytes(), b"preserve me")
 
     def test_interrupted_restore_temp_inventory_closes_duplicate_fd_when_scandir_fails(self):
         with tempfile.TemporaryDirectory() as directory:
