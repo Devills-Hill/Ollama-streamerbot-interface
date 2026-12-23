@@ -2180,7 +2180,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and isinstance(data, dict) and isinstance(data.get("meta"), dict)
             and data["meta"].get("provider") == "twitch"
         )
-        if route == "ignore" and not native_follow_event:
+        native_raid_event = (
+            source.casefold() == "twitch" and event_type.casefold() == "raid"
+            and isinstance(data, dict) and isinstance(data.get("meta"), dict)
+            and data["meta"].get("provider") == "twitch"
+        )
+        if route == "ignore" and not native_follow_event and not native_raid_event:
             return
         with self._lock:
             # The consumer's queue check can race a disconnect/reconnect. Recheck
@@ -2216,6 +2221,30 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native follow action dispatch was blocked: {type(exc).__name__}.")
+        if native_raid_event:
+            source_broadcaster = data.get("from_broadcaster") if isinstance(data.get("from_broadcaster"), dict) else {}
+            try:
+                self.native_action_service.dispatch_event(
+                    NormalizedEvent(
+                        provider="twitch", platform="twitch", event_type="channel.raid",
+                        channel_id=data["meta"].get("channel_id"),
+                        actor_id=source_broadcaster.get("userId"),
+                        occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                        delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                        data={
+                            "from_broadcaster_user_id": source_broadcaster.get("userId"),
+                            "from_broadcaster_user_login": source_broadcaster.get("userLogin"),
+                            "from_broadcaster_user_name": source_broadcaster.get("userName"),
+                            "to_broadcaster_user_id": data["meta"].get("channel_id"),
+                            "to_broadcaster_user_login": data.get("to_broadcaster_login", ""),
+                            "to_broadcaster_user_name": data.get("to_broadcaster_name", ""),
+                            "viewers": data.get("viewers"),
+                        },
+                    ),
+                    safety_check=lambda: self._native_action_safety_check(generation),
+                )
+            except (TypeError, ValueError, PermissionError) as exc:
+                self._log(f"Native raid action dispatch was blocked: {type(exc).__name__}.")
         if route == "offline_lifecycle":
             # Lifecycle test events may exercise reaction templates, but must
             # not seed retained context that can influence later real-stream
