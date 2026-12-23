@@ -472,7 +472,8 @@ class RecoveryAuditArchiveRecovery:
 
     def preview_restore(self, archive: dict, external_checkpoint: dict) -> dict:
         validated = _validate_recovery_archive(archive)
-        anchor_document = self.anchor._read_locked()
+        with self.anchor._lock:
+            anchor_document = self.anchor._read_locked()
         if anchor_document is None:
             raise RecoveryAuditIntegrityError("A separately pinned trusted checkpoint is required.")
         trusted = anchor_document["checkpoint"]
@@ -507,7 +508,7 @@ class RecoveryAuditArchiveRecovery:
     def restore(self, archive: dict, external_checkpoint: dict, preview_id: str, confirmed: bool = False) -> dict:
         if confirmed is not True or not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
             raise ValueError("Exact recovery audit restore confirmation and preview identifier are required.")
-        with self._lock:
+        with self._lock, self.anchor._lock:
             if self._degraded or self._restart_required:
                 raise RecoveryAuditIntegrityError("Audit restore requires a fresh process.")
             preview = self.preview_restore(archive, external_checkpoint)
