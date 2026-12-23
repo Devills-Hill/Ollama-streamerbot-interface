@@ -254,3 +254,10 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] Observer never queues work, generates RNG values, invokes inference, executes actions or sends output. It remains safe for diagnostics while delivery identity is unresolved.
 - [ ] The provider's documented `Command.Triggered.id` has not been proven to be a unique delivery ID. Do not feed this event into `NativeDispatchService` or activate a response until an authoritative idempotency contract exists (or a documented alternative is implemented).
 - [ ] Add live-instance sanitized event contract evidence, runtime integration tests and execute the focused test suite. No GitHub Actions were used.
+
+
+### December 23, 2026 — Runtime import integrity repair
+- [x] A fresh develop branch inspection found that headless_runtime.py imported command_redeem_observer and command_redeem_subscriptions, but both modules were absent from the branch (GitHub contents API returned 404). This made runtime import/startup unsafe despite earlier progress notes.
+- [x] Restored both modules with narrow, fail-closed contracts: observer only validates/correlates and emits bounded metadata; subscription planner preserves configured subscriptions and adds only Command.Triggered when an enabled non-observe-only command profile exists and the validated event catalog advertises it.
+- [ ] Add and run focused tests for both restored modules, verify exact GetEvents catalog shape against current protocol validation, and run a runtime import/smoke test before claiming the runtime path healthy.
+- [ ] This repair does not enable command responses, resolve delivery identity, or retire the Python passthrough. No GitHub Actions were used.
