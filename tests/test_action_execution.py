@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import threading
+import time
+import unittest
+
+from action_execution import (
+    ActionExecutionEngine, ActionExecutionStatus, ExecutionContext,
+    StepExecutionOutcome, StepExecutionStatus, SubActionExecutorRegistry,
+)
+
+
+def action(steps, *, enabled=True):
+    return {
+        "id": "test-action", "enabled": enabled,
+        "options": {"enabled": enabled}, "subactions": steps,
+    }
+
+
+def step(step_id, step_type, config=None, *, enabled=True, children=None):
+    item = {"id": step_id, "type": step_type, "enabled": enabled, "config": config or {}}
+    if children is not None:
+        item["children"] = children
+    return item
+
+
+class NativeActionExecutionContractTests(unittest.TestCase):
+    def test_engine_has_no_default_executors_and_fails_closed(self):
+        registry = SubActionExecutorRegistry()
+        self.assertEqual(registry.supported_types(), ())
+        result = ActionExecutionEngine(registry).execute(action([step("s1", "chat.send", {"message": "hello"})]))
+        self.assertEqual(result.status, ActionExecutionStatus.UNSUPPORTED)
+        self.assertEqual(result.steps[0].status, StepExecutionStatus.UNSUPPORTED)
+
+    def test_registered_executors_run_in_order_and_record_steps(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test.one", lambda config, context, cancel: calls.append(config["value"]))
+        registry.register("test.two", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("a", "test.one", {"value": 1}),
+            step("b", "test.two", {"value": 2}),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [1, 2])
+        self.assertEqual([record.step_id for record in result.steps], ["a", "b"])
+
+    def test_disabled_steps_are_skipped_and_disabled_actions_do_not_run(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        engine = ActionExecutionEngine(registry)
+        result = engine.execute(action([step("off", "test", enabled=False)]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(result.steps, ())
+        result = engine.execute(action([step("on", "test")], enabled=False))
+        self.assertEqual(result.status, ActionExecutionStatus.NOT_ENABLED)
+        self.assertEqual(calls, [])
+
+    def test_executor_failure_stops_following_steps_and_is_sanitized(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        def fail(config, context, cancel):
+            raise RuntimeError("secret details must not enter history")
+        registry.register("fail", fail)
+        registry.register("after", lambda config, context, cancel: calls.append("after"))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("bad", "fail"), step("later", "after"),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertNotIn("secret", result.steps[0].error or "")
+        self.assertEqual(calls, [])
+
+    def test_sequential_group_executes_children_and_records_them(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("group", "group", {"random": False}, children=[
+                step("child-a", "test", {"value": "a"}),
+                step("child-b", "test", {"value": "b"}),
+            ])
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["a", "b"])
+        self.assertEqual({record.step_id for record in result.steps}, {"group", "child-a", "child-b"})
+
+    def test_random_group_is_unsupported(self):
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(action([
+            step("group", "group", {"random": True}, children=[])
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.UNSUPPORTED)
+
+    def test_cancellation_is_observed_between_steps(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        cancellation = threading.Event()
+        def cancel(config, context, event):
+            calls.append("first")
+            event.set()
+        registry.register("cancel", cancel)
+        registry.register("later", lambda config, context, event: calls.append("later"))
+        result = ActionExecutionEngine(registry).execute(
+            action([step("first", "cancel"), step("second", "later")]),
+            cancellation=cancellation,
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.CANCELLED)
+        self.assertEqual(calls, ["first"])
+
+    def test_execution_step_and_depth_limits_are_enforced(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("noop", lambda config, context, cancel: None)
+        engine = ActionExecutionEngine(registry, max_steps=1, max_depth=1)
+        result = engine.execute(action([step("one", "noop"), step("two", "noop")]))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        nested = step("g1", "group", {"random": False}, children=[
+            step("g2", "group", {"random": False}, children=[])
+        ])
+        result = engine.execute(action([nested]))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+    def test_executor_registry_rejects_duplicate_registration(self):
+        registry = SubActionExecutorRegistry()
+        executor = lambda config, context, cancel: None
+        registry.register("noop", executor)
+        with self.assertRaises(ValueError):
+            registry.register("noop", executor)
+
+
+if __name__ == "__main__":
+    unittest.main()
