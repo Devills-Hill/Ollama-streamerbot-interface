@@ -25,7 +25,7 @@ STREAM_EVENT_TYPES = {STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE}
 
 def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id: str,
                                         session_id: str) -> dict[str, Any]:
-    if event_type not in STREAM_EVENT_TYPES:
+    if not isinstance(event_type, str) or event_type not in STREAM_EVENT_TYPES:
         raise ValueError("Unsupported Twitch stream lifecycle event.")
     values = (broadcaster_user_id, session_id)
     if any(not isinstance(value, str) or not value.strip() or len(value) > 256
@@ -43,7 +43,8 @@ def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if metadata.get("message_type") != "notification" or event_type not in STREAM_EVENT_TYPES:
+    if (metadata.get("message_type") != "notification"
+            or not isinstance(event_type, str) or event_type not in STREAM_EVENT_TYPES):
         raise TwitchEventSubError("EventSub notification is not a supported stream lifecycle event.")
     delivery_id = metadata.get("message_id")
     if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
@@ -403,7 +404,7 @@ class TwitchEventSubWebSocketClient:
                     frame, broadcaster_user_id=self.broadcaster_user_id,
                     bot_user_id=self.bot_user_id,
                 )
-            elif subscription_type in STREAM_EVENT_TYPES:
+            elif isinstance(subscription_type, str) and subscription_type in STREAM_EVENT_TYPES:
                 event = normalize_stream_lifecycle_notification(
                     frame, broadcaster_user_id=self.broadcaster_user_id,
                 )
@@ -413,7 +414,8 @@ class TwitchEventSubWebSocketClient:
             return
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
-            if subscription.get("type") in {CHAT_MESSAGE_TYPE, *STREAM_EVENT_TYPES}:
+            revoked_type = subscription.get("type")
+            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, *STREAM_EVENT_TYPES}:
                 status = subscription.get("status", "revoked")
                 if not isinstance(status, str) or len(status) > 80:
                     status = "revoked"
