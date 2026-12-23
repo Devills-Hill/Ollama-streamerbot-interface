@@ -247,7 +247,8 @@ class NativeTwitchProviderAdapter:
             Capability("stream.lifecycle", "supported", "EventSub stream.online and stream.offline subscriptions are enabled."),
             Capability("channel.follow", "supported", "EventSub channel.follow v2 uses the authorized moderator account."),
             Capability("channel.raid", "supported", "EventSub channel.raid v1 is subscribed for the configured target broadcaster; Twitch requires no event-specific scope."),
-            Capability("channel.subscription", "supported" if self._broadcaster_subscription_client else "unknown", "Broadcaster-owned subscription events require the broadcaster account to authorize channel:read:subscriptions."),
+            Capability("channel.subscription", "supported" if self._broadcaster_subscription_client else "unknown", "Broadcaster-owned subscription events require channel:read:subscriptions from the configured broadcaster account."),
+            Capability("channel.reward_redemption", "supported" if self._broadcaster_subscription_client else "unknown", "Channel Points redemptions require channel:read:redemptions from the configured broadcaster account."),
             Capability("chat.moderation", "unsupported", "No moderation transport is enabled."),
         ]
 
