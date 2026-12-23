@@ -6181,6 +6181,21 @@ void initialiseDashboardAccess();
      const labels={healthy:"Saved queue policies restored successfully.",not_configured:"No saved queue policies; scheduler defaults are active.",not_checked:"Queue policy recovery has not been checked.",recovery_error:"Saved queue policies could not be restored ("+(recovery.category||"unknown error")+"). Scheduler defaults may be active."};
      recoveryNode.textContent=labels[recovery.status]||"Queue policy recovery status is unknown.";
      recoveryNode.dataset.status=recovery.status||"unknown";
+     const resetButton=$("actions-queue-policy-reset");
+     if(resetButton){
+      resetButton.hidden=recovery.status!=="recovery_error";
+      resetButton.onclick=async()=>{
+       if(!window.confirm("This replaces the saved queue policy document with an empty, safe default policy. Custom saved queue capacities and shares will be lost. The runtime must be restarted before defaults are guaranteed active. Continue?"))return;
+       resetButton.disabled=true;
+       try{
+        await api("/api/v1/actions/queues/policy-reset",{method:"POST",body:JSON.stringify({confirmation:"RESET_SAVED_QUEUE_POLICIES"})});
+        recoveryNode.textContent="Saved queue policies reset. Restart the runtime to apply scheduler defaults.";
+        recoveryNode.dataset.status="reset_pending_restart";
+        resetButton.hidden=true;
+       }catch(error){recoveryNode.textContent="Queue policy reset failed: "+error.message}
+       finally{resetButton.disabled=false}
+      };
+     }
     }catch(error){recoveryNode.textContent="Queue policy recovery diagnostics unavailable: "+error.message}
    }
    queueRoot.replaceChildren();
