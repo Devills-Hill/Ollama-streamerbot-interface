@@ -22,6 +22,7 @@ from personality import PersonalityEngine
 from character_continuity import load_curiosity_context, read_curiosity_store_file
 from streamerbot_connection import StreamerBotConnection
 from streamerbot_provider_adapter import StreamerBotProviderAdapter
+from provider_registry import ProviderRegistry
 from command_redeem_profiles import ProfileStore
 from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
@@ -104,6 +105,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.reply_worker: threading.Thread | None = None
         self.connection: StreamerBotConnection | None = None
         self.provider_adapter: StreamerBotProviderAdapter | None = None
+        self.provider_registry = ProviderRegistry()
         self._connection_generation = 0
         self._background_shutdown = threading.Event()
         self._lock = threading.RLock()
@@ -457,6 +459,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             on_log=self._log,
         )
         adapter_holder["adapter"] = self.provider_adapter
+        provider_identity = self.provider_registry.register(self.provider_adapter)
         self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
         self.worker.start()
         with self._lock:
@@ -477,7 +480,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._last_response_latency_ms = None
         self._reset_stream_context()
         self._ensure_background_workers()
-        self.provider_adapter.connect()
+        self.provider_registry.connect(provider_identity)
         self._status("Starting")
 
     def stop(self) -> None:
@@ -503,7 +506,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         connection, self.connection = self.connection, None
         adapter, self.provider_adapter = self.provider_adapter, None
         if adapter:
-            adapter.disconnect()
+            self.provider_registry.unregister(adapter.identity)
         elif connection:
             connection.stop()
         worker = self.worker
