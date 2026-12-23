@@ -148,6 +148,53 @@ class DashboardActivityTests(unittest.TestCase):
             self.assertTrue(captured["status"].startswith("200 "), body.decode())
             self.assertEqual(json.loads(body)["limit"], 100)
 
+    def test_recovery_audit_api_uses_independent_store_when_ordinary_log_is_damaged(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = RecoveryAuditStore(Path(directory) / "recovery.jsonl")
+            recovery.append("native_action_invocation_journal_restored",
+                            {"candidate_sha256": "a" * 64, "outcome": "installed_durability_confirmed",
+                             "replayed": False})
+            ordinary = Path(directory) / "audit.jsonl"
+            ordinary.write_text("{damaged ordinary activity log", encoding="utf-8")
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", recovery), \
+                 patch.object(webapp, "AUDIT_FILE", ordinary), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit?limit=20")
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            result = json.loads(body)
+            self.assertEqual(result["integrity"], "verified")
+            self.assertEqual(result["retained"], 1)
+            self.assertEqual(result["records"][0]["metadata"]["candidate_sha256"], "a" * 64)
+            self.assertFalse(result["replayed"])
+
+    def test_recovery_audit_api_reports_integrity_failure_separately(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "recovery.jsonl"
+            recovery = RecoveryAuditStore(path)
+            recovery.append("native_action_invocation_journal_restored", {})
+            path.write_text(path.read_text().replace("journal_restored", "journal_tampered"))
+            path.chmod(0o600)
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", recovery), patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request("/api/v1/actions/invocations/recovery-audit")
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            self.assertEqual(json.loads(body)["integrity"], "failed")
+
+    def test_recovery_event_is_durable_in_independent_store_before_ordinary_audit_append(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = RecoveryAuditStore(Path(directory) / "recovery.jsonl")
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", recovery), \
+                 patch.object(webapp, "_append_audit_event_locked", side_effect=OSError("ordinary log damaged")):
+                with self.assertRaises(OSError):
+                    webapp.append_audit_event("native_action_invocation_journal_restore_started",
+                                              {"candidate_sha256": "b" * 64, "replayed": False})
+            snapshot = recovery.snapshot()
+            self.assertEqual(snapshot["retained"], 1)
+            self.assertEqual(snapshot["records"][0]["metadata"]["candidate_sha256"], "b" * 64)
+
     def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
         payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "streamerbot": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "dashboard_activity_snapshot", return_value=payload):
