@@ -11048,6 +11048,16 @@ def test_elgato_camera_hub_prompter_vertical_margin_changed_is_opaque_and_source
         "Elgato", "CameraHubPrompterVerticalMarginChanged", payload
     )
     assert "opaque and silent" in guidance
+    assert "No Schema Available" in guidance
+    assert "generic client subscription/logging example" in guidance
+    assert "No payload properties" in guidance
+    assert "required fields" in guidance
+    assert "primitive types" in guidance
+    assert "nullability" in guidance
+    assert "identity roles" in guidance
+    assert "entire data object" in guidance
+    assert "generated examples" in guidance
+    assert "sibling event contracts" in guidance
     assert "Action variables" in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterVerticalMarginChanged"
@@ -11133,7 +11143,14 @@ def test_elgato_camera_hub_prompter_selected_chapter_changed_is_opaque_and_sourc
         payload, "CameraHubPrompterSelectedChapterChanged", "Elgato"
     )
     assert "OPAQUE EVENT: Elgato.CameraHubPrompterSelectedChapterChanged" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    assert "No payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "identity roles" in result
+    assert "Ignore the entire data object" in result
     for secret in (
         "Injected selected chapter", "Private chapter", "private-chapter-id",
         "Private chapter name", "Previous private chapter", "9", "active",
