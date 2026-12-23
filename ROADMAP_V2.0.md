@@ -4162,3 +4162,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Clear trigger, sub-action and reusable-set selections when selecting, creating, duplicating, deleting or reloading an action, preventing stale bulk controls from targeting a different draft.
 - [x] Preserve the current editor selection and insertion destination when the operator cancels the unsaved-draft confirmation for New Action.
 - [ ] Browser-check action switching, cancelled creation, creation, duplication, deletion and reload with nested selections active. No GitHub Actions.
+
+## Native Actions — nested drag-and-drop source validation — December 24, 2026
+
+- [x] Audit drag-and-drop handlers for nested TRUE, ELSE and group sibling collections.
+- [x] Require a live drag initiated in the destination sibling collection and verify the transferred index matches that collection's drag source before reordering.
+- [x] Ignore external and cross-branch drops rather than interpreting a source-branch index against the destination branch.
+- [ ] Browser-check same-branch reorder, cross-branch rejection, nested TRUE/ELSE isolation and keyboard move controls. No GitHub Actions.
