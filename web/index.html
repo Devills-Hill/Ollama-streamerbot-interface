@@ -228,6 +228,10 @@
    <label>Template name <input id="actions-edit-set-name" maxlength="160" disabled></label>
    <label>Template description <input id="actions-edit-set-description" maxlength="2000" disabled></label>
    <button type="button" id="actions-update-subaction-set" class="secondary" disabled>Update selected set</button>
+   <button type="button" id="actions-export-subaction-sets" class="secondary">Export all sets</button>
+   <label>Import template package <input type="file" id="actions-import-subaction-sets" accept="application/json,.json"></label>
+   <label>On ID conflict <select id="actions-import-conflict"><option value="skip">Keep existing</option><option value="replace">Replace existing</option></select></label>
+   <button type="button" id="actions-import-subaction-sets-button" class="secondary">Import package</button>
   </div>
   <p class="muted">To edit a template's steps, insert it into an action, edit the steps, then select the desired steps (or leave none selected to replace the template with the full workflow) and choose Update selected set. Template edits never modify existing actions automatically.</p>
   <div id="actions-subactions" class="muted">Select an action to build its workflow.</div>
