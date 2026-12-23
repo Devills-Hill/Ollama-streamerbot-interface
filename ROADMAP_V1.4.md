@@ -356,3 +356,11 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Kept the existing `evaluate()` API as a compatibility wrapper that reserves and immediately commits; the orchestration service uses the explicit transactional API.
 - [x] Added regression coverage for concurrent reservation blocking, explicit commit, rollback, and service-level rollback after RNG or handler failure.
 - [ ] Execute the focused test suites and add concurrency stress coverage before treating this primitive as validated. The service remains an isolated primitive and is not connected to live event dispatch or output delivery. Python passthrough remains active. No GitHub Actions were used.
+
+
+### December 23, 2026 — Retry transient dispatch failures safely
+- [x] Added an explicit queue dedupe-release operation for a provider delivery ID when processing fails transiently.
+- [x] The orchestration service now releases dedupe state after RNG-store absence, RNG generation/cache failure, handler exception, reservation loss or an unexpected processor failure. A provider redelivery can therefore retry the same event ID instead of being permanently rejected as a duplicate.
+- [x] Terminal eligibility outcomes (disabled profile, permission denial, cooldown/rate-limit suppression, malformed context) remain deduplicated and are not automatically retried.
+- [x] Added service regression cases proving the same delivery ID can be retried after handler and RNG-store failures.
+- [ ] Execute focused suites and add concurrent duplicate/retry stress tests. This remains an in-memory queue/service primitive; it is not durable across process restarts and is not connected to the live Streamer.bot dispatcher or output pipeline. Exactly-once delivery remains unproven. Python passthrough remains active. No GitHub Actions were used.
