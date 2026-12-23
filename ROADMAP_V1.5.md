@@ -368,3 +368,15 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] OAuth callback, state/PKCE handling, user-token storage/refresh, EventSub WebSocket client, subscription creation, native chat send and dashboard controls are not implemented by this research contract.
 - [ ] Tests and live Twitch acceptance remain outstanding. The remote GitHub connector cannot execute the repository's local/container test runner; no test result is claimed. Do not use GitHub Actions.
 - [ ] Next implementation slice: build the isolated user-token lifecycle (OAuth callback state/PKCE, validation, atomic rotating refresh-token storage and revocation) with unit tests before adding the EventSub socket.
+
+
+## Twitch user OAuth lifecycle primitives — December 23, 2026
+
+- [x] Added `twitch_user_oauth.py` with short-lived single-use OAuth state, session-binding hash, PKCE S256 verifier/challenge generation and consume-once validation.
+- [x] Added private atomic user-token storage with no-follow regular-file reads, bounded JSON, mode `0600`, atomic replacement, explicit clearing and a non-secret status projection.
+- [x] Added Authorization Code exchange, exact application-client validation, Twitch token validation, required-scope verification, bot identity capture, in-memory access-token use, serialized refresh and atomic rotating refresh-token persistence.
+- [x] Added explicit remote revocation; local token material is retained if remote revocation fails rather than silently pretending the account was disconnected.
+- [x] Added `tests/test_twitch_user_oauth.py` for state/session/expiry/single-use, PKCE, private storage, symlink rejection, least-privilege scopes, client identity, token validation, refresh rotation, bot identity continuity, redaction and revocation behavior.
+- [ ] These tests have not been executed. No local/container runtime is available through the remote repository connector; no passing result is implied. Do not use GitHub Actions.
+- [ ] This slice intentionally does not expose a callback route or dashboard action yet. The callback must bind state to an authenticated dashboard session using a short-lived HttpOnly/SameSite cookie or equivalent server-side session binding, enforce the exact registered redirect URI, and reject OAuth error/malformed/duplicate parameters before the token exchange.
+- [ ] Next: implement the authenticated connect initiation and narrowly scoped OAuth callback/status/disconnect routes with callback-origin, session-binding and redirect-URI tests. Only then add the EventSub WebSocket transport.
