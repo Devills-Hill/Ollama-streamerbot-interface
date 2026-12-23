@@ -227,7 +227,7 @@ def inspect_pre_restore_evidence(directory, limit=16):
                 except FileNotFoundError:
                     # Concurrent removal after enumeration is harmless.
                     continue
-                except OSError:
+    except OSError:
                     # An uninspectable matching entry makes the inventory incomplete.
                     raise
                 if not stat.S_ISREG(info.st_mode):
@@ -251,9 +251,9 @@ def inspect_pre_restore_evidence(directory, limit=16):
                 "category": "data_directory_changed", **inventory_limits}
     except OSError:
     return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-            "category": "data_directory_scan_failed", **inventory_limits}
+        "category": "data_directory_scan_failed", **inventory_limits}
     finally:
-    os.close(directory_fd)
+        os.close(directory_fd)
     return {"status": "detected" if count else "clear", "items": items, "count": count,
         "truncated": truncated, "scanned_entries": scanned_entries, **inventory_limits}
 
