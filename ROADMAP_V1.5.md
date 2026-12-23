@@ -1367,3 +1367,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep undo/redo draft-only: restored definitions remain unsaved and manual execution stays disabled until saved.
 - [x] Add regression coverage for UI controls, bounded snapshots, restore flow and lifecycle resets.
 - [ ] Browser-check mixed edits, nested group changes, undo/redo branching and save/reset behavior; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — trigger and sub-action clipboard — December 23, 2026
+
+- [x] Add copy and cut controls to individual trigger rows and sub-action cards.
+- [x] Add paste-after controls to rows and paste-to-end controls for each top-level workflow list.
+- [x] Keep clipboard contents in editor memory and distinguish reusable copy from one-time cut.
+- [x] Deep-copy trigger filters and sub-action configuration; preserve nested group structure.
+- [x] Regenerate trigger IDs on paste and recursively regenerate every sub-action ID, including nested descendants.
+- [x] Keep clipboard operations draft-only and require explicit Save action to persist.
+- [x] Add regression coverage for trigger/sub-action copy, cut, paste and nested ID regeneration.
+- [ ] Browser-check cross-action clipboard use, cut consumption, paste-after ordering, nested group IDs and undo/redo integration; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
