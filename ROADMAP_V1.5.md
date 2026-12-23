@@ -984,3 +984,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Tests have been committed but not executed in this remote session. Perform focused action-definition/router/webapp tests and browser interaction checks locally before relying on filters in a live channel. No GitHub Actions.
 - [ ] Next: finish typed configuration for the remaining trigger types, implement native chat output sub-actions with the provider adapter and existing safety/delivery semantics, then design broadcaster-authorized redemption fulfil/cancel operations separately.
 - [x] Harden status-filter validation against non-string JSON values (including arrays) and add a regression case; malformed values are rejected as validation errors rather than escaping as type errors.
+
+
+### Native Actions — provider-backed chat.send sub-action — December 23, 2026
+- [x] Add strict `chat.send` definition validation for a bounded non-empty message template and an optional supported chat platform; reject unknown configuration fields and malformed platform values.
+- [x] Register a native `chat.send` executor that resolves bounded scalar argument/variable interpolation, constructs a provider-neutral outbound message and fails closed if no provider sender is configured.
+- [x] Route native action output through the runtime's active provider adapter (native Twitch or the compatibility adapter) rather than bypassing the provider contract.
+- [x] Recheck session/stream/action permission/Offline-mode/emergency-stop interlocks at execution and again at the outbound transport boundary under the outbound-effect lock.
+- [x] Treat any delivery result other than confirmed `sent` as execution failure; never automatically retry unknown/ambiguous delivery acknowledgements, preventing duplicate public messages.
+- [x] Add structured dashboard editing for chat message templates and platform selection; other sub-action configuration remains on its existing editor pending typed forms.
+- [x] Add regression coverage for message/platform validation, interpolation, provider dispatch, safety changes between queue and send, ambiguous delivery non-retry and dashboard controls.
+- [ ] Tests have been committed but not executed in this remote session. Run focused action service/definition/runtime/webapp tests and browser acceptance locally before enabling public output in a live channel. No GitHub Actions.
+- [ ] Next: implement chat.reply semantics and typed editors for remaining sub-actions; then continue provider-neutral output coverage and full Actions parity.
