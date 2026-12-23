@@ -44,7 +44,7 @@ from streamerbot_protocol import StreamerBotProtocol
 from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
 from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
-from reusable_subaction_sets import ReusableSubactionSetStore
+from reusable_subaction_sets import MAX_BUNDLE_BYTES, ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
 from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, JournalEvidenceChecksumMismatch, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, inspect_pre_restore_backups, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
@@ -2350,7 +2350,9 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("Request must contain exactly one valid Content-Length header")
         length = int(length_headers[0])
         body_limit = MAX_BODY
-        if self.path in {"/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/group/preview"}:
+        if self.path == "/api/v1/actions/subaction-sets/import":
+            body_limit = MAX_BUNDLE_BYTES + 1024
+        elif self.path in {"/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/group/preview"}:
             body_limit = 3 * 1024 * 1024
         elif self.path in {"/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview"}:
             body_limit = 42 * 1024 * 1024
