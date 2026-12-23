@@ -12291,6 +12291,11 @@ def test_elgato_camera_hub_webcam_auto_exposure_disabled_is_opaque_and_source_is
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoExposureDisabled" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in ("No Schema Available", "subscription/logging only",
+                   "no payload properties", "required fields", "primitive types",
+                   "nullability", "identity roles", "Ignore the entire data object",
+                   "generated examples", "sibling event contracts"):
+        assert phrase in result
     for secret in (
         "False", "2.5", "locked", "auto", "True", "70", "1/60", "800",
         "Private webcam", "private-webcam-id", "Private camera",
@@ -12316,6 +12321,11 @@ def test_elgato_camera_hub_webcam_auto_exposure_disabled_is_opaque_for_null_and_
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamAutoExposureDisabled" in result
         assert "no published WebSocket payload schema" in result
+        assert "Ignore the entire data object" in result
+        for phrase in ("No Schema Available", "required fields", "primitive types",
+                       "nullability", "identity roles", "generated examples",
+                       "sibling event contracts"):
+            assert phrase in result
 
 
 def test_elgato_camera_hub_webcam_auto_white_balance_disabled_is_opaque_and_source_isolated():
