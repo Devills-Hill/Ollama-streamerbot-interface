@@ -364,3 +364,11 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Terminal eligibility outcomes (disabled profile, permission denial, cooldown/rate-limit suppression, malformed context) remain deduplicated and are not automatically retried.
 - [x] Added service regression cases proving the same delivery ID can be retried after handler and RNG-store failures.
 - [ ] Execute focused suites and add concurrent duplicate/retry stress tests. This remains an in-memory queue/service primitive; it is not durable across process restarts and is not connected to the live Streamer.bot dispatcher or output pipeline. Exactly-once delivery remains unproven. Python passthrough remains active. No GitHub Actions were used.
+
+
+### December 23, 2026 — Protect in-flight IDs from dedupe eviction
+- [x] Queue now tracks pending provider event IDs separately from the bounded historical dedupe cache. An ID remains protected while queued or being processed, even when the dedupe cache reaches its configured entry limit.
+- [x] Dedupe pruning skips pending IDs and temporarily permits the cache to exceed its target only when every candidate is still pending; normal pruning resumes as work completes.
+- [x] Explicit retry release refuses to remove an ID while its event is still pending, preventing a concurrent caller from enqueueing a second copy during processing.
+- [x] Added regression coverage for pending-ID eviction protection and concurrent submissions of the same delivery ID (exactly one enqueue expected).
+- [ ] Execute focused queue/service suites and add worker-level stress tests. This remains process-local deduplication; restart durability, provider identity scope, and exactly-once outbound delivery are not established. No live dispatch integration; Python passthrough remains active. No GitHub Actions were used.
