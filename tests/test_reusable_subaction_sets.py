@@ -555,6 +555,16 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             self.assertEqual(store.path.read_bytes(), active)
             self.assertEqual(backup.read_bytes(), b"old backup")
 
+
+    @unittest.skipUnless(os.name == "posix", "POSIX advisory locking only")
+    def test_process_lock_wait_is_bounded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            with patch.object(reusable_subaction_sets, "PROCESS_LOCK_TIMEOUT_SECONDS", 0.01), \
+                 patch("fcntl.flock", side_effect=BlockingIOError):
+                with self.assertRaises(TimeoutError):
+                    store.snapshot()
+
     def test_store_inspection_surfaces_lock_failure_to_api_boundary(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ReusableSubactionSetStore(Path(directory) / "sets.json")
