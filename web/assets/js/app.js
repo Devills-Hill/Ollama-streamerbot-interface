@@ -5442,6 +5442,7 @@ void initialiseDashboardAccess();
   });
  };
  const clearInsertionTarget=()=>{state.targetElseId=null;state.targetGroupId=null};
+ const clearEditorSelections=()=>{state.selectedTriggerIds.clear();state.selectedSubactionIds.clear();state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true};
  const findNestedStep=(items,id)=>{for(const step of items||[]){if(step.id===id)return step;const found=findNestedStep(step.children,id)||findNestedStep(step.else_children,id);if(found)return found}return null};
  const consumeInsertionTarget=action=>{
   let target=action.subactions;
@@ -5749,7 +5750,7 @@ void initialiseDashboardAccess();
   };
   renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
  };
- const select=id=>{clearInsertionTarget();state.selectedSetStepIds.clear();state.selectedTriggerIds.clear();state.selectedSubactionIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.selectedId=id;resetDraftHistory();render();status("Editing a local draft. Changes are not persisted until Save action is selected.")};
+ const select=id=>{clearInsertionTarget();clearEditorSelections();state.selectedId=id;resetDraftHistory();render();status("Editing a local draft. Changes are not persisted until Save action is selected.")};
  const renderTriggerCatalogue=()=>{
   const picker=byId("actions-trigger-type"),category=byId("actions-trigger-category"),search=byId("actions-trigger-search");
   if(!picker||!category||!search)return;
@@ -5773,7 +5774,7 @@ void initialiseDashboardAccess();
   catch(error){status("Trigger catalogue could not be loaded: "+error.message)}
  };
  const load=async()=>{
-  try{const data=await api("/api/v1/actions/definitions",{feedback:false});state.revision=data.revision;state.actions=data.actions;state.dirty=false;clearInsertionTarget();state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.selectedId=state.actions[0]?.id||null;resetDraftHistory();render();status("Loaded "+state.actions.length+" saved action definition(s). Definitions are inert and cannot execute.");}
+  try{const data=await api("/api/v1/actions/definitions",{feedback:false});state.revision=data.revision;state.actions=data.actions;state.dirty=false;clearInsertionTarget();clearEditorSelections();state.selectedId=state.actions[0]?.id||null;resetDraftHistory();render();status("Loaded "+state.actions.length+" saved action definition(s). Definitions are inert and cannot execute.");}
   catch(error){state.loaded=false;status("Could not load native actions: "+error.message)}
   await loadSubactionSets();
   await loadTriggerCatalogue();
@@ -5899,8 +5900,9 @@ void initialiseDashboardAccess();
    state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();status("Reusable set deleted. Existing action definitions are unchanged.");
   }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before deleting.":"Reusable set delete failed: "+error.message)}
  };
- const newAction=()=>{clearInsertionTarget();state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.targetGroupId=null;
+ const newAction=()=>{
   if(state.dirty&&!window.confirm("Discard the unsaved action draft?"))return;
+  clearInsertionTarget();clearEditorSelections();
   const id="action-"+crypto.randomUUID().replaceAll("-","").slice(0,20);
   state.actions.push({schema_version:1,id,name:"New action",group:"Default",description:"",enabled:false,options:{enabled:false,concurrent:false,always_run:false,exclude_from_history:false,offline_safe:false,random_weight:1,queue:"default"},triggers:[],subactions:[]});
   state.selectedId=id;state.dirty=true;resetDraftHistory();render();status("New unsaved action draft. It remains disabled and cannot execute.");
@@ -5924,7 +5926,7 @@ void initialiseDashboardAccess();
  const saveAllDrafts=async()=>{if(!state.dirty)return;const drafts=JSON.parse(JSON.stringify(state.actions));const selectedId=state.selectedId,savedIds=new Set();let saved=0;byId("actions-save-all").disabled=true;try{for(const draft of drafts){const response=await api("/api/v1/actions/definitions/save",{method:"POST",body:JSON.stringify({action:draft,expected_revision:state.revision})});state.revision=response.revision;state.actions=response.actions;saved++;savedIds.add(draft.id)}state.selectedId=selectedId;state.dirty=false;resetDraftHistory();render();status("Saved "+saved+" action definition(s). No action was queued or executed.")}catch(error){const storedById=new Map(state.actions.map(item=>[item.id,item]));state.actions=drafts.map(draft=>savedIds.has(draft.id)?(storedById.get(draft.id)||draft):draft);state.selectedId=selectedId;state.dirty=true;render();status("Saved "+saved+" definition(s) before the next save failed: "+error.message+" Remaining unsaved drafts were preserved.")}finally{byId("actions-save-all").disabled=false}};
  const remove=async()=>{
   const a=selected();if(!a||!window.confirm("Delete the saved action definition '"+a.name+"'? This does not execute or affect any external workflow."))return;
-  try{const data=await api("/api/v1/actions/definitions/delete",{method:"POST",body:JSON.stringify({action_id:a.id,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.selectedId=state.actions[0]?.id||null;state.dirty=false;resetDraftHistory();render();status("Action definition deleted.");}
+  try{const data=await api("/api/v1/actions/definitions/delete",{method:"POST",body:JSON.stringify({action_id:a.id,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.selectedId=state.actions[0]?.id||null;state.dirty=false;clearInsertionTarget();clearEditorSelections();resetDraftHistory();render();status("Action definition deleted.");}
   catch(error){status(error.status===409?"Another edit changed the action store. Reload before deleting.":"Delete failed: "+error.message)}
  };
  byId("actions-save-subaction-set").addEventListener("click",()=>void saveSelectedSubactionSet());
@@ -5942,7 +5944,7 @@ void initialiseDashboardAccess();
    if(!window.confirm("Create a disabled copy of \""+action.name+"\"? The copy retains its triggers and steps but cannot run until deliberately enabled."))return;
    const newId="action-"+crypto.randomUUID().replaceAll("-","");
    byId("actions-duplicate").disabled=true;
-   try{const result=await api("/api/v1/actions/definitions/duplicate",{method:"POST",body:JSON.stringify({action_id:action.id,new_id:newId,expected_revision:state.revision})});state.revision=result.revision;state.actions=result.actions;state.selectedId=result.action_id;clearInsertionTarget();state.dirty=false;resetDraftHistory();render();status("Created a disabled copy. Review its triggers and steps, then enable it deliberately.");}
+   try{const result=await api("/api/v1/actions/definitions/duplicate",{method:"POST",body:JSON.stringify({action_id:action.id,new_id:newId,expected_revision:state.revision})});state.revision=result.revision;state.actions=result.actions;state.selectedId=result.action_id;clearInsertionTarget();clearEditorSelections();state.dirty=false;resetDraftHistory();render();status("Created a disabled copy. Review its triggers and steps, then enable it deliberately.");}
    catch(error){status(error.status===409?"Action definitions changed elsewhere. Reload before duplicating.":"Action duplication failed: "+error.message)}
    finally{byId("actions-duplicate").disabled=!selected()||state.dirty}
   };
