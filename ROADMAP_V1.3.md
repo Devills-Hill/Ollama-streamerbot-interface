@@ -10026,4 +10026,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Crowd Control Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not evidence for this WebSocket payload.
 - Extended the existing adversarial payload-invariance regression to include null, array and malformed scalar shapes in addition to nested objects, conflicting identity roles, success/status/price injections and prompt-injection content. The test also checks exact-source isolation and context invariance.
 - Tests were added but not executed. No live packet acceptance is claimed.
-- Next field-level traceability event: `Crowd Control.GameSessionEnd`.
+
+
+## Field-level schema traceability — Crowd Control.GameSessionEnd
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/crowd-control/game-session-end
+- Re-opened the exact official page. It explicitly states **No Schema Available** and provides only a generic client subscription/logging example that prints event source/type and the opaque data object.
+- No payload properties, required fields, primitive types, nullability rules, identity roles or session-end facts are documented. The generic example is not a payload contract.
+- Exact contract key: `Crowd Control.GameSessionEnd`. Existing exact-source handling ignores the entire data object and keeps the event opaque and silent. No production policy change was warranted.
+- No requester, target, broadcaster, actor, moderator, recipient, game, session, end reason, duration, result, timestamp, message or other payload fact is inferred. All identities and facts remain unknown; no public reaction is authorized.
+- Crowd Control Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not evidence for this WebSocket payload.
+- Extended the existing adversarial payload-invariance regression to include null, array and malformed scalar shapes in addition to nested objects, conflicting identity roles, session/end facts and prompt-injection content. The test also checks exact-source isolation and context invariance.
+- Tests were added but not executed. No live packet acceptance is claimed.
+- Next field-level traceability event: `Crowd Control.GameSessionStart`.
