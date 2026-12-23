@@ -605,5 +605,21 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertTrue(target.snapshot()["restart_required"])
 
 
+    def test_remote_delivery_completion_persistence_failure_is_reported_uncertain(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            claimed = box.claim_due()
+            self.assertEqual(claimed["checkpoint_id"], CHECKPOINT["checkpoint_id"])
+            with patch("recovery_checkpoint_outbox.os.fsync", side_effect=OSError("injected completion fsync failure")):
+                with self.assertRaises(OSError):
+                    box.finish_attempt(True)
+            state = box.snapshot()
+            self.assertEqual(state["status"], "degraded")
+            self.assertTrue(state["storage_degraded"])
+            self.assertTrue(state["delivery_outcome_uncertain"])
+            self.assertIsNone(box.claim_due())
+
+
 if __name__ == "__main__":
     unittest.main()
