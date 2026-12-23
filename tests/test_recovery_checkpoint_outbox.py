@@ -155,7 +155,7 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             preview = target.preview_restore(backup)
             result = target.restore_backup(backup, preview["preview_id"], confirmed=True)
             self.assertFalse(result["replayed"])
-            self.assertIsNone(target.claim_due())  # restore never starts delivery itself
+            self.assertFalse(target.snapshot()["in_flight"])
             self.assertEqual(target.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
 
 
