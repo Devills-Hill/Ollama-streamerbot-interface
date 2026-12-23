@@ -283,3 +283,16 @@ class NativeTwitchProviderAdapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure",
                                   detail="Dedicated Twitch moderation authorization is not connected.")
         return self._moderation_client.timeout_user(user_id, duration_seconds, reason)
+
+
+    def ban_user(self, user_id: str, reason: str = "") -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Dedicated moderation authorization is not connected.")
+        return self._moderation_client.ban_user(user_id, reason)
+
+    def unban_user(self, user_id: str) -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Dedicated moderation authorization is not connected.")
+        return self._moderation_client.unban_user(user_id)
