@@ -3728,3 +3728,38 @@ class InvocationJournalCandidateApiTests(unittest.TestCase):
                 self.assertTrue(candidate["filename"].endswith(".candidate"))
                 self.assertEqual((root / "journal-recovery" / evidence["filename"]).read_bytes(), original)
                 self.assertEqual((root / "journal-recovery" / candidate["filename"]).read_bytes(), original)
+
+
+class InvocationJournalRestoreDrainTests(unittest.TestCase):
+    def test_incomplete_runtime_shutdown_prevents_journal_installation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "native_action_invocations.json"
+            active.write_text("corrupt active journal")
+            source = root / "candidate-source.json"
+            source.write_text(json.dumps({"schema_version": 1, "revision": 0, "records": []}))
+            evidence = webapp.preserve_corrupt_journal_evidence(source)
+            journal = webapp.UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
+            candidate = webapp.create_journal_restore_candidate(root, evidence["filename"])
+            preview = webapp.journal_restore_preview(root, active, candidate["filename"])
+            runtime = Mock()
+            runtime.snapshot.return_value = {"running": False}
+            runtime.native_action_service.scheduler._invocation_journal = journal
+            runtime.native_action_service.scheduler.is_stopped = False
+            runtime.native_action_service.scheduler.lifecycle_snapshot.return_value = {
+                "pending_jobs": 0, "running_jobs": 1, "workers_alive": 1,
+            }
+            headers = {"Content-Type": "application/json"}
+            payload = {
+                "confirmation": "RESTORE_VALIDATED_INVOCATION_JOURNAL",
+                "filename": candidate["filename"],
+                "preview_id": preview["preview_id"],
+            }
+            before = active.read_bytes()
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal), patch.object(webapp, "RUNTIME", runtime):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore", method="POST",
+                    headers=headers, body=json.dumps(payload).encode())
+            self.assertTrue(captured["status"].startswith("409 "), body.decode())
+            self.assertEqual(active.read_bytes(), before)
+            runtime.stop.assert_called_once()
