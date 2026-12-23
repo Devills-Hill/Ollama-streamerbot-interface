@@ -248,6 +248,15 @@ class ActionDefinitionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_action_definition(action)
 
+    def test_legacy_chat_message_contains_filter_is_normalized(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "message", "type": "chat.message", "enabled": True,
+            "config": {"contains": "!hello"},
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["triggers"][0]["config"], {"message_contains": "!hello"})
+
     def test_store_revision_checked_create_update_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
