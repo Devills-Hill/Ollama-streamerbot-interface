@@ -1479,3 +1479,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Cap full-store backup export and restore payloads at 40 MiB; reject oversized snapshots before generating or applying recovery files.
 - [x] Add regression coverage for checksum tampering, legacy compatibility, backup generation, restore integrity, stale revisions and UI/API wiring.
 - [ ] Run focused Python tests and browser-check package checksum failures, backup download, restore confirmation and stale-revision handling. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+ 
+### Native Actions — full backup restore preview — December 23, 2026
+
+- [x] Reuse one strict backup validator for preview and restore, including canonical checksum, size, action schema and duplicate-ID checks.
+- [x] Add an authenticated read-only preview endpoint bound to the current action-store revision.
+- [x] Report backup revision, action count, enabled/disabled totals and per-group counts without returning action configuration.
+- [x] Require review of the validated report and a separate explicit restore confirmation.
+- [x] Bind restore to the exact current revision observed during preview; stale state requires a fresh preview.
+- [x] Add Cancel behavior that discards the pending backup without mutating definitions.
+- [x] Add storage tests for checksum failures, stale revisions and no-mutation preview behavior, plus dashboard/API workflow checks.
+- [ ] Run focused Python tests and browser-check valid/invalid backups, preview/cancel, restore confirmation and stale-revision handling. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
