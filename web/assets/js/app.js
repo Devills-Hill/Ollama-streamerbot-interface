@@ -6208,6 +6208,29 @@ void initialiseDashboardAccess();
     +(pending?.last_error_category?" · last error "+pending.last_error_category:"")
     +(outbox.in_flight?" · delivery in progress":"");
    if(checkpointDeliveryRetry)checkpointDeliveryRetry.disabled=!publisher.configured;
+   const deadLetterRoot=$("actions-recovery-checkpoint-dead-letter");
+   if(deadLetterRoot){
+    deadLetterRoot.replaceChildren();
+    const exhausted=(outbox.history||[]).filter(item=>item.state==="exhausted");
+    if(exhausted.length){
+     const heading=document.createElement("strong");heading.textContent="Exhausted deliveries · operator review required";deadLetterRoot.append(heading);
+     for(const item of exhausted){
+      const row=document.createElement("div");row.className="row";row.style.gap="8px";row.style.margin="6px 0";
+      const detail=document.createElement("span");detail.className="muted";
+      detail.textContent="Sequence "+item.checkpoint.sequence+" · attempts "+item.attempts+" · "+(item.last_error_category||"unknown error")+" · "+item.checkpoint.checkpoint_id;
+      const button=document.createElement("button");button.type="button";button.textContent="Requeue";
+      button.addEventListener("click",async()=>{
+       if(!window.confirm("Requeue this exhausted checkpoint for a fresh bounded delivery cycle? The checkpoint is unchanged; this does not alter the audit chain."))return;
+       button.disabled=true;
+       try{
+        await api("/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue",{method:"POST",body:JSON.stringify({confirmation:"REQUEUE_EXHAUSTED_RECOVERY_CHECKPOINT",checkpoint_id:item.checkpoint.checkpoint_id})});
+        await refreshCheckpointDeliveryStatus();
+       }catch(error){detail.textContent+=" · Requeue failed: "+error.message;button.disabled=false}
+      });
+      row.append(detail,button);deadLetterRoot.append(row);
+     }
+    }
+   }
   }catch(error){checkpointDeliveryStatus.textContent="Delivery status unavailable: "+error.message}
  };
  checkpointDeliveryRetry?.addEventListener("click",async()=>{
