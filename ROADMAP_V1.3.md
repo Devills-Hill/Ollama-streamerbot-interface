@@ -1,15 +1,15 @@
 # LocalCast AI — V1.3 Event Identity and Complete Event Coverage Roadmap
 
-## Latest field-level traceability audit — `Elgato.StreamDeckMcpConnected`
+## Latest field-level traceability audit — `Elgato.StreamDeckMcpDisconnected`
 
-- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/stream-deck-mcp-connected
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/stream-deck-mcp-disconnected
 - Documentation explicitly states **No Schema Available**; the client example only subscribes and logs `event.source`, `event.type` and `data`.
 - No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
-- Connection state/time, MCP server/client identity, Stream Deck device identity, names, profiles, pages, actions, buttons, plugin details, capabilities, configuration, network/host/IP/port, owner/user/broadcaster, content and timestamp remain unknown.
+- Disconnection state/duration/reason/error, MCP server/client identity, Stream Deck device identity, names, profiles, pages, actions, buttons, plugin details, capabilities, configuration, network/host/IP/port, owner/user/broadcaster, content and timestamp remain unknown.
 - Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not WebSocket payload schema.
-- Regression assertions cover the documentation boundary, whole-payload suppression, adversarial connection/server/client/device/profile/action/plugin/configuration/network/identity/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
-- [x] `Elgato.StreamDeckMcpConnected` — field-level schema traceability refreshed as a safe opaque disposition.
-- Next sequential field-level audit: `Elgato.StreamDeckMcpDisconnected`.
+- Regression assertions cover the documentation boundary, whole-payload suppression, adversarial connection/reason/error/server/client/device/profile/action/plugin/configuration/network/identity/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.StreamDeckMcpDisconnected` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.StudioConnected`.
 
 **Status:** In progress — sequential event-contract implementation is underway on `develop`. Existing V1.2 identity mappings remain partial and are being re-audited.  
 **Target branch:** `develop`  
