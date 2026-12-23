@@ -5343,14 +5343,14 @@ void initialiseDashboardAccess();
    const id=entry[0],types=entry[1],empty=entry[2],root=byId(id);if(!root)return;root.replaceChildren();
    const known=types.map(type=>labels.find(item=>item.type===type)).filter(Boolean);
    if(!known.length){root.append(make("span",empty,"muted"));return}
-   known.forEach(item=>{const button=make("button",item.label,"secondary");button.type="button";button.addEventListener("click",()=>quickAddStep(item.type));root.append(button)});
+   known.forEach(item=>{const button=make("button",item.label,"secondary");button.type="button";button.disabled=!selected();button.addEventListener("click",()=>quickAddStep(item.type));root.append(button)});
   });
  };
  const quickAddStep=type=>{
   const action=selected();if(!action)return;
   let target=action.subactions;
   if(state.targetGroupId){const find=items=>{for(const step of items){if(step.id===state.targetGroupId)return step.children;const found=step.children&&find(step.children);if(found)return found}return null};target=find(action.subactions)||action.subactions;state.targetGroupId=null}
-  appendStep(target,type,"");recordRecentType(type);markDirty();renderDetail();
+  appendStep(target,type,"");markDirty();renderDetail();
  };
 
  const setEnabled=enabled=>{
@@ -5377,7 +5377,7 @@ void initialiseDashboardAccess();
   byId("actions-revision").textContent="Revision "+state.revision;
  };
  const renderDetail=()=>{
-  const a=selected();setEnabled(Boolean(a));
+  const a=selected();setEnabled(Boolean(a));renderQuickAdd();
   const triggers=byId("actions-triggers"),steps=byId("actions-subactions");triggers.replaceChildren();steps.replaceChildren();
   if(!a){triggers.textContent="Create or select an action.";steps.textContent="Create or select an action.";return}
   byId("actions-name").value=a.name;byId("actions-group").value=a.group;byId("actions-queue").value=a.options.queue;
