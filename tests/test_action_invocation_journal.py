@@ -235,7 +235,9 @@ class JournalEvidencePreservationTests(unittest.TestCase):
             self.assertEqual(result["status"], "not_preserved")
             self.assertEqual(result["category"], "source_unsafe")
             self.assertEqual(source.stat().st_size, 4 * 1024 * 1024 + 1)
-            self.assertFalse((Path(directory) / "journal-recovery").exists())
+            quarantine = Path(directory) / "journal-recovery"
+            self.assertTrue(quarantine.is_dir())
+            self.assertEqual(list(quarantine.iterdir()), [])
 
     def test_symlink_source_is_never_followed_or_copied(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -250,4 +252,6 @@ class JournalEvidencePreservationTests(unittest.TestCase):
             result = preserve_corrupt_journal_evidence(source)
             self.assertEqual(result["status"], "not_preserved")
             self.assertEqual(target.read_text(), "sensitive target")
-            self.assertFalse((root / "journal-recovery").exists())
+            quarantine = root / "journal-recovery"
+            self.assertTrue(quarantine.is_dir())
+            self.assertEqual(list(quarantine.iterdir()), [])
