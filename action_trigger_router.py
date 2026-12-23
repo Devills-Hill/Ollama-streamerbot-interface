@@ -12,7 +12,7 @@ from action_execution import ExecutionContext
 from provider_contracts import NormalizedEvent
 
 EVENT_TRIGGER_TYPES = {
-    "channel.chat.message": {"chat.message"},
+    "channel.chat.message": {"chat.message", "chat.command"},
     "channel.follow": {"channel.follow"},
     "channel.subscribe": {"channel.subscription"},
     "channel.subscription": {"channel.subscription"},
@@ -40,10 +40,15 @@ class NativeActionTriggerRouter:
         if trigger.get("type") not in accepted:
             return False
         config = trigger.get("config", {})
-        common_keys = {"platform", "channel_id", "actor_id", "message_contains"}
-        reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
-                       "maximum_cost", "user_input_contains"}
-        allowed = common_keys | (reward_keys if event.event_type == "channel.reward_redemption" else set())
+        common_keys = {"platform", "channel_id", "actor_id"}
+        if trigger.get("type") == "chat.message":
+            allowed = common_keys | {"message_contains"}
+        elif trigger.get("type") == "chat.command":
+            allowed = common_keys | {"command", "case_sensitive"}
+        else:
+            reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
+                           "maximum_cost", "user_input_contains"}
+            allowed = common_keys | (reward_keys if event.event_type == "channel.reward_redemption" else set())
         if not isinstance(config, Mapping) or set(config) - allowed:
             return False
         checks = {
@@ -59,6 +64,17 @@ class NativeActionTriggerRouter:
             text = event.data.get("text")
             needle = config["message_contains"]
             if not isinstance(text, str) or not isinstance(needle, str) or needle.casefold() not in text.casefold():
+                return False
+        if trigger.get("type") == "chat.command":
+            text = event.data.get("text")
+            command = config.get("command")
+            if not isinstance(text, str) or not isinstance(command, str):
+                return False
+            actual = text.strip().split(maxsplit=1)[0] if text.strip() else ""
+            if config.get("case_sensitive") is True:
+                if actual != command:
+                    return False
+            elif actual.casefold() != command.casefold():
                 return False
         if event.event_type == "channel.reward_redemption":
             reward = event.data.get("reward")
