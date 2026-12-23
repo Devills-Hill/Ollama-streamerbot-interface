@@ -1379,3 +1379,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep clipboard operations draft-only and require explicit Save action to persist.
 - [x] Add regression coverage for trigger/sub-action copy, cut, paste and nested ID regeneration.
 - [ ] Browser-check cross-action clipboard use, cut consumption, paste-after ordering, nested group IDs and undo/redo integration; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — multi-selection and bulk organization — December 23, 2026
+
+- [x] Add independent multi-selection for triggers and sub-actions.
+- [x] Add select-all and clear-selection controls for each collection.
+- [x] Add bulk delete with confirmation and draft-only persistence.
+- [x] Add stable bulk move-up and move-down operations that preserve relative order and move selected items within their own sibling sequence.
+- [x] Apply sub-action bulk operations recursively within each nested group; selections are scoped to the current action and cleared when switching actions.
+- [x] Keep bulk changes compatible with draft undo/redo and explicit save.
+- [x] Add regression coverage for controls, recursive selection, ordering and delete operations.
+- [ ] Browser-check mixed selections, nested-group movement, confirmation, undo/redo and save behavior; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
