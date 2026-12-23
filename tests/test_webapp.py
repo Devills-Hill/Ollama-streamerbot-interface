@@ -2509,3 +2509,13 @@ class StreamLifecycleTriggerEditorTests(unittest.TestCase):
         source = Path("web/assets/js/app.js").read_text(encoding="utf-8")
         self.assertIn('trigger.type==="stream.online"||trigger.type==="stream.offline"', source)
         self.assertIn('"channel_id"', source)
+
+
+class OfflineSafeActionEditorTests(unittest.TestCase):
+    def test_offline_safe_option_is_exposed_and_persisted_by_editor(self):
+        from pathlib import Path
+        html = Path("web/index.html").read_text(encoding="utf-8")
+        js = Path("web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-offline-safe"', html)
+        self.assertIn('offline_safe:byId("actions-offline-safe").checked', js)
+        self.assertIn('a.options.offline_safe===true', js)
