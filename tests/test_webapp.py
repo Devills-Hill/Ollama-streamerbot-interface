@@ -3547,6 +3547,18 @@ class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
         self.assertIn("state.setsRevision=data.revision;state.sets=data.sets", script)
 
 
+    def test_reusable_set_save_does_not_clear_new_action_selection_state(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const actionId=action.id;", script)
+        self.assertIn("if(state.selectedId===actionId){state.selectedSetStepIds.clear();renderDetail()}", script)
+        self.assertIn("state.setsRevision=data.revision;state.sets=data.sets;\n   if(state.selectedId===actionId)", script)
+
+    def test_reusable_set_update_only_clears_selection_for_source_action(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const action=selected(),actionId=selected()?.id||null;", script)
+        self.assertIn("if(actionId&&state.selectedId===actionId)state.selectedSetStepIds.clear();", script)
+
+
 class NativeActionClipboardTests(unittest.TestCase):
     def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
         root = Path(webapp.__file__).parent
