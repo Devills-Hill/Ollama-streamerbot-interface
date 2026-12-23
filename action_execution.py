@@ -387,12 +387,19 @@ class ActionExecutionEngine:
                                     counter, records, depth=depth + 1,
                                 )
                             else:
-                                for child in children:
-                                    if isinstance(child, Mapping):
+                                def record_skipped(items: list[Any]) -> None:
+                                    for child in items:
+                                        if not isinstance(child, Mapping):
+                                            continue
+                                        skipped_at = time.monotonic()
                                         records.append(StepExecutionRecord(
                                             str(child.get("id", "")), str(child.get("type", "")),
-                                            StepExecutionStatus.SKIPPED, time.monotonic(), time.monotonic(),
+                                            StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
                                         ))
+                                        nested = child.get("children")
+                                        if isinstance(nested, list):
+                                            record_skipped(nested)
+                                record_skipped(children)
                                 outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                 elif config.get("random", False) is True:
                     eligible = [child for child in children
