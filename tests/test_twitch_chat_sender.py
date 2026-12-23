@@ -99,5 +99,23 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(result.status, "permanent_failure")
 
 
+    def test_authentication_and_policy_failures_are_not_retryable(self):
+        for status, expected in ((401, "permanent_failure"), (403, "rejected"), (400, "rejected")):
+            with self.subTest(status=status):
+                sender, _, _ = self.make_sender(FakeResponse(status=status))
+                self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, expected)
+
+    def test_server_failure_is_retryable(self):
+        sender, _, _ = self.make_sender(FakeResponse(status=503))
+        self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status,
+                         "retryable_failure")
+
+    def test_ambiguous_or_malformed_acknowledgement_is_unknown(self):
+        for payload in ({}, {"data": []}, {"data": [{"is_sent": "true"}]}):
+            with self.subTest(payload=payload):
+                sender, _, _ = self.make_sender(FakeResponse(payload=payload))
+                self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, "unknown")
+
+
 if __name__ == "__main__":
     unittest.main()
