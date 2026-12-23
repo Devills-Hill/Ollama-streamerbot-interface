@@ -225,7 +225,11 @@ class ActionQueueScheduler:
             job = _Job(job_id, queue_id, action_id, runner, time.monotonic(), allow_concurrent=allow_concurrent)
             if self._invocation_journal is not None:
                 # Persist admission before making the job visible to a worker.
-                self._invocation_journal.record(job_id, action_id, queue_id, "pending")
+                try:
+                    self._invocation_journal.record(job_id, action_id, queue_id, "pending")
+                except Exception:
+                    self._journal_degraded = True
+                    raise
             self._jobs[job_id] = job
             queue.pending.append(job_id)
             self._condition.notify_all()
@@ -305,7 +309,11 @@ class ActionQueueScheduler:
             try:
                 if self._invocation_journal is not None:
                     # A failed durable start transition must prevent all side effects.
-                    self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "running")
+                    try:
+                        self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "running")
+                    except Exception:
+                        self._journal_degraded = True
+                        raise
                 job.result = job.runner(job.cancellation)
                 if job.cancellation.is_set():
                     job.status = "cancelled"
