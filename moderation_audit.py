@@ -90,7 +90,7 @@ class ModerationAuditStore:
             raise ValueError("Moderation audit document is invalid.")
         required = {"id", "timestamp", "operation", "target_fingerprint", "status"}
         for record in doc["records"]:
-            if (not isinstance(record, dict) or set(record) != required
+            if (not isinstance(record, dict) or set(record) not in (required, required | {"fingerprint_scheme"})
                     or not isinstance(record["id"], str) or len(record["id"]) != 32
                     or any(ch not in "0123456789abcdef" for ch in record["id"])
                     or not isinstance(record["timestamp"], str) or len(record["timestamp"]) > 40
@@ -100,7 +100,8 @@ class ModerationAuditStore:
                     or len(record["target_fingerprint"]) != 16
                     or any(ch not in "0123456789abcdef" for ch in record["target_fingerprint"])
                     or not isinstance(record["status"], str)
-                    or record["status"] not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}):
+                    or record["status"] not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}
+                    or ("fingerprint_scheme" in record and record["fingerprint_scheme"] != "hmac-sha256-v1")):
                 raise ValueError("Moderation audit record is invalid.")
         return doc
 
@@ -137,6 +138,7 @@ class ModerationAuditStore:
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "operation": operation,
             "target_fingerprint": hmac.new(self._fingerprint_key(), target_user_id.encode("utf-8"), hashlib.sha256).hexdigest()[:16],
+            "fingerprint_scheme": "hmac-sha256-v1",
             "status": status,
         }
         with self._lock:
