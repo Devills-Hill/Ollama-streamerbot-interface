@@ -3627,13 +3627,20 @@ class InvocationJournalRestoreApiTests(unittest.TestCase):
                 patch.object(webapp, "append_audit_event"),
             )
             with patches[0], patches[1], patches[2], patches[3], patches[4]:
-                path = "/api/v1/actions/invocations/restore-preview?filename=" + evidence["filename"]
+                candidate_payload = {"confirmation": "CREATE_JOURNAL_REPAIR_CANDIDATE",
+                                     "filename": evidence["filename"]}
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore-candidate", method="POST",
+                    headers=headers, body=json.dumps(candidate_payload).encode())
+                self.assertTrue(captured["status"].startswith("201 "), body.decode())
+                candidate_filename = json.loads(body)["filename"]
+                path = "/api/v1/actions/invocations/restore-preview?filename=" + candidate_filename
                 captured, body = WaitressWSGIAdapterTests._request(path, headers=headers)
                 self.assertTrue(captured["status"].startswith("200 "), body.decode())
                 preview = json.loads(body)["preview"]
                 payload = {
                     "confirmation": "RESTORE_VALIDATED_INVOCATION_JOURNAL",
-                    "filename": evidence["filename"],
+                    "filename": candidate_filename,
                     "preview_id": preview["preview_id"],
                 }
                 captured, body = WaitressWSGIAdapterTests._request(
@@ -3645,6 +3652,15 @@ class InvocationJournalRestoreApiTests(unittest.TestCase):
                 self.assertFalse(result["replayed"])
                 restored = json.loads(active.read_text())
                 self.assertEqual(restored["records"][0]["status"], "interrupted")
+                self.assertIs(webapp.ACTION_INVOCATION_JOURNAL, journal)
+                self.assertEqual((root / "journal-recovery" / evidence["filename"]).read_bytes(), json.dumps({
+                    "schema_version": 1, "revision": 3,
+                    "records": [{
+                        "job_id": "job-pending", "action_id": "action-a", "queue_id": "default",
+                        "status": "pending", "created_at": "2026-12-23T10:00:00Z",
+                        "updated_at": "2026-12-23T10:00:00Z",
+                    }],
+                }).encode())
 
     def test_restore_api_rejects_stale_preview_and_wrong_confirmation(self):
         with tempfile.TemporaryDirectory() as directory:
