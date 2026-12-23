@@ -5449,7 +5449,7 @@ void initialiseDashboardAccess();
  const render=()=>{
   const list=byId("actions-list");list.replaceChildren();
   const query=(byId("actions-search").value||"").trim().toLowerCase(),picker=byId("actions-group-filter"),prior=picker.value;
-  const groups=[...new Set(state.actions.map(a=>a.group))];state.groupOrder=state.groupOrder.filter(g=>groups.includes(g));groups.forEach(g=>{if(!state.groupOrder.includes(g))state.groupOrder.push(g)});const orderedGroups=state.groupOrder.filter(g=>groups.includes(g));
+  const groups=[...new Set(state.actions.map(a=>a.group))];if(!state.groupOrder.length){try{const saved=JSON.parse(localStorage.getItem("native-action-group-order")||"[]");if(Array.isArray(saved))state.groupOrder=saved.filter(g=>typeof g==="string"&&g.length<=80)}catch(_){state.groupOrder=[]}}state.groupOrder=state.groupOrder.filter(g=>groups.includes(g));groups.forEach(g=>{if(!state.groupOrder.includes(g))state.groupOrder.push(g)});const orderedGroups=state.groupOrder.filter(g=>groups.includes(g));
   picker.replaceChildren();const all=make("option","All groups");all.value="";picker.append(all);groups.forEach(group=>{const option=make("option",group);option.value=group;picker.append(option)});picker.value=groups.includes(prior)?prior:"";
   const visible=state.actions.filter(a=>(a.name+" "+a.group+" "+a.id).toLowerCase().includes(query)&&(!picker.value||a.group===picker.value));
   const grouped=new Map();visible.forEach(a=>{if(!grouped.has(a.group))grouped.set(a.group,[]);grouped.get(a.group).push(a)});
@@ -5838,6 +5838,7 @@ void initialiseDashboardAccess();
   try{const data=await api("/api/v1/actions/definitions/save",{method:"POST",body:JSON.stringify({action:a,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.dirty=false;resetDraftHistory();render();status("Action saved. Definitions are stored only; no action was queued or executed.");}
   catch(error){status(error.status===409?"Another edit changed the action store. Reload before continuing.":"Save failed: "+error.message)}
  };
+ const saveAllDrafts=async()=>{if(!state.dirty)return;const drafts=JSON.parse(JSON.stringify(state.actions));const selectedId=state.selectedId;let saved=0;byId("actions-save-all").disabled=true;try{for(const draft of drafts){const response=await api("/api/v1/actions/definitions/save",{method:"POST",body:JSON.stringify({action:draft,expected_revision:state.revision})});state.revision=response.revision;state.actions=response.actions;saved++}state.selectedId=selectedId;state.dirty=false;resetDraftHistory();render();status("Saved "+saved+" action definition(s). No action was queued or executed.")}catch(error){state.selectedId=selectedId;state.dirty=true;render();status("Saved "+saved+" definition(s) before the next save failed: "+error.message+" Review the current store revision and remaining drafts before retrying.")}finally{byId("actions-save-all").disabled=false}};
  const remove=async()=>{
   const a=selected();if(!a||!window.confirm("Delete the saved action definition '"+a.name+"'? This does not execute or affect any external workflow."))return;
   try{const data=await api("/api/v1/actions/definitions/delete",{method:"POST",body:JSON.stringify({action_id:a.id,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.selectedId=state.actions[0]?.id||null;state.dirty=false;resetDraftHistory();render();status("Action definition deleted.");}
@@ -5874,7 +5875,7 @@ void initialiseDashboardAccess();
  byId("actions-enable-selected").addEventListener("click",()=>operateSelectedActions("enable"));
  byId("actions-disable-selected").addEventListener("click",()=>operateSelectedActions("disable"));
  byId("actions-move-selected-group").addEventListener("click",()=>operateSelectedActions("move"));
- byId("actions-rename-group").addEventListener("click",renameCurrentActionGroup);\n byId("actions-duplicate-group").addEventListener("click",duplicateCurrentActionGroup);\n byId("actions-delete-group").addEventListener("click",deleteCurrentActionGroup);
+ byId("actions-rename-group").addEventListener("click",renameCurrentActionGroup);\n byId("actions-duplicate-group").addEventListener("click",duplicateCurrentActionGroup);\n byId("actions-delete-group").addEventListener("click",deleteCurrentActionGroup);\n byId("actions-save-all").addEventListener("click",()=>void saveAllDrafts());
  const syncDraftField=event=>{
   const a=selected();if(!a)return;const id=event.currentTarget.id;const value=event.currentTarget.type==="checkbox"?event.currentTarget.checked:event.currentTarget.value;
   if(id==="actions-name")a.name=value;
