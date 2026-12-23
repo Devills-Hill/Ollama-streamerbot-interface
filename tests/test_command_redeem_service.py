@@ -114,6 +114,29 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual(second[0].context["random_values"], {"roll": 5})
             random.assert_called_once()
 
+    def test_rng_unavailable_releases_cooldown_reservation(self):
+        service = NativeDispatchService()
+        configured = valid_profile(cooldown_seconds=30, random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ])
+        service.submit("delivery-1", configured, {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _: None), (False, "rng_unavailable"))
+        service.submit("delivery-2", valid_profile(cooldown_seconds=30),
+                       {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
+
+    def test_handler_failure_releases_cooldown_reservation(self):
+        service = NativeDispatchService()
+        configured = valid_profile(cooldown_seconds=30)
+        service.submit("delivery-1", configured, {"kind": "command"})
+        self.assertEqual(service.run_one(
+            lambda _: (_ for _ in ()).throw(RuntimeError("failed"))),
+            (False, "handler_failed"))
+        service.submit("delivery-2", configured, {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
+
     def test_configured_rng_fails_closed_without_persistent_roll_store(self):
         service = NativeDispatchService()
         service.submit("delivery-1", valid_profile(random_values=[
