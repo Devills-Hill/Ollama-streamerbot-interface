@@ -77,12 +77,16 @@ def _validate_document(doc: Any, max_records: int = MAX_RECORDS) -> dict[str, An
 def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
     """Report orphaned restore temp files without opening, deleting or promoting them."""
     found = []
+    truncated = False
     try:
         with os.scandir(directory) as entries:
             for entry in entries:
                 if not (entry.name.startswith(".action-invocations-restore-")
                         and entry.name.endswith(".tmp")):
                     continue
+                if len(found) >= 16:
+                    truncated = True
+                    break
                 try:
                     info = entry.stat(follow_symlinks=False)
                     if not stat.S_ISREG(info.st_mode):
@@ -97,11 +101,14 @@ def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
                 except OSError:
                     category, size = "unavailable", None
                 found.append({"filename": entry.name, "size_bytes": size, "category": category})
-                if len(found) >= 16:
-                    break
     except OSError:
-        return {"status": "unavailable", "count": 0, "items": []}
-    return {"status": "detected" if found else "clear", "count": len(found), "items": found}
+        return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+    return {
+        "status": "detected" if found else "clear",
+        "count": len(found),
+        "items": found,
+        "truncated": truncated,
+    }
 
 
 class ActionInvocationJournal:
