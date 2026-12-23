@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from reusable_subaction_sets import ReusableSubactionSetStore, validate_subaction_set
 
@@ -218,7 +219,7 @@ class ReusableSubactionSetPortabilityTests(unittest.TestCase):
             original_bytes = path.read_bytes()
             incoming = sample_set()
             incoming["name"] = "Replacement"
-            with unittest.mock.patch.object(store, "_write", side_effect=OSError("disk unavailable")):
+            with patch.object(store, "_write", side_effect=OSError("disk unavailable")):
                 with self.assertRaises(OSError):
                     store.import_bundle({
                         "format": "native-subaction-sets", "schema_version": 1,
