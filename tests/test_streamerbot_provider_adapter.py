@@ -51,5 +51,36 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
         self.assertEqual(self.adapter.capabilities()[0].state, "supported")
 
 
+    def test_discovery_and_command_subscription_reconciliation_stay_inside_adapter(self):
+        self.connection.discover_capabilities.return_value = {
+            "GetEvents": {"status": "ok", "events": [{"name": "Command.Triggered"}]}
+        }
+        self.connection.discovered = {
+            "GetEvents": {"status": "ok", "events": [{"name": "Command.Triggered"}]}
+        }
+        self.connection.subscriptions = {"Twitch": ["ChatMessage"]}
+        with patch("streamerbot_provider_adapter.StreamerBotProtocol.parse_subscriptions",
+                   return_value={"Twitch": ["ChatMessage"]}), \
+             patch("streamerbot_provider_adapter.plan_native_command_subscriptions",
+                   return_value={"Twitch": ["ChatMessage", "Command.Triggered"]}):
+            discovered = self.adapter.discover_capabilities()
+            changed = self.adapter.reconcile_command_subscriptions("{}", [{"id": "profile-1"}])
+        self.assertIn("GetEvents", discovered)
+        self.assertTrue(changed)
+        self.connection.update_subscriptions.assert_called_once_with(
+            {"Twitch": ["ChatMessage", "Command.Triggered"]}
+        )
+
+    def test_subscription_reconciliation_does_not_send_redundant_update(self):
+        active = {"Twitch": ["ChatMessage"]}
+        self.connection.subscriptions = active
+        with patch("streamerbot_provider_adapter.StreamerBotProtocol.parse_subscriptions",
+                   return_value=active), \
+             patch("streamerbot_provider_adapter.plan_native_command_subscriptions",
+                   return_value=active):
+            self.assertFalse(self.adapter.reconcile_command_subscriptions("{}", []))
+        self.connection.update_subscriptions.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
