@@ -53,6 +53,13 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter = self.make_adapter(root)
             self.assertEqual(adapter.identity, ProviderIdentity("twitch", "twitch", "channel-1"))
 
+    def test_native_twitch_advertises_verified_chat_reply(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            capabilities = adapter.capabilities()
+            reply = next(item for item in capabilities if item.name == "chat.reply")
+            self.assertEqual(reply.state, "supported")
+
     def test_connect_starts_eventsub_only_after_bot_scope_validation(self):
         with tempfile.TemporaryDirectory() as root:
             socket = FakeSocket()
