@@ -2819,3 +2819,22 @@ class NativeActionBulkOrganizationTests(unittest.TestCase):
         self.assertIn('if(kind==="subaction"&&Array.isArray(item.children))collectIds(item.children,kind,result)', script)
         self.assertIn('state.selectedTriggerIds.clear();state.selectedSubactionIds.clear()', script)
         self.assertIn('markDirty();renderDetail();status("Bulk "+operation', script)
+
+
+class NativeActionBulkEnableDuplicateTests(unittest.TestCase):
+    def test_bulk_enable_disable_duplicate_controls_and_recursive_id_regeneration(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        for kind in ("trigger", "subaction"):
+            for operation in ("enable-selected", "disable-selected", "duplicate-selected"):
+                self.assertIn(f'id="actions-{kind}-{operation}"', page)
+            self.assertIn(f'byId("actions-{kind}-enable-selected").addEventListener', script)
+            self.assertIn(f'byId("actions-{kind}-disable-selected").addEventListener', script)
+            self.assertIn(f'byId("actions-{kind}-duplicate-selected").addEventListener', script)
+        self.assertIn('else if(operation==="enable"||operation==="disable")', script)
+        self.assertIn('item.enabled=operation==="enable"', script)
+        self.assertIn('else if(operation==="duplicate")', script)
+        self.assertIn('const copy=regenerateClipboardIds(JSON.parse(JSON.stringify(item)),kind)', script)
+        self.assertIn('if(kind==="subaction")items.slice().forEach(item=>{if(Array.isArray(item.children))process(item.children)})', script)
+        self.assertIn('if(operation==="duplicate"&&!window.confirm(', script)
