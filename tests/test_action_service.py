@@ -24,6 +24,111 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_native_chat_send_interpolates_and_uses_injected_provider(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "send", "type": "chat.send", "enabled": True,
+                "name": "Send greeting", "config": {
+                    "message": "Hello ${viewer}!", "platform": "twitch",
+                },
+            }]
+            store.save(item, 0)
+            sent = []
+            def sender(message, safety_check):
+                self.assertTrue(safety_check())
+                sent.append(message)
+                return DeliveryResult("twitch", message.platform, "sent", delivery_id="message-1")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=sender,
+            )
+            try:
+                job_id = service.submit(
+                    "native-test", safety_check=lambda: True,
+                    context=ExecutionContext(arguments={"viewer": "Ada"}),
+                )
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(job["status"], "completed")
+                self.assertEqual(len(sent), 1)
+                self.assertEqual(sent[0].message, "Hello Ada!")
+                self.assertEqual(sent[0].platform, "twitch")
+            finally:
+                service.shutdown()
+
+    def test_native_chat_send_fails_closed_when_delivery_is_unknown(self):
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "send", "type": "chat.send", "enabled": True,
+                "name": "Send once", "config": {"message": "Do not duplicate"},
+            }]
+            store.save(item, 0)
+            calls = []
+            def sender(message, safety_check):
+                calls.append(message)
+                return DeliveryResult("twitch", message.platform, "unknown", detail="acknowledgement unavailable")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=sender,
+            )
+            try:
+                job_id = service.submit("native-test", safety_check=lambda: True)
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(job["status"], "failed")
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown()
+
+    def test_native_chat_send_requires_a_live_safety_check_at_transport(self):
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "send", "type": "chat.send", "enabled": True,
+                "name": "Guarded send", "config": {"message": "Blocked"},
+            }]
+            store.save(item, 0)
+            calls = []
+            def sender(message, safety_check):
+                calls.append(message)
+                return DeliveryResult("twitch", message.platform, "sent")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=sender,
+            )
+            try:
+                job_id = service.submit("native-test", safety_check=lambda: False)
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(job["status"], "failed")
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
+
     def test_service_shutdown_rejects_submissions_and_owned_scheduler_restarts(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
