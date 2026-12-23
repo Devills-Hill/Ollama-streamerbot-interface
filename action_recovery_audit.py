@@ -336,6 +336,8 @@ def _validate_recovery_archive(archive: dict) -> dict:
         "schema_version", "exported_at", "record_count", "head", "records", "archive_sha256"
     }:
         raise ValueError("Recovery audit archive schema is invalid.")
+    if len(_canonical(archive)) > MAX_BYTES:
+        raise ValueError("Recovery audit archive exceeds its size limit.")
     if type(archive["schema_version"]) is not int or archive["schema_version"] != 1:
         raise ValueError("Recovery audit archive version is unsupported.")
     _parse_anchor_timestamp(archive["exported_at"])
@@ -474,7 +476,7 @@ class RecoveryAuditArchiveRecovery:
         if anchor_document is None:
             raise RecoveryAuditIntegrityError("A separately pinned trusted checkpoint is required.")
         trusted = anchor_document["checkpoint"]
-        if not isinstance(external_checkpoint, dict) or external_checkpoint.get("checkpoint_id") != trusted["checkpoint_id"]:
+        if not isinstance(external_checkpoint, dict) or external_checkpoint != trusted:
             raise RecoveryAuditIntegrityError("External checkpoint does not match the independently pinned trust anchor.")
         sequence = trusted["sequence"]
         observed = GENESIS if sequence == 0 else (
@@ -511,6 +513,8 @@ class RecoveryAuditArchiveRecovery:
                 raise RecoveryAuditIntegrityError("Active audit changed after evidence preservation.")
             validated = _validate_recovery_archive(archive)
             payload = b"".join(_canonical(record) + b"\n" for record in validated["records"])
+            if len(payload) > MAX_BYTES:
+                raise ValueError("Restored recovery audit exceeds its storage limit.")
             parent_fd = None
             temp_name = None
             try:
