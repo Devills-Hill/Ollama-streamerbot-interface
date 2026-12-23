@@ -35,8 +35,11 @@ class RecoveryAuditAnchorStore:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self._lock = threading.RLock()
+        self._degraded = False
 
     def _read_locked(self) -> dict | None:
+        if self._degraded:
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor requires a fresh process after a persistence error.")
         try:
             before = self.path.lstat()
         except FileNotFoundError:
@@ -50,7 +53,15 @@ class RecoveryAuditAnchorStore:
             opened = os.fstat(fd)
             if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
                 raise RecoveryAuditIntegrityError("Recovery checkpoint anchor changed before reading.")
-            payload = os.read(fd, 8193)
+            chunks = []
+            remaining = 8193
+            while remaining:
+                chunk = os.read(fd, min(4096, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            payload = b"".join(chunks)
             after = os.fstat(fd)
             if len(payload) != opened.st_size or len(payload) > 8192 or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns):
                 raise RecoveryAuditIntegrityError("Recovery checkpoint anchor changed during reading.")
@@ -82,6 +93,9 @@ class RecoveryAuditAnchorStore:
 
     def snapshot(self) -> dict:
         with self._lock:
+            if self._degraded:
+                return {"status": "degraded", "sequence": None, "head": None,
+                        "checkpoint_id": None, "pinned_at": None}
             document = self._read_locked()
         return {
             "status": "pinned" if document else "not_pinned",
@@ -93,6 +107,8 @@ class RecoveryAuditAnchorStore:
 
     def verify(self, audit_store: "RecoveryAuditStore") -> dict:
         with self._lock:
+            if self._degraded:
+                return {"status": "unavailable", "matched": False, "sequence": None}
             document = self._read_locked()
         if document is None:
             return {"status": "not_pinned", "matched": True, "sequence": None}
@@ -125,24 +141,29 @@ class RecoveryAuditAnchorStore:
                 "checkpoint": dict(checkpoint),
                 "pinned_at": datetime.now(timezone.utc).isoformat(),
             }
-            encoded = _canonical(document) + b"\\n"
+            encoded = _canonical(document) + b"\n"
             if len(encoded) > 8192:
                 raise ValueError("Recovery checkpoint anchor exceeds its size limit.")
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            temp = self.path.with_name(self.path.name + "." + os.urandom(8).hex() + ".tmp")
-            fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            temp = None
             try:
-                view = memoryview(encoded)
-                while view:
-                    written = os.write(fd, view)
-                    if written <= 0:
-                        raise OSError("Recovery checkpoint anchor write was incomplete.")
-                    view = view[written:]
-                os.fsync(fd)
-            finally:
-                os.close(fd)
-            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                parent_info = self.path.parent.lstat()
+                if stat.S_ISLNK(parent_info.st_mode) or not stat.S_ISDIR(parent_info.st_mode):
+                    raise OSError("Recovery checkpoint anchor parent is unsafe.")
+                temp = self.path.with_name(self.path.name + "." + os.urandom(8).hex() + ".tmp")
+                fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                try:
+                    view = memoryview(encoded)
+                    while view:
+                        written = os.write(fd, view)
+                        if written <= 0:
+                            raise OSError("Recovery checkpoint anchor write was incomplete.")
+                        view = view[written:]
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
                 os.replace(temp, self.path)
+                temp = None
                 directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
                 try:
                     if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
@@ -150,11 +171,17 @@ class RecoveryAuditAnchorStore:
                     os.fsync(directory_fd)
                 finally:
                     os.close(directory_fd)
+            except OSError:
+                self._degraded = True
+                raise
             finally:
-                try:
-                    temp.unlink()
-                except FileNotFoundError:
-                    pass
+                if temp is not None:
+                    try:
+                        temp.unlink()
+                    except FileNotFoundError:
+                        pass
+                    except OSError:
+                        self._degraded = True
             return self.snapshot()
 
 
