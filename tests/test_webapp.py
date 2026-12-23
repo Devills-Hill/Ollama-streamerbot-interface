@@ -2864,7 +2864,7 @@ class NativeActionGroupSaveAllTests(unittest.TestCase):
         self.assertIn("JSON.parse(JSON.stringify(state.actions))", script)
         self.assertIn("expected_revision:state.revision", script)
         self.assertIn("state.revision=response.revision", script)
-        self.assertIn("Saved "+'" + saved + "'+" definition(s)", script)
+        self.assertIn('status("Saved "+saved+" action definition(s). No action was queued or executed.")', script)
 
 
 class NativeActionGroupManagementTests(unittest.TestCase):
