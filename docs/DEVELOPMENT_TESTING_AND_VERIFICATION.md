@@ -6,7 +6,7 @@ The project is developed on the `develop` branch. The only supported application
 
 > **Project rules**
 >
-> - Work only in [Devills-Hill/Ollama-streamerbot-interface](https://github.com/Devills-Hill/Ollama-streamerbot-interface).
+> - Work only in the designated project repository.
 > - Read `ROADMAP.md` before choosing work. Update it when work is completed, deferred or newly discovered.
 > - Never use GitHub Actions. Run checks manually in a developer checkout or on the target host.
 > - Never claim a test, deployment, Twitch delivery or GPU check passed unless it was actually run and its result inspected.
@@ -384,8 +384,8 @@ docker inspect localcast-ai-web --format '{{json .Mounts}}'
 
 The expected persistent data and model volumes are normally named with the Compose project prefix, for example:
 
-- `ollama-streamerbot-interface_nr5-data` (legacy Compose project/volume name retained for existing installations)
-- `ollama-streamerbot-interface_nr5-models` (legacy Compose project/volume name retained for existing installations)
+- the existing legacy Compose data volume (name retained for installed deployments)
+- the existing legacy Compose models volume (name retained for installed deployments)
 
 Verify the actual names before running any maintenance command. The deployment helper also recognises `saint-nr5-web` as a legacy container fallback for installations created under the former project identity. Never use `docker compose down -v` to test persistence.
 
@@ -398,7 +398,7 @@ Verify the actual names before running any maintenance command. The deployment h
 On the Linux host:
 
 ```bash
-cd ~/Ollama-streamerbot-interface
+cd <project-checkout-directory>
 git branch --show-current
 git status --short
 git log -3 --oneline
