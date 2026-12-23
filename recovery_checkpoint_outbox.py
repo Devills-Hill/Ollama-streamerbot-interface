@@ -35,6 +35,8 @@ def _acquire_outbox_process_lock(path):
             if not stat.S_ISREG(info.st_mode):
                 raise OSError("Outbox process lock is not a regular file.")
             if os.name == "posix":
+                if info.st_uid != os.geteuid() or info.st_nlink != 1:
+                    raise OSError("Outbox process lock ownership or link count is unsafe.")
                 if stat.S_IMODE(info.st_mode) & 0o077:
                     raise OSError("Outbox process lock permissions are too broad.")
                 import fcntl
