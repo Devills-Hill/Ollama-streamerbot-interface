@@ -6963,7 +6963,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Exact source/event key: `YouTube.BroadcastAdded`.
 - Top-level `broadcast` is nullable and contains the documented broadcast resource fields: `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime`, `tags`, `defaultLanguage`, `defaultAudioLanguage`, and `status`. Top-level `isTest` is boolean.
 - No person/actor/creator/moderator/broadcaster identity is defined. `channelId` is a broadcast resource field, not proof of a person identity.
-- Implementation: `headless_event_policy._youtube_broadcast_added_context`, exact YouTube/BroadcastAdded dispatch and dedicated guidance. Bounded documented metadata only; title/description explicitly marked untrusted; tags bounded; malformed/null fields ignored; strict boolean `isTest`.
+- Implementation: `headless_event_policy._youtube_broadcast_added_context`, exact YouTube/BroadcastAdded dispatch and dedicated guidance. Bounded documented metadata only; every retained provider-controlled value is marked untrusted and URL/email-shaped text redacted; tags bounded; malformed/null fields ignored; strict boolean `isTest`.
 - Regression tests cover resource/identity separation, conflicting injected identities, untrusted title/description, all documented metadata groups, malformed/null fields, strict booleans and source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
 
