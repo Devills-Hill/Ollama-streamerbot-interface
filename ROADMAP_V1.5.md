@@ -798,3 +798,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add focused regression tests for registry composition and malformed variable configuration.
 - [ ] Nested `action.run` remains disabled until recursion/cycle detection and a shared cross-action execution budget are implemented.
 - [ ] Scheduler lifecycle management, guarded manual invocation, trigger routing, public output executors and full Actions parity remain open. Tests are committed but not executed in this remote session. No GitHub Actions.
+
+
+### Native Actions nested action execution — December 23, 2026
+- [x] Add a shared execution-budget object covering the root invocation and nested actions: total step count, wall-clock deadline and nested action depth.
+- [x] Track the active action-ID stack and reject direct or indirect recursive action references at execution time.
+- [x] Register the native `action.run` executor; it resolves the latest saved definition, rejects missing/disabled targets and executes inline rather than submitting another queue job.
+- [x] Child actions receive a child argument/variable context: parent values are readable through inherited scope, while child variable writes remain isolated from the parent.
+- [x] Propagate the same cancellation event and shared step/deadline/depth budget through nested calls; nested executions are recorded in durable history.
+- [x] Bound optional nested argument payloads during definition validation.
+- [x] Add regression coverage for nested execution, self-cycle rejection and shared step-budget exhaustion.
+- [ ] Add indirect-cycle, nested-depth and cancellation regression cases; decide explicit argument/variable write-back semantics before offering shared mutable scopes.
+- [ ] Queue lifecycle management, guarded manual invocation APIs, trigger routing and reviewed provider-output executors remain open. Tests are committed but not executed in this remote session. No GitHub Actions.
