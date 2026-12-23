@@ -102,5 +102,62 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             sentinel.enqueue(CHECKPOINT)
 
 
+    def test_backup_export_preview_and_restore_preserve_active_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "outbox.json"
+            original = RecoveryCheckpointOutbox(path)
+            original.enqueue(CHECKPOINT)
+            backup = original.export_backup()
+            original.claim_due()
+            original.finish_attempt(False, "network_error")
+            preview = original.preview_restore(backup)
+            restored = original.restore_backup(
+                backup, preview["preview_id"], confirmed=True
+            )
+            self.assertTrue(restored["restored"])
+            self.assertTrue(restored["active_backup"]["filename"].endswith(".evidence"))
+            self.assertEqual(original.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
+            evidence = path.parent / "recovery-checkpoint-outbox-recovery" / restored["active_backup"]["filename"]
+            self.assertTrue(evidence.is_file())
+            self.assertEqual(evidence.stat().st_mode & 0o777, 0o600)
+
+    def test_backup_restore_rejects_tampering_and_stale_preview(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            backup = box.export_backup()
+            tampered = dict(backup)
+            tampered["document"] = dict(backup["document"], revision=backup["document"]["revision"] + 1)
+            with self.assertRaises(ValueError):
+                box.preview_restore(tampered)
+            preview = box.preview_restore(backup)
+            newer = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            box.enqueue(newer)
+            with self.assertRaises(RuntimeError):
+                box.restore_backup(backup, preview["preview_id"], confirmed=True)
+
+    def test_backup_restore_requires_explicit_confirmation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            backup = box.export_backup()
+            preview = box.preview_restore(backup)
+            with self.assertRaises(ValueError):
+                box.restore_backup(backup, preview["preview_id"], confirmed=False)
+
+    def test_restore_never_replays_pending_checkpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "outbox.json"
+            source = RecoveryCheckpointOutbox(path)
+            source.enqueue(CHECKPOINT)
+            backup = source.export_backup()
+            target_path = Path(directory) / "target.json"
+            target = RecoveryCheckpointOutbox(target_path)
+            preview = target.preview_restore(backup)
+            result = target.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertFalse(result["replayed"])
+            self.assertIsNone(target.claim_due())  # restore never starts delivery itself
+            self.assertEqual(target.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
+
+
 if __name__ == "__main__":
     unittest.main()
