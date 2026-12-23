@@ -3358,3 +3358,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Package the new module in the application image.
 - [ ] Execute the recovery audit and webapp test suites locally; validate crash/power-loss and capacity-exhaustion behavior on deployment storage. No GitHub Actions.
 - [ ] For stronger protection against complete suffix truncation or full-disk compromise, operators should retain the displayed chain-head fingerprint outside the application data directory; the local hash chain alone is not an external trust anchor.
+
+- [x] Make audit append persistence fail-closed for the lifetime of the process after any write/fsync uncertainty; keep verified reads available, expose `write_state=degraded`, and reject subsequent recovery-audit writes rather than extending a possibly uncertain chain.
