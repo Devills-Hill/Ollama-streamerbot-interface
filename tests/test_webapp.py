@@ -116,6 +116,38 @@ class DashboardActivityTests(unittest.TestCase):
             self.assertEqual(written["metadata"]["candidate_sha256"], "c" * 64)
             self.assertNotIn("secret", written["metadata"])
 
+    def test_invocation_recovery_audit_endpoint_returns_only_recovery_events(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            records = [
+                {"timestamp": "2026-12-23T12:00:00+00:00",
+                 "event": "runtime_started", "metadata": {}},
+                {"timestamp": "2026-12-23T12:01:00+00:00",
+                 "event": "native_action_invocation_journal_restore_started",
+                 "metadata": {"candidate_filename": "native_action_invocations-test.candidate",
+                              "candidate_sha256": "a" * 64, "preview_id": "b" * 64,
+                              "active_sha256": "c" * 64, "replayed": False}},
+            ]
+            audit.write_text("".join(json.dumps(item) + "\\n" for item in records), encoding="utf-8")
+            with patch.object(webapp, "AUDIT_FILE", audit), patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit?limit=20")
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            result = json.loads(body)
+            self.assertEqual(result["retained"], 1)
+            self.assertEqual(len(result["records"]), 1)
+            self.assertEqual(result["records"][0]["metadata"]["candidate_sha256"], "a" * 64)
+            self.assertFalse(result["replayed"])
+
+    def test_invocation_recovery_audit_endpoint_bounds_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            with patch.object(webapp, "AUDIT_FILE", audit), patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit?limit=99999")
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            self.assertEqual(json.loads(body)["limit"], 100)
+
     def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
         payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "streamerbot": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "dashboard_activity_snapshot", return_value=payload):
