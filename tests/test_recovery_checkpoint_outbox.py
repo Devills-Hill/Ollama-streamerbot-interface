@@ -134,6 +134,65 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
         with self.assertRaises(OSError):
             sentinel.enqueue(CHECKPOINT)
 
+    def test_unavailable_outbox_can_restore_verified_backup_and_preserves_corrupt_bytes(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backup_source = RecoveryCheckpointOutbox(root / "source.json")
+            backup_source.enqueue(CHECKPOINT)
+            backup = backup_source.export_backup()
+            active = root / "recovery-checkpoint-outbox.json"
+            corrupt = b'{"partial": "original forensic bytes"'
+            active.write_bytes(corrupt)
+            active.chmod(0o600)
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            self.assertTrue(preview["active_file_exists"])
+            self.assertEqual(preview["active_outbox_state"], "unavailable")
+            result = sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertTrue(result["restored"])
+            self.assertTrue(result["replaced_unavailable_outbox"])
+            self.assertTrue(result["restart_required"])
+            self.assertFalse(result["replayed"])
+            evidence = root / "recovery-checkpoint-outbox-recovery" / result["active_backup"]["filename"]
+            self.assertEqual(evidence.read_bytes(), corrupt)
+            self.assertEqual(evidence.stat().st_mode & 0o777, 0o600)
+            installed = RecoveryCheckpointOutbox(active)
+            self.assertEqual(installed.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
+            self.assertEqual(sentinel.snapshot()["status"], "restored_restart_required")
+            self.assertTrue(sentinel.snapshot()["restart_required"])
+            self.assertIsNone(sentinel.claim_due())
+
+    def test_unavailable_outbox_restore_rejects_stale_active_file_and_preserves_it(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backup_source = RecoveryCheckpointOutbox(root / "source.json")
+            backup = backup_source.export_backup()
+            active = root / "recovery-checkpoint-outbox.json"
+            active.write_bytes(b"damaged-a")
+            active.chmod(0o600)
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            active.write_bytes(b"damaged-b")
+            with self.assertRaises(RuntimeError):
+                sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertEqual(active.read_bytes(), b"damaged-b")
+
+    def test_unavailable_outbox_restore_never_follows_symlink(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target"
+            target.write_bytes(b"do not follow")
+            active = root / "recovery-checkpoint-outbox.json"
+            active.symlink_to(target)
+            backup = RecoveryCheckpointOutbox(root / "source.json").export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            with self.assertRaises(OSError):
+                sentinel.preview_restore(backup)
+            self.assertEqual(target.read_bytes(), b"do not follow")
+
 
     def test_backup_export_preview_and_restore_preserve_active_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
