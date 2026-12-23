@@ -258,6 +258,41 @@ class ActiveActionLookupTests(unittest.TestCase):
 
 
 
+    def test_cancel_during_durable_start_prevents_runner_side_effect(self):
+        class BlockingJournal:
+            def __init__(self):
+                self.start_entered = threading.Event()
+                self.release_start = threading.Event()
+                self.states = []
+            def record(self, job_id, action_id, queue_id, status):
+                self.states.append(status)
+                if status == "running":
+                    self.start_entered.set()
+                    if not self.release_start.wait(2):
+                        raise TimeoutError("test did not release journal start")
+        journal = BlockingJournal()
+        scheduler = ActionQueueScheduler(invocation_journal=journal)
+        side_effect = threading.Event()
+        try:
+            job_id = scheduler.submit("cancel-before-run", lambda cancel: side_effect.set())
+            self.assertTrue(journal.start_entered.wait(1))
+            self.assertTrue(scheduler.cancel(job_id))
+            journal.release_start.set()
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                jobs = {job["id"]: job for job in scheduler.snapshot(include_completed=True)["jobs"]}
+                if jobs.get(job_id, {}).get("status") == "cancelled":
+                    break
+                time.sleep(0.01)
+            self.assertEqual(jobs[job_id]["status"], "cancelled")
+            self.assertFalse(side_effect.is_set())
+            self.assertEqual(journal.states, ["pending", "running", "cancelled"])
+        finally:
+            journal.release_start.set()
+            scheduler.shutdown(wait=True, timeout=2)
+
+
+
 if __name__ == "__main__":
     unittest.main()
 
