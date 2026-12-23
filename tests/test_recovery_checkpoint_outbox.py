@@ -223,6 +223,99 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual(collision.read_bytes(), b"unowned")
             self.assertEqual(active.exists(), False)
 
+    def test_unavailable_restore_evidence_write_failure_keeps_active_bytes(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "recovery-checkpoint-outbox.json"
+            original = b"corrupt-evidence-write"
+            active.write_bytes(original)
+            active.chmod(0o600)
+            (root / "recovery-checkpoint-outbox-recovery").mkdir(mode=0o700)
+            backup = RecoveryCheckpointOutbox(root / "source.json").export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            with patch("recovery_checkpoint_outbox.os.write", side_effect=OSError("evidence write fault")):
+                with self.assertRaises(OSError):
+                    sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertEqual(active.read_bytes(), original)
+            self.assertEqual(sentinel.snapshot()["status"], "unavailable")
+
+    def test_unavailable_restore_evidence_file_fsync_failure_keeps_active_bytes(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "recovery-checkpoint-outbox.json"
+            original = b"corrupt-evidence-fsync"
+            active.write_bytes(original)
+            active.chmod(0o600)
+            (root / "recovery-checkpoint-outbox-recovery").mkdir(mode=0o700)
+            backup = RecoveryCheckpointOutbox(root / "source.json").export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            with patch("recovery_checkpoint_outbox.os.fsync", side_effect=OSError("evidence fsync fault")):
+                with self.assertRaises(OSError):
+                    sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertEqual(active.read_bytes(), original)
+            evidence = list((root / "recovery-checkpoint-outbox-recovery").glob("*.evidence"))
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0].read_bytes(), original)
+
+    def test_unavailable_restore_evidence_directory_fsync_failure_keeps_active_bytes(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "recovery-checkpoint-outbox.json"
+            original = b"corrupt-evidence-dir-fsync"
+            active.write_bytes(original)
+            active.chmod(0o600)
+            (root / "recovery-checkpoint-outbox-recovery").mkdir(mode=0o700)
+            backup = RecoveryCheckpointOutbox(root / "source.json").export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            real_fsync = os.fsync
+            calls = {"count": 0}
+            def fail_evidence_directory_sync(fd):
+                calls["count"] += 1
+                if calls["count"] == 2:
+                    raise OSError("evidence directory fsync fault")
+                return real_fsync(fd)
+            with patch("recovery_checkpoint_outbox.os.fsync", side_effect=fail_evidence_directory_sync):
+                with self.assertRaises(OSError):
+                    sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertEqual(active.read_bytes(), original)
+            evidence = list((root / "recovery-checkpoint-outbox-recovery").glob("*.evidence"))
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0].read_bytes(), original)
+
+    def test_unavailable_restore_temp_file_fsync_failure_keeps_active_bytes(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "recovery-checkpoint-outbox.json"
+            original = b"corrupt-temp-fsync"
+            active.write_bytes(original)
+            active.chmod(0o600)
+            (root / "recovery-checkpoint-outbox-recovery").mkdir(mode=0o700)
+            backup_source = RecoveryCheckpointOutbox(root / "source.json")
+            backup_source.enqueue(CHECKPOINT)
+            backup = backup_source.export_backup()
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            preview = sentinel.preview_restore(backup)
+            real_fsync = os.fsync
+            calls = {"count": 0}
+            def fail_temp_sync(fd):
+                calls["count"] += 1
+                if calls["count"] == 3:
+                    raise OSError("temporary file fsync fault")
+                return real_fsync(fd)
+            with patch("recovery_checkpoint_outbox.os.fsync", side_effect=fail_temp_sync):
+                with self.assertRaises(OSError):
+                    sentinel.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertEqual(active.read_bytes(), original)
+            self.assertEqual(sentinel.snapshot()["status"], "unavailable")
+            self.assertFalse(list(root.glob(".recovery-checkpoint-outbox-restore-*.tmp")))
+
     def test_unavailable_restore_replace_failure_keeps_original_and_evidence(self):
         from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
         with tempfile.TemporaryDirectory() as directory:
