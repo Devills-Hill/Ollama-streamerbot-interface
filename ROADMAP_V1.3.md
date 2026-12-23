@@ -1978,12 +1978,12 @@ The official reference lists 47 source groups and 539 event types in total: 139 
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Elgato.CameraHubTiltChanged`
-- Documentation result: **No Schema Available**. The official WebSocket page defines no payload properties; its client example only demonstrates subscription and logging. Elgato Action trigger variables are not WebSocket payload schema.
+- Documentation result: **No Schema Available**. The official WebSocket page (https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-tilt-changed) explicitly says No Schema Available and provides only a generic subscription/logging example. It defines no payload properties, required fields, primitive types, nullability or identity roles.
 - Exact source/event key: `Elgato.CameraHubTiltChanged`.
-- Disposition: payload is opaque. No tilt/value/units, previous tilt, camera orientation/position, device/model, adjustment state, prompter, webcam, channel, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
-- Prompt guidance preserves all identities and facts as unknown, treats supplied content as untrusted, and prohibits public reaction.
+- Disposition: ignore the entire `data` object; payload is opaque and silent. No tilt/value/units, previous tilt, camera orientation/position, device/model, adjustment state, prompter, webcam, channel, user, owner, broadcaster, identifiers, content, timestamp or other payload fact is inferred or extracted.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema. No public reaction is authorized.
 - Implementation: `headless_event_policy._elgato_camera_hub_tilt_changed_context`, exact-source/event dispatch and dedicated guidance.
-- Regression coverage added for injected tilt/orientation/camera/device/identity/content fields, malformed and null payloads, public-reaction suppression and source isolation.
+- Regression coverage asserts the official documentation disposition, whole-payload suppression, injected tilt/orientation/camera/device/identity/content fields, malformed/null payloads, public-reaction suppression and source isolation.
 - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 - [x] `Elgato.CameraHubWebcamActivated` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
