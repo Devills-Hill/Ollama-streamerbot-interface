@@ -59,5 +59,50 @@ class NativeActionServiceTests(unittest.TestCase):
                 service.scheduler.shutdown()
 
 
+    def test_native_variable_and_random_executors_are_registered_and_isolated(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [
+                {"id": "set", "type": "variable.set", "enabled": True,
+                 "name": "Set", "config": {"name": "counter", "value": 4}},
+                {"id": "inc", "type": "variable.increment", "enabled": True,
+                 "name": "Increment", "config": {"name": "counter", "amount": 3}},
+                {"id": "rng", "type": "random.number", "enabled": True,
+                 "name": "Random", "config": {"minimum": 5, "maximum": 5, "variable": "roll"}},
+            ]
+            store.save(item, 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            context = ExecutionContext()
+            try:
+                result = service.engine.execute(item, context=context)
+                self.assertEqual(result.status.value, "completed")
+                self.assertEqual(context.lookup("counter").value, 7)
+                self.assertEqual(context.lookup("roll").value, 5)
+            finally:
+                service.scheduler.shutdown()
+
+    def test_native_delay_honours_cancellation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "wait", "type": "delay", "enabled": True, "name": "Wait",
+                "config": {"milliseconds": 5000},
+            }]
+            store.save(item, 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            import threading
+            cancellation = threading.Event()
+            cancellation.set()
+            try:
+                result = service.engine.execute(item, context=ExecutionContext(), cancellation=cancellation)
+                self.assertEqual(result.status.value, "cancelled")
+            finally:
+                service.scheduler.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()
