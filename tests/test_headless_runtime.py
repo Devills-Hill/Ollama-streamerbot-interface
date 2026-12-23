@@ -2549,3 +2549,13 @@ class NativeOfflineActionSafetyTests(unittest.TestCase):
         runtime.session_generation += 1
         self.assertFalse(runtime._native_offline_action_safety_check(generation))
         runtime.native_action_service.shutdown()
+
+
+class NativeModerationAuditRuntimeWiringTests(unittest.TestCase):
+    def test_timeout_and_permanent_moderation_record_transport_results(self):
+        from pathlib import Path
+        source = Path("headless_runtime.py").read_text(encoding="utf-8")
+        self.assertIn("self.moderation_audit = ModerationAuditStore", source)
+        self.assertIn('self._record_moderation_audit("timeout", user_id, result)', source)
+        self.assertIn("self._record_moderation_audit(operation, user_id, result)", source)
+        self.assertIn("target_fingerprint", Path("moderation_audit.py").read_text(encoding="utf-8"))
