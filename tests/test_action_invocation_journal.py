@@ -1305,3 +1305,63 @@ class ForensicBackupPromotionSafetyTests(unittest.TestCase):
             candidate = recovery / result["filename"]
             self.assertEqual(candidate.read_bytes(), payload)
             self.assertEqual(result["sha256"], digest)
+
+
+class JournalSnapshotMetadataRaceTests(unittest.TestCase):
+    @staticmethod
+    def _changed_ctime(info):
+        from types import SimpleNamespace
+        return SimpleNamespace(
+            st_mode=info.st_mode, st_dev=info.st_dev, st_ino=info.st_ino,
+            st_size=info.st_size, st_mtime_ns=info.st_mtime_ns,
+            st_ctime_ns=info.st_ctime_ns + 1,
+        )
+
+    def test_backup_inventory_rejects_metadata_change_during_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory)
+            payload = b"snapshot race"
+            digest = hashlib.sha256(payload).hexdigest()
+            backup = recovery / f"native_action_invocations-pre-restore-race-{digest}.evidence"
+            backup.write_bytes(payload)
+            backup.chmod(0o600)
+            original_fstat = os.fstat
+            calls = 0
+
+            def changing_fstat(fd):
+                nonlocal calls
+                calls += 1
+                info = original_fstat(fd)
+                return self._changed_ctime(info) if calls == 3 else info
+
+            with patch.object(journal_module.os, "fstat", side_effect=changing_fstat):
+                item = journal_module.inspect_pre_restore_backups(recovery)["items"][0]
+            self.assertEqual(item["checksum_status"], "not_verified")
+            self.assertEqual(item["category"], "changed_or_unreadable")
+            self.assertEqual(backup.read_bytes(), payload)
+
+    def test_candidate_copy_rejects_source_metadata_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            payload = json.dumps({"schema_version": 1, "revision": 0, "records": []},
+                                 separators=(",", ":")).encode()
+            digest = hashlib.sha256(payload).hexdigest()
+            backup = recovery / f"native_action_invocations-pre-restore-race-{digest}.evidence"
+            backup.write_bytes(payload)
+            backup.chmod(0o600)
+            original_fstat = os.fstat
+            calls = 0
+
+            def changing_fstat(fd):
+                nonlocal calls
+                calls += 1
+                info = original_fstat(fd)
+                return self._changed_ctime(info) if calls == 3 else info
+
+            with patch.object(journal_module.os, "fstat", side_effect=changing_fstat):
+                with self.assertRaises(OSError):
+                    create_journal_restore_candidate(root, backup.name)
+            self.assertEqual(backup.read_bytes(), payload)
+            self.assertEqual(list(recovery.glob("*.candidate")), [])
