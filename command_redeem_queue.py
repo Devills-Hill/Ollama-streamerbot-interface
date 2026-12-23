@@ -90,7 +90,10 @@ class BoundedDispatchQueue:
         """Process one item on a worker thread; handler failures do not kill the worker."""
         if not callable(handler):
             raise ValueError("handler must be callable.")
-        envelope = self._queue.get(timeout=max(0.0, timeout))
+        try:
+            envelope = self._queue.get(timeout=max(0.0, timeout))
+        except queue.Empty:
+            return False
         succeeded = False
         try:
             handler(envelope)
