@@ -1302,3 +1302,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Clear selected-step state when switching or creating actions to prevent cross-action selection leakage.
 - [x] Add regression coverage for selected-step extraction, nested group preservation and selection isolation.
 - [ ] Browser-check partial nested selections, selected parent groups and set insertion; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — reusable sub-action set editing — December 23, 2026
+
+- [x] Add an editor for the selected reusable template's name and description.
+- [x] Update an existing template in place, preserving its stable ID and using the existing optimistic revision check.
+- [x] Replace template contents from an action workflow or only the selected steps, preserving nested groups and their current configuration.
+- [x] Keep template editing separate from saved action definitions; editing a reusable set never silently mutates actions that previously copied it.
+- [x] Disable template editing controls until a valid template is selected and add dashboard regression coverage.
+- [ ] Browser-check rename, selected-step replacement, full-workflow replacement and stale-revision conflict behavior; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
