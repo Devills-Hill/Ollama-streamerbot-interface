@@ -2778,12 +2778,12 @@ class Handler(BaseHTTPRequestHandler):
                 document = REUSABLE_SUBACTION_SET_STORE.snapshot()
                 self.send_json(200, {"revision": document["revision"], "sets": document["sets"]})
             except (OSError, ValueError):
-                self.send_json(500, {"error": "Reusable sub-action sets could not be loaded safely."})
+                self.send_json(503, {"error": "Reusable sub-action storage is temporarily unavailable."})
         elif self.path == "/api/v1/actions/subaction-sets/export":
             try:
                 self.send_json(200, REUSABLE_SUBACTION_SET_STORE.export_bundle())
             except (OSError, ValueError):
-                self.send_json(500, {"error": "Reusable sub-action sets could not be exported safely."})
+                self.send_json(503, {"error": "Reusable sub-action storage is temporarily unavailable."})
         elif self.path == "/api/v1/character/profiles":
             self.send_json(200, {"characters": list_named_characters(DATA_DIR)})
         elif self.path == "/api/v1/character/profile":
