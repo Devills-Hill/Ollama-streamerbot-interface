@@ -21,6 +21,8 @@ from llama_runtime import llama_chat_completion, llama_response_text, select_loa
 from personality import PersonalityEngine
 from character_continuity import load_curiosity_context, read_curiosity_store_file
 from streamerbot_connection import StreamerBotConnection
+from command_redeem_profiles import ProfileStore
+from command_redeem_subscriptions import plan_native_command_subscriptions
 from streamerbot_protocol import StreamerBotProtocol
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, merge_explicit_viewer_facts, read_viewer_memory_file, save_viewer_memory_file
 from viewer_conversation_memory import append_viewer_message, format_viewer_conversation_context
@@ -74,6 +76,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.llama_url = validate_local_llama_url(llama_url, allowed_hosts={"llama"}).rstrip("/")
         self.data_dir = Path(data_dir)
         self.viewer_memory_file = self.data_dir / "viewer_memory.json"
+        self.command_redeem_profile_store = ProfileStore(self.data_dir / "command_redeem_profiles.json")
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
         self.on_log = on_log or logging.getLogger("localcast-ai-runtime").info
@@ -701,6 +704,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         successful = sum(1 for item in result.values() if item.get("status") == "ok")
                         self.capability_status = "ready" if successful == len(result) else ("partial" if successful else "failed")
                     self._log(f"Streamer.bot capability discovery completed ({successful}/{len(result)} endpoints available).")
+                    try:
+                        base = self._runtime_start_settings or {}
+                        raw = base.get("stream_events_json") or '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}'
+                        configured = StreamerBotProtocol.parse_subscriptions(raw)
+                        profile_document = self.command_redeem_profile_store.snapshot()
+                        event_result = result.get("GetEvents", {})
+                        event_catalog = event_result.get("events") if event_result.get("status") == "ok" else None
+                        planned = plan_native_command_subscriptions(
+                            configured, profile_document["profiles"], event_catalog
+                        )
+                        if planned != connection.subscriptions:
+                            connection.update_subscriptions(planned)
+                            self._log("Native command event subscription reconciled and acknowledged.")
+                        else:
+                            self._log("Native command event subscriptions already match the active connection.")
+                    except Exception as exc:
+                        self._log(f"Native command subscription reconciliation deferred ({type(exc).__name__}).")
             except Exception as exc:
                 if connection is self.connection and connection.connected.is_set():
                     with self._lock:
