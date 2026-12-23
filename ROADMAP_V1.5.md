@@ -850,3 +850,10 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Return a not-found response for unknown action IDs instead of an unhandled server error.
 - [x] Preserve fail-closed behavior when the runtime is absent, the action is disabled, or any runtime interlock rejects execution.
 - [ ] Add executable authenticated HTTP integration tests and a browser interaction pass before enabling this control in a live deployment. No tests were executed in this remote session; no GitHub Actions.
+
+
+### Runtime Stop interlock ordering — December 23, 2026
+- [x] Invalidate the runtime session generation and clear connected/live state before shutting down native action workers.
+- [x] Ensure a worker racing with Stop fails its final runtime safety check before it can begin a new action execution.
+- [x] Add a regression assertion for interlock invalidation ordering.
+- [ ] Execute runtime/action queue regression tests locally and perform a controlled Stop/Start exercise before live use. No tests were executed in this remote session; no GitHub Actions.
