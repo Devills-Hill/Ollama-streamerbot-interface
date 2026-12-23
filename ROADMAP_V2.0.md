@@ -3457,3 +3457,8 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add unit coverage for missing/unsafe directories, bounded inventory and preservation of evidence bytes, plus API response coverage.
 - [ ] Execute focused outbox and webapp tests locally; perform filesystem race/fault-injection checks and container restart verification. No GitHub Actions.
 - [ ] Write the operator runbook for exporting a backup, preserving evidence, previewing/restoring, restarting, verifying delivery and retaining external checkpoint fingerprints.
+
+
+**Evidence inventory review**
+- [x] Keep the pinned recovery-directory descriptor separate from the descriptor owned by os.scandir, so the no-follow metadata checks continue using a live directory handle throughout enumeration.
+- [x] Add dashboard regression assertions for the evidence inventory panel and its unverified-evidence warning.
