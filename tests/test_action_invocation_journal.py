@@ -333,6 +333,45 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             self.assertEqual([path.name for path in recovery.iterdir()], [evidence["filename"]])
             self.assertEqual(active.read_bytes(), active_bytes)
 
+    def test_file_fsync_failure_retains_complete_backup_as_uncertain_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            active_bytes = active.read_bytes()
+            with patch.object(journal_module.os, "fsync", side_effect=OSError("injected file fsync failure")):
+                with self.assertRaises(OSError):
+                    journal_module._preserve_active_journal_snapshot(
+                        active, root, hashlib.sha256(active_bytes).hexdigest())
+            recovery = root / "journal-recovery"
+            backups = [path for path in recovery.iterdir() if path.name != evidence["filename"]]
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_bytes(), active_bytes)
+            self.assertEqual(active.read_bytes(), active_bytes)
+
+    def test_directory_fsync_failure_retains_complete_backup_as_uncertain_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            active_bytes = active.read_bytes()
+            real_fsync = os.fsync
+            calls = {"count": 0}
+
+            def fail_directory_sync(fd):
+                calls["count"] += 1
+                if calls["count"] == 2:
+                    raise OSError("injected directory fsync failure")
+                return real_fsync(fd)
+
+            with patch.object(journal_module.os, "fsync", side_effect=fail_directory_sync):
+                with self.assertRaises(OSError):
+                    journal_module._preserve_active_journal_snapshot(
+                        active, root, hashlib.sha256(active_bytes).hexdigest())
+            recovery = root / "journal-recovery"
+            backups = [path for path in recovery.iterdir() if path.name != evidence["filename"]]
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_bytes(), active_bytes)
+            self.assertEqual(active.read_bytes(), active_bytes)
+
     def test_restore_rejects_stale_preview_and_keeps_active_file_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
