@@ -141,6 +141,35 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         self.assertAlmostEqual(scheduler._deadlines[key] - before, 6.25, delta=0.1)
         self.assertEqual(scheduler.snapshot()["next_fires"][0]["jitter_seconds"], 1.25)
 
+    def test_restart_resets_deadlines_and_waits_full_interval(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+        submitted = []
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: submitted.append(args))
+        scheduler._safety_check = lambda: True
+        key = ("timer-action", "timer-trigger")
+        scheduler._deadlines[key] = time.monotonic() - 100
+        scheduler._jitter_by_trigger[key] = 2.0
+        scheduler.start(lambda: True)
+        try:
+            self.assertNotIn(key, scheduler._deadlines)
+            scheduler._tick()
+            self.assertEqual(submitted, [])
+            self.assertGreater(scheduler._deadlines[key], time.monotonic() + 4)
+        finally:
+            scheduler.stop()
+
+    def test_restart_policy_is_explicit_and_never_persists_deadlines(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": []}
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: "job")
+        snapshot = scheduler.snapshot()
+        self.assertEqual(snapshot["restart_policy"], "full_interval_after_start")
+        self.assertEqual(snapshot["missed_tick_policy"], "skip_without_catch_up")
+        self.assertFalse(snapshot["deadlines_persisted"])
+
     def test_stop_joins_scheduler_thread(self):
         class Store:
             def snapshot(self):
