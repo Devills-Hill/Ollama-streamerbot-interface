@@ -1078,3 +1078,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Tests have been committed but not executed in this remote session. Browser verification and native EventSub lifecycle acceptance remain outstanding.
 - [ ] Offline-safe actions intentionally cannot send chat, invoke other actions or perform provider operations. Expand only after each new operation has an explicit offline safety classification and dedicated tests. No GitHub Actions.
 - [ ] Next: native moderation sub-actions, beginning with a capability/authorization design and no implicit permission escalation.
+
+
+### Native Actions — Twitch timeout moderation — December 23, 2026
+
+- [x] Add a dedicated timeout transport using Twitch Helix Ban User with a bounded 1-second to 14-day duration and response identity verification.
+- [x] Add a `moderation.timeout` definition schema with bounded duration and reason; target is sourced only from the normalized triggering event's actor ID, never a caller-provided user ID.
+- [x] Inject moderation through the native Twitch adapter and recheck runtime safety under the outbound side-effect lock.
+- [x] Add a separate least-privilege moderator OAuth token store and OAuth connect/status/disconnect endpoints requesting only `moderator:manage:banned_users`; existing chat and broadcaster grants remain independent.
+- [x] Add a dedicated dashboard authorization card and structured timeout editor.
+- [ ] Add focused transport, OAuth callback, adapter, action-service and webapp regression tests; tests are not yet executed.
+- [ ] Verify OAuth callback/browser behavior and moderator membership with a controlled account. No live moderation call has been made.
+- [ ] Add further moderation operations only with separate schemas, permissions, audit treatment and response verification. No GitHub Actions.
