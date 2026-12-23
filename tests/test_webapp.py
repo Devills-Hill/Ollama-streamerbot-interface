@@ -314,6 +314,21 @@ class DashboardActivityTests(unittest.TestCase):
                 method="POST", headers={"Content-Type": "application/json"}, body=payload)
         self.assertTrue(captured["status"].startswith("400 "), body.decode())
 
+    def test_checkpoint_delivery_dashboard_controls_and_packaging(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+        compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+        env_example = (root / ".env.example").read_text(encoding="utf-8")
+        self.assertIn('id="actions-recovery-checkpoint-delivery-status"', html)
+        self.assertIn('id="actions-recovery-checkpoint-delivery-retry"', html)
+        self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/delivery', script)
+        self.assertIn('/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry', script)
+        self.assertIn("recovery_checkpoint_webhook.py", dockerfile)
+        self.assertIn("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL", compose)
+        self.assertIn("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET", env_example)
+
     def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
         payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "streamerbot": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "dashboard_activity_snapshot", return_value=payload):
