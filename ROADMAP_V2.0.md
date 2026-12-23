@@ -3471,12 +3471,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Document the complete supported healthy-outbox workflow: status review, backup export, independent checksum retention, preview-bound restore, evidence fingerprint capture, backend restart and receiver verification.
 - [x] Document the distinction between the outbox, invocation journal and independent recovery-audit chain; explicitly state that outbox restore does not restore audit records or replay actions.
-- [x] Document fail-closed behavior and the current limitation that a corrupt/unavailable active outbox cannot yet be restored through the dashboard; require preserving the data volume, active file, recovery evidence and audit chain before escalation.
+- [x] Document fail-closed behavior and the evidence-preserving dashboard restore path for a corrupt/unavailable active outbox, including preservation of the data volume, active file, recovery evidence and audit chain.
 - [x] Document webhook HMAC verification, receiver durability expectations and at-least-once delivery/idempotency requirements using checkpoint_id.
 - [x] Link the runbook from the README and include routine retention, external checkpoint custody and secret-handling guidance.
 - [x] Fix dashboard success reporting when restoring into an installation where no active outbox file existed; add regression assertions for the null-evidence case and runbook linkage.
 - [ ] Execute focused outbox/webapp tests locally; perform non-production restore/restart acceptance and verify receiver idempotency and durable acknowledgement. No GitHub Actions.
-- [ ] Implement a separately reviewed, evidence-preserving recovery path for an unavailable/corrupt active outbox so operators can restore a verified external backup without hand-editing application data.
+- [x] Implement the evidence-preserving dashboard recovery path for an unavailable/corrupt active outbox so operators can restore a verified external backup without hand-editing application data.
 
 
 ### Native Actions — evidence-preserving recovery of an unavailable checkpoint outbox — December 23, 2026
@@ -3492,7 +3492,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add unit tests for corrupt-file evidence preservation, installed JSON parseability, stale active-file rejection and symlink non-following; add API-level preview/restore coverage.
 - [x] Update dashboard guidance and the operator runbook for recovery from unavailable/corrupt outbox state.
 - [ ] Execute outbox/webapp tests locally; inject evidence-write, file-fsync, directory-fsync, replacement and concurrent-filesystem failures; verify backend restart and receiver idempotency on deployment storage. No GitHub Actions.
-- [ ] Consider a pinned parent-directory descriptor throughout evidence publication and atomic replacement if deployment threat modelling requires protection against concurrent parent-directory substitution beyond the current no-follow file checks.
+- [x] Pin the parent-directory descriptor throughout evidence publication and atomic replacement; detect pathname substitution before/after installation and fail closed.
 
 
 **Unavailable-outbox restore race and failure-boundary hardening**
