@@ -5480,8 +5480,14 @@ void initialiseDashboardAccess();
   const action=selected();if(!action||!snapshot)return;
   destination.push(draftSnapshot());if(destination.length>100)destination.shift();
   const restored=JSON.parse(snapshot),index=state.actions.findIndex(item=>item.id===action.id);
-  if(index<0)return;state.actions[index]=restored;state.lastSnapshot=JSON.stringify(restored);state.dirty=true;
-  updateUndoRedo();render();status(source+" applied. Save action to persist the restored draft.");
+  if(index<0)return;state.actions[index]=restored;
+  const liveTriggers=new Set(collectIds(restored.triggers||[],"trigger",[]));
+  state.selectedTriggerIds.forEach(id=>{if(!liveTriggers.has(id))state.selectedTriggerIds.delete(id)});
+  pruneSubactionSelections(restored);
+  if(state.targetElseId){const target=findNestedStep(restored.subactions,state.targetElseId);if(target?.type!=="condition")state.targetElseId=null}
+  if(state.targetGroupId){const target=findNestedStep(restored.subactions,state.targetGroupId);if(!target||!Array.isArray(target.children))state.targetGroupId=null}
+  state.lastSnapshot=JSON.stringify(restored);state.dirty=true;
+  refreshBulkControls();updateUndoRedo();render();status(source+" applied. Save action to persist the restored draft.");
  };
  const undoDraft=()=>{if(!state.undoStack.length)return;const snapshot=state.undoStack.pop();restoreDraftSnapshot(snapshot,"Undo",state.redoStack)};
  const redoDraft=()=>{if(!state.redoStack.length)return;const snapshot=state.redoStack.pop();restoreDraftSnapshot(snapshot,"Redo",state.undoStack)};
