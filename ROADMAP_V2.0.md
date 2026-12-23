@@ -4417,3 +4417,15 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Refresh library state and recovery diagnostics after a successful restore; stale preview conflicts require a fresh inspection.
 - [x] Add regression coverage for exact evidence preservation and dashboard recovery controls.
 - [ ] Execute focused store/API/editor tests and browser-check evidence retention, corrupt/missing recovery, stale preview and no-backup behavior. No GitHub Actions.
+
+
+## Native Actions — reusable-set write interruption and concurrency hardening — December 24, 2026
+
+- [x] Remove the duplicate legacy active-file write so each publication uses one bounded atomic write path with directory synchronization.
+- [x] Add exclusive-create evidence publication; existing evidence is never replaced, and collisions are accepted only after exact regular-file byte verification.
+- [x] Bound active-library reads before allocation and pin reads to the inspected regular-file identity with no-follow opens.
+- [x] Serialize store reads and mutations across POSIX worker processes using a restrictive advisory lock file, in addition to the in-process lock.
+- [x] Preserve the active library when backup publication fails; if active publication fails after backup succeeds, the previous active version and valid backup remain available.
+- [x] Abort recovery without replacing damaged active bytes when forensic evidence cannot be created or verified.
+- [x] Add regression coverage for backup/active write failures, evidence write failure, evidence symlink collision and independent concurrent writers.
+- [ ] Execute focused store/API tests and browser-check storage recovery under concurrent requests and interrupted filesystem writes. No GitHub Actions.
