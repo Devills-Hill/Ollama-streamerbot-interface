@@ -3267,3 +3267,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Pin the private recovery directory separately while writing the pre-install forensic backup; create and sync the backup relative to that descriptor rather than resolving the recovery path again.
 - [x] Add a deterministic recovery-directory pathname-swap test proving the forensic backup remains in the originally opened private directory and is not redirected to an attacker-controlled replacement.
+
+
+### Native Actions — journal restore backup/replacement crash boundary — December 23, 2026
+
+- [x] Verify that the exact active journal backup is fully written and file-synced, then the private recovery directory is synced before atomic replacement is attempted.
+- [x] Add fault-injection coverage proving a recovery-directory fsync failure aborts installation, leaves the active journal unchanged, retains the complete backup as uncertain evidence, and cleans the owned restore temporary.
+- [x] Add fault-injection coverage proving a final atomic-replace failure leaves the active journal and validated candidate unchanged, retains the complete pre-install backup, and removes the owned restore temporary.
+- [x] Preserve the existing post-replacement directory-fsync behavior: once replacement has happened, report visible replacement with durability unconfirmed and include the pre-install backup metadata.
+- [ ] Execute journal and webapp regression suites locally and validate crash/power-loss semantics on the deployment filesystem. No GitHub Actions.
