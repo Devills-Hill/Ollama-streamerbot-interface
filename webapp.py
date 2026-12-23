@@ -1138,6 +1138,7 @@ _load_model_download_state()
 RUNTIME = None
 RUNTIME_LOCK = threading.RLock()
 QUEUE_POLICY_RECOVERY = {"status": "not_checked", "category": None}
+QUEUE_POLICY_RECOVERY_TARGET = {}
 SETTINGS_LOCK = threading.RLock()
 INFERENCE_APPLY_LOCK = threading.Lock()
 VIEWER_MEMORY_LOCK = VIEWER_MEMORY_FILE_LOCK
@@ -4260,6 +4261,7 @@ class Handler(BaseHTTPRequestHandler):
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                     recovery = dict(QUEUE_POLICY_RECOVERY)
+                    recovery_target = dict(QUEUE_POLICY_RECOVERY_TARGET)
                 if recovery.get("status") != "recovery_error" or recovery.get("category") != "live_persistence_mismatch":
                     self.send_json(409, {"error": "Reconciliation is only available for a live/saved policy mismatch."})
                     return
@@ -4268,7 +4270,9 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 try:
                     saved = QUEUE_POLICY_STORE.snapshot()["queues"]
-                    runtime.native_action_service.scheduler.configure_many(saved)
+                    saved_by_id = {item["id"]: item for item in saved}
+                    saved_by_id.update(recovery_target)
+                    runtime.native_action_service.scheduler.configure_many(list(saved_by_id.values()))
                 except QueueSchedulerError:
                     self.send_json(409, {"error": "Affected queues must be idle. No queue policy was changed."})
                     return
@@ -4276,7 +4280,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(500, {"error": "Saved queue policies could not be reconciled safely."})
                     return
                 with RUNTIME_LOCK:
-                    QUEUE_POLICY_RECOVERY.update({"status": "healthy" if saved else "not_configured", "category": None})
+                    QUEUE_POLICY_RECOVERY.update({"status": "healthy" if saved_by_id else "not_configured", "category": None})
+                    QUEUE_POLICY_RECOVERY_TARGET.clear()
                 append_audit_event("native_action_queue_policy_reconciled")
                 self.send_json(200, {
                     "reconciled": True,
@@ -4285,6 +4290,10 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             if self.path == "/api/v1/actions/queues/configure":
+                with RUNTIME_LOCK:
+                    if QUEUE_POLICY_RECOVERY.get("category") == "live_persistence_mismatch":
+                        self.send_json(409, {"error": "Reconcile the saved queue policy before making further changes."})
+                        return
                 if not isinstance(payload, dict) or set(payload) != {"queue_id", "action_capacity_percent", "action_worker_percent"}:
                     raise ValueError("Queue policy requires queue_id and both share percentages.")
                 queue_id = payload["queue_id"]
@@ -4326,6 +4335,11 @@ class Handler(BaseHTTPRequestHandler):
                         QUEUE_POLICY_RECOVERY.update({
                             "status": "recovery_error", "category": "live_persistence_mismatch",
                         })
+                        QUEUE_POLICY_RECOVERY_TARGET[queue_id] = {
+                            "id": queue_id, "capacity": current["capacity"], "workers": current["workers"],
+                            "action_capacity_percent": current["action_capacity_percent"],
+                            "action_worker_percent": current["action_worker_percent"],
+                        }
                         LOG.error("Queue policy persistence failed and live scheduler rollback was unsuccessful.")
                         self.send_json(500, {"error": "Queue policy persistence failed; live policy rollback needs operator attention.", "recovery_required": True})
                         return
