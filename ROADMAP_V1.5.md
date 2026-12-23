@@ -547,3 +547,14 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] Tests are committed but have not been executed. No live EventSub connection or chat delivery has been performed.
 - [ ] The adapter is not yet registered/selected by `HeadlessChatbotRuntime`. Its normalized event callback still needs a provider-neutral bounded-queue bridge; runtime stream-state authority and final output safety interlock must be decoupled from the compatibility connection before native activation. Broadcaster ID still needs a verified dashboard configuration flow. No GitHub Actions were used.
 - [ ] Next: integrate the adapter into runtime lifecycle without changing the existing default path, then add queue mapping/dedup and explicit stream-state provider contracts with fail-closed output tests.
+
+
+### Native Twitch chat-to-runtime event contract mapping — December 23, 2026
+
+- [x] Added a strict mapping helper in `twitch_provider_adapter.py` from the normalized `channel.chat.message` contract to the runtime's existing `Twitch.ChatMessage` internal envelope.
+- [x] Preserves the provider's actual EventSub message ID in both the envelope and metadata so the runtime can use real delivery identity; it does not fabricate identifiers.
+- [x] Maps only reviewed chat fields (message text, stable viewer ID, login and display name). It rejects other Twitch event types and incomplete identities instead of promoting unreviewed payload fields.
+- [x] Added focused fixtures for the mapping and rejection of unsupported event types.
+- [ ] This is a tested-by-fixture mapping helper, not yet the live runtime bridge: the native adapter callback is not yet connected to `HeadlessChatbotRuntime._queue_event`, and the runtime still starts its compatibility transport as its only active session provider. Native lifecycle ownership, provider-neutral stream state, and final native output gating remain open.
+- [ ] Tests are committed but unexecuted. No live EventSub session or Twitch chat delivery was performed. No GitHub Actions were used.
+- [ ] Next: add a runtime-owned provider lifecycle selection and generation-bound callback that enqueues this mapped envelope into the existing bounded queue, without weakening current session and output safety gates.
