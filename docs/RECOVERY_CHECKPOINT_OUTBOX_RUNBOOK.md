@@ -285,3 +285,16 @@ The preview is deliberately narrow:
 When ready, the dashboard identifies the one component eligible for repair. The operator must type CONTINUE_COORDINATED_RECOVERY. The backend rechecks the full preview under the component locks and replaces only that one component. It records the component progress but deliberately leaves the transaction applying. Runtime and queues must remain stopped.
 
 After continuation, restart the backend. Then run **Preview interrupted transaction resolution** again. Finalization is allowed only after both components are independently proven to match their original targets; it changes only the transaction marker. If any write, evidence preservation or directory synchronization is uncertain, keep the application stopped and preserve every store and evidence file. Never retry a component merely because its progress marker was not advanced.
+
+
+### Continuation crash-boundary behavior
+
+The continuation is intentionally a two-file operation only at the logical workflow level; each component and the transaction marker are separately durable writes. There is no claim of filesystem-wide atomicity.
+
+The regression suite injects failures at these boundaries:
+
+- Component restore fails before replacement: the original component remains unchanged and the transaction marker remains at its prior progress state.
+- Component replacement succeeds but marker publication fails before replacing the marker: after restart, the continuation preview compares actual component fingerprints with the immutable targets and reports the transaction already complete rather than restoring the component again.
+- Marker publication succeeds but reports a subsequent synchronization uncertainty: the marker's visible component progress is retained; after restart, the preview independently verifies both component contents before allowing finalization.
+
+If a continuation API reports a durability error, keep the application stopped. Do not retry the same component based only on the marker's progress field. Restart and run the read-only continuation or finalization preview against the original inputs; the actual audit and outbox contents, trusted anchor and immutable transaction targets determine the safe next step. These checks do not replace deployment-level power-loss testing on the target filesystem.
