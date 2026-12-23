@@ -4104,3 +4104,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Extend reusable sub-action-set identifier regeneration through both TRUE and ELSE descendants.
 - [x] Preserve selected nested condition structure when extracting reusable sets, including independently selected descendants from either branch.
 - [ ] Browser-verify adding steps/groups beneath deeply nested ELSE branches and saving/reinserting reusable sets containing selected TRUE/ELSE descendants. No GitHub Actions.
+
+
+## Native Actions — reusable-set ELSE-branch integrity — December 23, 2026
+
+- [x] Audit reusable-set backend validation independently from the editor's recursive ID generation.
+- [x] Validate descendant step IDs through both conditional `children` and `else_children` branches.
+- [x] Reject duplicate IDs shared across TRUE and ELSE branches, including nested groups.
+- [x] Add regression coverage for cross-branch duplicate rejection and valid nested ELSE preservation.
+- [ ] Execute focused reusable-set tests and browser-check insertion of deeply nested reusable sets. No GitHub Actions.
