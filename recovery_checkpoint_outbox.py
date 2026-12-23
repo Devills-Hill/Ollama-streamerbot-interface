@@ -53,6 +53,9 @@ def inspect_pre_restore_evidence(directory, limit=16):
         before = root.lstat()
     except FileNotFoundError:
         return {"status": "clear", "items": [], "count": 0, "truncated": False}
+    except OSError:
+        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                "category": "recovery_directory_unavailable"}
     if stat.S_ISLNK(before.st_mode) or not stat.S_ISDIR(before.st_mode):
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                 "category": "unsafe_recovery_directory"}
