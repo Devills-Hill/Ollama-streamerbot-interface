@@ -634,3 +634,17 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 
 
 - [x] Follow-up editor fix: field edits are mirrored into the draft model immediately, so filtering the action list does not discard unsaved field changes; failed initial loads can be retried by reopening the Actions tab.
+
+
+### Native Actions trigger and sub-action configuration — December 23, 2026
+
+- [x] Trigger entries now expose enabled/disabled state and editable JSON-object configuration with validation before applying changes to the draft.
+- [x] Sub-action entries now expose enabled/disabled state, editable names and JSON-object configuration with validation before applying changes to the draft.
+- [x] Added native nested group authoring, nested child insertion, group naming, sequential/random selection toggle and per-child integer selection weights.
+- [x] Added persisted per-step weights (1–1,000,000) with model validation; group random-selection configuration is explicitly boolean-validated.
+- [x] Nested groups render in parent-before-child order and support ordered child editing/movement/deletion.
+- [x] Added regression coverage for UI configuration controls, nested group support, weight bounds and random-selection flag validation.
+- [ ] These are configuration editors, not an execution implementation. The supported trigger catalogue is not yet a complete provider event catalogue; no trigger test/dispatch, sub-action runner, queue scheduler, pending execution or history is enabled.
+- [ ] Full parity still open: categorized searchable sub-action palette, trigger-specific guided forms, favorites, drag-and-drop, context menus, clipboard, keyboard parity, undo/redo, draft recovery and import/export.
+- [ ] Tests remain committed but unexecuted; browser interaction checks remain open. No GitHub Actions were used.
+- [ ] Next: replace raw JSON configuration textareas with schema-driven guided forms and build the searchable categorized sub-action palette. Keep definitions inert until the runtime execution safety architecture is ready.
