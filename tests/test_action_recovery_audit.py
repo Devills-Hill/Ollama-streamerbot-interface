@@ -287,6 +287,41 @@ class RecoveryAuditAnchorEvidenceTests(unittest.TestCase):
         self.assertEqual(result["category"], "source_unsafe")
         self.assertEqual(self.anchor_path.stat().st_size, 8193)
 
+    def test_corrupt_anchor_restore_requires_current_external_checkpoint_and_preserves_evidence(self):
+        self.audit_store.append("native_action_invocation_recovery_test", {})
+        checkpoint = self.audit_store.export_checkpoint()
+        original = b'{"broken":'
+        self.anchor_path.write_bytes(original)
+        self.anchor_path.chmod(0o600)
+        preview = self.anchor.preview_restore(checkpoint, self.audit_store)
+        self.assertEqual(preview["checkpoint_sequence"], 1)
+        with self.assertRaises(ValueError):
+            self.anchor.restore(checkpoint, preview["preview_id"], self.audit_store, confirmed=False)
+        result = self.anchor.restore(checkpoint, preview["preview_id"], self.audit_store, confirmed=True)
+        self.assertTrue(result["restored"])
+        self.assertTrue(result["restart_required"])
+        self.assertFalse(result["replayed"])
+        self.assertEqual(result["evidence"]["status"], "preserved")
+        evidence = self.root / "recovery-audit-anchor-recovery" / result["evidence"]["filename"]
+        self.assertEqual(evidence.read_bytes(), original)
+        self.assertEqual(self.anchor.verify(self.audit_store)["status"], "verified")
+        self.assertEqual(self.anchor_path.stat().st_mode & 0o777, 0o600)
+
+    def test_anchor_restore_rejects_stale_preview_and_non_current_checkpoint(self):
+        self.audit_store.append("native_action_invocation_recovery_test", {})
+        checkpoint = self.audit_store.export_checkpoint()
+        self.anchor_path.write_bytes(b"corrupt")
+        self.anchor_path.chmod(0o600)
+        preview = self.anchor.preview_restore(checkpoint, self.audit_store)
+        self.anchor_path.write_bytes(b"different")
+        self.anchor_path.chmod(0o600)
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.anchor.restore(checkpoint, preview["preview_id"], self.audit_store, confirmed=True)
+        older = dict(checkpoint)
+        self.audit_store.append("native_action_invocation_recovery_next", {})
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.anchor.preview_restore(older, self.audit_store)
+
     def test_missing_anchor_is_not_reported_as_corruption(self):
         result = audit.preserve_unavailable_anchor_evidence(self.anchor_path)
         self.assertEqual(result, {"status": "not_present", "source_unchanged": True})
