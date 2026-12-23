@@ -42,18 +42,27 @@ class ActionInvocationJournal:
         return {"schema_version": SCHEMA_VERSION, "revision": 0, "records": []}
 
     def _read(self) -> dict[str, Any]:
+        flags = os.O_RDONLY
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
         try:
-            info = self.path.lstat()
+            fd = os.open(self.path, flags)
         except FileNotFoundError:
             return self._empty()
-        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
-            raise ValueError("Unsafe invocation journal file.")
-        if os.name == "posix" and info.st_mode & 0o077:
-            raise PermissionError("Invocation journal permissions are too broad.")
-        if info.st_size > MAX_BYTES:
-            raise ValueError("Invocation journal exceeds its size limit.")
-        with self.path.open("r", encoding="utf-8") as stream:
-            doc = json.load(stream)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("Unsafe invocation journal file.")
+            if os.name == "posix" and info.st_mode & 0o077:
+                raise PermissionError("Invocation journal permissions are too broad.")
+            if info.st_size > MAX_BYTES:
+                raise ValueError("Invocation journal exceeds its size limit.")
+            with os.fdopen(fd, "r", encoding="utf-8") as stream:
+                fd = -1
+                doc = json.load(stream)
+        finally:
+            if fd >= 0:
+                os.close(fd)
         if (not isinstance(doc, dict) or doc.get("schema_version") != SCHEMA_VERSION
                 or isinstance(doc.get("revision"), bool) or not isinstance(doc.get("revision"), int)
                 or doc["revision"] < 0 or not isinstance(doc.get("records"), list)
@@ -98,11 +107,27 @@ class ActionInvocationJournal:
                 pass
             raise
 
+    def _trim_terminal_records(self, records: list[dict[str, Any]], *, incoming: int = 0) -> list[dict[str, Any]]:
+        """Retain active invocations preferentially; never prune pending/running work."""
+        result = list(records)
+        excess = len(result) + incoming - self.max_records
+        if excess <= 0:
+            return result
+        kept = []
+        for item in result:
+            if excess > 0 and item.get("status") in TERMINAL:
+                excess -= 1
+                continue
+            kept.append(item)
+        if excess > 0:
+            raise ValueError("Invocation journal is full of active records; refusing new invocation.")
+        return kept
+
     def record(self, job_id: str, action_id: str, queue_id: str, status: str) -> dict[str, Any]:
         if (not isinstance(job_id, str) or not 1 <= len(job_id) <= 64
                 or not isinstance(action_id, str) or not 1 <= len(action_id) <= 128
                 or not isinstance(queue_id, str) or not 1 <= len(queue_id) <= 64
-                or status not in {"pending", "running"} | TERMINAL):
+                or not isinstance(status, str) or status not in {"pending", "running"} | TERMINAL):
             raise ValueError("Invalid invocation journal transition.")
         with self._lock:
             doc = self._read()
@@ -111,6 +136,7 @@ class ActionInvocationJournal:
             if existing is None:
                 if status != "pending":
                     raise ValueError("A journal invocation must be created as pending.")
+                doc["records"] = self._trim_terminal_records(doc["records"], incoming=1)
                 existing = {"job_id": job_id, "action_id": action_id, "queue_id": queue_id,
                             "status": status, "created_at": now, "updated_at": now}
                 doc["records"].append(existing)
@@ -125,7 +151,6 @@ class ActionInvocationJournal:
                     raise ValueError("Invalid invocation state transition.")
                 existing["status"] = status
                 existing["updated_at"] = now
-            doc["records"] = doc["records"][-self.max_records:]
             doc["revision"] += 1
             self._write(doc)
             return dict(existing)
