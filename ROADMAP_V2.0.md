@@ -3083,3 +3083,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Return the exact relative candidate path and assert the dashboard exposes candidate creation, validation and restore controls.
 - [x] Support a distinct operator-editable candidate file so a malformed preserved evidence copy can be repaired without touching the original evidence; preview and restore accept only bounded, private, validated evidence/candidate files.
 - [x] Exercise the candidate-create → preview → confirmed install API sequence in regression coverage and assert the current in-memory unavailable journal remains unchanged until restart.
+
+- [x] Make the restore confirmation explicitly warn that the application runtime must be stopped before installation.
