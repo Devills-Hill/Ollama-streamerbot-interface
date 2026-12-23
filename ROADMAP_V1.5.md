@@ -558,3 +558,36 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] This is a tested-by-fixture mapping helper, not yet the live runtime bridge: the native adapter callback is not yet connected to `HeadlessChatbotRuntime._queue_event`, and the runtime still starts its compatibility transport as its only active session provider. Native lifecycle ownership, provider-neutral stream state, and final native output gating remain open.
 - [ ] Tests are committed but unexecuted. No live EventSub session or Twitch chat delivery was performed. No GitHub Actions were used.
 - [ ] Next: add a runtime-owned provider lifecycle selection and generation-bound callback that enqueues this mapped envelope into the existing bounded queue, without weakening current session and output safety gates.
+
+
+## Native Actions workspace — full automation-editor parity — December 23, 2026
+
+The requested Actions tab is a native replacement capability, not a remote-control skin for an external automation application. Target: a 1:1 functional workflow model and familiar three-pane editing experience, implemented here so the long-term runtime does not depend on an external automation host.
+
+### Workspace shell
+- [x] Added a dedicated top-level Actions tab and navigation for Action editor, Queues, Pending and History.
+- [x] Added the three-pane editor foundation: grouped Actions list, selected-action Triggers pane, and ordered Sub-Actions pane.
+- [x] Added separate queue, pending-execution and history workspace panels.
+- [ ] Connect to a versioned native action-definition store and authenticated CRUD APIs. Current panels are placeholders; no action editing or execution is claimed.
+
+### Functional parity target
+- [ ] Actions: create/edit/delete/duplicate, stable IDs, names, groups, enabled state, queue assignment, Random Action with weighted choices, Concurrent execution, Always Run, and history exclusion.
+- [ ] Organization: collapsible groups, search/filter, context menus, copy ID, expand/collapse all, keyboard navigation and drag/drop.
+- [ ] Triggers: categorized searchable catalogue, multiple triggers per action, trigger-specific configuration, enable/disable, test invocation, and event-to-action fan-out.
+- [ ] Sub-actions: categorized searchable catalogue; typed configuration forms; favorites; nested groups; enabled flags; random groups and weights; copy/paste/duplicate/delete; move top/up/down/bottom; drag/drop; validation and inline help.
+- [ ] Execution: ordered sequential execution, concurrent execution, nested action invocation, delay semantics, cancellation, bounded concurrency and deterministic error propagation.
+- [ ] Argument stack: typed per-execution variables, scope/inheritance rules, safe interpolation, sub-action-produced values, trigger arguments, inspectable snapshots.
+- [ ] Queues: default non-blocking queue, named blocking/non-blocking queues, pause/resume, Always Run semantics, pending/completed counts and isolation.
+- [ ] Pending: inspect queued/running work, cancellation where safe, queue and action metadata.
+- [ ] History: bounded execution records, state/duration/timestamps/queue/variable counts, inspect queued and final snapshots, requeue and clear history.
+- [ ] Portability/editing: import/export with schema validation, safe preview and conflict handling; undo/redo and recoverable drafts.
+- [ ] Runtime integration: map normalized provider events into native triggers; integrations behind capability adapters; usable without the legacy automation host.
+- [ ] Safety: every side effect must pass emergency stop, global and feature permissions, stream/session generation and destination interlocks. Definitions cannot self-grant permissions or bypass outbound controls.
+- [ ] Compatibility: preserve a read-only import path for existing automation definitions where feasible; never silently execute imported code.
+
+### Acceptance gates
+- [ ] No placeholder may imply an action was saved, queued or executed.
+- [ ] CRUD, ordering, trigger matching, random weighting, concurrent/serial queues, nested invocation, variable scopes, retries/cancellation and import/export have deterministic fixture coverage.
+- [ ] Public side effects are tested with deny-by-default permission and emergency-stop fixtures.
+- [ ] UI parity is reviewed against the documented Actions/Triggers/Sub-Actions three-pane model and Queues/Pending/History workflows.
+- [ ] Local tests and browser interaction checks run before live action execution is enabled. No GitHub Actions.
