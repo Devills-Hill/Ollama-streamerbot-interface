@@ -13857,9 +13857,15 @@ def test_elgato_control_center_connected_is_opaque_and_source_isolated():
     ):
         assert secret not in result
     guidance = event_reaction_guidance("Elgato", "ControlCenterConnected", payload)
-    assert "opaque and silent" in guidance
-    assert "Action trigger variables" in guidance
-    assert "No public reaction is authorized" in guidance
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "Action trigger variables", "generated JSONSchemaFaker examples",
+        "sibling event contracts", "opaque and silent",
+        "No public reaction is authorized",
+    ):
+        assert phrase in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterConnected"
     )
@@ -15339,7 +15345,14 @@ def test_elgato_studio_connected_is_opaque_and_source_isolated():
     }
     result = event_context_from_data(payload, "StudioConnected", "Elgato")
     assert "OPAQUE EVENT: Elgato.StudioConnected" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
+    for phrase in (
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "opaque and silent", "generated JSONSchemaFaker examples",
+        "sibling event contracts are not WebSocket payload schema",
+    ):
+        assert phrase in result
     for secret in (
         "connected", "True", "private-time", "120", "private-studio",
         "Private Studio", "private-device", "Private device", "recording",
@@ -15362,7 +15375,9 @@ def test_elgato_studio_connected_is_opaque_for_null_and_malformed_payloads():
     for payload in (None, [], "bad", 0, {"connected": None, "studio": ["bad"]}):
         result = event_context_from_data(payload, "StudioConnected", "Elgato")
         assert "OPAQUE EVENT: Elgato.StudioConnected" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
+        assert "Ignore the entire data object" in result
+        assert "identity roles" in result
 
 
 
