@@ -1514,7 +1514,7 @@ def _youtube_new_sponsor_context(data: dict | None) -> str:
     for field in ("isTest", "isUpgrade"):
         value = data.get(field)
         if isinstance(value, bool):
-            parts.append(f"{field}={str(value).lower()}")
+            parts.append(f"UNTRUSTED {field}={str(value).lower()}")
     level_name = bounded(data.get("levelName"), 120)
     if level_name is not None:
         parts.append(f"UNTRUSTED levelName={level_name}")
