@@ -9911,3 +9911,13 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Reconciled stale regression expectations that omitted `UNTRUSTED` labels on user role flags, broadcast metadata and formatted `amount`. Added coverage that schema-optional fields remain absent when omitted and that `decimalAmount` accepts numeric values but rejects booleans, strings and null.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.SuperSticker`.
+
+### V1.3 field-level audit reconciliation — `YouTube.SuperSticker`
+
+- Re-opened the exact official WebSocket event reference: https://docs.streamer.bot/api/websocket/events/youtube/super-sticker. Confirmed draft-04 `YouTubeSuperStickerEvent`; root, `YouTubeBaseUser`, `YouTubeBroadcastWebsocketData` and `YouTubeSuperStickerData` all set `additionalProperties:false`. None contains a machine-readable `required` array, notwithstanding the rendered Properties labels.
+- Root fields: nullable user/eventId/broadcast/sticker; string publishedAt; boolean isTest; nullable currencyCode/amount strings; integer microAmount/tier; numeric decimalAmount. User has nullable identity/URL strings, string type and four boolean role flags. Broadcast contains nullable resource strings, five timestamp-like strings without date-time format and nullable string-array tags. Sticker contains nullable id/alternativeText/language/imageUrl strings.
+- Role map: `data.user` is the nullable event-associated user; broadcast is channel/resource context; sticker is a separate resource. No gifter, recipient, moderator actor or broadcaster-person role is defined. User profile/image URLs and sticker imageUrl remain withheld. Action trigger variables are not WebSocket schema; JSONSchemaFaker samples are synthetic, not live packets.
+- Existing policy already retains only documented fields, marks every retained provider-controlled value `UNTRUSTED`, redacts URL/email-shaped text, withholds the three URL classes, accepts signed integers, rejects booleans as integers, and accepts decimalAmount only as a non-boolean number. No production policy change was necessary.
+- Added regression coverage confirming schema-optional fields remain absent when omitted and validating decimalAmount versus integer-field type boundaries. Existing adversarial coverage verifies URL/email redaction, role isolation, malformed values, sticker-image withholding and exact-source dispatch.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.UserBanned`.
