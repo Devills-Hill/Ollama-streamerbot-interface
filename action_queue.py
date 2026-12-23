@@ -77,6 +77,7 @@ class ActionQueueScheduler:
         self._drain_on_shutdown = False
         self._shutdown_wait_timed_out = False
         self._active_serial_actions: set[str] = set()
+        self._last_scheduled_action: dict[str, str] = {}
         self._workers = [
             threading.Thread(target=self._worker, name=f"native-action-queue-{index}", daemon=True)
             for index in range(MAX_QUEUE_WORKERS)
@@ -168,6 +169,32 @@ class ActionQueueScheduler:
         if excess > 0:
             raise QueueFullError("Scheduler job history is full; wait for active jobs to finish.")
 
+    def _take_next_job_locked(self, queue: _Queue) -> _Job | None:
+        eligible: list[tuple[str, _Job]] = []
+        for job_id in queue.pending:
+            job = self._jobs.get(job_id)
+            if job is None or job.status != "pending":
+                continue
+            if not job.allow_concurrent and job.action_id in self._active_serial_actions:
+                continue
+            eligible.append((job_id, job))
+        if not eligible:
+            return None
+        previous_action = self._last_scheduled_action.get(queue.queue_id)
+        # Prefer the next different action while preserving FIFO order within
+        # each action. A single producer cannot monopolize every worker slot.
+        selected_id, selected_job = next(
+            ((job_id, job) for job_id, job in eligible if job.action_id != previous_action),
+            eligible[0],
+        )
+        queue.pending = deque(job_id for job_id in queue.pending if job_id != selected_id)
+        self._last_scheduled_action[queue.queue_id] = selected_job.action_id
+        selected_job.status = "running"
+        selected_job.started_at = time.monotonic()
+        queue.running.add(selected_job.job_id)
+        if not selected_job.allow_concurrent:
+            self._active_serial_actions.add(selected_job.action_id)
+        return selected_job
     def _worker(self) -> None:
         while True:
             with self._condition:
@@ -182,21 +209,9 @@ class ActionQueueScheduler:
                         queue = self._queues.get(queue_id)
                         if queue is None or queue.paused or len(queue.running) >= queue.workers or not queue.pending:
                             continue
-                        for _ in range(len(queue.pending)):
-                            job_id = queue.pending.popleft()
-                            job = self._jobs.get(job_id)
-                            if job is None or job.status != "pending":
-                                continue
-                            if not job.allow_concurrent and job.action_id in self._active_serial_actions:
-                                queue.pending.append(job_id)
-                                continue
-                            job.status = "running"
-                            job.started_at = time.monotonic()
-                            queue.running.add(job_id)
-                            if not job.allow_concurrent:
-                                self._active_serial_actions.add(job.action_id)
+                        job = self._take_next_job_locked(queue)
+                        if job is not None:
                             selected = (queue, job)
-                            break
                         if selected is not None:
                             break
                     if selected is None:
