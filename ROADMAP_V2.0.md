@@ -4343,3 +4343,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve partial branch shells when only selected descendants of a group or either condition branch are included.
 - [x] Add editor regression coverage for overlapping ancestor/descendant selection and partial true/ELSE branch preservation; both selection-based save and reusable-set update use the same extraction path.
 - [ ] Execute focused editor and reusable-set tests; browser-check parent+child, sibling, nested true/ELSE and mixed-branch selections, then inspect the resulting template for unique IDs and exact structure. No GitHub Actions.
+
+
+## Native Actions — reusable-set ID collision and insertion integrity — December 24, 2026
+
+- [x] Audit reusable template validation: every step ID is unique case-insensitively across the complete template tree, including nested groups and both condition branches.
+- [x] Add regression coverage for case-insensitive collisions spanning a nested true-branch group and ELSE branch.
+- [x] During insertion, reserve every existing action-tree step ID before generating IDs for copied template nodes.
+- [x] Generate fresh IDs recursively through both `children` and `else_children`, adding each generated ID to the same reserved set before processing the next node.
+- [x] Bound collision retries; if unique IDs cannot be allocated, abort insertion before mutating the action draft and report the failure.
+- [x] Add editor contract coverage for whole-tree reservation, recursive branch traversal, collision checks and fail-closed exhaustion.
+- [ ] Execute focused reusable-set and editor tests; browser-check insertion into root, nested groups, true/ELSE branches and deliberately colliding existing IDs. Confirm no partial insertion on failure. No GitHub Actions.
