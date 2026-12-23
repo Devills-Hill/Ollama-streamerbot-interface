@@ -3860,3 +3860,15 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Add API-boundary injection for temporary-file cleanup failures and parent-directory substitution during continuation; verify actual installed component state after a fresh process.
 - [ ] Run focused coordinated recovery, outbox, audit and webapp tests locally and record exact results. No GitHub Actions.
 - [ ] Validate crash/power-loss semantics on the deployment filesystem before operational acceptance.
+
+
+## Native Actions — pinned outbox restore parent and substitution rejection — December 23, 2026
+
+- [x] Install restored outbox JSON through an exclusive temporary file created relative to a pinned parent-directory descriptor.
+- [x] Verify the parent pathname still identifies the pinned directory before and after descriptor-relative atomic replacement; sync the pinned directory.
+- [x] Reject a parent-path symlink substitution before replacement, clean up only the owned temporary file, and preserve the original active outbox.
+- [x] Add a regression test that swaps the parent directory pathname for a symlink after staged-file fsync and verifies unchanged original bytes.
+- [x] Document the fail-closed and restart-required behavior.
+- [ ] Add the same parent-substitution fault at the coordinated-continuation HTTP API boundary, including fresh-process inspection.
+- [ ] Add temporary-file cleanup failure injection through the API.
+- [ ] Execute focused tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
