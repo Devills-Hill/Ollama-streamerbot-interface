@@ -5502,4 +5502,58 @@ void initialiseDashboardAccess();
  };
  catalogueSearch?.addEventListener("input",renderCatalogue);
  document.querySelector(".actions-reference-browser")?.addEventListener("toggle",event=>{if(event.currentTarget.open)void loadCatalogue()});
+
+ // Durable native Actions history viewer. History is read-only except for
+ // an explicit, revision-checked clear operation; it never requeues work.
+ const historyRoot=$("actions-history-list");
+ const historyStatus=$("actions-history-status");
+ let historyRevision=0;
+ const historyText=(value)=>{const node=document.createElement("span");node.textContent=value==null?"":String(value);return node};
+ const renderActionHistory=(records)=>{
+  if(!historyRoot)return;
+  historyRoot.replaceChildren();
+  if(!records.length){historyRoot.textContent="No native action executions have been recorded yet.";return}
+  for(const record of records){
+   const article=document.createElement("details");article.className="card";article.style.margin="10px 0";
+   const summary=document.createElement("summary");
+   const title=document.createElement("strong");title.textContent=record.action_id||"Unknown action";
+   const status=document.createElement("span");status.textContent=" · "+(record.status||"unknown");
+   const time=document.createElement("span");time.className="muted";time.textContent=" · "+(record.finished_at||"time unavailable")+" · "+Number(record.duration_seconds||0).toFixed(3)+"s";
+   summary.append(title,status,time);article.append(summary);
+   const meta=document.createElement("p");meta.className="muted";meta.textContent="Execution "+(record.id||"")+" · "+Number(record.step_count||0)+" recorded steps";article.append(meta);
+   if(record.error){const error=document.createElement("p");error.textContent="Result: "+record.error;article.append(error)}
+   const list=document.createElement("ol");
+   for(const step of Array.isArray(record.steps)?record.steps:[]){
+    const item=document.createElement("li");
+    const label=document.createElement("strong");label.textContent=(step.step_type||"step")+" — "+(step.status||"unknown");
+    const timing=document.createElement("span");timing.className="muted";timing.textContent=" · "+Number(step.duration_seconds||0).toFixed(3)+"s";
+    item.append(label,timing);
+    if(step.error){const detail=document.createElement("div");detail.textContent=step.error;item.append(detail)}
+    list.append(item);
+   }
+   article.append(list);historyRoot.append(article);
+  }
+ };
+ const refreshActionHistory=async()=>{
+  if(!historyRoot)return;
+  if(historyStatus)historyStatus.textContent="Loading…";
+  try{
+   const limit=Number($("actions-history-limit")?.value||100);
+   const data=await api("/api/v1/actions/history?limit="+encodeURIComponent(limit));
+   historyRevision=data.revision;
+   renderActionHistory(Array.isArray(data.records)?data.records:[]);
+   if(historyStatus)historyStatus.textContent=(data.retained||0)+" retained · maximum "+(data.retention_limit||500);
+  }catch(error){if(historyStatus)historyStatus.textContent="History unavailable: "+error.message}
+ };
+ $("actions-history-refresh")?.addEventListener("click",()=>void refreshActionHistory());
+ $("actions-history-limit")?.addEventListener("change",()=>void refreshActionHistory());
+ $("actions-history-clear")?.addEventListener("click",async()=>{
+  if(!historyRevision){if(historyStatus)historyStatus.textContent="Refresh history before clearing.";return}
+  if(!window.confirm("Clear all retained native action execution history? This cannot be undone."))return;
+  try{
+   const result=await api("/api/v1/actions/history/clear",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expected_revision:historyRevision})});
+   historyRevision=result.revision;await refreshActionHistory();
+  }catch(error){if(historyStatus)historyStatus.textContent="History was not cleared: "+error.message}
+ });
+ document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshActionHistory());
 })();
