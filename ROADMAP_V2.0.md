@@ -3640,3 +3640,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Keep the explicit, preview-bound operator backup-restore path available when only checkpoint-to-audit integrity validation is degraded; delivery and ordinary mutations remain blocked until a fresh process verifies the restored state.
 - [x] Preserve dashboard restore controls for this narrowly scoped recovery case and add regression coverage.
+
+- [x] Keep read-only outbox backup export available during checkpoint-integrity-only recovery so operators can preserve the suspect state before restoring.
