@@ -2192,6 +2192,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._handled_events += 1
         if route != "chat":
             self._record_activity(f"Received {source}.{event_type} event.", "event")
+        if (source.casefold() == "twitch" and event_type.casefold() == "follow"
+                and isinstance(data.get("meta"), dict)
+                and data["meta"].get("provider") == "twitch"):
+            user = data.get("user") if isinstance(data.get("user"), dict) else {}
+            try:
+                self.native_action_service.dispatch_event(
+                    NormalizedEvent(
+                        provider="twitch", platform="twitch", event_type="channel.follow",
+                        channel_id=data["meta"].get("channel_id"), actor_id=user.get("userId"),
+                        occurred_at=data.get("followed_at") if isinstance(data.get("followed_at"), str) else None,
+                        delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                        data={"broadcaster_user_id": data["meta"].get("channel_id"),
+                              "user_id": user.get("userId"), "user_login": user.get("userLogin"),
+                              "user_name": user.get("userName"), "followed_at": data.get("followed_at")},
+                    ),
+                    safety_check=lambda: self._native_action_safety_check(generation),
+                )
+            except (TypeError, ValueError, PermissionError) as exc:
+                self._log(f"Native follow action dispatch was blocked: {type(exc).__name__}.")
         if route == "offline_lifecycle":
             # Lifecycle test events may exercise reaction templates, but must
             # not seed retained context that can influence later real-stream
