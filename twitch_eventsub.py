@@ -102,7 +102,7 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if metadata.get("message_type") != "notification" or event_type not in SUBSCRIPTION_EVENT_TYPES:
+    if metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in SUBSCRIPTION_EVENT_TYPES:
         raise TwitchEventSubError("EventSub notification is not a supported subscription event.")
     delivery_id = metadata.get("message_id")
     if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
@@ -594,7 +594,7 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_follow_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == RAID_EVENT_TYPE:
                 event = normalize_raid_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
-            elif subscription_type in SUBSCRIPTION_EVENT_TYPES:
+            elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
                 event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
                 return
