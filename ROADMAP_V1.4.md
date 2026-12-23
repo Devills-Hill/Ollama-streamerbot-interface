@@ -227,3 +227,12 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] Do not treat the event's `name` field as a command alias: its command semantics have not been verified by a sanitized live packet. Name-only catalog entries remain explicitly marked as fallback identities.
 - [ ] This is a conservative matching primitive, not proof of deployed-instance correlation. A sanitized live `Command.Triggered` sample and version-specific acceptance are still required before connecting it to runtime dispatch.
 - [ ] Tests are committed but unexecuted; no GitHub Actions were used.
+
+
+### December 23, 2026 — Verified command subscription planner
+- [x] Add a pure subscription planner that preserves the user's existing subscription map and adds only `Command.Triggered` when at least one enabled, non-observe-only command profile exists.
+- [x] Require the connected instance's validated `GetEvents` catalog to advertise the exact `Command.Triggered` category/event pair before planning the addition; missing/ambiguous catalog data fails closed.
+- [x] Preserve existing event subscriptions and casing, avoid duplicate additions, and never enable generic event reactions as a side effect.
+- [x] Keep redeem subscriptions out of the planner until a separate authoritative redeem schema is accepted.
+- [ ] Planner is not connected to connection startup/reconnect or dynamic profile-save reconciliation. It does not issue Subscribe requests, and does not change saved user settings. Runtime wiring still requires validated catalog acquisition and acknowledgement handling.
+- [ ] Tests are committed but unexecuted; no GitHub Actions were used.
