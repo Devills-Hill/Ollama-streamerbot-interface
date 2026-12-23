@@ -213,3 +213,18 @@ class MatchedTriggerContextTests(unittest.TestCase):
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0][1].lookup("matched_trigger_types").value, ["chat.command"])
         self.assertEqual(matches[0][1].lookup("event_type").value, "channel.chat.message")
+
+
+class NativeActionTriggerPreviewTests(unittest.TestCase):
+    def test_synthetic_match_preview_uses_trigger_filters_without_delivery_deduplication(self):
+        event = NormalizedEvent(
+            provider="test", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="actor-1", occurred_at=None,
+            delivery_id=None, data={"text": "!hello"},
+        )
+        trigger = {"id": "t1", "type": "chat.command", "enabled": True,
+                   "config": {"command": "!hello", "platform": "twitch",
+                              "channel_id": "channel-1"}}
+        self.assertTrue(NativeActionTriggerRouter._matches(trigger, event))
+        self.assertFalse(NativeActionTriggerRouter._matches(
+            {**trigger, "config": {"command": "!other"}}, event))
