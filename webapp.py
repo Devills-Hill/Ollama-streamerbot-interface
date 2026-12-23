@@ -2579,7 +2579,14 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 self.send_json(200, RECOVERY_CHECKPOINT_OUTBOX.export_backup())
             except (OSError, ValueError):
-                self.send_json(503, {"error": "Checkpoint outbox backup could not be exported safely."})
+                state = RECOVERY_CHECKPOINT_OUTBOX.snapshot()
+                self.send_json(503, {
+                    "error": "Checkpoint outbox backup could not be exported safely.",
+                    "outbox_status": state.get("status", "unavailable"),
+                    "storage_degraded": bool(state.get("storage_degraded")),
+                    "restart_required": bool(state.get("restart_required")),
+                    "replayed": False,
+                })
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery":
             self.send_json(200, {
                 "publisher": RECOVERY_CHECKPOINT_PUBLISHER.snapshot(),
@@ -5004,7 +5011,14 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, TypeError, KeyError):
                     self.send_json(400, {"error": "Checkpoint outbox backup failed schema or integrity validation."})
                 except OSError:
-                    self.send_json(503, {"error": "Active checkpoint outbox is unavailable; restore preview cannot be bound safely."})
+                    state = RECOVERY_CHECKPOINT_OUTBOX.snapshot()
+                    self.send_json(503, {
+                        "error": "Active checkpoint outbox is unavailable; restore preview cannot be bound safely.",
+                        "outbox_status": state.get("status", "unavailable"),
+                        "storage_degraded": bool(state.get("storage_degraded")),
+                        "restart_required": bool(state.get("restart_required")),
+                        "replayed": False,
+                    })
                 return
             if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore":
                 if (not isinstance(payload, dict) or set(payload) != {"backup", "preview_id", "confirmation"}
