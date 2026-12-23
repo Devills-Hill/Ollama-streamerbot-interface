@@ -92,7 +92,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             level = config.get("level", "info")
             if not isinstance(message, str) or not message.strip() or len(message) > 2000:
                 raise ValueError("Log write requires a non-empty message of at most 2000 characters.")
-            if level not in {"debug", "info", "warning", "error"}:
+            if not isinstance(level, str) or level not in {"debug", "info", "warning", "error"}:
                 raise ValueError("Log level must be debug, info, warning or error.")
             if set(config) - {"message", "level"}:
                 raise ValueError("Log write contains unsupported configuration fields.")
