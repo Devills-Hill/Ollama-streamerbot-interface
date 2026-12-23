@@ -105,5 +105,27 @@ class ActionInvocationJournalTests(unittest.TestCase):
                 journal.acknowledge_interrupted(["missing"])
 
 
+    def test_retention_prunes_terminal_records_before_active_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json", max_records=2)
+            journal.record("active", "action-a", "default", "pending")
+            journal.record("finished", "action-b", "default", "pending")
+            journal.record("finished", "action-b", "default", "completed")
+            journal.record("new", "action-c", "default", "pending")
+            records = journal.snapshot()["records"]
+            self.assertEqual({item["job_id"] for item in records}, {"active", "new"})
+            self.assertEqual(next(item for item in records if item["job_id"] == "active")["status"], "pending")
+
+    def test_retention_rejects_new_invocation_when_all_retained_records_are_active(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json", max_records=2)
+            journal.record("active-a", "action-a", "default", "pending")
+            journal.record("active-b", "action-b", "default", "pending")
+            with self.assertRaises(ValueError):
+                journal.record("active-c", "action-c", "default", "pending")
+            self.assertEqual(journal.snapshot()["retained"], 2)
+
+
+
 if __name__ == "__main__":
     unittest.main()
