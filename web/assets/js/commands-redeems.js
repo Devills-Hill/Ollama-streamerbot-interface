@@ -26,7 +26,7 @@ function renderList(){
 function selectItem(item,existing){
  selected={kind:item.kind,id:item.id,name:item.name};
  const profile=existing||{schema_version:1,id:item.id,kind:item.kind,display_name:item.name,enabled:false,mode:"observe_only",prompt:"",template:"",handler:"",cooldown_seconds:0,per_user_cooldown_seconds:0,rate_limit_per_minute:1,permission:"everyone",output_destination:"default",random_values:[]};
- $("commands-redeems-editor").hidden=false;
+ $("commands-redeems-editor").hidden=false;\n $("commands-redeems-delete").hidden=!existing;
  $("commands-redeems-id").value=profile.id;$("commands-redeems-kind").value=profile.kind;$("commands-redeems-name").value=profile.display_name;
  $("commands-redeems-enabled").checked=profile.enabled;$("commands-redeems-mode").value=profile.mode;
  $("commands-redeems-prompt").value=profile.prompt;$("commands-redeems-template").value=profile.template;
@@ -107,7 +107,7 @@ async function save(){
  catch(error){status("Save failed; your editor draft remains visible. "+error.message)}
  finally{busy=false}
 }
-async function preview(){
+async function removeProfile(){\n if(busy||!selected)return;\n const profile=profiles.find(p=>p.kind===selected.kind&&p.id.toLowerCase()===selected.id.toLowerCase());\n if(!profile){status("This profile has not been saved yet.");return;}\n if(!confirm("Delete only this local response profile? The Streamer.bot command or reward will not be changed."))return;\n busy=true;\n try{\n  const data=await api("/api/v1/commands-redeems/profile/delete",{method:"POST",body:JSON.stringify({kind:profile.kind,id:profile.id,expected_revision:revision})});\n  revision=data.revision;profiles=data.profiles||[];selected=null;$("commands-redeems-editor").hidden=true;renderList();status("Local profile deleted. The provider command/reward was not changed.");\n }catch(error){status("Delete failed; saved profile was not removed. "+error.message)}\n finally{busy=false}\n}\nasync function preview(){
  try{const data=await api("/api/v1/commands-redeems/preview",{method:"POST",body:JSON.stringify({profile:currentProfile(),context:{user:"preview_viewer",command:selected?.name||"",reward:selected?.kind==="redeem"?selected.name:"",channel:"preview"}})});
  $("commands-redeems-preview-result").textContent=JSON.stringify(data.result,null,2)+"\n\nSimulated random values: "+JSON.stringify(data.simulated_random_values)+"\nNothing was sent.";
  }catch(error){$("commands-redeems-preview-result").textContent="Preview failed: "+error.message}
@@ -115,7 +115,7 @@ async function preview(){
 function init(){
  if(!$("commands-redeems-workspace")||typeof api!=="function")return;
  $("commands-redeems-refresh").onclick=load;$("commands-redeems-search").oninput=renderList;
- $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;
+ $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;$("commands-redeems-delete").onclick=removeProfile;
  $("commands-redeems-rng-add").onclick=()=>addRandomSourceRow({name:"result",minimum:1,maximum:30,type:"integer"});
  $("commands-redeems-new-command").onclick=()=>{const name=prompt("Enter the exact Streamer.bot command name/trigger:");if(!name?.trim())return;selectItem({kind:"command",id:"streamerbot:command-name:"+name.trim(),name:name.trim()})};
  load();
