@@ -2690,7 +2690,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Disconnect does not accept request fields.")
                     oauth_client = (TWITCH_MODERATION_OAUTH if self.path.endswith("/moderation/disconnect") else TWITCH_BROADCASTER_OAUTH if self.path.endswith("/broadcaster/disconnect") else TWITCH_USER_OAUTH)
                     oauth_client.revoke_and_clear()
-                    append_audit_event("twitch_broadcaster_oauth_disconnected" if oauth_client is TWITCH_BROADCASTER_OAUTH else "twitch_oauth_disconnected")
+                    append_audit_event("twitch_moderation_oauth_disconnected" if oauth_client is TWITCH_MODERATION_OAUTH else "twitch_broadcaster_oauth_disconnected" if oauth_client is TWITCH_BROADCASTER_OAUTH else "twitch_oauth_disconnected")
                     self.send_json(200, {"disconnected": True, "account": None, "scopes": []})
                 except TwitchUserOAuthError:
                     self.send_json(502, {"error": "Twitch authorization could not be revoked; the saved connection was retained."})
