@@ -82,5 +82,25 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual(snapshot["history"][0]["checkpoint"]["checkpoint_id"], in_flight["checkpoint_id"])
 
 
+    def test_operator_can_requeue_exhausted_checkpoint_only_with_confirmation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json", max_attempts=1)
+            box.enqueue(CHECKPOINT)
+            box.claim_due()
+            box.finish_attempt(False, "network_error")
+            with self.assertRaises(ValueError):
+                box.requeue_exhausted(CHECKPOINT["checkpoint_id"], confirmed=False)
+            result = box.requeue_exhausted(CHECKPOINT["checkpoint_id"], confirmed=True)
+            self.assertTrue(result["queued"])
+            self.assertEqual(box.snapshot()["pending"]["attempts"], 0)
+
+    def test_corrupt_outbox_sentinel_refuses_writes(self):
+        from recovery_checkpoint_outbox import UnavailableRecoveryCheckpointOutbox
+        sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error")
+        self.assertEqual(sentinel.snapshot()["status"], "unavailable")
+        with self.assertRaises(OSError):
+            sentinel.enqueue(CHECKPOINT)
+
+
 if __name__ == "__main__":
     unittest.main()
