@@ -477,7 +477,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._last_response_latency_ms = None
         self._reset_stream_context()
         self._ensure_background_workers()
-        self.connection.start()
+        self.provider_adapter.connect()
         self._status("Starting")
 
     def stop(self) -> None:
