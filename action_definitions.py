@@ -6,6 +6,8 @@ permissions; execution is owned by a separate runtime service.
 from __future__ import annotations
 
 import json
+import hashlib
+import hmac
 import math
 import os
 import re
@@ -365,6 +367,49 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
             "triggers": normalized_triggers, "subactions": steps}
 
 
+def _canonical_package_digest(payload: dict[str, Any]) -> str:
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _validated_group_package(bundle: Any) -> tuple[str, list[dict[str, Any]], bool]:
+    base_fields = {"format", "schema_version", "group", "actions"}
+    if not isinstance(bundle, dict) or set(bundle) not in (base_fields, base_fields | {"integrity"}):
+        raise ValueError("Action group package has an invalid structure.")
+    if (bundle.get("format") != "native-action-group"
+            or isinstance(bundle.get("schema_version"), bool)
+            or bundle.get("schema_version") != 1):
+        raise ValueError("Unsupported action group package format or schema version.")
+    verified = False
+    if "integrity" in bundle:
+        integrity = bundle["integrity"]
+        if (not isinstance(integrity, dict) or set(integrity) != {"algorithm", "digest"}
+                or integrity.get("algorithm") != "sha256"
+                or not isinstance(integrity.get("digest"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
+            raise ValueError("Action group package integrity metadata is invalid.")
+        payload = {key: value for key, value in bundle.items() if key != "integrity"}
+        try:
+            expected = _canonical_package_digest(payload)
+        except (TypeError, ValueError, UnicodeError) as exc:
+            raise ValueError("Action group package cannot be canonicalized.") from exc
+        if not hmac.compare_digest(expected, integrity["digest"]):
+            raise ValueError("Action group package integrity check failed.")
+        verified = True
+    source_group = _bounded_text(bundle.get("group"), "Package group", 80)
+    incoming_raw = bundle.get("actions")
+    if not isinstance(incoming_raw, list) or not incoming_raw or len(incoming_raw) > MAX_ACTIONS:
+        raise ValueError("Action group package must contain 1–2000 actions.")
+    incoming = [validate_action_definition(item) for item in incoming_raw]
+    if any(item["group"] != source_group for item in incoming):
+        raise ValueError("Every packaged action must belong to the declared group.")
+    ids = [item["id"].casefold() for item in incoming]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Action group package contains duplicate action IDs.")
+    return source_group, incoming, verified
+
+
 class ActionDefinitionStore:
     """Atomic versioned action store with revision-checked CRUD operations."""
 
@@ -412,25 +457,24 @@ class ActionDefinitionStore:
             actions = [item for item in document["actions"] if item["group"] == group_name]
             if not actions:
                 raise KeyError("group_not_found")
-            return {"format": "native-action-group", "schema_version": 1,
-                    "group": group_name, "actions": actions}
+            package = {"format": "native-action-group", "schema_version": 1,
+                       "group": group_name, "actions": actions}
+            package["integrity"] = {"algorithm": "sha256",
+                                    "digest": _canonical_package_digest(package)}
+            return package
+
+    def export_backup(self) -> dict[str, Any]:
+        with self._lock:
+            document = self._read()
+            package = {"format": "native-action-store-backup", "schema_version": 1,
+                       "revision": document["revision"], "actions": document["actions"]}
+            package["integrity"] = {"algorithm": "sha256",
+                                    "digest": _canonical_package_digest(package)}
+            return package
 
     def preview_group_import(self, bundle: Any, *, conflict: str = "skip",
                               target_group: Any = None) -> dict[str, Any]:
-        if not isinstance(bundle, dict) or set(bundle) != {"format", "schema_version", "group", "actions"}:
-            raise ValueError("Action group package has an invalid structure.")
-        if bundle.get("format") != "native-action-group" or isinstance(bundle.get("schema_version"), bool) or bundle.get("schema_version") != 1:
-            raise ValueError("Unsupported action group package format or schema version.")
-        source_group = _bounded_text(bundle.get("group"), "Package group", 80)
-        incoming_raw = bundle.get("actions")
-        if not isinstance(incoming_raw, list) or not incoming_raw or len(incoming_raw) > MAX_ACTIONS:
-            raise ValueError("Action group package must contain 1–2000 actions.")
-        incoming = [validate_action_definition(item) for item in incoming_raw]
-        if any(item["group"] != source_group for item in incoming):
-            raise ValueError("Every packaged action must belong to the declared group.")
-        ids = [item["id"].casefold() for item in incoming]
-        if len(set(ids)) != len(ids):
-            raise ValueError("Action group package contains duplicate action IDs.")
+        source_group, incoming, integrity_verified = _validated_group_package(bundle)
         if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
             raise ValueError("Conflict policy must be skip or replace.")
         destination = _bounded_text(target_group if target_group is not None else source_group,
@@ -459,25 +503,12 @@ class ActionDefinitionStore:
                 raise ValueError("Import would exceed the maximum number of action definitions.")
             return {"valid": True, "revision": document["revision"], "source_group": source_group,
                     "target_group": destination, "conflict": conflict,
-                    "action_count": len(incoming), "imported": added, "replaced": replaced,
+                    "action_count": len(incoming), "integrity_verified": integrity_verified,\n                    "integrity_status": "verified" if integrity_verified else "legacy_unverified",\n                    "imported": added, "replaced": replaced,
                     "skipped": skipped, "actions": summaries}
 
     def import_group(self, bundle: Any, expected_revision: Any, *,
                      conflict: str = "skip", target_group: Any = None) -> dict[str, Any]:
-        if not isinstance(bundle, dict) or set(bundle) != {"format", "schema_version", "group", "actions"}:
-            raise ValueError("Action group package has an invalid structure.")
-        if bundle.get("format") != "native-action-group" or isinstance(bundle.get("schema_version"), bool) or bundle.get("schema_version") != 1:
-            raise ValueError("Unsupported action group package format or schema version.")
-        source_group = _bounded_text(bundle.get("group"), "Package group", 80)
-        incoming_raw = bundle.get("actions")
-        if not isinstance(incoming_raw, list) or not incoming_raw or len(incoming_raw) > MAX_ACTIONS:
-            raise ValueError("Action group package must contain 1–2000 actions.")
-        incoming = [validate_action_definition(item) for item in incoming_raw]
-        if any(item["group"] != source_group for item in incoming):
-            raise ValueError("Every packaged action must belong to the declared group.")
-        ids = [item["id"].casefold() for item in incoming]
-        if len(set(ids)) != len(ids):
-            raise ValueError("Action group package contains duplicate action IDs.")
+        source_group, incoming, integrity_verified = _validated_group_package(bundle)
         if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
             raise ValueError("Conflict policy must be skip or replace.")
         destination = _bounded_text(target_group if target_group is not None else source_group,
@@ -512,7 +543,7 @@ class ActionDefinitionStore:
                 self._write(document)
             return {"revision": document["revision"], "actions": document["actions"],
                     "imported": added, "replaced": replaced, "skipped": skipped,
-                    "group": destination}
+                    "group": destination, "integrity_verified": integrity_verified}
 
 
     def snapshot(self) -> dict[str, Any]:
