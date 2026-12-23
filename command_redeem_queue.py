@@ -66,7 +66,7 @@ class BoundedDispatchQueue:
                 self._seen.pop(next(iter(self._seen)))
             return True, "queued"
 
-    def release_event(self, provider_event_id: str) -> bool:
+    def release_event_id(self, provider_event_id: str) -> bool:
         """Allow a transiently failed delivery to be submitted again."""
         if not isinstance(provider_event_id, str) or not provider_event_id:
             return False
