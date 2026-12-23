@@ -73,6 +73,9 @@ class BoundedDispatchQueue:
         envelope = self._queue.get(timeout=max(0.0, timeout))
         try:
             handler(envelope)
+            return True
+        except Exception:
+            # Isolate a bad profile/handler so the consumer loop can continue.
+            return False
         finally:
             self._queue.task_done()
-        return True
