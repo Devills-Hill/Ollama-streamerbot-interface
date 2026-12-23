@@ -1,3 +1,8 @@
+## V1.3 — YouTube.MemberMileStone schema traceability
+- Audited the exact draft-04 schema and fixed missing untrusted labels on user role flags, isTest and months.
+- Confirmed member versus broadcast-resource role separation; retained values are URL/email-redacted and profile/image URLs remain withheld.
+- Added adversarial regression coverage. Tests not run.
+
 ## V1.3 — YouTube.JewelsGifted schema traceability
 - Audited the exact draft-04 event schema and corrected trust labeling/redaction gaps across retained user, broadcast, gift, timestamp, flag, integer and tag values.
 - Kept event-associated user separate from broadcast resource context; gift/profile URLs remain withheld.
