@@ -2501,3 +2501,11 @@ class FollowRaidTriggerEditorTests(unittest.TestCase):
         self.assertIn('"source_channel_id"', source)
         self.assertIn('"minimum_viewers"', source)
         self.assertIn('"maximum_viewers"', source)
+
+
+class StreamLifecycleTriggerEditorTests(unittest.TestCase):
+    def test_online_and_offline_triggers_have_typed_identity_controls(self):
+        from pathlib import Path
+        source = Path("web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn('trigger.type==="stream.online"||trigger.type==="stream.offline"', source)
+        self.assertIn('"channel_id"', source)
