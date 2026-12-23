@@ -66,8 +66,10 @@ class _Queue:
 class ActionQueueScheduler:
     """Bounded queue scheduler with explicit pause, resume and cancellation."""
 
-    def __init__(self, *, default_capacity: int = 100, default_workers: int = 1) -> None:
+    def __init__(self, *, default_capacity: int = 100, default_workers: int = 1, invocation_journal: Any | None = None) -> None:
         self._validate_limits(default_capacity, default_workers)
+        self._invocation_journal = invocation_journal
+        self._journal_degraded = False
         self._condition = threading.Condition(threading.RLock())
         self._queues: dict[str, _Queue] = {
             DEFAULT_QUEUE_ID: _Queue(DEFAULT_QUEUE_ID, default_capacity, default_workers)
@@ -221,6 +223,9 @@ class ActionQueueScheduler:
             self._prune_job_records_locked()
             job_id = uuid.uuid4().hex
             job = _Job(job_id, queue_id, action_id, runner, time.monotonic(), allow_concurrent=allow_concurrent)
+            if self._invocation_journal is not None:
+                # Persist admission before making the job visible to a worker.
+                self._invocation_journal.record(job_id, action_id, queue_id, "pending")
             self._jobs[job_id] = job
             queue.pending.append(job_id)
             self._condition.notify_all()
@@ -298,6 +303,9 @@ class ActionQueueScheduler:
                         self._condition.wait()
             queue, job = selected
             try:
+                if self._invocation_journal is not None:
+                    # A failed durable start transition must prevent all side effects.
+                    self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "running")
                 job.result = job.runner(job.cancellation)
                 if job.cancellation.is_set():
                     job.status = "cancelled"
@@ -314,6 +322,13 @@ class ActionQueueScheduler:
                 job.status = "cancelled" if job.cancellation.is_set() else "failed"
                 job.error = "Action execution failed."
             finally:
+                if self._invocation_journal is not None:
+                    try:
+                        self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, job.status)
+                    except Exception:
+                        # Runtime outcome is retained in memory; health exposes that durable
+                        # reconciliation is degraded rather than pretending it was persisted.
+                        self._journal_degraded = True
                 job.finished_at = time.monotonic()
                 with self._condition:
                     queue.running.discard(job.job_id)
