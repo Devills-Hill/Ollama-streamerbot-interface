@@ -9807,3 +9807,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Boolean fields require actual booleans; malformed values remain unknown. Emote indexes require integers and reject booleans. Timestamp-like values remain strings and are not parsed. Null/malformed values remain unknown; undeclared properties are ignored.
 - Added adversarial regression coverage for all user flags, root and metadata booleans, URL/email redaction and strict invalid types. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.MessageDeleted`.
+
+### V1.3 field-level schema traceability — `YouTube.MessageDeleted` (safely opaque)
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/message-deleted. It explicitly reports **No Schema Available** and provides only a generic subscription/logging client example; there is no event payload JSON Schema to inspect.
+- Consequently there are no documented root/nested properties, `required` arrays, nullability rules, primitive types, enum constraints or schema-defined identity roles for this event. Do not treat generated examples, Action trigger variables, SDK callback parameters or sibling YouTube event schemas as payload evidence.
+- Exact dispatch remains `(YouTube, MessageDeleted)` and case-insensitive only within those two exact dimensions. The entire `data` object is ignored regardless of shape. No deleting moderator, broadcaster, message author/target, deleted text, reason, timestamp, message identifier or other payload fact is extracted or inferred; no public reaction is authorized.
+- Confirmed the existing implementation already enforces this opaque disposition. Tightened its helper documentation and added adversarial payload-invariance/source-isolation coverage across empty, nested, conflicting-identity, injected-instruction and malformed payload shapes. Existing no-schema guidance remains explicit.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.NewSponsor`.
