@@ -927,3 +927,43 @@ class NativeActionServiceJournalInjectionTests(unittest.TestCase):
                     )
             finally:
                 scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+
+class NativeActionServiceJournalRestartTests(unittest.TestCase):
+    def test_in_process_restart_keeps_unavailable_journal_fail_closed(self):
+        from action_invocation_journal import UnavailableActionInvocationJournal
+        journal = UnavailableActionInvocationJournal("unsafe_or_invalid_document")
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                invocation_journal=journal,
+            )
+            try:
+                service.shutdown(cancel_pending=True, wait=True, timeout=2)
+                service.start()
+                self.assertIs(service.scheduler._invocation_journal, journal)
+                self.assertTrue(service.health_snapshot()["scheduler"]["invocation_journal_degraded"])
+                called = []
+                with self.assertRaises(OSError):
+                    service.scheduler.submit("must-remain-blocked", lambda cancel: called.append(True))
+                self.assertFalse(called)
+            finally:
+                service.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+    def test_in_process_restart_keeps_same_healthy_journal(self):
+        from action_invocation_journal import ActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "invocations.json")
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                invocation_journal=journal,
+            )
+            try:
+                service.shutdown(cancel_pending=True, wait=True, timeout=2)
+                service.start()
+                self.assertIs(service.scheduler._invocation_journal, journal)
+                self.assertFalse(service.health_snapshot()["scheduler"]["invocation_journal_degraded"])
+            finally:
+                service.shutdown(cancel_pending=True, wait=True, timeout=2)
