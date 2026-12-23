@@ -5173,7 +5173,10 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     result = RECOVERY_AUDIT_ANCHOR.pin(payload["checkpoint"], RECOVERY_AUDIT_STORE)
                 except RecoveryAuditIntegrityError:
-                    self.send_json(409, {"error": "Checkpoint does not extend the trusted local recovery audit chain; no anchor change was made."})
+                    if RECOVERY_AUDIT_ANCHOR.snapshot().get("status") == "unavailable":
+                        self.send_json(503, {"error": "Trusted checkpoint anchor storage is corrupt or unavailable; preserve it before recovery."})
+                    else:
+                        self.send_json(409, {"error": "Checkpoint does not extend the trusted local recovery audit chain; no anchor change was made."})
                     return
                 except ValueError:
                     self.send_json(400, {"error": "Checkpoint format or fingerprint is invalid."})
