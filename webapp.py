@@ -191,12 +191,12 @@ def _process_recovery_checkpoint_outbox_once() -> bool:
 
 
 def _start_recovery_checkpoint_outbox_worker() -> None:
+    global RECOVERY_AUDIT_ANCHOR_EVIDENCE
     # Validate trust state even when remote delivery is not configured. A
     # local restore must not silently roll back the audit chain just because
     # the operator temporarily disabled the webhook.
     try:
         if RECOVERY_AUDIT_ANCHOR is None:
-            global RECOVERY_AUDIT_ANCHOR_EVIDENCE
             RECOVERY_AUDIT_ANCHOR_EVIDENCE = preserve_unavailable_anchor_evidence(
                 DATA_DIR / "recovery-audit-checkpoint-anchor.json"
             )
@@ -204,7 +204,6 @@ def _start_recovery_checkpoint_outbox_worker() -> None:
             return
         anchor_state = RECOVERY_AUDIT_ANCHOR.verify(RECOVERY_AUDIT_STORE)
         if anchor_state.get("status") not in {"not_pinned", "verified"}:
-            global RECOVERY_AUDIT_ANCHOR_EVIDENCE
             if anchor_state.get("status") == "unavailable":
                 RECOVERY_AUDIT_ANCHOR_EVIDENCE = preserve_unavailable_anchor_evidence(
                     DATA_DIR / "recovery-audit-checkpoint-anchor.json"
@@ -3160,7 +3159,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -5171,6 +5170,52 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     self.send_json(503, {"error": "Local recovery audit storage is unavailable.", "replayed": False})
                     return
+                self.send_json(200, result)
+                return
+            if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview":
+                if not isinstance(payload, dict) or set(payload) != {"checkpoint"}:
+                    self.send_json(400, {"error": "An independently retained checkpoint object is required."})
+                    return
+                if RECOVERY_AUDIT_ANCHOR is None:
+                    self.send_json(503, {"error": "Recovery checkpoint anchor storage is unavailable."})
+                    return
+                try:
+                    preview = RECOVERY_AUDIT_ANCHOR.preview_restore(payload["checkpoint"], RECOVERY_AUDIT_STORE)
+                except RecoveryAuditIntegrityError:
+                    self.send_json(409, {"error": "Checkpoint does not prove the current local audit head, or anchor restoration is not permitted."})
+                    return
+                except ValueError:
+                    self.send_json(400, {"error": "Checkpoint format or fingerprint is invalid."})
+                    return
+                except OSError:
+                    self.send_json(503, {"error": "Anchor restore preview could not safely inspect the active file."})
+                    return
+                self.send_json(200, {"preview": preview, "replayed": False})
+                return
+            if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore":
+                if (not isinstance(payload, dict) or set(payload) != {"confirmation", "checkpoint", "preview_id"}
+                        or payload.get("confirmation") != "RESTORE_TRUSTED_RECOVERY_ANCHOR"):
+                    self.send_json(400, {"error": "External checkpoint, preview identifier and exact restore confirmation are required."})
+                    return
+                if RECOVERY_AUDIT_ANCHOR is None:
+                    self.send_json(503, {"error": "Recovery checkpoint anchor storage is unavailable."})
+                    return
+                try:
+                    result = RECOVERY_AUDIT_ANCHOR.restore(
+                        payload["checkpoint"], payload["preview_id"], RECOVERY_AUDIT_STORE, confirmed=True
+                    )
+                except RecoveryAuditIntegrityError:
+                    self.send_json(409, {"error": "Anchor restore preview is stale or the external checkpoint no longer matches the current audit head."})
+                    return
+                except ValueError:
+                    self.send_json(400, {"error": "Anchor restore confirmation or checkpoint is invalid."})
+                    return
+                except OSError:
+                    self.send_json(503, {"error": "Anchor restoration failed or its durability is uncertain. Keep the application stopped and preserve all evidence."})
+                    return
+                append_audit_event("native_action_invocation_recovery_anchor_restored", {
+                    "sha256": result["anchor"]["checkpoint_id"], "outcome": "restored",
+                })
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor":
