@@ -441,3 +441,76 @@ runtime.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3
             completed = subprocess.run([sys.executable, "-c", script], cwd=os.getcwd(),
                                        env=env, capture_output=True, text=True, timeout=20)
             self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+
+
+class JournalRestoreStrictValidationTests(unittest.TestCase):
+    def _write_candidate(self, root, document):
+        recovery = root / "journal-recovery"
+        recovery.mkdir(mode=0o700, exist_ok=True)
+        path = recovery / "native_action_invocations-test.candidate"
+        path.write_text(json.dumps(document, separators=(",", ":")))
+        if os.name == "posix":
+            path.chmod(0o600)
+        return path
+
+    def _base(self):
+        return {
+            "schema_version": 1, "revision": 1,
+            "records": [{
+                "job_id": "job-a", "action_id": "action-a", "queue_id": "default",
+                "status": "interrupted", "created_at": "2026-12-23T10:00:00Z",
+                "updated_at": "2026-12-23T10:01:00Z",
+            }],
+        }
+
+    def test_rejects_malformed_and_out_of_order_timestamps(self):
+        mutations = [
+            lambda item: item.update(created_at="not-a-timestamp"),
+            lambda item: item.update(updated_at="2026-12-23T09:00:00Z"),
+            lambda item: item.update(created_at="2026-12-23T10:00:00"),
+        ]
+        for mutate in mutations:
+            with self.subTest(mutate=mutate), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                document = self._base()
+                mutate(document["records"][0])
+                candidate = self._write_candidate(root, document)
+                with self.assertRaises(ValueError):
+                    journal_restore_preview(root, root / "active.json", candidate.name)
+
+    def test_rejects_duplicate_ids_unknown_fields_and_invalid_acknowledgement(self):
+        mutations = []
+        def duplicate(doc):
+            doc["records"].append(dict(doc["records"][0]))
+        mutations.append(duplicate)
+        def unknown_field(doc):
+            doc["records"][0]["arguments"] = {"unsafe": True}
+        mutations.append(unknown_field)
+        def bad_ack(doc):
+            doc["records"][0]["status"] = "completed"
+            doc["records"][0]["acknowledged_at"] = "2026-12-23T10:02:00Z"
+        mutations.append(bad_ack)
+        for mutate in mutations:
+            with self.subTest(mutate=mutate), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                document = self._base()
+                mutate(document)
+                candidate = self._write_candidate(root, document)
+                with self.assertRaises(ValueError):
+                    journal_restore_preview(root, root / "active.json", candidate.name)
+
+    def test_rejects_boolean_schema_and_revision_overflow(self):
+        for field, value in (("schema_version", True), ("revision", 2**63 - 1)):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                document = self._base()
+                document[field] = value
+                candidate = self._write_candidate(root, document)
+                if field == "schema_version":
+                    with self.assertRaises(ValueError):
+                        journal_restore_preview(root, root / "active.json", candidate.name)
+                else:
+                    preview = journal_restore_preview(root, root / "active.json", candidate.name)
+                    with self.assertRaises(ValueError):
+                        restore_journal_evidence(root, root / "active.json", candidate.name,
+                                                 preview["sha256"], preview["active_sha256"])
