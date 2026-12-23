@@ -883,7 +883,7 @@ class InvocationJournalHealthDiagnosticsTests(unittest.TestCase):
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
-                invocation_journal=UnavailableActionInvocationJournal(),
+                scheduler=ActionQueueScheduler(invocation_journal=UnavailableActionInvocationJournal()),
             )
             try:
                 scheduler = service.health_snapshot()["scheduler"]
