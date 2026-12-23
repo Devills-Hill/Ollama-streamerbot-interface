@@ -862,3 +862,37 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_restore_rejects_parent_directory_substitution_before_replace(self):
+        import os
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            parent = root / "data"
+            parent.mkdir()
+            outbox = RecoveryCheckpointOutbox(parent / "outbox.json")
+            checkpoint = self._checkpoint()
+            outbox.enqueue(checkpoint)
+            backup = outbox.export_backup()
+            preview = outbox.preview_restore(backup)
+            active_before = outbox.path.read_bytes()
+            moved = root / "data-original"
+            real_fsync = os.fsync
+            calls = {"count": 0}
+            def substitute_after_temp_sync(fd):
+                calls["count"] += 1
+                result = real_fsync(fd)
+                # Evidence file and evidence directory are synced first; the
+                # third sync is the staged replacement file.
+                if calls["count"] == 3:
+                    os.rename(parent, moved)
+                    os.symlink(moved, parent, target_is_directory=True)
+                return result
+            with patch("recovery_checkpoint_outbox.os.fsync", side_effect=substitute_after_temp_sync):
+                with self.assertRaises(OSError):
+                    outbox.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertEqual((moved / "outbox.json").read_bytes(), active_before)
+            self.assertTrue(parent.is_symlink())
+            self.assertFalse((parent / "outbox.json").exists())
+            self.assertTrue(outbox.snapshot()["restore_restart_required"])
