@@ -23,6 +23,12 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertTrue(dispatch.submit("event-1", {}, {})[0])
         self.assertEqual(dispatch.submit("event-1", {}, {})[1], "duplicate")
         self.assertTrue(dispatch.submit("event-2", {}, {})[0])
+        # Both IDs are still pending, so neither may be evicted to make room.
+        self.assertEqual(dispatch.submit("event-1", {}, {})[1], "duplicate")
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        # Completed IDs are subject to the bounded historical cache.
+        self.assertLessEqual(len(dispatch._seen), 1)
         self.assertTrue(dispatch.submit("event-1", {}, {})[0])
 
     def test_concurrent_submit_of_same_id_enqueues_exactly_once(self):
