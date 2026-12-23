@@ -3575,5 +3575,6 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Treat missing and mismatched acknowledgements as retryable failed attempts; preserve bounded retry/exhaustion behavior.
 - [x] Validate checkpoint identifiers before network transmission and compare acknowledgement values using constant-time digest comparison.
 - [x] Add sender regression tests for matching, missing, mismatched and invalid identifiers.
+- [x] Persist distinct missing/mismatched acknowledgement categories in the durable outbox retry state and cover restart persistence.
 - [x] Document the receiver's durable deduplication and acknowledgement obligations.
 - [ ] Execute focused webhook/outbox/webapp tests and validate against a real idempotent receiver before enabling this stricter contract in production. No GitHub Actions.
