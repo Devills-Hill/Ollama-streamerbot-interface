@@ -1,7 +1,10 @@
 from __future__ import annotations
 
-import tempfile\nimport os
+import tempfile
+import os
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from pathlib import Path
 from unittest.mock import patch
 
@@ -465,6 +468,29 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
             self.assertEqual(store.snapshot()["sets"][0]["name"], sample_set()["name"])
 
+
+    @unittest.skipUnless(os.name == "posix", "POSIX advisory file locks required")
+    def test_independent_store_instances_serialize_concurrent_revision_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            initial = ReusableSubactionSetStore(path)
+            initial.save(sample_set(), 0)
+            barrier = Barrier(2)
+            def update(name):
+                store = ReusableSubactionSetStore(path)
+                barrier.wait()
+                try:
+                    store.save(dict(sample_set(), name=name), 1)
+                    return "saved"
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        return "conflict"
+                    raise
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                outcomes = list(pool.map(update, ("Concurrent A", "Concurrent B")))
+            self.assertCountEqual(outcomes, ["saved", "conflict"])
+            self.assertEqual(ReusableSubactionSetStore(path).snapshot()["revision"], 2)
+
     def test_backup_write_failure_leaves_active_library_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ReusableSubactionSetStore(Path(directory) / "sets.json")
@@ -507,7 +533,7 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, "preserved"):
                     store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
             self.assertEqual(store.path.read_bytes(), damaged)
-            self.assertEqual(store.snapshot if False else store.recovery_preview()["active_status"], "corrupt")
+            self.assertEqual(store.recovery_preview()["active_status"], "corrupt")
 
     def test_evidence_collision_with_symlink_aborts_without_following_or_replacing_it(self):
         with tempfile.TemporaryDirectory() as directory:
