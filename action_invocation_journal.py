@@ -477,11 +477,15 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
         if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
             raise ValueError("Active journal is unsafe or oversized.")
         chunks = []
-        while True:
-            part = os.read(source_fd, 65536)
+        total = 0
+        while total <= MAX_BYTES:
+            part = os.read(source_fd, min(65536, MAX_BYTES + 1 - total))
             if not part:
                 break
             chunks.append(part)
+            total += len(part)
+        if total > MAX_BYTES:
+            raise ValueError("Active journal exceeds its size limit.")
         payload = b"".join(chunks)
         after = os.fstat(source_fd)
         if ((after.st_ino, after.st_size, after.st_mtime_ns)
