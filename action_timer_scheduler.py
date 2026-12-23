@@ -40,11 +40,14 @@ class NativeActionTimerScheduler:
             raise ValueError("A timer runtime safety check is required.")
         with self._lock:
             if self._thread and self._thread.is_alive():
+                if self._stop.is_set():
+                    raise RuntimeError("Timer scheduler is still stopping; retry after its worker exits.")
                 return
             self._generation += 1
             self._stop.clear()
             self._safety_check = safety_check
             self._deadlines.clear()
+            self._jitter_by_trigger.clear()
             self._thread = threading.Thread(target=self._run, name="native-action-timers", daemon=True)
             self._thread.start()
 
