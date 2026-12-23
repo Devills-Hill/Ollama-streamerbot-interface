@@ -14667,6 +14667,13 @@ def test_elgato_control_center_device_power_state_changed_is_opaque_and_source_i
     )
     assert "OPAQUE EVENT: Elgato.ControlCenterDevicePowerStateChanged" in result
     assert "no published WebSocket payload schema" in result
+    for boundary in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated JSONSchemaFaker examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert boundary in result
     for secret in (
         "powered", "off", "on", "True", "Private Light", "private-device-id",
         "Private device", "private-id", "private-type", "Private model",
