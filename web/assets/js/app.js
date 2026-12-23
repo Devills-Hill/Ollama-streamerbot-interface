@@ -5168,7 +5168,7 @@ function isValidBackupScheduleResponse(schedule){
   &&(schedule.last_run_at===null||isValidBackupScheduleTimestamp(schedule.last_run_at))
   &&(schedule.last_filename===null||(typeof schedule.last_filename==="string"&&/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(schedule.last_filename))));
 }
-function renderPreRestoreBackupInventory(root,recovery){
+function renderPreRestoreBackupInventory(root,recovery,allowRecovery=false){
  const inventory=recovery?.pre_restore_backups||{};
  if(inventory.status==="clear"||inventory.status==="not_attempted")return;
  const card=document.createElement("div");card.className="card";card.style.margin="8px 0";
@@ -5179,7 +5179,7 @@ function renderPreRestoreBackupInventory(root,recovery){
  explanation.textContent=inventory.status==="detected"?"Backups are read-only hashed and compared with the SHA-256 digest embedded in newer backup filenames. A checksum mismatch means do not promote or restore that file; preserve it unchanged for investigation. Legacy files without a recorded digest remain unverified. No backup is automatically repaired, deleted or modified.":"The recovery directory could not be safely inspected. No backup cleanup or automatic recovery was attempted.";
  card.append(explanation);
  if(inventory.truncated===true){const note=document.createElement("p");note.className="muted";note.textContent="The inventory is capped at 16 entries; additional backups may exist.";card.append(note);}
- for(const item of inventory.items||[]){const detail=document.createElement("p");detail.className="muted";detail.textContent=String(item.filename||"Unknown file")+" · "+(item.size_bytes==null?"size unavailable":item.size_bytes+" bytes")+" · "+String(item.checksum_status||"not verified")+" · "+String(item.category||"unverified")+(item.sha256?" · SHA-256 "+item.sha256:"");card.append(detail);}
+ for(const item of inventory.items||[]){const detail=document.createElement("p");detail.className="muted";detail.textContent=String(item.filename||"Unknown file")+" · "+(item.size_bytes==null?"size unavailable":item.size_bytes+" bytes")+" · "+String(item.checksum_status||"not verified")+" · "+String(item.category||"unverified")+(item.sha256?" · SHA-256 "+item.sha256:"");card.append(detail);if(allowRecovery&&item.checksum_status==="verified"&&item.sha256){const use=document.createElement("button");use.type="button";use.textContent="Create candidate from this verified backup";use.addEventListener("click",async()=>{use.disabled=true;try{const result=await api("/api/v1/actions/invocations/restore-candidate-from-backup",{method:"POST",body:JSON.stringify({confirmation:"CREATE_CANDIDATE_FROM_VERIFIED_BACKUP",filename:item.filename,sha256:item.sha256})});window.dispatchEvent(new CustomEvent("journal-candidate-created",{detail:{filename:result.filename,sha256:result.sha256}}));use.textContent="Candidate created · validate next";}catch(error){use.disabled=false;use.textContent="Retry candidate creation";const status=document.createElement("p");status.className="muted";status.textContent="Candidate creation failed: "+error.message;use.after(status);}});card.append(use);}}
  root.append(card);
 }
 function backupScheduleSummary(schedule){
@@ -6357,6 +6357,7 @@ void initialiseDashboardAccess();
  };
  const invocationRoot=$("actions-invocations-list"),invocationStatus=$("actions-invocations-status"),acknowledgeInvocationsButton=$("actions-invocations-acknowledge"),restorePreviewButton=$("actions-invocations-restore-preview"),createCandidateButton=$("actions-invocations-create-candidate"),restorePreviewResult=$("actions-invocations-restore-preview-result");
  let restoreEvidenceFilename=null;
+ window.addEventListener("journal-candidate-created",event=>{const filename=event.detail?.filename;if(typeof filename!=="string")return;restoreEvidenceFilename=filename;if(createCandidateButton)createCandidateButton.hidden=true;if(restorePreviewButton){restorePreviewButton.hidden=false;restorePreviewButton.disabled=false;restorePreviewButton.textContent="Validate selected backup candidate";}if(restorePreviewResult)restorePreviewResult.textContent="A separate candidate was created from a checksum-verified forensic backup. Validate its schema and review the preview before any installation.";});
  const refreshNativeInvocations=async()=>{
   if(!invocationRoot)return;
   if(invocationStatus)invocationStatus.textContent="Loading durable invocation journal…";
@@ -6386,7 +6387,7 @@ void initialiseDashboardAccess();
      evidenceNote.textContent="Evidence preservation was not attempted for this failure category. Do not replace or delete the original journal.";
     }
     warning.after(evidenceNote);
-    renderPreRestoreBackupInventory(invocationRoot,data.recovery||{});
+    renderPreRestoreBackupInventory(invocationRoot,data.recovery||{},data.category==="unsafe_or_invalid_document");
     const unavailableArtifacts=data.recovery?.orphaned_restore_temps||{};
     if(unavailableArtifacts.status==="detected"&&Array.isArray(unavailableArtifacts.items)&&unavailableArtifacts.items.length){
      const artifactNotice=document.createElement("div");artifactNotice.className="card";artifactNotice.style.margin="8px 0";
