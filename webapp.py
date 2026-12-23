@@ -2673,7 +2673,7 @@ class Handler(BaseHTTPRequestHandler):
                 "anchor_evidence": RECOVERY_AUDIT_ANCHOR_EVIDENCE,
                 "audit_chain_evidence": RECOVERY_AUDIT_CHAIN_EVIDENCE,
                 "outbox_evidence": RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY,
-                "outbox_restore_temps": RECOVERY_CHECKPOINT_OUTBOX_RESTORE_TEMP_INVENTORY,
+                "outbox_restore_temps": inspect_interrupted_restore_temps(DATA_DIR),
                 "coordinated_recovery": read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH),
                 "coordinated_recovery_inspection": inspect_coordinated_recovery_transaction(
                     RECOVERY_COORDINATED_TRANSACTION_PATH,
