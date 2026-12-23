@@ -5378,17 +5378,18 @@ void initialiseDashboardAccess();
     remove.addEventListener("click",()=>{items.splice(index,1);markDirty();renderDetail()});
     const enabled=make("input");enabled.type="checkbox";enabled.checked=step.enabled;const label=make("label","Enabled ");label.prepend(enabled);controls.append(label);enabled.addEventListener("change",()=>{step.enabled=enabled.checked;markDirty()});
     row.append(controls);
+    const stepWeight=make("input");stepWeight.type="number";stepWeight.min="1";stepWeight.max="1000000";stepWeight.value=String(step.weight||1);stepWeight.setAttribute("aria-label","Random group child weight");stepWeight.addEventListener("change",()=>{step.weight=Number(stepWeight.value);markDirty()});row.append(make("label","Selection weight "),stepWeight);
     if(step.type==="group"){
+     const groupName=make("input");groupName.value=step.name||"Group";groupName.maxLength=160;groupName.setAttribute("aria-label","Group name");groupName.addEventListener("input",()=>{step.name=groupName.value;markDirty()});row.append(groupName);
      const random=make("input");random.type="checkbox";random.checked=step.config.random===true;const randomLabel=make("label","Choose children randomly (weighted) ");randomLabel.prepend(random);row.append(randomLabel);
      random.addEventListener("change",()=>{step.config.random=random.checked;markDirty()});
      const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will be added inside "+step.name+".")});row.append(addChild);
-     if(step.children)renderSteps(step.children,depth+1);
     }else{
      const name=make("input");name.value=step.name||step.type;name.maxLength=160;name.setAttribute("aria-label","Sub-action name");name.addEventListener("input",()=>{step.name=name.value;markDirty()});row.append(name);
      const config=make("textarea");config.rows=3;config.value=JSON.stringify(step.config,null,2);config.setAttribute("aria-label","Sub-action configuration JSON");row.append(config);
      const apply=make("button","Apply step config","secondary");apply.type="button";apply.addEventListener("click",()=>{try{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");step.config=parsed;markDirty();status("Sub-action configuration updated in the draft.")}catch(error){status("Invalid sub-action configuration: "+error.message)}});row.append(apply);
     }
-    steps.append(row);
+    steps.append(row);if(step.type==="group"&&step.children)renderSteps(step.children,depth+1);
    });
   };
   renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
@@ -5441,7 +5442,7 @@ void initialiseDashboardAccess();
   else if(type==="action.run")config={action_id:value};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
   else config={message:value};
-  items.push({id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config});
+  items.push({id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config,weight:1});
  };
  byId("actions-add-step").addEventListener("click",()=>{
   const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();
