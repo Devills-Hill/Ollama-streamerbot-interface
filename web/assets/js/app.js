@@ -5438,6 +5438,7 @@ void initialiseDashboardAccess();
   byId("actions-undo").disabled=!enabled||state.undoStack.length===0;
   byId("actions-redo").disabled=!enabled||state.redoStack.length===0;
   byId("actions-delete").disabled=!enabled||!selected();
+  byId("actions-duplicate").disabled=!enabled||!selected()||state.dirty;
   byId("actions-run").disabled=!enabled||state.dirty||!selected()?.id||selected()?.enabled!==true;
  };
  const draftSnapshot=()=>{const action=selected();return action?JSON.stringify(action):null};
@@ -5900,7 +5901,16 @@ void initialiseDashboardAccess();
  byId("actions-subaction-set-picker").addEventListener("change",renderSubactionSets);
  byId("actions-subaction-set-search").addEventListener("input",renderSubactionSets);
  byId("actions-subaction-set-category-filter").addEventListener("change",renderSubactionSets);
- byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);
+ const duplicate=async()=>{
+   const action=selected();if(!action||state.dirty)return;
+   if(!window.confirm("Create a disabled copy of \""+action.name+"\"? The copy retains its triggers and steps but cannot run until deliberately enabled."))return;
+   const newId="action-"+crypto.randomUUID().replaceAll("-","");
+   byId("actions-duplicate").disabled=true;
+   try{const result=await api("/api/v1/actions/definitions/duplicate",{method:"POST",body:JSON.stringify({action_id:action.id,new_id:newId,expected_revision:state.revision})});state.revision=result.revision;state.actions=result.actions;state.selectedId=result.action_id;state.dirty=false;resetDraftHistory();render();status("Created a disabled copy. Review its triggers and steps, then enable it deliberately.");}
+   catch(error){status(error.status===409?"Action definitions changed elsewhere. Reload before duplicating.":"Action duplication failed: "+error.message)}
+   finally{byId("actions-duplicate").disabled=!selected()||state.dirty}
+  };
+  byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);byId("actions-duplicate").addEventListener("click",()=>void duplicate());
  byId("actions-undo").addEventListener("click",undoDraft);byId("actions-redo").addEventListener("click",redoDraft);
  bindBulkControls("trigger");bindBulkControls("subaction");
  byId("actions-paste-trigger").addEventListener("click",()=>{const a=selected();if(a&&state.clipboard?.kind==="trigger")pasteEditorItem("trigger",a.triggers,a.triggers.length)});
