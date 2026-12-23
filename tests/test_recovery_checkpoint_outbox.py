@@ -790,6 +790,19 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 outbox.enqueue(make_checkpoint(3, "c" * 64))
 
+    def test_delivered_history_without_trusted_anchor_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            outbox = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            outbox.enqueue(CHECKPOINT)
+            outbox.claim_due()
+            outbox.finish_attempt(True)
+            result = outbox.verify_against_audit(
+                lambda item: {"status": "verified", "matched": True}
+            )
+            self.assertEqual(result["status"], "mismatch")
+            self.assertEqual(result["reason"], "delivered_history_without_trusted_anchor")
+            self.assertTrue(outbox.snapshot()["checkpoint_integrity_degraded"])
+
     def test_anchor_acknowledgement_reconciles_matching_pending_without_resend(self):
         with tempfile.TemporaryDirectory() as directory:
             outbox = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
