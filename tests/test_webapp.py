@@ -378,7 +378,8 @@ class WebSettingsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             webapp.validate_settings({"native_twitch_viewer_lookup_enabled": "true"}, current_settings={})
         inventory = {item["key"]: item for item in webapp.settings_inventory()}
-        self.assertEqual(inventory["native_twitch_viewer_lookup_enabled"]["apply_mode"], "next_event")
+        self.assertEqual(inventory["native_twitch_viewer_lookup_enabled"]["apply_mode"], "next_viewer_lookup")
+        self.assertIn("each Twitch viewer lookup", inventory["native_twitch_viewer_lookup_enabled"]["apply_description"])
 
     def test_twitch_viewer_lookup_dashboard_exposes_opt_in_and_explicit_scope(self):
         root = Path(__file__).resolve().parents[1] / "web"
