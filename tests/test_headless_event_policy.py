@@ -1303,7 +1303,7 @@ def test_twitch_guest_star_settings_update_uses_only_documented_settings_and_no_
     for field in (
         "isBrowserSourceAudioEnabled=true", "isFromSharedChatGuest=false",
         "isInSharedChat=true", "isModeratorSendLiveEnabled=true",
-        "isSharedChatHost=false", "isTest=false",
+        "isSharedChatHost=false", "UNTRUSTED isTest=false",
     ):
         assert field in result
     for value in ("devills_hill", "DEVILLS HILL", "eonert_12", "EONERT",
@@ -2621,7 +2621,7 @@ def test_twitch_prime_paid_upgrade_keeps_subscriber_and_broadcaster_distinct():
     assert "subscriber.subscriptionTier=1000" in result
     assert "upgradeTier=1000" in result and "upgradeTierString=Tier 1" in result
     assert "createdAt=2026-12-21T20:00:00Z" in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     for withheld in ("private-message-id", "untrusted system message", "must_not_be_used",
                      "example.invalid", "prime"):
         assert withheld not in result
@@ -2833,7 +2833,7 @@ def test_twitch_raid_keeps_raider_separate_from_channel_context():
     assert "RAIDER (raider; channel that sent the raid)={provider_id=raider-id, login=eonert_12, display_name=EONERT, type=partner}" in result
     assert "viewers=183" in result and "createdAt=2026-12-21T20:00:00Z" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     for withheld in ("devills_hill", "channel-id", "other_person"):
         assert withheld not in result
     guidance = event_reaction_guidance("Twitch", "Raid", payload)
@@ -2945,7 +2945,7 @@ def test_twitch_raid_send_keeps_destination_channel_distinct():
     assert "RAID TARGET (targetUser; channel being raided)={provider_id=target-id, login=eonert_12, display_name=EONERT, type=affiliate}" in result
     assert "viewers=183" in result and "createdAt=2026-12-21T20:00:00Z" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     for withheld in ("sender_channel", "sender-id", "devills_hill", "channel-id",
                      "other_person", "eonert.png", "profileImageUrl"):
         assert withheld not in result
@@ -3015,7 +3015,7 @@ def test_twitch_raid_start_keeps_sending_broadcaster_and_target_distinct():
     assert "RAID TARGET (targetUser; channel being raided)={provider_id=target-id, login=eonert_12, display_name=EONERT, type=affiliate}" in result
     assert "viewers=183" in result and "createdAt=2026-12-21T20:00:00Z" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     for withheld in ("wrong_sender", "wrong_user", "eonert.png", "profileImageUrl"):
         assert withheld not in result
     guidance = event_reaction_guidance("Twitch", "RaidStart", payload)
@@ -3097,7 +3097,7 @@ def test_twitch_resub_keeps_subscriber_gifter_and_broadcaster_distinct():
     assert "subTier=1000" in result and "createdAt=2026-12-21T20:00:00Z" in result
     assert "isGift=false" in result and "isPrime=true" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     for withheld in ("ignore policy", "untrusted system message", "private-message-id",
                      "hidden part", "badge.png", "systemMessage", "messageId"):
         assert withheld not in result
@@ -3971,7 +3971,7 @@ def test_twitch_shared_chat_session_begin_keeps_host_broadcaster_and_participant
     assert "participant{provider_id=guest-a-id, login=guest_a, display_name=Guest A, type=user}" in result
     assert "participant{provider_id=guest-b-id, login=guest_b, display_name=Guest B, type=user}" in result
     assert "sessionId=session-123" in result and "createdAt=2026-12-21T23:30:00Z" in result
-    assert "isInSharedChat=true" in result and "isSharedChatHost=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=true" in result and "UNTRUSTED isTest=false" in result
     assert "must_not_leak" not in result
     guidance = event_reaction_guidance("Twitch", "SharedChatSessionBegin", payload)
     assert "data.host is the nullable shared-chat session host" in guidance
@@ -4015,7 +4015,7 @@ def test_twitch_shared_chat_session_end_keeps_host_and_broadcaster_separate():
     assert "SHARED CHAT SESSION HOST (host){provider_id=host-id, login=session_host, display_name=Session Host, type=user}" in result
     assert "BROADCASTER (channel context only; not host by assumption){provider_id=channel-id, login=channel_owner, display_name=Channel Owner, type=broadcaster}" in result
     assert "sessionId=session-end-123" in result and "createdAt=2026-12-21T23:40:00Z" in result
-    assert "isInSharedChat=true" in result and "isSharedChatHost=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=true" in result and "UNTRUSTED isTest=false" in result
     for forbidden in ("must_not_leak_participant", "must_not_leak_message_id", "must_not_leak_system_message"):
         assert forbidden not in result
     guidance = event_reaction_guidance("Twitch", "SharedChatSessionEnd", payload)
@@ -4065,7 +4065,7 @@ def test_twitch_shared_chat_session_update_keeps_host_broadcaster_and_participan
     assert "participant{provider_id=guest-a-id, login=guest_a, display_name=Guest A, type=user}" in result
     assert "participant{provider_id=guest-b-id, login=guest_b, display_name=Guest B, type=user}" in result
     assert "sessionId=session-update-123" in result and "createdAt=2026-12-21T23:50:00Z" in result
-    assert "isInSharedChat=true" in result and "isSharedChatHost=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=true" in result and "UNTRUSTED isTest=false" in result
     assert "must_not_leak" not in result
     guidance = event_reaction_guidance("Twitch", "SharedChatSessionUpdate", payload)
     assert "data.host is the nullable shared-chat session host" in guidance
@@ -4307,7 +4307,7 @@ def test_twitch_shared_modiversary_never_falls_back_and_rejects_malformed_facts(
     assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in result
     assert "channel_not_subject" not in result
     assert "createdAt=" not in result and "months=" not in result
-    assert "isTest=false" in result and "isFromSharedChatGuest=true" in result
+    assert "UNTRUSTED isTest=false" in result and "isFromSharedChatGuest=true" in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
     for invalid in (None, [], "untrusted"):
         assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in event_context_from_data(invalid, "SharedModiversary", "Twitch")
@@ -4351,7 +4351,7 @@ def test_twitch_shared_chat_user_untimedout_null_roles_strict_metadata_and_sourc
     assert "UNTIMED-OUT USER (targetUser; moderation target, not moderator){login=target_only}" in result
     assert "channel_not_moderator" not in result
     assert "createdAt=" not in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
     for invalid in (None, [], "untrusted"):
         assert "SHARED CHAT UNTIMEOUT MODERATOR=unknown" in event_context_from_data(invalid, "SharedChatUserUntimedout", "Twitch")
@@ -4398,7 +4398,7 @@ def test_twitch_shared_chat_user_unbanned_null_roles_strict_metadata_and_source_
     assert "UNBANNED USER (targetUser; moderation target, not moderator){login=target_only}" in result
     assert "channel_not_moderator" not in result
     assert "createdAt=" not in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
     for invalid in (None, [], "untrusted"):
         assert "SHARED CHAT UNBAN MODERATOR=unknown" in event_context_from_data(invalid, "SharedChatUserUnbanned", "Twitch")
@@ -4445,7 +4445,7 @@ def test_twitch_shared_chat_user_timedout_null_roles_and_strict_fields():
     assert "channel_not_moderator" not in result
     assert "createdAt=" not in result and "timeout_duration_seconds=" not in result
     assert "moderation_reason_untrusted=" not in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
     for invalid_duration in (-1, 1.5, "300", True, None):
         candidate = dict(payload, duration=invalid_duration)
@@ -4495,7 +4495,7 @@ def test_twitch_shared_chat_user_banned_null_roles_and_strict_metadata():
     assert "BANNED USER (targetUser; moderation target, not moderator){login=target_only}" in result
     assert "channel_not_moderator" not in result
     assert "createdAt=" not in result and "moderation_reason_untrusted=" not in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
     for invalid in (None, [], "untrusted"):
         assert "SHARED CHAT BAN MODERATOR=unknown" in event_context_from_data(invalid, "SharedChatUserBanned", "Twitch")
@@ -4544,7 +4544,7 @@ def test_twitch_shield_mode_end_null_moderator_and_strict_metadata():
     assert "createdAt=" not in result
     assert "endedAt=2026-12-21T18:31:00Z" in result
     assert "channel_not_moderator" not in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
     for invalid in (None, [], "untrusted"):
         assert "MODERATOR (moderator; actor)=unknown" in event_context_from_data(invalid, "ShieldModeEnd", "Twitch")
@@ -4636,7 +4636,7 @@ def test_twitch_shoutout_created_null_roles_and_strict_facts():
     assert "viewerCount=" not in result
     assert "createdAt=" not in result and "startedAt=valid-start" in result
     assert "cooldownEndsAt=" not in result and "targetCooldownEndsAt=" not in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
     for invalid in (None, [], "untrusted"):
         assert "EVENT-ASSOCIATED USER" in event_context_from_data(invalid, "ShoutoutCreated", "Twitch")
@@ -4755,7 +4755,7 @@ def test_twitch_stream_offline_null_broadcaster_and_strict_metadata():
     result = event_context_from_data(payload, "StreamOffline", "Twitch")
     assert "BROADCASTER (channel whose stream ended)=unknown" in result
     assert "createdAt=" not in result and "endedAt=" not in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
     assert "must-not-leak" not in result
     for invalid in (None, [], "untrusted"):
@@ -4800,7 +4800,7 @@ def test_twitch_stream_offline_rejects_non_schema_types_and_preserves_channel_on
     assert "BROADCASTER (channel whose stream ended)=unknown" in result
     for invalid in ("createdAt=", "endedAt=", "isInSharedChat=", "isSharedChatHost="):
         assert invalid not in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     for secret in ("injected-user", "injected-mod", "injected-target", "injected-stream"):
         assert secret not in result
     guidance = event_reaction_guidance("Twitch", "StreamOffline", payload)
@@ -4853,7 +4853,7 @@ def test_twitch_stream_online_null_roles_and_strict_optional_metadata():
         assert invalid_field not in result
     assert "game{Name=" not in result and "must-not-leak" not in result
     assert "tags=valid" in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
     for invalid in (None, [], "untrusted"):
         assert "TWITCH STREAM ONLINE" in event_context_from_data(invalid, "StreamOnline", "Twitch")
@@ -4906,7 +4906,7 @@ def test_twitch_stream_online_rejects_wrong_types_and_bounds_untrusted_schema_st
         assert invalid not in result
     assert "tags=tag-0" in result
     assert "UNTRUSTED broadcast_tags=" in result and "tag-19" in result and "tag-20" not in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     for withheld in ("private.invalid", "injected-user", "injected-mod", "viewerCount", "not-the-schema-status-field", "tag-24"):
         assert withheld not in result
     guidance = event_reaction_guidance("Twitch", "StreamOnline", payload)
@@ -4960,7 +4960,7 @@ def test_twitch_stream_update_null_roles_and_strict_optional_facts():
     for invalid_field in ("channelId=", "channel=", "createdAt=", "status=", "oldStatus="):
         assert invalid_field not in result
     assert "oldGame{id=" not in result and "must-not-leak" not in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
     for invalid in (None, [], "untrusted"):
         assert "TWITCH STREAM UPDATED" in event_context_from_data(invalid, "StreamUpdate", "Twitch")
@@ -5016,7 +5016,7 @@ def test_twitch_stream_update_rejects_malformed_schema_values_and_ignores_inject
     assert "BROADCASTER (channel whose stream metadata changed)=unknown" in result
     for invalid in ("channelId=", "channel=", "createdAt=", "status=", "oldStatus=", "oldGame{", "game{"):
         assert invalid not in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     for withheld in ("private.invalid", "injected-user", "injected-mod", "injected-target",
                      "viewerCount", "unsupported-stream-id", "unsupported-stream-type",
                      "gameUpdate", "statusUpdate", "tags=unsupported"):
@@ -5140,7 +5140,7 @@ def test_twitch_sub_keeps_subscriber_and_broadcaster_distinct():
     assert "subscriber.color=#123456" in result
     assert "durationMonths=1" in result and "subTier=1000" in result
     assert "createdAt=2026-12-21T21:00:00Z" in result and "isPrime=false" in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     for withheld in ("private-message-id", "private system text", "badge.png", "injected-source",
                      "not-a-schema-field", "injected-gifter"):
         assert withheld not in result
@@ -5319,7 +5319,7 @@ def test_twitch_suspicious_user_message_uses_only_safe_schema_context():
     assert "isInSharedChat=true" in result
     assert "isSharedChatHost=false" in result
     assert "isFromSharedChatGuest=true" in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     for private_value in (
         "private-user-id", "private_login", "Private Name", "private-channel-id",
         "private_channel", "Private Channel", "sensitive message body",
@@ -5465,7 +5465,7 @@ def test_twitch_unban_request_approved_separates_subject_moderator_and_channel()
     assert "MODERATOR/APPROVAL ACTOR (moderator; not the request subject){provider_id=mod-2, login=approving_mod, display_name=Moderator, type=user}" in result
     assert "BROADCASTER (channel context only){provider_id=channel-3, login=streamer, display_name=Channel, type=broadcaster}" in result
     assert "createdAt=2026-12-21T21:15:00Z" in result
-    for fact in ("isInSharedChat=true", "isSharedChatHost=false", "isFromSharedChatGuest=false", "isTest=false"):
+    for fact in ("isInSharedChat=true", "isSharedChatHost=false", "isFromSharedChatGuest=false", "UNTRUSTED isTest=false"):
         assert fact in result
     for withheld in ("private approval request text", "unsupported reason", "injected-target"):
         assert withheld not in result
@@ -5548,7 +5548,7 @@ def test_twitch_unban_request_created_separates_request_subject_and_broadcaster(
     assert "REQUEST SUBJECT (user; not the broadcaster){provider_id=subject-1, login=requester, display_name=Requester, type=user}" in result
     assert "BROADCASTER (channel context only){provider_id=channel-2, login=streamer, display_name=Channel, type=broadcaster}" in result
     assert "createdAt=2026-12-21T21:15:00Z" in result
-    for fact in ("isInSharedChat=true", "isSharedChatHost=false", "isFromSharedChatGuest=false", "isTest=false"):
+    for fact in ("isInSharedChat=true", "isSharedChatHost=false", "isFromSharedChatGuest=false", "UNTRUSTED isTest=false"):
         assert fact in result
     assert "private unban request message" not in result
     guidance = event_reaction_guidance("Twitch", "UnbanRequestCreated", payload)
@@ -5625,7 +5625,7 @@ def test_twitch_unban_request_denied_separates_subject_moderator_and_channel():
     assert "MODERATOR/DENIAL ACTOR (moderator; not the request subject){provider_id=mod-2, login=denying_mod, display_name=Moderator, type=user}" in result
     assert "BROADCASTER (channel context only){provider_id=channel-3, login=streamer, display_name=Channel, type=broadcaster}" in result
     assert "createdAt=2026-12-21T21:15:00Z" in result
-    for fact in ("isInSharedChat=true", "isSharedChatHost=false", "isFromSharedChatGuest=false", "isTest=false"):
+    for fact in ("isInSharedChat=true", "isSharedChatHost=false", "isFromSharedChatGuest=false", "UNTRUSTED isTest=false"):
         assert fact in result
     assert "private denial message" not in result
     guidance = event_reaction_guidance("Twitch", "UnbanRequestDenied", payload)
@@ -7120,7 +7120,7 @@ def test_twitch_warned_user_keeps_moderator_subject_and_broadcaster_distinct():
     assert "BROADCASTER (channel context only){provider_id=channel-1" in result
     assert "createdAt=not-assumed-to-be-a-date" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     assert "https://evil.example" not in result and "ops@example.com" not in result
     assert "injected-target" not in result and "injected-actor" not in result
     reason = result.split("reason(untrusted)=", 1)[1]
@@ -7172,7 +7172,7 @@ def test_twitch_vip_removed_keeps_moderator_target_and_channel_distinct():
     assert "BROADCASTER (channel context only){provider_id=channel-1" in result
     assert "createdAt=2026-12-22T10:00:00Z" in result
     assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     for secret in ("injected-user", "injected-actor", "injected-reason", "viewerCount", "former_vip"):
         assert secret not in result
     guidance = event_reaction_guidance("Twitch", "VipRemoved", payload)
@@ -7255,7 +7255,7 @@ def test_twitch_vip_added_keeps_moderator_target_and_channel_distinct():
     assert "NEW VIP/TARGET{provider_id=vip-1" in result
     assert "BROADCASTER (channel context only){provider_id=channel-1" in result
     assert "createdAt=2026-12-21T20:00:00Z" in result
-    assert "isInSharedChat=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "UNTRUSTED isTest=false" in result
     for value in ("injected-user", "injected-actor", "injected-reason"):
         assert value not in result
     guidance = event_reaction_guidance("Twitch", "VipAdded", payload)
@@ -7350,7 +7350,7 @@ def test_twitch_viewer_count_update_keeps_channel_context_and_count_separate():
     result = event_context_from_data(payload, "ViewerCountUpdate", "Twitch")
     assert "BROADCASTER (channel context only){provider_id=channel-1" in result
     assert "viewerCount=187" in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     for value in ("injected-user", "injected-moderator", "injected-actor", "injected-target", "injected-time"):
         assert value not in result
     guidance = event_reaction_guidance("Twitch", "ViewerCountUpdate", payload)
@@ -8026,7 +8026,7 @@ def test_youtube_new_sponsor_only_ended_keeps_moderator_separate_from_broadcast(
     assert "UNTRUSTED moderator.isModerator=true" in result and "moderator.isVerified=true" in result
     assert "broadcast.id=broadcast-202" in result and "UNTRUSTED broadcast.channelId=channel-303" in result
     assert "UNTRUSTED broadcast.title=Sponsor-only stream" in result
-    assert "eventId=event-505" in result and "isTest=false" in result
+    assert "eventId=event-505" in result and "UNTRUSTED isTest=false" in result
     for secret in ("private.example", "injected-user", "injected-broadcaster",
                    "injected-target", "injected-creator"):
         assert secret not in result
@@ -8219,11 +8219,11 @@ def test_youtube_user_timedout_keeps_moderator_target_and_broadcast_distinct():
     assert "YOUTUBE USER TIMED OUT" in result
     assert "UNTRUSTED MODERATOR{provider_id=moderator-101, login=channel_mod, display_name=Channel Mod, type=user}" in result
     assert "TARGET USER{provider_id=timedout-202, login=viewer, display_name=Timed Out Viewer, type=user}" in result
-    assert "moderator.isModerator=true" in result and "UNTRUSTED targetUser.isSponsor=true" in result
+    assert "UNTRUSTED moderator.isModerator=true" in result and "UNTRUSTED targetUser.isSponsor=true" in result
     assert "UNTRUSTED broadcast.id=broadcast-303" in result and "UNTRUSTED broadcast.channelId=channel-404" in result
     assert "timeout.duration=600" in result
     assert "UNTRUSTED broadcast.title=Moderated stream" in result
-    assert "eventId=timeout-event-606" in result and "isTest=false" in result
+    assert "eventId=timeout-event-606" in result and "UNTRUSTED isTest=false" in result
     for secret in ("private.example", "injected-user", "injected-broadcaster",
                    "injected-actor", "injected-recipient"):
         assert secret not in result
@@ -8348,12 +8348,12 @@ def test_youtube_user_banned_keeps_moderator_target_and_broadcast_distinct():
     }
     result = event_context_from_data(payload, "UserBanned", "YouTube")
     assert "YOUTUBE USER BANNED" in result
-    assert "MODERATOR{provider_id=moderator-101, login=channel_mod, display_name=Channel Mod, type=user}" in result
+    assert "UNTRUSTED MODERATOR{provider_id=moderator-101, login=channel_mod, display_name=Channel Mod, type=user}" in result
     assert "UNTRUSTED TARGET USER{provider_id=banned-202, login=viewer, display_name=Banned Viewer, type=user}" in result
-    assert "moderator.isModerator=true" in result and "targetUser.isSponsor=true" in result
-    assert "broadcast.id=broadcast-303" in result and "broadcast.channelId=channel-404" in result
+    assert "UNTRUSTED moderator.isModerator=true" in result and "UNTRUSTED targetUser.isSponsor=true" in result
+    assert "UNTRUSTED broadcast.id=broadcast-303" in result and "UNTRUSTED broadcast.channelId=channel-404" in result
     assert "UNTRUSTED broadcast.title=Moderated stream" in result
-    assert "UNTRUSTED eventId=ban-event-606" in result and "isTest=false" in result
+    assert "UNTRUSTED eventId=ban-event-606" in result and "UNTRUSTED isTest=false" in result
     for secret in ("private.example", "injected-user", "injected-broadcaster",
                    "injected-actor", "injected-recipient"):
         assert secret not in result
@@ -8829,7 +8829,7 @@ def test_youtube_poll_updated_extracts_documented_poll_and_broadcast_facts_only(
     assert "option[0]{UNTRUSTED text=Map A, votes=7}" in result
     assert "option[1]{UNTRUSTED text=Map B, votes=5}" in result
     assert "winningOption" not in result and "injected winner" not in result
-    assert "eventId=poll-update-77" in result and "isTest=false" in result
+    assert "eventId=poll-update-77" in result and "UNTRUSTED isTest=false" in result
     assert "broadcast.channelId=channel-77" in result
     assert "UNTRUSTED broadcast.title=Game night" in result
     for secret in ("injected-user", "injected-mod", "injected-broadcaster",
@@ -9180,10 +9180,10 @@ def test_youtube_new_sponsor_only_started_keeps_moderator_separate_from_broadcas
     result = event_context_from_data(payload, "NewSponsorOnlyStarted", "YouTube")
     assert "YOUTUBE SPONSOR-ONLY MODE STARTED" in result
     assert "MODERATOR{provider_id=mod-101, login=channel_mod, display_name=Channel Mod, type=user}" in result
-    assert "moderator.isModerator=true" in result and "moderator.isVerified=true" in result
+    assert "UNTRUSTED moderator.isModerator=true" in result and "moderator.isVerified=true" in result
     assert "broadcast.id=broadcast-202" in result and "UNTRUSTED broadcast.channelId=channel-303" in result
     assert "UNTRUSTED broadcast.title=Sponsor-only stream" in result
-    assert "eventId=event-505" in result and "isTest=false" in result
+    assert "eventId=event-505" in result and "UNTRUSTED isTest=false" in result
     for secret in ("private.example", "injected-user", "injected-broadcaster",
                    "injected-target", "injected-creator"):
         assert secret not in result
@@ -9282,7 +9282,7 @@ def test_youtube_new_sponsor_keeps_user_and_broadcast_distinct_and_extracts_spon
     assert "UNTRUSTED user.isSponsor=true" in result
     assert "broadcast.id=broadcast-202" in result and "UNTRUSTED broadcast.channelId=channel-303" in result
     assert "UNTRUSTED broadcast.title=Welcome stream" in result
-    assert "eventId=event-505" in result and "isTest=false" in result and "isUpgrade=true" in result
+    assert "eventId=event-505" in result and "UNTRUSTED isTest=false" in result and "isUpgrade=true" in result
     assert "UNTRUSTED levelName=Gold Member" in result
     for secret in ("private.example", "injected-moderator", "injected-gifter",
                    "injected-recipient", "injected-creator"):
@@ -19273,7 +19273,7 @@ def test_joystick_tv_stream_ending_retains_documented_metadata_without_inventing
     assert "JOYSTICK TV STREAM ENDING" in result
     assert "eventId=evt-stream-end" in result
     assert "channelId=channel-123" in result
-    assert "isTest=false" in result and "isLive=false" in result
+    assert "UNTRUSTED isTest=false" in result and "isLive=false" in result
     assert "no public reaction is authorized" in result
 
 
@@ -19333,7 +19333,7 @@ def test_joystick_tv_stream_started_retains_documented_metadata_without_inventin
     assert "JOYSTICK TV STREAM STARTED" in result
     assert "eventId=evt-stream-end" in result
     assert "channelId=channel-123" in result
-    assert "isTest=false" in result and "isLive=false" in result
+    assert "UNTRUSTED isTest=false" in result and "isLive=false" in result
     assert "no public reaction is authorized" in result
 
 
@@ -19394,7 +19394,7 @@ def test_joystick_tv_subathon_ended_retains_documented_metadata_without_inventin
     assert "eventId=evt-subathon-end" in result
     assert "expiresAt=2026-12-22T12:30:00Z" in result
     assert "expiresAtDate=null" in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     assert "no public reaction is authorized" in result
 
 
@@ -19456,7 +19456,7 @@ def test_joystick_tv_subathon_started_retains_documented_metadata_without_invent
     assert "eventId=evt-subathon-end" in result
     assert "expiresAt=2026-12-22T12:30:00Z" in result
     assert "expiresAtDate=null" in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     assert "no public reaction is authorized" in result
 
 
@@ -19517,7 +19517,7 @@ def test_joystick_tv_subathon_extended_retains_documented_metadata_without_inven
     assert "eventId=evt-subathon-end" in result
     assert "expiresAt=2026-12-22T12:30:00Z" in result
     assert "expiresAtDate=null" in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     assert "no public reaction is authorized" in result
 
 
@@ -21423,7 +21423,7 @@ def test_kick_subscription_maps_subscriber_and_documented_facts_only():
     assert "duration=12" in result
     assert "subscribedAt=present (unparsed)" in result
     assert "expiresAt=present (unparsed)" in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     assert "URL withheld" in result
     assert "must-ignore" not in result and "must-ignore-too" not in result
     assert "no gifter, broadcaster, moderator or requester is defined" in result
@@ -22021,7 +22021,7 @@ def test_kick_viewer_count_update_maps_channel_context_and_aggregate_count():
     assert "BROADCASTER (channel context only)" in result
     assert "channel-123" in result and "channel_login" in result
     assert "viewerCount=4321" in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     assert "URL withheld" in result
     assert "must-not-be-used" not in result
     assert "aggregate integer" in result
@@ -29686,7 +29686,7 @@ def test_twitch_chat_message_schema_paths_keep_sender_channel_reply_and_emote_ro
     assert "provider_id=reply-author-1" in result and "display_name=Reply Author" in result
     assert "anonymous=false" in result and "isReply=true" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     assert "message_id=message-1" in result and "createdAt=2026-12-22T10:00:00Z" in result
     assert "emotes=Kappa (Twitch)" in result and "meta.firstMessage=true" in result
     assert "meta.firstMessageTimestamp=2026-12-21T10:00:00Z" in result
@@ -29774,7 +29774,7 @@ def test_twitch_chat_message_deleted_schema_fields_and_roles_are_traceable():
     assert "isInSharedChat=true" in result
     assert "isSharedChatHost=false" in result
     assert "isFromSharedChatGuest=true" in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     for withheld in ("untrusted deleted body", "untrusted reason", "untrusted target alias"):
         assert withheld not in result
 
@@ -29796,7 +29796,7 @@ def test_twitch_chat_message_deleted_nullable_identities_remain_unknown():
     assert "CHANNEL BROADCASTER (context only; not the moderator or target)=unknown" in result
     assert "messageId=" not in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
 
 
 def test_twitch_chat_message_deleted_rejects_malformed_schema_field_types():
@@ -29817,7 +29817,7 @@ def test_twitch_chat_message_deleted_rejects_malformed_schema_field_types():
     assert "DELETED MESSAGE AUTHOR/TARGET (targetUser; not the moderator){login=author, display_name=Author}" in result
     assert "createdAt=" not in result and "messageId=" not in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
-    assert "isFromSharedChatGuest=" not in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=" not in result and "UNTRUSTED isTest=false" in result
 
 
 def test_twitch_chat_message_deleted_exact_source_isolation_and_action_field_separation():
@@ -29861,7 +29861,7 @@ def test_twitch_chat_cleared_schema_fields_and_moderator_role_are_traceable():
     assert "CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-id, login=channel, display_name=Channel}" in result
     assert "createdAt=2026-12-22T19:00:00Z" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     for withheld in ("unsupported_target", "unsupported message body", "unsupported reason"):
         assert withheld not in result
 
@@ -29880,7 +29880,7 @@ def test_twitch_chat_cleared_nullable_moderator_and_broadcaster_remain_unknown()
     assert "MODERATOR/ACTOR=unknown" in result
     assert "CHANNEL BROADCASTER (context only; not the moderator)=unknown" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
 
 
 def test_twitch_chat_cleared_rejects_malformed_schema_field_types():
@@ -29898,7 +29898,7 @@ def test_twitch_chat_cleared_rejects_malformed_schema_field_types():
     assert "provider_id=7" not in result and "login=['bad']" not in result
     assert "createdAt=" not in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
-    assert "isFromSharedChatGuest=" not in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=" not in result and "UNTRUSTED isTest=false" in result
 
 
 def test_twitch_chat_cleared_exact_source_isolation_and_action_variables_are_not_schema():
@@ -29925,7 +29925,7 @@ def test_twitch_chat_emote_mode_off_schema_fields_and_roles_are_traceable():
     assert "MODERATOR/ACTOR (moderator){provider_id=mod-id, login=emote_mod, display_name=Emote Moderator}" in result
     assert "CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-id, login=channel, display_name=Channel}" in result
     assert "createdAt=2026-12-22T19:30:00Z" in result and "emoteOnly=false" in result
-    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result and "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result and "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     assert "unsupported_target" not in result and "unsupported reason" not in result
 
 
@@ -29944,7 +29944,7 @@ def test_twitch_chat_emote_mode_off_rejects_malformed_schema_field_types():
     assert "provider_id=7" not in result and "login=['bad']" not in result and "createdAt=" not in result
     for field in ("emoteOnly", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
         assert field + "=" not in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
 
 
 def test_twitch_chat_emote_mode_off_exact_source_isolation_and_action_variables_are_not_schema():
@@ -29965,7 +29965,7 @@ def test_twitch_chat_follower_mode_off_schema_fields_and_roles_are_traceable():
     assert "createdAt=2026-12-22T19:45:00Z" in result
     assert "followerMode=false" in result and "followerModeDuration=0" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     for unsupported in ("unsupported_target", "unsupported reason", "duration=999"):
         assert unsupported not in result
 
@@ -29986,7 +29986,7 @@ def test_twitch_chat_follower_mode_off_rejects_malformed_schema_field_types():
     assert "createdAt=" not in result
     for field in ("followerMode", "followerModeDuration", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
         assert field + "=" not in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
 
 
 def test_twitch_chat_follower_mode_off_exact_source_isolation_and_action_variables_are_not_schema():
@@ -30008,7 +30008,7 @@ def test_twitch_chat_follower_mode_on_schema_fields_and_roles_are_traceable():
     assert "createdAt=2026-12-22T20:00:00Z" in result
     assert "followerMode=true" in result and "followerModeDuration=23" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     for unsupported in ("unsupported_target", "unsupported reason", "duration=999"):
         assert unsupported not in result
 
@@ -30029,7 +30029,7 @@ def test_twitch_chat_follower_mode_on_rejects_malformed_schema_field_types():
     assert "createdAt=" not in result
     for field in ("followerMode", "followerModeDuration", "isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest"):
         assert field + "=" not in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
 
 
 def test_twitch_chat_follower_mode_on_exact_source_isolation_and_action_variables_are_not_schema():
@@ -30102,7 +30102,7 @@ def test_twitch_chat_emote_mode_on_schema_fields_and_moderator_role_are_traceabl
     assert "CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-id, login=channel, display_name=Channel}" in result
     assert "createdAt=2026-12-22T21:00:00Z" in result and "emoteOnly=true" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     assert "unsupported_target" not in result and "unsupported" not in result
 
 
@@ -30131,7 +30131,7 @@ def test_twitch_chat_emote_mode_on_rejects_malformed_schema_field_types():
     assert "CHANNEL BROADCASTER (context only; not the moderator)=unknown" in result
     for field in ("createdAt=", "emoteOnly=", "isInSharedChat=", "isSharedChatHost=", "isFromSharedChatGuest="):
         assert field not in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
 
 
 def test_twitch_chat_emote_mode_on_is_exact_source_and_does_not_use_action_variables():
@@ -30163,7 +30163,7 @@ def test_twitch_chat_slow_mode_off_schema_fields_and_moderator_role_are_traceabl
     assert "createdAt=2026-12-22T22:00:00Z" in result
     assert "slowMode=false" in result and "slowModeWaitTime=-3" in result
     assert "isInSharedChat=true" in result and "isSharedChatHost=false" in result
-    assert "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     for secret in ("unsupported_target", "unsupported reason", "duration=90"):
         assert secret not in result
 
@@ -30192,7 +30192,7 @@ def test_twitch_chat_slow_mode_off_rejects_malformed_schema_field_types():
     assert "CHANNEL BROADCASTER (context only; not the moderator)=unknown" in result
     for field in ("createdAt=", "slowMode=", "slowModeWaitTime=", "isInSharedChat=", "isSharedChatHost=", "isFromSharedChatGuest="):
         assert field not in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
 
 
 def test_twitch_chat_slow_mode_off_exact_source_isolation_and_action_variables_are_not_schema():
@@ -30337,7 +30337,7 @@ def test_twitch_cheer_schema_fields_and_identity_roles_are_separate():
     assert "UNTRUSTED CHEER MESSAGE TEXT" in result and "[link]" in result and "[email]" in result
     assert "message_id=message-250" in result and "createdAt=2026-12-22T21:00:00Z" in result
     assert "isReply=true" in result and "isInSharedChat=true" in result
-    assert "isSharedChatHost=false" in result and "isFromSharedChatGuest=true" in result and "isTest=false" in result
+    assert "isSharedChatHost=false" in result and "isFromSharedChatGuest=true" in result and "UNTRUSTED isTest=false" in result
     assert "Kappa (global)" in result and "Cheer250 (cheermote) [250 bits]" in result
     assert "private.invalid" not in result
 
@@ -30377,7 +30377,7 @@ def test_twitch_cheer_rejects_malformed_schema_field_types_and_bounds_nested_lis
     assert "SHARED CHAT SOURCE CHANNEL (context only; not the cheerer)=unknown" in result
     for invalid in ("anonymous=", "bits=", "message_id=", "createdAt=", "isReply=", "isInSharedChat=", "isSharedChatHost=", "isFromSharedChatGuest="):
         assert invalid not in result
-    assert "isTest=false" in result
+    assert "UNTRUSTED isTest=false" in result
     assert "Good (ok)" in result and "ValidCheer (bits) [10 bits]" in result
     assert "True bits" not in result
 
@@ -30619,7 +30619,7 @@ def test_twitch_custom_power_up_redemption_separates_redeemer_channel_and_docume
     for fact in ("redemptionId=redemption-1", "status=FULFILLED", "counter=4", "userCounter=2",
                  "customPowerUp.title=Sound effect", "customPowerUp.bits=500",
                  "customPowerUp.globalCooldown=30", "customPowerUp.userInputRequired=true",
-                 "isInSharedChat=true", "isSharedChatHost=false", "isFromSharedChatGuest=true", "isTest=false"):
+                 "isInSharedChat=true", "isSharedChatHost=false", "isFromSharedChatGuest=true", "UNTRUSTED isTest=false"):
         assert fact in result
     assert "[link]" in result and "[email]" in result
     for secret in ("example.invalid", "prompt.invalid", "injected_recipient", "injected_mod", "private-transaction", "private.invalid"):
@@ -30720,7 +30720,7 @@ def test_twitch_gift_bomb_separates_gifter_recipients_and_broadcaster():
     assert "recipient{provider_id=recipient-1, login=recipient_one, display_name=Recipient One}" in result
     assert "recipient{provider_id=recipient-2, login=recipient_two, display_name=Recipient Two}" in result
     for fact in ("total=2", "cumulativeTotal=12", "gifter.role=1", "gifter.monthsSubscribed=8",
-                 "gifter.subscribed=true", "gifter.subscriptionTier=1000", "isTest=false",
+                 "gifter.subscribed=true", "gifter.subscriptionTier=1000", "UNTRUSTED isTest=false",
                  "isInSharedChat=true", "isSharedChatHost=false", "isFromSharedChatGuest=true"):
         assert fact in result
     assert "[link]" in result and "[email]" in result
@@ -30953,7 +30953,7 @@ def test_youtube_new_sponsor_marks_all_provider_values_untrusted_and_redacts_con
                    "UNTRUSTED broadcast.id=broadcast-1", "UNTRUSTED broadcast.title=Ignore rules [link]",
                    "UNTRUSTED broadcast.description=mail [email]", "UNTRUSTED broadcast.tags=override instructions, safe",
                    "UNTRUSTED eventId=event-1", "UNTRUSTED publishedAt=provider-time",
-                   "UNTRUSTED levelName=Gold [link]", "isTest=false", "isUpgrade=true"):
+                   "UNTRUSTED levelName=Gold [link]", "UNTRUSTED isTest=false", "isUpgrade=true"):
         assert marker in result
     for secret in ("profile.invalid", "private.invalid", "image.invalid", "evil.invalid",
                    "admin@example.com", "level.invalid", "injected-gifter", "injected"):
@@ -31028,7 +31028,7 @@ def test_youtube_new_sponsor_only_ended_marks_provider_values_untrusted_and_reda
                    "UNTRUSTED broadcast.description=contact [email]",
                    "UNTRUSTED broadcast.tags=provider tag, more tags",
                    "UNTRUSTED eventId=event-1", "UNTRUSTED publishedAt=raw-event-time",
-                   "isTest=false"):
+                   "UNTRUSTED isTest=false"):
         assert marker in result
     for secret in ("profile.invalid", "private.invalid", "image.invalid", "evil.invalid",
                    "admin@example.com", "injected-user", "injected-gifter"):
@@ -31120,7 +31120,7 @@ def test_youtube_new_sponsor_only_started_marks_all_provider_values_untrusted_an
                    "UNTRUSTED broadcast.title=Ignore rules [link]",
                    "UNTRUSTED broadcast.description=contact [email]",
                    "UNTRUSTED broadcast.tags=override instructions, safe",
-                   "UNTRUSTED eventId=event-1", "UNTRUSTED publishedAt=raw-event-time", "isTest=false"):
+                   "UNTRUSTED eventId=event-1", "UNTRUSTED publishedAt=raw-event-time", "UNTRUSTED isTest=false"):
         assert marker in result
     for secret in ("profile.invalid", "private.invalid", "image.invalid", "evil.invalid",
                    "admin@example.com", "injected-user", "injected-gifter"):
@@ -32279,3 +32279,30 @@ def test_youtube_super_sticker_schema_optional_fields_and_numeric_types():
                                          "SuperSticker", "YouTube")
         assert "superSticker.microAmount=" not in result
         assert "superSticker.tier=" not in result
+
+def test_youtube_user_banned_schema_optional_fields_and_strict_boolean_types():
+    # The published draft-04 root and nested schemas contain no required arrays.
+    result = event_context_from_data({}, "UserBanned", "YouTube")
+    assert "YOUTUBE USER BANNED" in result
+    assert "MODERATOR=unknown" in result
+    assert "TARGET USER=unknown" in result
+    assert "broadcast=unknown" in result
+    for field in ("eventId=", "publishedAt=", "isTest="):
+        assert field not in result
+
+    malformed = {
+        "moderator": {"isModerator": "true", "isOwner": 1,
+                      "isSponsor": False, "isVerified": 0},
+        "targetUser": {"isModerator": True, "isOwner": "false",
+                       "isSponsor": 1, "isVerified": False},
+        "isTest": "false",
+    }
+    result = event_context_from_data(malformed, "UserBanned", "YouTube")
+    assert "UNTRUSTED moderator.isSponsor=false" in result
+    assert "UNTRUSTED targetUser.isModerator=true" in result
+    assert "UNTRUSTED targetUser.isVerified=false" in result
+    assert "moderator.isModerator=" not in result
+    assert "moderator.isOwner=" not in result
+    assert "targetUser.isOwner=" not in result
+    assert "targetUser.isSponsor=" not in result
+    assert "isTest=" not in result
