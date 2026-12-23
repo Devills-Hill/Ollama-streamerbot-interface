@@ -464,3 +464,19 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             self.assertTrue(preview["recoverable"])
             store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
             self.assertEqual(store.snapshot()["sets"][0]["name"], sample_set()["name"])
+    def test_corrupt_active_bytes_are_preserved_as_verified_evidence_before_restore(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            store = ReusableSubactionSetStore(path)
+            store.save(sample_set(), 0)
+            store.save(dict(sample_set(), name="Newer"), 1)
+            damaged = b"{damaged evidence"
+            path.write_bytes(damaged)
+            preview = store.recovery_preview()
+            result = store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+            evidence = Path(directory) / result["evidence_file"]
+            self.assertEqual(evidence.read_bytes(), damaged)
+            self.assertEqual(hashlib.sha256(damaged).hexdigest(), result["evidence_fingerprint"])
+            self.assertEqual(store.snapshot()["sets"][0]["name"], sample_set()["name"])
+
+
