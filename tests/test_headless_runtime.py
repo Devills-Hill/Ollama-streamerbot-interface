@@ -33,6 +33,31 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertLess(source.index("self.session_generation += 1"),
                         source.index("self.native_action_service.shutdown"))
 
+    def test_native_action_chat_uses_active_provider_and_rechecks_safety(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+        runtime = self.make_runtime()
+        class FakeAdapter:
+            is_connected = True
+            def __init__(self): self.sent = []
+            def send_chat(self, message):
+                self.sent.append(message)
+                return DeliveryResult("twitch", message.platform, "sent")
+        adapter = FakeAdapter()
+        runtime.native_twitch_adapter = adapter
+        result = runtime._send_native_action_chat(
+            OutboundMessage(platform="twitch", message="hello"),
+            lambda: True,
+        )
+        self.assertEqual(result.status, "sent")
+        self.assertEqual([item.message for item in adapter.sent], ["hello"])
+        blocked = runtime._send_native_action_chat(
+            OutboundMessage(platform="twitch", message="blocked"),
+            lambda: False,
+        )
+        self.assertEqual(blocked.status, "permanent_failure")
+        self.assertEqual(len(adapter.sent), 1)
+        runtime.native_action_service.shutdown()
+
     def test_native_action_safety_check_fails_closed_for_session_and_stream_changes(self):
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {
