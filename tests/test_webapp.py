@@ -3329,3 +3329,150 @@ class QueuePolicyRepairPreviewTests(unittest.TestCase):
         self.assertIn('Preview — make SAVED policies authoritative?',script)
         self.assertIn('Preview — make LIVE policies authoritative?',script)
         self.assertIn('preview_id:result.preview_id',script)
+
+
+class QueuePolicyRepairWorkflowIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        import time
+        from types import SimpleNamespace
+        from action_queue import ActionQueueScheduler
+        from queue_policy_store import QueuePolicyStore
+
+        self._time = time
+        self.temp = tempfile.TemporaryDirectory()
+        self.scheduler = ActionQueueScheduler(default_capacity=100, default_workers=1)
+        self.store = QueuePolicyStore(Path(self.temp.name) / "queue-policies.json")
+        self.runtime = SimpleNamespace(
+            native_action_service=SimpleNamespace(
+                scheduler=self.scheduler,
+                snapshot=lambda: self.scheduler.snapshot(),
+            )
+        )
+        self.stack = []
+        for target, attribute, value in (
+            (webapp, "QUEUE_POLICY_STORE", self.store),
+            (webapp, "RUNTIME", self.runtime),
+            (webapp, "WEB_AUTH_MODE", "lan"),
+        ):
+            manager = patch.object(target, attribute, value)
+            manager.start()
+            self.stack.append(manager)
+        recovery = patch.dict(webapp.QUEUE_POLICY_RECOVERY, {"status": "healthy", "category": None})
+        recovery.start()
+        self.stack.append(recovery)
+        audit = patch("webapp.append_audit_event")
+        audit.start()
+        self.stack.append(audit)
+        self.release_job = threading.Event()
+        self.addCleanup(self._cleanup)
+
+    def _cleanup(self):
+        self.release_job.set()
+        self.scheduler.shutdown(cancel_pending=True, wait=True, timeout=3)
+        for manager in reversed(self.stack):
+            manager.stop()
+        self.temp.cleanup()
+
+    @staticmethod
+    def _policy(queue_id="default", capacity=100, workers=1, capacity_share=25, worker_share=50):
+        return {
+            "id": queue_id,
+            "capacity": capacity,
+            "workers": workers,
+            "action_capacity_percent": capacity_share,
+            "action_worker_percent": worker_share,
+        }
+
+    def _preview(self, direction):
+        captured, body = WaitressWSGIAdapterTests._request(
+            "/api/v1/actions/queues/policy-preview?direction=" + direction,
+        )
+        self.assertTrue(captured["status"].startswith("200 "), body.decode("utf-8"))
+        return json.loads(body)
+
+    def _repair(self, path, confirmation, preview_id):
+        payload = json.dumps({"confirmation": confirmation, "preview_id": preview_id}).encode("utf-8")
+        return WaitressWSGIAdapterTests._request(
+            path,
+            method="POST",
+            headers={"Content-Type": "application/json"},
+            body=payload,
+        )
+
+    def test_apply_saved_preview_and_repair_use_real_scheduler_and_store(self):
+        self.store.save(self._policy(capacity=240, workers=3, capacity_share=40, worker_share=65))
+        before_saved = self.store.snapshot()
+        preview = self._preview("saved_to_runtime")
+        self.assertEqual(preview["drift_status"], "detected")
+        self.assertEqual(preview["preview"]["changes"][0]["fields"][0]["after"], 240)
+
+        captured, body = self._repair(
+            "/api/v1/actions/queues/policy-apply-saved",
+            "APPLY_SAVED_QUEUE_POLICIES",
+            preview["preview_id"],
+        )
+        self.assertTrue(captured["status"].startswith("200 "), body.decode("utf-8"))
+        self.assertEqual(self.scheduler.snapshot()["queues"][0]["capacity"], 240)
+        self.assertEqual(self.scheduler.snapshot()["queues"][0]["workers"], 3)
+        self.assertEqual(self.store.snapshot(), before_saved)
+
+    def test_stale_preview_is_rejected_after_saved_policy_changes(self):
+        self.store.save(self._policy(capacity=220))
+        preview = self._preview("saved_to_runtime")
+        self.store.save(self._policy(capacity=260))
+
+        captured, body = self._repair(
+            "/api/v1/actions/queues/policy-apply-saved",
+            "APPLY_SAVED_QUEUE_POLICIES",
+            preview["preview_id"],
+        )
+        self.assertTrue(captured["status"].startswith("409 "), body.decode("utf-8"))
+        self.assertEqual(self.scheduler.snapshot()["queues"][0]["capacity"], 100)
+        self.assertEqual(self.store.snapshot()["queues"][0]["capacity"], 260)
+
+    def test_busy_queue_preview_is_informational_and_scheduler_rejects_repair_atomically(self):
+        self.store.save(self._policy(capacity=300))
+        started = threading.Event()
+
+        def runner(cancelled):
+            started.set()
+            self.release_job.wait(3)
+
+        self.scheduler.submit("blocking-test", runner)
+        self.assertTrue(started.wait(2), "scheduler worker did not start test job")
+        deadline = self._time.monotonic() + 2
+        while self.scheduler.snapshot()["queues"][0]["running"] != 1 and self._time.monotonic() < deadline:
+            self._time.sleep(0.01)
+        self.assertEqual(self.scheduler.snapshot()["queues"][0]["running"], 1)
+
+        preview = self._preview("saved_to_runtime")
+        self.assertEqual(preview["preview"]["blocked_queue_ids"], ["default"])
+        captured, body = self._repair(
+            "/api/v1/actions/queues/policy-apply-saved",
+            "APPLY_SAVED_QUEUE_POLICIES",
+            preview["preview_id"],
+        )
+        self.assertTrue(captured["status"].startswith("409 "), body.decode("utf-8"))
+        self.assertEqual(self.scheduler.snapshot()["queues"][0]["capacity"], 100)
+        self.assertEqual(self.scheduler.snapshot()["queues"][0]["running"], 1)
+
+    def test_adopt_live_preview_persists_scheduler_policy_without_mutating_runtime(self):
+        self.store.save(self._policy(capacity=100))
+        self.scheduler.configure(
+            "default", capacity=180, workers=2,
+            action_capacity_percent=35, action_worker_percent=60,
+        )
+        live_before = self.scheduler.snapshot()
+        preview = self._preview("live_to_saved")
+        self.assertEqual(preview["drift_status"], "detected")
+
+        captured, body = self._repair(
+            "/api/v1/actions/queues/policy-adopt-live",
+            "ADOPT_LIVE_QUEUE_POLICIES",
+            preview["preview_id"],
+        )
+        self.assertTrue(captured["status"].startswith("200 "), body.decode("utf-8"))
+        self.assertEqual(self.store.snapshot()["queues"], [self._policy(
+            capacity=180, workers=2, capacity_share=35, worker_share=60,
+        )])
+        self.assertEqual(self.scheduler.snapshot(), live_before)
