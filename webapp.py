@@ -2091,7 +2091,7 @@ class Handler(BaseHTTPRequestHandler):
                     "connected": True,
                     "account": {"user_id": status["user_id"], "login": status["login"]},
                     "scopes": status["scopes"],
-                    "message": "Twitch bot account connected. You can close this page and return to the dashboard."
+                    "message": "Twitch account connected. You can close this page and return to the dashboard."
                 }, extra_headers=headers)
             except (TwitchOAuthBrowserError, TwitchUserOAuthError, OSError, ValueError, TypeError):
                 append_audit_event("twitch_oauth_callback_failed")
