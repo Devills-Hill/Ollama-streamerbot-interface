@@ -379,3 +379,9 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Generic `run_one()` now releases the delivery ID after a handler exception, allowing a transient failure to be retried. Successful generic worker processing retains the ID in the historical dedupe cache.
 - [x] Added regression coverage for same-ID retry after a generic worker failure.
 - [ ] Execute queue and service tests in the project's local/container workflow; tests have not been run in this session. Multi-worker stress and process-restart durability remain outstanding. The service is still not wired into the live WebSocket dispatcher or outbound delivery; Python passthrough remains active. No GitHub Actions.
+
+
+### December 23, 2026 — Empty worker polling behavior
+- [x] Fixed `BoundedDispatchQueue.run_one()` so an empty non-blocking poll returns `False`, matching `process_one()` instead of leaking `queue.Empty` to a worker loop.
+- [x] Added a regression test asserting empty polling is a normal idle condition and does not invoke the handler.
+- [ ] Execute queue/service tests and stress concurrent consumers before runtime integration. The live Command.Triggered observer still deliberately stops before dispatch because a verified provider delivery/idempotency ID is not established; do not substitute the generic event `id`. Python passthrough remains active. No GitHub Actions.
