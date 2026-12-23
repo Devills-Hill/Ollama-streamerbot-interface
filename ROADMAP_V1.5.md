@@ -948,3 +948,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add fixture coverage for subscription setup, valid normalization, target mismatch, invalid viewer count, WebSocket delivery, runtime mapping and guarded Actions dispatch.
 - [ ] Tests are committed but have not been executed in this remote session. No live Twitch EventSub or browser acceptance test has been performed. No GitHub Actions.
 - [ ] Next: subscription notifications require a separately designed broadcaster authorization grant for `channel:read:subscriptions`; do not assume the bot moderator's chat token is authorized as the broadcaster. Then implement reward redemptions with their precise authorization and reward identity contract.
+
+
+### Native Twitch subscription notifications and broadcaster authorization — December 23, 2026
+- [x] Add an independent broadcaster OAuth transaction namespace and private token file; bot chat/follow credentials and broadcaster subscription credentials cannot overwrite or revoke one another.
+- [x] Request only `channel:read:subscriptions` for the broadcaster grant and validate that exact required scope in both the token response and Twitch token-validation response.
+- [x] Add authenticated dashboard connect/status/disconnect APIs and separate UI controls for broadcaster authorization. OAuth callback state is resolved against the two isolated transaction namespaces and remains browser-session-bound, single-use and PKCE-protected.
+- [x] Compose subscription EventSub requests with the broadcaster user token only when its validated Twitch user ID exactly matches the configured broadcaster ID and the required scope is present. The bot token remains responsible for chat/follow/raid subscriptions.
+- [x] Subscribe to `channel.subscribe`, `channel.subscription.gift`, `channel.subscription.message` and `channel.subscription.end` v1 over the existing WebSocket, using the broadcaster-authorized token.
+- [x] Validate broadcaster identity, actual EventSub delivery ID, typed scalar payload fields and bounded resubscription message text; normalize all four variants into the shared native `channel.subscription` Actions trigger while retaining the exact subtype in event arguments.
+- [x] Add tests for separate token storage/scope requests, isolated transaction namespaces, broadcaster-only status, broadcaster identity matching, subscription setup/normalization, malformed field rejection, runtime mapping and guarded Actions dispatch.
+- [ ] Tests are committed but have not been executed in this remote session. No live Twitch OAuth/EventSub acceptance or browser interaction test has been performed. Existing bot and broadcaster grants must be authorized separately; after connecting/revoking the broadcaster grant, restart the native runtime so EventSub subscriptions are reconciled. No GitHub Actions.
+- [ ] Next: native Channel Points reward redemption EventSub with broadcaster authorization (`channel:read:redemptions`), then complete event-specific trigger filter controls and native Actions output executors.
