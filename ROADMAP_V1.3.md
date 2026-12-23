@@ -9642,3 +9642,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Updated regressions to verify broadcaster and createdAt retention, nullable identity handling, malformed timestamp/identity suppression, strict booleans, unsupported reason/message suppression and exact-source isolation. JSONSchemaFaker's example is synthetic, not a live packet.
 - Tests added/updated but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `Twitch.UserUntimedOut`.
+
+
+### V1.3 field-level audit reconciliation — `Twitch.UserUntimedOut`
+
+- Re-opened the exact official WebSocket page: https://docs.streamer.bot/api/websocket/events/twitch/user-untimed-out
+- Confirmed schema title `TwitchChannelModerateUntimeoutEvent`, draft-04 object schema and `additionalProperties: false`. The schema has no root or nested `required` arrays, notwithstanding the rendered Properties summary's “required” labels. The generated JSONSchemaFaker payload is synthetic, not a live packet.
+- Confirmed nullable `moderator`, `broadcaster` and `targetUser` references to `TwitchBaseUser`; nested `id`, `login` and `name` accept null or string, while `type` is a string. `createdAt` is a string without a declared format. The four Shared Chat/test fields are booleans. The schema defines no reason or duration.
+- Reconciled the existing implementation: it already preserves moderator as actor, targetUser as untimed-out target, broadcaster as channel context, createdAt as a bounded unformatted string, and only strict boolean flags. Missing/null/malformed identities remain unknown; unsupported injected reason/duration/user/actor fields are ignored. No cross-role substitution or undeclared aliases are used. No implementation mismatch found.
+- Added explicit regression coverage for an empty payload because the machine-readable schema has no required array: absent identities, timestamp and flags remain unknown/omitted rather than being inferred. Existing tests cover role separation, nullable/malformed values, unsupported fields and exact-source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `Twitch.VipAdded`.
