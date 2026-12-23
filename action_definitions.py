@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "random.number", "log.write", "group",
+    "variable.increment", "random.number", "log.write", "group", "condition",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -179,8 +179,26 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if "children" not in raw:
                 raise ValueError("Group sub-actions require an ordered children list.")
             step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+        elif kind == "condition":
+            source = config.get("source")
+            name = _bounded_text(config.get("name"), "Condition value name", 64)
+            operator = config.get("operator")
+            operators = {"equals", "not_equals", "contains", "greater_than",
+                         "greater_or_equal", "less_than", "less_or_equal", "truthy", "falsy"}
+            if source not in {"variable", "argument"} or operator not in operators:
+                raise ValueError("Condition source or operator is unsupported.")
+            expected_fields = {"source", "name", "operator"} | (set() if operator in {"truthy", "falsy"} else {"value"})
+            if set(config) != expected_fields:
+                raise ValueError("Condition contains unsupported or missing configuration fields.")
+            if "value" in config:
+                _validate_json_object({"value": config["value"]}, "Condition comparison value")
+                if isinstance(config["value"], (dict, list)):
+                    raise ValueError("Condition comparison value must be a JSON scalar.")
+            if "children" not in raw:
+                raise ValueError("Condition sub-actions require an ordered children list.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
         elif "children" in raw:
-            raise ValueError("Only group steps may contain children.")
+            raise ValueError("Only group and condition steps may contain children.")
         result.append(step)
     return result
 
