@@ -49,6 +49,7 @@ from action_history import ActionExecutionHistoryStore
 from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, JournalEvidenceChecksumMismatch, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, inspect_pre_restore_backups, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
 from action_recovery_audit import RecoveryAuditStore, RecoveryAuditIntegrityError
+from recovery_checkpoint_webhook import CheckpointWebhookPublisher
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
 from action_trigger_router import NativeActionTriggerRouter
@@ -134,6 +135,10 @@ SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
 AUDIT_FILE = DATA_DIR / "audit.jsonl"
 RECOVERY_AUDIT_STORE = RecoveryAuditStore(DATA_DIR / "invocation-recovery-audit.jsonl")
+RECOVERY_CHECKPOINT_PUBLISHER = CheckpointWebhookPublisher(
+    os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL", "").strip(),
+    os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET", ""),
+)
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/models"))
 TOKEN_FILE = DATA_DIR / "web-ui-token"
 HOST = os.environ.get("WEB_HOST", "0.0.0.0")
@@ -1843,6 +1848,13 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
             # Independent hash-chained evidence is durable before the ordinary
             # activity log is touched; ordinary log damage cannot erase it.
             RECOVERY_AUDIT_STORE.append(event, metadata)
+            if RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
+                # Local hash-chain persistence is authoritative; remote delivery is
+                # best-effort and independently observable/retryable.
+                try:
+                    RECOVERY_CHECKPOINT_PUBLISHER.publish(RECOVERY_AUDIT_STORE.export_checkpoint())
+                except (OSError, ValueError):
+                    LOG.warning("External invocation checkpoint delivery failed safely.")
         _append_audit_event_locked(event, metadata)
 
 def read_recent_audit_events(limit: int = 80) -> list[dict]:
@@ -2505,6 +2517,8 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {"error": "Invocation journal is unavailable or failed integrity validation."})
+        elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery":
+            self.send_json(200, RECOVERY_CHECKPOINT_PUBLISHER.snapshot())
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint":
             try:
                 checkpoint = RECOVERY_AUDIT_STORE.export_checkpoint()
@@ -3025,7 +3039,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4910,6 +4924,24 @@ class Handler(BaseHTTPRequestHandler):
                         return
                 append_audit_event("native_action_invocation_journal_restored", {"candidate_filename": result["filename"], "candidate_sha256": result["sha256"], **({"backup_filename": result["active_backup"]["filename"], "backup_sha256": result["active_backup"]["sha256"]} if result.get("active_backup") else {}), "outcome": "installed_durability_confirmed", "replayed": False})
                 self.send_json(200, result)
+                return
+            if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry":
+                if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload.get("confirmation") != "RETRY_EXTERNAL_CHECKPOINT_DELIVERY":
+                    self.send_json(400, {"error": "Exact delivery retry confirmation is required."})
+                    return
+                if not RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
+                    self.send_json(409, {"error": "External checkpoint delivery is not configured."})
+                    return
+                try:
+                    checkpoint = RECOVERY_AUDIT_STORE.export_checkpoint()
+                    delivery = RECOVERY_CHECKPOINT_PUBLISHER.publish(checkpoint)
+                except RecoveryAuditIntegrityError:
+                    self.send_json(503, {"error": "Recovery audit integrity validation failed; checkpoint was not delivered.", "integrity": "failed"})
+                    return
+                except (OSError, ValueError):
+                    self.send_json(503, {"error": "Recovery audit checkpoint could not be prepared safely."})
+                    return
+                self.send_json(200, delivery)
                 return
             if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/verify":
                 if not isinstance(payload, dict) or set(payload) != {"checkpoint"}:
