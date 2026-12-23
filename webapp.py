@@ -50,7 +50,7 @@ from action_invocation_journal import (ActionInvocationJournal, UnavailableActio
 from moderation_audit import ModerationAuditStore
 from action_recovery_audit import RecoveryAuditStore, RecoveryAuditIntegrityError
 from recovery_checkpoint_webhook import CheckpointWebhookPublisher
-from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
+from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox
 from action_queue import QueueSchedulerError
 from queue_policy_store import QueuePolicyStore
 from action_trigger_router import NativeActionTriggerRouter
@@ -140,7 +140,15 @@ RECOVERY_CHECKPOINT_PUBLISHER = CheckpointWebhookPublisher(
     os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL", "").strip(),
     os.environ.get("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET", ""),
 )
-RECOVERY_CHECKPOINT_OUTBOX = RecoveryCheckpointOutbox(DATA_DIR / "recovery-checkpoint-outbox.json")
+try:
+    RECOVERY_CHECKPOINT_OUTBOX = RecoveryCheckpointOutbox(DATA_DIR / "recovery-checkpoint-outbox.json")
+except FileNotFoundError:
+    RECOVERY_CHECKPOINT_OUTBOX = UnavailableRecoveryCheckpointOutbox("storage_unavailable")
+except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+    # Keep the application dashboard available, but never overwrite or bypass
+    # a damaged outbox. External checkpoint delivery remains disabled.
+    RECOVERY_CHECKPOINT_OUTBOX = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error")
+    LOG.error("External recovery checkpoint outbox failed startup validation; delivery is disabled.")
 
 
 def _process_recovery_checkpoint_outbox_once() -> bool:
