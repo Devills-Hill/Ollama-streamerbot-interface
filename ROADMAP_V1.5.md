@@ -900,8 +900,19 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Package provider registry, adapter, EventSub, OAuth, credential, token, Helix and chat sender modules in the application container image.
 - [x] Add regression coverage for native-vs-compatibility startup selection, missing broadcaster configuration, settings persistence/validation, dashboard controls and restart metadata.
 - [ ] Native mode requires saved Twitch application credentials and a connected bot OAuth identity with the required chat scopes. No live OAuth/EventSub/Helix test has been performed.
-- [ ] If the channel is already live when EventSub starts, the runtime currently waits for a lifecycle notification rather than querying current stream status; add authoritative startup stream reconciliation before public output is enabled.
+- [x] On native EventSub connection, query Twitch Helix Get Streams for the configured broadcaster on a background thread; set stream state to live/offline only from a validated response. API failures leave state unknown, and a stream-state revision guard prevents a late query result from overwriting a newer EventSub lifecycle notification.
 - [ ] Runtime status and capability dashboard presentation still needs native-provider-specific labels; some older dashboard copy is compatibility-oriented.
 - [ ] Native command/redeem event schemas, chat command parsing, follow/subscription/raid/reward triggers, timer triggers, offline-trigger safety semantics and complete Actions sub-action output execution remain open.
 - [ ] Tests are committed but not executed in this remote session. Perform local unit tests, container build, browser interaction and controlled native Twitch acceptance before enabling this mode on a live channel. No GitHub Actions.
 - [x] Reject clearing or replacing the broadcaster identity with non-numeric text while native Twitch mode is selected.
+
+
+### Native Twitch startup stream-state reconciliation — December 23, 2026
+- [x] Extend the existing Helix client with bounded Get Streams lookup using the application token, validated broadcaster identity and sanitized failure categories.
+- [x] Validate stream response identity and required fields; retain only broadcaster ID, stream ID and start timestamp. An empty data array is an authoritative offline result.
+- [x] Schedule reconciliation on a background thread after EventSub reports connected; never block the WebSocket receive loop or runtime startup.
+- [x] Keep stream state unknown when credentials or API access are unavailable; do not infer offline from a failed request.
+- [x] Guard the result with connection generation and stream-state revision so stale requests cannot overwrite newer EventSub lifecycle notifications or a stopped/replaced runtime.
+- [x] Add fixtures for live, offline, malformed/mismatched response, authentication failure and EventSub-vs-query race behavior.
+- [ ] Tests are committed but have not been executed in this remote session. No live Twitch API request or controlled live-channel acceptance has been performed. No GitHub Actions.
+- [ ] Next: make stream-state reconciliation observable in the native provider status UI, then continue native event coverage (follow, subscription, raid and reward redemption) and complete native Actions output executors.
