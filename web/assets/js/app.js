@@ -5326,7 +5326,7 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,triggerCatalogue:[],setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,selectedTriggerIds:new Set(),selectedSubactionIds:new Set(),selectedActionIds:new Set(),collapsedActionGroups:new Set(),groupOrder:[]};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
@@ -5701,10 +5701,33 @@ void initialiseDashboardAccess();
   renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
  };
  const select=id=>{state.selectedSetStepIds.clear();state.selectedTriggerIds.clear();state.selectedSubactionIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.selectedId=id;resetDraftHistory();render();status("Editing a local draft. Changes are not persisted until Save action is selected.")};
+ const renderTriggerCatalogue=()=>{
+  const picker=byId("actions-trigger-type"),category=byId("actions-trigger-category"),search=byId("actions-trigger-search");
+  if(!picker||!category||!search)return;
+  const previous=picker.value,query=search.value.trim().toLocaleLowerCase(),selectedCategory=category.value;
+  const categories=[...new Set(state.triggerCatalogue.map(item=>item.category))].sort((a,b)=>a.localeCompare(b));
+  category.replaceChildren(make("option","All categories"));category.firstChild.value="";
+  categories.forEach(name=>{const option=make("option",name);option.value=name;category.append(option)});
+  category.value=selectedCategory;
+  const filtered=state.triggerCatalogue.filter(item=>(!selectedCategory||item.category===selectedCategory)&&(!query||[item.name,item.type,item.category,item.description].join(" ").toLocaleLowerCase().includes(query)));
+  picker.replaceChildren();
+  filtered.forEach(item=>{const option=make("option",item.name+" · "+item.status.replaceAll("_"," "));option.value=item.type;option.title=item.description;picker.append(option)});
+  if(filtered.some(item=>item.type===previous))picker.value=previous;
+  else if(filtered.length)picker.selectedIndex=0;
+  const selected=state.triggerCatalogue.find(item=>item.type===picker.value);
+  picker.title=selected?selected.description:"No trigger types match this search.";
+  byId("actions-add-trigger").disabled=!selected||selected.status==="configuration_only";
+  if(selected&&selected.status==="configuration_only")picker.title+=" This trigger is not yet emitted by the native runtime.";
+ };
+ const loadTriggerCatalogue=async()=>{
+  try{const data=await api("/api/v1/actions/definitions/triggers/catalogue",{feedback:false});state.triggerCatalogue=Array.isArray(data.triggers)?data.triggers:[];renderTriggerCatalogue();}
+  catch(error){status("Trigger catalogue could not be loaded: "+error.message)}
+ };
  const load=async()=>{
   try{const data=await api("/api/v1/actions/definitions",{feedback:false});state.revision=data.revision;state.actions=data.actions;state.dirty=false;state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.selectedId=state.actions[0]?.id||null;resetDraftHistory();render();status("Loaded "+state.actions.length+" saved action definition(s). Definitions are inert and cannot execute.");}
   catch(error){state.loaded=false;status("Could not load native actions: "+error.message)}
   await loadSubactionSets();
+  await loadTriggerCatalogue();
  };
  const renderSubactionSets=()=>{
   const picker=byId("actions-subaction-set-picker");if(!picker)return;
@@ -5912,6 +5935,9 @@ void initialiseDashboardAccess();
   markDirty();
  };
  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight"].forEach(id=>byId(id).addEventListener("input",syncDraftField));
+ byId("actions-trigger-search").addEventListener("input",renderTriggerCatalogue);
+ byId("actions-trigger-category").addEventListener("change",renderTriggerCatalogue);
+ byId("actions-trigger-type").addEventListener("change",renderTriggerCatalogue);
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
  const subactionHelp={
   "chat.send":{purpose:"Sends a public chat message through the active provider adapter.",settings:"Message template; supports the execution argument and variable interpolation.",requirements:"A connected provider with chat.send capability, outbound permission and all runtime safety gates."},
