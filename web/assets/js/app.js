@@ -5420,7 +5420,7 @@ void initialiseDashboardAccess();
      const name=make("input");name.value=step.name||step.type;name.maxLength=160;name.setAttribute("aria-label","Sub-action name");name.addEventListener("input",()=>{step.name=name.value;markDirty()});row.append(name);
      let readStepConfig;
      if(step.type==="chat.send"||step.type==="chat.reply"){
-      const message=make("textarea");message.rows=3;message.maxLength=1000;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);
+      const message=make("textarea");message.rows=3;message.maxLength=step.type==="chat.reply"?500:1000;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);
       if(step.type==="chat.send"){
        const platform=make("select");[["twitch","Twitch"],["youtube","YouTube"],["kick","Kick"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform"),platform);
        readStepConfig=()=>({message:message.value,platform:platform.value});
