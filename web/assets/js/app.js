@@ -5981,7 +5981,7 @@ void initialiseDashboardAccess();
    else updateUndoRedo();
    render();
    status("Saved "+saved+" definition(s) before the next save failed: "+error.message+" Concurrent edits and remaining unsaved drafts were preserved.");
-  }finally{state.saveAllInFlight=false;byId("actions-save-all").disabled=false;byId("actions-delete").disabled=!selected();byId("actions-duplicate").disabled=!selected()||state.dirty}
+  }finally{state.saveAllInFlight=false;byId("actions-save-all").disabled=false;setEnabled(hasDashboardSession())}
  };
  const remove=async()=>{
   if(state.saveAllInFlight){status("Deletion is paused until Save All finishes.");return}
