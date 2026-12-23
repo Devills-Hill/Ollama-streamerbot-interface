@@ -6388,6 +6388,30 @@ void initialiseDashboardAccess();
     startup.setAttribute("role","alert");
    }
    invocationRoot.append(startup);
+   const orphaned=recovery.orphaned_restore_temps||{};
+   const orphanNotice=document.createElement("div");
+   orphanNotice.className="card";
+   orphanNotice.style.margin="8px 0";
+   if(orphaned.status==="detected"&&Array.isArray(orphaned.items)&&orphaned.items.length){
+    const title=document.createElement("strong");
+    title.textContent="Interrupted journal-restore temporary files detected ("+(orphaned.count??orphaned.items.length)+")";
+    orphanNotice.append(title);
+    const explanation=document.createElement("p");
+    explanation.className="muted";
+    explanation.textContent="These files may be remnants of a restore interrupted before atomic installation. They are unverified and are not active journals. They have not been opened, promoted, deleted or modified. Preserve them for manual inspection; do not rename them into the active journal.";
+    orphanNotice.append(explanation);
+    for(const artifact of orphaned.items){
+     const item=document.createElement("p");
+     item.className="muted";
+     item.textContent=String(artifact.filename||"Unknown file")+" · "+(artifact.size_bytes==null?"size unavailable":artifact.size_bytes+" bytes")+" · "+String(artifact.category||"unverified");
+     orphanNotice.append(item);
+    }
+    invocationRoot.append(orphanNotice);
+   }else if(orphaned.status==="unavailable"){
+    const note=document.createElement("p");note.className="muted";
+    note.textContent="Interrupted restore temporary-file inventory is unavailable. No cleanup or automatic recovery was attempted.";
+    invocationRoot.append(note);
+   }
    const summary=document.createElement("p");summary.className="muted";
    summary.textContent=(data.interrupted_count??interrupted.length)+" interrupted · "+(data.unacknowledged_count??unacknowledged.length)+" awaiting operator acknowledgement · "+(data.retained??records.length)+" retained. Automatic replay: disabled.";
    invocationRoot.append(summary);
