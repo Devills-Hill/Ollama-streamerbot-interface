@@ -2606,3 +2606,13 @@ class ActionsTriggerOrganizationTests(unittest.TestCase):
         self.assertIn('make("button","Duplicate trigger","secondary")', source)
         self.assertIn('copy.id="trigger-"+crypto.randomUUID()', source)
         self.assertIn('a.triggers.splice(index,1)', source)
+
+
+class ActionsSubactionOrganizationTests(unittest.TestCase):
+    def test_subactions_can_be_duplicated_with_recursive_fresh_ids(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('make("button","Duplicate","secondary")', source)
+        self.assertIn('const clone=JSON.parse(JSON.stringify(step))', source)
+        self.assertIn('const regenerateIds=node=>', source)
+        self.assertIn('node.children.forEach(regenerateIds)', source)
+        self.assertIn('items.splice(index+1,0,clone)', source)
