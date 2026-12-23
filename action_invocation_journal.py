@@ -511,6 +511,7 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
             0o600,
             dir_fd=directory_fd,
         )
+        write_complete = False
         try:
             view = memoryview(payload)
             while view:
@@ -518,7 +519,20 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
                 if written <= 0:
                     raise OSError("Active journal backup write did not complete.")
                 view = view[written:]
+            write_complete = True
+            # Once all bytes have been written, retain the file even if fsync
+            # reports an error: its durability is uncertain and it may be
+            # valuable forensic evidence.
             os.fsync(backup_fd)
+        except Exception:
+            if not write_complete:
+                try:
+                    os.unlink(name, dir_fd=directory_fd)
+                    if os.name == "posix":
+                        os.fsync(directory_fd)
+                except OSError:
+                    pass
+            raise
         finally:
             os.close(backup_fd)
         if os.name == "posix":
