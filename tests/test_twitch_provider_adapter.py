@@ -35,7 +35,7 @@ class FakeSocket:
 
 class NativeTwitchProviderAdapterTests(unittest.TestCase):
     def make_adapter(self, root, socket=None, oauth=None, sender=None, callback=None):
-        credentials = Path(root) / "twitch_app_credentials.json"
+        credentials = Path(root) / "twitch-app-credentials.json"
         credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
         credentials.chmod(0o600)
         return NativeTwitchProviderAdapter(
