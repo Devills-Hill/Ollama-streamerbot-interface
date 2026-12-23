@@ -18,6 +18,58 @@ EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws"
 SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/eventsub/subscriptions"
 CHAT_MESSAGE_TYPE = "channel.chat.message"
 CHAT_MESSAGE_VERSION = "1"
+STREAM_ONLINE_TYPE = "stream.online"
+STREAM_OFFLINE_TYPE = "stream.offline"
+STREAM_EVENT_TYPES = {STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE}
+
+
+def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id: str,
+                                        session_id: str) -> dict[str, Any]:
+    if event_type not in STREAM_EVENT_TYPES:
+        raise ValueError("Unsupported Twitch stream lifecycle event.")
+    values = (broadcaster_user_id, session_id)
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
+           or any(ord(char) < 32 for char in value) for value in values):
+        raise ValueError("Verified Twitch broadcaster and session IDs are required.")
+    return {
+        "type": event_type, "version": "1",
+        "condition": {"broadcaster_user_id": broadcaster_user_id.strip()},
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
+                                            broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if metadata.get("message_type") != "notification" or event_type not in STREAM_EVENT_TYPES:
+        raise TwitchEventSubError("EventSub notification is not a supported stream lifecycle event.")
+    delivery_id = metadata.get("message_id")
+    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
+        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "stream event")
+    if event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub stream notification is for a different broadcaster.")
+    login = event.get("broadcaster_user_login")
+    display = event.get("broadcaster_user_name")
+    for value in (login, display):
+        if value is not None and (not isinstance(value, str) or len(value) > 256):
+            raise TwitchEventSubError("EventSub broadcaster profile is invalid.")
+    timestamp = event.get("started_at") if event_type == STREAM_ONLINE_TYPE else metadata.get("message_timestamp")
+    if timestamp is not None and (not isinstance(timestamp, str) or len(timestamp) > 80):
+        raise TwitchEventSubError("EventSub stream timestamp is invalid.")
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, actor_id=None, occurred_at=timestamp,
+        delivery_id=delivery_id,
+        data={"broadcaster_user_id": broadcaster_user_id,
+              "broadcaster_user_login": login, "broadcaster_user_name": display,
+              "stream_id": event.get("id") if isinstance(event.get("id"), str) else None},
+    )
+
+
 _TIMEOUT = (5, 15)
 _SUBSCRIPTION_TIMEOUT = (3, 5)  # Keep the request inside Twitch's 10-second welcome window.
 _MAX_FRAME_BYTES = 256 * 1024
@@ -134,7 +186,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
 
 
 class TwitchEventSubSubscriptionClient:
-    """Create the initial chat subscription using the bot's user access token."""
+    """Create chat and stream lifecycle subscriptions on one user-token socket."""
 
     def __init__(self, client_id: str, token_provider, *, session=None):
         if not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 256:
@@ -145,12 +197,8 @@ class TwitchEventSubSubscriptionClient:
         self.token_provider = token_provider
         self.session = session or requests.Session()
 
-    def subscribe_chat_messages(self, *, broadcaster_user_id: str, bot_user_id: str,
-                                session_id: str) -> dict[str, str]:
-        body = build_chat_message_subscription(
-            broadcaster_user_id=broadcaster_user_id,
-            bot_user_id=bot_user_id, session_id=session_id,
-        )
+    def _create_subscription(self, body: dict[str, Any], *, expected_type: str,
+                             session_id: str) -> dict[str, str]:
         token = self.token_provider.get_valid_access_token()
         try:
             response = self.session.post(
@@ -162,27 +210,47 @@ class TwitchEventSubSubscriptionClient:
         except requests.RequestException:
             raise TwitchEventSubTransientError("Twitch EventSub subscription request failed.") from None
         if response.status_code == 401:
-            raise TwitchEventSubAuthenticationError("Twitch rejected the bot account authorization.")
+            raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
         if response.status_code == 429 or response.status_code >= 500:
             raise TwitchEventSubTransientError("Twitch EventSub subscription service is temporarily unavailable.")
         if response.status_code != 202:
-            raise TwitchEventSubError("Twitch rejected the chat subscription.")
+            raise TwitchEventSubError("Twitch rejected an EventSub subscription.")
         try:
-            payload = response.json()
-            records = payload["data"]
-            record = records[0]
+            record = response.json()["data"][0]
             subscription_id = record["id"]
             status = record["status"]
             kind = record["type"]
-            transport = record["transport"]
-            accepted_session = transport["session_id"]
+            accepted_session = record["transport"]["session_id"]
         except (ValueError, TypeError, KeyError, IndexError):
             raise TwitchEventSubError("Twitch returned an invalid subscription response.") from None
         if (not isinstance(subscription_id, str) or not subscription_id
-                or status != "enabled" or kind != CHAT_MESSAGE_TYPE
+                or status != "enabled" or kind != expected_type
                 or accepted_session != session_id):
-            raise TwitchEventSubError("Twitch did not enable the requested chat subscription.")
-        return {"subscription_id": subscription_id, "status": status, "session_id": accepted_session}
+            raise TwitchEventSubError("Twitch did not enable the requested EventSub subscription.")
+        return {"subscription_id": subscription_id, "status": status,
+                "session_id": accepted_session, "type": expected_type}
+
+    def subscribe_chat_messages(self, *, broadcaster_user_id: str, bot_user_id: str,
+                                session_id: str) -> dict[str, str]:
+        body = build_chat_message_subscription(
+            broadcaster_user_id=broadcaster_user_id,
+            bot_user_id=bot_user_id, session_id=session_id,
+        )
+        return self._create_subscription(body, expected_type=CHAT_MESSAGE_TYPE,
+                                         session_id=session_id)
+
+    def subscribe_stream_lifecycle(self, *, broadcaster_user_id: str,
+                                   session_id: str) -> list[dict[str, str]]:
+        results = []
+        for event_type in (STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE):
+            body = build_stream_lifecycle_subscription(
+                event_type=event_type, broadcaster_user_id=broadcaster_user_id,
+                session_id=session_id,
+            )
+            results.append(self._create_subscription(
+                body, expected_type=event_type, session_id=session_id,
+            ))
+        return results
 
 
 class TwitchEventSubWebSocketClient:
@@ -329,17 +397,23 @@ class TwitchEventSubWebSocketClient:
         if kind == "session_keepalive":
             return
         if kind == "notification":
-            if frame["metadata"].get("subscription_type") != CHAT_MESSAGE_TYPE:
+            subscription_type = frame["metadata"].get("subscription_type")
+            if subscription_type == CHAT_MESSAGE_TYPE:
+                event = normalize_chat_notification(
+                    frame, broadcaster_user_id=self.broadcaster_user_id,
+                    bot_user_id=self.bot_user_id,
+                )
+            elif subscription_type in STREAM_EVENT_TYPES:
+                event = normalize_stream_lifecycle_notification(
+                    frame, broadcaster_user_id=self.broadcaster_user_id,
+                )
+            else:
                 return
-            event = normalize_chat_notification(
-                frame, broadcaster_user_id=self.broadcaster_user_id,
-                bot_user_id=self.bot_user_id,
-            )
             self.on_event(event)
             return
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
-            if subscription.get("type") == CHAT_MESSAGE_TYPE:
+            if subscription.get("type") in {CHAT_MESSAGE_TYPE, *STREAM_EVENT_TYPES}:
                 status = subscription.get("status", "revoked")
                 if not isinstance(status, str) or len(status) > 80:
                     status = "revoked"
@@ -360,6 +434,11 @@ class TwitchEventSubWebSocketClient:
             broadcaster_user_id=self.broadcaster_user_id,
             bot_user_id=self.bot_user_id, session_id=session_id,
         )
+        lifecycle = getattr(self.subscription_client, "subscribe_stream_lifecycle", None)
+        if callable(lifecycle):
+            result["stream_lifecycle"] = lifecycle(
+                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
+            )
         self._session_id = session_id
         return result
 
