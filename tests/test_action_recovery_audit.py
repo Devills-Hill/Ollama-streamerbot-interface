@@ -129,6 +129,16 @@ class RecoveryAuditStoreTests(unittest.TestCase):
         self.assertTrue(result["checkpoint_is_current"])
         self.assertEqual(result["checkpoint_sequence"], 0)
 
+    def test_initial_directory_sync_failure_leaves_writer_degraded(self):
+        with patch.object(audit.os, "fsync", side_effect=[None, OSError("directory sync failed")]):
+            with self.assertRaises(OSError):
+                self.store.append("native_action_invocation_repair_candidate_created", {})
+        snapshot = self.store.snapshot()
+        self.assertEqual(snapshot["retained"], 1)
+        self.assertEqual(snapshot["write_state"], "degraded")
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.store.append("native_action_invocation_journal_restore_started", {})
+
     def test_append_failure_does_not_mutate_existing_evidence(self):
         self.store.append("native_action_invocation_repair_candidate_created", {})
         before = self.path.read_bytes()
