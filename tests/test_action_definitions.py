@@ -206,6 +206,20 @@ class ActionDefinitionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_action_definition(action)
 
+    def test_log_write_has_bounded_typed_configuration(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "log", "type": "log.write", "enabled": True,
+            "name": "Log", "config": {"message": "hello ${viewer}", "level": "warning"},
+        }]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["level"], "warning")
+        for config in ({"message": ""}, {"message": "x" * 2001},
+                       {"message": "hello", "level": "critical"},
+                       {"message": "hello", "path": "/tmp/file"}):
+            action["subactions"][0]["config"] = config
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+
     def test_store_revision_checked_create_update_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
