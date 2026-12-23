@@ -383,6 +383,17 @@ class RecoveryAuditArchiveRecoveryTests(unittest.TestCase):
         with self.assertRaises(audit.RecoveryAuditIntegrityError):
             self.recovery.preview_restore(self.archive, other_checkpoint)
 
+    def test_export_through_trusted_checkpoint_excludes_unanchored_tail(self):
+        self.source.append("native_action_invocation_unanchored_tail", {"outcome": "later"})
+        full = self.source.export_archive()
+        anchored = self.source.export_archive(self.checkpoint)
+        self.assertEqual(full["record_count"], 2)
+        self.assertEqual(anchored["record_count"], 1)
+        self.assertEqual(anchored["head"], self.checkpoint["head"])
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.recovery.preview_restore(full, self.checkpoint)
+        self.assertEqual(self.recovery.preview_restore(anchored, self.checkpoint)["record_count"], 1)
+
     def test_archive_export_is_content_bound_and_validated(self):
         self.assertEqual(audit._validate_recovery_archive(self.archive)["head"], self.checkpoint["head"])
         tampered = dict(self.archive)
