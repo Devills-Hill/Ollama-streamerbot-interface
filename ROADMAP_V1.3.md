@@ -1312,7 +1312,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.BroadcastEnded` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastMonitoringEnded` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastMonitoringStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
-- [x] `YouTube.BroadcastRemoved` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.BroadcastRemoved` — official page says No Schema Available; entire payload ignored, opaque and silent; no fields or identities inferred; adversarial payload-shape/source-isolation regressions added (not executed).
 - [x] `YouTube.BroadcastStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastUpdated` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.FirstWords` — current official `FirstWordsEvent` draft-04 schema; nullable BaseViewer user, nullable message and boolean action only; no broadcaster/moderator inference; prior stale YouTubeMessageEvent contract removed; adversarial regression tests added (not executed).
@@ -3161,7 +3161,7 @@ These events are in scope for source-aware interpretation because they are emitt
 - [x] `YouTube.BroadcastEnded` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastMonitoringEnded` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastMonitoringStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
-- [x] `YouTube.BroadcastRemoved` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
+- [x] `YouTube.BroadcastRemoved` — official page says No Schema Available; entire payload ignored, opaque and silent; no fields or identities inferred; adversarial payload-shape/source-isolation regressions added (not executed).
 - [x] `YouTube.BroadcastStarted` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.BroadcastUpdated` — schema-backed nullable broadcast resource; documented fields and strict isTest retained; no human identity inferred; adversarial regression tests added (not executed).
 - [x] `YouTube.FirstWords` — schema-backed chat message; nullable user remains author, broadcast remains resource context; bounded untrusted text and documented metadata only; adversarial regression tests added (not executed).
@@ -7004,16 +7004,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Tests added but not executed; no live packet acceptance is claimed.
 
 
-#### Completed event disposition — `YouTube.BroadcastRemoved` (schema-backed broadcast resource)
+#### Completed event disposition — `YouTube.BroadcastRemoved` (opaque; no published payload schema)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-removed
-- Schema title: `YouTubeGenericBroadcastEvent`; `additionalProperties: false`.
+- The current official page explicitly says **No Schema Available**, defines no properties, and shows only a generic client example that logs the event envelope and data. Its schema and generated example blocks are empty objects; they establish no payload contract.
 - Exact source/event key: `YouTube.BroadcastRemoved`.
-- Nullable `broadcast` resource contains documented fields: `id`, `channelId`, `liveChatId`, `title`, `description`, `categoryId`, `privacy`, `publishedAt`, `scheduledStartTime`, `scheduledEndTime`, `actualStartTime`, `actualEndTime`, `tags`, `defaultLanguage`, `defaultAudioLanguage`, and `status`. The five timestamp-like fields are strings; `tags` is nullable array of strings; other listed resource fields are nullable strings. Top-level `isTest` is boolean. Neither root nor nested JSON Schema has a `required` array, despite rendered Properties labels. No date-time format is declared.
-- No person/actor/creator/moderator/broadcaster identity is defined. `channelId` is a broadcast resource field, not proof of a person identity.
-- Implementation: `headless_event_policy._youtube_broadcast_removed_context`, exact YouTube/BroadcastRemoved dispatch and dedicated guidance. Bounded documented metadata only; every provider-supplied resource value (including identifiers, timestamps, status, title, description and tags) is marked untrusted; tags bounded; malformed/null fields ignored; strict boolean `isTest`.
-- Regression tests cover resource/identity separation, conflicting injected identities, untrusted title/description, timestamp/type handling, null/malformed metadata, strict booleans and source isolation.
-- Tests added but not executed; no live packet acceptance is claimed.
+- No payload fields, required properties, primitive types, nullability, nested definitions, additional-property policy, timestamp, test flag, broadcast resource, person identity or role can be asserted.
+- Implementation: `headless_event_policy._youtube_broadcast_removed_context`, exact YouTube/BroadcastRemoved dispatch and dedicated guidance. The entire `data` object is ignored for every shape; event remains opaque and silent. Do not infer metadata or identities from Action trigger variables, sibling broadcast schemas or generated examples.
+- Replaced schema-assuming regressions with adversarial tests proving populated, malformed, null and scalar payloads produce the same opaque context, no payload values leak, and sibling schemas are not inherited.
+- Tests added/updated but not executed; no live packet acceptance is claimed.
 
 
 #### Completed event disposition — `YouTube.BroadcastStarted` (schema-backed broadcast resource)
@@ -9390,10 +9389,10 @@ Append a dated entry for every sequential event slice. Each entry must include:
 
 #### Field-level traceability refresh — `YouTube.BroadcastRemoved`
 
-- Rechecked the current official draft-04 WebSocket schema. Root and nested broadcast definitions contain no `required` arrays; rendered required labels are not JSON Schema requiredness.
-- Confirmed nullable `broadcast`, nullable string resource fields, five timestamp-like string fields without a declared date-time format, nullable string-array `tags`, and boolean `isTest`.
-- Corrected the event context label and marked every provider-supplied broadcast value untrusted, not only title and description.
-- Added adversarial regressions for prompt-injection-shaped metadata, nullability, malformed types, undeclared properties and requiredness guidance. Tests added but not executed.
+- Re-opened the exact official event page and corrected the earlier schema assumption: it explicitly says **No Schema Available**, defines no properties, and supplies only a generic envelope/data logging example.
+- The empty schema/example objects and sibling YouTube broadcast event schemas do not establish this event's payload contract. Action trigger variables are not WebSocket payload schema.
+- Removed all payload extraction and schema-based guidance. Exact-source handling now ignores the entire data object and keeps the event opaque and silent; no broadcast fields, test state, timestamps, human identities or roles are inferred.
+- Replaced schema-based regressions with adversarial tests for populated, malformed, null and scalar payloads, prompt-injection content, exact source isolation and no sibling-contract inheritance. Tests added but not executed.
 
 
 #### Field-level traceability refresh — `YouTube.BroadcastStarted`
@@ -9697,7 +9696,7 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Reconciled the helper against the complete schema: every retained provider-controlled field including identifiers, timestamps, tags and `isTest` is labelled untrusted; URL/email-shaped strings are redacted; timestamp strings are not parsed; string and tag bounds remain enforced. No actor/person roles are defined; channel/broadcast identifiers remain resource context only.
 - Added adversarial regressions for URL/email redaction, unformatted timestamp preservation, optional empty payload, all-field trust labelling and existing malformed/bounds/source-isolation coverage. JSONSchemaFaker sample is synthetic, not a live packet.
 - Tests added/updated but not executed; no live packet acceptance is claimed.
-- **Next sequential field-level audit reconciliation:** `YouTube.BroadcastRemoved`.
+- **Next sequential field-level audit reconciliation:** `YouTube.BroadcastStarted`.
 
 
 
@@ -9708,4 +9707,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Reconciled the helper to the exact schema. Every retained provider-controlled value, including all resource identifiers, metadata, timestamps, tags and `isTest`, is explicitly labelled untrusted. URL/email-shaped text is redacted; timestamp strings are not parsed; string and tag bounds remain enforced. No human identity is defined and no creator, owner, moderator, viewer or broadcaster role is inferred.
 - Added adversarial regressions for URL/email redaction, unformatted timestamp preservation, optional empty payloads and all-field trust labelling. Existing malformed/nullability, role isolation, bounds and source isolation coverage retained. JSONSchemaFaker sample is synthetic, not a live packet.
 - Tests added/updated but not executed; no live packet acceptance is claimed.
-- **Next sequential field-level audit reconciliation:** `YouTube.BroadcastRemoved`.
+- **Next sequential field-level audit reconciliation:** `YouTube.BroadcastStarted`.
+
+
+
+### V1.3 field-level audit reconciliation — `YouTube.BroadcastRemoved`
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/broadcast-removed
+- **Critical schema-disposition correction:** the page explicitly states `No Schema Available`, lists no properties, and its schema/example blocks are empty objects. Only a generic client example logging the event envelope and `data` is published. There are no documented payload fields, types, nullability, required fields, nested definitions, additional-property policy or identity roles.
+- Removed the prior unsupported `YouTubeGenericBroadcastEvent` assumption from this event's helper, dedicated guidance, tests and roadmap disposition. The exact YouTube/BroadcastRemoved contract now ignores the entire `data` object and remains opaque and silent. Sibling broadcast event schemas, Action trigger variables and generated examples are not substitutes.
+- Added adversarial regressions proving populated, null, malformed and scalar payloads all remain identical and opaque; prompt-injection-shaped values and plausible identity/resource fields never leak; no sibling schema is inherited. Tests added/updated but not executed.
+- **Next sequential field-level audit reconciliation:** `YouTube.BroadcastStarted`.
