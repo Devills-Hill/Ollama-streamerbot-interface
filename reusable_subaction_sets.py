@@ -194,12 +194,13 @@ class ReusableSubactionSetStore:
             fingerprint = hashlib.sha256(active_bytes).hexdigest()
             if not secrets.compare_digest(fingerprint, expected_fingerprint):
                 raise RuntimeError("conflict")
-            try:
-                self._read()
-            except (OSError, ValueError):
-                pass
-            else:
-                raise ValueError("Active reusable-set storage is healthy; recovery is not permitted.")
+            if self.path.exists():
+                try:
+                    self._read()
+                except (OSError, ValueError):
+                    pass
+                else:
+                    raise ValueError("Active reusable-set storage is healthy; recovery is not permitted.")
             backup = ReusableSubactionSetStore(self.backup_path).snapshot()
             encoded = json.dumps(backup, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             self._write(backup, preserve_current=False)
