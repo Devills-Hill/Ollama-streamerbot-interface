@@ -3109,3 +3109,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Preserve the startup-validated journal when NativeActionService recreates its owned scheduler after Stop/Start; an unavailable sentinel remains attached and admission-closed instead of silently creating an unjournaled scheduler.
 - [x] Add regression coverage for both healthy and unavailable journal identity across in-process scheduler recreation, including rejection of work after restart with an unavailable journal.
+
+- [x] Before restoration, verify the live runtime scheduler references the exact unavailable journal sentinel; reject restoration if the runtime is attached to any other journal.
