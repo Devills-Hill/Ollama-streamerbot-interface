@@ -1452,3 +1452,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Preserve unsaved drafts by refusing imports while the editor has dirty changes.
 - [x] Add regression coverage for round trips, conflicts, schema rejection, revision conflicts and UI/API wiring.
 - [ ] Run focused Python tests and browser-check export, import, conflict policies, target-group retargeting and stale-revision handling. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+ 
+### Native Actions — action-group import preview and validation report — December 23, 2026
+
+- [x] Add a read-only preview operation that runs the same action-definition validators as import.
+- [x] Report source and destination groups, revision, conflict policy, and add/replace/skip counts.
+- [x] Show per-action name, stable ID, enabled state, trigger count, top-level sub-action count and planned outcome.
+- [x] Reject invalid schema, duplicate IDs, mixed group membership, unsupported definitions and capacity overflow before any write.
+- [x] Keep preview read-only and bind final import to the exact revision observed during preview.
+- [x] Require a deliberate Apply import click after the operator has reviewed the rendered report; Cancel leaves storage unchanged.
+- [x] Add focused storage and dashboard/API regression tests.
+- [ ] Run focused Python tests and browser-check preview rendering, cancel, apply and stale-revision behavior. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
