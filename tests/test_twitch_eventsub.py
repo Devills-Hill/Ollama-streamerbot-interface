@@ -416,6 +416,17 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
 
+    def test_broadcaster_subscription_failure_does_not_break_bot_eventsub(self):
+        class FailingBroadcasterSubscriptions:
+            def subscribe_reward_redemptions(self, **kwargs):
+                raise RuntimeError("private token failure")
+        self.client.broadcaster_subscription_client = FailingBroadcasterSubscriptions()
+        result = self.client._subscribe("session-1")
+        self.assertEqual(self.subscriptions.sessions[0]["bot_user_id"], "bot-1")
+        self.assertEqual(self.client.broadcaster_subscriptions_status, "unavailable")
+        self.assertEqual(result["broadcaster_subscriptions"]["status"], "unavailable")
+        self.assertEqual(result["broadcaster_subscriptions"]["reason"], "RuntimeError")
+
     def test_stop_is_safe_when_called_from_worker_thread(self):
         self.client._thread = threading.current_thread()
         self.client.stop()
