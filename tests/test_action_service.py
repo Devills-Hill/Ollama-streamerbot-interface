@@ -609,3 +609,46 @@ class NativeActionServiceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
+    def test_offline_event_runs_only_opted_in_local_only_actions(self):
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            local = definition()
+            local["triggers"] = [{"id": "offline", "type": "stream.offline", "enabled": True, "config": {}}]
+            local["options"]["offline_safe"] = True
+            local["subactions"] = [{"id": "log", "type": "log.write", "enabled": True,
+                "name": "Log", "config": {"message": "offline", "level": "info"}}]
+            store.save(local, 0)
+            unsafe = definition()
+            unsafe["id"] = "unsafe"
+            unsafe["triggers"] = [{"id": "offline-unsafe", "type": "stream.offline", "enabled": True, "config": {}}]
+            unsafe["options"]["offline_safe"] = True
+            unsafe["subactions"] = [{"id": "send", "type": "chat.send", "enabled": True,
+                "name": "Send", "config": {"message": "must not send", "platform": "twitch"}}]
+            store.save(unsafe, 1)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.offline",
+                    channel_id="channel-1", actor_id=None, occurred_at=None, delivery_id="offline-1", data={})
+                jobs = service.dispatch_event(event, safety_check=lambda: True)
+                self.assertEqual(len(jobs), 1)
+                deadline = time.monotonic() + 2
+                while time.monotonic() < deadline:
+                    job = next((item for item in service.snapshot()["jobs"] if item["id"] == jobs[0]), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(job["status"], "completed")
+                self.assertFalse(any(item["action_id"] == "unsafe" for item in service.snapshot()["jobs"]))
+            finally:
+                service.shutdown()
+
+    def test_offline_safe_rejects_nested_action_run_and_unknown_steps(self):
+        action = definition()
+        action["options"]["offline_safe"] = True
+        action["subactions"] = [{"id": "nested", "type": "action.run", "enabled": True,
+            "name": "Nested", "config": {"action_id": "other"}}]
+        self.assertFalse(NativeActionService._offline_safe_definition(action))
