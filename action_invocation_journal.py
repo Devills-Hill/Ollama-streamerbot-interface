@@ -430,7 +430,9 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
 
 
 def journal_restore_preview(directory: str | Path, active_path: str | Path, filename: str) -> dict[str, Any]:
-    """Bind a restore preview to both evidence bytes and current active-file bytes."""
+    """Bind a restore preview to a private repair candidate and active-file bytes."""
+    if not isinstance(filename, str) or not filename.endswith(".candidate"):
+        raise ValueError("Only a separate repair candidate can be previewed for restoration.")
     evidence = inspect_journal_evidence(directory, filename)
     target = Path(active_path)
     try:
@@ -468,6 +470,8 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
     The evidence copy is never modified. The caller must restart the application;
     the current in-memory unavailable scheduler is never hot-swapped.
     """
+    if not isinstance(filename, str) or not filename.endswith(".candidate"):
+        raise ValueError("Only a separate repair candidate can be installed.")
     preview = inspect_journal_evidence(directory, filename)
     if preview["sha256"] != expected_evidence_sha256:
         raise ValueError("Journal evidence changed after preview.")
