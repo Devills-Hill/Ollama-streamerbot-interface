@@ -80,3 +80,5 @@
 - Tests added but not run. No builds, runtime validation, deployments or GitHub Actions. Next: YouTube.PollStarted.
 
 - V1.3 `YouTube.PollStarted` field-level audit: revalidated the exact `YouTubeGenericPollEvent` schema, nullable resource boundaries, absent machine-readable required arrays, string-only timestamps and integer/boolean types. Fixed missing `UNTRUSTED` labels on poll totals and option votes; added exhaustive retained-field regression coverage. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next: `YouTube.PollUpdated`.
+
+- V1.3 `YouTube.PollUpdated` field-level audit: revalidated the exact `YouTubeGenericPollEvent` schema, nullability, absent machine-readable required arrays, string-only timestamps and integer/boolean types. Confirmed all retained poll and broadcast fields already carry `UNTRUSTED`; no production policy change was necessary. Added exhaustive field-level regression coverage, including negative integers and URL/email redaction. Tests not run; no builds, runtime checks, deployments or GitHub Actions. Next: `YouTube.PresentViewers`.
