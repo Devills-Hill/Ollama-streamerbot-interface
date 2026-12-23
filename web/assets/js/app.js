@@ -6337,7 +6337,8 @@ void initialiseDashboardAccess();
     })
    });
    if(outboxPreviewResult)outboxPreviewResult.textContent=JSON.stringify(result,null,2);
-   if(outboxRestoreStatus)outboxRestoreStatus.textContent="Restored. Active outbox evidence: "+result.active_backup.filename+" · SHA-256 "+result.active_backup.sha256+". Pending delivery was not replayed; restart required.";
+   const activeBackup=result.active_backup;
+   if(outboxRestoreStatus)outboxRestoreStatus.textContent="Restored. "+(activeBackup?("Active outbox evidence: "+activeBackup.filename+" · SHA-256 "+activeBackup.sha256+". "):"There was no pre-existing active outbox file to preserve. " )+"Pending delivery was not replayed; restart required.";
    clearOutboxRestorePreview();
    await refreshCheckpointDeliveryStatus();
   }catch(error){
