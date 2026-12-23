@@ -415,7 +415,12 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/backup", script)
         self.assertIn("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", script)
         self.assertIn("/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", script)
+        self.assertIn("There was no pre-existing active outbox file to preserve", script)
         self.assertIn("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_URL", compose)
+        runbook = (root / "docs" / "RECOVERY_CHECKPOINT_OUTBOX_RUNBOOK.md").read_text(encoding="utf-8")
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("## If the outbox is unavailable or restore durability is uncertain", runbook)
+        self.assertIn("checkpoint outbox operator runbook", readme)
         self.assertIn("RECOVERY_AUDIT_CHECKPOINT_WEBHOOK_SECRET", env_example)
 
     def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
