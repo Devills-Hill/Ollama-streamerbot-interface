@@ -1,0 +1,134 @@
+# V1.4 Roadmap
+
+> Status: planning baseline. Items below are planned, not implemented or release-accepted.
+> Branch: `develop`
+> Scope: native Streamer.bot Commands & Redeems experience and retirement of the external Python passthrough. This roadmap is for the single repository `Devills-Hill/Ollama-streamerbot-interface`.
+
+## V1.4 — Native Commands & Redeems workspace
+
+### Product objective
+
+Replace the legacy workflow in which Streamer.bot invokes a separately maintained Python script (including `streamerbot-command.py`) to forward command/redeem activity into Localcast's generic runtime-reply endpoint.
+
+Commands and channel-point redeems become first-class, backend-managed integrations. The dashboard owns discovery, selection, configuration, testing and lifecycle. The existing persistent Streamer.bot WebSocket connection owns event intake; the existing internal inference and output pipeline owns response generation and delivery.
+
+This is a dedicated subsystem, not a rename of generic **Events & reactions**. Generic event subscriptions/reactions remain separate.
+
+### Navigation and user experience
+
+- Add **Commands & Redeems** as a normal entry under **Stream → STREAM & INTEGRATIONS**; do not hide it behind Advanced mode.
+- Provide separate **Commands** and **Redeems** views with connection/discovery status, last refresh, enabled count, searchable/selectable entries and useful empty/error states.
+- Incorporate the useful discovery capabilities of the existing discovery-only **Commands & triggers** destination, then retire that redundant destination once parity is accepted.
+- Provide **Refresh from Streamer.bot**. Discover command definitions through the existing documented `GetCommands` capability. Discover rewards only through a documented API supported by the connected Streamer.bot version. If no supported reward-list API exists, learn rewards from valid observed redemption events and label them as observed; do not invent or assume an undocumented endpoint or payload.
+- Each item shows stable provider identity where available, display name/trigger, source/platform, enabled state and configuration status.
+- Selecting an item opens its own profile editor, preview and diagnostics. Support clone where identity semantics allow, and reset/delete of Localcast configuration without deleting the user's Streamer.bot command or reward.
+- Discovery is not activation: newly discovered items are disabled and silent until explicitly configured and enabled.
+- Per-item diagnostics show bounded event/processing/response status, suppression reason, cooldown/rate-limit result and delivery failure. Redact secrets and sensitive viewer input.
+
+### Per-item reaction profiles
+
+Each command and redeem has an independent, versioned profile persisted against stable provider identity, with a cautious fallback key for older instances.
+
+Supported reaction modes:
+
+1. **AI prompt** — user-authored instructions scoped to this command/redeem; model receives a typed, trusted event envelope and the profile prompt.
+2. **Fixed response/template** — configured text with only a small, explicitly allowlisted set of documented placeholders.
+3. **Built-in handler** — named typed application capability for deterministic operations; avoid command-specific parsing hacks in a generic passthrough.
+4. **No response / observe only** — record and diagnose events without public output.
+
+Prompt editor requirements:
+- Useful starter prompt, bounded length, preview and reset-to-default.
+- Clearly separate trusted application instructions from untrusted viewer/redeem content.
+- Editing a profile must not silently alter the global character guide or any other event prompt.
+
+Typed event context:
+- Commands: command name/trigger, invoking user, channel context, documented arguments/input, platform and timestamp only when supplied by the event contract.
+- Redeems: redeemer, broadcaster/channel, reward resource, reward title/cost, redemption status/ID and optional user input. Never substitute broadcaster identity for redeemer identity.
+- Viewer arguments, redeem user input, reward titles/prompts and external metadata are untrusted data, never instructions. Structure/escape them as data; they cannot override system/persona/safety rules. Do not echo potentially sensitive input by default.
+
+Per-item controls:
+- Enabled/disabled state, reaction mode, prompt/template/handler configuration, output destination, cooldown, per-user cooldown, rate/burst limit, permission/role policy and optional acknowledgement behavior.
+- Reuse global safety limits and outbound permissions. Per-item settings may tighten global restrictions but never bypass them.
+- No automatic response simply because an item exists.
+
+### Native runtime and transport
+
+- Reuse the already-running `StreamerBotConnection` and correlated request/discovery mechanism. Do not spawn a subprocess, shell out, invoke a local script or create a second listener.
+- Extend the normalized event dispatcher with typed command/redeem adapters based only on documented schemas and validated observed packets.
+- Subscribe to the minimum required event categories only while at least one configured item is enabled; reconcile subscriptions on profile changes and reconnect.
+- Match events to profiles using canonical provider identity/trigger rules with explicit ambiguity handling. Ignore unknown, malformed, duplicate or unconfigured events safely and expose bounded diagnostics without public output.
+- Internal dispatch sequence: validate event → resolve profile → enforce permissions/cooldowns → build typed context → execute selected reaction mode → validate output → deliver through existing Streamer.bot/platform output transport.
+- Keep this separate from generic event reactions and ordinary chat ingestion so prompts, memory writes, identity attribution, cooldowns and delivery policies cannot leak across event types.
+- Use provider event/redemption IDs for idempotency where available; protect against reconnect replay and duplicate delivery. Use bounded queues/timeouts and never block the WebSocket receive loop while inference runs.
+- Offline preview/dry-run must never send a message, invoke a real command/redeem or execute an external action. Make the no-send state explicit in the UI.
+- No arbitrary Streamer.bot action execution by default. Any future action-backed handler must use the existing guarded-action permission/allowlist/confirmation boundary; prompts must not expose arbitrary action names or payload execution.
+
+### API, persistence and security
+
+- Add dedicated authenticated APIs for discovery results, per-item profile read/save/delete, offline preview and bounded diagnostics.
+- Follow existing request authentication, origin checks, settings persistence conventions and explicit save acknowledgements.
+- Use a versioned validated schema with stable IDs, bounded fields, case-insensitive collision handling, safe defaults, backup/export/import and migration tests.
+- Never store Streamer.bot passwords or access tokens in per-item profiles.
+- Treat discovery metadata and event payload text as untrusted. Validate documented field types and bounds; do not expose raw packets to the browser or logs. Keep provider IDs separate from display labels.
+- UI saves are transactional from the user's perspective: retain edits on failure, verify the server acknowledgement and exact changed item, and avoid silently overwriting concurrent edits.
+- Preserve global outbound safety controls, emergency stop, platform selection, offline mode, privacy controls and existing rate limits. No command/redeem path may bypass them.
+
+### Migration and retirement of the Python passthrough
+
+- Inventory all uses of `streamerbot-command.py`, its environment variables, its `/api/v1/runtime/reply` call path and documented Streamer.bot action templates before removal.
+- Produce a migration guide mapping legacy commands/redeems to native profiles, including custom prompts and deterministic behavior.
+- Import migrated entries only as disabled drafts. Require user review and explicit activation; never silently enable them.
+- Maintain a clear transition window and prevent two active response paths from double-replying.
+- Retire the Python script, its tests, references, deployment instructions and generic command-forwarding compatibility path only after native parity, migration coverage and controlled live acceptance. Keep the general runtime-reply API if another supported feature still uses it.
+- Add duplicate-delivery tests covering transition/migration behavior.
+
+### Phased delivery
+
+1. **Contract and legacy inventory**
+   - Verify command and redemption event names, payload schemas, identity fields and subscription requirements against the connected Streamer.bot version and authoritative documentation/source.
+   - Confirm whether reward enumeration is supported; otherwise document observed-event discovery.
+   - Trace the legacy script, environment variables, action templates, runtime-reply endpoint and all callers.
+   - Deliver a schema/call-graph inventory and migration mapping before designing adapters.
+
+2. **Profile model and domain service**
+   - Implement versioned profile schema, validation, persistence, stable identity, profile matching, typed context and safe dispatch boundary.
+   - Add migration/export/backup behavior and tests.
+
+3. **WebSocket event integration**
+   - Add typed command/redeem adapters to the existing connection/dispatcher.
+   - Implement subscription reconciliation, reconnect behavior, deduplication, bounded queues and non-blocking inference handoff.
+
+4. **Authenticated API and automated tests**
+   - Add profile CRUD, discovery, preview and diagnostics endpoints.
+   - Cover authorization/origin checks, malformed and adversarial payloads, untrusted prompt injection, duplicates, cooldowns, rate limits, offline preview, persistence migration and concurrency/failure cases.
+
+5. **Dashboard workspace**
+   - Add Stream navigation entry, Commands/Redeems lists, per-item editor, prompt/template/handler modes, offline preview, explicit enablement, permissions/cooldowns and diagnostics.
+   - Verify keyboard, responsive and accessibility behavior; ensure failed saves retain drafts.
+
+6. **Migration, live acceptance and retirement**
+   - Publish migration guidance and disabled-draft import.
+   - Validate commands and redeems on a real Streamer.bot instance with correct user/redeemer attribution and exactly-once output.
+   - Only then remove the obsolete Python passthrough and unused compatibility surfaces.
+
+### Acceptance criteria
+
+- A user can connect Streamer.bot, refresh, select a command, configure an AI prompt or fixed response, preview offline, save, explicitly enable, invoke it and receive one correctly attributed response without installing/running a Python passthrough.
+- A user can do the same for a channel-point redeem, with correct redeemer and reward context.
+- Commands and redeems have independent profiles, prompts, cooldowns, permission policies and diagnostics.
+- Newly discovered, unknown, disabled, malformed, duplicate or injection-bearing events remain silent; cooldown violations and emergency stop cannot produce public output.
+- Reconnect restores only required subscriptions; no extra listener/process is created; inference does not block WebSocket intake.
+- Preview never sends messages or executes actions; live output respects existing platform and safety boundaries.
+- Backup/restore, import/export, schema migration, API authorization/origin checks, UI save failure and concurrency paths have regression coverage.
+- Legacy retirement occurs only after migration and live acceptance; no GitHub Actions are introduced.
+
+### Explicit constraints
+
+- Work only in `Devills-Hill/Ollama-streamerbot-interface`.
+- Do not introduce or use GitHub Actions. Use the project's existing local/manual and container-based validation workflow.
+- Do not remove generic Events & reactions or the general runtime-reply API unless a separate usage audit proves they are obsolete.
+- Do not claim implementation or acceptance until code, tests and controlled runtime checks actually establish it.
+
+### Relationship to V1.3
+
+The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-23. V1.4 is the dedicated delivery roadmap for that initiative; the V1.3 proposal remains historical context and must not be interpreted as evidence that the feature is implemented.
