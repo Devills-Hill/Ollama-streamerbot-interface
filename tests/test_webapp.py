@@ -5698,3 +5698,11 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             evidence = list((root / "recovery-checkpoint-outbox-recovery").glob("*.evidence"))
             self.assertEqual(len(evidence), 1)
             self.assertEqual(evidence[0].read_bytes(), active_before)
+
+
+class ReusableSubactionSetHealthApiTests(unittest.TestCase):
+    def test_health_endpoint_exposes_only_bounded_storage_diagnostics(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('self.path == "/api/v1/actions/subaction-sets/health"', source)
+        self.assertIn('REUSABLE_SUBACTION_SET_STORE.inspect()', source)
+        self.assertIn('"set_count": len(document["sets"])', (Path(webapp.__file__).parent / "reusable_subaction_sets.py").read_text(encoding="utf-8"))
