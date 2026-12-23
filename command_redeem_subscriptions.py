@@ -45,7 +45,7 @@ def plan_native_command_subscriptions(
         isinstance(profile, dict)
         and profile.get("kind") == "command"
         and profile.get("enabled") is True
-        and profile.get("reaction_mode") != "observe_only"
+        and profile.get("mode") != "observe_only"
         for profile in profiles
     )
     if not enabled or not _has_command_triggered(event_catalog):
