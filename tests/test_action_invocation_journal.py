@@ -1070,7 +1070,26 @@ class JournalRestoreStrictValidationTests(unittest.TestCase):
 
 
 
-class JournalRestoreBackupBoundaryTests(JournalValidatedRestoreTests):
+class JournalRestoreBackupBoundaryTests(unittest.TestCase):
+    def _fixture(self, root):
+        active = root / "native_action_invocations.json"
+        active.write_text("corrupt original")
+        source = root / "candidate.json"
+        document = {
+            "schema_version": 1,
+            "revision": 7,
+            "records": [
+                {"job_id": "job-pending", "action_id": "action-a", "queue_id": "default",
+                 "status": "pending", "created_at": "2026-12-23T10:00:00Z", "updated_at": "2026-12-23T10:00:00Z"},
+                {"job_id": "job-done", "action_id": "action-b", "queue_id": "default",
+                 "status": "completed", "created_at": "2026-12-23T10:00:00Z", "updated_at": "2026-12-23T10:01:00Z"},
+            ],
+        }
+        original = json.dumps(document, separators=(",", ":")).encode()
+        source.write_bytes(original)
+        evidence = preserve_corrupt_journal_evidence(source)
+        return active, evidence, original
+
     def test_backup_directory_sync_failure_aborts_before_replacement(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
