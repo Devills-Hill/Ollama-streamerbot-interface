@@ -3514,11 +3514,11 @@ class NativeActionUndoRedoTests(unittest.TestCase):
 class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
     def test_reusable_set_mutations_are_serialized_and_controls_keep_access_gate(self):
         script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertIn("setsWriteInFlight:false", script)
+        self.assertIn("setsWriteInFlight:false,setsLoadGeneration:0", script)
         self.assertIn("const withSubactionSetWrite=async operation=>", script)
         self.assertIn("if(state.setsWriteInFlight)", script)
-        self.assertIn("state.setsWriteInFlight=true;renderSubactionSets()", script)
-        self.assertIn("finally{state.setsWriteInFlight=false;renderSubactionSets()}", script)
+        self.assertIn("state.setsWriteInFlight=true;state.setsLoadGeneration++;renderSubactionSets()", script)
+        self.assertIn("finally{state.setsWriteInFlight=false;state.setsLoadGeneration++;renderSubactionSets()}", script)
         for listener in (
             "withSubactionSetWrite(saveSelectedSubactionSet)",
             "withSubactionSetWrite(saveSelectedStepsAsSet)",
@@ -3530,6 +3530,21 @@ class NativeActionReusableSetConcurrencyTests(unittest.TestCase):
         self.assertIn("const canEditSets=hasDashboardSession()&&!state.setsWriteInFlight", script)
         self.assertIn("byId(\"actions-insert-subaction-set\").disabled=!canEditSets", script)
         self.assertIn("byId(\"actions-delete-subaction-set\").disabled=!canEditSets", script)
+
+
+    def test_reusable_set_refresh_ignores_stale_responses_and_write_overlap(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("if(state.setsWriteInFlight)return;", script)
+        self.assertIn("const generation=++state.setsLoadGeneration;", script)
+        self.assertIn("if(generation!==state.setsLoadGeneration||state.setsWriteInFlight)return;", script)
+        self.assertIn("if(generation===state.setsLoadGeneration&&!state.setsWriteInFlight)", script)
+        self.assertIn('if(!Number.isInteger(data.revision)||!Array.isArray(data.sets))throw new Error("Invalid reusable-set response.")', script)
+
+    def test_reusable_set_writes_invalidate_in_flight_refreshes(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("state.setsWriteInFlight=true;state.setsLoadGeneration++", script)
+        self.assertIn("state.setsWriteInFlight=false;state.setsLoadGeneration++", script)
+        self.assertIn("state.setsRevision=data.revision;state.sets=data.sets", script)
 
 
 class NativeActionClipboardTests(unittest.TestCase):
