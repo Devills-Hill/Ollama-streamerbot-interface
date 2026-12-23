@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import tempfile
+import tempfile\nimport os
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -348,3 +348,52 @@ class ReusableSubactionSetElseBranchTests(unittest.TestCase):
         normalized = validate_subaction_set(value)
         branch = normalized["subactions"][1]
         self.assertEqual(branch["else_children"][0]["children"][0]["id"], "else-delay")
+
+
+class ReusableSubactionSetInspectionTests(unittest.TestCase):
+    def test_inspection_distinguishes_missing_and_healthy_without_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            store = ReusableSubactionSetStore(path)
+            self.assertEqual(store.inspect()["status"], "missing")
+            store.save(sample_set(), 0)
+            report = store.inspect()
+            self.assertEqual(report["status"], "healthy")
+            self.assertEqual(report["revision"], 1)
+            self.assertEqual(report["set_count"], 1)
+            self.assertNotIn("sets", report)
+            self.assertNotIn("name", report)
+
+    def test_inspection_reports_corruption_without_modifying_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            path.write_text("{damaged", encoding="utf-8")
+            before = path.read_bytes()
+            report = ReusableSubactionSetStore(path).inspect()
+            self.assertEqual(report["status"], "corrupt")
+            self.assertEqual(path.read_bytes(), before)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX file modes required")
+    def test_inspection_rejects_broad_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            path.write_text('{"schema_version":1,"revision":0,"sets":[]}', encoding="utf-8")
+            path.chmod(0o644)
+            self.assertEqual(ReusableSubactionSetStore(path).inspect()["status"], "unsafe_permissions")
+
+    def test_inspection_rejects_symlink_without_following_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "target.json"
+            target.write_text('{"schema_version":1,"revision":0,"sets":[]}', encoding="utf-8")
+            link = Path(directory) / "sets.json"
+            link.symlink_to(target)
+            self.assertEqual(ReusableSubactionSetStore(link).inspect()["status"], "unsafe_file_type")
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                ReusableSubactionSetStore(link).snapshot()
+
+    def test_inspection_reports_oversized_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            path.write_bytes(b" " * (reusable_subaction_sets.MAX_BUNDLE_BYTES + 64 * 1024 + 1))
+            path.chmod(0o600)
+            self.assertEqual(ReusableSubactionSetStore(path).inspect()["status"], "oversized")
