@@ -5716,6 +5716,29 @@ void initialiseDashboardAccess();
  });
  document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshActionHistory());
 
+ const moderationAuditRoot=$("actions-moderation-audit-list");
+ const moderationAuditStatus=$("actions-moderation-audit-status");
+ const refreshModerationAudit=async()=>{
+  if(!moderationAuditRoot)return;
+  if(moderationAuditStatus)moderationAuditStatus.textContent="Loading…";
+  try{
+   const data=await api("/api/v1/actions/moderation-audit?limit=100");
+   moderationAuditRoot.replaceChildren();
+   const records=Array.isArray(data.records)?data.records:[];
+   if(!records.length){moderationAuditRoot.textContent="No moderation attempts have been recorded."; }
+   for(const record of records){
+    const row=document.createElement("article");row.className="card";
+    const heading=document.createElement("strong");heading.textContent=(record.operation||"Moderation")+" · "+(record.status||"unknown");
+    const detail=document.createElement("p");detail.className="muted";
+    detail.textContent=(record.timestamp||"")+(record.target_fingerprint?" · target fingerprint "+record.target_fingerprint:"");
+    row.append(heading,detail);moderationAuditRoot.append(row);
+   }
+   if(moderationAuditStatus)moderationAuditStatus.textContent=(data.retained||0)+" retained · maximum "+(data.retention_limit||500);
+  }catch(error){if(moderationAuditStatus)moderationAuditStatus.textContent="Audit unavailable: "+error.message}
+ };
+ $("actions-moderation-audit-refresh")?.addEventListener("click",()=>void refreshModerationAudit());
+ document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshModerationAudit());
+
  // Native queue and pending-job inspection. Enqueue remains runtime-owned;
  // this UI only controls queues and cancels jobs already submitted internally.
  const queueRoot=$("actions-queue-list"),pendingRoot=$("actions-pending-list");
