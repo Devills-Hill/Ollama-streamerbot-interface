@@ -527,8 +527,12 @@ class RecoveryCheckpointOutbox:
 class UnavailableRecoveryCheckpointOutbox:
     """Fail-closed sentinel that keeps dashboard diagnostics available."""
 
-    def __init__(self, category):
+    def __init__(self, category, path=None):
         self.category = category if category in {"storage_unavailable", "integrity_or_schema_error"} else "unavailable"
+        self.path = Path(path) if path is not None else None
+        self._restore_restart_required = False
+        self._restore_degraded = False
+        self._lock = threading.RLock()
 
     def enqueue(self, checkpoint):
         raise OSError("Recovery checkpoint outbox is unavailable.")
@@ -545,13 +549,167 @@ class UnavailableRecoveryCheckpointOutbox:
     def export_backup(self):
         raise OSError("Recovery checkpoint outbox is unavailable.")
 
+    def _active_snapshot(self):
+        import hashlib
+        if self.path is None:
+            raise OSError("Recovery checkpoint outbox path is unavailable.")
+        try:
+            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        except FileNotFoundError:
+            return None, {"exists": False, "sha256": None, "size_bytes": 0}
+        try:
+            before = os.fstat(fd)
+            if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_BYTES:
+                raise OSError("Active checkpoint outbox is unsafe or oversized.")
+            if os.name == "posix" and stat.S_IMODE(before.st_mode) & 0o077:
+                raise OSError("Active checkpoint outbox permissions are too broad.")
+            with os.fdopen(fd, "rb") as handle:
+                fd = -1
+                raw = handle.read(MAX_BYTES + 1)
+                after = os.fstat(handle.fileno())
+            if (len(raw) > MAX_BYTES or len(raw) != before.st_size
+                    or (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+                    != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
+                raise OSError("Active checkpoint outbox changed during inspection.")
+            return raw, {"exists": True, "sha256": hashlib.sha256(raw).hexdigest(), "size_bytes": len(raw)}
+        finally:
+            if fd >= 0:
+                os.close(fd)
+
     def preview_restore(self, backup):
-        raise OSError("Recovery checkpoint outbox is unavailable.")
+        import hashlib
+        document, backup_id = RecoveryCheckpointOutbox._validate_backup(backup)
+        with self._lock:
+            if self._restore_degraded or self._restore_restart_required:
+                raise OSError("Outbox recovery already requires a fresh process.")
+            raw, active = self._active_snapshot()
+            material = {"backup_id": backup_id, "active": active, "active_state": "unavailable"}
+            preview_id = hashlib.sha256(RecoveryCheckpointOutbox._canonical(material)).hexdigest()
+            return {
+                "preview_id": preview_id, "backup_id": backup_id,
+                "active_revision": None, "backup_revision": document["revision"],
+                "active_pending": None, "backup_pending": document["pending"] is not None,
+                "backup_history_count": len(document["history"]),
+                "backup_history_states": {
+                    state: sum(1 for entry in document["history"] if entry["state"] == state)
+                    for state in ("delivered", "exhausted")
+                },
+                "active_sha256": active["sha256"], "active_size_bytes": active["size_bytes"],
+                "active_file_exists": active["exists"],
+                "active_outbox_state": "unavailable",
+                "restore_sha256": hashlib.sha256(RecoveryCheckpointOutbox._canonical(document)).hexdigest(),
+                "replayed": False, "evidence_preservation_required": active["exists"],
+            }
 
     def restore_backup(self, backup, preview_id, confirmed=False):
-        raise OSError("Recovery checkpoint outbox is unavailable.")
+        import hashlib
+        import hmac
+        import secrets
+        if confirmed is not True:
+            raise ValueError("Explicit operator confirmation is required.")
+        if not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
+            raise ValueError("Restore preview identifier is invalid.")
+        document, _ = RecoveryCheckpointOutbox._validate_backup(backup)
+        with self._lock:
+            if self.path is None or self._restore_degraded or self._restore_restart_required:
+                raise OSError("Outbox recovery cannot proceed in the current process.")
+            preview = self.preview_restore(backup)
+            if not hmac.compare_digest(preview["preview_id"], preview_id):
+                raise RuntimeError("Unavailable outbox restore preview is stale.")
+            active_bytes, active = self._active_snapshot()
+            backup_name = None
+            if active_bytes is not None:
+                recovery_dir = self.path.parent / "recovery-checkpoint-outbox-recovery"
+                try:
+                    recovery_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+                except FileExistsError:
+                    pass
+                info = recovery_dir.lstat()
+                if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+                    raise OSError("Outbox recovery directory is unsafe.")
+                if os.name == "posix" and stat.S_IMODE(info.st_mode) & 0o077:
+                    raise OSError("Outbox recovery directory permissions are too broad.")
+                backup_name = "recovery-checkpoint-outbox-pre-restore-" + secrets.token_hex(8) + ".evidence"
+                backup_path = recovery_dir / backup_name
+                fd = os.open(backup_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                try:
+                    with os.fdopen(fd, "wb") as handle:
+                        fd = -1
+                        handle.write(active_bytes)
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                finally:
+                    if fd >= 0:
+                        os.close(fd)
+                dfd = os.open(recovery_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    os.fsync(dfd)
+                finally:
+                    os.close(dfd)
+                if self._active_snapshot()[1] != active:
+                    raise RuntimeError("Unavailable active outbox changed after evidence preservation.")
+            # Publish the already validated, normalized document through a
+            # same-directory temporary file; the damaged source is never parsed,
+            # truncated or modified before its evidence copy is durable.
+            parent = self.path.parent
+            parent.mkdir(parents=True, exist_ok=True)
+            payload = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\\n").encode()
+            if len(payload) > MAX_BYTES:
+                raise ValueError("Restored outbox exceeds its storage limit.")
+            fd, temp_name = tempfile.mkstemp(prefix=".recovery-checkpoint-outbox-restore-", dir=str(parent))
+            try:
+                if os.name == "posix":
+                    os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "wb") as handle:
+                    fd = -1
+                    handle.write(payload)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                if self._active_snapshot()[1] != active:
+                    raise RuntimeError("Unavailable active outbox changed before installation.")
+                os.replace(temp_name, self.path)
+                dfd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    os.fsync(dfd)
+                finally:
+                    os.close(dfd)
+            except OSError:
+                self._restore_degraded = True
+                self._restore_restart_required = True
+                raise
+            finally:
+                if fd >= 0:
+                    os.close(fd)
+                try:
+                    os.unlink(temp_name)
+                except FileNotFoundError:
+                    pass
+            self._restore_restart_required = True
+            return {
+                "restored": True, "revision": document["revision"],
+                "active_backup": ({
+                    "filename": backup_name, "size_bytes": len(active_bytes),
+                    "sha256": hashlib.sha256(active_bytes).hexdigest(),
+                } if active_bytes is not None else None),
+                "replaced_unavailable_outbox": True,
+                "replayed": False, "restart_required": True,
+            }
 
     def snapshot(self):
+        return {
+            "status": "degraded" if self._restore_degraded else ("restored_restart_required" if self._restore_restart_required else "unavailable"),
+            "category": self.category,
+            "revision": None,
+            "pending": None,
+            "history": [],
+            "history_retained": 0,
+            "max_attempts": MAX_ATTEMPTS,
+            "in_flight": False,
+            "restart_required": self._restore_restart_required,
+            "recovery_required": self._restore_degraded,
+        }
+
+    def _legacy_snapshot_removed(self):
         return {
             "status": "unavailable",
             "category": self.category,
