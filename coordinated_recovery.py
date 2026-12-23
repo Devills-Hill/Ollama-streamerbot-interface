@@ -107,6 +107,8 @@ def _build_coordinated_recovery_preview_locked(
             raise RecoveryAuditIntegrityError("Delivered outbox history is newer than the trusted anchor.")
 
     outbox_state = outbox.snapshot()
+    if outbox_state.get("process_lock") != "held":
+        raise RecoveryAuditIntegrityError("Exclusive checkpoint outbox ownership is unavailable; coordinated recovery is blocked.")
     if outbox_state.get("in_flight"):
         raise RecoveryAuditIntegrityError("Checkpoint delivery is in flight; coordinated recovery preview is blocked.")
     outbox_preview = outbox.preview_restore(outbox_backup)
