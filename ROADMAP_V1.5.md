@@ -884,3 +884,6 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add fixtures for request bodies, both event normalizers, WebSocket callback delivery, adapter mapping and runtime live/offline transitions.
 - [ ] Native adapter lifecycle still needs to be selected and started by the runtime. The current runtime startup still starts the compatibility transport; broadcaster-account configuration and provider selection must be implemented before native operation can replace it.
 - [ ] Offline-trigger execution remains blocked by the current live-stream action interlock and needs an explicit, narrowly scoped lifecycle safety policy. Tests are committed but not executed. No GitHub Actions.
+
+- [x] Harden lifecycle type parsing against non-string/unhashable JSON values and make trigger routing skip malformed action snapshots rather than raising.
+- [x] Add regression fixtures for malformed lifecycle types and malformed action snapshot structures.
