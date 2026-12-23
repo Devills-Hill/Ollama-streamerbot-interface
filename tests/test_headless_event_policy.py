@@ -15757,6 +15757,14 @@ def test_elgato_studio_recording_finished_is_opaque_and_source_isolated():
     )
     assert "OPAQUE EVENT: Elgato.StudioRecordingFinished" in result
     assert "no published WebSocket payload schema" in result
+    for phrase in (
+        "No Schema Available", "generic client subscription/logging example",
+        "no payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "generated JSONSchemaFaker examples", "sibling event contracts",
+        "not WebSocket payload schema", "opaque and silent",
+    ):
+        assert phrase in result
     for secret in (
         "True", "completed", "finished", "120", "private-recording.mp4",
         "/private/recording.mp4", "Private recording", "mp4", "4k",
