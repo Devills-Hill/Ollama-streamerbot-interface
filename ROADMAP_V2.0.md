@@ -4182,3 +4182,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Reject a deleted or type-changed target explicitly instead of silently inserting into the action root.
 - [x] Apply the guard consistently to regular add, quick-add, group creation and reusable-set insertion; valid root insertion remains unchanged.
 - [ ] Browser-check deleting or changing a targeted group/condition before adding a step, plus valid TRUE/ELSE/group/root insertion and reusable-set insertion. No GitHub Actions.
+
+
+## Native Actions — toolbar paste nested-destination correction — December 24, 2026
+
+- [x] Audit the global Paste Sub-action control separately from row-level paste and the add/quick-add/reusable-set insertion paths.
+- [x] Route toolbar paste through the shared one-shot insertion-target resolver so a selected group/TRUE or condition ELSE destination receives the pasted subtree.
+- [x] Preserve root paste when no nested target is selected and retain recursive fresh-ID regeneration through TRUE/ELSE descendants.
+- [ ] Browser-check toolbar paste at root and nested TRUE/ELSE/group destinations; save/reload and verify placement and ID uniqueness. No GitHub Actions.
