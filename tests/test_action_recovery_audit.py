@@ -376,6 +376,12 @@ class RecoveryAuditArchiveRecoveryTests(unittest.TestCase):
         with self.assertRaises(audit.RecoveryAuditIntegrityError):
             self.recovery.restore(self.archive, self.checkpoint, preview["preview_id"], confirmed=True)
 
+    def test_restore_refuses_to_replace_a_healthy_chain_already_containing_anchor(self):
+        self.active_path.write_bytes((self.root / "source-audit.jsonl").read_bytes())
+        self.active_path.chmod(0o600)
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.recovery.preview_restore(self.archive, self.checkpoint)
+
     def test_restore_requires_checkpoint_from_pinned_anchor(self):
         other = audit.RecoveryAuditStore(self.root / "other.jsonl")
         other.append("native_action_invocation_other_chain", {})
