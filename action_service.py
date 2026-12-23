@@ -31,6 +31,7 @@ class NativeActionService:
         executors: SubActionExecutorRegistry | None = None,
         chat_sender: Callable[[OutboundMessage, Callable[[], bool]], DeliveryResult] | None = None,
         moderation_timeout: Callable[[str, int, str, Callable[[], bool]], DeliveryResult] | None = None,
+        moderation_action: Callable[[str, str, str, Callable[[], bool]], DeliveryResult] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -48,6 +49,7 @@ class NativeActionService:
         self.trigger_router = NativeActionTriggerRouter()
         self.chat_sender = chat_sender
         self.moderation_timeout = moderation_timeout
+        self.moderation_action = moderation_action
 
     def _register_safe_native_executors(self) -> None:
         """Register deterministic, local-only primitives; no external side effects."""
@@ -73,6 +75,33 @@ class NativeActionService:
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the timeout.")
             return None
+
+        def moderation_action(operation: str, config: Mapping[str, Any], context: ExecutionContext,
+                              cancellation: threading.Event):
+            if cancellation.is_set() or not callable(self.moderation_action):
+                return StepExecutionOutcome("Moderation is unavailable or execution was cancelled.")
+            actor_id = context.arguments.snapshot().get("actor_id")
+            reason = config.get("reason", "")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256
+                    or not isinstance(reason, str) or not callable(safety_check)
+                    or safety_check() is not True):
+                return StepExecutionOutcome("Moderation target or runtime authorization is unavailable.")
+            try:
+                rendered_reason = interpolate_template(reason, context) if operation == "ban" else ""
+                result = self.moderation_action(operation, actor_id, rendered_reason, safety_check)
+            except Exception:
+                return StepExecutionOutcome("Twitch moderation operation failed safely.")
+            if not isinstance(result, DeliveryResult) or result.status != "sent":
+                detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
+                return StepExecutionOutcome(detail or "Twitch did not confirm the moderation operation.")
+            return None
+
+        def moderation_ban(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            return moderation_action("ban", config, context, cancellation)
+
+        def moderation_unban(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            return moderation_action("unban", config, context, cancellation)
 
         def set_variable(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
@@ -222,6 +251,8 @@ class NativeActionService:
             ("chat.send", send_chat),
             ("chat.reply", send_chat_reply),
             ("moderation.timeout", moderation_timeout),
+            ("moderation.ban", moderation_ban),
+            ("moderation.unban", moderation_unban),
             ("variable.set", set_variable),
             ("variable.increment", increment_variable),
             ("random.number", random_number),
