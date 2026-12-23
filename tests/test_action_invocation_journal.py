@@ -205,6 +205,34 @@ if __name__ == "__main__":
 
 
 
+class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
+    def test_startup_reports_orphaned_restore_temp_without_modifying_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            orphan = root / ".action-invocations-restore-crash.tmp"
+            payload = b'{"partial":"restore"}'
+            orphan.write_bytes(payload)
+            if os.name == "posix":
+                orphan.chmod(0o600)
+            journal = ActionInvocationJournal(root / "native_action_invocations.json")
+            recovery = journal.snapshot()["recovery"]["orphaned_restore_temps"]
+            self.assertEqual(recovery["status"], "detected")
+            self.assertEqual(recovery["count"], 1)
+            self.assertEqual(recovery["items"][0]["filename"], orphan.name)
+            self.assertEqual(recovery["items"][0]["category"], "unverified")
+            self.assertEqual(orphan.read_bytes(), payload)
+
+    def test_startup_bounds_orphan_restore_temp_inventory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for index in range(20):
+                (root / f".action-invocations-restore-{index}.tmp").write_bytes(b"x")
+            journal = ActionInvocationJournal(root / "native_action_invocations.json")
+            recovery = journal.snapshot()["recovery"]["orphaned_restore_temps"]
+            self.assertEqual(recovery["count"], 16)
+            self.assertEqual(len(recovery["items"]), 16)
+
+
 class JournalStartupStatusTests(unittest.TestCase):
     def test_clean_startup_is_explicitly_reported_as_completed(self):
         with tempfile.TemporaryDirectory() as directory:
