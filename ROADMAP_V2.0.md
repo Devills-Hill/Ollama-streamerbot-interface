@@ -4440,3 +4440,14 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Validate the exact confirmation and lowercase SHA-256 preview fingerprint at the API boundary; distinguish invalid requests, stale previews, healthy active stores and storage faults.
 - [x] Add regression coverage for bounded backup-copy failure behavior and API outage/error contracts.
 - [ ] Execute focused store/API tests and browser acceptance for lock contention, disk-full injection, interrupted active publication, corrupt backup and recovery retry. No GitHub Actions.
+
+
+## Native Actions — backup integrity classification and retryable recovery — December 24, 2026
+
+- [x] Inspect the last-known-good backup with lstat before opening; distinguish missing, unsafe file type, unsafe permissions, oversized, unreadable and corrupt states.
+- [x] Never follow a backup symlink during preview; unsafe backup metadata is reported without exposing file contents.
+- [x] Make evidence cleanup inode-aware so a failed evidence write cannot unlink a different file that raced into its pathname.
+- [x] Close an evidence descriptor if setup fails before ownership transfers to the file object.
+- [x] Preserve an existing verified evidence file and the damaged active file when recovery publication fails; allow a subsequent preview-confirmed retry.
+- [x] Add regression coverage for symlink and oversized backups, and recovery retry after simulated active-file publication failure.
+- [ ] Execute focused store/API tests and browser acceptance for backup corruption, evidence write interruption, failed restore retry and concurrent recovery. No GitHub Actions.
