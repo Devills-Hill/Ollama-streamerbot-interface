@@ -2988,3 +2988,13 @@ Safety invariant: a cancellation accepted before the runner begins prevents the 
 - [ ] Execute scheduler/journal shutdown tests locally, including graceful drain, immediate cancellation, repeated shutdown and non-cooperative worker timeout. No GitHub Actions.
 
 Shutdown distinction: graceful drain lets admitted work finish; immediate cancellation asks running work to stop cooperatively and prevents pending work from starting.
+
+
+### Native Actions — sticky journal degradation admission gate — December 23, 2026
+
+- [x] Reject new scheduler admissions whenever the durable invocation journal is degraded, including after a terminal-write failure that occurs after the runner has already executed.
+- [x] Preserve the completed in-memory outcome for the invocation whose terminal write failed; block subsequent invocations rather than continuing with an uncertain durable history.
+- [x] Add regression coverage proving a terminal journal write failure leaves the first runtime result visible, sets degraded health, and prevents a second runner from entering the queue.
+- [ ] Execute scheduler/journal tests locally and verify operator recovery/restart behavior after terminal persistence failure. No GitHub Actions.
+
+Safety invariant: once any journal write fails, the scheduler remains admission-closed for the lifetime of that scheduler instance. Restart must first reconcile durable pending/running records as interrupted; it must never replay them.
