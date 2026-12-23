@@ -43,6 +43,8 @@ from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
 from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
 from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
+from twitch_oauth_browser import (TwitchOAuthBrowserError, new_session_binding, read_session_binding, session_cookie_header, validate_redirect_uri)
+from twitch_user_oauth import TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
 from diagnostics import build_diagnostics
@@ -73,6 +75,10 @@ LOG = logging.getLogger("localcast-ai-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
 COMMAND_REDEEM_PROFILE_STORE = ProfileStore(DATA_DIR / "command_redeem_profiles.json")
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
+TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
+TWITCH_OAUTH_COOKIE_SECURE = os.environ.get("TWITCH_OAUTH_COOKIE_SECURE", "false").strip().lower() == "true"
+TWITCH_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(DATA_DIR)
+TWITCH_USER_OAUTH = TwitchUserOAuthClient(DATA_DIR)
 SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
 AUDIT_FILE = DATA_DIR / "audit.jsonl"
@@ -1902,13 +1908,17 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         LOG.info("%s - %s", self.address_string(), fmt % args)
 
-    def send_json(self, status: int, payload: dict):
+    def send_json(self, status: int, payload: dict, *, extra_headers: dict[str, str] | None = None):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        for name, value in (extra_headers or {}).items():
+            if name.casefold() != "set-cookie":
+                raise ValueError("Unsupported response header.")
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -2499,7 +2509,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Transfer-Encoding"):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -2539,6 +2549,40 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             payload = self.read_json_body()
+            if self.path == "/api/v1/twitch/oauth/connect":
+                try:
+                    origin = self.headers.get("Origin", "")
+                    parsed_origin = urlsplit(origin)
+                    parsed_host = urlsplit("//" + self.headers.get("Host", ""))
+                    if (not origin or parsed_origin.scheme != "http" or not parsed_origin.hostname
+                            or parsed_origin.path not in {"", "/"} or parsed_origin.query or parsed_origin.fragment
+                            or parsed_origin.username or parsed_origin.password or not parsed_host.hostname
+                            or parsed_origin.hostname.casefold() != parsed_host.hostname.casefold()
+                            or (parsed_origin.port or 80) != (parsed_host.port or 80)):
+                        raise TwitchOAuthBrowserError("Twitch authorization must be started from this local dashboard.")
+                    redirect_uri = validate_redirect_uri(TWITCH_OAUTH_REDIRECT_URI)
+                    parsed_redirect = urlsplit(redirect_uri)
+                    if (parsed_redirect.scheme != parsed_origin.scheme
+                            or parsed_redirect.hostname.casefold() != parsed_origin.hostname.casefold()
+                            or (parsed_redirect.port or 80) != (parsed_origin.port or 80)):
+                        raise TwitchOAuthBrowserError("Configured Twitch callback must match this dashboard origin.")
+                    try:
+                        binding = read_session_binding(self.headers.get_all("Cookie", []))
+                        set_cookie = False
+                    except TwitchOAuthBrowserError:
+                        binding = new_session_binding()
+                        set_cookie = True
+                    transaction = TWITCH_OAUTH_TRANSACTIONS.create(session_binding=binding)
+                    authorization_url = TWITCH_USER_OAUTH.authorization_url(
+                        redirect_uri=redirect_uri, state=transaction["state"],
+                        code_challenge=transaction["code_challenge"],
+                    )
+                    headers = {"Set-Cookie": session_cookie_header(binding, secure=TWITCH_OAUTH_COOKIE_SECURE)} if set_cookie else None
+                    append_audit_event("twitch_oauth_initiated")
+                    self.send_json(200, {"authorization_url": authorization_url, "expires_in": 600}, extra_headers=headers)
+                except (TwitchOAuthBrowserError, TwitchUserOAuthError, ValueError, OSError) as exc:
+                    self.send_json(400, {"error": str(exc)[:240]})
+                return
             if self.path == "/api/v1/twitch/credentials":
                 try:
                     if (not isinstance(payload, dict)
