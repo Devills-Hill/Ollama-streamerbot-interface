@@ -5332,7 +5332,7 @@ void initialiseDashboardAccess();
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
  const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
  const setEnabled=enabled=>{
-  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value","actions-save-subaction-set","actions-insert-subaction-set","actions-delete-subaction-set","actions-subaction-set-picker"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
+  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value","actions-save-subaction-set","actions-save-selected-subaction-set","actions-insert-subaction-set","actions-delete-subaction-set","actions-subaction-set-picker","actions-edit-set-name","actions-edit-set-description","actions-update-subaction-set"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
   byId("actions-save").disabled=!enabled;
   byId("actions-delete").disabled=!enabled||!selected();
   byId("actions-run").disabled=!enabled||state.dirty||!selected()?.id||selected()?.enabled!==true;
@@ -5585,6 +5585,8 @@ void initialiseDashboardAccess();
   picker.value=state.sets.some(item=>item.id===previous)?previous:"";
   byId("actions-insert-subaction-set").disabled=!selected()||!picker.value;
   byId("actions-delete-subaction-set").disabled=!picker.value;
+  const current=state.sets.find(item=>item.id===picker.value);byId("actions-edit-set-name").value=current?.name||"";byId("actions-edit-set-description").value=current?.description||"";
+  byId("actions-edit-set-name").disabled=!current;byId("actions-edit-set-description").disabled=!current;byId("actions-update-subaction-set").disabled=!current;
  };
  const loadSubactionSets=async()=>{
   try{const data=await api("/api/v1/actions/subaction-sets",{feedback:false});state.setsRevision=data.revision;state.sets=Array.isArray(data.sets)?data.sets:[];renderSubactionSets()}
@@ -5633,6 +5635,23 @@ void initialiseDashboardAccess();
    status("Reusable set saved. It is a template and is not executed until inserted into an action and explicitly saved.");
   }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before saving.":"Reusable set save failed: "+error.message)}
  };
+ const updateSelectedSubactionSet=async()=>{
+  const item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
+  if(!item){status("Choose a reusable set to edit.");return}
+  const action=selected();
+  const selectedSteps=action?collectSelectedSetSteps(action.subactions):[];
+  const subactions=selectedSteps.length?selectedSteps:(action?JSON.parse(JSON.stringify(action.subactions)):JSON.parse(JSON.stringify(item.subactions)));
+  const name=byId("actions-edit-set-name").value.trim(),description=byId("actions-edit-set-description").value.trim();
+  if(!name){status("A reusable set name is required.");return}
+  if(!subactions.length){status("A reusable set must contain at least one sub-action.");return}
+  const value={schema_version:1,id:item.id,name,description,subactions};
+  try{
+   const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
+   state.setsRevision=data.revision;state.sets=data.sets;state.selectedSetStepIds.clear();renderSubactionSets();
+   byId("actions-subaction-set-picker").value=item.id;renderSubactionSets();
+   status(selectedSteps.length?"Reusable set updated from the selected edited steps.":"Reusable set updated from the current action workflow. Existing action definitions are unchanged.");
+  }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before updating.":"Reusable set update failed: "+error.message)}
+ };
  const insertSelectedSubactionSet=()=>{
   const action=selected(),item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
   if(!action||!item)return;
@@ -5670,6 +5689,7 @@ void initialiseDashboardAccess();
  byId("actions-save-selected-subaction-set").addEventListener("click",()=>void saveSelectedStepsAsSet());
  byId("actions-insert-subaction-set").addEventListener("click",insertSelectedSubactionSet);
  byId("actions-delete-subaction-set").addEventListener("click",()=>void deleteSelectedSubactionSet());
+ byId("actions-update-subaction-set").addEventListener("click",()=>void updateSelectedSubactionSet());
  byId("actions-subaction-set-picker").addEventListener("change",renderSubactionSets);
  byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);
  byId("actions-run").addEventListener("click",async()=>{
