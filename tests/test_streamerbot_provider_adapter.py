@@ -1,7 +1,9 @@
 import unittest
 from unittest.mock import Mock
+import threading
 
 from streamerbot_provider_adapter import StreamerBotProviderAdapter
+from provider_contracts import OutboundMessage
 
 
 class StreamerBotProviderAdapterTests(unittest.TestCase):
@@ -80,6 +82,34 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
                    return_value=active):
             self.assertFalse(self.adapter.reconcile_command_subscriptions("{}", []))
         self.connection.update_subscriptions.assert_not_called()
+
+
+    def test_chat_delivery_uses_validated_provider_neutral_message(self):
+        result = self.adapter.send_chat(OutboundMessage(
+            platform="twitch", message="Hello chat",
+        ))
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(result.provider, "streamerbot")
+        self.connection.request.assert_called_once_with(
+            "SendMessage", timeout=10, platform="twitch",
+            bot=True, internal=False, message="Hello chat",
+        )
+
+    def test_chat_delivery_reports_disconnected_provider_as_retryable(self):
+        self.connection.connected = threading.Event()
+        result = self.adapter.send_chat(OutboundMessage(
+            platform="twitch", message="Hello chat",
+        ))
+        self.assertEqual(result.status, "retryable_failure")
+        self.connection.request.assert_not_called()
+
+    def test_chat_delivery_does_not_expose_transport_exception_text(self):
+        self.connection.request.side_effect = RuntimeError("sensitive transport detail")
+        result = self.adapter.send_chat(OutboundMessage(
+            platform="twitch", message="Hello chat",
+        ))
+        self.assertEqual(result.status, "unknown")
+        self.assertNotIn("sensitive", result.detail)
 
 
 if __name__ == "__main__":
