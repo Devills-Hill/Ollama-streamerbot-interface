@@ -289,7 +289,6 @@ def read_coordinated_recovery_transaction(path: str | Path) -> dict:
     try:
         document = json.loads(raw)
         if (not isinstance(document, dict)
-                or not isinstance(document, dict)
                 or document.get("schema_version") not in {1, 2}
                 or (document["schema_version"] == 1 and set(document) != {"schema_version", "transaction_id", "preview_id", "boot_id", "status", "started_at", "updated_at", "components", "error_category"})
                 or (document["schema_version"] == 2 and set(document) != {"schema_version", "transaction_id", "preview_id", "boot_id", "target", "status", "started_at", "updated_at", "components", "error_category"})
