@@ -24,6 +24,19 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertTrue(dispatch.submit("event-2", {}, {})[0])
         self.assertTrue(dispatch.submit("event-1", {}, {})[0])
 
+    def test_pending_ids_are_not_evicted_from_duplicate_cache(self):
+        dispatch = BoundedDispatchQueue(maxsize=4, dedupe_entries=1)
+        self.assertEqual(dispatch.submit("event-1", {}, {}), (True, "queued"))
+        self.assertEqual(dispatch.submit("event-2", {}, {}), (True, "queued"))
+        # The cache may temporarily exceed its target rather than evict an ID
+        # whose event is still waiting in the queue.
+        self.assertEqual(dispatch.submit("event-1", {}, {})[1], "duplicate")
+        self.assertFalse(dispatch.release_event_id("event-1"))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        # Once processing is complete, normal bounded eviction can resume.
+        self.assertLessEqual(len(dispatch._seen), 1)
+
     def test_worker_receives_snapshotted_envelope_and_marks_task_done(self):
         dispatch = BoundedDispatchQueue()
         profile = {"id": "command:hello"}
