@@ -44,14 +44,14 @@ def validate_command_triggered(data: Any) -> dict[str, Any]:
     for field in ROOT_INTEGERS:
         if field in data:
             value = data[field]
-            if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
-                raise ValueError(field + " must be null or an integer.")
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(field + " must be an integer.")
             result[field] = value
     for field in ROOT_BOOLEANS:
         if field in data:
             value = data[field]
-            if value is not None and not isinstance(value, bool):
-                raise ValueError(field + " must be null or a boolean.")
+            if not isinstance(value, bool):
+                raise ValueError(field + " must be a boolean.")
             result[field] = value
     if "user" in data:
         user = data["user"]
@@ -69,13 +69,13 @@ def validate_command_triggered(data: Any) -> dict[str, Any]:
                     normalized_user[field] = _safe_text(user[field], "user." + field, maximum)
             if "role" in user:
                 role = user["role"]
-                if role is not None and (isinstance(role, bool) or not isinstance(role, int) or role not in range(5)):
-                    raise ValueError("user.role must be null or an integer from 0 to 4.")
+                if isinstance(role, bool) or not isinstance(role, int) or role not in range(5):
+                    raise ValueError("user.role must be an integer from 0 to 4.")
                 normalized_user["role"] = role
             if "subscribed" in user:
                 subscribed = user["subscribed"]
-                if subscribed is not None and not isinstance(subscribed, bool):
-                    raise ValueError("user.subscribed must be null or a boolean.")
+                if not isinstance(subscribed, bool):
+                    raise ValueError("user.subscribed must be a boolean.")
                 normalized_user["subscribed"] = subscribed
             result["user"] = normalized_user
     return result
