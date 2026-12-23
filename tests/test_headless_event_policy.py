@@ -13884,6 +13884,13 @@ def test_elgato_camera_hub_webcam_zoom_changed_is_opaque_and_source_isolated():
     result = event_context_from_data(payload, "CameraHubWebcamZoomChanged", "Elgato")
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamZoomChanged" in result
     assert "no published WebSocket payload schema" in result
+    for boundary in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "ignore the entire data object",
+        "generated examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert boundary in result
     for secret in (
         "4.5", "3", "2.0", "50", "42", "close-up", "digital", "150",
         "75", "telephoto", "wide", "Private camera", "private-camera-id",
