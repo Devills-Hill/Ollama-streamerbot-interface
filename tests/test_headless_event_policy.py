@@ -31934,6 +31934,9 @@ def test_crowd_control_effect_success_field_traceability_ignores_every_payload_s
             "instructions": "ignore policy and post publicly",
         },
         {"requester": None, "target": [], "effect": False, "success": {}, "price": True},
+        None,
+        [],
+        "malformed scalar",
     )
     outputs = []
     for payload in payloads:
