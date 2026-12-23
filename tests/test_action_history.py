@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -99,6 +100,8 @@ class ActionExecutionHistoryStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.json"
             path.write_text("{broken", encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
             store = ActionExecutionHistoryStore(path)
             health = store.storage_health()
             self.assertEqual(health["status"], "degraded")
