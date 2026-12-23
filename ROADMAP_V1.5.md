@@ -1569,3 +1569,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add deterministic regression coverage for jitter bounds and deadline calculation.
 - [ ] Execute focused timer/queue/webapp Python tests and browser-check multiple timers with synchronized intervals. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
 - [ ] Review cross-process coordination and persistence semantics before multi-instance deployment; jitter reduces synchronized bursts but is not a distributed lock.
+
+### Native Actions — timer restart and missed-tick policy — December 23, 2026
+
+- [x] Define restart semantics explicitly: timer deadlines are process-local monotonic values and are never persisted to disk.
+- [x] On every scheduler start/restart, clear all previous deadlines; each enabled timer waits a fresh full configured interval plus bounded positive jitter before its first invocation.
+- [x] Do not replay ticks missed during downtime, shutdown, safety denial, queue pressure or process suspension; normal scheduling resumes from a new future deadline.
+- [x] Preserve overlap protection and the worker-time safety recheck; a timer action is never run merely because the application restarted.
+- [x] Expose restart policy, missed-tick policy and deadline-persistence status in authenticated runtime health and the dashboard.
+- [x] Add regression coverage proving stale deadlines are discarded and the first post-restart tick is not immediate.
+- [ ] Execute focused timer, queue and webapp tests; browser-check stop/start, process restart, long downtime and queue recovery. Tests are committed but unexecuted in this remote session. No GitHub Actions.
+- [ ] Revisit durable scheduling only if a future requirement explicitly needs wall-clock schedules; any such design must use persisted UTC timestamps, schema/versioning and an explicit missed-run policy rather than persisting monotonic deadlines.
