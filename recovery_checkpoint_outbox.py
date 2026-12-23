@@ -253,11 +253,19 @@ def inspect_pre_restore_evidence(directory, limit=16):
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                 "category": "data_directory_scan_failed", **inventory_limits}
     finally:
-        try:
-            if scan_fd >= 0:
+        cleanup_failed = False
+        if scan_fd >= 0:
+            try:
                 os.close(scan_fd)
-        finally:
+            except OSError:
+                cleanup_failed = True
+        try:
             os.close(directory_fd)
+        except OSError:
+            cleanup_failed = True
+        if cleanup_failed:
+            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                    "category": "descriptor_cleanup_failed", **inventory_limits}
     return {"status": "detected" if count else "clear", "items": items, "count": count,
             "truncated": truncated, "scanned_entries": scanned_entries, **inventory_limits}
 
