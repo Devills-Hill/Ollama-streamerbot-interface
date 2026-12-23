@@ -14193,6 +14193,13 @@ def test_elgato_camera_hub_webcam_snapshot_taken_is_opaque_and_source_isolated()
     )
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamSnapshotTaken" in result
     assert "no published WebSocket payload schema" in result
+    for boundary in (
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "ignore the entire data object",
+        "generated examples", "sibling event contracts",
+        "opaque and silent",
+    ):
+        assert boundary in result
     for secret in (
         "private-image-bytes", "private-photo", "private.example",
         "/private/snapshot.jpg", "snapshot.jpg", "jpeg", "image/jpeg",
