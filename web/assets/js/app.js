@@ -6351,8 +6351,18 @@ void initialiseDashboardAccess();
    if(data.status==="unavailable"){
     const warning=document.createElement("p");warning.className="muted";
     const labels={storage_unavailable:"Journal storage cannot currently be read or written (permissions, filesystem or I/O failure).",unsafe_or_invalid_document:"Journal file failed safety or integrity validation."};
-    warning.textContent=(labels[data.category]||"Journal diagnostics are unavailable.")+" New action admissions are blocked. No automatic replay is performed. Repair the underlying storage or document, then restart the application.";
+    warning.textContent=(labels[data.category]||"Journal diagnostics are unavailable.")+" New action admissions are blocked. No automatic replay is performed. The original journal is never automatically replaced or deleted.";
     invocationRoot.append(warning);
+    const evidence=data.evidence||{};
+    const evidenceNote=document.createElement("p");evidenceNote.className="muted";
+    if(evidence.status==="preserved"){
+     evidenceNote.textContent="A private evidence copy was preserved as "+evidence.filename+" ("+evidence.size_bytes+" bytes, SHA-256 "+evidence.sha256+"). The original file remains untouched. Back up both before attempting manual repair.";
+    }else if(evidence.status==="not_preserved"){
+     evidenceNote.textContent="No evidence copy was created ("+(evidence.category||"reason unavailable")+"). The original file was not intentionally modified; preserve it manually before repair.";
+    }else{
+     evidenceNote.textContent="Evidence preservation was not attempted for this failure category. Do not replace or delete the original journal.";
+    }
+    warning.after(evidenceNote);
     if(invocationStatus)invocationStatus.textContent="Journal unavailable · "+(data.category||"unknown cause");
     if(acknowledgeInvocationsButton)acknowledgeInvocationsButton.disabled=true;
     return;
