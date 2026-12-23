@@ -1154,3 +1154,16 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] The permanent-ban executor independently requires a Twitch chat-message event whose matched trigger type is exactly `chat.command`; nested/manual/broad-event contexts without that provenance fail closed.
 - [x] Added router and executor regression fixtures for the provenance context.
 - [ ] Execute the focused router, action-service and definition test modules locally. No Python tests have been run in this remote session.
+
+
+### Native moderation audit — privacy and file-integrity hardening — December 23, 2026
+
+- [x] Replace predictable SHA-256 target fingerprints for new records with installation-keyed HMAC-SHA-256 fingerprints, preventing offline guessing of low-entropy identifiers from an audit-file disclosure.
+- [x] Create and persist a random 256-bit fingerprint key with restrictive permissions; reject symlinked, non-regular, incorrectly sized or overly permissive key files.
+- [x] Label new records with `fingerprint_scheme: hmac-sha256-v1`; continue reading legacy schema-v1 records so existing audit history is not discarded. Legacy unkeyed fingerprints remain until normal retention removes them.
+- [x] Harden audit reads against symlinks, non-regular files, oversized files and permissive file modes; validate every record's exact field set, types, operation, status and fingerprint format.
+- [x] Serialize in-process fingerprint-key creation with audit append and reject malformed non-string operation/status inputs without leaking TypeError.
+- [x] Add regression coverage for keyed fingerprint stability, key permissions, legacy-compatible schema reading, malformed records, unsafe file types, symlinks and invalid input types.
+- [ ] Execute `tests/test_moderation_audit.py` and the broader moderation/action regression batch locally. Tests are committed but not executed in this remote session.
+- [ ] Validate key and audit persistence across container recreation using the configured persistent data volume. Back up the audit file and its adjacent `.key` file together; losing the key prevents correlating fingerprints across old/new records.
+- [ ] Browser and controlled moderator-account acceptance remain outstanding. No live moderation request has been made. No GitHub Actions.
