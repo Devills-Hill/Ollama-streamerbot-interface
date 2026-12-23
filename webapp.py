@@ -3085,7 +3085,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4970,6 +4970,27 @@ class Handler(BaseHTTPRequestHandler):
                         return
                 append_audit_event("native_action_invocation_journal_restored", {"candidate_filename": result["filename"], "candidate_sha256": result["sha256"], **({"backup_filename": result["active_backup"]["filename"], "backup_sha256": result["active_backup"]["sha256"]} if result.get("active_backup") else {}), "outcome": "installed_durability_confirmed", "replayed": False})
                 self.send_json(200, result)
+                return
+
+            if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue":
+                if (not isinstance(payload, dict) or set(payload) != {"confirmation", "checkpoint_id"}
+                        or payload.get("confirmation") != "REQUEUE_EXHAUSTED_RECOVERY_CHECKPOINT"):
+                    self.send_json(400, {"error": "Exact requeue confirmation and checkpoint_id are required."})
+                    return
+                try:
+                    result = RECOVERY_CHECKPOINT_OUTBOX.requeue_exhausted(
+                        payload["checkpoint_id"], confirmed=True
+                    )
+                except RuntimeError:
+                    self.send_json(409, {"error": "A checkpoint is already pending; inspect the outbox before requeueing."})
+                    return
+                except ValueError:
+                    self.send_json(404, {"error": "No matching exhausted checkpoint was found or the identifier is invalid."})
+                    return
+                except (OSError,):
+                    self.send_json(503, {"error": "Exhausted checkpoint could not be requeued durably."})
+                    return
+                self.send_json(202, result)
                 return
             if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload.get("confirmation") != "RETRY_EXTERNAL_CHECKPOINT_DELIVERY":
