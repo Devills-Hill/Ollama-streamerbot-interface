@@ -503,7 +503,9 @@ class ActionDefinitionStore:
                 raise ValueError("Import would exceed the maximum number of action definitions.")
             return {"valid": True, "revision": document["revision"], "source_group": source_group,
                     "target_group": destination, "conflict": conflict,
-                    "action_count": len(incoming), "integrity_verified": integrity_verified,\n                    "integrity_status": "verified" if integrity_verified else "legacy_unverified",\n                    "imported": added, "replaced": replaced,
+                    "action_count": len(incoming), "integrity_verified": integrity_verified,
+                    "integrity_status": "verified" if integrity_verified else "legacy_unverified",
+                    "imported": added, "replaced": replaced,
                     "skipped": skipped, "actions": summaries}
 
     def import_group(self, bundle: Any, expected_revision: Any, *,
