@@ -5021,6 +5021,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(400, {"error": "Checkpoint outbox backup failed validation or confirmation."})
                     return
                 except OSError:
+                    RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY = inspect_pre_restore_evidence(
+                        RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR
+                    )
                     self.send_json(503, {"error": "Checkpoint outbox could not be installed safely; preserve the active backup and inspect storage."})
                     return
                 RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY = inspect_pre_restore_evidence(
