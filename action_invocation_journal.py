@@ -159,8 +159,10 @@ def inspect_pre_restore_backups(directory: str | Path) -> dict[str, Any]:
                                 total += len(chunk)
                             after = os.fstat(fd)
                             if (total > MAX_BYTES or total != opened.st_size
-                                    or (after.st_ino, after.st_dev, after.st_size, after.st_mtime_ns)
-                                    != (opened.st_ino, opened.st_dev, opened.st_size, opened.st_mtime_ns)):
+                                    or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns,
+                                        after.st_ctime_ns, stat.S_IMODE(after.st_mode))
+                                    != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns,
+                                        opened.st_ctime_ns, stat.S_IMODE(opened.st_mode))):
                                 raise ValueError("Backup changed while being checked.")
                             actual = digest.hexdigest()
                             suffix = entry.name[:-len(".evidence")].rsplit("-", 1)[-1]
