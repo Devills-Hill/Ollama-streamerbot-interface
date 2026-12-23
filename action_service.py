@@ -6,11 +6,13 @@ are registered by the runtime.
 """
 from __future__ import annotations
 
+import random
 import threading
+import time
 from typing import Any, Callable, Mapping
 
 from action_definitions import ActionDefinitionStore
-from action_execution import ActionExecutionEngine, ExecutionContext, SubActionExecutorRegistry
+from action_execution import ActionExecutionEngine, ExecutionContext, SubActionExecutorRegistry, StepExecutionOutcome
 from action_history import ActionExecutionHistoryStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 
@@ -32,7 +34,72 @@ class NativeActionService:
         self.history = history
         self.scheduler = scheduler or ActionQueueScheduler()
         self.executors = executors or SubActionExecutorRegistry()
+        self._register_safe_native_executors()
         self.engine = ActionExecutionEngine(self.executors, history_store=self.history)
+
+    def _register_safe_native_executors(self) -> None:
+        """Register deterministic, local-only primitives; no external side effects."""
+        if self.executors.supported_types():
+            return
+
+        def set_variable(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            name = config.get("name")
+            if not isinstance(name, str) or not name.strip() or len(name) > 64 or "value" not in config:
+                return StepExecutionOutcome("Variable assignment configuration is invalid.")
+            try:
+                context.variables.set(name, config["value"])
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Variable assignment value is invalid.")
+            return None
+
+        def increment_variable(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            name = config.get("name")
+            amount = config.get("amount", 1)
+            if not isinstance(name, str) or not name.strip() or len(name) > 64:
+                return StepExecutionOutcome("Variable increment name is invalid.")
+            try:
+                context.variables.increment(name, amount)
+            except (TypeError, ValueError, OverflowError):
+                return StepExecutionOutcome("Variable increment configuration is invalid.")
+            return None
+
+        def random_number(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            low, high = config.get("minimum"), config.get("maximum")
+            target = config.get("variable", "random_number")
+            if (isinstance(low, bool) or not isinstance(low, int)
+                    or isinstance(high, bool) or not isinstance(high, int)
+                    or low > high or low < -1_000_000_000 or high > 1_000_000_000
+                    or not isinstance(target, str) or not target.strip() or len(target) > 64):
+                return StepExecutionOutcome("Random number configuration is invalid.")
+            context.variables.set(target, random.SystemRandom().randint(low, high))
+            return None
+
+        def delay(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            milliseconds = config.get("milliseconds")
+            if isinstance(milliseconds, bool) or not isinstance(milliseconds, int) or not 0 <= milliseconds <= 3_600_000:
+                return StepExecutionOutcome("Delay configuration is invalid.")
+            deadline = time.monotonic() + milliseconds / 1000
+            while True:
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution cancelled.")
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return None
+                cancellation.wait(min(remaining, 0.05))
+
+        for kind, executor in (
+            ("variable.set", set_variable),
+            ("variable.increment", increment_variable),
+            ("random.number", random_number),
+            ("delay", delay),
+        ):
+            self.executors.register(kind, executor)
 
     def submit(
         self,
