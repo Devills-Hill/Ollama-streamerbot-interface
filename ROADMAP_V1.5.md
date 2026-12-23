@@ -269,3 +269,13 @@ The earlier statement that V1.5 implementation had not started was accurate at t
 ### Architecture clarification — optional automation actions
 
 The remaining direct `DoAction` request is an optional automation-integration feature, not a platform chat/event capability. It must not be rebranded as a generic Twitch action. V1.5 should isolate it behind an optional automation integration contract and allow the core runtime to operate when that integration is absent. See the updated provider-independence contract inventory.
+
+
+## Native Twitch viewer lookup contract research — December 23, 2026
+
+- [x] Verified the official Get Users contract: Helix `GET /helix/users`, lookup by login or ID, stable ID/login/display-name fields, and a maximum of 100 combined lookup values.
+- [x] Verified Get Users accepts either app or user access tokens and requires matching `Authorization: Bearer` and `Client-Id` headers. The `user:read:email` scope is only needed for verified email; this application does not need or request email for viewer identity.
+- [x] Recorded Client Credentials token flow and credential-handling constraints, including treating access tokens and client secrets as passwords.
+- [x] Added `docs/V1.5_TWITCH_NATIVE_VIEWER_LOOKUP_CONTRACT.md` with expected success, not-found, auth, rate-limit and transient failure mapping.
+- [ ] Implement secure app-token acquisition/storage and the native Helix resolver only after the app's credential/configuration and secret-storage path is selected. No OAuth or native Twitch API implementation is claimed.
+- [ ] Add mocked HTTP tests for headers, login encoding, empty results, malformed/oversized responses, 401, 429, 5xx and redaction before enabling the native resolver. No GitHub Actions were used.
