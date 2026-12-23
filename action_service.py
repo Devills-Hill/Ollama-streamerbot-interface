@@ -136,6 +136,8 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch chat messages cannot exceed 500 characters.")
             try:
                 message = interpolate_template(template, context.arguments, context.variables)
+                if platform.casefold() == "twitch" and len(message) > 500:
+                    return StepExecutionOutcome("Interpolated Twitch chat message exceeds 500 characters.")
                 outbound = OutboundMessage(platform=platform, message=message, bot=True, internal=False)
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Chat message interpolation or validation failed.")
