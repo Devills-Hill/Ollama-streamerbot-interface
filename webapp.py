@@ -2410,13 +2410,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("A single evidence filename is required.")
                 journal = ACTION_INVOCATION_JOURNAL
                 filename = query["filename"][0]
-                is_preserved = filename == journal.evidence.get("filename") if isinstance(journal, UnavailableActionInvocationJournal) else False
-                is_candidate = isinstance(filename, str) and filename.startswith("native_action_invocations-") and filename.endswith(".candidate")
+                is_candidate = (isinstance(filename, str) and filename.startswith("native_action_invocations-")
+                                and filename.endswith(".candidate") and Path(filename).name == filename)
                 if (not isinstance(journal, UnavailableActionInvocationJournal)
                         or journal.category != "unsafe_or_invalid_document"
                         or journal.evidence.get("status") != "preserved"
-                        or not (is_preserved or is_candidate)):
-                    self.send_json(409, {"error": "No matching preserved evidence or repair candidate is available."})
+                        or not is_candidate):
+                    self.send_json(409, {"error": "A separate repair candidate created from preserved evidence is required."})
                     return
                 preview = journal_restore_preview(DATA_DIR, DATA_DIR / "native_action_invocations.json", query["filename"][0])
                 self.send_json(200, {"preview": preview, "restart_required": True, "replayed": False})
@@ -4675,13 +4675,15 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 with INVOCATION_JOURNAL_RESTORE_LOCK:
                     journal = ACTION_INVOCATION_JOURNAL
-                    is_preserved = payload["filename"] == journal.evidence.get("filename") if isinstance(journal, UnavailableActionInvocationJournal) else False
-                    is_candidate = isinstance(payload["filename"], str) and payload["filename"].startswith("native_action_invocations-") and payload["filename"].endswith(".candidate")
+                    is_candidate = (isinstance(payload["filename"], str)
+                                    and payload["filename"].startswith("native_action_invocations-")
+                                    and payload["filename"].endswith(".candidate")
+                                    and Path(payload["filename"]).name == payload["filename"])
                     if (not isinstance(journal, UnavailableActionInvocationJournal)
                             or journal.category != "unsafe_or_invalid_document"
                             or journal.evidence.get("status") != "preserved"
-                            or not (is_preserved or is_candidate)):
-                        self.send_json(409, {"error": "Journal is no longer in the expected recoverable state."})
+                            or not is_candidate):
+                        self.send_json(409, {"error": "A separate validated repair candidate is required."})
                         return
                     if RUNTIME is not None:
                         self.send_json(409, {"error": "Stop and close the application runtime before restoring the journal."})
