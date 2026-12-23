@@ -5653,10 +5653,11 @@ void initialiseDashboardAccess();
       const operator=make("select");[["equals","Equals"],["not_equals","Does not equal"],["contains","Contains"],["greater_than","Greater than"],["greater_or_equal","Greater than or equal"],["less_than","Less than"],["less_or_equal","Less than or equal"],["starts_with","Starts with"],["ends_with","Ends with"],["is_empty","Is empty"],["is_not_empty","Is not empty"],["exists","Value exists"],["not_exists","Value does not exist"],["one_of","Is one of"],["not_one_of","Is not one of"],["truthy","Is truthy"],["falsy","Is falsy"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;operator.append(option)});operator.value=step.config.operator||"equals";
       const expected=make("textarea");expected.rows=2;expected.value=JSON.stringify(step.config.value??"",null,2);expected.setAttribute("aria-label","Condition comparison value as JSON");
       row.append(make("label","Value source"),source,make("label","Value name"),variable,make("label","Operator"),operator);
-      if(!["truthy","falsy","is_empty","is_not_empty","exists","not_exists"].includes(operator.value))row.append(make("label","Compare against (JSON scalar or membership list)"),expected);
-      operator.addEventListener("change",()=>{expected.hidden=["truthy","falsy","is_empty","is_not_empty"].includes(operator.value);markDirty()});
+      const noValueOperators=["truthy","falsy","is_empty","is_not_empty","exists","not_exists"];
+      if(!noValueOperators.includes(operator.value))row.append(make("label","Compare against (JSON scalar or membership list)"),expected);
+      operator.addEventListener("change",()=>{expected.hidden=noValueOperators.includes(operator.value);markDirty()});
       const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetGroupId=step.id;byId("actions-step-type").focus();status("New sub-actions will run only when this condition matches.")});row.append(addChild);
-      readStepConfig=()=>{const result={source:source.value,name:variable.value,operator:operator.value};if(!["truthy","falsy","is_empty","is_not_empty"].includes(operator.value))result.value=JSON.parse(expected.value);return result};
+      readStepConfig=()=>{const result={source:source.value,name:variable.value,operator:operator.value};if(!noValueOperators.includes(operator.value))result.value=JSON.parse(expected.value);return result};
       const apply=make("button","Apply condition","secondary");apply.type="button";apply.addEventListener("click",()=>{try{step.config=readStepConfig();markDirty();status("Condition updated in the draft.")}catch(error){status("Invalid condition: "+error.message)}});row.append(apply);
      }else{
      const name=make("input");name.value=step.name||step.type;name.maxLength=160;name.setAttribute("aria-label","Sub-action name");name.addEventListener("input",()=>{step.name=name.value;markDirty()});row.append(name);
