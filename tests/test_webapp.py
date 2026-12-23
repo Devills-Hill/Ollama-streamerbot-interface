@@ -2681,3 +2681,24 @@ class ReusableSubactionSelectionIsolationTests(unittest.TestCase):
         self.assertIn('const select=id=>{state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true;', source)
         self.assertIn('const newAction=()=>{state.selectedSetStepIds.clear();', source)
         self.assertIn('state.dirty=false;state.selectedSetStepIds.clear();', source)
+
+
+class ReusableSubactionSetEditingTests(unittest.TestCase):
+    def test_existing_template_can_be_renamed_and_updated_without_new_identity(self):
+        root = Path(webapp.__file__).parent
+        source = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("const updateSelectedSubactionSet=async()=>", source)
+        self.assertIn('id:item.id,name,description,subactions', source)
+        self.assertIn('expected_revision:state.setsRevision', source)
+        self.assertIn("collectSelectedSetSteps(action.subactions)", source)
+        self.assertIn('id="actions-edit-set-name"', page)
+        self.assertIn('id="actions-edit-set-description"', page)
+        self.assertIn('id="actions-update-subaction-set"', page)
+        self.assertIn("Template edits never modify existing actions automatically.", page)
+
+    def test_template_editor_is_disabled_without_a_selected_template(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('byId("actions-update-subaction-set").disabled=!current', source)
+        self.assertIn('byId("actions-edit-set-name").disabled=!current', source)
+        self.assertIn('byId("actions-edit-set-description").disabled=!current', source)
