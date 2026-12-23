@@ -1,6 +1,6 @@
 # V1.5 Roadmap — Platform Independence
 
- > Status: implementation in progress; provider-neutral contracts and compatibility integration exist, but no V1.5 release acceptance is implied.
+> Status: implementation in progress; provider-neutral contracts and compatibility integration exist, but no V1.5 release acceptance is implied.
 > Branch: `develop`
 > Scope: make the application own its event, command, redemption, response and output lifecycle, with Streamer.bot as an optional provider adapter.
 > Repository constraint: this roadmap applies only to `the project repository`.
