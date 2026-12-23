@@ -9653,3 +9653,14 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Added explicit regression coverage for an empty payload because the machine-readable schema has no required array: absent identities, timestamp and flags remain unknown/omitted rather than being inferred. Existing tests cover role separation, nullable/malformed values, unsupported fields and exact-source isolation.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `Twitch.VipAdded`.
+
+
+### V1.3 field-level audit reconciliation — `Twitch.VipAdded`
+
+- Re-opened the exact official WebSocket page: https://docs.streamer.bot/api/websocket/events/twitch/vip-added
+- Confirmed schema title `TwitchChannelModerateGenericUserEvent`, draft-04 object schema and `additionalProperties: false`. There are no root or nested `required` arrays; rendered Properties “required” labels are not treated as machine-readable requirements.
+- Confirmed nullable `moderator`, `broadcaster` and `targetUser` references to `TwitchBaseUser`. Nested `id`, `login` and `name` accept null or string; `type` is a string. `createdAt` is an unformatted string. The four Shared Chat/test fields are booleans. No reason, duration, actor alias or alternate target field is defined.
+- Reconciled the event helper and guidance: moderator remains the actor, targetUser the newly granted VIP, and broadcaster channel context only. Null/missing/malformed identities remain unknown; only strict booleans are retained. The bounded createdAt string is not date-parsed. Undeclared injected fields are ignored. No implementation mismatch found.
+- Added explicit empty-payload regression coverage because the schema has no required arrays; absent identities, timestamp and flags remain unknown/omitted. Existing regressions cover nullable nested identity values, malformed types, role separation, unsupported injected fields and exact-source isolation. JSONSchemaFaker's example is synthetic, not a live packet.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `Twitch.VipRemoved`.
