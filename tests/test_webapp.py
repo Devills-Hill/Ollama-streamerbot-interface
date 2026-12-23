@@ -2673,3 +2673,11 @@ class ReusableSubactionSelectionTests(unittest.TestCase):
         self.assertIn('shell.children=children', source)
         self.assertIn('actions-save-selected-subaction-set', page)
         self.assertIn('saveSelectedStepsAsSet()', source)
+
+
+class ReusableSubactionSelectionIsolationTests(unittest.TestCase):
+    def test_selected_step_state_is_cleared_when_action_changes(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('const select=id=>{state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true;', source)
+        self.assertIn('const newAction=()=>{state.selectedSetStepIds.clear();', source)
+        self.assertIn('state.dirty=false;state.selectedSetStepIds.clear();', source)
