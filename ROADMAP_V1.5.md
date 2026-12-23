@@ -223,3 +223,13 @@ The earlier statement that V1.5 implementation had not started was accurate at t
 - [x] Added `tests/test_provider_registry.py` covering registration/lookup, duplicate rejection, provider coexistence, idempotent unregister and failure isolation.
 - [ ] Registry is currently a domain foundation and is not yet owned by `HeadlessChatbotRuntime`. Runtime still directly owns the compatibility adapter; migration to registry ownership requires lifecycle and reconnect integration tests.
 - [ ] Tests have not been executed. This does not add a native platform adapter or make Streamer.bot optional yet. Native Twitch auth/EventSub, provider-neutral output, and no-Streamer.bot startup remain open. No GitHub Actions were used.
+
+
+## Runtime provider-registry ownership — December 23, 2026
+
+- [x] Added targeted registry `connect(identity)` and `disconnect(identity)` operations for lifecycle ownership without iterating unrelated adapters.
+- [x] `HeadlessChatbotRuntime` now owns a `ProviderRegistry`, registers its compatibility adapter at startup, starts it through the registry, and unregisters/disconnects it during shutdown.
+- [x] Kept the concrete connection reference only for provider-specific capability discovery/subscription operations; generic adapter lifecycle now passes through the registry.
+- [x] Extended runtime integration coverage to assert registry registration, lifecycle cleanup and rejection of a late callback from the previous connection generation.
+- [ ] The focused provider contract/adapter/registry/runtime tests have not been executed. Run them and the broader runtime suite locally before acceptance.
+- [ ] Registry currently hosts the one compatibility adapter. There is still no native Twitch adapter, OAuth/EventSub implementation, provider-neutral output service or startup path without the existing provider. Reconnect and failure-recovery acceptance remain open. No GitHub Actions were used.
