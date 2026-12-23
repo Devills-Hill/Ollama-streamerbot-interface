@@ -181,3 +181,260 @@ class TwitchEventSubSubscriptionClient:
                 or accepted_session != session_id):
             raise TwitchEventSubError("Twitch did not enable the requested chat subscription.")
         return {"subscription_id": subscription_id, "status": status, "session_id": accepted_session}
+
+
+class TwitchEventSubWebSocketClient:
+    """Managed EventSub socket with keepalive, welcome and Twitch reconnect handoff.
+
+    The client owns one worker thread. Callbacks run on that thread and must
+    enqueue quickly; they must not perform chat output or blocking work.
+    """
+
+    def __init__(self, *, broadcaster_user_id: str, bot_user_id: str,
+                 subscription_client: TwitchEventSubSubscriptionClient,
+                 on_event, on_status=None, websocket_factory=None,
+                 clock=None, sleeper=None):
+        import threading
+        import time
+        if not callable(on_event):
+            raise ValueError("An event callback is required.")
+        self.broadcaster_user_id = broadcaster_user_id
+        self.bot_user_id = bot_user_id
+        self.subscription_client = subscription_client
+        self.on_event = on_event
+        self.on_status = on_status or (lambda state, detail="": None)
+        self._factory = websocket_factory
+        self._clock = clock or time.monotonic
+        self._sleep = sleeper or time.sleep
+        self._stop = threading.Event()
+        self._thread = None
+        self._socket = None
+        self._state_lock = threading.Lock()
+        self._state = "stopped"
+        self._last_activity = 0.0
+        self._keepalive_timeout = 10
+        self._session_id = ""
+
+    @property
+    def state(self):
+        with self._state_lock:
+            return self._state
+
+    def _set_state(self, state, detail=""):
+        with self._state_lock:
+            self._state = state
+        try:
+            self.on_status(state, detail[:160] if isinstance(detail, str) else "")
+        except Exception:
+            pass
+
+    def start(self):
+        import threading
+        if self._thread and self._thread.is_alive():
+            return False
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, name="twitch-eventsub", daemon=True)
+        self._thread.start()
+        return True
+
+    def stop(self, timeout=5):
+        self._stop.set()
+        sock = self._socket
+        if sock is not None:
+            try:
+                sock.close()
+            except Exception:
+                pass
+        thread = self._thread
+        if thread and thread is not threading.current_thread():
+            thread.join(max(0.1, min(float(timeout), 10.0)))
+        self._set_state("stopped")
+
+    def _connect(self, url):
+        if self._factory is None:
+            import websocket
+            factory = websocket.create_connection
+        else:
+            factory = self._factory
+        parts = urlsplit(url)
+        if (parts.scheme != "wss" or parts.hostname != "eventsub.wss.twitch.tv"
+                or parts.username is not None or parts.password is not None
+                or parts.fragment):
+            raise TwitchEventSubError("Twitch supplied an invalid EventSub WebSocket URL.")
+        return factory(url, timeout=0.25, enable_multithread=True,
+                       suppress_origin=True)
+
+    @staticmethod
+    def _recv(sock):
+        import websocket
+        try:
+            return sock.recv_data(control_frame=True)
+        except websocket.WebSocketTimeoutException:
+            return None
+        except (TimeoutError, socket.timeout):
+            return None
+
+    def _read_json(self, sock):
+        import websocket
+        item = self._recv(sock)
+        if item is None:
+            return None
+        opcode, payload = item
+        if opcode == websocket.ABNF.OPCODE_PING:
+            sock.pong(payload)
+            return None
+        if opcode == websocket.ABNF.OPCODE_PONG:
+            return None
+        if opcode == websocket.ABNF.OPCODE_CLOSE:
+            raise TwitchEventSubTransientError("Twitch EventSub WebSocket closed.")
+        if opcode != websocket.ABNF.OPCODE_TEXT:
+            raise TwitchEventSubError("Twitch sent an unsupported WebSocket frame.")
+        return parse_eventsub_frame(payload)
+
+    def _welcome(self, sock, *, old_socket=None, deadline_seconds=9.0):
+        deadline = self._clock() + deadline_seconds
+        while not self._stop.is_set() and self._clock() < deadline:
+            frame = self._read_json(sock)
+            if frame is not None:
+                kind = frame["metadata"]["message_type"]
+                if kind != "session_welcome":
+                    raise TwitchEventSubError("Twitch did not send a welcome message first.")
+                session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
+                session_id = session.get("id")
+                timeout = session.get("keepalive_timeout_seconds")
+                if (not isinstance(session_id, str) or not session_id or len(session_id) > 256
+                        or isinstance(timeout, bool) or not isinstance(timeout, int)
+                        or not 10 <= timeout <= _MAX_KEEPALIVE_SECONDS):
+                    raise TwitchEventSubError("Twitch welcome session is invalid.")
+                return session_id, timeout
+            if old_socket is not None:
+                old_frame = self._read_json(old_socket)
+                if old_frame is not None:
+                    self._handle_frame(old_frame)
+            self._sleep(0.01)
+        raise TwitchEventSubTransientError("Twitch EventSub welcome deadline expired.")
+
+    def _handle_frame(self, frame):
+        kind = frame["metadata"]["message_type"]
+        self._last_activity = self._clock()
+        if kind == "session_keepalive":
+            return
+        if kind == "notification":
+            if frame["metadata"].get("subscription_type") != CHAT_MESSAGE_TYPE:
+                return
+            event = normalize_chat_notification(
+                frame, broadcaster_user_id=self.broadcaster_user_id,
+                bot_user_id=self.bot_user_id,
+            )
+            self.on_event(event)
+            return
+        if kind == "revocation":
+            subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
+            if subscription.get("type") == CHAT_MESSAGE_TYPE:
+                status = subscription.get("status", "revoked")
+                if not isinstance(status, str) or len(status) > 80:
+                    status = "revoked"
+                self._set_state("authorization_revoked", status)
+                self._stop.set()
+            return
+        if kind == "session_reconnect":
+            session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
+            reconnect_url = session.get("reconnect_url")
+            if not isinstance(reconnect_url, str) or len(reconnect_url) > 4096:
+                raise TwitchEventSubError("Twitch reconnect URL is invalid.")
+            raise _ReconnectRequested(reconnect_url)
+        if kind not in {"session_welcome"}:
+            raise TwitchEventSubError("Twitch sent an unsupported EventSub message.")
+
+    def _subscribe(self, session_id):
+        result = self.subscription_client.subscribe_chat_messages(
+            broadcaster_user_id=self.broadcaster_user_id,
+            bot_user_id=self.bot_user_id, session_id=session_id,
+        )
+        self._session_id = session_id
+        return result
+
+    def _serve(self, sock):
+        self._last_activity = self._clock()
+        while not self._stop.is_set():
+            if self._clock() - self._last_activity > self._keepalive_timeout:
+                raise TwitchEventSubTransientError("Twitch EventSub keepalive deadline expired.")
+            frame = self._read_json(sock)
+            if frame is not None:
+                self._handle_frame(frame)
+
+    def _run(self):
+        import random
+        backoff = 1.0
+        next_url = EVENTSUB_URL
+        self._set_state("connecting")
+        while not self._stop.is_set():
+            candidate = None
+            try:
+                candidate = self._connect(next_url)
+                self._socket = candidate
+                self._set_state("awaiting_welcome")
+                session_id, timeout = self._welcome(candidate)
+                if next_url == EVENTSUB_URL:
+                    self._set_state("subscribing")
+                    self._keepalive_timeout = timeout
+                    self._subscribe(session_id)
+                else:
+                    # Twitch's reconnect URL carries the old subscriptions.
+                    self._keepalive_timeout = timeout
+                    self._session_id = session_id
+                backoff = 1.0
+                self._set_state("connected")
+                next_url = EVENTSUB_URL
+                self._serve(candidate)
+            except _ReconnectRequested as reconnect:
+                self._set_state("reconnecting")
+                replacement = None
+                try:
+                    replacement = self._connect(reconnect.url)
+                    new_id, timeout = self._welcome(replacement, old_socket=candidate, deadline_seconds=24.0)
+                    old = candidate
+                    candidate = replacement
+                    replacement = None
+                    self._socket = candidate
+                    self._session_id = new_id
+                    self._keepalive_timeout = timeout
+                    try:
+                        old.close()
+                    except Exception:
+                        pass
+                    self._set_state("connected")
+                    backoff = 1.0
+                    next_url = EVENTSUB_URL
+                    self._serve(candidate)
+                finally:
+                    if replacement is not None:
+                        try:
+                            replacement.close()
+                        except Exception:
+                            pass
+            except TwitchEventSubAuthenticationError:
+                self._set_state("authorization_error")
+                self._stop.set()
+            except Exception:
+                if not self._stop.is_set():
+                    self._set_state("reconnecting")
+                    self._sleep(min(30.0, backoff) + random.random() * 0.25)
+                    backoff = min(30.0, backoff * 2)
+            finally:
+                if candidate is not None and candidate is not self._socket:
+                    try:
+                        candidate.close()
+                    except Exception:
+                        pass
+                if candidate is not None and self._stop.is_set():
+                    try:
+                        candidate.close()
+                    except Exception:
+                        pass
+        self._set_state("stopped")
+
+
+class _ReconnectRequested(Exception):
+    def __init__(self, url):
+        self.url = url
