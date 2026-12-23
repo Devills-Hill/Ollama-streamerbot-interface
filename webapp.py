@@ -1137,6 +1137,7 @@ _load_model_download_state()
 
 RUNTIME = None
 RUNTIME_LOCK = threading.RLock()
+QUEUE_POLICY_RECOVERY = {"status": "not_checked", "category": None}
 SETTINGS_LOCK = threading.RLock()
 INFERENCE_APPLY_LOCK = threading.Lock()
 VIEWER_MEMORY_LOCK = VIEWER_MEMORY_FILE_LOCK
@@ -1146,7 +1147,7 @@ AUDIT_LOCK = threading.RLock()
 
 
 def get_runtime():
-    global RUNTIME
+    global RUNTIME, QUEUE_POLICY_RECOVERY
     with RUNTIME_LOCK:
         if RUNTIME is None:
             from headless_runtime import HeadlessChatbotRuntime
@@ -1159,14 +1160,28 @@ def get_runtime():
             )
             # Restore durable per-queue scheduling policy before returning the runtime.
             try:
-                for policy in QUEUE_POLICY_STORE.snapshot()["queues"]:
+                saved_policies = QUEUE_POLICY_STORE.snapshot()["queues"]
+                for policy in saved_policies:
                     RUNTIME.native_action_service.scheduler.configure(
                         policy["id"], capacity=policy["capacity"], workers=policy["workers"],
                         action_capacity_percent=policy["action_capacity_percent"],
                         action_worker_percent=policy["action_worker_percent"],
                     )
-            except (OSError, ValueError, json.JSONDecodeError):
-                LOG.warning("Native action queue policies could not be restored safely.")
+                QUEUE_POLICY_RECOVERY = {"status": "healthy" if saved_policies else "not_configured", "category": None}
+            except FileNotFoundError:
+                QUEUE_POLICY_RECOVERY = {"status": "not_configured", "category": None}
+            except PermissionError:
+                QUEUE_POLICY_RECOVERY = {"status": "recovery_error", "category": "permission_denied"}
+                LOG.warning("Native action queue policy recovery failed: permission denied.")
+            except json.JSONDecodeError:
+                QUEUE_POLICY_RECOVERY = {"status": "recovery_error", "category": "invalid_json"}
+                LOG.warning("Native action queue policy recovery failed: invalid JSON.")
+            except ValueError:
+                QUEUE_POLICY_RECOVERY = {"status": "recovery_error", "category": "unsafe_or_invalid_document"}
+                LOG.warning("Native action queue policy recovery failed: unsafe or invalid document.")
+            except OSError:
+                QUEUE_POLICY_RECOVERY = {"status": "recovery_error", "category": "storage_unavailable"}
+                LOG.warning("Native action queue policy recovery failed: storage unavailable.")
         return RUNTIME
 
 def request_command_subscription_reconciliation() -> bool:
@@ -2220,6 +2235,10 @@ class Handler(BaseHTTPRequestHandler):
             with RUNTIME_LOCK:
                 runtime = RUNTIME
             self.send_json(200, runtime.native_action_service.snapshot() if runtime else {"queues": [], "jobs": []})
+        elif self.path == "/api/v1/actions/queues/policy-health":
+            with RUNTIME_LOCK:
+                recovery = dict(QUEUE_POLICY_RECOVERY)
+            self.send_json(200, recovery)
         elif urlsplit(self.path).path == "/api/v1/actions/history":
             try:
                 query = parse_qs(urlsplit(self.path).query, strict_parsing=False)
