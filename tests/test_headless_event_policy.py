@@ -7072,44 +7072,88 @@ def test_twitch_warned_user_does_not_inherit_contract_for_other_sources_or_event
     assert "no official WebSocket payload schema" not in guidance
 
 
-def test_twitch_vip_removed_is_opaque_for_plausible_identity_and_action_fields():
+def test_twitch_vip_removed_keeps_moderator_target_and_channel_distinct():
     payload = {
-        "moderator": {"id": "injected-mod", "login": "moderator"},
-        "targetUser": {"id": "injected-vip", "login": "former_vip"},
-        "broadcaster": {"id": "injected-channel"},
+        "moderator": {"id": "mod-1", "login": "moderator", "name": "Moderator", "type": "moderator"},
+        "targetUser": {"id": "vip-1", "login": "former_vip", "name": "Former VIP", "type": "user"},
+        "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer", "type": "broadcaster"},
         "createdAt": "2026-12-22T10:00:00Z",
-        "isInSharedChat": True, "isTest": False,
-        "user": {"id": "injected-user"}, "reason": "injected-reason",
-        "duration": 30, "viewerCount": 99,
+        "isInSharedChat": True, "isSharedChatHost": False,
+        "isFromSharedChatGuest": True, "isTest": False,
+        "user": {"id": "injected-user"}, "actor": {"id": "injected-actor"},
+        "reason": "injected-reason", "duration": 30, "viewerCount": 99,
     }
     result = event_context_from_data(payload, "VipRemoved", "Twitch")
-    assert "TWITCH VIP REMOVED" in result and "PAYLOAD=opaque" in result
-    for secret in ("injected-mod", "injected-vip", "injected-channel", "injected-user",
-                   "injected-reason", "2026-12-22", "viewerCount", "former_vip"):
+    assert "MODERATOR/ACTOR{provider_id=mod-1" in result
+    assert "REMOVED VIP/TARGET{provider_id=vip-1" in result
+    assert "BROADCASTER (channel context only){provider_id=channel-1" in result
+    assert "createdAt=2026-12-22T10:00:00Z" in result
+    assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
+    assert "isTest=false" in result
+    for secret in ("injected-user", "injected-actor", "injected-reason", "viewerCount", "former_vip"):
         assert secret not in result
     guidance = event_reaction_guidance("Twitch", "VipRemoved", payload)
-    assert "no official WebSocket payload schema" in guidance
-    assert "do not generate a public reaction" in guidance
+    assert "data.moderator is the nullable moderator actor" in guidance
+    assert "data.targetUser is the nullable person whose VIP status was removed" in guidance
+    assert "schema defines no reason, duration" in guidance
+    other_source = event_context_from_data(payload, "VipRemoved", "YouTube")
+    assert "TWITCH VIP REMOVED" not in other_source
 
 
-def test_twitch_vip_removed_is_payload_invariant_for_null_malformed_and_nested_data():
-    payloads = (
-        None, [], "bad", 0,
-        {"moderator": None, "targetUser": "bad", "broadcaster": []},
-        {"data": {"user": {"id": "nested-user"}}, "event": {"source": "Twitch"}},
-        {"targetUser": {"id": "nested-injection"}, "reason": ["bad"]},
-    )
-    outputs = [event_context_from_data(value, "VipRemoved", "Twitch") for value in payloads]
-    assert len(set(outputs)) == 1
-    assert "PAYLOAD=opaque" in outputs[0]
+def test_twitch_vip_removed_keeps_absent_optional_schema_fields_unknown():
+    # The published JSON Schema has no root or nested required arrays.
+    result = event_context_from_data({}, "VipRemoved", "Twitch")
+    assert "MODERATOR/ACTOR=unknown" in result
+    assert "REMOVED VIP/TARGET=unknown" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=" not in result
+    for field in ("isInSharedChat", "isSharedChatHost", "isFromSharedChatGuest", "isTest"):
+        assert f"{field}=" not in result
 
 
-def test_twitch_vip_removed_does_not_inherit_contract_for_other_sources_or_events():
-    payload = {"moderator": {"id": "must-not-leak"}, "targetUser": {"id": "also-hidden"}}
+def test_twitch_vip_removed_preserves_nullable_identity_and_strict_types():
+    payload = {
+        "moderator": {"id": None, "login": "mod_login", "name": None, "type": "moderator"},
+        "targetUser": None,
+        "broadcaster": {"id": None, "login": None, "name": "Channel", "type": "broadcaster"},
+        "createdAt": "not-schema-formatted",
+        "isInSharedChat": False, "isSharedChatHost": True,
+        "isFromSharedChatGuest": False, "isTest": True,
+        "reason": "not-supported", "target": {"id": "not-supported"},
+    }
+    result = event_context_from_data(payload, "VipRemoved", "Twitch")
+    assert "MODERATOR/ACTOR{login=mod_login, type=moderator}" in result
+    assert "REMOVED VIP/TARGET=unknown" in result
+    assert "BROADCASTER (channel context only){display_name=Channel, type=broadcaster}" in result
+    assert "createdAt=not-schema-formatted" in result
+    assert "isInSharedChat=false" in result and "isSharedChatHost=true" in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
+    assert "not-supported" not in result
+
+
+def test_twitch_vip_removed_rejects_malformed_values_and_keeps_source_isolated():
+    payload = {
+        "moderator": {"id": 12, "login": ["bad"], "name": "Valid Moderator", "type": False},
+        "targetUser": {"id": True, "login": "valid_login", "name": 7, "type": "user"},
+        "broadcaster": [],
+        "createdAt": 42,
+        "isInSharedChat": 1, "isSharedChatHost": "false",
+        "isFromSharedChatGuest": False, "isTest": None,
+    }
+    result = event_context_from_data(payload, "VipRemoved", "Twitch")
+    assert "MODERATOR/ACTOR{display_name=Valid Moderator}" in result
+    assert "REMOVED VIP/TARGET{login=valid_login, type=user}" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=" not in result
+    assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=false" in result and "isTest=" not in result
+    for value in (None, [], "bad", 0):
+        malformed = event_context_from_data(value, "VipRemoved", "Twitch")
+        assert "TWITCH VIP REMOVED" in malformed
+        assert "MODERATOR/ACTOR=unknown" in malformed
     assert "TWITCH VIP REMOVED" not in event_context_from_data(payload, "VipRemoved", "YouTube")
     assert "TWITCH VIP REMOVED" not in event_context_from_data(payload, "VipAdded", "Twitch")
-    guidance = event_reaction_guidance("YouTube", "VipRemoved", payload)
-    assert "no official WebSocket payload schema" not in guidance
+    assert "schema-backed" not in event_reaction_guidance("YouTube", "VipRemoved", payload)
 
 
 def test_twitch_vip_added_keeps_moderator_target_and_channel_distinct():
