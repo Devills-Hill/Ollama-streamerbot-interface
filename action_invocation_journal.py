@@ -135,6 +135,8 @@ def inspect_interrupted_candidate_temps(directory: str | Path) -> dict[str, Any]
                 except OSError:
                     category, size = "unavailable", None
                 found.append({"filename": entry.name, "size_bytes": size, "category": category})
+    except FileNotFoundError:
+        return {"status": "clear", "count": 0, "items": [], "truncated": False}
     except OSError:
         return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
     return {"status": "detected" if found else "clear", "count": len(found),
