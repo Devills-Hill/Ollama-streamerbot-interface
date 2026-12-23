@@ -2866,6 +2866,24 @@ class NativeActionGroupSaveAllTests(unittest.TestCase):
         self.assertIn("state.revision=response.revision", script)
         self.assertIn('status("Saved "+saved+" action definition(s). No action was queued or executed.")', script)
 
+ 
+class NativeActionGroupPortabilityApiTests(unittest.TestCase):
+    def test_group_export_import_routes_and_dashboard_controls_are_wired(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        source = (root / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn("actions-export-group", page)
+        self.assertIn("actions-import-group", page)
+        self.assertIn("actions-import-group-conflict", page)
+        self.assertIn("exportCurrentActionGroup", script)
+        self.assertIn("importActionGroupFile", script)
+        self.assertIn("2*1024*1024", script)
+        self.assertIn("/api/v1/actions/definitions/group/export", source)
+        self.assertIn("/api/v1/actions/definitions/group/import", source)
+        self.assertIn('"target_group"', source)
+        self.assertIn('"native_action_group_imported"', source)
+
 
 class NativeActionGroupManagementTests(unittest.TestCase):
     def test_action_list_supports_group_filter_collapse_multiselect_and_bulk_management(self):
