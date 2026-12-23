@@ -13,7 +13,7 @@ class FakeOAuth:
         self.store = Mock()
         self.store.status.return_value = {
             "connected": True, "user_id": bot_id,
-            "scopes": ["user:read:chat", "user:write:chat"],
+            "scopes": ["user:read:chat", "user:write:chat", "moderator:read:followers"],
         }
 
     def get_valid_access_token(self):
@@ -128,6 +128,21 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(mapped["type"], expected)
             self.assertEqual(mapped["data"]["meta"]["provider"], "twitch")
             self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
+
+    def test_follow_event_maps_to_native_runtime_event(self):
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-23T12:00:00Z", delivery_id="follow-1",
+            data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "followed_at": "2026-12-23T12:00:00Z"},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["type"], "Follow")
+        self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+        self.assertEqual(mapped["data"]["meta"]["delivery_id"], "follow-1")
 
     def test_normalized_event_mapper_rejects_unreviewed_event_types(self):
         from provider_contracts import NormalizedEvent
