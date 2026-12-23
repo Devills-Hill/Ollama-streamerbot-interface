@@ -264,3 +264,8 @@ The earlier statement that V1.5 implementation had not started was accurate at t
 - [x] Added contract and adapter tests for identity validation, login precedence, platform isolation, ambiguous display names and malformed responses. Existing runtime compatibility tests remain in place.
 - [ ] Execute provider-contract, adapter and headless-runtime tests; they have not been run in this remote session.
 - [ ] This is a provider-neutral domain result over the existing active-viewer API, not native identity resolution. The compatibility provider still supplies the active viewer list; direct Twitch API identity lookup, OAuth scopes, viewer-not-in-active-list handling and non-Twitch resolvers remain open. Other provider-specific action requests and startup dependencies remain. No GitHub Actions were used.
+
+
+### Architecture clarification — optional automation actions
+
+The remaining direct `DoAction` request is an optional automation-integration feature, not a platform chat/event capability. It must not be rebranded as a generic Twitch action. V1.5 should isolate it behind an optional automation integration contract and allow the core runtime to operate when that integration is absent. See the updated provider-independence contract inventory.
