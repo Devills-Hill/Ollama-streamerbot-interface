@@ -2623,6 +2623,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {
                 "publisher": RECOVERY_CHECKPOINT_PUBLISHER.snapshot(),
                 "outbox": RECOVERY_CHECKPOINT_OUTBOX.snapshot(),
+                "anchor": RECOVERY_AUDIT_ANCHOR.snapshot() if RECOVERY_AUDIT_ANCHOR is not None else {"status": "unavailable"},
                 "outbox_evidence": RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY,
             })
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint":
