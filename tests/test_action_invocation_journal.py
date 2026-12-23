@@ -1067,3 +1067,65 @@ class JournalRestoreStrictValidationTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         restore_journal_evidence(root, root / "active.json", candidate.name,
                                                  preview["sha256"], preview["active_sha256"])
+
+
+
+class JournalRestoreBackupBoundaryTests(JournalValidatedRestoreTests):
+    def test_backup_directory_sync_failure_aborts_before_replacement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            original_active = active.read_bytes()
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            real_fsync = os.fsync
+            calls = {"count": 0}
+
+            def fail_recovery_directory_sync(fd):
+                calls["count"] += 1
+                # Restore temp file, backup file, then recovery directory.
+                if calls["count"] == 3:
+                    raise OSError("injected forensic directory sync failure")
+                return real_fsync(fd)
+
+            with patch.object(journal_module.os, "fsync", side_effect=fail_recovery_directory_sync):
+                with self.assertRaises(OSError):
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                             preview["sha256"], preview["active_sha256"])
+
+            self.assertEqual(active.read_bytes(), original_active)
+            recovery = root / "journal-recovery"
+            backups = [item for item in recovery.iterdir() if item.name != evidence["filename"]
+                       and item.name != candidate["filename"]]
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_bytes(), original_active)
+            leftovers = [item for item in root.iterdir()
+                         if item.name.startswith(".action-invocations-restore-")]
+            self.assertEqual(leftovers, [])
+
+    def test_replace_failure_after_durable_backup_preserves_both_originals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            original_active = active.read_bytes()
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            candidate_bytes = (root / "journal-recovery" / candidate["filename"]).read_bytes()
+            preview = journal_restore_preview(root, active, candidate["filename"])
+
+            with patch.object(journal_module.os, "replace",
+                              side_effect=OSError("injected final replacement failure")):
+                with self.assertRaises(OSError):
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                             preview["sha256"], preview["active_sha256"])
+
+            self.assertEqual(active.read_bytes(), original_active)
+            self.assertEqual((root / "journal-recovery" / candidate["filename"]).read_bytes(),
+                             candidate_bytes)
+            recovery = root / "journal-recovery"
+            backups = [item for item in recovery.iterdir()
+                       if item.name.startswith("native_action_invocations-pre-restore-")]
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_bytes(), original_active)
+            leftovers = [item.name for item in root.iterdir()
+                         if item.name.startswith(".action-invocations-restore-")]
+            self.assertEqual(leftovers, [])
