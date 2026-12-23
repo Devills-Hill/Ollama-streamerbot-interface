@@ -1391,3 +1391,15 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Keep bulk changes compatible with draft undo/redo and explicit save.
 - [x] Add regression coverage for controls, recursive selection, ordering and delete operations.
 - [ ] Browser-check mixed selections, nested-group movement, confirmation, undo/redo and save behavior; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — bulk enable, disable and duplicate — December 23, 2026
+
+- [x] Add bulk enable and disable controls for selected triggers and sub-actions.
+- [x] Apply enabled-state changes recursively to selected nested sub-actions.
+- [x] Add confirmed bulk duplication for selected triggers and sub-actions.
+- [x] Insert duplicates adjacent to their originals while preserving relative order.
+- [x] Regenerate unique IDs for duplicated triggers and recursively for every nested sub-action.
+- [x] Keep operations draft-only and compatible with existing undo/redo and explicit save.
+- [x] Add regression coverage for controls, recursive enablement, duplicate placement and ID regeneration.
+- [ ] Browser-check nested selection combinations, duplicate ordering, enabled-state persistence, undo/redo and save; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
