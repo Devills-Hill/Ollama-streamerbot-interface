@@ -1170,6 +1170,7 @@ def get_runtime():
                 data_dir=DATA_DIR,
                 on_log=lambda message: LOG.info("runtime: %s", message),
                 obs_config_provider=lambda: obs_connection_config(safe_settings(), DATA_DIR),
+                invocation_journal=ACTION_INVOCATION_JOURNAL,
             )
             # Restore durable per-queue scheduling policy before returning the runtime.
             try:
