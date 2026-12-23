@@ -100,6 +100,55 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_stream_reconciliation_sets_authoritative_live_and_offline(self):
+        from unittest.mock import patch
+        runtime = self.make_runtime()
+        runtime._connection_generation = 7
+        runtime.connected.set()
+        runtime.native_twitch_adapter = type("Adapter", (), {
+            "identity": type("Identity", (), {"account_id": "123"})()
+        })()
+        live_client = Mock()
+        live_client.get_streams.return_value = [{"stream_id": "stream-1"}]
+        with patch("headless_runtime.read_twitch_credentials", return_value={"client_id": "client"}), \
+             patch("headless_runtime.TwitchAppTokenProvider"), \
+             patch("headless_runtime.TwitchHelixClient", return_value=live_client):
+            runtime._reconcile_native_twitch_stream_state(7, "123")
+        self.assertEqual(runtime.stream_state, "live")
+        self.assertEqual(runtime.stream_state_source, "native_twitch_helix")
+        self.assertTrue(runtime.stream_live.is_set())
+        live_client.get_streams.return_value = []
+        with patch("headless_runtime.read_twitch_credentials", return_value={"client_id": "client"}), \
+             patch("headless_runtime.TwitchAppTokenProvider"), \
+             patch("headless_runtime.TwitchHelixClient", return_value=live_client):
+            runtime._reconcile_native_twitch_stream_state(7, "123")
+        self.assertEqual(runtime.stream_state, "offline")
+        self.assertFalse(runtime.stream_live.is_set())
+        runtime.native_action_service.shutdown()
+
+    def test_native_stream_reconciliation_cannot_overwrite_newer_eventsub_state(self):
+        from unittest.mock import patch
+        runtime = self.make_runtime()
+        runtime._connection_generation = 9
+        runtime.connected.set()
+        original_revision = runtime._stream_state_revision
+        client = Mock()
+        def eventsub_wins(*, user_ids):
+            runtime.stream_state = "offline"
+            runtime.stream_state_source = "native_twitch_event"
+            runtime._stream_state_revision += 1
+            return [{"stream_id": "stale-stream"}]
+        client.get_streams.side_effect = eventsub_wins
+        with patch("headless_runtime.read_twitch_credentials", return_value={"client_id": "client"}), \
+             patch("headless_runtime.TwitchAppTokenProvider"), \
+             patch("headless_runtime.TwitchHelixClient", return_value=client):
+            runtime._reconcile_native_twitch_stream_state(9, "123")
+        self.assertEqual(runtime._stream_state_revision, original_revision + 1)
+        self.assertEqual(runtime.stream_state, "offline")
+        self.assertEqual(runtime.stream_state_source, "native_twitch_event")
+        self.assertFalse(runtime.stream_live.is_set())
+        runtime.native_action_service.shutdown()
+
     def test_native_provider_mode_starts_without_compatibility_transport(self):
         from provider_contracts import Capability, DeliveryResult, ProviderIdentity
         from unittest.mock import patch
