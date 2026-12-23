@@ -161,15 +161,17 @@ def inspect_pre_restore_evidence(directory, limit=16):
             "truncated": truncated}
 
 
-def inspect_interrupted_restore_temps(directory, limit=16):
-    """Read-only metadata inventory of abandoned outbox restore temporary files."""
+def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
+    """Read-only, bounded metadata inventory of abandoned outbox restore temporary files."""
     root = Path(directory)
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 64:
         raise ValueError("Restore temporary inventory limit is invalid.")
+    if not isinstance(scan_limit, int) or isinstance(scan_limit, bool) or not 1 <= scan_limit <= 10000:
+        raise ValueError("Restore temporary scan limit is invalid.")
     try:
         before = root.lstat()
     except FileNotFoundError:
-        return {"status": "clear", "items": [], "count": 0, "truncated": False}
+        return {"status": "clear", "items": [], "count": 0, "truncated": False, "scanned_entries": 0}
     except OSError:
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                 "category": "data_directory_unavailable"}
@@ -184,6 +186,7 @@ def inspect_interrupted_restore_temps(directory, limit=16):
                 "category": "data_directory_unavailable"}
     items = []
     count = 0
+    scanned_entries = 0
     truncated = False
     try:
         opened = os.fstat(directory_fd)
@@ -194,8 +197,12 @@ def inspect_interrupted_restore_temps(directory, limit=16):
         scan_fd = os.dup(directory_fd)
         with os.scandir(scan_fd) as entries:
             for entry in entries:
+                if scanned_entries >= scan_limit:
+                    truncated = True
+                    break
+                scanned_entries += 1
                 name = entry.name
-                if not re.fullmatch(r"\.recovery-checkpoint-outbox-restore-[0-9a-f]{32}\.tmp", name):
+                if not re.fullmatch(r"\\.recovery-checkpoint-outbox-restore-[0-9a-f]{32}\\.tmp", name):
                     continue
                 try:
                     info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
@@ -213,13 +220,18 @@ def inspect_interrupted_restore_temps(directory, limit=16):
                     })
                 else:
                     truncated = True
+        current = root.lstat()
+        if (stat.S_ISLNK(current.st_mode) or not stat.S_ISDIR(current.st_mode)
+                or (current.st_dev, current.st_ino) != (opened.st_dev, opened.st_ino)):
+            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                    "category": "data_directory_changed"}
     except OSError:
         return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                 "category": "data_directory_scan_failed"}
     finally:
         os.close(directory_fd)
     return {"status": "detected" if count else "clear", "items": items, "count": count,
-            "truncated": truncated}
+            "truncated": truncated, "scanned_entries": scanned_entries}
 
 
 class RecoveryCheckpointOutbox:
