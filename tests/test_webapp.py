@@ -314,6 +314,21 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertTrue(captured["status"].startswith("202 "), body.decode())
         outbox.enqueue.assert_called_once_with(checkpoint)
 
+    def test_exhausted_checkpoint_requeue_requires_exact_confirmation(self):
+        payload = json.dumps({
+            "confirmation": "REQUEUE_EXHAUSTED_RECOVERY_CHECKPOINT",
+            "checkpoint_id": "b" * 64,
+        }).encode()
+        outbox = Mock()
+        outbox.requeue_exhausted.return_value = {"queued": True, "sequence": 1}
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+             patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue",
+                method="POST", headers={"Content-Type": "application/json"}, body=payload)
+        self.assertTrue(captured["status"].startswith("202 "), body.decode())
+        outbox.requeue_exhausted.assert_called_once_with("b" * 64, confirmed=True)
+
     def test_external_checkpoint_delivery_retry_rejects_bad_confirmation(self):
         payload = json.dumps({"confirmation": "retry"}).encode()
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"):
