@@ -179,6 +179,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if "children" not in raw:
                 raise ValueError("Group sub-actions require an ordered children list.")
             step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+            if "else_children" in raw:
+                raise ValueError("Only condition steps may define an else branch.")
         elif kind == "condition":
             source = config.get("source")
             name = _bounded_text(config.get("name"), "Condition value name", 64)
@@ -204,8 +206,6 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if "children" not in raw:
                 raise ValueError("Condition sub-actions require an ordered children list.")
             step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
-            if "else_children" in raw:
-                raise ValueError("Only condition steps may define an else branch.")
         elif "children" in raw:
             raise ValueError("Only group and condition steps may contain children.")
         if kind == "condition" and "else_children" in raw:
