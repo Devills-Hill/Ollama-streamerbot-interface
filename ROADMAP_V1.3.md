@@ -8,6 +8,17 @@
 
 > This roadmap replaces the former broad V1.3 product-gap plan. Other candidate work remains in `FUTURE_IDEAS.md`. This V1.3 release is deliberately focused on correctness and exhaustive coverage of Streamer.bot events. No GitHub Actions.
 
+## Latest field-level traceability audit — `Elgato.CameraHubWebcamSaturationChanged`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-saturation-changed
+- Documentation explicitly states **No Schema Available**. The client example only subscribes and logs event metadata and data.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
+- Saturation value, color intensity, scale, percentage, units, previous/current setting, color profile, contrast, brightness, exposure, camera/webcam/device identity/model, media properties, lens, prompter, channel, user/owner/broadcaster, identifiers, content and timestamps remain unknown.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema.
+- Existing regression assertions cover injected saturation/color/settings/device/identity/content values, malformed/null payloads, public-reaction suppression and exact-source isolation. Existing coverage was inspected; no test execution or new test changes were needed.
+- [x] `Elgato.CameraHubWebcamSaturationChanged` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.CameraHubWebcamSharpnessChanged`.
+
 ## Latest field-level traceability audit — `Elgato.CameraHubWebcamrDisconnected`
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcamr-disconnected
