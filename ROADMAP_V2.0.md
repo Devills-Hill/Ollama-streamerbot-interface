@@ -3436,3 +3436,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add unit/API regression coverage for backup checksum tampering, stale previews, explicit confirmation, in-flight rejection, evidence preservation, packaging and no-replay semantics.
 - [ ] Execute outbox, webhook, recovery-audit and webapp tests locally; fault-inject evidence-write, file-fsync, atomic-replace and directory-fsync failures. No GitHub Actions.
 - [ ] Add read-only startup inventory for pre-restore outbox evidence and a documented operator restore/restart/verification runbook.
+
+
+**Additional outbox restore hardening**
+- [x] Preserve the exact bytes of the active outbox (not a re-serialized approximation), verifying the active file identity, size, permissions and contents against the in-memory validated snapshot.
+- [x] Recheck the active file after evidence synchronization and immediately before replacement; reject if it changed.
+- [x] If replacement durability is uncertain after an I/O/fsync failure, mark the live outbox degraded, block delivery and further mutations, and require a fresh process to validate the on-disk state.
+- [x] Hold restored pending delivery until a fresh process starts; dashboard retry is disabled while restart is required.
+- [x] Reject restore while a network delivery is in flight.
