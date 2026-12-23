@@ -9,16 +9,20 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
-from command_redeem_profiles import validate_profile
+from command_redeem_profiles import EventRollStore, validate_profile
 from command_redeem_queue import BoundedDispatchQueue, DispatchEnvelope
 from command_redeem_runtime import DispatchGate
 
 
 class NativeDispatchService:
     def __init__(self, *, queue_size: int = 128, dedupe_entries: int = 5000,
-                 gate: DispatchGate | None = None):
+                 gate: DispatchGate | None = None,
+                 roll_store: EventRollStore | None = None):
         self.queue = BoundedDispatchQueue(maxsize=queue_size, dedupe_entries=dedupe_entries)
         self.gate = gate or DispatchGate()
+        # RNG is opt-in and must use the persistent event-roll store. A profile
+        # with configured sources fails closed if the caller did not provide it.
+        self.roll_store = roll_store
 
     def submit(self, provider_event_id: str, raw_profile: Any,
                context: Any) -> tuple[bool, str]:
@@ -50,6 +54,21 @@ class NativeDispatchService:
             if not accepted:
                 outcome["reason"] = reason
                 return reason
+            if envelope.profile["random_values"]:
+                if self.roll_store is None:
+                    outcome["reason"] = "rng_unavailable"
+                    return "rng_unavailable"
+                try:
+                    # Ignore any caller-supplied random_values: only this service
+                    # may attach authoritative rolls after eligibility succeeds.
+                    envelope.context["random_values"] = self.roll_store.values_for_event(
+                        envelope.profile, envelope.provider_event_id
+                    )
+                except Exception:
+                    outcome["reason"] = "rng_failed"
+                    return "rng_failed"
+            else:
+                envelope.context["random_values"] = {}
             try:
                 handler(envelope)
             except Exception:
