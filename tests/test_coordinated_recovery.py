@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from action_recovery_audit import RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery, RecoveryAuditStore
+from action_recovery_audit import RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery, RecoveryAuditStore, RecoveryAuditIntegrityError
 from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
 from coordinated_recovery import build_coordinated_recovery_preview
 from action_recovery_audit import _canonical
@@ -60,7 +60,7 @@ class CoordinatedRecoveryPreviewTests(unittest.TestCase):
     def test_preview_rejects_checkpoint_not_matching_pinned_anchor(self):
         wrong = dict(self.checkpoint)
         wrong["head"] = "f" * 64
-        with self.assertRaises(Exception):
+        with self.assertRaises(RecoveryAuditIntegrityError):
             self.preview(checkpoint=wrong)
 
     def test_preview_rejects_outbox_checkpoint_not_in_archive(self):
@@ -73,19 +73,19 @@ class CoordinatedRecoveryPreviewTests(unittest.TestCase):
         later = {**later_unsigned, "checkpoint_id": hashlib.sha256(_canonical(later_unsigned)).hexdigest()}
         self.outbox.enqueue(later)
         backup = self.outbox.export_backup()
-        with self.assertRaises(Exception):
+        with self.assertRaises(RecoveryAuditIntegrityError):
             self.preview(backup)
 
     def test_preview_rejects_inflight_outbox_delivery(self):
         self.outbox.enqueue(self.checkpoint)
         self.assertIsNotNone(self.outbox.claim_due())
-        with self.assertRaises(Exception):
+        with self.assertRaises(RecoveryAuditIntegrityError):
             self.preview(self.outbox.export_backup())
 
     def test_preview_rejects_archive_tampering(self):
         tampered = dict(self.archive)
         tampered["head"] = "a" * 64
-        with self.assertRaises(Exception):
+        with self.assertRaises(RecoveryAuditIntegrityError):
             self.preview(archive=tampered)
 
 
