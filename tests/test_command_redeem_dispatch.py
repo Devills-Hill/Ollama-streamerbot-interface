@@ -54,6 +54,8 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_command_triggered(self.event(user={"role": 5}))
         with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(counter=None))
+        with self.assertRaises(ValueError):
             validate_command_triggered(self.event(message="x" * 501))
 
     def test_redacts_links_and_emails(self):
@@ -72,7 +74,7 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
 
     def test_profile_resolution_does_not_guess_from_message_or_partial_name(self):
         profiles = [{"kind": "command", "id": "a", "display_name": "!hello"}]
-        self.assertIsNone(resolve_command_profile(self.event(command="!hell", name=None), profiles))
+        self.assertIsNone(resolve_command_profile(self.event(command="!hell", name="!hell"), profiles))
         self.assertIsNone(resolve_command_profile(self.event(command=None, name=None), profiles))
 
 
