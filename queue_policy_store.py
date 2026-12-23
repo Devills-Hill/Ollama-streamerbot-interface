@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import threading
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -43,7 +44,7 @@ class QueuePolicyStore:
                 return {"schema_version":1,"queues":[]}
             try:
                 st=os.fstat(fd)
-                if not os.path.isfile(self.path) or st.st_size>65536 or (st.st_mode & 0o077):
+                if not stat.S_ISREG(st.st_mode) or st.st_size>65536 or (st.st_mode & 0o077):
                     raise ValueError("Queue policy file is unsafe.")
                 with os.fdopen(fd,"r",encoding="utf-8",closefd=False) as handle:
                     raw=json.load(handle)
