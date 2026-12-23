@@ -5,6 +5,7 @@ an explicitly reviewed executor is supplied by the application runtime.
 """
 from __future__ import annotations
 
+import random
 import threading
 import time
 from dataclasses import dataclass, field
@@ -223,13 +224,40 @@ class ActionExecutionEngine:
             step_started = time.monotonic()
             if step_type == "group":
                 config = step.get("config", {})
-                if not isinstance(config, Mapping) or config.get("random", False) is not False:
-                    outcome_status, outcome_error = ActionExecutionStatus.UNSUPPORTED, "Random group selection is not implemented."
-                else:
+                children = step.get("children", [])
+                if not isinstance(config, Mapping) or not isinstance(children, list):
+                    outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Malformed group configuration."
+                elif config.get("random", False) is True:
+                    eligible = [child for child in children
+                                if isinstance(child, Mapping) and child.get("enabled", True) is True]
+                    if not eligible:
+                        outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
+                    else:
+                        weights = [child.get("weight", 1) for child in eligible]
+                        if any(isinstance(weight, bool) or not isinstance(weight, int)
+                               or not 1 <= weight <= 1_000_000 for weight in weights):
+                            outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Random group contains an invalid weight."
+                        else:
+                            selected = random.SystemRandom().choices(eligible, weights=weights, k=1)[0]
+                            for child in children:
+                                if child is selected:
+                                    continue
+                                if isinstance(child, Mapping):
+                                    records.append(StepExecutionRecord(
+                                        str(child.get("id", "")), str(child.get("type", "")),
+                                        StepExecutionStatus.SKIPPED, time.monotonic(), time.monotonic(),
+                                    ))
+                            outcome_status, outcome_error = self._run_sequence(
+                                [selected], context, cancellation, deadline,
+                                counter, records, depth=depth + 1,
+                            )
+                elif config.get("random", False) is False:
                     outcome_status, outcome_error = self._run_sequence(
-                        step.get("children", []), context, cancellation, deadline,
+                        children, context, cancellation, deadline,
                         counter, records, depth=depth + 1,
                     )
+                else:
+                    outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Malformed group selection mode."
                 step_finished = time.monotonic()
                 records.append(StepExecutionRecord(
                     step_id, str(step_type), self._step_status(outcome_status),
