@@ -53,7 +53,7 @@ class TwitchHelixTests(unittest.TestCase):
     def test_lookup_maps_identity_and_uses_required_headers(self):
         user = self.client.resolve_viewer("SomeUser")
         self.assertEqual((user.user_id, user.login, user.display_name), ("123", "someuser", "SomeUser"))
-        self.assertEqual(user.provider, "twitch-helix")
+        self.assertEqual(user.provider, "twitch")
         url, call = self.session.calls[0]
         self.assertEqual(url, USERS_URL)
         self.assertEqual(call["headers"], {
