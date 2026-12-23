@@ -6360,6 +6360,15 @@ void initialiseDashboardAccess();
    const records=Array.isArray(data.records)?data.records:[];
    const interrupted=records.filter(item=>item.status==="interrupted");
    const unacknowledged=interrupted.filter(item=>!item.acknowledged_at);
+   const recovery=data.recovery||{};
+   const startup=document.createElement("p");startup.className="muted";
+   if(recovery.initialization_complete===true){
+    startup.textContent="Journal startup reconciliation completed at "+(recovery.initialized_at||"an unreported time")+". "+(recovery.status==="recovered"?(recovery.interrupted_count??0)+" prior invocation(s) were marked interrupted.":"No pending or running invocations required recovery.")+" Automatic replay: disabled.";
+   }else{
+    startup.textContent="Journal is readable, but startup reconciliation completion could not be verified.";
+    startup.setAttribute("role","alert");
+   }
+   invocationRoot.append(startup);
    const summary=document.createElement("p");summary.className="muted";
    summary.textContent=(data.interrupted_count??interrupted.length)+" interrupted · "+(data.unacknowledged_count??unacknowledged.length)+" awaiting operator acknowledgement · "+(data.retained??records.length)+" retained. Automatic replay: disabled.";
    invocationRoot.append(summary);
