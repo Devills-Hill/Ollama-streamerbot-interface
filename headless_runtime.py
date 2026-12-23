@@ -2190,7 +2190,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and isinstance(data, dict) and isinstance(data.get("meta"), dict)
             and data["meta"].get("provider") == "twitch"
         )
-        if route == "ignore" and not native_follow_event and not native_raid_event:
+        native_subscription_event = (
+            source.casefold() == "twitch" and event_type.casefold() == "subscription"
+            and isinstance(data, dict) and isinstance(data.get("meta"), dict)
+            and data["meta"].get("provider") == "twitch"
+        )
+        if route == "ignore" and not native_follow_event and not native_raid_event and not native_subscription_event:
             return
         with self._lock:
             # The consumer's queue check can race a disconnect/reconnect. Recheck
@@ -2250,6 +2255,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native raid action dispatch was blocked: {type(exc).__name__}.")
+        if native_subscription_event:
+            subscription_data = data.get("subscription") if isinstance(data.get("subscription"), dict) else {}
+            native_event_type = data["meta"].get("event_type")
+            try:
+                self.native_action_service.dispatch_event(
+                    NormalizedEvent(
+                        provider="twitch", platform="twitch",
+                        event_type=native_event_type,
+                        channel_id=data["meta"].get("channel_id"),
+                        actor_id=subscription_data.get("user_id") if isinstance(subscription_data.get("user_id"), str) else None,
+                        occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                        delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                        data=subscription_data,
+                    ),
+                    safety_check=lambda: self._native_action_safety_check(generation),
+                )
+            except (TypeError, ValueError, PermissionError) as exc:
+                self._log(f"Native subscription action dispatch was blocked: {type(exc).__name__}.")
         if route == "offline_lifecycle":
             # Lifecycle test events may exercise reaction templates, but must
             # not seed retained context that can influence later real-stream
