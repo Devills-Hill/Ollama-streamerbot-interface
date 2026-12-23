@@ -63,7 +63,7 @@ class RecoveryAuditStore:
         try:
             before = self.path.lstat()
         except FileNotFoundError:
-            return {"status": "healthy", "records": [], "head": GENESIS, "next_sequence": 1}
+            return {"status": "healthy", "records": [], "head": GENESIS, "next_sequence": 1, "file_identity": None}
         if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
             raise RecoveryAuditIntegrityError("Recovery audit path is not a regular file.")
         if stat.S_IMODE(before.st_mode) & 0o077:
@@ -141,18 +141,24 @@ class RecoveryAuditStore:
             }
             record["hash"] = hashlib.sha256(_canonical(record)).hexdigest()
             encoded = _canonical(record) + b"\n"
-            created = not self.path.exists()
-            current_size = self.path.stat().st_size if not created else 0
+            identity = snapshot["file_identity"]
+            current_size = identity[2] if identity is not None else 0
             if current_size + len(encoded) > MAX_BYTES:
                 raise OSError("Recovery audit capacity reached; operator intervention required.")
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
-            fd = os.open(self.path, flags, 0o600)
+            flags = os.O_WRONLY | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+            created = identity is None
+            if created:
+                fd = os.open(self.path, flags | os.O_CREAT | os.O_EXCL, 0o600)
+            else:
+                fd = os.open(self.path, flags)
             try:
                 info = os.fstat(fd)
                 if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) & 0o077:
                     raise RecoveryAuditIntegrityError("Recovery audit file is unsafe.")
-                if info.st_size != current_size:
+                actual_identity = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+                                   info.st_ctime_ns, stat.S_IMODE(info.st_mode))
+                if (actual_identity != identity if identity is not None else info.st_size != 0):
                     raise RecoveryAuditIntegrityError("Recovery audit changed before append.")
                 os.fchmod(fd, 0o600)
                 view = memoryview(encoded)
