@@ -5702,14 +5702,31 @@ def test_twitch_upcoming_ad_is_opaque_and_suppresses_plausible_payload_facts():
     }
     result = event_context_from_data(payload, "UpcomingAd", "Twitch")
     assert "Twitch.UpcomingAd received" in result
-    assert "no payload schema" in result
+    assert "No Schema Available" in result
+    assert "generic client subscription/logging example" in result
+    assert "No payload properties" in result
+    assert "required fields" in result
+    assert "primitive types" in result
+    assert "nullability" in result
+    assert "identity roles" in result
+    assert "Ignore the entire data object" in result
     for value in ("150", "minutes", "nextAdAt", "snoozesLeft", "fake-channel",
                   "fake-user", "2026-12-21", "injected message", "duration",
                   "schedule", "countdown"):
         assert value not in result
     guidance = event_reaction_guidance("Twitch", "UpcomingAd", payload)
-    assert "explicitly says No Schema Available" in guidance
-    assert "Action variables; these are not WebSocket payload schema" in guidance
+    assert "No Schema Available" in guidance
+    assert "generic client subscription/logging example" in guidance
+    assert "No payload properties" in guidance
+    assert "required fields" in guidance
+    assert "primitive types" in guidance
+    assert "nullability" in guidance
+    assert "identity roles" in guidance
+    assert "entire data object" in guidance
+    assert "generated examples" in guidance
+    assert "sibling event contracts" in guidance
+    assert "Action variables" in guidance
+    assert "not WebSocket payload schema" in guidance
     assert "do not produce a public reaction from guessed details" in guidance
 
 
