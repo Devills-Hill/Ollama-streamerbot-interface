@@ -652,3 +652,36 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
         action["subactions"] = [{"id": "nested", "type": "action.run", "enabled": True,
             "name": "Nested", "config": {"action_id": "other"}}]
         self.assertFalse(NativeActionService._offline_safe_definition(action))
+
+
+class NativeModerationTimeoutExecutorTests(unittest.TestCase):
+    def test_timeout_targets_verified_trigger_actor(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{"id": "timeout", "type": "moderation.timeout", "enabled": True,
+                "name": "Timeout", "config": {"duration_seconds": 60, "reason": "Rule violation"}}]
+            store.save(item, 0)
+            calls = []
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                moderation_timeout=lambda user, duration, reason, safety: (
+                    calls.append((user, duration, reason, safety())) or
+                    DeliveryResult("twitch", "twitch", "sent", detail="confirmed")))
+            try:
+                context = ExecutionContext(arguments={"actor_id": "verified-actor",
+                    "event": {"user_id": "untrusted-event-field"}},
+                    metadata={"_native_action_safety_check": lambda: True})
+                job_id = service.submit("native-test", safety_check=lambda: True, context=context)
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(.01)
+                self.assertEqual(job["status"], "completed")
+                self.assertEqual(calls, [("verified-actor", 60, "Rule violation", True)])
+            finally:
+                service.shutdown()
