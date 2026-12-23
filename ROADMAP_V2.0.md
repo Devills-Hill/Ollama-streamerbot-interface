@@ -3525,6 +3525,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 **Checkpoint outbox single-process ownership**
 - [x] Add a lifetime advisory lock on a dedicated, no-follow lock file; keep its descriptor open for the process lifetime and never unlink the lock file.
 - [x] Reject a second process attempting to own the same outbox data path, preventing independent in-memory writers from racing atomic replacements.
+- [x] Reject a second outbox instance in the same process as well, while allowing fail-closed startup recovery to reuse the held process lock after an invalid outbox load.
 - [x] Keep the dashboard available when another process owns the lock, expose the safe process_lock_unavailable category, and refuse unavailable-outbox restore while ownership cannot be acquired.
 - [x] Add subprocess regression coverage for second-writer rejection, lock-file symlink rejection and sentinel behavior when another process holds the lock.
 - [x] Document the single-writer deployment contract and safe lock-conflict recovery in the operator runbook.
