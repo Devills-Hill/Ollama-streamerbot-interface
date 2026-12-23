@@ -1,11 +1,13 @@
 """Fixture-driven tests for the Twitch EventSub protocol boundary."""
 import json
 import unittest
+import websocket
 
 from twitch_eventsub import (
     EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError,
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     normalize_chat_notification, parse_eventsub_frame,
+    TwitchEventSubWebSocketClient, _ReconnectRequested,
 )
 
 
@@ -121,6 +123,102 @@ class TwitchEventSubTests(unittest.TestCase):
             client.subscribe_chat_messages(
                 broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1"
             )
+
+
+
+class FakeSocket:
+    def __init__(self, items=()):
+        self.items = list(items)
+        self.closed = False
+        self.pongs = []
+
+    def recv_data(self, control_frame=True):
+        if self.items:
+            return self.items.pop(0)
+        raise websocket.WebSocketTimeoutException("timeout")
+
+    def pong(self, payload):
+        self.pongs.append(payload)
+
+    def close(self):
+        self.closed = True
+
+
+class FakeSubscriptionClient:
+    def __init__(self):
+        self.sessions = []
+
+    def subscribe_chat_messages(self, **kwargs):
+        self.sessions.append(kwargs)
+        return {"subscription_id": "sub-1", "status": "enabled",
+                "session_id": kwargs["session_id"]}
+
+
+class TwitchEventSubLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        self.events = []
+        self.statuses = []
+        self.subscriptions = FakeSubscriptionClient()
+        self.client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=self.subscriptions,
+            on_event=self.events.append,
+            on_status=lambda state, detail="": self.statuses.append((state, detail)),
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+            clock=lambda: 100.0, sleeper=lambda delay: None,
+        )
+
+    def welcome(self):
+        return {
+            "metadata": {"message_id": "welcome-1", "message_type": "session_welcome"},
+            "payload": {"session": {
+                "id": "session-1", "status": "connected",
+                "keepalive_timeout_seconds": 10, "reconnect_url": None,
+            }},
+        }
+
+    def test_welcome_extracts_session_and_timeout(self):
+        sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(self.welcome()))])
+        self.assertEqual(self.client._welcome(sock), ("session-1", 10))
+
+    def test_welcome_rejects_non_welcome_first_message(self):
+        frame = {"metadata": {"message_id": "keep-1", "message_type": "session_keepalive"},
+                 "payload": {}}
+        sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(frame))])
+        with self.assertRaises(TwitchEventSubError):
+            self.client._welcome(sock)
+
+    def test_ping_is_answered_with_pong(self):
+        sock = FakeSocket([(websocket.ABNF.OPCODE_PING, b"ping-data")])
+        self.assertIsNone(self.client._read_json(sock))
+        self.assertEqual(sock.pongs, [b"ping-data"])
+
+    def test_notification_is_normalized_and_delivered_to_callback(self):
+        frame = self.frame()
+        self.client._handle_frame(frame)
+        self.assertEqual(len(self.events), 1)
+        self.assertEqual(self.events[0].delivery_id, "delivery-1")
+
+    def test_revocation_degrades_and_stops_client(self):
+        frame = {
+            "metadata": {"message_id": "revoke-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "channel.chat.message", "status": "authorization_revoked"
+            }},
+        }
+        self.client._handle_frame(frame)
+        self.assertEqual(self.client.state, "authorization_revoked")
+        self.assertTrue(self.client._stop.is_set())
+
+    def test_reconnect_message_preserves_exact_url(self):
+        url = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30&opaque=1"
+        frame = {
+            "metadata": {"message_id": "reconnect-1", "message_type": "session_reconnect"},
+            "payload": {"session": {"reconnect_url": url}},
+        }
+        with self.assertRaises(_ReconnectRequested) as raised:
+            self.client._handle_frame(frame)
+        self.assertEqual(raised.exception.url, url)
 
 
 if __name__ == "__main__":
