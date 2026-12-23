@@ -80,6 +80,7 @@ class Settings:
     num_predict: int = 180
     stream_url: str = "ws://127.0.0.1:8080/"
     stream_password: str = ""
+    native_twitch_viewer_lookup_enabled: bool = False
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
     event_response_events_json: str = "{}"
     event_reaction_cooldowns_json: str = "{}"
