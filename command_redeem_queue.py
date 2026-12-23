@@ -1,0 +1,77 @@
+"""Bounded asynchronous handoff primitives for typed command/redeem dispatch.
+
+No Streamer.bot subscription or output transport is attached here. Callers must
+supply a verified provider delivery ID; the documented Command.Triggered `id`
+field is not assumed to be one. This module is safe to exercise independently.
+"""
+from __future__ import annotations
+
+import queue
+import threading
+from dataclasses import dataclass
+from typing import Any, Callable
+
+
+@dataclass(frozen=True)
+class DispatchEnvelope:
+    provider_event_id: str
+    profile: dict[str, Any]
+    context: dict[str, Any]
+
+
+class BoundedDispatchQueue:
+    """Non-blocking producer queue with bounded, in-memory duplicate suppression."""
+
+    def __init__(self, *, maxsize: int = 128, dedupe_entries: int = 5000):
+        if isinstance(maxsize, bool) or not isinstance(maxsize, int) or not 1 <= maxsize <= 4096:
+            raise ValueError("maxsize must be between 1 and 4096.")
+        if isinstance(dedupe_entries, bool) or not isinstance(dedupe_entries, int) or not 1 <= dedupe_entries <= 50000:
+            raise ValueError("dedupe_entries must be between 1 and 50000.")
+        self._queue: queue.Queue[DispatchEnvelope] = queue.Queue(maxsize=maxsize)
+        self._dedupe_entries = dedupe_entries
+        self._seen: dict[str, None] = {}
+        self._lock = threading.Lock()
+        self._dropped = 0
+
+    @property
+    def dropped(self) -> int:
+        with self._lock:
+            return self._dropped
+
+    @property
+    def size(self) -> int:
+        return self._queue.qsize()
+
+    def submit(self, provider_event_id: str, profile: dict[str, Any],
+               context: dict[str, Any]) -> tuple[bool, str]:
+        """Never block the WebSocket reader; unknown IDs and full queues fail closed."""
+        if (not isinstance(provider_event_id, str) or not provider_event_id.strip()
+                or len(provider_event_id) > 256):
+            return False, "provider_event_id_required"
+        if not isinstance(profile, dict) or not isinstance(context, dict):
+            return False, "invalid_envelope"
+        event_id = provider_event_id.strip()
+        with self._lock:
+            if event_id in self._seen:
+                return False, "duplicate"
+            envelope = DispatchEnvelope(event_id, dict(profile), dict(context))
+            try:
+                self._queue.put_nowait(envelope)
+            except queue.Full:
+                self._dropped += 1
+                return False, "queue_full"
+            self._seen[event_id] = None
+            while len(self._seen) > self._dedupe_entries:
+                self._seen.pop(next(iter(self._seen)))
+            return True, "queued"
+
+    def run_one(self, handler: Callable[[DispatchEnvelope], Any], *, timeout: float = 0.0) -> bool:
+        """Process one item on a worker thread; handler failures do not kill the worker."""
+        if not callable(handler):
+            raise ValueError("handler must be callable.")
+        envelope = self._queue.get(timeout=max(0.0, timeout))
+        try:
+            handler(envelope)
+        finally:
+            self._queue.task_done()
+        return True
