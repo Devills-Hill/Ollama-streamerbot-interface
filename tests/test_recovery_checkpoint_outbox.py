@@ -1,5 +1,7 @@
 """Tests for durable recovery checkpoint outbox."""
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,6 +17,36 @@ CHECKPOINT = {
 
 
 class RecoveryCheckpointOutboxTests(unittest.TestCase):
+    def test_outbox_process_lock_rejects_second_process_writer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "recovery-checkpoint-outbox.json"
+            owner = RecoveryCheckpointOutbox(path)
+            script = (
+                "import sys; from recovery_checkpoint_outbox import RecoveryCheckpointOutbox; "
+                "p=sys.argv[1]; "
+                "exec('try:\\n RecoveryCheckpointOutbox(p)\\n print(\\\"unexpected\\\")"
+                "\\nexcept BlockingIOError:\\n print(\\\"locked\\\")')"
+            )
+            result = subprocess.run(
+                [sys.executable, "-c", script, str(path)],
+                cwd=str(Path(__file__).resolve().parents[1]),
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "locked")
+            self.assertEqual(owner.snapshot()["status"], "healthy")
+
+    def test_outbox_process_lock_rejects_symlink_lock_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "recovery-checkpoint-outbox.json"
+            target = root / "target"
+            target.write_bytes(b"")
+            (root / "recovery-checkpoint-outbox.lock").symlink_to(target)
+            with self.assertRaises(OSError):
+                RecoveryCheckpointOutbox(path)
+            self.assertEqual(target.read_bytes(), b"")
+
     def test_pre_restore_evidence_inventory_is_read_only_and_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             recovery = Path(directory) / "recovery"
