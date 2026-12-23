@@ -80,7 +80,7 @@ def inspect_pre_restore_evidence(directory, limit=16):
         with os.scandir(directory_fd) as entries:
             for entry in entries:
                 name = entry.name
-                if not re.fullmatch(r"recovery-checkpoint-outbox-pre-restore-[0-9a-f]{16}\\.evidence", name):
+                if not re.fullmatch(r"recovery-checkpoint-outbox-pre-restore-[0-9a-f]{16}\.evidence", name):
                     continue
                 try:
                     info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
