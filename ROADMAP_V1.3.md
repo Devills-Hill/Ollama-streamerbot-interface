@@ -9794,3 +9794,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - `count` accepts signed integers and rejects booleans. Timestamp-like values remain strings and are not parsed. Null/malformed values remain unknown; undeclared properties are ignored. JSONSchemaFaker examples are synthetic, not live packets.
 - Added adversarial regression coverage for URL/email redaction and explicit trust labels on all four user flags, `isTest`, count, tags and tier. Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.Message`.
+
+
+### V1.3 field-level audit reconciliation — `YouTube.Message` (trust-boundary verification)
+
+- Re-opened the exact official WebSocket event reference: https://docs.streamer.bot/api/websocket/events/youtube/message
+- Confirmed draft-04 `YouTubeMessageEvent`, root `additionalProperties:false`, and nested `YouTubeMessageMetaData`, `Emote`, `YouTubeBaseUser` and `YouTubeBroadcastWebsocketData` definitions also rejecting extra properties. No root or nested definition contains a JSON Schema `required` array; rendered Properties “required” labels do not establish machine-readable requiredness.
+- Root fields: nullable `message/meta/emotes/parts/user/eventId/broadcast`, string `publishedAt`, boolean `isTest`. Meta booleans are `internal/FirstMessage/ReturningChatter`, with nullable string `FirstMessageTimestamp`. Emote fields are nullable string `type/name/imageUrl` and integer `startIndex/endIndex` without bounds. Base user has nullable identity/URL strings, string `type`, four boolean role flags. Broadcast includes nullable resource strings, five timestamp-like strings without declared date-time formats and nullable string-array tags.
+- `parts.items` is unconstrained (`{}`); it is deliberately ignored in full. The generated JSONSchemaFaker sample containing arbitrary parts is synthetic and not a live packet or permission to interpret them.
+- Role map: `data.user` is the chat-message author; broadcast is channel/resource context only. No broadcaster, moderator actor or other participant is inferred. User URLs/profile images, emote image URLs and broadcast URLs remain withheld.
+- **Trust-boundary gap fixed:** user role flags, root `isTest` and all three meta booleans were previously emitted without explicit untrusted labels. They now carry `UNTRUSTED`, consistent with message text, identity/resource strings, metadata timestamp, event ID, emote labels/indexes and tags. URL/email-shaped text remains redacted from retained strings.
+- Boolean fields require actual booleans; malformed values remain unknown. Emote indexes require integers and reject booleans. Timestamp-like values remain strings and are not parsed. Null/malformed values remain unknown; undeclared properties are ignored.
+- Added adversarial regression coverage for all user flags, root and metadata booleans, URL/email redaction and strict invalid types. Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.MessageDeleted`.
