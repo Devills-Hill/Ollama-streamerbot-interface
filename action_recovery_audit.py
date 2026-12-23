@@ -212,6 +212,12 @@ class RecoveryAuditStore:
                 raise ValueError("Checkpoint digest is invalid.")
         if not isinstance(checkpoint["created_at"], str) or not 1 <= len(checkpoint["created_at"]) <= 64:
             raise ValueError("Checkpoint timestamp is invalid.")
+        try:
+            created_at = datetime.fromisoformat(checkpoint["created_at"].replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("Checkpoint timestamp is invalid.") from exc
+        if created_at.tzinfo is None or created_at.utcoffset() is None:
+            raise ValueError("Checkpoint timestamp must include a timezone.")
         unsigned = {key: checkpoint[key] for key in ("schema_version", "sequence", "head", "created_at")}
         expected_id = hashlib.sha256(_canonical(unsigned)).hexdigest()
         if checkpoint["checkpoint_id"] != expected_id:
