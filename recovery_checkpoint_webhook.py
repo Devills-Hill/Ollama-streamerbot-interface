@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import hmac
 import json
 import re
 import threading
@@ -65,9 +66,31 @@ class CheckpointWebhookPublisher:
     def publish(self, checkpoint: dict) -> dict:
         if not self._url:
             return self.snapshot()
-        checkpoint_id = checkpoint.get("checkpoint_id") if isinstance(checkpoint, dict) else None
+        if not isinstance(checkpoint, dict) or set(checkpoint) != {
+            "schema_version", "sequence", "head", "created_at", "checkpoint_id"
+        }:
+            raise ValueError("Checkpoint document is invalid.")
+        sequence = checkpoint["sequence"]
+        checkpoint_id = checkpoint["checkpoint_id"]
+        if (type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1
+                or type(sequence) is not int or sequence < 0):
+            raise ValueError("Checkpoint schema or sequence is invalid.")
+        if not isinstance(checkpoint["head"], str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint["head"]):
+            raise ValueError("Checkpoint head is invalid.")
         if not isinstance(checkpoint_id, str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint_id):
             raise ValueError("Checkpoint identifier is invalid.")
+        if not isinstance(checkpoint["created_at"], str) or not 1 <= len(checkpoint["created_at"]) <= 64:
+            raise ValueError("Checkpoint timestamp is invalid.")
+        try:
+            created_at = datetime.fromisoformat(checkpoint["created_at"].replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("Checkpoint timestamp is invalid.") from exc
+        if created_at.tzinfo is None or created_at.utcoffset() is None:
+            raise ValueError("Checkpoint timestamp must include a timezone.")
+        unsigned = {key: checkpoint[key] for key in ("schema_version", "sequence", "head", "created_at")}
+        expected_id = hashlib.sha256(_canonical(unsigned)).hexdigest()
+        if not hmac.compare_digest(checkpoint_id, expected_id):
+            raise ValueError("Checkpoint identifier does not match its contents.")
         payload = _canonical({"schema": "native-invocation-audit-checkpoint/v1", "checkpoint": checkpoint})
         if len(payload) > MAX_CHECKPOINT_BYTES:
             raise ValueError("Checkpoint webhook payload exceeds its size limit.")
