@@ -2226,6 +2226,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(404, {"error": "Action group was not found."})
             except (ValueError, OSError, UnicodeError):
                 self.send_json(400, {"error": "Action group package could not be exported safely."})
+        elif self.path == "/api/v1/actions/definitions/backup":
+            try:
+                self.send_json(200, ACTION_DEFINITION_STORE.export_backup())
+            except (OSError, ValueError):
+                self.send_json(500, {"error": "Native action backup could not be exported safely."})
         elif self.path == "/api/v1/actions/definitions":
             try:
                 document = ACTION_DEFINITION_STORE.snapshot()
