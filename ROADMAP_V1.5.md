@@ -973,3 +973,4 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Next: add reward-specific trigger filters and fulfil/cancel handling only after the required moderation/update permissions and safe side-effect contract are designed; continue native Actions output executors and full trigger configuration UI.
 
 - [x] Final regression fixtures also verify that the broadcaster EventSub client sends the separate broadcaster user token on subscription-creation requests and that both broadcaster scopes are mandatory in the independent grant.
+- [x] Isolate broadcaster-only EventSub authorization/subscription failures: native chat, follow and raid transport remains active, while subscription/redemption capabilities stay unknown until their subscriptions are successfully enabled.
