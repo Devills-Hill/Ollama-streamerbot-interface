@@ -5379,7 +5379,7 @@ void initialiseDashboardAccess();
     return;
    }
    if(kind==="subaction")items.slice().forEach(item=>{if(Array.isArray(item.children))process(item.children);if(Array.isArray(item.else_children))process(item.else_children)});
-   if(operation==="delete"){for(let i=items.length-1;i>=0;i--)if(set.has(items[i].id))items.splice(i,1)}
+   if(operation==="delete"){for(let i=items.length-1;i>=0;i--)if(set.has(items[i].id)){if(kind==="subaction")clearInsertionTargetIfRemoved(items[i]);items.splice(i,1)}}
    else if(operation==="up"){for(let i=1;i<items.length;i++)if(set.has(items[i].id)&&!set.has(items[i-1].id))[items[i-1],items[i]]=[items[i],items[i-1]]}
    else if(operation==="down"){for(let i=items.length-2;i>=0;i--)if(set.has(items[i].id)&&!set.has(items[i+1].id))[items[i],items[i+1]]=[items[i+1],items[i]]}
    else if(operation==="enable"||operation==="disable"){items.forEach(item=>{if(set.has(item.id))item.enabled=operation==="enable"})}
