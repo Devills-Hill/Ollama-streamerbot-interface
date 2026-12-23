@@ -2854,3 +2854,16 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Display drift state and per-queue diagnostics in Actions → Queues; distinguish clear, detected, unavailable and not-yet-checked states.
 - [x] Add regression coverage for clean defaults, changed fields, missing queues, unsaved live policies, bounded inventories and read-only health reporting.
 - [ ] Execute focused webapp tests and verify out-of-band policy edits, runtime-only policy changes, file permission errors and recovery reconciliation against a running deployment. No GitHub Actions.
+
+
+### Native Actions — operator-directed queue-policy drift repair — December 23, 2026
+
+- [x] Add an explicit **Apply saved policies to runtime** operation; saved policy values become authoritative and only drifted queues are reconfigured.
+- [x] Require affected queues to be idle; scheduler batch validation remains atomic and preserves queue pause state.
+- [x] Add an explicit **Save live policies as authoritative** operation; atomically replace the complete durable policy set without changing the running scheduler.
+- [x] Require exact confirmation payloads, authenticated/origin-checked write routes, existing-runtime checks, drift revalidation and recovery-state guards.
+- [x] Serialize queue-policy configure, reset, reconcile and repair operations to prevent conflicting dashboard writes.
+- [x] Add atomic QueuePolicyStore.replace_all() with validated schema, restrictive file permissions and failure cleanup.
+- [x] Add separate dashboard controls with clear descriptions of which side changes; keep recovery-only reconciliation separate.
+- [x] Add storage, API-source and dashboard regression coverage for both repair directions and atomic replacement.
+- [ ] Execute focused queue-policy storage, scheduler and webapp tests; exercise simultaneous configuration/repair requests and verify restart restoration on a running deployment. No GitHub Actions.
