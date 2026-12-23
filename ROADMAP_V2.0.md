@@ -395,3 +395,12 @@ V1.x files remain as historical detail and commit context. V2.0 governs forward 
 - [ ] Update this document whenever implementation, test, browser or live-acceptance evidence changes.
 
 **Roadmap policy:** this file must be updated as project work progresses. No milestone is complete without recorded evidence. Keep the V1.x files intact apart from a superseded-roadmap notice.
+
+
+### Native Actions — queue policy persistence/live scheduler consistency — December 23, 2026
+
+- [x] If durable queue-policy persistence fails after a live scheduler update, attempt to restore the previous capacity, worker count and per-action shares before returning failure.
+- [x] If live rollback also fails because queue activity prevents safe reconfiguration, expose the `live_persistence_mismatch` recovery category and explicit operator-attention response.
+- [x] Apply restrictive permissions to the temporary policy file before atomic publication; remove fallible permission changes after the atomic replace.
+- [x] Add regression coverage for failed atomic replace preserving the previous policy document and for API rollback/recovery handling.
+- [ ] Execute focused queue-policy store and webapp tests; exercise concurrent queue activity during persistence failure and verify recovery status in a running deployment. No GitHub Actions.
