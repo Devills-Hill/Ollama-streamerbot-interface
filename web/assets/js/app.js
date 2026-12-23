@@ -6462,6 +6462,21 @@ void initialiseDashboardAccess();
     +(outbox.in_flight?" · delivery in progress":"")
     +(outbox.restart_required?" · restart required before delivery resumes":"");
    checkpointDeliveryStatus.textContent+=" · Trusted chain anchor: "+(anchor.status==="pinned"?"sequence "+anchor.sequence+" · "+String(anchor.head||"").slice(0,16)+"…":anchor.status==="not_pinned"?"not yet established":anchor.status||"unavailable");
+   const coordinatedInspection=$("actions-recovery-coordinated-inspection");
+   if(coordinatedInspection){
+    const inspection=state.coordinated_recovery_inspection||{};
+    coordinatedInspection.textContent=inspection.disposition
+     ? JSON.stringify({
+        disposition:inspection.disposition,
+        transaction:inspection.transaction,
+        components:inspection.components,
+        automatic_resume:inspection.automatic_resume,
+        automatic_repair:inspection.automatic_repair,
+        replayed:inspection.replayed,
+        guidance:inspection.guidance
+       },null,2)
+     : "Transaction inspection is unavailable.";
+   }
    const coordinated=state.coordinated_recovery||{};
    if(coordinated.status==="applying"||coordinated.status==="failed"||coordinated.status==="unavailable"){
     checkpointDeliveryStatus.textContent+=" · COORDINATED RECOVERY "+coordinated.status.toUpperCase()+" · checkpoint delivery is blocked. Keep the application stopped, preserve all stores and evidence, and resolve the transaction before restarting normal operation.";
