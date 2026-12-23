@@ -63,6 +63,30 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertEqual(first, second)
             roll.assert_called_once()
 
+    def test_retry_rejects_corrupted_or_out_of_range_cached_values(self):
+        profile = self.profile()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rolls.json"
+            store = EventRollStore(path)
+            key = "command:" + profile["id"] + ":provider-event"
+            for invalid in ({"length": True}, {"length": 999}, {"unexpected": 4}, []):
+                path.write_text(__import__("json").dumps({key: invalid}), encoding="utf-8")
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    store.values_for_event(profile, "provider-event")
+
+    def test_retry_rejects_cached_values_with_wrong_decimal_precision(self):
+        profile = self.profile(random_values=[{
+            "name": "score", "minimum": 1.0, "maximum": 2.0,
+            "type": "decimal", "precision": 1,
+        }])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rolls.json"
+            store = EventRollStore(path)
+            key = "command:" + profile["id"] + ":event-decimal"
+            path.write_text(__import__("json").dumps({key: {"score": 1.23}}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                store.values_for_event(profile, "event-decimal")
+
     def test_distinct_events_get_fresh_rolls(self):
         profile = self.profile()
         with tempfile.TemporaryDirectory() as directory:
