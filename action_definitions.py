@@ -184,11 +184,11 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             name = _bounded_text(config.get("name"), "Condition value name", 64)
             operator = config.get("operator")
             operators = {"equals", "not_equals", "contains", "greater_than",
-                         "greater_or_equal", "less_than", "less_or_equal", "starts_with", "ends_with", "is_empty", "is_not_empty", "truthy", "falsy"}
+                         "greater_or_equal", "less_than", "less_or_equal", "starts_with", "ends_with", "is_empty", "is_not_empty", "exists", "not_exists", "truthy", "falsy"}
             if (not isinstance(source, str) or source not in {"variable", "argument"}
                     or not isinstance(operator, str) or operator not in operators):
                 raise ValueError("Condition source or operator is unsupported.")
-            expected_fields = {"source", "name", "operator"} | (set() if operator in {"truthy", "falsy", "is_empty", "is_not_empty"} else {"value"})
+            expected_fields = {"source", "name", "operator"} | (set() if operator in {"truthy", "falsy", "is_empty", "is_not_empty", "exists", "not_exists"} else {"value"})
             if set(config) != expected_fields:
                 raise ValueError("Condition contains unsupported or missing configuration fields.")
             if "value" in config:
