@@ -224,7 +224,8 @@ def _start_recovery_checkpoint_outbox_worker() -> None:
                 mark_degraded()
             LOG.error("The independent recovery audit checkpoint anchor is unavailable or does not match the active chain; delivery is blocked.")
             return
-        anchor_document = RECOVERY_AUDIT_ANCHOR._read_locked()
+        with RECOVERY_AUDIT_ANCHOR._lock:
+            anchor_document = RECOVERY_AUDIT_ANCHOR._read_locked()
         integrity = RECOVERY_CHECKPOINT_OUTBOX.verify_against_audit(
             RECOVERY_AUDIT_STORE.verify_checkpoint,
             anchor_document["checkpoint"] if anchor_document is not None else None,
