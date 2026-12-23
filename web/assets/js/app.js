@@ -5428,6 +5428,11 @@ void initialiseDashboardAccess();
        row.append(make("p","Replies use the verified message ID from the triggering Twitch chat event."));
        readStepConfig=()=>({message:message.value});
       }
+     }else if(step.type==="log.write"){
+      const message=make("textarea");message.rows=3;message.maxLength=2000;message.value=step.config.message||"";message.setAttribute("aria-label","Log message template");
+      const level=make("select");[["debug","Debug"],["info","Information"],["warning","Warning"],["error","Error"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;level.append(option)});level.value=step.config.level||"info";
+      row.append(make("label","Log message (supports ${variable} interpolation)"),message,make("label","Log level"),level);
+      readStepConfig=()=>({message:message.value,level:level.value});
      }else if(step.type==="delay"){
       const milliseconds=make("input");milliseconds.type="number";milliseconds.min="0";milliseconds.max="3600000";milliseconds.step="1";milliseconds.value=String(step.config.milliseconds??0);milliseconds.setAttribute("aria-label","Delay milliseconds");row.append(make("label","Delay duration (milliseconds)"),milliseconds);
       readStepConfig=()=>({milliseconds:Number(milliseconds.value)});
