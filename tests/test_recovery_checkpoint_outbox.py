@@ -212,6 +212,24 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 os.fstat(duplicated[0])
 
+    def test_interrupted_restore_temp_inventory_closes_duplicate_fd_after_successful_scan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            duplicated = []
+            real_dup = os.dup
+
+            def capture_dup(fd):
+                result = real_dup(fd)
+                duplicated.append(result)
+                return result
+
+            with patch("recovery_checkpoint_outbox.os.dup", side_effect=capture_dup):
+                result = inspect_interrupted_restore_temps(directory)
+
+            self.assertEqual(result["status"], "clear")
+            self.assertEqual(len(duplicated), 1)
+            with self.assertRaises(OSError):
+                os.fstat(duplicated[0])
+
     def test_interrupted_restore_temp_inventory_rejects_directory_substitution_during_scan(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "data"
