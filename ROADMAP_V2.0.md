@@ -3943,3 +3943,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Refresh the bounded, read-only restore-temp inventory when checkpoint delivery diagnostics are requested, rather than serving only the process-start snapshot.
 - [x] Update API coverage to verify the current data directory is scanned for each diagnostics response.
 - [ ] Execute focused API and inventory tests locally and validate repeated scans on the deployment filesystem. No GitHub Actions.
+
+## Native Actions — bounded live restore-temp inventory scan — December 23, 2026
+
+- [x] Bound directory-entry scanning independently of the 16-item display limit, preventing a diagnostics request from traversing an arbitrarily large data directory.
+- [x] Report the number of scanned entries and mark partial inventories as truncated.
+- [x] Recheck the data-directory pathname identity after scanning; discard results if the directory was substituted during the scan.
+- [x] Add a regression test for the scan-work limit.
+- [ ] Execute focused inventory/API tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
