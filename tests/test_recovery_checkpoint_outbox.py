@@ -637,5 +637,56 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             )
 
 
+    def test_older_checkpoint_cannot_be_enqueued_after_newer_delivery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            newer = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            box.enqueue(newer)
+            box.claim_due()
+            box.finish_attempt(True)
+            self.assertFalse(box.enqueue(CHECKPOINT))
+            self.assertIsNone(box.snapshot()["pending"])
+
+    def test_conflicting_pending_checkpoint_sequence_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json")
+            box.enqueue(CHECKPOINT)
+            conflict = dict(CHECKPOINT, head="c" * 64, checkpoint_id="d" * 64)
+            with self.assertRaises(ValueError):
+                box.enqueue(conflict)
+            self.assertEqual(box.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
+
+    def test_older_exhausted_checkpoint_cannot_be_requeued_after_newer_delivery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            box = RecoveryCheckpointOutbox(Path(directory) / "outbox.json", max_attempts=1)
+            box.enqueue(CHECKPOINT)
+            box.claim_due()
+            box.finish_attempt(False, "network_error")
+            newer = dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64)
+            box.enqueue(newer)
+            box.claim_due()
+            box.finish_attempt(True)
+            with self.assertRaises(ValueError):
+                box.requeue_exhausted(CHECKPOINT["checkpoint_id"], confirmed=True)
+            self.assertIsNone(box.snapshot()["pending"])
+
+    def test_restore_validation_rejects_pending_checkpoint_behind_delivered_history(self):
+        delivered = {
+            "checkpoint": dict(CHECKPOINT, sequence=3, head="c" * 64, checkpoint_id="d" * 64),
+            "attempts": 1, "next_attempt_at": "2026-12-23T12:00:00+00:00",
+            "state": "delivered", "last_error_category": None,
+            "updated_at": "2026-12-23T12:00:00+00:00",
+        }
+        pending = {
+            "checkpoint": CHECKPOINT, "attempts": 0,
+            "next_attempt_at": "2026-12-23T12:00:00+00:00",
+            "state": "pending", "last_error_category": None,
+            "updated_at": "2026-12-23T12:00:00+00:00",
+        }
+        document = {"schema_version": 1, "revision": 1, "pending": pending, "history": [delivered]}
+        with self.assertRaises(ValueError):
+            RecoveryCheckpointOutbox._validate_document(document)
+
+
 if __name__ == "__main__":
     unittest.main()
