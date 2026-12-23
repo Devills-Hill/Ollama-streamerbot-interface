@@ -519,8 +519,8 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
             raise ValueError("Journal evidence exceeds its size limit.")
         payload = b"".join(chunks)
         after = os.fstat(fd)
-        if ((after.st_ino, after.st_size, after.st_mtime_ns)
-                != (info.st_ino, info.st_size, info.st_mtime_ns)):
+        if ((after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns, stat.S_IMODE(after.st_mode))
+                != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, stat.S_IMODE(info.st_mode))):
             raise OSError("Journal evidence changed during validation.")
     finally:
         os.close(fd)
@@ -598,8 +598,10 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
                 total += len(part)
             payload = b"".join(chunks)
             after = os.fstat(source_fd)
-            if (total > MAX_BYTES or (after.st_ino, after.st_size, after.st_mtime_ns)
-                    != (info.st_ino, info.st_size, info.st_mtime_ns) or len(payload) != info.st_size):
+            if (total > MAX_BYTES or
+                    (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns, stat.S_IMODE(after.st_mode))
+                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, stat.S_IMODE(info.st_mode))
+                    or len(payload) != info.st_size):
                 raise OSError("Preserved evidence changed or exceeded its limit while copying.")
         finally:
             os.close(source_fd)
@@ -883,8 +885,10 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
             raise ValueError("Journal evidence exceeds its size limit.")
         payload = b"".join(chunks)
         source_after = os.fstat(source_fd)
-        if ((source_after.st_ino, source_after.st_size, source_after.st_mtime_ns)
-                != (source_info.st_ino, source_info.st_size, source_info.st_mtime_ns)
+        if ((source_after.st_dev, source_after.st_ino, source_after.st_size, source_after.st_mtime_ns,
+             source_after.st_ctime_ns, stat.S_IMODE(source_after.st_mode))
+                != (source_info.st_dev, source_info.st_ino, source_info.st_size, source_info.st_mtime_ns,
+                    source_info.st_ctime_ns, stat.S_IMODE(source_info.st_mode))
                 or len(payload) != source_info.st_size
                 or hashlib.sha256(payload).hexdigest() != expected_evidence_sha256):
             raise ValueError("Journal evidence changed after validation.")
