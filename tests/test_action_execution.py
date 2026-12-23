@@ -339,3 +339,33 @@ class ConditionalActionExecutionTests(unittest.TestCase):
         result = ActionExecutionEngine(registry).execute(
             definition, context=ExecutionContext(variables={"text": "abc"}))
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+
+class ConditionalTypeSafetyTests(unittest.TestCase):
+    def test_equality_does_not_conflate_boolean_and_number(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "flag", "operator": "equals", "value": 1},
+            "children": [step("inside", "test")],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"flag": True}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+
+    def test_false_condition_marks_nested_descendants_skipped(self):
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "flag", "operator": "truthy"},
+            "children": [step("outer", "group", {"random": False}, children=[
+                step("inner", "delay", {"milliseconds": 0}),
+            ])],
+        }])
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            definition, context=ExecutionContext(variables={"flag": False}))
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["outer"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["inner"], StepExecutionStatus.SKIPPED)
