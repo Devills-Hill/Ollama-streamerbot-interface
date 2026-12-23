@@ -56,6 +56,8 @@ class _Queue:
     queue_id: str
     capacity: int
     workers: int
+    action_capacity_percent: int = 25
+    action_worker_percent: int = 50
     paused: bool = False
     pending: deque[str] = field(default_factory=deque)
     running: set[str] = field(default_factory=set)
@@ -93,14 +95,24 @@ class ActionQueueScheduler:
             raise ValueError("Queue worker count must be between 1 and 32.")
 
     @staticmethod
+    def _validate_share_percent(value: int, label: str) -> None:
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 100:
+            raise ValueError(f"{label} must be an integer between 1 and 100.")
+
+    @staticmethod
     def _validate_queue_id(queue_id: str) -> str:
         if not isinstance(queue_id, str) or not queue_id or len(queue_id) > 64 or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in queue_id):
             raise ValueError("Queue id must contain 1-64 safe characters.")
         return queue_id
 
-    def configure(self, queue_id: str, *, capacity: int = 100, workers: int = 1) -> None:
+    def configure(
+        self, queue_id: str, *, capacity: int = 100, workers: int = 1,
+        action_capacity_percent: int = 25, action_worker_percent: int = 50,
+    ) -> None:
         queue_id = self._validate_queue_id(queue_id)
         self._validate_limits(capacity, workers)
+        self._validate_share_percent(action_capacity_percent, "Action capacity percentage")
+        self._validate_share_percent(action_worker_percent, "Action worker percentage")
         with self._condition:
             if queue_id not in self._queues and len(self._queues) >= MAX_QUEUES:
                 raise ValueError("Maximum number of queues reached.")
@@ -110,7 +122,10 @@ class ActionQueueScheduler:
             if current and (current.pending or current.running):
                 raise QueueSchedulerError("Cannot reconfigure a queue while it has active jobs.")
             paused = current.paused if current else False
-            self._queues[queue_id] = _Queue(queue_id, capacity, workers, paused)
+            self._queues[queue_id] = _Queue(
+                queue_id, capacity, workers, action_capacity_percent,
+                action_worker_percent, paused,
+            )
             self._condition.notify_all()
 
     def submit(
@@ -147,7 +162,7 @@ class ActionQueueScheduler:
                     and job.action_id == action_id
                     and job.status in {"pending", "running"}
                 )
-                action_capacity = max(1, (queue.capacity + 3) // 4)
+                action_capacity = max(1, (queue.capacity * queue.action_capacity_percent + 99) // 100)
                 if queue_load < queue.capacity and action_load < action_capacity:
                     break
                 if not block:
@@ -193,7 +208,8 @@ class ActionQueueScheduler:
                 and running.action_id == job.action_id
                 and running.status == "running"
             )
-            action_worker_limit = min(queue.workers, max(2, (queue.workers + 1) // 2))
+            configured_worker_limit = (queue.workers * queue.action_worker_percent + 99) // 100
+            action_worker_limit = min(queue.workers, max(2, configured_worker_limit))
             if not job.allow_concurrent and job.action_id in self._active_serial_actions:
                 continue
             if job.allow_concurrent and active_for_action >= action_worker_limit:
@@ -340,6 +356,8 @@ class ActionQueueScheduler:
                     "id": queue.queue_id,
                     "capacity": queue.capacity,
                     "workers": queue.workers,
+                    "action_capacity_percent": queue.action_capacity_percent,
+                    "action_worker_percent": queue.action_worker_percent,
                     "paused": queue.paused,
                     "pending": len(queue.pending),
                     "running": len(queue.running),
