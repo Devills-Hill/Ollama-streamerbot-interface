@@ -708,7 +708,8 @@ class NativeModerationBanExecutorTests(unittest.TestCase):
                     calls.append((op, user, reason, safety())) or
                     DeliveryResult("twitch", "twitch", "sent", detail="confirmed")))
             try:
-                context = ExecutionContext(arguments={"actor_id": "trusted-actor", "rule": "violation"},
+                context = ExecutionContext(arguments={"actor_id": "trusted-actor", "rule": "violation",
+                    "event_type": "channel.chat.message", "matched_trigger_types": ["chat.command"]},
                     metadata={"_native_action_safety_check": lambda: True})
                 job_id = service.submit("native-test", safety_check=lambda: True, context=context)
                 deadline = time.monotonic() + 2
