@@ -4801,6 +4801,7 @@ class CoordinatedRecoveryApplyApiTests(unittest.TestCase):
                  patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \
                  patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
                  patch.object(webapp, "RECOVERY_COORDINATED_TRANSACTION_PATH", marker), \
+                 patch.object(webapp, "RUNTIME", None), \
                  patch.object(webapp, "WEB_AUTH_MODE", "lan"):
                 captured, body = WaitressWSGIAdapterTests._request(
                     "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply",
