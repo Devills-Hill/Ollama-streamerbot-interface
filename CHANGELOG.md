@@ -1,3 +1,10 @@
+## V1.3 — Elgato.CameraHubWebcamOverscanChanged field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Hardened the exact-source contract to state the absent payload properties, required fields, primitive types, nullability and identity roles; the entire payload remains ignored, opaque, silent and non-reactive.
+- Expanded adversarial regression coverage for overscan state, crop/framing, zoom/scaling, aspect ratio, field of view, device/user identity, malformed inputs and source isolation. Tests not run.
+- Next sequential field-level audit: Elgato.CameraHubWebcamPanChanged.
+
 ## V1.3 — Elgato.CameraHubWebcamNoiseReductionEnabled field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
