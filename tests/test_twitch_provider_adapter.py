@@ -144,6 +144,21 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "follow-1")
 
+    def test_raid_event_maps_to_native_runtime_event(self):
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="channel-1", actor_id="raider-1", occurred_at="2026-12-23T12:05:00Z", delivery_id="raid-1",
+            data={"from_broadcaster_user_id": "raider-1", "from_broadcaster_user_login": "raider",
+                  "from_broadcaster_user_name": "Raider", "to_broadcaster_user_id": "channel-1",
+                  "to_broadcaster_user_login": "channel", "to_broadcaster_user_name": "Channel", "viewers": 42},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["type"], "Raid")
+        self.assertEqual(mapped["data"]["from_broadcaster"]["userId"], "raider-1")
+        self.assertEqual(mapped["data"]["to_broadcaster"]["userId"], "channel-1")
+        self.assertEqual(mapped["data"]["viewers"], 42)
+        self.assertEqual(mapped["delivery_id"], "raid-1")
     def test_normalized_event_mapper_rejects_unreviewed_event_types(self):
         from provider_contracts import NormalizedEvent
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
