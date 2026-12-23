@@ -1,8 +1,10 @@
 """Reusable, validated native sub-action sets with revisioned persistence."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import secrets
 import tempfile
 import threading
 from pathlib import Path
@@ -88,7 +90,48 @@ class ReusableSubactionSetStore:
             raise ValueError("Reusable sub-action set IDs must be unique.")
         return {"schema_version": 1, "revision": raw["revision"], "sets": sets}
 
-    def _write(self, document: dict[str, Any]) -> None:
+    @property
+    def backup_path(self) -> Path:
+        return self.path.with_name(self.path.name + ".last-good")
+
+    def _atomic_write_bytes(self, destination: Path, payload: bytes) -> None:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".native-subaction-sets-", dir=destination.parent)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, destination)
+            if os.name == "posix":
+                os.chmod(destination, 0o600)
+            try:
+                directory_fd = os.open(destination.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            except OSError:
+                pass
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def _write(self, document: dict[str, Any], *, preserve_current: bool = True) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if preserve_current and self.path.exists():
+            info = self.path.lstat()
+            if self.path.is_symlink() or not self.path.is_file():
+                raise ValueError("Cannot back up an unsafe reusable sub-action set file.")
+            if info.st_size > MAX_BUNDLE_BYTES + 64 * 1024:
+                raise ValueError("Cannot back up an oversized reusable sub-action set file.")
+            self._atomic_write_bytes(self.backup_path, self.path.read_bytes())
+        encoded = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        self._atomic_write_bytes(self.path, encoded)
+
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fd, temporary = tempfile.mkstemp(prefix=".native-subaction-sets-", dir=self.path.parent)
         try:
@@ -107,6 +150,58 @@ class ReusableSubactionSetStore:
                 os.unlink(temporary)
             except FileNotFoundError:
                 pass
+
+    def recovery_preview(self) -> dict[str, Any]:
+        with self._lock:
+            try:
+                active_bytes = self.path.read_bytes()
+                fingerprint = hashlib.sha256(active_bytes).hexdigest()
+                try:
+                    self._read()
+                    active_status = "healthy"
+                except (OSError, ValueError):
+                    active_status = "corrupt"
+            except FileNotFoundError:
+                fingerprint = hashlib.sha256(b"").hexdigest()
+                active_status = "missing"
+            except OSError:
+                return {"active_status": "unreadable", "backup_status": "unreadable", "recoverable": False}
+            try:
+                backup = ReusableSubactionSetStore(self.backup_path).snapshot()
+                backup_status = "healthy"
+            except (OSError, ValueError):
+                backup, backup_status = None, "corrupt" if self.backup_path.exists() else "missing"
+            return {"active_status": active_status, "active_fingerprint": fingerprint,
+                    "backup_status": backup_status, "backup_set_count": len(backup["sets"]) if backup else 0,
+                    "backup_revision": backup["revision"] if backup else None,
+                    "recoverable": active_status != "healthy" and backup_status == "healthy"}
+
+    def restore_last_good(self, expected_fingerprint: Any, confirmation: Any) -> dict[str, Any]:
+        if confirmation != "RESTORE_LAST_GOOD_REUSABLE_SETS":
+            raise ValueError("Exact recovery confirmation is required.")
+        if not isinstance(expected_fingerprint, str) or len(expected_fingerprint) != 64:
+            raise ValueError("A valid active-file fingerprint is required.")
+        with self._lock:
+            try:
+                active_bytes = self.path.read_bytes()
+            except FileNotFoundError:
+                active_bytes = b""
+            except OSError as exc:
+                raise ValueError("Active reusable-set storage cannot be fingerprinted.") from exc
+            fingerprint = hashlib.sha256(active_bytes).hexdigest()
+            if not secrets.compare_digest(fingerprint, expected_fingerprint):
+                raise RuntimeError("conflict")
+            try:
+                self._read()
+            except (OSError, ValueError):
+                pass
+            else:
+                raise ValueError("Active reusable-set storage is healthy; recovery is not permitted.")
+            backup = ReusableSubactionSetStore(self.backup_path).snapshot()
+            encoded = json.dumps(backup, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self._write(backup, preserve_current=False)
+            return {"restored": True, "revision": backup["revision"], "set_count": len(backup["sets"]),
+                    "restored_fingerprint": hashlib.sha256(encoded).hexdigest()}
 
     def inspect(self) -> dict[str, Any]:
         """Return bounded, non-content diagnostics without modifying damaged data."""
