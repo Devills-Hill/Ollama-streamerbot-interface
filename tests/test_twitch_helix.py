@@ -50,6 +50,38 @@ class TwitchHelixTests(unittest.TestCase):
         self.session = FakeSession(self.response)
         self.client = TwitchHelixClient("client-id", self.tokens, session=self.session)
 
+    def test_get_streams_returns_only_validated_current_stream_fields(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "stream-1", "user_id": "123", "started_at": "2026-12-23T12:00:00Z",
+            "user_login": "broadcaster", "title": "private extra fields are ignored",
+        }]})
+        streams = self.client.get_streams(user_ids=["123"])
+        self.assertEqual(streams, [{
+            "user_id": "123", "stream_id": "stream-1",
+            "started_at": "2026-12-23T12:00:00Z",
+        }])
+        url, call = self.session.calls[0]
+        self.assertEqual(url, "https://api.twitch.tv/helix/streams")
+        self.assertEqual(call["params"], [("user_id", "123")])
+        self.assertEqual(call["headers"]["Authorization"], "Bearer app-token")
+
+    def test_get_streams_empty_data_means_authoritative_offline(self):
+        self.session.response = FakeResponse(payload={"data": []})
+        self.assertEqual(self.client.get_streams(user_ids=["123"]), [])
+
+    def test_get_streams_rejects_mismatched_or_incomplete_records(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "stream-1", "user_id": "other", "started_at": "2026-12-23T12:00:00Z",
+        }]})
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_streams(user_ids=["123"])
+
+    def test_get_streams_auth_failure_invalidates_app_token(self):
+        self.session.response = FakeResponse(status=401)
+        with self.assertRaises(TwitchHelixAuthenticationError):
+            self.client.get_streams(user_ids=["123"])
+        self.assertEqual(self.tokens.invalidated, 1)
+
     def test_lookup_maps_identity_and_uses_required_headers(self):
         user = self.client.resolve_viewer("SomeUser")
         self.assertEqual((user.user_id, user.login, user.display_name), ("123", "someuser", "SomeUser"))
