@@ -2292,3 +2292,26 @@ class CommandRedeemEditorContractTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class NativeActionsReferenceCatalogueTests(unittest.TestCase):
+    def test_reference_catalogue_endpoint_is_authenticated_and_bounded(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('if self.path == "/api/v1/actions/catalogue/core":', source)
+        self.assertIn('catalogue.get("kind") != "documentation-reference-index"', source)
+        self.assertIn('len(catalogue["records"]) > 200', source)
+        self.assertLess(source.index("if not self.authorized()"), source.index('if self.path == "/api/v1/actions/catalogue/core":'))
+
+    def test_core_catalogue_is_packaged_in_container(self):
+        dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("COPY data/reference /app/data/reference", dockerfile)
+
+    def test_actions_ui_labels_reference_entries_as_non_executable(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-catalogue-search"', html)
+        self.assertIn('id="actions-catalogue-categories"', html)
+        self.assertIn('id="actions-catalogue-results"', html)
+        self.assertIn("Reference only · not executable", script)
+        self.assertIn('/api/v1/actions/catalogue/core', script)
