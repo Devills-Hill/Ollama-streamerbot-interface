@@ -429,14 +429,19 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
         if os.name == "posix" and info.st_mode & 0o077:
             raise PermissionError("Journal evidence permissions are too broad.")
         chunks = []
-        while True:
-            chunk = os.read(fd, 65536)
+        total = 0
+        while total <= MAX_BYTES:
+            chunk = os.read(fd, min(65536, MAX_BYTES + 1 - total))
             if not chunk:
                 break
             chunks.append(chunk)
+            total += len(chunk)
+        if total > MAX_BYTES:
+            raise ValueError("Journal evidence exceeds its size limit.")
         payload = b"".join(chunks)
         after = os.fstat(fd)
-        if (after.st_ino, after.st_size, after.st_mtime_ns) != (info.st_ino, info.st_size, info.st_mtime_ns):
+        if ((after.st_ino, after.st_size, after.st_mtime_ns)
+                != (info.st_ino, info.st_size, info.st_mtime_ns)):
             raise OSError("Journal evidence changed during validation.")
     finally:
         os.close(fd)
@@ -577,13 +582,20 @@ def journal_restore_preview(directory: str | Path, active_path: str | Path, file
             if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
                 raise ValueError("Active journal is unsafe or oversized.")
             chunks = []
-            while True:
-                part = os.read(fd, 65536)
+            total = 0
+            while total <= MAX_BYTES:
+                part = os.read(fd, min(65536, MAX_BYTES + 1 - total))
                 if not part:
                     break
                 chunks.append(part)
+                total += len(part)
+            if total > MAX_BYTES:
+                raise ValueError("Active journal exceeds its size limit.")
             raw = b"".join(chunks)
-            if len(raw) != info.st_size:
+            after = os.fstat(fd)
+            if (len(raw) != info.st_size
+                    or (after.st_ino, after.st_size, after.st_mtime_ns)
+                    != (info.st_ino, info.st_size, info.st_mtime_ns)):
                 raise ValueError("Active journal changed during preview.")
             active_hash = hashlib.sha256(raw).hexdigest()
         finally:
