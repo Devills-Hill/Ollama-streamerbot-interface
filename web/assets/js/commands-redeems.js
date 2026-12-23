@@ -74,7 +74,6 @@ function init(){
  $("commands-redeems-refresh").onclick=load;$("commands-redeems-search").oninput=renderList;
  $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;
  $("commands-redeems-new-command").onclick=()=>{const name=prompt("Enter the exact Streamer.bot command name/trigger:");if(!name?.trim())return;selectItem({kind:"command",id:"streamerbot:command-name:"+name.trim(),name:name.trim()})};
- $("commands-redeems-new-redeem").onclick=()=>{const name=prompt("Enter the observed reward title and provider identity (only after you have seen a real redemption):");if(!name?.trim())return;selectItem({kind:"redeem",id:"twitch:redeem:"+name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g,"-"),name:name.trim()})};
  load();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
