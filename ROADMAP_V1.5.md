@@ -843,3 +843,10 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add API/UI contract regression coverage for guarded manual invocation and runtime-owned queue routing.
 - [ ] Verify endpoint behavior with authenticated HTTP integration tests, including absent runtime, disabled action, offline mode, unknown stream state, emergency stop, generation change and successful enqueue.
 - [ ] Queue configuration APIs still need a clear ownership/persistence design; Always Run semantics, trigger routing and reviewed provider-output executors remain open. Tests are committed but not executed. No GitHub Actions.
+
+
+### Native Actions manual-run boundary hardening — December 23, 2026
+- [x] Keep Run now disabled for disabled definitions as well as unsaved/dirty drafts; server-side validation remains authoritative.
+- [x] Return a not-found response for unknown action IDs instead of an unhandled server error.
+- [x] Preserve fail-closed behavior when the runtime is absent, the action is disabled, or any runtime interlock rejects execution.
+- [ ] Add executable authenticated HTTP integration tests and a browser interaction pass before enabling this control in a live deployment. No tests were executed in this remote session; no GitHub Actions.
