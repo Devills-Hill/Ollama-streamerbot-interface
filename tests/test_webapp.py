@@ -5010,6 +5010,59 @@ class CoordinatedRecoveryContinuationApiTests(WaitressWSGIAdapterTests):
             self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
             self.assertTrue(list((moved / "recovery-checkpoint-outbox-recovery").glob("*.evidence")))
 
+    def test_api_reports_owned_temp_cleanup_failure_without_touching_unrelated_files(self):
+        from coordinated_recovery import read_coordinated_recovery_transaction
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "data"
+            root.mkdir()
+            audit, checkpoint, archive, anchor, audit_recovery, outbox, backup, marker, payload = self._interrupted_outbox_fixture(root)
+            active_before = outbox.path.read_bytes()
+            unrelated = root / "operator-evidence.keep"
+            unrelated.write_bytes(b"keep this unrelated evidence")
+            moved = Path(directory) / "data-original"
+            real_fsync = os.fsync
+            real_unlink = os.unlink
+            calls = {"fsync": 0}
+            def substitute_parent_after_staged_file_sync(fd):
+                calls["fsync"] += 1
+                result = real_fsync(fd)
+                if calls["fsync"] == 3:
+                    os.rename(root, moved)
+                    os.symlink(moved, root, target_is_directory=True)
+                return result
+            def fail_owned_temp_cleanup(path, *args, **kwargs):
+                if isinstance(path, str) and path.startswith(".recovery-checkpoint-outbox-restore-"):
+                    raise OSError("injected owned temporary cleanup failure")
+                return real_unlink(path, *args, **kwargs)
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ARCHIVE_RECOVERY", audit_recovery), \
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+                 patch.object(webapp, "RECOVERY_COORDINATED_TRANSACTION_PATH", marker), \
+                 patch.object(webapp, "RUNTIME", None), \
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview",
+                    method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(payload).encode())
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                preview = json.loads(body)
+                request = {**payload, "continuation_id": preview["continuation_id"],
+                           "confirmation": "CONTINUE_COORDINATED_RECOVERY"}
+                with patch("recovery_checkpoint_outbox.os.fsync", side_effect=substitute_parent_after_staged_file_sync), \
+                     patch("recovery_checkpoint_outbox.os.unlink", side_effect=fail_owned_temp_cleanup):
+                    captured, body = WaitressWSGIAdapterTests._request(
+                        "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue",
+                        method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(request).encode())
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            result = json.loads(body)
+            self.assertTrue(result["restart_required"])
+            self.assertFalse(result["replayed"])
+            self.assertEqual((moved / "outbox.json").read_bytes(), active_before)
+            self.assertEqual((moved / unrelated.name).read_bytes(), b"keep this unrelated evidence")
+            self.assertEqual(read_coordinated_recovery_transaction(moved / marker.name)["components"]["checkpoint_outbox"], "not_started")
+            abandoned = list(moved.glob(".recovery-checkpoint-outbox-restore-*.tmp"))
+            self.assertEqual(len(abandoned), 1)
+
     def _interrupted_outbox_fixture(self, root):
         from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery
         from recovery_checkpoint_outbox import RecoveryCheckpointOutbox
