@@ -1291,3 +1291,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Delete reusable templates with confirmation; existing action definitions containing previously copied steps remain unchanged.
 - [x] Add dashboard regression checks for save/list/insert/delete controls and recursive ID regeneration.
 - [ ] Browser-check save, refresh, insert, nested-group ID uniqueness and delete; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — reusable sets from selected sub-actions — December 23, 2026
+
+- [x] Add per-step selection controls in the Sub-Actions editor.
+- [x] Save only selected sub-actions as a reusable set, rather than requiring the full workflow.
+- [x] Preserve nested group structure when selected descendants are saved, retaining group containers needed to represent their hierarchy.
+- [x] When a group itself is selected, include its full nested contents.
+- [x] Clear selected-step state when switching or creating actions to prevent cross-action selection leakage.
+- [x] Add regression coverage for selected-step extraction, nested group preservation and selection isolation.
+- [ ] Browser-check partial nested selections, selected parent groups and set insertion; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
