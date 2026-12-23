@@ -1265,7 +1265,7 @@ def _youtube_poll_started_context(data: dict | None) -> str:
     for field in ("totalVotes", "totalOptions"):
         value = data.get(field)
         if integer(value):
-            parts.append(f"poll.{field}={value}")
+            parts.append(f"UNTRUSTED poll.{field}={value}")
 
     options = data.get("options")
     if isinstance(options, list):
@@ -1279,7 +1279,7 @@ def _youtube_poll_started_context(data: dict | None) -> str:
             if text_value is not None:
                 fields.append(f"UNTRUSTED text={text_value}")
             if integer(votes):
-                fields.append(f"votes={votes}")
+                fields.append(f"UNTRUSTED votes={votes}")
             if fields:
                 safe_options.append(f"option[{index}]{{" + ", ".join(fields) + "}")
         if safe_options:
