@@ -2968,3 +2968,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Execute these fault-injection tests and the complete scheduler/journal/WSGI suites locally; verify process-kill/restart behavior on the supported deployment filesystem. No GitHub Actions.
 
 Crash semantics: a persistence exception can mean either the old or new directory entry is durable. Recovery deliberately treats either retained pending or running state as interrupted, so no uncertain invocation is replayed.
+
+
+### Native Actions — cancellation during durable start — December 23, 2026
+
+- [x] Recheck the cancellation event after the durable pending-to-running journal transition and immediately before entering the trusted action runner.
+- [x] If cancellation arrives while the running transition is being persisted, record the invocation as cancelled and skip the runner entirely.
+- [x] Add a deterministic scheduler regression test that blocks the journal's running write, cancels the selected job, releases the write, and verifies no runner side effect occurs.
+- [ ] Execute scheduler/journal tests locally, including this cancellation race test. No GitHub Actions.
+
+Safety invariant: a cancellation accepted before the runner begins prevents the runner from being entered, even if the worker has already selected the job and is waiting for durable start persistence.
