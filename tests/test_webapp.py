@@ -2779,3 +2779,23 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn('state.actions=data.actions;state.dirty=false;resetDraftHistory()', script)
         self.assertIn('byId("actions-undo").addEventListener("click",undoDraft)', script)
         self.assertIn('byId("actions-redo").addEventListener("click",redoDraft)', script)
+
+
+class NativeActionClipboardTests(unittest.TestCase):
+    def test_editor_copy_cut_paste_supports_both_item_types_and_nested_ids(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-paste-trigger"', page)
+        self.assertIn('id="actions-paste-subaction"', page)
+        self.assertIn('make("button","Copy","secondary")', script)
+        self.assertIn('make("button","Cut","secondary")', script)
+        self.assertIn('make("button","Paste after","secondary")', script)
+        self.assertIn('copyEditorItem("trigger",trigger,a.triggers,index,false)', script)
+        self.assertIn('copyEditorItem("subaction",step,items,index,false)', script)
+        self.assertIn('copyEditorItem("subaction",step,items,index,true)', script)
+        self.assertIn('const pasteEditorItem=', script)
+        self.assertIn('if(kind==="trigger")item.id="trigger-"+crypto.randomUUID()', script)
+        self.assertIn('if(Array.isArray(node.children))node.children.forEach(visit)', script)
+        self.assertIn('if(clip.mode==="cut")state.clipboard=null', script)
+        self.assertIn('items.splice(index,0,item)', script)
