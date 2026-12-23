@@ -5363,6 +5363,21 @@ void initialiseDashboardAccess();
   const action=selected();if(!action)return;
   const set=selectionSet(kind);if(!set.size)return;
   const process=items=>{
+   if(operation==="duplicate"&&kind==="subaction"){
+    const originals=items.slice();
+    for(let i=originals.length-1;i>=0;i--){
+     const item=originals[i];
+     if(set.has(item.id)){
+      const copy=regenerateClipboardIds(JSON.parse(JSON.stringify(item)),kind);
+      const at=items.findIndex(entry=>entry.id===item.id);
+      if(at>=0)items.splice(at+1,0,copy);
+     }else{
+      if(Array.isArray(item.children))process(item.children);
+      if(Array.isArray(item.else_children))process(item.else_children);
+     }
+    }
+    return;
+   }
    if(kind==="subaction")items.slice().forEach(item=>{if(Array.isArray(item.children))process(item.children);if(Array.isArray(item.else_children))process(item.else_children)});
    if(operation==="delete"){for(let i=items.length-1;i>=0;i--)if(set.has(items[i].id))items.splice(i,1)}
    else if(operation==="up"){for(let i=1;i<items.length;i++)if(set.has(items[i].id)&&!set.has(items[i-1].id))[items[i-1],items[i]]=[items[i],items[i-1]]}
