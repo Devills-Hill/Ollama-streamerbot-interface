@@ -1,3 +1,10 @@
+## V1.3 — Elgato.StudioRecordingChanged field-level traceability
+
+- Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
+- Strengthened the exact-source contract to document absent payload properties, required fields, primitive types, nullability and identity roles; the entire data object remains ignored, opaque, silent and non-reactive.
+- Expanded regression assertions for the generated-example/sibling-contract boundary and whole-payload suppression alongside adversarial recording/state/file/device/identity and source-isolation coverage. Tests not run.
+- Next sequential field-level audit: Elgato.StudioRecordingFinished.
+
 ## V1.3 — Elgato.StudioPreviewVolumeMuteChanged field-level traceability
 
 - Revalidated the official WebSocket page: **No Schema Available**; its client example only subscribes and logs event metadata/data.
