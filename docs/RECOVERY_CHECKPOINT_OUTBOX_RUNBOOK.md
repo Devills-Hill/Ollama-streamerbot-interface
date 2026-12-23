@@ -246,3 +246,12 @@ On success the marker becomes completed, audit appends and checkpoint delivery r
 
 
 When the proposed outbox backup contains a pending checkpoint newer than the trusted anchor, the preview accepts it only if the active audit chain is healthy and independently verifies that checkpoint. If the audit chain is damaged, checkpoints newer than the trusted archive endpoint cannot be proven and are rejected. Delivered history newer than the anchor is always an integrity conflict. This preserves legitimate pending work without weakening the delivered-checkpoint trust boundary.
+
+
+## Inspecting an interrupted coordinated transaction
+
+Before attempting any manual recovery after an interrupted coordinated apply, open the dashboard's **Interrupted transaction inspection** panel (or read the coordinated recovery inspection fields from the checkpoint delivery status API). The inspection is read-only. It reports the durable transaction marker, the last component progress values that were successfully recorded, whether the current audit chain still verifies against the pinned anchor, the current anchor status, and safe outbox health/ownership metadata.
+
+A component recorded as not_started is deliberately not treated as proof that no replacement happened: a crash can occur after a component's atomic replacement but before its progress marker is durably advanced. The inspection therefore reports both recorded progress and current verification, but does not guess whether an ambiguous operation completed.
+
+The inspection endpoint never resumes, repairs, acknowledges, edits or deletes a transaction. It never replays an action or sends a checkpoint. If disposition is operator_review_required or marker_unavailable, keep runtime and delivery stopped, export/preserve all available evidence, and compare the audit chain, anchor, outbox, component evidence files and marker with independently retained backups. Do not retry apply, remove the marker, or declare completion based only on the component progress field. A separate preview-bound resolution workflow is required before any interrupted transaction can be safely completed.
