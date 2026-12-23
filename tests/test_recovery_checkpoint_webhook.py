@@ -10,13 +10,18 @@ import requests
 from recovery_checkpoint_webhook import CheckpointWebhookPublisher
 
 
-CHECKPOINT = {
-    "schema_version": 1,
-    "sequence": 3,
-    "head": "a" * 64,
-    "created_at": "2026-12-23T12:00:00+00:00",
-    "checkpoint_id": "b" * 64,
-}
+def make_checkpoint(sequence=3, head="a" * 64, created_at="2026-12-23T12:00:00+00:00"):
+    unsigned = {
+        "schema_version": 1, "sequence": sequence, "head": head,
+        "created_at": created_at,
+    }
+    checkpoint_id = hashlib.sha256(
+        json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    return {**unsigned, "checkpoint_id": checkpoint_id}
+
+
+CHECKPOINT = make_checkpoint()
 
 
 class CheckpointWebhookPublisherTests(unittest.TestCase):
@@ -118,6 +123,15 @@ class CheckpointWebhookPublisherTests(unittest.TestCase):
         with patch("recovery_checkpoint_webhook.requests.post") as post:
             with self.assertRaises(ValueError):
                 publisher.publish({"checkpoint_id": "not-a-digest"})
+        post.assert_not_called()
+
+
+    def test_checkpoint_fingerprint_mismatch_is_rejected_before_network(self):
+        publisher = CheckpointWebhookPublisher("https://example.com/hook", "s" * 32)
+        tampered = dict(CHECKPOINT, head="c" * 64)
+        with patch("recovery_checkpoint_webhook.requests.post") as post:
+            with self.assertRaises(ValueError):
+                publisher.publish(tampered)
         post.assert_not_called()
 
 
