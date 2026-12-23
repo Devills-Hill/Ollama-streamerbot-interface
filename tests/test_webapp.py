@@ -4455,3 +4455,11 @@ class RecoveryCheckpointStartupOrderingTests(unittest.TestCase):
             webapp._start_recovery_checkpoint_outbox_worker()
         thread_factory.assert_not_called()
         outbox.enqueue.assert_not_called()
+
+
+class RecoveryCheckpointIntegrityDashboardTests(unittest.TestCase):
+    def test_dashboard_explains_local_audit_chain_checkpoint_mismatch(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("checkpoint_integrity_degraded===true", script)
+        self.assertIn("does not match the active local recovery-audit chain", script)
+        self.assertIn("Preserve both stores and investigate", script)
