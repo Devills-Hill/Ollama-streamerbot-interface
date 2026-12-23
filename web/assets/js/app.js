@@ -46,7 +46,7 @@ function currentWorkspacePanel(){
  const aliases={personality:"companion",memory:"companion",streamerbot:"stream"};
  const storedTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
  const requestedTab=aliases[storedTab]||storedTab;
- const allowed=["dashboard","companion","stream","models","safety","system"];
+ const allowed=["dashboard","companion","stream","actions","models","safety","system"];
  const activeTab=allowed.includes(requestedTab)?requestedTab:"dashboard";
  const savedIds=[sessionStorage.getItem("nr5-active-workspace-panel-"+storedTab),sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab)];
  for(const savedId of new Set(savedIds.filter(Boolean))){
@@ -338,12 +338,12 @@ document.addEventListener("change",()=>{acknowledgedNavigationDraftSignature=""}
 function activateTab(name,targetId){
   const aliases={personality:"companion",memory:"companion",streamerbot:"stream"};
   const requested=aliases[name]||name;
-  const allowed=["dashboard","companion","stream","models","safety","system"];
+  const allowed=["dashboard","companion","stream","actions","models","safety","system"];
   const active=allowed.includes(requested)?requested:"dashboard";
   const currentTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
   const currentPanel=currentWorkspacePanel();
   const requestedPanel=targetId?document.getElementById(targetId):null;
-  const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",models:"model-library-workspace",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
+  const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",actions:"actions-editor",models:"model-library-workspace",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
   const savedId=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
   const savedPanel=savedId?document.getElementById(savedId):null;
   const nextPanel=requestedPanel&&requestedPanel.hasAttribute("data-workspace-panel")&&requestedPanel.dataset.tabSection===active?requestedPanel:(savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?savedPanel:document.getElementById(defaults[active]));
