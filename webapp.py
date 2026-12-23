@@ -1758,11 +1758,36 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "character_created", "character_saved", "character_loaded", "character_deleted",
         "character_exported", "character_imported",
         "dashboard_token_rotated", "network_allowlist_updated", "data_migrations_applied", "model_parameters_updated",
+        "native_action_invocation_repair_candidate_created",
+        "native_action_invocation_verified_backup_candidate_created",
+        "native_action_invocation_evidence_checksum_mismatch",
+        "native_action_invocation_journal_restore_started",
+        "native_action_invocation_journal_restored",
+        "native_action_invocation_journal_restore_durability_uncertain",
+        "native_action_invocation_journal_restore_temp_cleanup_failed",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
-    if not isinstance(safe_metadata, dict) or len(safe_metadata) > 12:
-        raise ValueError("Audit metadata must be a small object.")
+    allowed_audit_metadata = {
+        "filename", "sha256", "preview_id", "active_sha256",
+        "backup_filename", "backup_sha256", "candidate_filename",
+        "candidate_sha256", "outcome", "error_category", "replayed",
+    }
+    if (not isinstance(safe_metadata, dict) or len(safe_metadata) > 12
+            or set(safe_metadata) - allowed_audit_metadata):
+        raise ValueError("Audit metadata must be a small allowlisted object.")
+    for key, value in safe_metadata.items():
+        if key == "replayed":
+            if value is not False:
+                raise ValueError("Audit replay marker must be false.")
+        elif not isinstance(value, str) or not 1 <= len(value) <= 160:
+            raise ValueError("Audit metadata value is invalid.")
+        elif key.endswith("sha256") and not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise ValueError("Audit digest is invalid.")
+        elif key == "preview_id" and not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise ValueError("Audit preview identifier is invalid.")
+        elif key.endswith("filename") and (Path(value).name != value or not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", value)):
+            raise ValueError("Audit filename is invalid.")
     record = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "event": event,
@@ -1841,7 +1866,28 @@ def read_recent_audit_events(limit: int = 80) -> list[dict]:
             event = item.get("event") if isinstance(item, dict) else None
             timestamp = item.get("timestamp") if isinstance(item, dict) else None
             if isinstance(event, str) and re.fullmatch(r"[a-z][a-z0-9_]{1,63}", event) and isinstance(timestamp, str) and len(timestamp) <= 64:
-                events.append({"timestamp": timestamp, "event": event})
+                entry = {"timestamp": timestamp, "event": event}
+                if event.startswith("native_action_invocation_"):
+                    metadata = item.get("metadata")
+                    if isinstance(metadata, dict) and len(metadata) <= 12:
+                        safe = {}
+                        for key, value in metadata.items():
+                            if key not in {"filename", "sha256", "preview_id", "active_sha256", "backup_filename", "backup_sha256", "candidate_filename", "candidate_sha256", "outcome", "error_category", "replayed"}:
+                                continue
+                            if key == "replayed" and value is False:
+                                safe[key] = False
+                            elif isinstance(value, str) and 1 <= len(value) <= 160:
+                                if key.endswith("sha256") or key == "preview_id":
+                                    if re.fullmatch(r"[0-9a-f]{64}", value):
+                                        safe[key] = value
+                                elif key.endswith("filename"):
+                                    if Path(value).name == value and re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", value):
+                                        safe[key] = value
+                                else:
+                                    safe[key] = value
+                        if safe:
+                            entry["metadata"] = safe
+                events.append(entry)
         except (ValueError, TypeError):
             continue
     return list(reversed(events))
