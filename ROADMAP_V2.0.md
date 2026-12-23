@@ -3157,3 +3157,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Return an explicit fail-closed operator response for the post-replacement uncertain state, including visible replacement, unconfirmed durability, restart requirement, and forensic backup metadata.
 - [x] Add fault-injection coverage for parent-directory fsync failure after atomic replacement, asserting the restored file is visible and the exact prior active bytes remain preserved.
 - [ ] Execute restore crash-consistency and API tests locally; validate atomic replacement and directory-fsync behavior on the deployment filesystem. No GitHub Actions.
+
+
+### Native Actions — journal restore checksum accuracy — December 23, 2026
+
+- [x] Report the SHA-256 of the exact normalized journal bytes installed on disk, rather than the pre-normalization candidate bytes.
+- [x] Add regression coverage proving the successful restore response checksum matches the installed file and differs from the original candidate checksum when recovery normalization changes the document.
+- [ ] Execute journal and webapp regression tests locally and verify restore behavior on the deployment filesystem. No GitHub Actions.
+
