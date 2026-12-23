@@ -127,7 +127,8 @@ class NativeActionsEditorTests(unittest.TestCase):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('step.type==="chat.send"', script)
+        self.assertIn('step.type==="chat.send"||step.type==="chat.reply"', script)
+        self.assertIn("verified message ID from the triggering Twitch chat event", script)
         self.assertIn("Chat message template", script)
         self.assertIn("Message (supports ${variable} interpolation)", script)
         self.assertIn('["twitch","Twitch"]', script)
