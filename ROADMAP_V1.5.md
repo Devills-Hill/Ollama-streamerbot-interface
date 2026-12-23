@@ -870,3 +870,6 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add focused router, service-dispatch, adapter-mapping and runtime-interlock regression coverage; package the router and provider contract modules in the container image.
 - [ ] Native trigger integration currently activates only native Twitch chat-message events. Chat command parsing, follow/subscription/raid/reward and stream lifecycle subscriptions, timer/manual triggers, and compatibility-provider event normalization remain open.
 - [ ] Trigger configuration UI needs typed filter editors and validation. Tests are committed but not executed; no GitHub Actions.
+
+- [x] Add an explicit runtime entry point for supported normalized Twitch chat events; it maps into the established event envelope and enters the existing bounded queue with the active runtime generation.
+- [ ] Native Twitch adapter lifecycle is not yet attached to this entry point. Runtime-owned provider selection, stream lifecycle authority and native EventSub online/offline subscriptions must be completed before claiming end-to-end native trigger operation.
