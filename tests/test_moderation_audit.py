@@ -45,3 +45,29 @@ class ModerationAuditStoreTests(unittest.TestCase):
             path.write_text('{"schema_version":99}')
             with self.assertRaises(ValueError):
                 ModerationAuditStore(path).snapshot()
+
+
+class ModerationAuditFingerprintSecurityTests(unittest.TestCase):
+    def test_fingerprint_uses_private_installation_key_and_is_stable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit_path = Path(directory) / "nested" / "audit.json"
+            store = ModerationAuditStore(audit_path)
+            first = store.append("ban", "known-user-id", "sent")
+            second = store.append("unban", "known-user-id", "sent")
+            key_path = Path(str(audit_path) + ".key")
+            self.assertTrue(key_path.is_file())
+            self.assertEqual(key_path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(first["target_fingerprint"], second["target_fingerprint"])
+            self.assertNotEqual(first["target_fingerprint"], "known-user-id")
+            self.assertNotIn("known-user-id", audit_path.read_text(encoding="utf-8"))
+
+    def test_rejects_malformed_record_types_without_type_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "audit.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": 1,
+                "records": [{"id": "a" * 32, "timestamp": "now", "operation": [],
+                    "target_fingerprint": "b" * 16, "status": "sent"}]
+            }), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                ModerationAuditStore(path).snapshot()
