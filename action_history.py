@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import stat
 import tempfile
 import threading
 import uuid
@@ -116,6 +118,53 @@ class ActionExecutionHistoryStore:
             "steps": steps,
             "error": str(result.error)[:256] if result.error else None,
         }
+
+    def storage_health(self) -> dict[str, Any]:
+        """Read-only preflight of the history file and its containing filesystem."""
+        with self._lock:
+            try:
+                parent = self.path.parent
+                if parent.exists():
+                    parent_info = parent.lstat()
+                    if stat.S_ISLNK(parent_info.st_mode) or not stat.S_ISDIR(parent_info.st_mode):
+                        return {"status": "degraded", "category": "unsafe_parent"}
+                elif not parent.parent.exists():
+                    return {"status": "degraded", "category": "parent_unavailable"}
+
+                if self.path.is_symlink():
+                    return {"status": "degraded", "category": "unsafe_file"}
+                if self.path.exists():
+                    info = self.path.stat()
+                    if not stat.S_ISREG(info.st_mode):
+                        return {"status": "degraded", "category": "unsafe_file"}
+                    if info.st_size > MAX_HISTORY_BYTES:
+                        return {"status": "degraded", "category": "file_too_large"}
+                    if os.name == "posix" and info.st_mode & 0o077:
+                        return {"status": "degraded", "category": "permissions"}
+                    # Validate the existing document without changing it.
+                    self._read()
+                else:
+                    if not parent.exists():
+                        return {"status": "not_initialized", "category": None}
+                    if not os.access(parent, os.W_OK | os.X_OK):
+                        return {"status": "degraded", "category": "not_writable"}
+
+                probe_path = parent if parent.exists() else parent.parent
+                if not os.access(probe_path, os.W_OK | os.X_OK):
+                    return {"status": "degraded", "category": "not_writable"}
+                try:
+                    usage = shutil.disk_usage(probe_path)
+                except OSError:
+                    return {"status": "degraded", "category": "filesystem_unavailable"}
+                if usage.free < 1024 * 1024:
+                    return {"status": "degraded", "category": "low_disk_space"}
+                return {"status": "healthy" if self.path.exists() else "not_initialized", "category": None}
+            except FileNotFoundError:
+                return {"status": "degraded", "category": "parent_unavailable"}
+            except PermissionError:
+                return {"status": "degraded", "category": "permissions"}
+            except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+                return {"status": "degraded", "category": "invalid_or_unreadable"}
 
     def append(self, result: ActionExecutionResult) -> dict[str, Any]:
         if not isinstance(result, ActionExecutionResult):
