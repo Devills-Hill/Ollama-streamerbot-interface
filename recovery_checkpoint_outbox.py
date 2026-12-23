@@ -630,7 +630,7 @@ class UnavailableRecoveryCheckpointOutbox:
             raise ValueError("Explicit operator confirmation is required.")
         if not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
             raise ValueError("Restore preview identifier is invalid.")
-        document, _ = RecoveryCheckpointOutbox._validate_backup(backup)
+        document, backup_id = RecoveryCheckpointOutbox._validate_backup(backup)
         payload = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n").encode()
         if len(payload) > MAX_BYTES:
             raise ValueError("Restored outbox exceeds its storage limit.")
@@ -645,10 +645,17 @@ class UnavailableRecoveryCheckpointOutbox:
             evidence_name = None
             replaced = False
             try:
-                preview = self.preview_restore(backup)
-                if not hmac.compare_digest(preview["preview_id"], preview_id):
-                    raise RuntimeError("Unavailable outbox restore preview is stale.")
                 active_bytes, active = self._active_snapshot(parent_fd)
+                preview_material = {
+                    "backup_id": backup_id,
+                    "active": active,
+                    "active_state": "unavailable",
+                }
+                expected_preview_id = hashlib.sha256(
+                    RecoveryCheckpointOutbox._canonical(preview_material)
+                ).hexdigest()
+                if not hmac.compare_digest(expected_preview_id, preview_id):
+                    raise RuntimeError("Unavailable outbox restore preview is stale.")
                 if active_bytes is not None:
                     recovery_name = "recovery-checkpoint-outbox-recovery"
                     try:
