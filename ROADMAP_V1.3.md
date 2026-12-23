@@ -9285,14 +9285,15 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - **Next sequential field-level event:** `Twitch.WarnedUser`.
 
 
-### Field-level schema traceability — `Twitch.WarnedUser` (corrected to opaque)
+### Field-level schema traceability — `Twitch.WarnedUser` (reconciled to published schema)
 
-- Re-opened the exact current official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/warned-user. It explicitly states **No Schema Available**; Properties says no properties are defined and both schema and generated example render as empty objects. The client example only logs the event envelope and opaque `data`.
-- There are no documented WebSocket payload properties, types, nullability rules, required fields, nested definitions or additional-property policy. Do not infer a moderator, warned user/subject, broadcaster, timestamp, Shared Chat/test flags, reason or any other fact.
-- Separate Action trigger variables and sibling moderation-event schemas are not evidence for this event's WebSocket payload contract. The empty generated example is not a live packet or installed-version guarantee.
-- Corrected the previous schema-backed implementation and guidance: `_twitch_warned_user_context` now returns fixed opaque/non-reactive output independent of payload contents. Exact Twitch + WarnedUser dispatch remains isolated; other sources/events cannot inherit it.
-- Replaced schema-assuming regressions with three adversarial tests covering plausible identity/Action-field injection, null/malformed/nested payload invariance and exact source/event isolation.
-- Tests added but not executed. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
+- Re-opened the current official WebSocket event page: https://docs.streamer.bot/api/websocket/events/twitch/warned-user. It publishes draft-04 schema `TwitchChannelModerateWarnedUserEvent`; root and nested `TwitchBaseUser` objects set `additionalProperties: false`.
+- Root properties are nullable `moderator`, `broadcaster` and `user` references to `TwitchBaseUser`; string `createdAt` with no format; nullable string `reason`; and strict booleans `isInSharedChat`, `isSharedChatHost`, `isFromSharedChatGuest` and `isTest`. There is no root or nested `required` array despite the rendered Properties labels.
+- Nested `TwitchBaseUser` has nullable string `id`, `login` and `name`, plus string `type`. Null, missing, malformed and incomplete identities remain unknown.
+- Role map: `data.moderator` is the moderator actor; `data.user` is the warned person/subject; `data.broadcaster` is channel context only. The schema defines no `targetUser` or alternate actor/subject fields. Never substitute identities.
+- `reason` is optional/nullable untrusted text, bounded to 1,000 input characters before normalization/redaction and 240 output characters. Generated JSONSchemaFaker payload is synthetic, not live-packet evidence; Action trigger variables and sibling schemas are not substitutes.
+- Corrected the prior opaque disposition: `_twitch_warned_user_context` now implements the documented role/fact map; exact Twitch + WarnedUser dispatch remains isolated. Replaced opaque tests with schema-backed role, optional/null/malformed, strict-type, reason-sanitization, unsupported-field and source-isolation regressions.
+- Tests added/updated but not executed. Static official-documentation/source review only; no builds, browser checks, live integrations, runtime validation or deployments. No GitHub Actions.
 - **Next sequential field-level event:** `Twitch.WarningAcknowledged`.
 
 
