@@ -9816,3 +9816,12 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Confirmed the existing implementation already enforces this opaque disposition. Tightened its helper documentation and added adversarial payload-invariance/source-isolation coverage across empty, nested, conflicting-identity, injected-instruction and malformed payload shapes. Existing no-schema guidance remains explicit.
 - Tests added but not executed; no live packet acceptance is claimed.
 - **Next sequential field-level audit reconciliation:** `YouTube.NewSponsor`.
+
+### V1.3 field-level audit reconciliation — `YouTube.NewSponsor` (trust-boundary correction)
+
+- Re-opened the exact official WebSocket event page: https://docs.streamer.bot/api/websocket/events/youtube/new-sponsor. Confirmed draft-04 `YouTubeNewSponsorEvent`; root and nested definitions set `additionalProperties:false` and contain no machine-readable `required` arrays. Root properties are nullable user/eventId/broadcast/levelName, string publishedAt, and boolean isTest/isUpgrade. Base user has nullable identity/URL strings, string type and four boolean role flags. Broadcast has nullable resource strings, five timestamp-like strings without date-time formats and nullable string-array tags.
+- Role map remains strict: `data.user` is the event-associated user; broadcast is channel/resource context only. No gifter, recipient, moderator actor or creator role is defined. URL/email-shaped text is redacted; user profile/image URLs are withheld. Timestamp strings remain strings and malformed/null values remain unknown.
+- **Trust-boundary discrepancy found and fixed:** `isTest` and `isUpgrade` were strict booleans but lacked explicit `UNTRUSTED` labels. Both now carry the same untrusted marker as every other retained provider-controlled value. Added adversarial coverage for both true/false flags, malformed types and source isolation.
+- JSONSchemaFaker sample is synthetic, not a live packet; the separate New Sponsor Action trigger variables are not WebSocket schema.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `YouTube.NewSponsorOnlyEnded`.
