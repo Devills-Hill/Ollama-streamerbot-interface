@@ -534,3 +534,16 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [ ] Tests have been committed but not executed in this remote GitHub-only session. No live Twitch chat message has been sent.
 - [ ] The sender is not yet registered as a runtime provider adapter or wired to the final runtime output interlock. Runtime-owned provider lifecycle, broadcaster configuration/verification, native event queue integration, and provider-independent stream-state/output gates remain open. No GitHub Actions were used.
 - [ ] Next: integrate the sender behind a native Twitch provider adapter while retaining the existing final safety interlock, and add tests proving native output is impossible when stream state, permissions, emergency stop or session generation are invalid.
+
+
+## Native Twitch provider adapter composition — December 23, 2026
+
+- [x] Added `twitch_provider_adapter.py` implementing the shared provider lifecycle identity and capability contracts for the native Twitch path.
+- [x] Composes the bot OAuth client, EventSub subscription/WebSocket lifecycle and Helix chat sender behind one adapter boundary.
+- [x] Validates the connected bot account and both required chat scopes before starting EventSub; broadcaster and bot identities remain distinct.
+- [x] Refuses to reuse a WebSocket instance if the authorized bot identity has changed; adapter identity is scoped to the configured broadcaster.
+- [x] Exposes explicit capability states: chat receive/send supported, stream lifecycle and moderation unsupported (not silently inferred).
+- [x] Added offline adapter tests for identity, lifecycle start/stop, missing scopes, changed bot identity and outbound delegation. Fixture path was corrected to match the private credential store's canonical filename.
+- [ ] Tests are committed but have not been executed. No live EventSub connection or chat delivery has been performed.
+- [ ] The adapter is not yet registered/selected by `HeadlessChatbotRuntime`. Its normalized event callback still needs a provider-neutral bounded-queue bridge; runtime stream-state authority and final output safety interlock must be decoupled from the compatibility connection before native activation. Broadcaster ID still needs a verified dashboard configuration flow. No GitHub Actions were used.
+- [ ] Next: integrate the adapter into runtime lifecycle without changing the existing default path, then add queue mapping/dedup and explicit stream-state provider contracts with fail-closed output tests.
