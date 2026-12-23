@@ -354,6 +354,45 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertTrue(captured["status"].startswith("200 "), body.decode())
         outbox.preview_restore.assert_called_once_with(backup)
 
+    def test_unavailable_checkpoint_outbox_restore_api_preserves_corrupt_file(self):
+        from recovery_checkpoint_outbox import RecoveryCheckpointOutbox, UnavailableRecoveryCheckpointOutbox
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = RecoveryCheckpointOutbox(root / "source.json")
+            source.enqueue({
+                "schema_version": 1, "sequence": 2, "head": "a" * 64,
+                "created_at": "2026-12-23T12:00:00+00:00", "checkpoint_id": "b" * 64,
+            })
+            backup = source.export_backup()
+            active = root / "recovery-checkpoint-outbox.json"
+            original = b'{"corrupt":"keep exact bytes"'
+            active.write_bytes(original)
+            active.chmod(0o600)
+            sentinel = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", active)
+            with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", sentinel), \\
+                 patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR", root / "recovery-checkpoint-outbox-recovery"), \\
+                 patch.object(webapp, "append_audit_event"), \\
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview",
+                    method="POST", headers={"Content-Type": "application/json"},
+                    body=json.dumps({"backup": backup}).encode())
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                preview = json.loads(body)
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore",
+                    method="POST", headers={"Content-Type": "application/json"},
+                    body=json.dumps({
+                        "backup": backup, "preview_id": preview["preview_id"],
+                        "confirmation": "RESTORE_VALIDATED_CHECKPOINT_OUTBOX",
+                    }).encode())
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            result = json.loads(body)
+            self.assertTrue(result["replaced_unavailable_outbox"])
+            evidence = root / "recovery-checkpoint-outbox-recovery" / result["active_backup"]["filename"]
+            self.assertEqual(evidence.read_bytes(), original)
+            self.assertEqual(RecoveryCheckpointOutbox(active).snapshot()["pending"]["checkpoint"]["checkpoint_id"], "b" * 64)
+
     def test_checkpoint_outbox_restore_requires_exact_confirmation(self):
         backup = {"document_sha256": "d" * 64}
         outbox = Mock()
