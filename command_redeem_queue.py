@@ -31,6 +31,7 @@ class BoundedDispatchQueue:
         self._queue: queue.Queue[DispatchEnvelope] = queue.Queue(maxsize=maxsize)
         self._dedupe_entries = dedupe_entries
         self._seen: dict[str, None] = {}
+        self._pending: set[str] = set()
         self._lock = threading.Lock()
         self._dropped = 0
 
@@ -53,7 +54,7 @@ class BoundedDispatchQueue:
             return False, "invalid_envelope"
         event_id = provider_event_id.strip()
         with self._lock:
-            if event_id in self._seen:
+            if event_id in self._seen or event_id in self._pending:
                 return False, "duplicate"
             envelope = DispatchEnvelope(event_id, copy.deepcopy(profile), copy.deepcopy(context))
             try:
@@ -62,9 +63,16 @@ class BoundedDispatchQueue:
                 self._dropped += 1
                 return False, "queue_full"
             self._seen[event_id] = None
-            while len(self._seen) > self._dedupe_entries:
-                self._seen.pop(next(iter(self._seen)))
+            self._pending.add(event_id)
+            self._prune_seen_locked()
             return True, "queued"
+
+    def _prune_seen_locked(self) -> None:
+        while len(self._seen) > self._dedupe_entries:
+            oldest = next((key for key in self._seen if key not in self._pending), None)
+            if oldest is None:
+                break
+            self._seen.pop(oldest, None)
 
     def release_event_id(self, provider_event_id: str) -> bool:
         """Allow a transiently failed delivery to be submitted again."""
@@ -72,6 +80,8 @@ class BoundedDispatchQueue:
             return False
         with self._lock:
             if provider_event_id not in self._seen:
+                return False
+            if provider_event_id in self._pending:
                 return False
             del self._seen[provider_event_id]
             return True
@@ -88,6 +98,9 @@ class BoundedDispatchQueue:
             # Isolate a bad profile/handler so the consumer loop can continue.
             return False
         finally:
+            with self._lock:
+                self._pending.discard(envelope.provider_event_id)
+                self._prune_seen_locked()
             self._queue.task_done()
 
     def process_one(self, processor: Callable[[DispatchEnvelope], Any], *,
@@ -105,4 +118,7 @@ class BoundedDispatchQueue:
             except Exception:
                 return True, None
         finally:
+            with self._lock:
+                self._pending.discard(envelope.provider_event_id)
+                self._prune_seen_locked()
             self._queue.task_done()
