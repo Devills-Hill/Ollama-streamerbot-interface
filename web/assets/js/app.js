@@ -5910,6 +5910,33 @@ void initialiseDashboardAccess();
    status("Reusable sub-action templates exported from one validated library snapshot. The package contains definitions only, not executable runtime state.");
   }catch(error){status("Export failed: "+error.message)}
  };
+ let reusableSetRecoveryPreview=null;
+ const inspectReusableSetRecovery=async()=>{
+  reusableSetRecoveryPreview=null;byId("actions-subaction-set-recovery-report").textContent="Inspecting storage…";
+  try{
+   const [health,preview]=await Promise.all([
+    api("/api/v1/actions/subaction-sets/health",{feedback:false}),
+    api("/api/v1/actions/subaction-sets/recovery/preview",{feedback:false})
+   ]);
+   reusableSetRecoveryPreview=preview;
+   byId("actions-subaction-set-recovery-report").textContent=JSON.stringify({health,preview},null,2);
+   byId("actions-subaction-set-recovery-restore").disabled=!preview.recoverable||!hasDashboardSession();
+   status(preview.recoverable?"A validated last-good library is available. Review the report before restoring.":"No safe last-good recovery is currently available.");
+  }catch(error){byId("actions-subaction-set-recovery-report").textContent="Storage inspection failed: "+error.message;status("Reusable-set recovery inspection failed.")}
+ };
+ const restoreReusableSetRecovery=async()=>{
+  const preview=reusableSetRecoveryPreview;
+  if(!preview?.recoverable||!preview.active_fingerprint){status("Inspect storage again before recovery.");return}
+  if(byId("actions-subaction-set-recovery-confirmation").value!=="RESTORE_LAST_GOOD_REUSABLE_SETS"){status("Enter the exact recovery confirmation phrase.");return}
+  if(!window.confirm("Restore the last-known-good reusable-set library? The current damaged file will first be preserved as forensic evidence. This does not modify existing action definitions."))return;
+  byId("actions-subaction-set-recovery-restore").disabled=true;
+  try{
+   const result=await api("/api/v1/actions/subaction-sets/recovery/restore",{method:"POST",body:JSON.stringify({expected_fingerprint:preview.active_fingerprint,confirmation:byId("actions-subaction-set-recovery-confirmation").value})});
+   byId("actions-subaction-set-recovery-confirmation").value="";reusableSetRecoveryPreview=null;
+   await loadSubactionSets();await inspectReusableSetRecovery();
+   status("Reusable-set library restored. Preserved evidence file: "+(result.evidence_file||"none (active file was missing)")+".");
+  }catch(error){status(error.status===409?"Storage changed since preview. Inspect it again before recovery.":"Recovery failed safely: "+error.message);await inspectReusableSetRecovery()}
+ };
  const importSubactionSets=async()=>{
   const input=byId("actions-import-subaction-sets"),file=input.files?.[0];if(!file){status("Choose a JSON template package first.");return}
   if(file.size>50*1024*1024+128*1024){status("Import package exceeds the reusable-template package limit.");return}
@@ -6049,6 +6076,8 @@ void initialiseDashboardAccess();
  byId("actions-update-subaction-set").addEventListener("click",()=>void withSubactionSetWrite(updateSelectedSubactionSet));
  byId("actions-export-subaction-sets").addEventListener("click",()=>void exportSubactionSets());
  byId("actions-import-subaction-sets-button").addEventListener("click",()=>void withSubactionSetWrite(importSubactionSets));
+ byId("actions-subaction-set-recovery-inspect").addEventListener("click",()=>void inspectReusableSetRecovery());
+ byId("actions-subaction-set-recovery-restore").addEventListener("click",()=>void restoreReusableSetRecovery());
  byId("actions-subaction-set-picker").addEventListener("change",renderSubactionSets);
  byId("actions-subaction-set-search").addEventListener("input",renderSubactionSets);
  byId("actions-subaction-set-category-filter").addEventListener("change",renderSubactionSets);
