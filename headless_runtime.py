@@ -586,9 +586,55 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._discard_queued_events()
                 self._discard_queued_replies()
                 self._reset_stream_context()
+        if normalized == "connected" and self.native_twitch_adapter:
+            broadcaster_id = self.native_twitch_adapter.identity.account_id
+            threading.Thread(
+                target=self._reconcile_native_twitch_stream_state,
+                args=(generation, broadcaster_id),
+                name="native-twitch-stream-reconcile",
+                daemon=True,
+            ).start()
         self._status("Native Twitch " + normalized)
         if detail:
             self._log("Native Twitch: " + detail[:160])
+
+    def _reconcile_native_twitch_stream_state(self, connection_generation: int,
+                                             broadcaster_id: str) -> None:
+        """Reconcile the current stream after EventSub connects, without blocking it."""
+        with self._lock:
+            if (connection_generation != self._connection_generation
+                    or not self.connected.is_set() or self.stop_event.is_set()):
+                return
+            revision = self._stream_state_revision
+        try:
+            credentials = read_twitch_credentials(self.data_dir)
+            if credentials is None:
+                self._log("Native Twitch stream reconciliation skipped: application credentials are unavailable.")
+                return
+            client = TwitchHelixClient(
+                credentials["client_id"], TwitchAppTokenProvider(self.data_dir),
+            )
+            streams = client.get_streams(user_ids=[broadcaster_id])
+        except Exception as exc:
+            self._log("Native Twitch stream reconciliation failed (" + type(exc).__name__ + "); stream state remains unknown.")
+            return
+        with self._lock:
+            if (connection_generation != self._connection_generation
+                    or revision != self._stream_state_revision
+                    or not self.connected.is_set() or self.stop_event.is_set()):
+                return
+            self.stream_live.clear()
+            if streams:
+                self.stream_state = "live"
+                self.stream_live.set()
+                self.stream_state_detail = "Current live state confirmed by Twitch Helix."
+            else:
+                self.stream_state = "offline"
+                self.stream_state_detail = "Current offline state confirmed by Twitch Helix."
+            self.stream_state_source = "native_twitch_helix"
+            self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            self._stream_state_revision += 1
+        self._status("Native Twitch stream state " + self.stream_state)
 
     def _stop_locked(self) -> None:
         # Invalidate execution interlocks before signalling scheduler shutdown so
