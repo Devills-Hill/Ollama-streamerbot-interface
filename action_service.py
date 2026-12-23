@@ -373,6 +373,28 @@ class NativeActionService:
             self.scheduler = ActionQueueScheduler()
             self._scheduler_stopped = False
 
+    def health_snapshot(self) -> dict[str, Any]:
+        queue_snapshot = self.scheduler.snapshot(include_completed=True)
+        queues = queue_snapshot.get("queues", [])
+        jobs = queue_snapshot.get("jobs", [])
+        counts: dict[str, int] = {}
+        for job in jobs:
+            status = job.get("status", "unknown")
+            counts[status] = counts.get(status, 0) + 1
+        with self._scheduler_lock:
+            scheduler_status = "stopped" if self._scheduler_stopped else "running"
+        return {
+            "scheduler": {
+                "status": scheduler_status,
+                "queue_count": len(queues),
+                "pending_jobs": sum(item.get("pending", 0) for item in queues),
+                "running_jobs": sum(item.get("running", 0) for item in queues),
+                "paused_queues": sum(1 for item in queues if item.get("paused") is True),
+                "retained_job_counts": counts,
+            },
+            "history": self.engine.history_health(),
+        }
+
     def snapshot(self) -> dict[str, Any]:
         return self.scheduler.snapshot()
 
