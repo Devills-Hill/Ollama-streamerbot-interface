@@ -4252,3 +4252,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add source-contract regression coverage for in-flight guards, control state and both operation handlers.
 - [x] Restore delete/duplicate control state through the existing dashboard-session gate after Save All completes, including access expiry during the request sequence.
 - [ ] Execute focused tests and browser-check delete/duplicate immediately before, during and after Save All, including partial failure. No GitHub Actions.
+
+
+## Native Actions — complete definition-write serialization during Save All — December 24, 2026
+
+- [x] Audit the remaining definition-store mutation paths: single-action save, reviewed group import and reviewed full-store backup restoration.
+- [x] Add handler-level in-flight guards to each mutation path so a stale expected revision cannot race the sequential Save All requests.
+- [x] Reject duplicate Save All invocation while the first save sequence is active.
+- [x] Preserve review/preview workflows; apply operations are rechecked at the actual mutation boundary.
+- [x] Add regression coverage for single save, group import, backup restore and duplicate Save All invocation.
+- [ ] Execute focused tests and browser-check all mutation controls across full and partial Save All outcomes. No GitHub Actions.
