@@ -826,16 +826,25 @@ class RecoveryAuditStore:
         with self._lock:
             self._restore_restart_required = True
 
-    def export_archive(self) -> dict:
-        """Export the complete verified audit chain for independently retained backup."""
+    def export_archive(self, checkpoint: dict | None = None) -> dict:
+        """Export a verified chain archive, optionally ending at a trusted checkpoint."""
         with self._lock:
             state = self._read_locked()
+        records = state["records"]
+        if checkpoint is not None:
+            verification = self.verify_checkpoint(checkpoint)
+            if verification.get("matched") is not True:
+                raise RecoveryAuditIntegrityError("Requested archive checkpoint does not match the local chain.")
+            records = records[:checkpoint["sequence"]]
+            archive_head = checkpoint["head"]
+        else:
+            archive_head = state["head"]
         unsigned = {
             "schema_version": 1,
             "exported_at": datetime.now(timezone.utc).isoformat(),
-            "record_count": len(state["records"]),
-            "head": state["head"],
-            "records": state["records"],
+            "record_count": len(records),
+            "head": archive_head,
+            "records": records,
         }
         return {**unsigned, "archive_sha256": hashlib.sha256(_canonical(unsigned)).hexdigest()}
 
