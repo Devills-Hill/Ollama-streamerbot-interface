@@ -24,6 +24,35 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_native_log_write_interpolates_to_bounded_application_logger(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "log", "type": "log.write", "enabled": True,
+                "name": "Log", "config": {"message": "Viewer ${viewer}", "level": "warning"},
+            }]
+            store.save(item, 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                with self.assertLogs("native_actions", level="WARNING") as captured:
+                    job_id = service.submit(
+                        "native-test", safety_check=lambda: True,
+                        context=ExecutionContext(arguments={"viewer": "Ada"}),
+                    )
+                    deadline = time.monotonic() + 2
+                    job = None
+                    while time.monotonic() < deadline:
+                        job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                        if job and job["status"] in {"completed", "failed", "cancelled"}:
+                            break
+                        time.sleep(0.01)
+                self.assertEqual(job["status"], "completed")
+                self.assertEqual(captured.output[-1].split(":", 2)[-1].strip(), "Viewer Ada")
+            finally:
+                service.shutdown()
+
     def test_native_chat_reply_uses_verified_trigger_message_id(self):
         from action_execution import ExecutionContext
         from provider_contracts import DeliveryResult
