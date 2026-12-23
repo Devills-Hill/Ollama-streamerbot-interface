@@ -5326,13 +5326,13 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[]};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
  const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
  const setEnabled=enabled=>{
-  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
+  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value","actions-save-subaction-set","actions-insert-subaction-set","actions-delete-subaction-set","actions-subaction-set-picker"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
   byId("actions-save").disabled=!enabled;
   byId("actions-delete").disabled=!enabled||!selected();
   byId("actions-run").disabled=!enabled||state.dirty||!selected()?.id||selected()?.enabled!==true;
@@ -5571,6 +5571,52 @@ void initialiseDashboardAccess();
  const load=async()=>{
   try{const data=await api("/api/v1/actions/definitions",{feedback:false});state.revision=data.revision;state.actions=data.actions;state.dirty=false;state.selectedId=state.actions[0]?.id||null;render();status("Loaded "+state.actions.length+" saved action definition(s). Definitions are inert and cannot execute.");}
   catch(error){state.loaded=false;status("Could not load native actions: "+error.message)}
+  await loadSubactionSets();
+ };
+ const renderSubactionSets=()=>{
+  const picker=byId("actions-subaction-set-picker");if(!picker)return;
+  const previous=picker.value;picker.replaceChildren();
+  const placeholder=make("option","Choose a reusable set…");placeholder.value="";picker.append(placeholder);
+  state.sets.forEach(item=>{const option=make("option",item.name+" · "+item.subactions.length+" step(s)");option.value=item.id;picker.append(option)});
+  picker.value=state.sets.some(item=>item.id===previous)?previous:"";
+  byId("actions-insert-subaction-set").disabled=!selected()||!picker.value;
+  byId("actions-delete-subaction-set").disabled=!picker.value;
+ };
+ const loadSubactionSets=async()=>{
+  try{const data=await api("/api/v1/actions/subaction-sets",{feedback:false});state.setsRevision=data.revision;state.sets=Array.isArray(data.sets)?data.sets:[];renderSubactionSets()}
+  catch(error){status("Reusable sub-action sets unavailable: "+error.message)}
+ };
+ const regenerateSubactionIds=items=>items.forEach(node=>{
+  node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
+  if(Array.isArray(node.children))regenerateSubactionIds(node.children);
+ });
+ const saveSelectedSubactionSet=async()=>{
+  const action=selected();if(!action)return;
+  if(!action.subactions.length){status("Add at least one sub-action before saving a reusable set.");return}
+  const name=window.prompt("Name this reusable sub-action set:");if(name===null)return;
+  if(!name.trim()){status("A reusable set name is required.");return}
+  const value={schema_version:1,id:"set-"+crypto.randomUUID().replaceAll("-","").slice(0,20),name:name.trim(),description:"Saved from action: "+action.name,subactions:JSON.parse(JSON.stringify(action.subactions))};
+  try{
+   const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
+   state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();
+   byId("actions-subaction-set-picker").value=value.id;renderSubactionSets();
+   status("Reusable set saved. It is a template and is not executed until inserted into an action and explicitly saved.");
+  }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before saving.":"Reusable set save failed: "+error.message)}
+ };
+ const insertSelectedSubactionSet=()=>{
+  const action=selected(),item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
+  if(!action||!item)return;
+  const copies=JSON.parse(JSON.stringify(item.subactions));regenerateSubactionIds(copies);
+  action.subactions.push(...copies);markDirty();renderDetail();
+  status("Inserted "+copies.length+" sub-action(s) from "+item.name+" with fresh IDs. Save the action to persist the insertion.");
+ };
+ const deleteSelectedSubactionSet=async()=>{
+  const item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
+  if(!item||!window.confirm("Delete reusable set '"+item.name+"'? Existing actions that already contain copied steps are unaffected."))return;
+  try{
+   const data=await api("/api/v1/actions/subaction-sets/delete",{method:"POST",body:JSON.stringify({set_id:item.id,expected_revision:state.setsRevision})});
+   state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();status("Reusable set deleted. Existing action definitions are unchanged.");
+  }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before deleting.":"Reusable set delete failed: "+error.message)}
  };
  const newAction=()=>{state.targetGroupId=null;
   if(state.dirty&&!window.confirm("Discard the unsaved action draft?"))return;
@@ -5590,6 +5636,10 @@ void initialiseDashboardAccess();
   try{const data=await api("/api/v1/actions/definitions/delete",{method:"POST",body:JSON.stringify({action_id:a.id,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.selectedId=state.actions[0]?.id||null;state.dirty=false;render();status("Action definition deleted.");}
   catch(error){status(error.status===409?"Another edit changed the action store. Reload before deleting.":"Delete failed: "+error.message)}
  };
+ byId("actions-save-subaction-set").addEventListener("click",()=>void saveSelectedSubactionSet());
+ byId("actions-insert-subaction-set").addEventListener("click",insertSelectedSubactionSet);
+ byId("actions-delete-subaction-set").addEventListener("click",()=>void deleteSelectedSubactionSet());
+ byId("actions-subaction-set-picker").addEventListener("change",renderSubactionSets);
  byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);
  byId("actions-run").addEventListener("click",async()=>{
   const a=selected();if(!a||state.dirty)return;
