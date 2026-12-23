@@ -6527,12 +6527,12 @@ void initialiseDashboardAccess();
      restoreTempRoot.append(scanned);
      if(restoreTempInventory.truncated===true){
       const limit=document.createElement("p");limit.className="muted";
-      limit.textContent="Inventory is partial: the 16-file display limit or 4,096-entry scan-work limit was reached. Additional matching temporary files may exist.";
+      limit.textContent="Inventory is partial: the "+(restoreTempInventory.display_limit??16)+"-file display limit or "+(restoreTempInventory.scan_limit??4096)+"-entry scan-work limit was reached. Additional matching temporary files may exist.";
       restoreTempRoot.append(limit);
      }
     }else if(restoreTempInventory.status==="clear"&&restoreTempInventory.truncated===true){
      const note=document.createElement("p");note.className="muted";
-     note.textContent="No matching files were found in the entries examined ("+(restoreTempInventory.scanned_entries??"unknown")+"), but the 4,096-entry scan-work limit was reached. Additional files may exist; this is not a complete clean inventory.";
+     note.textContent="No matching files were found in the entries examined ("+(restoreTempInventory.scanned_entries??"unknown")+"), but the "+(restoreTempInventory.scan_limit??4096)+"-entry scan-work limit was reached. Additional files may exist; this is not a complete clean inventory.";
      restoreTempRoot.append(note);
     }else if(restoreTempInventory.status==="unavailable"){
      const note=document.createElement("p");note.className="muted";
