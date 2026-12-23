@@ -717,7 +717,7 @@ class NativeActionsEditorTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1] / "web"
         html = (root / "index.html").read_text(encoding="utf-8")
         script = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
-        for control in ("actions-new", "actions-save", "actions-delete", "actions-name",
+        for control in ("actions-new", "actions-save", "actions-delete", "actions-duplicate", "actions-name",
                         "actions-group", "actions-trigger-type", "actions-add-trigger",
                         "actions-step-type", "actions-add-step", "actions-subactions"):
             with self.subTest(control=control):
@@ -725,6 +725,7 @@ class NativeActionsEditorTests(unittest.TestCase):
         self.assertIn('api("/api/v1/actions/definitions"', script)
         self.assertIn('api("/api/v1/actions/definitions/save"', script)
         self.assertIn('api("/api/v1/actions/definitions/delete"', script)
+        self.assertIn('api("/api/v1/actions/definitions/duplicate"', script)
         self.assertIn("no action was queued or executed", script)
         self.assertIn('id="actions-run"', html)
         self.assertIn('api("/api/v1/actions/native/execute"', script)
