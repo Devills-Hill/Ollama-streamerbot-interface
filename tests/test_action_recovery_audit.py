@@ -160,5 +160,71 @@ class RecoveryAuditStoreTests(unittest.TestCase):
             self.store.append("native_action_invocation_journal_restore_started", {})
 
 
+class RecoveryAuditAnchorStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.audit_path = self.root / "audit.jsonl"
+        self.anchor_path = self.root / "recovery-audit-checkpoint-anchor.json"
+        self.audit_store = audit.RecoveryAuditStore(self.audit_path)
+        self.anchor = audit.RecoveryAuditAnchorStore(self.anchor_path)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_pin_persists_checkpoint_and_verifies_after_restart(self):
+        self.audit_store.append("native_action_invocation_recovery_test", {})
+        checkpoint = self.audit_store.export_checkpoint()
+        pinned = self.anchor.pin(checkpoint, self.audit_store)
+        self.assertEqual(pinned["status"], "pinned")
+        self.assertEqual(pinned["sequence"], 1)
+        self.assertEqual(self.anchor_path.stat().st_mode & 0o777, 0o600)
+        reopened = audit.RecoveryAuditAnchorStore(self.anchor_path)
+        self.assertEqual(reopened.verify(self.audit_store)["status"], "verified")
+
+    def test_anchor_detects_audit_restore_behind_pinned_checkpoint(self):
+        self.audit_store.append("native_action_invocation_recovery_test", {})
+        checkpoint = self.audit_store.export_checkpoint()
+        self.anchor.pin(checkpoint, self.audit_store)
+        restored_older_chain = audit.RecoveryAuditStore(self.root / "restored-audit.jsonl")
+        result = self.anchor.verify(restored_older_chain)
+        self.assertEqual(result["status"], "mismatch")
+        self.assertFalse(result["matched"])
+
+    def test_anchor_never_moves_backwards_or_forks(self):
+        self.audit_store.append("native_action_invocation_recovery_test", {})
+        first = self.audit_store.export_checkpoint()
+        self.anchor.pin(first, self.audit_store)
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.anchor.pin({
+                **first, "sequence": 0, "head": audit.GENESIS,
+                "checkpoint_id": hashlib.sha256(audit._canonical({
+                    "schema_version": 1, "sequence": 0, "head": audit.GENESIS,
+                    "created_at": first["created_at"],
+                })).hexdigest(),
+            }, self.audit_store)
+        self.audit_store.append("native_action_invocation_recovery_test_next", {})
+        second = self.audit_store.export_checkpoint()
+        self.anchor.pin(second, self.audit_store)
+        self.assertEqual(self.anchor.snapshot()["sequence"], 2)
+
+    def test_same_sequence_and_head_is_idempotent(self):
+        self.audit_store.append("native_action_invocation_recovery_test", {})
+        first = self.audit_store.export_checkpoint()
+        self.anchor.pin(first, self.audit_store)
+        regenerated = self.audit_store.export_checkpoint()
+        result = self.anchor.pin(regenerated, self.audit_store)
+        self.assertEqual(result["sequence"], first["sequence"])
+        self.assertEqual(result["head"], first["head"])
+
+    def test_symlink_anchor_is_rejected_without_following_target(self):
+        target = self.root / "target"
+        target.write_text("{}")
+        self.anchor_path.symlink_to(target)
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.anchor.snapshot()
+        self.assertEqual(target.read_text(), "{}")
+
+
 if __name__ == "__main__":
     unittest.main()
