@@ -576,5 +576,34 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
                 box.enqueue(CHECKPOINT)
 
 
+    def test_degraded_outbox_blocks_backup_preview_and_restore(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "outbox.json"
+            box = RecoveryCheckpointOutbox(path)
+            backup = box.export_backup()
+            preview = box.preview_restore(backup)
+            with patch("recovery_checkpoint_outbox.os.fsync", side_effect=OSError("injected fsync failure")):
+                with self.assertRaises(OSError):
+                    box.enqueue(CHECKPOINT)
+            with self.assertRaises(OSError):
+                box.export_backup()
+            with self.assertRaises(OSError):
+                box.preview_restore(backup)
+            with self.assertRaises(OSError):
+                box.restore_backup(backup, preview["preview_id"], confirmed=True)
+
+    def test_backup_restore_writer_initializes_storage_health_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source_path = Path(directory) / "source.json"
+            source = RecoveryCheckpointOutbox(source_path)
+            source.enqueue(CHECKPOINT)
+            backup = source.export_backup()
+            target = RecoveryCheckpointOutbox(Path(directory) / "target.json")
+            preview = target.preview_restore(backup)
+            result = target.restore_backup(backup, preview["preview_id"], confirmed=True)
+            self.assertTrue(result["restored"])
+            self.assertTrue(target.snapshot()["restart_required"])
+
+
 if __name__ == "__main__":
     unittest.main()
