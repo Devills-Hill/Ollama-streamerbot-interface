@@ -1615,7 +1615,7 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 ### Native Actions — failure, cancellation and noisy-action isolation — December 23, 2026
 
 - [x] Bound each action to at most one quarter of its queue capacity (minimum one slot), counting pending and running jobs together; reject or bounded-wait when that action's share is full.
-- [x] Bound concurrently running jobs for a single action to at most half of its queue worker allocation (rounded up, minimum one), leaving worker capacity for unrelated eligible actions.
+- [x] Bound concurrently running jobs for a single action to at most half of its queue worker allocation (rounded up, minimum two when the queue has at least two workers, capped at the queue worker count); a single-worker queue remains serial by capacity.
 - [x] Preserve existing serial-action exclusion and per-action FIFO/fair rotation while enforcing the concurrent-action worker share.
 - [x] Confirm worker cleanup always releases queue running slots and serial-action locks after success, execution failure, timeout status, exception or cooperative cancellation.
 - [x] Confirm pending cancellation removes the job and wakes capacity waiters; running cancellation remains cooperative and releases capacity only when the runner exits.
