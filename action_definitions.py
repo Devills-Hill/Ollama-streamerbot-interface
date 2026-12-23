@@ -223,6 +223,13 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
+    if trigger_type == "timer.interval":
+        if set(config) != {"interval_seconds"}:
+            raise ValueError("Timer trigger requires only interval_seconds.")
+        interval = config.get("interval_seconds")
+        if isinstance(interval, bool) or not isinstance(interval, int) or not 5 <= interval <= 86400:
+            raise ValueError("Timer interval must be an integer from 5 to 86400 seconds.")
+        return config
     if trigger_type == "channel.follow":
         allowed = common
         if set(config) - allowed:
