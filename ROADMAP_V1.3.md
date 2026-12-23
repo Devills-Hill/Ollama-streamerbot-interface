@@ -7495,6 +7495,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Adversarial regression coverage exercises conflicting identity/fact fields, nested and array payload shapes, malformed values, payload invariance and exact-source/event isolation. Tests added but not executed; no live packet acceptance is claimed.
 
 
+#### Field-level schema traceability — `Crowd Control.EffectFailure`
+
+- Re-opened the exact official WebSocket event page. It explicitly states **No Schema Available**; the only example subscribes to the event and logs `event.source`, `event.type` and `data`. This is not a payload schema.
+- No payload properties, requiredness, primitive types, nullability, identity roles or facts can be established. The entire `data` object remains ignored; the event is opaque and silent.
+- No requester, target, broadcaster, actor, moderator, recipient, effect, game, pack, failure reason, price, currency, request identifier, status, timestamp, message or other fact may be inferred from packet contents, Action trigger variables, generated examples or sibling event contracts.
+- Existing exact-source implementation and adversarial tests cover injected identity/failure/transaction-like fields, malformed payloads, and source isolation. Added a payload-invariance regression across nested, array, scalar, null and prompt-injected shapes. No production policy change was necessary.
+- No public reaction is authorized. Tests added but not executed; no live packet acceptance is claimed. Revisit only when the official WebSocket page publishes a payload schema.
+
+
+
 #### Completed event disposition — `Crowd Control.EffectRequest` (opaque; no schema)
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/crowd-control/effect-request. It explicitly states **No Schema Available** and provides only a generic client subscription/logging example; there is no payload schema to establish properties, required fields, primitive types, nullability or identity roles.
