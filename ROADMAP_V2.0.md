@@ -4313,3 +4313,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep ELSE insertion intent valid for an existing condition even when its else_children array has not yet been created.
 - [x] Add regression coverage for undo/redo reconciliation, ancestor removal/cut and unrelated sibling removal.
 - [ ] Execute focused tests and browser-check undo/redo, cut, delete and insertion across nested groups and both condition branches. No GitHub Actions.
+
+
+## Native Actions — drag-and-drop and bulk-operation target integrity — December 24, 2026
+
+- [x] Audit recursive sub-action drag-and-drop and bulk-operation paths against the active nested insertion target.
+- [x] Preserve targets by stable step identity during same-parent drag reorder and bulk move-up/move-down; these operations do not remove or change the target's parent branch.
+- [x] Clear the active insertion target when bulk deletion removes the target node or any ancestor containing it.
+- [x] Keep bulk duplicate behavior isolated from the active target; duplicated nodes receive fresh recursive IDs and do not replace the original insertion destination.
+- [x] Add regression coverage for bulk ancestor deletion and same-parent drag/bulk reorder behavior.
+- [ ] Execute focused tests and browser-check nested insertion during drag reorder, bulk move, duplicate and delete operations. No GitHub Actions.
