@@ -788,3 +788,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add regression coverage for one-child selection and all-disabled groups.
 - [ ] Nested action invocation remains blocked until cross-action recursion/cycle detection and shared execution-budget semantics are implemented.
 - [ ] Trigger routing, lifecycle-managed scheduler shutdown, manual invocation UI/API and reviewed output executors remain open. Tests are committed but not executed; no GitHub Actions.
+
+
+### Native Actions executor composition and variable validation — December 23, 2026
+- [x] Fix injected executor registries so safe built-in primitives are added individually when absent instead of being entirely skipped when any custom executor exists.
+- [x] Preserve explicitly injected handlers for matching sub-action types; defaults never overwrite caller registrations.
+- [x] Validate `variable.increment` names and finite numeric amounts at definition-save time.
+- [x] Validate optional `random.number` result-variable names at definition-save time.
+- [x] Add focused regression tests for registry composition and malformed variable configuration.
+- [ ] Nested `action.run` remains disabled until recursion/cycle detection and a shared cross-action execution budget are implemented.
+- [ ] Scheduler lifecycle management, guarded manual invocation, trigger routing, public output executors and full Actions parity remain open. Tests are committed but not executed in this remote session. No GitHub Actions.
