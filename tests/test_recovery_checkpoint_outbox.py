@@ -157,6 +157,13 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual({name: (root / name).read_bytes() for name in names}, before)
             self.assertEqual(unrelated.read_bytes(), b"unrelated")
 
+    def test_interrupted_restore_temp_inventory_reports_effective_limits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = inspect_interrupted_restore_temps(directory, limit=3, scan_limit=7)
+            self.assertEqual(result["display_limit"], 3)
+            self.assertEqual(result["scan_limit"], 7)
+            self.assertEqual(result["scanned_entries"], 0)
+
     def test_interrupted_restore_temp_inventory_bounds_directory_scan(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
