@@ -88,10 +88,15 @@ class CheckpointWebhookPublisher:
                 },
                 timeout=TIMEOUT,
                 allow_redirects=False,
+                stream=True,
             )
-            if response.status_code < 200 or response.status_code >= 300:
-                category = "redirect_rejected" if 300 <= response.status_code < 400 else (
-                    "receiver_rejected" if 400 <= response.status_code < 500 else "receiver_unavailable"
+            try:
+                status_code = response.status_code
+            finally:
+                response.close()
+            if status_code < 200 or status_code >= 300:
+                category = "redirect_rejected" if 300 <= status_code < 400 else (
+                    "receiver_rejected" if 400 <= status_code < 500 else "receiver_unavailable"
                 )
                 with self._lock:
                     self._state.update({"delivery_state": "failed", "last_error_category": category})
