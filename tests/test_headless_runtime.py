@@ -25,6 +25,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
 
+    def test_stop_invalidates_runtime_interlocks_before_scheduler_shutdown(self):
+        import inspect
+        source = inspect.getsource(HeadlessChatbotRuntime._stop_locked)
+        self.assertLess(source.index("self.connected.clear()"),
+                        source.index("self.native_action_service.shutdown"))
+        self.assertLess(source.index("self.session_generation += 1"),
+                        source.index("self.native_action_service.shutdown"))
+
     def test_chat_chunks_delegate_to_shared_word_aware_policy(self):
         chunks = HeadlessChatbotRuntime._chat_chunks("alpha beta gamma delta", limit=10)
         self.assertEqual(chunks, ["alpha beta", "gamma", "delta"])
