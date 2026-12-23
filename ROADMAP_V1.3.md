@@ -1,3 +1,11 @@
+## Development update — System Cron import syntax repair — 2026-12-23
+
+- A user-reported startup log exposed a Python syntax error in `headless_event_policy.py`: `_system_cron_context` had a missing `->` before its `str` return annotation.
+- Corrected the signature to `def _system_cron_context(data: dict | None) -> str:` on `develop`.
+- Fix commit: `82934afea01a20d064a32b978889cb492c08d5fd`.
+- The source was inspected for other function signatures matching the same malformed `)` + `str:` pattern; none were found. This is a targeted textual check, not a Python compile or test run.
+- The fix has not been pulled into the user's local checkout or rebuilt there yet. Regression suite, clean compile/startup and live runtime acceptance remain unverified.
+
 ## 539-event inventory reconciliation — 2026-12-23
 
 - Recounted the canonical Sections 3.3–3.5 event queue by unique exact event key: **539 documented events across 47 source groups; 539/539 have checked dispositions; 0 unchecked documented events remain**.
