@@ -106,7 +106,9 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             reason = config.get("reason", "")
             if not isinstance(reason, str) or len(reason) > 500:
                 raise ValueError("Ban reason must be text no longer than 500 characters.")
-            if set(config) - {"reason"}:
+            if config.get("operator_confirmed") is not True:
+                raise ValueError("Permanent ban requires explicit operator confirmation in the action definition.")
+            if set(config) - {"reason", "operator_confirmed"}:
                 raise ValueError("Ban contains unsupported configuration fields.")
         if kind == "moderation.unban" and config:
             raise ValueError("Unban does not accept configuration fields; its target comes from the triggering event.")
