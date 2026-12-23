@@ -662,3 +662,11 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Replace the limited hard-coded editor palette with a categorized searchable catalogue and schema-driven forms.
 - [ ] Continue toward a native execution engine in separate safety-reviewed layers; do not copy the reference runtime wholesale or enable public side effects before local tests and browser checks.
 - [ ] The archive review did not execute either project's code or tests and does not establish 1:1 behavioral compatibility. No GitHub Actions were used.
+
+
+### Reference material archive — December 23, 2026
+
+- [x] Created `reference-material/` as the repository home for the supplied Actions reference corpus and its provenance/usage rules.
+- [x] Preserved the reviewed Core sub-action index at `data/reference/sub_actions.core.index.json` and the transfer audit at `docs/NATIVE_ACTIONS_REFERENCE_AUDIT.md`.
+- [ ] The original uploaded ZIP (approximately 51.5 MB) is not yet stored byte-for-byte in Git. The repository contents API is text-oriented; preserve the original ZIP as a downloadable release/asset or split binary artifact only if a suitable upload path is made available. Do not claim the full archive is committed.
+- [ ] Expand the curated reference set with source-linked catalogue schemas, trigger inventories, and the audited domain/execution source excerpts needed for implementation.
