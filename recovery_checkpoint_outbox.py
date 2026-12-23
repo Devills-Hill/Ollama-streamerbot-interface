@@ -236,7 +236,7 @@ class RecoveryCheckpointOutbox:
         if entry["state"] == "pending" and entry["attempts"] >= 100:
             raise ValueError("Pending outbox item exceeded the maximum configured attempt bound.")
         if entry["last_error_category"] is not None and entry["last_error_category"] not in {
-            "timeout", "network_error", "receiver_rejected", "receiver_unavailable", "redirect_rejected", "storage_error", "unknown"
+            "timeout", "network_error", "receiver_rejected", "receiver_unavailable", "redirect_rejected", "storage_error", "acknowledgement_missing", "acknowledgement_mismatch", "unknown"
         }:
             raise ValueError("Outbox error category is invalid.")
 
@@ -328,7 +328,7 @@ class RecoveryCheckpointOutbox:
             current = now or _utcnow()
             entry["updated_at"] = current.astimezone(timezone.utc).isoformat()
             entry["last_error_category"] = None if success else (
-                error_category if error_category in {"timeout", "network_error", "receiver_rejected", "receiver_unavailable", "redirect_rejected", "storage_error"} else "unknown"
+                error_category if error_category in {"timeout", "network_error", "receiver_rejected", "receiver_unavailable", "redirect_rejected", "storage_error", "acknowledgement_missing", "acknowledgement_mismatch"} else "unknown"
             )
             if success:
                 entry["state"] = "delivered"
