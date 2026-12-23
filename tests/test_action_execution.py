@@ -505,3 +505,29 @@ class ConditionalMembershipOperatorExecutionTests(unittest.TestCase):
                     definition, context=ExecutionContext(variables={"value": actual}))
                 self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
                 self.assertEqual(bool(calls), should_run)
+
+
+class ConditionalElseBranchExecutionTests(unittest.TestCase):
+    def _run_case(self, value, expected_calls, expected_skipped):
+        calls = []
+        registry = SubActionExecutorRegistry()
+        registry.register("test", lambda config, context, cancel: calls.append(config["label"]))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "flag", "operator": "truthy"},
+            "children": [step("yes", "test", {"label": "yes"})],
+            "else_children": [step("no", "test", {"label": "no"})],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"flag": value}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, expected_calls)
+        skipped_ids = {record.step_id for record in result.steps
+                       if record.status == StepExecutionStatus.SKIPPED}
+        self.assertEqual(skipped_ids, expected_skipped)
+
+    def test_true_condition_runs_true_branch_and_records_else_as_skipped(self):
+        self._run_case(True, ["yes"], {"no"})
+
+    def test_false_condition_runs_else_branch_and_records_true_as_skipped(self):
+        self._run_case(False, ["no"], {"yes"})
