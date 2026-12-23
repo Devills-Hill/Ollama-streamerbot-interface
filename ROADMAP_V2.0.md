@@ -3688,3 +3688,17 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [ ] Execute focused tests and validate filesystem durability in the deployment environment.
 
 - [x] Document damaged-anchor evidence handling and the distinction between forensic preservation and trusted-anchor restoration in the recovery runbook.
+
+
+### Native Actions — operator-controlled trusted anchor restoration — December 23, 2026
+
+- [x] Add a restore preview that accepts only a schema-valid, content-fingerprinted checkpoint matching the current local audit-chain head.
+- [x] Bind the preview identifier to the external checkpoint and the exact active-anchor existence, size and SHA-256 fingerprint.
+- [x] Restrict restoration to an unavailable/corrupt anchor; healthy anchors cannot be replaced through this recovery path.
+- [x] Require exact operator confirmation and reject stale previews or checkpoints that match only an older chain prefix.
+- [x] Preserve the exact damaged anchor as private evidence before replacement; never overwrite it silently.
+- [x] Install through an exclusive temporary file, fsync, pinned parent-directory descriptor, descriptor-relative atomic replacement and directory fsync.
+- [x] Require a backend restart after installation; restoration itself does not send checkpoints, execute actions or replay invocations.
+- [x] Add authenticated/origin-checked preview and restore APIs, dashboard controls and operator runbook.
+- [x] Add unit and API regression coverage for successful restore, evidence retention, explicit confirmation, stale preview and non-current checkpoint rejection.
+- [ ] Execute focused recovery-audit and webapp tests; validate atomic replacement and directory durability on deployment storage. No GitHub Actions.
