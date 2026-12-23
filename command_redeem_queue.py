@@ -91,8 +91,10 @@ class BoundedDispatchQueue:
         if not callable(handler):
             raise ValueError("handler must be callable.")
         envelope = self._queue.get(timeout=max(0.0, timeout))
+        succeeded = False
         try:
             handler(envelope)
+            succeeded = True
             return True
         except Exception:
             # Isolate a bad profile/handler so the consumer loop can continue.
@@ -100,6 +102,8 @@ class BoundedDispatchQueue:
         finally:
             with self._lock:
                 self._pending.discard(envelope.provider_event_id)
+                if not succeeded:
+                    self._seen.pop(envelope.provider_event_id, None)
                 self._prune_seen_locked()
             self._queue.task_done()
 
