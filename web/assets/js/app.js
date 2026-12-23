@@ -6179,8 +6179,16 @@ void initialiseDashboardAccess();
     try{
      const recovery=await api("/api/v1/actions/queues/policy-health");
      const labels={healthy:"Saved queue policies restored successfully.",not_configured:"No saved queue policies; scheduler defaults are active.",not_checked:"Queue policy recovery has not been checked.",reset_pending_restart:"Saved queue policies reset; restart the runtime to apply defaults.",recovery_error:"Saved queue policies could not be restored ("+(recovery.category||"unknown error")+"). Scheduler defaults may be active."};
-     recoveryNode.textContent=labels[recovery.status]||"Queue policy recovery status is unknown.";
+     const driftLines=Array.isArray(recovery.drift)?recovery.drift:[];
+     const driftLabel=recovery.drift_status==="detected"
+      ? "Policy drift detected ("+(recovery.drift_count??driftLines.length)+")."
+      : recovery.drift_status==="clear"?"Saved and live queue policies match."
+      : recovery.drift_status==="unavailable"?"Policy drift check unavailable; saved policy could not be read safely."
+      : recovery.drift_status==="not_checked"?"Policy drift will be checked when the runtime is active.":"";
+     const driftDetails=driftLines.map(item=>item.queue_id+": "+item.kind+" ["+(Array.isArray(item.fields)?item.fields.join(", "):"") +"]");
+     recoveryNode.textContent=[labels[recovery.status]||"Queue policy recovery status is unknown.",driftLabel,...driftDetails].filter(Boolean).join(" ");
      recoveryNode.dataset.status=recovery.status||"unknown";
+     recoveryNode.dataset.driftStatus=recovery.drift_status||"unknown";
      const reconcileButton=$("actions-queue-policy-reconcile");
      if(reconcileButton){
       reconcileButton.hidden=recovery.status!=="recovery_error"||recovery.category!=="live_persistence_mismatch";
