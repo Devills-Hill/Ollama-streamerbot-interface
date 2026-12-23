@@ -2175,7 +2175,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # the explicit opt-in that allows them through the ordinary pipeline.
             return
         route = classify_headless_event_route(source, event_type, data, offline_mode)
-        if route == "ignore":
+        native_follow_event = (
+            source.casefold() == "twitch" and event_type.casefold() == "follow"
+            and isinstance(data, dict) and isinstance(data.get("meta"), dict)
+            and data["meta"].get("provider") == "twitch"
+        )
+        if route == "ignore" and not native_follow_event:
             return
         with self._lock:
             # The consumer's queue check can race a disconnect/reconnect. Recheck
