@@ -363,6 +363,10 @@ class ActionExecutionEngine:
                                 matched = ((isinstance(actual, str) and isinstance(expected, str)
                                             and expected in actual)
                                            or (isinstance(actual, list) and any(type(item) is type(expected) and item == expected for item in actual)))
+                            elif operator in {"starts_with", "ends_with"}:
+                                if not isinstance(actual, str) or not isinstance(expected, str):
+                                    raise TypeError("String condition requires text values.")
+                                matched = actual.startswith(expected) if operator == "starts_with" else actual.endswith(expected)
                             elif operator in {"greater_than", "greater_or_equal", "less_than", "less_or_equal"}:
                                 comparable = (isinstance(actual, (int, float)) and not isinstance(actual, bool)
                                               and isinstance(expected, (int, float)) and not isinstance(expected, bool))
