@@ -2843,3 +2843,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add an Actions → Queues control visible only for the live/saved mismatch state, with explicit idle-queue and no-data-loss confirmation.
 - [x] Add regression coverage for batch validation, all-or-nothing behavior when any affected queue is busy, API gating and dashboard visibility.
 - [ ] Execute focused scheduler, queue-policy and webapp tests; verify reconciliation under concurrent submissions and in a running deployment. No GitHub Actions.
+
+
+### Native Actions — automatic saved/live queue-policy drift detection — December 23, 2026
+
+- [x] Compare validated durable queue policies against the live scheduler without mutating either source.
+- [x] Detect saved policies whose queue is missing live, live non-default policies absent from durable storage, and field-level saved/live mismatches.
+- [x] Treat unsaved scheduler defaults as expected defaults rather than false-positive drift.
+- [x] Expose bounded drift details, changed field names, status and check timestamp through the authenticated queue-policy health endpoint.
+- [x] Display drift state and per-queue diagnostics in Actions → Queues; distinguish clear, detected, unavailable and not-yet-checked states.
+- [x] Add regression coverage for clean defaults, changed fields, missing queues, unsaved live policies, bounded inventories and read-only health reporting.
+- [ ] Execute focused webapp tests and verify out-of-band policy edits, runtime-only policy changes, file permission errors and recovery reconciliation against a running deployment. No GitHub Actions.
