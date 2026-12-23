@@ -212,6 +212,38 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 os.fstat(duplicated[0])
 
+    def test_interrupted_restore_temp_inventory_closes_directory_fd_if_scan_fd_close_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            duplicated = []
+            directory_fds = []
+            real_dup = os.dup
+            real_close = os.close
+
+            def capture_dup(fd):
+                result = real_dup(fd)
+                duplicated.append(result)
+                return result
+
+            def fail_scan_close(fd):
+                if duplicated and fd == duplicated[0]:
+                    raise OSError("injected scan descriptor close failure")
+                try:
+                    if stat.S_ISDIR(os.fstat(fd).st_mode):
+                        directory_fds.append(fd)
+                except OSError:
+                    pass
+                return real_close(fd)
+
+            with patch("recovery_checkpoint_outbox.os.dup", side_effect=capture_dup), \\
+                 patch("recovery_checkpoint_outbox.os.close", side_effect=fail_scan_close):
+                with self.assertRaisesRegex(OSError, "scan descriptor close failure"):
+                    inspect_interrupted_restore_temps(directory)
+
+            self.assertTrue(directory_fds)
+            for fd in directory_fds:
+                with self.assertRaises(OSError):
+                    os.fstat(fd)
+
     def test_interrupted_restore_temp_inventory_closes_duplicate_fd_after_successful_scan(self):
         with tempfile.TemporaryDirectory() as directory:
             duplicated = []
