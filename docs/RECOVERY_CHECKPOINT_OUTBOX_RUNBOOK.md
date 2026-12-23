@@ -59,18 +59,22 @@ The restore preview is bound to the exact backup and active outbox fingerprint. 
 
 ## 4. If the outbox is unavailable or restore durability is uncertain
 
-The dashboard intentionally remains available when outbox startup validation fails, but the current fail-closed sentinel does **not** support in-dashboard restoration while the active outbox is unavailable. Do not repeatedly press restore, delete the file, or copy a backup over the active file while the backend is running.
+The dashboard remains available when outbox startup validation fails. A new fail-closed recovery path can install a validated external backup over an unavailable outbox without first parsing, truncating or deleting the damaged source.
 
-1. Stop the backend service cleanly using the normal deployment procedure. Do not remove Docker volumes.
-2. Preserve a complete copy of the application data volume before changing anything. In particular, retain:
+1. Confirm the outbox status is **unavailable**, not merely **degraded** after an uncertain restore. A degraded in-process restore must be handled by preserving evidence and restarting/validating the process; do not run a second restore in that same process.
+2. Preserve a complete copy of the application data volume before changing anything where practical. In particular, retain:
    - recovery-checkpoint-outbox.json (if present);
    - the entire recovery-checkpoint-outbox-recovery/ directory;
    - the external exported JSON backup;
    - the recovery-audit chain file invocation-recovery-audit.jsonl.
 3. Store the copy on separate protected storage. Record file sizes, timestamps and SHA-256 fingerprints. Keep originals untouched.
-4. If the dashboard reports recovery_required, degraded, or uncertain replacement durability, treat the active file as indeterminate. Do not infer success from a visible file or from a prior HTTP response. Preserve the active file and the pre-restore evidence.
-5. Do not perform a manual file replacement unless following a separately reviewed, version-matched recovery procedure. The in-dashboard workflow currently requires a healthy active outbox to bind its preview and preserve the active state; it is not a corruption-repair tool.
-6. Escalate with the application version, safe diagnostic category, file sizes and hashes. Do not send secrets or raw application data. Resume only after the active outbox has been validated by a fresh process and the recovery evidence is retained.
+4. In the dashboard, paste the previously exported outbox JSON into **Outbox backup JSON** and choose **Validate & preview restore**. The preview identifies the active state as unavailable and displays the raw active-file fingerprint/size when a regular, bounded file can be read safely.
+5. Review the backup revision, pending checkpoint, retained history, and active-file fingerprint. Confirm the backup checksum independently against the separately retained checksum if available.
+6. Choose **Restore validated outbox** and confirm the exact browser prompt. Before replacement, the application re-reads the active file and rejects stale changes; if an active regular file exists, its exact bytes are copied into a private mode-0600 evidence file and the evidence directory is synchronized before atomic replacement. Symlinks, non-regular files, oversized files, permissive files/directories and changing sources are rejected.
+7. A successful response reports the evidence filename and SHA-256, or explicitly says no active file existed. The current process remains in a restored/restart-required state: it does not send the pending checkpoint. Restart the backend service using the normal deployment procedure (for the standard Compose deployment: docker compose restart backend).
+8. After restart, verify the outbox reports healthy, inspect pending/history state and confirm the receiver has the expected checkpoint. The startup worker may retry the restored pending checkpoint when webhook delivery is configured.
+
+If preview or restore returns an error, do not bypass the checks or manually overwrite the active file. Preserve the source, any evidence file already created, the backup and safe diagnostic details. If the dashboard reports **degraded** or uncertain replacement durability, treat the active file as indeterminate; retain both active bytes and forensic evidence and restart only after preserving the data volume. A fresh process must validate the on-disk outbox before delivery resumes.
 
 If no external outbox backup exists, retain the original file and evidence for forensic recovery. The latest checkpoint may be regenerated from a healthy local recovery-audit chain, but that does not reconstruct the lost delivery history.
 
@@ -94,5 +98,5 @@ Compare the received checkpoint's sequence and head hash with the dashboard's ex
 
 - Outbox backup export/restore APIs and dashboard controls are authenticated and origin-checked; request bodies are bounded.
 - Restore confirmation is exact and preview-bound. It preserves the exact active file bytes before replacement and requires restart before delivery resumes.
-- The startup evidence inventory is read-only and metadata-only. It is not a checksum verification or automatic restore mechanism.
+- The startup evidence inventory is read-only and metadata-only. It is not a checksum verification mechanism; the unavailable-outbox restore flow creates new evidence from the active bytes before replacement.
 - Tests are present in the repository, but deployment filesystem durability, receiver idempotency and end-to-end restart acceptance must still be exercised in the target environment.
