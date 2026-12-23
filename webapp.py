@@ -143,11 +143,11 @@ RECOVERY_CHECKPOINT_PUBLISHER = CheckpointWebhookPublisher(
 try:
     RECOVERY_CHECKPOINT_OUTBOX = RecoveryCheckpointOutbox(DATA_DIR / "recovery-checkpoint-outbox.json")
 except FileNotFoundError:
-    RECOVERY_CHECKPOINT_OUTBOX = UnavailableRecoveryCheckpointOutbox("storage_unavailable")
+    RECOVERY_CHECKPOINT_OUTBOX = UnavailableRecoveryCheckpointOutbox("storage_unavailable", DATA_DIR / "recovery-checkpoint-outbox.json")
 except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
     # Keep the application dashboard available, but never overwrite or bypass
     # a damaged outbox. External checkpoint delivery remains disabled.
-    RECOVERY_CHECKPOINT_OUTBOX = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error")
+    RECOVERY_CHECKPOINT_OUTBOX = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", DATA_DIR / "recovery-checkpoint-outbox.json")
     LOG.error("External recovery checkpoint outbox failed startup validation; delivery is disabled.")
 
 RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR = DATA_DIR / "recovery-checkpoint-outbox-recovery"
