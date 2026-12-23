@@ -3578,3 +3578,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Persist distinct missing/mismatched acknowledgement categories in the durable outbox retry state and cover restart persistence.
 - [x] Document the receiver's durable deduplication and acknowledgement obligations.
 - [ ] Execute focused webhook/outbox/webapp tests and validate against a real idempotent receiver before enabling this stricter contract in production. No GitHub Actions.
+
+
+### Native Actions — checkpoint sequence ordering and stale requeue protection — December 23, 2026
+
+- [x] Refuse to enqueue checkpoints older than the highest durably delivered sequence.
+- [x] Treat a conflicting checkpoint ID at the same pending or latest-delivered sequence as an integrity conflict.
+- [x] Prevent operator requeue of an exhausted checkpoint at or behind the delivered sequence.
+- [x] Validate restored/imported outbox documents so pending work cannot trail delivered history.
+- [x] Add regression coverage for stale enqueue, same-sequence conflict, stale dead-letter requeue and invalid restore state.
+- [ ] Execute focused outbox/webhook/webapp suites and validate receiver-side monotonic sequence enforcement. No GitHub Actions.
