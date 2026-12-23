@@ -463,3 +463,46 @@ class QueueFailureIsolationTests(unittest.TestCase):
             release.set()
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=3)
 
+class QueueShareConfigurationTests(unittest.TestCase):
+    def test_per_action_capacity_and_worker_shares_are_configurable_and_visible(self):
+        scheduler = ActionQueueScheduler(default_capacity=10, default_workers=4)
+        try:
+            scheduler.configure(
+                "balanced", capacity=20, workers=8,
+                action_capacity_percent=40, action_worker_percent=25,
+            )
+            queue = next(item for item in scheduler.snapshot()["queues"] if item["id"] == "balanced")
+            self.assertEqual(queue["action_capacity_percent"], 40)
+            self.assertEqual(queue["action_worker_percent"], 25)
+            scheduler.pause("balanced")
+            for _ in range(8):
+                scheduler.submit("noisy", lambda cancel: None, queue_id="balanced", allow_concurrent=True)
+            with self.assertRaises(QueueFullError):
+                scheduler.submit("noisy", lambda cancel: None, queue_id="balanced", allow_concurrent=True)
+            scheduler.resume("balanced")
+        finally:
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+    def test_share_percentages_reject_bool_zero_and_values_over_one_hundred(self):
+        scheduler = ActionQueueScheduler()
+        try:
+            for field in ("action_capacity_percent", "action_worker_percent"):
+                for value in (True, False, 0, 101, "50", 1.5):
+                    kwargs = {field: value}
+                    with self.subTest(field=field, value=value):
+                        with self.assertRaises(ValueError):
+                            scheduler.configure("invalid", **kwargs)
+        finally:
+            scheduler.shutdown(wait=True)
+
+    def test_queue_share_policy_cannot_change_while_jobs_are_active(self):
+        scheduler = ActionQueueScheduler(default_capacity=8, default_workers=1)
+        started, release = threading.Event(), threading.Event()
+        try:
+            scheduler.submit("active", lambda cancel: (started.set(), release.wait(2)))
+            self.assertTrue(started.wait(1))
+            with self.assertRaises(QueueSchedulerError):
+                scheduler.configure("default", capacity=8, workers=1, action_capacity_percent=50)
+        finally:
+            release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
