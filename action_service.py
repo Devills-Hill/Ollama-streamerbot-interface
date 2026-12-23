@@ -80,12 +80,19 @@ class NativeActionService:
                               cancellation: threading.Event):
             if cancellation.is_set() or not callable(self.moderation_action):
                 return StepExecutionOutcome("Moderation is unavailable or execution was cancelled.")
-            actor_id = context.arguments.snapshot().get("actor_id")
+            arguments = context.arguments.snapshot()
+            actor_id = arguments.get("actor_id")
             reason = config.get("reason", "")
             safety_check = context.metadata.get("_native_action_safety_check")
+            command_context_valid = (
+                operation != "ban" or (
+                    arguments.get("event_type") == "channel.chat.message"
+                    and arguments.get("matched_trigger_types") == ["chat.command"]
+                )
+            )
             if (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256
-                    or not isinstance(reason, str) or not callable(safety_check)
-                    or safety_check() is not True):
+                    or not isinstance(reason, str) or not command_context_valid
+                    or not callable(safety_check) or safety_check() is not True):
                 return StepExecutionOutcome("Moderation target or runtime authorization is unavailable.")
             try:
                 rendered_reason = interpolate_template(reason, context) if operation == "ban" else ""
