@@ -176,7 +176,7 @@ if missing:
     raise SystemExit(1)
 PY
 
-export COMPOSE_PROJECT_NAME="ollama-streamerbot-interface"
+export COMPOSE_PROJECT_NAME="$(basename "$ROOT_DIR")"
 APP_VERSION="$(tr -d '[:space:]' < VERSION 2>/dev/null || printf 'unknown')"
 APP_BRANCH="$(git branch --show-current 2>/dev/null || printf 'unknown')"
 APP_COMMIT="$(git rev-parse HEAD 2>/dev/null || printf 'unknown')"
