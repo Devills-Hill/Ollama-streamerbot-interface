@@ -9,6 +9,7 @@ from twitch_eventsub import (
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     normalize_chat_notification, normalize_stream_lifecycle_notification,
     normalize_follow_notification, build_follow_subscription,
+    normalize_raid_notification, build_raid_subscription,
     build_stream_lifecycle_subscription, parse_eventsub_frame,
     TwitchEventSubWebSocketClient, _ReconnectRequested,
 )
@@ -78,6 +79,33 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_follow_notification(self.follow_frame(), broadcaster_user_id="other")
 
+    def raid_frame(self):
+        return {
+            "metadata": {"message_id": "raid-1", "message_type": "notification",
+                         "subscription_type": "channel.raid", "message_timestamp": "2026-12-23T12:05:00Z"},
+            "payload": {"event": {
+                "from_broadcaster_user_id": "raider-1", "from_broadcaster_user_login": "raider",
+                "from_broadcaster_user_name": "Raider", "to_broadcaster_user_id": "channel-1",
+                "to_broadcaster_user_login": "channel", "to_broadcaster_user_name": "Channel",
+                "viewers": 42,
+            }},
+        }
+
+    def test_raid_subscription_and_notification_validation(self):
+        body = build_raid_subscription(broadcaster_user_id="channel-1", session_id="session-1")
+        self.assertEqual(body["version"], "1")
+        self.assertEqual(body["condition"], {"to_broadcaster_user_id": "channel-1"})
+        event = normalize_raid_notification(self.raid_frame(), broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.raid")
+        self.assertEqual(event.actor_id, "raider-1")
+        self.assertEqual(event.delivery_id, "raid-1")
+        self.assertEqual(event.data["viewers"], 42)
+        with self.assertRaises(TwitchEventSubError):
+            normalize_raid_notification(self.raid_frame(), broadcaster_user_id="other")
+        broken = self.raid_frame()
+        broken["payload"]["event"]["viewers"] = True
+        with self.assertRaises(TwitchEventSubError):
+            normalize_raid_notification(broken, broadcaster_user_id="channel-1")
     def test_parse_validates_json_envelope_and_frame_size(self):
         parsed = parse_eventsub_frame(json.dumps(self.frame()))
         self.assertEqual(parsed["metadata"]["message_id"], "delivery-1")
@@ -265,6 +293,10 @@ class FakeSubscriptionClient:
         self.follow = kwargs
         return {"type": "channel.follow"}
 
+    def subscribe_raids(self, **kwargs):
+        self.raid = kwargs
+        return {"type": "channel.raid"}
+
 
 class TwitchEventSubLifecycleTests(unittest.TestCase):
     def setUp(self):
@@ -310,6 +342,8 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             "session_id": "session-1",
         })
         self.assertEqual(result["follows"]["type"], "channel.follow")
+        self.assertEqual(self.subscriptions.raid, {"broadcaster_user_id": "channel-1", "session_id": "session-1"})
+        self.assertEqual(result["raids"]["type"], "channel.raid")
 
     def test_welcome_extracts_session_and_timeout(self):
         sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(self.welcome()))])
@@ -385,6 +419,15 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(self.events[-1].actor_id, "viewer-1")
         self.assertEqual(self.events[-1].delivery_id, "follow-1")
 
+    def test_raid_notification_is_normalized_and_delivered(self):
+        frame = {"metadata": {"message_id": "raid-1", "message_type": "notification", "subscription_type": "channel.raid"},
+                 "payload": {"event": {"from_broadcaster_user_id": "raider-1", "from_broadcaster_user_login": "raider",
+                                       "from_broadcaster_user_name": "Raider", "to_broadcaster_user_id": "channel-1",
+                                       "to_broadcaster_user_login": "channel", "to_broadcaster_user_name": "Channel", "viewers": 12}}}
+        self.client._handle_frame(frame)
+        self.assertEqual(self.events[-1].event_type, "channel.raid")
+        self.assertEqual(self.events[-1].actor_id, "raider-1")
+        self.assertEqual(self.events[-1].data["viewers"], 12)
     def test_revocation_degrades_and_stops_client(self):
         frame = {
             "metadata": {"message_id": "revoke-1", "message_type": "revocation"},
