@@ -3891,3 +3891,7 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 
 - [x] Strengthen both coordinated-continuation API fault tests to compare preserved evidence-file bytes against the exact pre-restore active outbox, not merely assert that an evidence filename exists.
+
+
+- [x] Add fresh-process-style inspection after coordinated-continuation parent substitution: release the simulated process-owned outbox lock, reopen the preserved original directory, and verify the durable outbox and incomplete transaction marker remain intact.
+- [x] Correct restart-test lock bookkeeping by removing the closed descriptor from the process-local lock registry before reopening.
