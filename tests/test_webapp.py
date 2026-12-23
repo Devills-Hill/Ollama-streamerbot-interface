@@ -314,6 +314,46 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertTrue(captured["status"].startswith("202 "), body.decode())
         outbox.enqueue.assert_called_once_with(checkpoint)
 
+    def test_checkpoint_outbox_backup_export_endpoint(self):
+        outbox = Mock()
+        outbox.export_backup.return_value = {"schema_version": 1, "backup_id": "a" * 64}
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+             patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/backup")
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        self.assertEqual(json.loads(body)["backup_id"], "a" * 64)
+
+    def test_checkpoint_outbox_restore_preview_endpoint(self):
+        backup = {"schema_version": 1, "backup_id": "b" * 64}
+        outbox = Mock()
+        outbox.preview_restore.return_value = {"preview_id": "c" * 64, "replayed": False}
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+             patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview",
+                method="POST", headers={"Content-Type": "application/json"},
+                body=json.dumps({"backup": backup}).encode())
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        outbox.preview_restore.assert_called_once_with(backup)
+
+    def test_checkpoint_outbox_restore_requires_exact_confirmation(self):
+        backup = {"document_sha256": "d" * 64}
+        outbox = Mock()
+        outbox.restore_backup.return_value = {"restored": True, "replayed": False}
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+             patch.object(webapp, "append_audit_event"), \
+             patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore",
+                method="POST", headers={"Content-Type": "application/json"},
+                body=json.dumps({
+                    "backup": backup, "preview_id": "e" * 64,
+                    "confirmation": "RESTORE_VALIDATED_CHECKPOINT_OUTBOX",
+                }).encode())
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        outbox.restore_backup.assert_called_once_with(backup, "e" * 64, confirmed=True)
+
     def test_exhausted_checkpoint_requeue_requires_exact_confirmation(self):
         payload = json.dumps({
             "confirmation": "REQUEUE_EXHAUSTED_RECOVERY_CHECKPOINT",
