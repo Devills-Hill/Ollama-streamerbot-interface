@@ -4095,3 +4095,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Fix the per-step Duplicate control to regenerate identifiers recursively through both `children` and `else_children`.
 - [x] Reuse the same recursive identifier-regeneration helper as clipboard operations to prevent behavior drift.
 - [ ] Browser-check duplicate actions containing multiple nested true/else levels; verify every resulting step ID is unique before save. No GitHub Actions.
+
+
+## Native Actions — ELSE-branch editor traversal audit — December 23, 2026
+
+- [x] Centralize nested-step lookup so insertion into a condition's ELSE branch or a nested group can find its parent at any depth, including when that parent itself sits inside another ELSE branch.
+- [x] Apply the same branch-aware lookup to quick-add, standard add-step and add-group editor paths.
+- [x] Extend reusable sub-action-set identifier regeneration through both TRUE and ELSE descendants.
+- [x] Preserve selected nested condition structure when extracting reusable sets, including independently selected descendants from either branch.
+- [ ] Browser-verify adding steps/groups beneath deeply nested ELSE branches and saving/reinserting reusable sets containing selected TRUE/ELSE descendants. No GitHub Actions.
