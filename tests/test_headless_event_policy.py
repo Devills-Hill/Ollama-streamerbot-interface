@@ -11989,7 +11989,15 @@ def test_elgato_camera_hub_webcam_activated_is_opaque_and_source_isolated():
         "Elgato", "CameraHubWebcamActivated", payload
     )
     assert "opaque and silent" in guidance
-    assert "Action variables" in guidance
+    assert "No Schema Available" in guidance
+    assert "subscription/logging" in guidance
+    assert "no payload properties" in guidance
+    assert "required fields" in guidance
+    assert "primitive types" in guidance
+    assert "nullability" in guidance
+    assert "identity roles" in guidance
+    assert "generated examples" in guidance
+    assert "sibling event contracts" in guidance
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamActivated"
     )
@@ -12002,6 +12010,11 @@ def test_elgato_camera_hub_webcam_activated_is_opaque_for_null_and_malformed_pay
         )
         assert "OPAQUE EVENT: Elgato.CameraHubWebcamActivated" in result
         assert "no published WebSocket payload schema" in result
+        assert "Ignore the entire data object" in result
+        for phrase in ("No Schema Available", "required fields", "primitive types",
+                       "nullability", "identity roles", "generated examples",
+                       "sibling event contracts"):
+            assert phrase in result
 
 
 def test_elgato_camera_hub_webcam_anti_flicker_changed_is_opaque_and_source_isolated():
