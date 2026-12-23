@@ -964,6 +964,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and not emergency_stop_active(self.data_dir)
         )
 
+    def _native_offline_action_safety_check(self, generation: int) -> bool:
+        """Permit only explicitly offline-safe local actions after confirmed stream-offline."""
+        settings = self.settings_provider()
+        with self._lock:
+            return (
+                self.session_generation == generation
+                and self.connected.is_set()
+                and self.stream_state == "offline"
+                and not self.stream_live.is_set()
+                and settings.get("action_execution_enabled") is True
+                and settings.get("offline_mode") is not True
+                and not emergency_stop_active(self.data_dir)
+            )
+
     def _send_native_action_chat(self, outbound: OutboundMessage, safety_check: Callable[[], bool]):
         """Send one native action message through the active provider under current interlocks."""
         from provider_contracts import DeliveryResult
@@ -2371,6 +2385,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.stream_state_detail = "Confirmed by native Twitch EventSub." if native_twitch_event else "Confirmed by connected provider lifecycle event."
                 self._stream_state_revision += 1
                 self.session_generation += 1
+                offline_generation = self.session_generation
+            if native_twitch_event:
+                try:
+                    self.native_action_service.dispatch_event(
+                        NormalizedEvent(
+                            provider="twitch", platform="twitch", event_type="stream.offline",
+                            channel_id=data["meta"].get("channel_id"), actor_id=None,
+                            occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                            delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                            data=dict(data.get("stream") or {}),
+                        ),
+                        safety_check=lambda: self._native_offline_action_safety_check(offline_generation),
+                    )
+                except (TypeError, ValueError, PermissionError) as exc:
+                    self._log(f"Native stream-offline action dispatch was blocked: {type(exc).__name__}.")
             self._discard_queued_events()
             self._discard_queued_replies()
             self._reset_stream_context(clear_conversation=True)
