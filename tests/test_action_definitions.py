@@ -750,3 +750,30 @@ class ConditionalMembershipOperatorSchemaTests(unittest.TestCase):
             }]
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_action_definition(definition)
+
+
+class ConditionalElseBranchSchemaTests(unittest.TestCase):
+    def test_else_branch_is_validated_and_normalized_recursively(self):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "name": "Branch",
+            "config": {"source": "variable", "name": "flag", "operator": "truthy"},
+            "children": [{"id": "yes", "type": "log.write", "enabled": True,
+                          "name": "Yes", "config": {"message": "yes"}}],
+            "else_children": [{"id": "no", "type": "log.write", "enabled": True,
+                               "name": "No", "config": {"message": "no"}}],
+        }]
+        normalized = validate_action_definition(definition)
+        condition = normalized["subactions"][0]
+        self.assertEqual(condition["children"][0]["id"], "yes")
+        self.assertEqual(condition["else_children"][0]["id"], "no")
+
+    def test_else_branch_is_rejected_on_non_condition_steps(self):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "group", "type": "group", "enabled": True, "name": "Group",
+            "config": {"random": False}, "children": [], "else_children": [],
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
