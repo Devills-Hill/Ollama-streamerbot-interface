@@ -249,5 +249,48 @@ class RecoveryAuditAnchorStoreTests(unittest.TestCase):
         self.assertEqual(collision.read_bytes(), b"unowned")
 
 
+class RecoveryAuditAnchorEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.anchor_path = self.root / "recovery-audit-checkpoint-anchor.json"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_corrupt_anchor_is_copied_privately_and_source_is_unchanged(self):
+        original = b'{"schema_version":1,"checkpoint":'
+        self.anchor_path.write_bytes(original)
+        self.anchor_path.chmod(0o600)
+        result = audit.preserve_unavailable_anchor_evidence(self.anchor_path)
+        self.assertEqual(result["status"], "preserved")
+        evidence = self.root / "recovery-audit-anchor-recovery" / result["filename"]
+        self.assertEqual(evidence.read_bytes(), original)
+        self.assertEqual(evidence.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(result["sha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual(self.anchor_path.read_bytes(), original)
+        self.assertTrue(result["source_unchanged"])
+
+    def test_anchor_evidence_refuses_symlink_and_oversized_source(self):
+        target = self.root / "target"
+        target.write_bytes(b'{"trusted":"target"}')
+        self.anchor_path.symlink_to(target)
+        result = audit.preserve_unavailable_anchor_evidence(self.anchor_path)
+        self.assertEqual(result["status"], "not_preserved")
+        self.assertEqual(result["category"], "source_unsafe")
+        self.assertEqual(target.read_bytes(), b'{"trusted":"target"}')
+        self.anchor_path.unlink()
+        self.anchor_path.write_bytes(b"x" * 8193)
+        self.anchor_path.chmod(0o600)
+        result = audit.preserve_unavailable_anchor_evidence(self.anchor_path)
+        self.assertEqual(result["status"], "not_preserved")
+        self.assertEqual(result["category"], "source_unsafe")
+        self.assertEqual(self.anchor_path.stat().st_size, 8193)
+
+    def test_missing_anchor_is_not_reported_as_corruption(self):
+        result = audit.preserve_unavailable_anchor_evidence(self.anchor_path)
+        self.assertEqual(result, {"status": "not_present", "source_unchanged": True})
+
+
 if __name__ == "__main__":
     unittest.main()
