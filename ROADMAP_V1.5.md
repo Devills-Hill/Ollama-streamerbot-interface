@@ -1548,3 +1548,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add focused scheduler and dashboard contract regression tests.
 - [ ] Execute focused Python tests and browser-check live countdown refresh, stopped runtime, large timer inventories and queue submission. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
 - [ ] Evaluate per-trigger jitter and overlap policy before release; current policy skips missed ticks and delegates overlap/concurrency to the configured native action queue.
+
+### Native Actions — timer overlap prevention — December 23, 2026
+
+- [x] Add a synchronized queue query for whether an action already has a pending or running job, across all queues.
+- [x] Before a timer tick is submitted, skip it when that action is already pending/running, including actions configured for concurrent execution; timer triggers do not accumulate backlog.
+- [x] Advance the next deadline after an overlap skip, so missed ticks are not replayed later.
+- [x] Keep queue submission and worker-time safety checks intact; a failed active-job lookup fails closed and retries after a short bounded delay.
+- [x] Count skipped overlaps and expose the count in runtime health and the Actions dashboard.
+- [x] Add regression coverage for active/inactive action checks, overlap skip, deadline advancement and dashboard diagnostics.
+- [ ] Execute focused queue, timer scheduler and webapp tests; browser-check long-running actions, multiple timers on one action and queue transitions. Tests are committed but not executed in this remote session. No GitHub Actions.
+- [ ] Review jitter and cross-process scheduling semantics before release; current scheduler is intentionally single-process and uses monotonic deadlines.
