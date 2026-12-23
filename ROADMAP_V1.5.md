@@ -811,3 +811,16 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add direct and indirect cycle rejection plus parent-cancellation propagation regression cases.
 - [ ] Add an explicit nested-depth boundary regression and decide argument/variable write-back semantics before offering shared mutable scopes.
 - [ ] Queue lifecycle management, guarded manual invocation APIs, trigger routing and reviewed provider-output executors remain open. Tests are committed but not executed in this remote session. No GitHub Actions.
+
+
+### Native Actions scheduler lifecycle and concurrency — December 23, 2026
+- [x] Add per-action non-concurrent serialization across queues; an action configured for concurrent execution can overlap its own invocations, subject to queue worker/capacity limits.
+- [x] Add graceful queue shutdown that unpauses and drains pending work, alongside immediate shutdown that cancels pending and signals running jobs.
+- [x] Expose scheduler stopped state and prevent service restart until all prior worker threads have actually exited.
+- [x] Add NativeActionService shutdown/start lifecycle; owned schedulers are recreated on restart, while injected schedulers remain caller-owned.
+- [x] Bind the native action service lifecycle to runtime Start/Stop so pending jobs are cancelled and running jobs receive cooperative cancellation at Stop.
+- [x] Pass the saved action concurrency option into scheduler submission.
+- [x] Add regression coverage for same-action serialization, concurrent overlap, graceful drain, service shutdown and restart.
+- [ ] Define and implement Streamer.bot-compatible Always Run semantics only after validating the exact reference behaviour; do not infer it from the option name.
+- [ ] Add explicit non-cooperative worker shutdown timeout tests and verify runtime restart handling when a worker has not exited.
+- [ ] Guarded manual invocation API/UI, trigger routing and reviewed provider-output executors remain open. Tests are committed but not executed in this remote session. No GitHub Actions.
