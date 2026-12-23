@@ -5471,7 +5471,13 @@ void initialiseDashboardAccess();
     }else{
      const name=make("input");name.value=step.name||step.type;name.maxLength=160;name.setAttribute("aria-label","Sub-action name");name.addEventListener("input",()=>{step.name=name.value;markDirty()});row.append(name);
      let readStepConfig;
-     if(step.type==="chat.send"||step.type==="chat.reply"){
+     if(step.type==="moderation.timeout"){
+      const duration=make("input");duration.type="number";duration.min="1";duration.max="1209600";duration.step="1";duration.value=step.config.duration_seconds??300;
+      const durationLabel=make("label","Timeout duration (seconds)");durationLabel.append(duration);row.append(durationLabel);
+      const reason=make("textarea");reason.maxLength=500;reason.value=step.config.reason||"";const reasonLabel=make("label","Reason (optional)");reasonLabel.append(reason);row.append(reasonLabel);
+      readStepConfig=()=>({duration_seconds:Number(duration.value),reason:reason.value});
+      const note=make("p","Target is the verified actor ID from the triggering event. No free-form user ID is accepted.");note.className="muted";row.append(note);
+     }else if(step.type==="chat.send"||step.type==="chat.reply"){
       const message=make("textarea");message.rows=3;message.maxLength=step.type==="chat.reply"?500:1000;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);
       if(step.type==="chat.send"){
        const platform=make("select");[["twitch","Twitch"],["youtube","YouTube"],["kick","Kick"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform"),platform);
@@ -5764,6 +5770,28 @@ void initialiseDashboardAccess();
 })();
 
 
+async function refreshTwitchModerationOAuthStatus(){
+ const status=$("twitch-moderation-oauth-status");if(!status)return;
+ try{const result=await api("/api/v1/twitch/oauth/moderation/status",{feedback:false});
+  status.textContent=result.connected?"Connected as "+result.login+". "+(result.missing_required_scopes?.length?"Missing: "+result.missing_required_scopes.join(", "):"Timeout permission granted; Twitch will verify moderator membership."):(result.configured?"Application credentials ready; separate moderator authorization required.":"Configure Twitch application credentials first.");
+  $("twitch-moderation-oauth-connect").disabled=!result.configured||(result.connected&&!(result.missing_required_scopes?.length));
+  $("twitch-moderation-oauth-disconnect").disabled=!result.connected;
+ }catch(error){status.textContent="Could not load moderation authorization: "+error.message}
+}
+async function connectTwitchModerationOAuth(){
+ const button=$("twitch-moderation-oauth-connect"),status=$("twitch-moderation-oauth-status");button.disabled=true;
+ try{const result=await api("/api/v1/twitch/oauth/moderation/connect",{method:"POST",body:"{}"});if(typeof result.authorization_url!=="string"||!result.authorization_url.startsWith("https://id.twitch.tv/oauth2/authorize?"))throw new Error("Invalid authorization URL.");window.location.assign(result.authorization_url);}
+ catch(error){status.textContent="Could not start moderator authorization: "+error.message;button.disabled=false}
+}
+async function disconnectTwitchModerationOAuth(){
+ if(!window.confirm("Revoke the dedicated Twitch moderation authorization?"))return;
+ const status=$("twitch-moderation-oauth-status");
+ try{await api("/api/v1/twitch/oauth/moderation/disconnect",{method:"POST",body:"{}"});status.textContent="Moderation authorization revoked.";await refreshTwitchModerationOAuthStatus();}
+ catch(error){status.textContent="Could not disconnect moderation authorization: "+error.message}
+}
+$("twitch-moderation-oauth-connect")?.addEventListener("click",connectTwitchModerationOAuth);
+$("twitch-moderation-oauth-refresh")?.addEventListener("click",refreshTwitchModerationOAuthStatus);
+$("twitch-moderation-oauth-disconnect")?.addEventListener("click",disconnectTwitchModerationOAuth);
 async function refreshTwitchBroadcasterOAuthStatus(){
  const status=$("twitch-broadcaster-oauth-status");if(!status)return;
  status.textContent="Checking broadcaster authorization…";
