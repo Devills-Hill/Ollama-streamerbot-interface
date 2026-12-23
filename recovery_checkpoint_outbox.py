@@ -143,8 +143,13 @@ def inspect_pre_restore_evidence(directory, limit=16):
                     continue
                 try:
                     info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
-                except OSError:
+                except FileNotFoundError:
+                    # The entry may have been removed after scandir yielded it.
                     continue
+                except OSError:
+                    # Do not report a clean inventory when a matching entry
+                    # could not be inspected for a reason other than removal.
+                    raise
                 if not stat.S_ISREG(info.st_mode):
                     continue
                 count += 1
