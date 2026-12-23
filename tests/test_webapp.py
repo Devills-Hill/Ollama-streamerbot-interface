@@ -4465,3 +4465,59 @@ class RecoveryCheckpointIntegrityDashboardTests(unittest.TestCase):
         self.assertIn("Preserve both stores and investigate", script)
         self.assertIn("outboxIntegrityRestoreAllowed", script)
         self.assertIn("outboxMutationBlocked", script)
+
+class RecoveryAuditAnchorApiTests(unittest.TestCase):
+    def test_operator_can_pin_verified_external_checkpoint(self):
+        from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore
+        with tempfile.TemporaryDirectory() as directory:
+            audit_store = RecoveryAuditStore(Path(directory) / "audit.jsonl")
+            audit_store.append("native_action_invocation_recovery_test", {})
+            checkpoint = audit_store.export_checkpoint()
+            anchor = RecoveryAuditAnchorStore(Path(directory) / "anchor.json")
+            payload = json.dumps({
+                "confirmation": "PIN_EXTERNAL_RECOVERY_CHECKPOINT",
+                "checkpoint": checkpoint,
+            }).encode()
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit_store), \\
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
+                 patch.object(webapp, "append_audit_event") as append_event, \\
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor",
+                    method="POST", headers={"Content-Type": "application/json"}, body=payload)
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            self.assertEqual(json.loads(body)["anchor"]["sequence"], 1)
+            append_event.assert_called_once()
+
+    def test_operator_cannot_pin_checkpoint_from_different_chain(self):
+        from action_recovery_audit import RecoveryAuditStore, RecoveryAuditAnchorStore
+        with tempfile.TemporaryDirectory() as directory:
+            source = RecoveryAuditStore(Path(directory) / "source.jsonl")
+            source.append("native_action_invocation_recovery_test", {})
+            checkpoint = source.export_checkpoint()
+            local = RecoveryAuditStore(Path(directory) / "local.jsonl")
+            local.append("native_action_invocation_other_chain", {})
+            anchor = RecoveryAuditAnchorStore(Path(directory) / "anchor.json")
+            payload = json.dumps({
+                "confirmation": "PIN_EXTERNAL_RECOVERY_CHECKPOINT",
+                "checkpoint": checkpoint,
+            }).encode()
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", local), \\
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor",
+                    method="POST", headers={"Content-Type": "application/json"}, body=payload)
+            self.assertTrue(captured["status"].startswith("409 "), body.decode())
+            self.assertEqual(anchor.snapshot()["status"], "not_pinned")
+
+    def test_delivery_status_includes_independent_anchor_state(self):
+        from action_recovery_audit import RecoveryAuditAnchorStore
+        with tempfile.TemporaryDirectory() as directory:
+            anchor = RecoveryAuditAnchorStore(Path(directory) / "anchor.json")
+            with patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
+                 patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery")
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            self.assertEqual(json.loads(body)["anchor"]["status"], "not_pinned")
