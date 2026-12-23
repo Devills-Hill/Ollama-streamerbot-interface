@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
+from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity, ViewerIdentity
 from command_redeem_subscriptions import plan_native_command_subscriptions
 from streamerbot_protocol import StreamerBotProtocol
 
@@ -65,6 +65,53 @@ class StreamerBotProviderAdapter:
             return False
         self.connection.update_subscriptions(planned)
         return True
+
+    def resolve_viewer(self, username: str, platform: str) -> ViewerIdentity:
+        """Resolve a currently active viewer without leaking provider records."""
+        name = str(username or "").strip().lstrip("@")
+        normalized_platform = str(platform or "").strip().casefold()
+        if not name or len(name) > 64:
+            raise ValueError("A viewer login or display name is required.")
+        if normalized_platform != "twitch":
+            raise NotImplementedError("Viewer lookup is not supported for this platform.")
+        if not self.is_connected:
+            raise ConnectionError("The provider is disconnected; viewer lookup is unavailable.")
+        response = self.connection.request("GetActiveViewers", timeout=8)
+        viewers = response.get("viewers", []) if isinstance(response, dict) else None
+        if not isinstance(viewers, list):
+            raise RuntimeError("The provider returned an invalid active-viewer list.")
+        needle = name.casefold()
+        login_matches: list[ViewerIdentity] = []
+        display_matches: list[ViewerIdentity] = []
+        for viewer in viewers:
+            if not isinstance(viewer, dict) or str(viewer.get("type", "")).casefold() != normalized_platform:
+                continue
+            user_id = str(viewer.get("id", "")).strip()
+            if not user_id or len(user_id) > 256:
+                continue
+            login = str(viewer.get("login", "")).strip()
+            display = str(viewer.get("display", "")).strip()
+            try:
+                identity = ViewerIdentity(
+                    provider=self.identity.provider, platform=normalized_platform,
+                    user_id=user_id, login=login or None, display_name=display or None,
+                )
+            except ValueError:
+                continue
+            if login.casefold() == needle:
+                login_matches.append(identity)
+            elif display.casefold() == needle:
+                display_matches.append(identity)
+        candidates = login_matches or display_matches
+        unique = {item.user_id: item for item in candidates}
+        if len(unique) == 1:
+            return next(iter(unique.values()))
+        if len(unique) > 1:
+            raise LookupError("Multiple viewers match that display name; use the platform login.")
+        raise LookupError(
+            f"Viewer '{name}' was not found in the active {normalized_platform} viewer list. "
+            "Use the platform login and make sure the viewer is present in chat."
+        )
 
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
         """Deliver one validated chat chunk using this provider's transport."""
