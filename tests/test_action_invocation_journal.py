@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from action_invocation_journal import ActionInvocationJournal, preserve_corrupt_journal_evidence
+from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence)
 
 
 class ActionInvocationJournalTests(unittest.TestCase):
@@ -255,3 +255,72 @@ class JournalEvidencePreservationTests(unittest.TestCase):
             quarantine = root / "journal-recovery"
             self.assertTrue(quarantine.is_dir())
             self.assertEqual(list(quarantine.iterdir()), [])
+
+
+class JournalValidatedRestoreTests(unittest.TestCase):
+    def _fixture(self, root):
+        active = root / "native_action_invocations.json"
+        active.write_text("corrupt original")
+        source = root / "candidate.json"
+        doc = {
+            "schema_version": 1,
+            "revision": 7,
+            "records": [
+                {"job_id": "job-pending", "action_id": "action-a", "queue_id": "default",
+                 "status": "pending", "created_at": "2026-12-23T10:00:00Z", "updated_at": "2026-12-23T10:00:00Z"},
+                {"job_id": "job-done", "action_id": "action-b", "queue_id": "default",
+                 "status": "completed", "created_at": "2026-12-23T10:00:00Z", "updated_at": "2026-12-23T10:01:00Z"},
+            ],
+        }
+        original = json.dumps(doc, separators=(",", ":")).encode()
+        source.write_bytes(original)
+        evidence = preserve_corrupt_journal_evidence(source)
+        return active, evidence, original
+
+    def test_preview_and_confirmed_restore_mark_active_records_interrupted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, original = self._fixture(root)
+            preview = journal_restore_preview(root, active, evidence["filename"])
+            self.assertTrue(preview["valid"])
+            self.assertEqual(preview["status_counts"]["pending"], 1)
+            self.assertEqual(preview["active_outcomes_to_mark_interrupted"], 1)
+            result = restore_journal_evidence(root, active, evidence["filename"],
+                                               preview["sha256"], preview["active_sha256"])
+            self.assertTrue(result["restart_required"])
+            self.assertFalse(result["replayed"])
+            self.assertEqual(result["interrupted_count"], 1)
+            restored = json.loads(active.read_text())
+            self.assertEqual(restored["records"][0]["status"], "interrupted")
+            self.assertEqual(restored["records"][1]["status"], "completed")
+            self.assertEqual((root / "journal-recovery" / evidence["filename"]).read_bytes(), original)
+            restarted = ActionInvocationJournal(active).snapshot()
+            self.assertEqual(restarted["recovery"]["status"], "clear")
+            self.assertEqual(restarted["records"][0]["status"], "interrupted")
+
+    def test_restore_rejects_stale_preview_and_keeps_active_file_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            preview = journal_restore_preview(root, active, evidence["filename"])
+            active.write_text("operator changed active journal")
+            before = active.read_bytes()
+            with self.assertRaises(ValueError):
+                restore_journal_evidence(root, active, evidence["filename"],
+                                         preview["sha256"], preview["active_sha256"])
+            self.assertEqual(active.read_bytes(), before)
+
+    def test_invalid_evidence_is_rejected_without_installing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "native_action_invocations.json"
+            active.write_text("corrupt")
+            quarantine = root / "journal-recovery"
+            quarantine.mkdir(mode=0o700)
+            evidence_path = quarantine / "native_action_invocations-bad.evidence"
+            evidence_path.write_text('{"schema_version":999,"revision":0,"records":[]}')
+            if os.name == "posix":
+                evidence_path.chmod(0o600)
+            with self.assertRaises(ValueError):
+                journal_restore_preview(root, active, evidence_path.name)
+            self.assertEqual(active.read_text(), "corrupt")
