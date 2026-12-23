@@ -299,7 +299,14 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
         raise ValueError("Invalid journal evidence filename.")
     root = Path(directory) / "journal-recovery"
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(root / filename, flags)
+    directory_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        directory_info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        fd = os.open(filename, flags, dir_fd=directory_fd)
+    finally:
+        os.close(directory_fd)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
@@ -470,8 +477,17 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
             os.close(fd)
     if active_hash != expected_active_sha256:
         raise ValueError("Active journal changed after preview.")
-    source = Path(directory) / "journal-recovery" / filename
-    source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    recovery_directory_fd = os.open(
+        Path(directory) / "journal-recovery",
+        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+    )
+    try:
+        recovery_info = os.fstat(recovery_directory_fd)
+        if not stat.S_ISDIR(recovery_info.st_mode) or (os.name == "posix" and recovery_info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        source_fd = os.open(filename, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=recovery_directory_fd)
+    finally:
+        os.close(recovery_directory_fd)
     try:
         source_info = os.fstat(source_fd)
         if not stat.S_ISREG(source_info.st_mode) or source_info.st_size > MAX_BYTES:
