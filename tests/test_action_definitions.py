@@ -78,6 +78,15 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(action)
 
+    def test_group_random_selection_requires_boolean(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "group-1", "type": "group", "enabled": True, "name": "Weighted",
+            "config": {"random": "yes"}, "children": []
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
     def test_action_step_weights_are_bounded_and_round_trip(self):
         action = sample_action()
         action["subactions"][0]["weight"] = 7
