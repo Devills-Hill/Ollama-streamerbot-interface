@@ -213,3 +213,20 @@ At startup, the application verifies every retained outbox checkpoint against th
 - A pending checkpoint newer than the anchor remains eligible for normal delivery after all three stores pass validation.
 
 When restoring backups, preserve all three original files and their evidence first. Restore the audit chain only from a complete archive ending exactly at the independently trusted anchor. Restore the outbox from a validated backup only after comparing its pending and delivered entries with that same chain and anchor. Never restore an older anchor over a newer one, and never manually edit delivery states to clear a mismatch. If any component cannot be reconciled, keep delivery disabled and retain all evidence for investigation.
+
+
+## Coordinated recovery preview (read-only)
+
+Before attempting a multi-store recovery, prepare all three inputs:
+
+1. A complete audit archive exported through the independently pinned checkpoint.
+2. The exact checkpoint JSON currently recorded by the trusted anchor.
+3. A validated outbox backup exported separately from the application data directory.
+
+In Actions → History → Invocation recovery audit, load the audit archive, paste the external checkpoint into the checkpoint field, paste the outbox backup into the outbox backup field, and select **Preview coordinated recovery**.
+
+The preview validates the archive's complete hash chain and exact trusted endpoint, confirms the supplied checkpoint matches the independently pinned anchor, validates every retained checkpoint in the proposed outbox backup against the archive, and inspects the active audit/outbox state. It blocks if an outbox checkpoint is newer than the proposed archive, if pending state is behind/forked from the anchor, if a pending item is in flight, or if any document is malformed or inconsistent.
+
+A successful plan identifies whether the active audit chain can be kept or must be restored from the archive, confirms the anchor will remain unchanged, identifies whether the outbox backup differs from active state, and notes whether a pending checkpoint exactly matching the anchor must be reconciled as delivered without another network send. The preview identifier binds all proposed inputs and active-state fingerprints.
+
+**This is currently a read-only planning step, not an authorization to restore individual stores.** It does not replace any file, alter delivery state, start the publisher or replay actions. Do not treat a successful preview as permission to perform separate manual restores; coordinated apply must revalidate the same plan and active fingerprints before any replacement is enabled.
