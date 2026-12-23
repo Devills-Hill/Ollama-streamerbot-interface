@@ -3740,3 +3740,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Document coordinated backup, restore order, mismatch handling and no-manual-edit/no-replay requirements.
 - [x] Add regression coverage for matching-anchor reconciliation, pending-behind-anchor rejection and delivered-ahead-of-anchor rejection.
 - [ ] Execute focused outbox, recovery-audit and webapp test suites; validate crash recovery and filesystem durability in deployment. No GitHub Actions.
+
+- [x] Fail closed when delivered outbox history exists but the independent trusted anchor is absent.
