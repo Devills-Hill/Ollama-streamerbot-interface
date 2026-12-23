@@ -84,6 +84,11 @@ class TwitchUserTokenStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.save(bad)
 
+    def test_read_rejects_boolean_expiry_metadata(self):
+        self.store.path.write_text(json.dumps(dict(self.record, expires_at=True)))
+        with self.assertRaises(ValueError):
+            self.store.read()
+
     def test_refuses_symlink(self):
         target = self.root / "target"
         target.write_text("{}")
