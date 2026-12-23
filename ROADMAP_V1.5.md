@@ -1184,3 +1184,16 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Execute `tests/test_action_execution.py`, `tests/test_action_queue.py`, `tests/test_action_service.py` and the broader Actions regression batch locally. These tests are committed but not executed in this remote session.
 - [ ] Verify dashboard rendering for every expanded queue status and inspect whether the UI offers a safe refresh path after a failure. Browser-level verification remains outstanding.
 - [ ] History persistence still needs an operator-visible health signal; best-effort behavior prevents duplicate-side-effect ambiguity but must not hide a degraded history store from diagnostics. No GitHub Actions.
+
+
+### Native Actions — operator-visible runtime health diagnostics — December 23, 2026
+
+- [x] Track execution-history write attempts, failures, last successful write, last failed write and a bounded exception category without exposing filesystem paths, exception messages or action arguments.
+- [x] Distinguish history persistence states: `not_configured`, `not_checked`, `healthy` and `degraded`; a successful later write clears the active degraded state while retaining cumulative failure counters and timestamps.
+- [x] Add a service health snapshot combining scheduler lifecycle, queue count, pending/running/paused workload, retained job outcome counts and history persistence health.
+- [x] Expose the snapshot through authenticated `GET /api/v1/actions/health`; an absent runtime reports unavailable rather than fabricating a healthy state.
+- [x] Add a Runtime Health panel to Actions → Queues, including scheduler, workload, history status, write counters and last success/failure details.
+- [x] Add regression coverage for history degradation/recovery, unchecked/unconfigured states, service health aggregation and dashboard/API contracts.
+- [ ] Execute `tests/test_action_execution.py`, `tests/test_action_service.py`, `tests/test_webapp.py` and the queue/runtime regression batch locally. Tests are committed but not executed in this remote session.
+- [ ] Browser-check the health panel with an intentionally unavailable history path and after recovery; confirm status refresh and mobile layout.
+- [ ] Add persistent-store read/permission/space preflight diagnostics without making health probes mutate history or perform provider side effects. No GitHub Actions.
