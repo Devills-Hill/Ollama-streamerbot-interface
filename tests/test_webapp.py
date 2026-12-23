@@ -2546,3 +2546,15 @@ class NativeModerationActionEditorTests(unittest.TestCase):
         self.assertIn('step.type==="moderation.unban"', js)
         self.assertIn('operator_confirmed:confirmed.checked', js)
         self.assertIn('verified actor ID from the triggering event', js)
+
+
+class ModerationAuditSurfaceTests(unittest.TestCase):
+    def test_authenticated_moderation_audit_route_and_dashboard_panel_exist(self):
+        source = Path("webapp.py").read_text(encoding="utf-8")
+        html = Path("web/index.html").read_text(encoding="utf-8")
+        js = Path("web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertIn("/api/v1/actions/moderation-audit", source)
+        self.assertIn("MODERATION_AUDIT.snapshot", source)
+        self.assertIn('id="actions-moderation-audit-list"', html)
+        self.assertIn("/api/v1/actions/moderation-audit?limit=100", js)
+        self.assertIn("target_fingerprint", js)
