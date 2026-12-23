@@ -3211,3 +3211,47 @@ class QueuePolicyDriftDetectionTests(unittest.TestCase):
         self.assertIn("_queue_policy_drift(saved, live)",route)
         self.assertIn('"drift_status"',route)
         self.assertIn('"drift_checked_at"',route)
+
+
+class QueuePolicyDriftRepairTests(unittest.TestCase):
+    def test_explicit_repair_endpoints_require_exact_confirmation_and_detected_drift(self):
+        source=(Path(webapp.__file__).parent/"webapp.py").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/queues/policy-apply-saved"',source)
+        self.assertIn('"/api/v1/actions/queues/policy-adopt-live"',source)
+        apply_start=source.index('if self.path == "/api/v1/actions/queues/policy-apply-saved":')
+        adopt_start=source.index('if self.path == "/api/v1/actions/queues/policy-adopt-live":')
+        reconcile_start=source.index('if self.path == "/api/v1/actions/queues/policy-reconcile":')
+        apply_route=source[apply_start:adopt_start]
+        adopt_route=source[adopt_start:reconcile_start]
+        self.assertIn('"APPLY_SAVED_QUEUE_POLICIES"',apply_route)
+        self.assertIn('_queue_policy_drift(saved, live)',apply_route)
+        self.assertIn('scheduler.configure_many(policies)',apply_route)
+        self.assertIn('"ADOPT_LIVE_QUEUE_POLICIES"',adopt_route)
+        self.assertIn('_queue_policy_drift(saved, live)',adopt_route)
+        self.assertIn('QUEUE_POLICY_STORE.replace_all(policies)',adopt_route)
+        self.assertIn('with QUEUE_POLICY_LOCK:',apply_route)
+        self.assertIn('with QUEUE_POLICY_LOCK:',adopt_route)
+
+    def test_queue_policy_mutations_are_serialized_and_repair_buttons_are_gated(self):
+        source=(Path(webapp.__file__).parent/"webapp.py").read_text(encoding="utf-8")
+        start=source.index('if self.path == "/api/v1/actions/queues/configure":')
+        end=source.index('if self.path == "/api/v1/actions/pending/cancel":',start)
+        self.assertIn("with QUEUE_POLICY_LOCK:",source[start:end])
+        root=Path(webapp.__file__).parent/"web"
+        html=(root/"index.html").read_text(encoding="utf-8")
+        script=(root/"assets"/"js"/"app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-queue-policy-apply-saved"',html)
+        self.assertIn('id="actions-queue-policy-adopt-live"',html)
+        self.assertIn('applySavedButton.hidden=!canRepair',script)
+        self.assertIn('adoptLiveButton.hidden=!canRepair',script)
+        self.assertIn('Make SAVED policies authoritative?',script)
+        self.assertIn('Make LIVE policies authoritative?',script)
+
+    def test_store_replacement_writes_parseable_json_with_restrictive_permissions(self):
+        source=(Path(webapp.__file__).parent/"queue_policy_store.py").read_text(encoding="utf-8")
+        start=source.index("    def replace_all(")
+        end=source.index("    def save(",start)
+        method=source[start:end]
+        self.assertIn('handle.write("\\n")',method)
+        self.assertIn("os.fchmod(handle.fileno(), 0o600)",method)
+        self.assertIn("os.replace(tmp, self.path)",method)
