@@ -131,7 +131,12 @@ def inspect_pre_restore_evidence(directory, limit=16):
         # scandir owns and closes a descriptor passed as its path; use a
         # duplicate so the pinned descriptor remains valid for no-follow stat.
         scan_fd = os.dup(directory_fd)
-        with os.scandir(scan_fd) as entries:
+        try:
+            entries = os.scandir(scan_fd)
+        except Exception:
+            os.close(scan_fd)
+            raise
+        with entries:
             for entry in entries:
                 name = entry.name
                 if not re.fullmatch(r"recovery-checkpoint-outbox-pre-restore-[0-9a-f]{16}\.evidence", name):
