@@ -507,7 +507,7 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             self.assertEqual(store.path.read_bytes(), active)
             self.assertEqual(backup.read_bytes(), b"old backup")
 
-    def test_inspection_reports_lock_failure_without_throwing(self):
+    def test_store_inspection_surfaces_lock_failure_to_api_boundary(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ReusableSubactionSetStore(Path(directory) / "sets.json")
             with patch.object(store, "_process_lock", side_effect=OSError("lock unavailable")):
