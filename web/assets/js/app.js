@@ -5390,6 +5390,11 @@ void initialiseDashboardAccess();
      });
      return result;
     };
+   }else if(trigger.type==="stream.online"||trigger.type==="stream.offline"){
+    const draft={...trigger.config};
+    const field=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]||"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    field("Platform filter (optional)","platform",40);field("Channel ID filter (optional)","channel_id");field("Actor ID filter (optional)","actor_id");
+    readConfig=()=>{const result={};["platform","channel_id","actor_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});return result};
    }else if(trigger.type==="channel.follow"){
     const draft={...trigger.config};
     const field=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]||"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
