@@ -6361,6 +6361,24 @@ void initialiseDashboardAccess();
     }
     evidenceRoot.append(section);
    }
+   const chainEvidence=state.audit_chain_evidence||{};
+   if(evidenceRoot&&chainEvidence.status!=="not_attempted"){
+    const section=document.createElement("section");section.className="card";
+    const title=document.createElement("strong");title.textContent="Recovery audit-chain evidence · "+(chainEvidence.status||"unknown");section.append(title);
+    const explanation=document.createElement("p");explanation.className="muted";
+    explanation.textContent=chainEvidence.status==="preserved"
+     ?"The damaged active audit chain was copied to private forensic evidence before recovery. The original remains untouched. This evidence is not an executable archive or a trusted chain; restore only from a separately retained archive that contains the independently pinned checkpoint."
+     :chainEvidence.status==="not_preserved"
+      ?"The active audit chain could not be preserved ("+(chainEvidence.category||"unknown")+"). Keep the application stopped and make a separate filesystem-level copy before attempting recovery."
+      :"No damaged audit-chain file was present to preserve.";
+    section.append(explanation);
+    if(chainEvidence.filename){
+     const detail=document.createElement("p");detail.className="muted";
+     detail.textContent=chainEvidence.filename+" · "+(chainEvidence.size_bytes??"unknown")+" bytes · SHA-256 "+(chainEvidence.sha256||"unavailable");
+     section.append(detail);
+    }
+    evidenceRoot.append(section);
+   }
    const pending=outbox.pending;
    if(outbox.status==="unavailable"&&outbox.process_lock==="unavailable")checkpointDeliveryStatus.textContent="Outbox ownership lock unavailable · another process may already own this data directory, or the lock file is unsafe. Do not start a second writer or attempt restore; stop the other process and inspect the lock file before restarting.";
    else if(outbox.status==="unavailable")checkpointDeliveryStatus.textContent="Outbox unavailable · "+(outbox.category||"unknown")+" · delivery is fail-closed. A verified external backup can now be previewed and restored below; the unreadable active file is preserved as evidence before replacement.";
