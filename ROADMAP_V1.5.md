@@ -1280,3 +1280,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Expose authenticated read/save/delete endpoints with conflict handling and hashed-ID audit events.
 - [x] Package the store in the application image and add validation, persistence and API contract tests.
 - [ ] Add editor controls to save selected workflows as reusable sets, browse/import sets into an action with fresh recursive IDs, and browser-check round-trip behavior. Focused Python tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+
+### Native Actions — reusable sub-action set editor workflow — December 23, 2026
+
+- [x] Add an Actions editor picker that loads persisted reusable sub-action sets.
+- [x] Save the selected action's complete ordered sub-action workflow as a named reusable template.
+- [x] Insert a selected template into the current action as a deep copy, recursively regenerating every nested sub-action ID.
+- [x] Keep inserted steps as an unsaved action draft until the operator explicitly saves the action.
+- [x] Delete reusable templates with confirmation; existing action definitions containing previously copied steps remain unchanged.
+- [x] Add dashboard regression checks for save/list/insert/delete controls and recursive ID regeneration.
+- [ ] Browser-check save, refresh, insert, nested-group ID uniqueness and delete; run focused Python tests. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
