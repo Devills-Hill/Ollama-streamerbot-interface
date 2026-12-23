@@ -397,3 +397,48 @@ class ReusableSubactionSetInspectionTests(unittest.TestCase):
             path.write_bytes(b" " * (reusable_subaction_sets.MAX_BUNDLE_BYTES + 64 * 1024 + 1))
             path.chmod(0o600)
             self.assertEqual(ReusableSubactionSetStore(path).inspect()["status"], "oversized")
+
+
+class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
+    def test_each_successful_update_preserves_previous_valid_library(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            first = sample_set()
+            store.save(first, 0)
+            updated = dict(first, name="Updated template")
+            store.save(updated, 1)
+            backup = ReusableSubactionSetStore(store.backup_path).snapshot()
+            self.assertEqual(backup["revision"], 1)
+            self.assertEqual(backup["sets"][0]["name"], first["name"])
+            self.assertEqual(store.snapshot()["sets"][0]["name"], "Updated template")
+
+    def test_explicit_recovery_restores_backup_only_if_active_file_is_still_damaged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            store = ReusableSubactionSetStore(path)
+            store.save(sample_set(), 0)
+            store.save(dict(sample_set(), name="Newer"), 1)
+            path.write_text("{corrupt", encoding="utf-8")
+            preview = store.recovery_preview()
+            self.assertEqual(preview["active_status"], "corrupt")
+            self.assertEqual(preview["backup_status"], "healthy")
+            self.assertTrue(preview["recoverable"])
+            with self.assertRaisesRegex(ValueError, "Exact recovery confirmation"):
+                store.restore_last_good(preview["active_fingerprint"], "restore")
+            result = store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+            self.assertTrue(result["restored"])
+            self.assertEqual(store.snapshot()["sets"][0]["name"], sample_set()["name"])
+            self.assertEqual(store.snapshot()["revision"], 1)
+
+    def test_recovery_rejects_stale_fingerprint_and_never_overwrites_healthy_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sets.json"
+            store = ReusableSubactionSetStore(path)
+            store.save(sample_set(), 0)
+            with self.assertRaisesRegex(ValueError, "healthy"):
+                store.restore_last_good("0" * 64, "RESTORE_LAST_GOOD_REUSABLE_SETS")
+            path.write_text("{broken", encoding="utf-8")
+            preview = store.recovery_preview()
+            path.write_text("{changed", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "conflict"):
+                store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
