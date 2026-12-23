@@ -2289,11 +2289,22 @@ class CommandRedeemEditorContractTests(unittest.TestCase):
 
 
 
+
+class NativeActionManualExecutionApiTests(unittest.TestCase):
+    def test_manual_execution_uses_runtime_safety_interlocks_and_accepts_only_action_id(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('if self.path == "/api/v1/actions/native/execute":', source)
+        self.assertIn('set(payload) != {"action_id"}', source)
+        self.assertIn('runtime.submit_native_action(action_id)', source)
+        self.assertIn('self.send_json(202, {"queued": True, "job_id": job_id})', source)
+        self.assertIn('native_action_execution_queued', source)
+        self.assertIn('runtime.native_action_service.snapshot()', source)
+
 class NativeActionQueueApiTests(unittest.TestCase):
     def test_queue_snapshot_is_authenticated(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         self.assertIn('self.path == "/api/v1/actions/queues"', source)
-        self.assertIn("ACTION_QUEUE_SCHEDULER.snapshot()", source)
+        self.assertIn("runtime.native_action_service.snapshot()", source)
         self.assertLess(source.index("if not self.authorized()"), source.index('self.path == "/api/v1/actions/queues"'))
 
     def test_queue_mutations_require_authentication_and_same_origin(self):
@@ -2302,7 +2313,7 @@ class NativeActionQueueApiTests(unittest.TestCase):
         self.assertIn('"/api/v1/actions/queues/resume"', source)
         self.assertIn('"/api/v1/actions/pending/cancel"', source)
         self.assertIn("if not self.mutation_origin_allowed():", source)
-        self.assertIn('ACTION_QUEUE_SCHEDULER.cancel(payload["job_id"])', source)
+        self.assertIn('runtime.native_action_service.cancel(payload["job_id"])', source)
 
     def test_queue_and_pending_panels_are_wired_to_authenticated_api(self):
         root = Path(__file__).resolve().parents[1]
