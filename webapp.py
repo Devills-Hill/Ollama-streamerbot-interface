@@ -5025,7 +5025,20 @@ class Handler(BaseHTTPRequestHandler):
                     RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY = inspect_pre_restore_evidence(
                         RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR
                     )
-                    self.send_json(503, {"error": "Checkpoint outbox could not be installed safely; preserve the active backup and inspect storage."})
+                    recovery_state = RECOVERY_CHECKPOINT_OUTBOX.snapshot()
+                    uncertain = recovery_state.get("status") == "degraded"
+                    self.send_json(503, {
+                        "error": (
+                            "Checkpoint outbox replacement may be visible but directory durability is unconfirmed. "
+                            "Keep the application stopped, preserve all evidence and restart only after storage verification."
+                            if uncertain else
+                            "Checkpoint outbox was not safely installed. The original active bytes were not intentionally replaced; preserve evidence and inspect storage."
+                        ),
+                        "replacement_visible": uncertain,
+                        "durability_confirmed": False if uncertain else None,
+                        "restart_required": bool(recovery_state.get("restart_required")),
+                        "replayed": False,
+                    })
                     return
                 RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY = inspect_pre_restore_evidence(
                     RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR
