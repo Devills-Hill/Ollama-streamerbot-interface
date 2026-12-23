@@ -319,8 +319,13 @@ class ActionExecutionEngine:
             step_type = step.get("type")
             step_started = time.monotonic()
             progress_callback = context.metadata.get("_native_action_progress")
+            budget = context.metadata.get("_native_action_execution_budget")
+            action_stack = list(budget.action_stack) if isinstance(budget, ExecutionBudget) else []
             progress = {"step_id": step_id[:128], "step_type": str(step_type)[:64],
-                        "step_name": str(step.get("name", ""))[:100], "state": "running"}
+                        "step_name": str(step.get("name", ""))[:100], "state": "running",
+                        "action_id": action_stack[-1][:128] if action_stack else "",
+                        "depth": max(0, len(action_stack) - 1),
+                        "step_started_at_monotonic": step_started}
             if callable(progress_callback):
                 try:
                     progress_callback(progress)
