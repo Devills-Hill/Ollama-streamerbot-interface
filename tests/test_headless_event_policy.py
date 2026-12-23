@@ -13707,9 +13707,59 @@ def test_elgato_camera_hub_webcam_live_white_balance_tint_changed_is_opaque_for_
         result = event_context_from_data(
             payload, "CameraHubWebcamLiveWhiteBalanceTintChanged", "Elgato"
         )
-        assert "OPAQUE EVENT: Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged" in result
-        assert "no published WebSocket payload schema" in result
+        assert "The official Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged WebSocket" in result
+        assert "Ignore the entire data object" in result
+        assert "No Schema Available" in result
 
+
+def test_elgato_camera_hub_webcam_live_white_balance_tint_changed_is_opaque_and_source_isolated():
+    payload = {
+        "liveWhiteBalanceTint": 37, "tint": -12, "tintValue": 0.75,
+        "colorTemperature": 5600, "kelvin": 5600, "colorShift": "green",
+        "units": "mired", "mode": "manual", "automatic": False,
+        "previous": 10, "current": 37, "previousSetting": "warm",
+        "currentSetting": "cool", "whiteBalance": 4800, "exposure": 1.5,
+        "brightness": 80, "iso": 400, "gain": 2, "shutterSpeed": "1/60",
+        "camera": {"name": "Private camera", "id": "private-camera-id"},
+        "webcam": {"name": "Private webcam", "id": "private-webcam-id"},
+        "device": {"name": "Private device", "id": "private-device-id"},
+        "lens": "Private lens", "model": "Private model",
+        "prompter": "Private prompter", "channel": "Private channel",
+        "user": {"login": "injected_owner"}, "owner": {"login": "injected_owner"},
+        "broadcaster": {"login": "injected_broadcaster"},
+        "content": "private content", "timestamp": "private-timestamp",
+    }
+    result = event_context_from_data(
+        payload, "CameraHubWebcamLiveWhiteBalanceTintChanged", "Elgato"
+    )
+    assert "The official Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged WebSocket" in result
+    for phrase in (
+        "No Schema Available", "subscription and logging",
+        "No payload properties", "required fields", "primitive types",
+        "nullability", "identity roles", "Ignore the entire data object",
+        "opaque and silent", "Action trigger variables", "generated examples",
+        "sibling event contracts", "not WebSocket payload schema",
+        "prohibit public reaction",
+    ):
+        assert phrase in result
+    for secret in (
+        "37", "-12", "0.75", "5600", "green", "mired", "manual",
+        "warm", "cool", "4800", "1.5", "80", "400", "1/60",
+        "Private camera", "private-camera-id", "Private webcam",
+        "private-webcam-id", "Private device", "private-device-id",
+        "Private lens", "Private model", "Private prompter",
+        "Private channel", "injected_owner", "injected_broadcaster",
+        "private content", "private-timestamp",
+    ):
+        assert secret not in result
+    guidance = event_reaction_guidance(
+        "Elgato", "CameraHubWebcamLiveWhiteBalanceTintChanged", payload
+    )
+    assert "opaque and silent" in guidance
+    assert "No public reaction is authorized" in guidance
+    assert "OPAQUE EVENT" not in event_context_from_data(
+        payload, "CameraHubWebcamLiveWhiteBalanceTintChanged", "Twitch"
+    )
 
 def test_elgato_camera_hub_webcam_live_white_balance_changed_is_opaque_for_null_and_malformed_payloads():
     for payload in (None, [], "bad", 0, {"liveWhiteBalance": None, "camera": ["bad"]}):
