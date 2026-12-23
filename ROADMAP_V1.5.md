@@ -213,3 +213,13 @@ Twitch is the first direct provider and the reference implementation.
 ### Clarification to earlier readiness notes
 
 The earlier statement that V1.5 implementation had not started was accurate at the time of that assessment. The provider contract, compatibility adapter and runtime integration sections above record subsequent implementation progress; they do not supersede the outstanding V1.4 and live acceptance gates.
+
+
+## Provider registry foundation — December 23, 2026
+
+- [x] Added `provider_registry.py` with thread-safe registration, lookup, immutable identity snapshots, unregister and bulk connect/disconnect operations.
+- [x] Registry keys adapters by provider, platform and account identity, allowing separate providers/accounts to coexist while rejecting duplicate registration for the same identity.
+- [x] Bulk lifecycle operations isolate adapter failures and return bounded exception-type status rather than leaking exception messages or aborting other providers.
+- [x] Added `tests/test_provider_registry.py` covering registration/lookup, duplicate rejection, provider coexistence, idempotent unregister and failure isolation.
+- [ ] Registry is currently a domain foundation and is not yet owned by `HeadlessChatbotRuntime`. Runtime still directly owns the compatibility adapter; migration to registry ownership requires lifecycle and reconnect integration tests.
+- [ ] Tests have not been executed. This does not add a native platform adapter or make Streamer.bot optional yet. Native Twitch auth/EventSub, provider-neutral output, and no-Streamer.bot startup remain open. No GitHub Actions were used.
