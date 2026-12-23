@@ -647,7 +647,7 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
     fd, temp = tempfile.mkstemp(prefix=".action-invocations-restore-", suffix=".tmp", dir=str(target.parent))
     replacement_completed = False
     active_backup = None
-    restored_sha256 = hashlib.sha256(payload).hexdigest()
+    restored_sha256 = hashlib.sha256(encoded).hexdigest()
     try:
         if hasattr(os, "fchmod"):
             os.fchmod(fd, 0o600)
