@@ -860,10 +860,6 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual(calls, [CHECKPOINT["checkpoint_id"]])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_restore_rejects_parent_directory_substitution_before_replace(self):
         import os
         from unittest.mock import patch
@@ -872,7 +868,7 @@ if __name__ == "__main__":
             parent = root / "data"
             parent.mkdir()
             outbox = RecoveryCheckpointOutbox(parent / "outbox.json")
-            checkpoint = self._checkpoint()
+            checkpoint = CHECKPOINT
             outbox.enqueue(checkpoint)
             backup = outbox.export_backup()
             preview = outbox.preview_restore(backup)
@@ -896,3 +892,7 @@ if __name__ == "__main__":
             self.assertTrue(parent.is_symlink())
             self.assertFalse((parent / "outbox.json").exists())
             self.assertTrue(outbox.snapshot()["restore_restart_required"])
+
+
+if __name__ == "__main__":
+    unittest.main()
