@@ -705,7 +705,7 @@ class NativeModerationBanExecutorTests(unittest.TestCase):
                     calls.append((op, user, reason, safety())) or
                     DeliveryResult("twitch", "twitch", "sent", detail="confirmed")))
             try:
-                context = ExecutionContext(arguments={"actor_id": "trusted-actor"},
+                context = ExecutionContext(arguments={"actor_id": "trusted-actor", "rule": "violation"},
                     metadata={"_native_action_safety_check": lambda: True})
                 job_id = service.submit("native-test", safety_check=lambda: True, context=context)
                 deadline = time.monotonic() + 2
@@ -716,7 +716,7 @@ class NativeModerationBanExecutorTests(unittest.TestCase):
                         break
                     time.sleep(.01)
                 self.assertEqual(job["status"], "completed")
-                expected_reason = "Rule ${rule}" if operation == "moderation.ban" else ""
+                expected_reason = "Rule violation" if operation == "moderation.ban" else ""
                 self.assertEqual(calls, [(operation, "trusted-actor", expected_reason, True)])
             finally:
                 service.shutdown()
