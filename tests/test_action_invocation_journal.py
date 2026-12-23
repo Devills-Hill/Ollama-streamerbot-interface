@@ -393,7 +393,7 @@ executed = []
 job_id = scheduler.submit("post-restart-action", lambda cancel: executed.append("new-run"))
 deadline = time.monotonic() + 3
 while time.monotonic() < deadline:
-    job = next((item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id), None)
+    job = next((item for item in scheduler.snapshot(include_completed=True)["jobs"] if item["id"] == job_id), None)
     if job and job["status"] in {"completed", "failed", "cancelled", "timed_out"}:
         break
     time.sleep(0.01)
