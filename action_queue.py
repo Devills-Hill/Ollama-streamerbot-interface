@@ -1,0 +1,267 @@
+"""Bounded in-process scheduler for native action invocations.
+
+Queue scheduling is independent of action sequence execution. Jobs are callables
+provided by a trusted runtime service; this module exposes no HTTP or provider
+side effects and never evaluates action definitions itself.
+"""
+from __future__ import annotations
+
+import threading
+import time
+import uuid
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+MAX_QUEUES = 32
+MAX_QUEUE_CAPACITY = 1000
+MAX_QUEUE_WORKERS = 32
+MAX_JOB_ID_LENGTH = 64
+DEFAULT_QUEUE_ID = "default"
+
+
+class QueueSchedulerError(RuntimeError):
+    pass
+
+
+class QueueFullError(QueueSchedulerError):
+    pass
+
+
+class QueueStoppedError(QueueSchedulerError):
+    pass
+
+
+@dataclass
+class _Job:
+    job_id: str
+    queue_id: str
+    action_id: str
+    runner: Callable[[threading.Event], Any]
+    submitted_at: float
+    cancellation: threading.Event = field(default_factory=threading.Event)
+    status: str = "pending"
+    started_at: float | None = None
+    finished_at: float | None = None
+    result: Any = None
+    error: str | None = None
+
+
+@dataclass
+class _Queue:
+    queue_id: str
+    capacity: int
+    workers: int
+    paused: bool = False
+    pending: deque[str] = field(default_factory=deque)
+    running: set[str] = field(default_factory=set)
+
+
+class ActionQueueScheduler:
+    """Bounded queue scheduler with explicit pause, resume and cancellation."""
+
+    def __init__(self, *, default_capacity: int = 100, default_workers: int = 1) -> None:
+        self._validate_limits(default_capacity, default_workers)
+        self._condition = threading.Condition(threading.RLock())
+        self._queues: dict[str, _Queue] = {
+            DEFAULT_QUEUE_ID: _Queue(DEFAULT_QUEUE_ID, default_capacity, default_workers)
+        }
+        self._jobs: dict[str, _Job] = {}
+        self._stopping = False
+        self._workers = [
+            threading.Thread(target=self._worker, name=f"native-action-queue-{index}", daemon=True)
+            for index in range(MAX_QUEUE_WORKERS)
+        ]
+        for worker in self._workers:
+            worker.start()
+
+    @staticmethod
+    def _validate_limits(capacity: int, workers: int) -> None:
+        if isinstance(capacity, bool) or not isinstance(capacity, int) or not 1 <= capacity <= MAX_QUEUE_CAPACITY:
+            raise ValueError("Queue capacity must be between 1 and 1000.")
+        if isinstance(workers, bool) or not isinstance(workers, int) or not 1 <= workers <= MAX_QUEUE_WORKERS:
+            raise ValueError("Queue worker count must be between 1 and 32.")
+
+    @staticmethod
+    def _validate_queue_id(queue_id: str) -> str:
+        if not isinstance(queue_id, str) or not queue_id or len(queue_id) > 64 or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in queue_id):
+            raise ValueError("Queue id must contain 1-64 safe characters.")
+        return queue_id
+
+    def configure(self, queue_id: str, *, capacity: int = 100, workers: int = 1) -> None:
+        queue_id = self._validate_queue_id(queue_id)
+        self._validate_limits(capacity, workers)
+        with self._condition:
+            if queue_id not in self._queues and len(self._queues) >= MAX_QUEUES:
+                raise ValueError("Maximum number of queues reached.")
+            current = self._queues.get(queue_id)
+            if current and (current.pending or current.running):
+                raise QueueSchedulerError("Cannot reconfigure a queue while it has active jobs.")
+            paused = current.paused if current else False
+            self._queues[queue_id] = _Queue(queue_id, capacity, workers, paused)
+            self._condition.notify_all()
+
+    def submit(
+        self,
+        action_id: str,
+        runner: Callable[[threading.Event], Any],
+        *,
+        queue_id: str = DEFAULT_QUEUE_ID,
+        block: bool = False,
+        timeout: float | None = None,
+    ) -> str:
+        queue_id = self._validate_queue_id(queue_id)
+        if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
+            raise ValueError("Action id must contain 1-128 characters.")
+        if not callable(runner):
+            raise ValueError("A trusted execution runner is required.")
+        if not isinstance(block, bool):
+            raise ValueError("block must be a boolean.")
+        if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 <= timeout <= 30):
+            raise ValueError("Queue wait timeout must be between 0 and 30 seconds.")
+        deadline = None if timeout is None else time.monotonic() + float(timeout)
+        with self._condition:
+            if self._stopping:
+                raise QueueStoppedError("Queue scheduler is stopping.")
+            if queue_id not in self._queues:
+                raise ValueError("Unknown queue.")
+            queue = self._queues[queue_id]
+            while len(queue.pending) + len(queue.running) >= queue.capacity:
+                if not block:
+                    raise QueueFullError("Queue is full.")
+                remaining = None if deadline is None else deadline - time.monotonic()
+                if remaining is not None and remaining <= 0:
+                    raise QueueFullError("Timed out waiting for queue capacity.")
+                self._condition.wait(remaining)
+                if self._stopping:
+                    raise QueueStoppedError("Queue scheduler is stopping.")
+            job_id = uuid.uuid4().hex
+            job = _Job(job_id, queue_id, action_id, runner, time.monotonic())
+            self._jobs[job_id] = job
+            queue.pending.append(job_id)
+            self._condition.notify_all()
+            return job_id
+
+    def _worker(self) -> None:
+        while True:
+            with self._condition:
+                selected: tuple[_Queue, _Job] | None = None
+                while selected is None:
+                    if self._stopping:
+                        return
+                    for queue in self._queues.values():
+                        if queue.paused or len(queue.running) >= queue.workers or not queue.pending:
+                            continue
+                        job_id = queue.pending.popleft()
+                        job = self._jobs.get(job_id)
+                        if job is None or job.status != "pending":
+                            continue
+                        job.status = "running"
+                        job.started_at = time.monotonic()
+                        queue.running.add(job_id)
+                        selected = (queue, job)
+                        break
+                    if selected is None:
+                        self._condition.wait()
+            queue, job = selected
+            try:
+                job.result = job.runner(job.cancellation)
+                job.status = "cancelled" if job.cancellation.is_set() else "completed"
+            except Exception:
+                job.status = "cancelled" if job.cancellation.is_set() else "failed"
+                job.error = "Action execution failed."
+            finally:
+                job.finished_at = time.monotonic()
+                with self._condition:
+                    queue.running.discard(job.job_id)
+                    self._condition.notify_all()
+
+    def pause(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
+        with self._condition:
+            queue = self._queues.get(self._validate_queue_id(queue_id))
+            if queue is None:
+                raise ValueError("Unknown queue.")
+            queue.paused = True
+            self._condition.notify_all()
+
+    def resume(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
+        with self._condition:
+            queue = self._queues.get(self._validate_queue_id(queue_id))
+            if queue is None:
+                raise ValueError("Unknown queue.")
+            queue.paused = False
+            self._condition.notify_all()
+
+    def cancel(self, job_id: str) -> bool:
+        with self._condition:
+            job = self._jobs.get(job_id)
+            if job is None:
+                return False
+            if job.status == "pending":
+                queue = self._queues[job.queue_id]
+                try:
+                    queue.pending.remove(job_id)
+                except ValueError:
+                    return False
+                job.cancellation.set()
+                job.status = "cancelled"
+                job.finished_at = time.monotonic()
+                self._condition.notify_all()
+                return True
+            if job.status == "running":
+                job.cancellation.set()
+                self._condition.notify_all()
+                return True
+            return False
+
+    def snapshot(self, *, include_completed: bool = False) -> dict[str, Any]:
+        with self._condition:
+            queues = []
+            for queue in sorted(self._queues.values(), key=lambda item: item.queue_id):
+                queues.append({
+                    "id": queue.queue_id,
+                    "capacity": queue.capacity,
+                    "workers": queue.workers,
+                    "paused": queue.paused,
+                    "pending": len(queue.pending),
+                    "running": len(queue.running),
+                })
+            jobs = []
+            for job in self._jobs.values():
+                if job.status in {"pending", "running"} or include_completed:
+                    jobs.append({
+                        "id": job.job_id,
+                        "queue_id": job.queue_id,
+                        "action_id": job.action_id,
+                        "status": job.status,
+                        "submitted_at_monotonic": job.submitted_at,
+                        "started_at_monotonic": job.started_at,
+                        "finished_at_monotonic": job.finished_at,
+                        "error": job.error,
+                    })
+            jobs.sort(key=lambda item: item["submitted_at_monotonic"])
+            return {"queues": queues, "jobs": jobs}
+
+    def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
+        if not isinstance(cancel_pending, bool) or not isinstance(wait, bool):
+            raise ValueError("Shutdown flags must be booleans.")
+        with self._condition:
+            self._stopping = True
+            for queue in self._queues.values():
+                if cancel_pending:
+                    while queue.pending:
+                        job_id = queue.pending.popleft()
+                        job = self._jobs.get(job_id)
+                        if job and job.status == "pending":
+                            job.cancellation.set()
+                            job.status = "cancelled"
+                            job.finished_at = time.monotonic()
+                for job_id in tuple(queue.running):
+                    job = self._jobs.get(job_id)
+                    if job:
+                        job.cancellation.set()
+            self._condition.notify_all()
+        if wait:
+            deadline = time.monotonic() + max(0.0, min(float(timeout), 30.0))
+            for worker in self._workers:
+                worker.join(max(0.0, deadline - time.monotonic()))
