@@ -222,6 +222,7 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
     """
     source = Path(path)
     quarantine = source.parent / "journal-recovery"
+    destination = None
     try:
         quarantine.mkdir(mode=0o700, parents=True, exist_ok=True)
         directory_info = os.stat(quarantine, follow_symlinks=False)
@@ -243,9 +244,12 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
                     break
                 chunks.append(chunk)
                 remaining -= len(chunk)
+            after = os.fstat(source_fd)
+            if (after.st_ino, after.st_size, after.st_mtime_ns) != (info.st_ino, info.st_size, info.st_mtime_ns):
+                raise OSError("Source changed during evidence preservation.")
             payload = b"".join(chunks)
-            if len(payload) > MAX_BYTES:
-                raise ValueError("Source exceeds the evidence size limit.")
+            if len(payload) != info.st_size or len(payload) > MAX_BYTES:
+                raise ValueError("Source size changed or exceeds the evidence limit.")
         finally:
             os.close(source_fd)
 
@@ -277,6 +281,11 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
             "source_unchanged": True,
         }
     except Exception as exc:
+        if destination is not None:
+            try:
+                destination.unlink()
+            except OSError:
+                pass
         # Return only a bounded category; never leak paths, file contents or OS details.
         category = "source_unsafe" if isinstance(exc, (ValueError, PermissionError)) else "preservation_failed"
         return {"status": "not_preserved", "category": category, "source_unchanged": True}
