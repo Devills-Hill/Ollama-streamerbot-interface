@@ -1602,3 +1602,12 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Display shutdown state and previous timeout in the Actions runtime health panel.
 - [x] Add regression coverage for non-cooperative workers, pending cancellation, bounded timeout, eventual worker exit and repeated shutdown joins.
 - [ ] Execute focused queue/service/webapp tests and local threaded stress tests; verify process shutdown behavior under a genuinely non-cooperative executor. Tests are committed but unexecuted in this remote session. No GitHub Actions.
+
+### Native Actions — fair queue and per-action scheduling — December 23, 2026
+
+- [x] Add round-robin queue selection so dictionary insertion order cannot let a continuously busy queue monopolize global workers.
+- [x] Add per-queue action rotation: when multiple actions have eligible pending jobs, prefer an action other than the one most recently dispatched from that queue.
+- [x] Preserve FIFO order within each action while allowing other eligible actions to make progress.
+- [x] Keep serial-action exclusion intact; pending work for an already-running serial action does not block eligible work from other actions.
+- [x] Add regression coverage for repeated submissions from one concurrent action and a busy default queue competing with a later-created queue.
+- [ ] Execute focused queue/service tests and sustained-load stress tests locally. Fairness applies to dispatch of eligible pending work; already-running, non-cooperative actions cannot be preempted and may still occupy all worker capacity. No GitHub Actions.
