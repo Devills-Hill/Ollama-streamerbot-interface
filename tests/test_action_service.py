@@ -971,7 +971,7 @@ class NativeActionServiceJournalRestartTests(unittest.TestCase):
 
 class OfflineSafeConditionTests(unittest.TestCase):
     def test_offline_safe_allows_condition_with_only_local_children(self):
-        action = sample_action()
+        action = definition()
         action["options"]["offline_safe"] = True
         action["subactions"] = [{
             "id": "condition", "type": "condition", "enabled": True,
@@ -982,7 +982,7 @@ class OfflineSafeConditionTests(unittest.TestCase):
         self.assertTrue(NativeActionService._offline_safe_definition(action))
 
     def test_offline_safe_rejects_condition_with_external_child(self):
-        action = sample_action()
+        action = definition()
         action["options"]["offline_safe"] = True
         action["subactions"] = [{
             "id": "condition", "type": "condition", "enabled": True,
