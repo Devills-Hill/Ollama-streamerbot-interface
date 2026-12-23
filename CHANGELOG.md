@@ -59,3 +59,6 @@
 
 
 - V1.3 YouTube.MembershipGift field-level trust-boundary reconciliation: rechecked the official draft-04 schema and confirmed no root/nested required arrays, strict user-vs-resource role boundaries, signed integer count semantics and synthetic-example limitations. Fixed missing UNTRUSTED labels on user role flags and count; added adversarial URL/email redaction and trust-label regressions. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level reconciliation: YouTube.Message.
+
+
+- V1.3 YouTube.Message field-level trust-boundary reconciliation: rechecked the official draft-04 schema, including the unconstrained/ignored `parts.items`, strict user/resource role separation and all nested definitions. Fixed missing `UNTRUSTED` labels on four user role flags, root `isTest` and three metadata booleans; added adversarial strict-type and redaction coverage. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level reconciliation: YouTube.MessageDeleted.
