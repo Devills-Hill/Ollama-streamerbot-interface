@@ -490,3 +490,11 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Added a regression assertion for the subscription timeout contract.
 - [ ] Runtime startup/stop ownership and normalized queue delivery are still not integrated. The existing event consumer still assumes the compatibility transport is connected; do not mark native runtime operation complete until that lifecycle dependency is removed.
 - [ ] Tests remain unexecuted; no live Twitch or mock-server session has been run.
+
+
+### EventSub worker shutdown regression — December 23, 2026
+
+- [x] Fixed a shutdown-path NameError: threading was previously imported only inside the constructor/start methods but referenced by stop(). It is now a module-level dependency.
+- [x] Added a regression test for calling stop from the worker thread, where joining the current thread must be avoided.
+- [ ] Native transport ownership and provider-independent runtime readiness remain open. No runtime native chat integration is claimed.
+- [ ] Tests are committed but have not been executed. No live Twitch connection was attempted. No GitHub Actions.
