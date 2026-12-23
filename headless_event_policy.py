@@ -1523,7 +1523,7 @@ def _youtube_new_sponsor_context(data: dict | None) -> str:
 
 
 def _youtube_message_deleted_context(data: dict | None) -> str:
-    """Keep YouTube message deletion opaque until an official payload schema exists."""
+    """Ignore all payload fields: the official event page publishes no WebSocket schema."""
     return (
         "OPAQUE EVENT: YouTube.MessageDeleted has no published WebSocket payload schema. "
         "Do not infer or name a deleting moderator, broadcaster, message author, target, "
