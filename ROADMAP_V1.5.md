@@ -711,3 +711,17 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] This is an inert execution foundation, not a complete parity engine. Random groups, loops, conditions, queue scheduling, pending inspection, durable history, argument interpolation, variable scopes and all side-effect executors remain unimplemented.
 - [ ] Tests are committed but not executed in this remote GitHub-only session. No GitHub Actions were used.
 - [ ] Next: define typed execution argument/variable scope semantics and durable per-step history before registering any side-effecting executors.
+
+
+## Typed execution arguments and variables — December 23, 2026
+
+- [x] Added bounded JSON-compatible execution values with finite-number checks, entry limits, nesting limits and serialized-size limits.
+- [x] Added a read-only argument stack: newest frame wins, frames can be pushed/popped, names are case-sensitive, and explicit JSON null remains distinguishable from a missing name.
+- [x] Added mutable local variable scopes with explicit parent read inheritance, local shadowing, isolated child writes, snapshots and numeric increment.
+- [x] Defined resolution precedence as local/inherited variables first, then argument frames. Arguments remain read-only through this API.
+- [x] Added safe scalar interpolation for `${name}` tokens. Missing names and compound values fail closed; null becomes an empty string and booleans use lowercase JSON text.
+- [x] Integrated typed argument and variable scopes into each action execution context, including explicit child-context creation and argument shadowing.
+- [x] Added tests for scope inheritance/isolation, case sensitivity, missing versus null, frame precedence, numeric mutation, bounds and interpolation.
+- [ ] Persistent/global variables, cross-action shared state, typed runtime output variables, provider event argument mapping and reference-compatible variable semantics remain undefined.
+- [ ] The execution engine remains inert by default: no side-effect executors, queue scheduler or durable execution history are enabled. Tests are committed but not executed in this remote session. No GitHub Actions were used.
+- [ ] Next: define durable execution-history records and a bounded history store, then design queue scheduling separately from sequence execution.
