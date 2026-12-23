@@ -2892,6 +2892,23 @@ class NativeActionPackageBodyLimitTests(unittest.TestCase):
         self.assertIn('"/api/v1/actions/definitions/restore"', source)
 
 
+class NativeActionStoreRestorePreviewApiTests(unittest.TestCase):
+    def test_preview_route_and_dashboard_gate_restore_behind_preview(self):
+        root = Path(webapp.__file__).parent
+        source = (root / "webapp.py").read_text(encoding="utf-8")
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('/api/v1/actions/definitions/restore/preview', source)
+        self.assertIn('ACTION_DEFINITION_STORE.preview_backup_restore(', source)
+        self.assertIn('id="actions-restore-preview"', page)
+        self.assertIn('const preview=await api("/api/v1/actions/definitions/restore/preview"', script)
+        self.assertIn('const applyActionStoreRestore=async()=>', script)
+        self.assertIn('pendingActionStoreRestore={bundle,preview}', script)
+        self.assertIn('const result=await api("/api/v1/actions/definitions/restore"', script)
+        self.assertLess(script.index('const preview=await api("/api/v1/actions/definitions/restore/preview"'),
+                        script.index('const result=await api("/api/v1/actions/definitions/restore"'))
+
+
 class NativeActionStoreRestoreApiTests(unittest.TestCase):
     def test_restore_route_is_allowlisted_and_dashboard_requires_confirmation(self):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
