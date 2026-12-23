@@ -2005,7 +2005,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in {"/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/group/preview"}:
             body_limit = 3 * 1024 * 1024
         elif self.path == "/api/v1/actions/definitions/restore":
-            body_limit = 6 * 1024 * 1024
+            body_limit = 42 * 1024 * 1024
         if length <= 0 or length > body_limit:
             raise ValueError("Request body is empty or too large")
         body = self.rfile.read(length)
