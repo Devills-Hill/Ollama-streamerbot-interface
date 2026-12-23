@@ -92,14 +92,16 @@ class ActionInvocationJournal:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temp, self.path)
-            try:
-                parent_fd = os.open(self.path.parent, os.O_RDONLY)
+            if os.name == "posix":
+                parent_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                parent_fd = os.open(self.path.parent, parent_flags)
                 try:
+                    # Treat directory-entry durability as part of the commit.
+                    # If this fails after replace, callers conservatively treat
+                    # the write as uncertain and must not start new side effects.
                     os.fsync(parent_fd)
                 finally:
                     os.close(parent_fd)
-            except OSError:
-                pass
         except Exception:
             try:
                 os.unlink(temp)
