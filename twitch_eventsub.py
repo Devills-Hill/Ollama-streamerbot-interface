@@ -18,6 +18,7 @@ SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/eventsub/subscriptions"
 CHAT_MESSAGE_TYPE = "channel.chat.message"
 CHAT_MESSAGE_VERSION = "1"
 _TIMEOUT = (5, 15)
+_SUBSCRIPTION_TIMEOUT = (3, 5)  # Keep the request inside Twitch's 10-second welcome window.
 _MAX_FRAME_BYTES = 256 * 1024
 _MAX_KEEPALIVE_SECONDS = 600
 
@@ -155,7 +156,7 @@ class TwitchEventSubSubscriptionClient:
                 SUBSCRIPTIONS_URL, json=body,
                 headers={"Authorization": "Bearer " + token,
                          "Client-Id": self.client_id, "Content-Type": "application/json"},
-                timeout=_TIMEOUT,
+                timeout=_SUBSCRIPTION_TIMEOUT,
             )
         except requests.RequestException:
             raise TwitchEventSubTransientError("Twitch EventSub subscription request failed.") from None
