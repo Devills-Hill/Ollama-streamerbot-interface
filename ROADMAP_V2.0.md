@@ -3622,3 +3622,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 
 - [x] Bound externally supplied checkpoint sequence numbers to the recovery audit's maximum retained record sequence (5,000) at both outbox admission and webhook publishing.
 - [x] Add outbox and webhook regression tests for sequence values beyond the audit retention bound.
+
+- [x] Align webapp restore tests with content-bound checkpoint fingerprints so real backup/restore paths exercise the stricter validator.
