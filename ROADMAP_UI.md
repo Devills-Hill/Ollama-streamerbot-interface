@@ -1404,3 +1404,8 @@
 - [x] Commands & Redeems editor now supports multiple named RNG sources (up to the backend limit), integer/decimal types, inclusive min/max and decimal precision.
 - [x] Loading and saving a profile preserves all configured RNG sources rather than only the first entry.
 - [ ] Improve validation feedback and verify full browser save/reload/preview behavior. This is profile editing only; it does not activate live dispatch or retire the Python passthrough.
+
+
+### December 23, 2026 — RNG editor validation
+- [x] Added pre-submit checks for variable names, duplicate names, bounded finite ranges, integer bounds and decimal precision; dynamically generated controls have associated labels.
+- [ ] Full browser save/reload/preview verification remains outstanding, as does live command event/output integration.
