@@ -4198,3 +4198,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Clear any one-shot TRUE/group or ELSE insertion marker when a row-level paste explicitly chooses its own sibling destination, preventing the next unrelated add operation from unexpectedly using the stale branch.
 - [x] Preserve toolbar paste behavior: it resolves and consumes the selected nested destination before calling the shared paste helper.
 - [ ] Browser-check row paste with a pending nested target, then add another step and verify it goes to the intended root/branch; verify toolbar paste remains nested. No GitHub Actions.
+
+
+## Native Actions — undo/redo editor-state reconciliation — December 24, 2026
+
+- [x] Audit undo/redo snapshot restoration against recursive sub-action selections, trigger selections and one-shot nested insertion destinations.
+- [x] After restoring a snapshot, prune trigger and sub-action/reusable-set selections whose IDs no longer exist in the restored draft.
+- [x] Clear pending ELSE or group insertion destinations when their target node was removed or no longer supports that destination in the restored snapshot.
+- [x] Refresh bulk controls after reconciliation while preserving still-valid selections and insertion targets.
+- [ ] Browser-check undo/redo across nested TRUE/ELSE/group edits, including deleting and restoring selected targets; verify no stale bulk selection or insertion destination affects subsequent edits. Execute focused editor tests locally. No GitHub Actions.
