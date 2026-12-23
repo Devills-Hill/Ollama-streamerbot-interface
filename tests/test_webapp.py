@@ -2887,7 +2887,7 @@ class NativeActionPackageBodyLimitTests(unittest.TestCase):
     def test_import_preview_and_restore_have_separate_bounded_body_limits(self):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
         self.assertIn('body_limit = 3 * 1024 * 1024', source)
-        self.assertIn('body_limit = 6 * 1024 * 1024', source)
+        self.assertIn('body_limit = 42 * 1024 * 1024', source)
         self.assertIn('"/api/v1/actions/definitions/group/preview"', source)
         self.assertIn('"/api/v1/actions/definitions/restore"', source)
 
