@@ -594,6 +594,16 @@ class JournalRestoreDurabilityUncertain(OSError):
         self.active_backup = dict(active_backup) if active_backup else None
 
 
+class JournalRestoreTemporaryCleanupError(OSError):
+    """Restore failed before installation and its temporary file could not be removed."""
+
+    def __init__(self, filename: str, operation_error: str, cleanup_error: str) -> None:
+        super().__init__("Restore temporary cleanup failed before journal installation.")
+        self.filename = filename
+        self.operation_error = operation_error
+        self.cleanup_error = cleanup_error
+
+
 def restore_journal_evidence(directory: str | Path, active_path: str | Path, filename: str,
                              expected_evidence_sha256: str, expected_active_sha256: str) -> dict[str, Any]:
     """Install a validated evidence copy only after preview-bound operator confirmation.
@@ -686,10 +696,13 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
     replacement_completed = False
     active_backup = None
     restored_sha256 = hashlib.sha256(encoded).hexdigest()
+    descriptor_open = True
     try:
         if hasattr(os, "fchmod"):
             os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "wb") as stream:
+        stream = os.fdopen(fd, "wb")
+        descriptor_open = False
+        with stream:
             stream.write(encoded)
             stream.flush()
             os.fsync(stream.fileno())
@@ -770,10 +783,20 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
             raise JournalRestoreDurabilityUncertain(
                 filename, restored_sha256, active_backup
             ) from exc
+        if descriptor_open:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            descriptor_open = False
         try:
             os.unlink(temp)
-        except OSError:
+        except FileNotFoundError:
             pass
+        except OSError as cleanup_exc:
+            raise JournalRestoreTemporaryCleanupError(
+                Path(temp).name, type(exc).__name__, type(cleanup_exc).__name__
+            ) from exc
         raise
     return {"restored": True, "filename": filename, "sha256": restored_sha256,
             "interrupted_count": changed, "retained": len(doc["records"]),
