@@ -88,6 +88,54 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         self.assertEqual(next(q for q in self.scheduler.snapshot()["queues"] if q["id"]=="parallel")["running"], 2)
         gate.set()
 
+    def test_same_action_is_serialized_unless_concurrent_is_enabled(self):
+        self.scheduler.configure("parallel", capacity=8, workers=2)
+        gate = threading.Event()
+        started = []
+        both_started = threading.Event()
+        lock = threading.Lock()
+        def runner(cancel):
+            with lock:
+                started.append(time.monotonic())
+                if len(started) == 2:
+                    both_started.set()
+            gate.wait(2)
+        self.scheduler.submit("same-action", runner, queue_id="parallel")
+        self.scheduler.submit("same-action", runner, queue_id="parallel")
+        time.sleep(0.05)
+        self.assertEqual(len(started), 1)
+        gate.set()
+        deadline = time.monotonic() + 2
+        while len(started) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(len(started), 2)
+
+    def test_concurrent_action_flag_allows_same_action_to_overlap(self):
+        self.scheduler.configure("parallel", capacity=8, workers=2)
+        gate = threading.Event()
+        both_started = threading.Event()
+        count = [0]
+        lock = threading.Lock()
+        def runner(cancel):
+            with lock:
+                count[0] += 1
+                if count[0] == 2:
+                    both_started.set()
+            gate.wait(2)
+        self.scheduler.submit("same-action", runner, queue_id="parallel", allow_concurrent=True)
+        self.scheduler.submit("same-action", runner, queue_id="parallel", allow_concurrent=True)
+        self.assertTrue(both_started.wait(2))
+        gate.set()
+
+    def test_graceful_shutdown_drains_pending_jobs(self):
+        self.scheduler.pause()
+        ran = []
+        self.scheduler.submit("first", lambda cancel: ran.append("first"))
+        self.scheduler.submit("second", lambda cancel: ran.append("second"))
+        self.scheduler.shutdown(cancel_pending=False, wait=True, timeout=2)
+        self.assertEqual(ran, ["first", "second"])
+        self.assertTrue(self.scheduler.is_stopped)
+
     def test_queue_reconfiguration_rejected_while_jobs_pending(self):
         self.scheduler.pause()
         self.scheduler.submit("action-a", lambda cancel: None)
