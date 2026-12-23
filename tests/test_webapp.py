@@ -86,7 +86,7 @@ class DashboardActivityTests(unittest.TestCase):
                  "event": "runtime_started",
                  "metadata": {"secret": "must-not-appear"}},
             ]
-            audit.write_text("".join(json.dumps(item) + "\\n" for item in records), encoding="utf-8")
+            audit.write_text("".join(json.dumps(item) + "\n" for item in records), encoding="utf-8")
             with patch.object(webapp, "AUDIT_FILE", audit):
                 result = webapp.read_recent_audit_events()
         self.assertEqual(len(result), 2)
@@ -128,7 +128,7 @@ class DashboardActivityTests(unittest.TestCase):
                               "candidate_sha256": "a" * 64, "preview_id": "b" * 64,
                               "active_sha256": "c" * 64, "replayed": False}},
             ]
-            audit.write_text("".join(json.dumps(item) + "\\n" for item in records), encoding="utf-8")
+            audit.write_text("".join(json.dumps(item) + "\n" for item in records), encoding="utf-8")
             with patch.object(webapp, "AUDIT_FILE", audit), patch.object(webapp, "WEB_AUTH_MODE", "lan"):
                 captured, body = WaitressWSGIAdapterTests._request(
                     "/api/v1/actions/invocations/recovery-audit?limit=20")
