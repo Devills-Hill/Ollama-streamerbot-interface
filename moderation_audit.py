@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
+import secrets
+import stat
 import tempfile
 import threading
 import uuid
@@ -26,6 +29,49 @@ class ModerationAuditStore:
         self.max_records = max_records
         self._lock = threading.RLock()
 
+    def _fingerprint_key(self) -> bytes:
+        """Load or create a private per-installation key used to prevent offline ID guessing."""
+        key_path = self.path.with_name(self.path.name + ".key")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(key_path, flags)
+        except FileNotFoundError:
+            key = secrets.token_bytes(32)
+            create_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            try:
+                fd = os.open(key_path, create_flags, 0o600)
+            except FileExistsError:
+                return self._fingerprint_key()
+            try:
+                if hasattr(os, "fchmod"):
+                    os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(key)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                return key
+            except Exception:
+                try:
+                    os.unlink(key_path)
+                except OSError:
+                    pass
+                raise
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size != 32:
+                raise ValueError("Moderation audit fingerprint key is invalid.")
+            with os.fdopen(fd, "rb") as stream:
+                key = stream.read(33)
+            if len(key) != 32:
+                raise ValueError("Moderation audit fingerprint key is invalid.")
+            return key
+        except Exception:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            raise
+
     def _read(self) -> dict[str, Any]:
         try:
             raw = self.path.read_bytes()
@@ -34,11 +80,24 @@ class ModerationAuditStore:
         if len(raw) > MAX_BYTES:
             raise ValueError("Moderation audit exceeds size limit.")
         doc = json.loads(raw.decode("utf-8"))
-        if (not isinstance(doc, dict) or doc.get("schema_version") != 1
+        if (not isinstance(doc, dict) or isinstance(doc.get("schema_version"), bool)
+                or doc.get("schema_version") != 1
                 or isinstance(doc.get("revision"), bool) or not isinstance(doc.get("revision"), int)
                 or doc["revision"] < 0 or not isinstance(doc.get("records"), list)
                 or len(doc["records"]) > self.max_records):
             raise ValueError("Moderation audit document is invalid.")
+        required = {"id", "timestamp", "operation", "target_fingerprint", "status"}
+        for record in doc["records"]:
+            if (not isinstance(record, dict) or set(record) != required
+                    or not isinstance(record["id"], str) or len(record["id"]) != 32
+                    or any(ch not in "0123456789abcdef" for ch in record["id"])
+                    or not isinstance(record["timestamp"], str) or len(record["timestamp"]) > 40
+                    or record["operation"] not in _ALLOWED_OPERATIONS
+                    or not isinstance(record["target_fingerprint"], str)
+                    or len(record["target_fingerprint"]) != 16
+                    or any(ch not in "0123456789abcdef" for ch in record["target_fingerprint"])
+                    or record["status"] not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}):
+                raise ValueError("Moderation audit record is invalid.")
         return doc
 
     def _write(self, doc: dict[str, Any]) -> None:
@@ -73,7 +132,7 @@ class ModerationAuditStore:
             "id": uuid.uuid4().hex,
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "operation": operation,
-            "target_fingerprint": hashlib.sha256(target_user_id.encode("utf-8")).hexdigest()[:16],
+            "target_fingerprint": hmac.new(self._fingerprint_key(), target_user_id.encode("utf-8"), hashlib.sha256).hexdigest()[:16],
             "status": status,
         }
         with self._lock:
