@@ -393,3 +393,11 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Kept the live observer in no-output mode. No field, timestamp or locally generated fingerprint is being misrepresented as a provider delivery ID.
 - [ ] Obtain a sanitized live command event from the deployed Streamer.bot version and authoritative confirmation of delivery identity/replay semantics. Until then, do not connect `NativeDispatchService` to public output.
 - [ ] Continue with redeem schema verification independently; no redeem dispatch is authorized by this command-event finding. Queue/service tests remain unexecuted in this session, and no live dispatch or Python passthrough retirement has occurred. No GitHub Actions were used.
+
+
+### December 23, 2026 — Prefer documented command resource identity
+- [x] Followed up on the official Streamer.bot v0.2.7 changelog: Command ID and Name were added to WebSocket Command payloads. The root `Command.Triggered.data.id` is now used as command-resource identity and matched against `GetCommands[].id`.
+- [x] Added regression tests proving provider command ID takes precedence over a contradictory label, and an unmatched supplied ID fails closed without label fallback.
+- [x] Preserved exact unique command-label fallback only for older events that omit the root command ID.
+- [x] Explicitly kept command resource ID separate from invocation/delivery identity. The documented `% msgId %` action variable is not part of the WebSocket Command.Triggered schema and is not assumed to be available.
+- [ ] Execute focused tests and verify the deployed Streamer.bot version's live packet shape. A provider delivery/idempotency ID remains unverified, so the observer remains no-output and NativeDispatchService is not connected to public delivery. Python passthrough remains active. No GitHub Actions.
