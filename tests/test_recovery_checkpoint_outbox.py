@@ -561,9 +561,6 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
             self.assertEqual(target.snapshot()["pending"]["checkpoint"]["checkpoint_id"], CHECKPOINT["checkpoint_id"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_persistence_failure_degrades_outbox_and_blocks_future_delivery_and_mutation(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "outbox.json"
@@ -577,3 +574,7 @@ if __name__ == "__main__":
             self.assertIsNone(box.claim_due())
             with self.assertRaises(OSError):
                 box.enqueue(CHECKPOINT)
+
+
+if __name__ == "__main__":
+    unittest.main()
