@@ -733,7 +733,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return
         def discover() -> None:
             try:
-                result = connection.discover_capabilities()
+                adapter = self.provider_adapter
+                if adapter is None or adapter.connection is not connection:
+                    return
+                result = adapter.discover_capabilities()
                 if connection is self.connection and connection.connected.is_set():
                     with self._lock:
                         self.capabilities = result
@@ -743,15 +746,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     try:
                         base = self._runtime_start_settings or {}
                         raw = base.get("stream_events_json") or '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}'
-                        configured = StreamerBotProtocol.parse_subscriptions(raw)
                         profile_document = self.command_redeem_profile_store.snapshot()
-                        event_result = result.get("GetEvents", {})
-                        event_catalog = event_result.get("events") if event_result.get("status") == "ok" else None
-                        planned = plan_native_command_subscriptions(
-                            configured, profile_document["profiles"], event_catalog
+                        changed = adapter.reconcile_command_subscriptions(
+                            raw, profile_document["profiles"]
                         )
-                        if planned != connection.subscriptions:
-                            connection.update_subscriptions(planned)
+                        if changed:
                             self._log("Native command event subscription reconciled and acknowledged.")
                         else:
                             self._log("Native command event subscriptions already match the active connection.")
