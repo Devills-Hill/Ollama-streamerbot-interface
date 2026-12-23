@@ -340,10 +340,15 @@ class ActionExecutionEngine:
                     source = config.get("source")
                     name = config.get("name")
                     operator = config.get("operator")
-                    lookup = (context.variables.lookup(name) if source == "variable"
-                              else context.arguments.lookup(name) if source == "argument"
-                              else VariableLookup(False))
-                    if not isinstance(name, str) or not lookup.found:
+                    if not isinstance(name, str):
+                        lookup = VariableLookup(False)
+                    elif source == "variable":
+                        lookup = context.variables.lookup(name)
+                    elif source == "argument":
+                        lookup = context.arguments.lookup(name)
+                    else:
+                        lookup = VariableLookup(False)
+                    if not lookup.found:
                         outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition value is missing or invalid."
                     else:
                         actual = lookup.value
@@ -351,9 +356,9 @@ class ActionExecutionEngine:
                         matched = False
                         try:
                             if operator == "equals":
-                                matched = actual == expected
+                                matched = type(actual) is type(expected) and actual == expected
                             elif operator == "not_equals":
-                                matched = actual != expected
+                                matched = not (type(actual) is type(expected) and actual == expected)
                             elif operator == "contains":
                                 matched = ((isinstance(actual, str) and isinstance(expected, str)
                                             and expected in actual)
