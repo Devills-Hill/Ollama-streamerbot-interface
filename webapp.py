@@ -2513,6 +2513,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"records": snapshot["records"], "retained": snapshot["retained"],
                                      "limit": limit, "integrity": snapshot["integrity"],
                                      "head": snapshot["head"], "status": snapshot["status"],
+                                     "write_state": snapshot["write_state"], "write_error_category": snapshot["write_error_category"],
                                      "replayed": False})
             except RecoveryAuditIntegrityError:
                 self.send_json(503, {"error": "Independent recovery audit integrity validation failed. Preserve the file and investigate before further recovery operations.", "integrity": "failed", "replayed": False})
