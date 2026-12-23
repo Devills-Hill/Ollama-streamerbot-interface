@@ -175,10 +175,10 @@ class ActionQueueScheduler:
                 while selected is None:
                     if self._stopping and (not self._drain_on_shutdown or not any(queue.pending for queue in self._queues.values())):
                         return
-                    # Rotate queue priority on each worker selection for bounded fairness.
-                    for _ in range(len(self._queue_order)):
-                        queue_id = self._queue_order.popleft()
-                        self._queue_order.append(queue_id)
+                    # Advance the starting queue once per worker selection.
+                    # Scanning all queues must not reset priority to insertion order.
+                    self._queue_order.rotate(-1)
+                    for queue_id in tuple(self._queue_order):
                         queue = self._queues.get(queue_id)
                         if queue is None or queue.paused or len(queue.running) >= queue.workers or not queue.pending:
                             continue
