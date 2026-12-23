@@ -461,3 +461,13 @@ The remaining direct `DoAction` request is an optional automation-integration fe
 - [x] Expanded the handler integration suite to prove Twitch provider denial consumes the browser-bound state, clears the cookie, does not exchange a code and does not expose the provider error description.
 - [x] Tightened callback assertions to verify the exact stored PKCE verifier is passed to the exchange client and that consumed state cannot be reused.
 - [ ] The focused tests remain unexecuted; no test result is claimed.
+
+
+## Native Twitch EventSub protocol foundation — December 23, 2026
+
+- [x] Added `twitch_eventsub.py` with bounded JSON frame parsing, strict message envelope checks, provider-native delivery identity preservation, chat notification normalization and the exact `channel.chat.message` WebSocket subscription request shape.
+- [x] Added a Helix subscription client that uses the authorized bot user access token (never the application access token), sends distinct broadcaster and bot IDs, and accepts only a 202 response whose subscription is enabled and attached to the expected WebSocket session.
+- [x] Added fixture-driven tests for malformed/oversized frames, identity mapping, wrong broadcaster, missing delivery ID, subscription request headers/body and rejected/non-enabled acknowledgements.
+- [ ] WebSocket connection lifecycle, welcome deadline, keepalive timeout, reconnect handoff, revocation handling and bounded retry loop are not implemented yet.
+- [ ] No EventSub socket or Twitch API call has been run; tests are committed but unexecuted. Runtime queue integration and live acceptance remain outstanding.
+- [ ] Re-read Twitch's current EventSub WebSocket and Chat Message docs before transport implementation. No GitHub Actions.
