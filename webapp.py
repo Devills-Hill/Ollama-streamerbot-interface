@@ -4728,7 +4728,7 @@ class Handler(BaseHTTPRequestHandler):
                         LOG.error("Invocation journal restore failed before installation and its temporary file could not be removed.")
                         append_audit_event("native_action_invocation_journal_restore_temp_cleanup_failed")
                         self.send_json(503, {
-                            "error": "Journal installation was not attempted, but a restore temporary file could not be removed. Keep the application stopped and preserve this file for manual inspection.",
+                            "error": "Journal installation was not attempted, but a restore temporary file could not be removed. Temporary file: " + exc.filename + ". Keep the application stopped and preserve this file for manual inspection.",
                             "installation_attempted": False,
                             "temporary_file": exc.filename,
                             "operation_error": exc.operation_error,
