@@ -271,6 +271,8 @@ class TwitchEventSubWebSocketClient:
             return sock.recv_data(control_frame=True)
         except websocket.WebSocketTimeoutException:
             return None
+        except websocket.WebSocketConnectionClosedException:
+            raise TwitchEventSubTransientError("Twitch EventSub WebSocket closed.") from None
         except TimeoutError:
             return None
 
