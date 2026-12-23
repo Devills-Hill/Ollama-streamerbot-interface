@@ -5731,3 +5731,30 @@ class ReusableSubactionSetRecoveryPanelTests(unittest.TestCase):
         self.assertIn('id="actions-subaction-set-recovery-restore"', source)
         self.assertIn("RESTORE_LAST_GOOD_REUSABLE_SETS", script)
         self.assertIn("evidence_file", script)
+
+class ReusableSubactionSetWriteContentionApiTests(unittest.TestCase):
+    def test_import_save_and_delete_map_storage_os_errors_to_service_unavailable(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        cases = (
+            ("/api/v1/actions/subaction-sets/import", "/api/v1/actions/subaction-sets/save",
+             "Reusable-set storage is busy or unavailable; import was not confirmed."),
+            ("/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete",
+             "Reusable-set storage is busy or unavailable; save was not confirmed."),
+            ("/api/v1/actions/subaction-sets/delete", "/api/v1/commands-redeems/profile/save",
+             "Reusable-set storage is busy or unavailable; delete was not confirmed."),
+        )
+        for start, end, message in cases:
+            with self.subTest(endpoint=start):
+                route = source[source.index(f'if self.path == "{start}":'):
+                               source.index(f'if self.path == "{end}":')]
+                self.assertIn("except OSError:", route)
+                self.assertIn("self.send_json(503", route)
+                self.assertIn(message, route)
+
+    def test_storage_contention_handling_preserves_revision_conflicts(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        for endpoint in ("save", "delete"):
+            start = f'if self.path == "/api/v1/actions/subaction-sets/{endpoint}":'
+            route = source[source.index(start):source.index('if self.path == "/api/v1/commands-redeems/profile/save":')]
+            self.assertIn('if str(exc) == "conflict":', route)
+            self.assertIn('self.send_json(409', route)
