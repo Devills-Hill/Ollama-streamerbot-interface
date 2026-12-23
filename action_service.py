@@ -46,9 +46,33 @@ class NativeActionService:
         self.engine = ActionExecutionEngine(self.executors, history_store=self.history)
         self.trigger_router = NativeActionTriggerRouter()
         self.chat_sender = chat_sender
+        self.moderation_timeout = moderation_timeout
 
     def _register_safe_native_executors(self) -> None:
         """Register deterministic, local-only primitives; no external side effects."""
+        def moderation_timeout(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set() or not callable(self.moderation_timeout):
+                return StepExecutionOutcome("Moderation is unavailable or execution was cancelled.")
+            snapshot = context.arguments.snapshot()
+            actor_id = snapshot.get("actor_id")
+            duration = config.get("duration_seconds")
+            reason = config.get("reason", "")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if (not isinstance(actor_id, str) or not actor_id.strip()
+                    or isinstance(duration, bool) or not isinstance(duration, int)
+                    or not isinstance(reason, str) or not callable(safety_check)
+                    or safety_check() is not True):
+                return StepExecutionOutcome("Moderation target or runtime authorization is unavailable.")
+            try:
+                rendered_reason = interpolate_template(reason, context)
+                result = self.moderation_timeout(actor_id, duration, rendered_reason, safety_check)
+            except Exception:
+                return StepExecutionOutcome("Twitch moderation operation failed safely.")
+            if not isinstance(result, DeliveryResult) or result.status != "sent":
+                detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
+                return StepExecutionOutcome(detail or "Twitch did not confirm the timeout.")
+            return None
+
         def set_variable(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -196,6 +220,7 @@ class NativeActionService:
         for kind, executor in (
             ("chat.send", send_chat),
             ("chat.reply", send_chat_reply),
+            ("moderation.timeout", moderation_timeout),
             ("variable.set", set_variable),
             ("variable.increment", increment_variable),
             ("random.number", random_number),
