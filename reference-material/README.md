@@ -24,3 +24,9 @@ The supplied archive includes the reference project's roadmap and later-work not
 4. Do not copy incomplete runtime code wholesale. Reimplement reviewed contracts in this project and keep its safety gates authoritative.
 5. Never infer serialized fields, defaults or execution semantics from UI labels alone.
 6. Do not import arbitrary code as executable behavior.
+
+
+## Expanded reference indexes
+
+- `ARCHIVE_CONTENT_MAP.md` records the full documentation inventory counts and category breakdowns, plus key domain/execution source paths.
+- `EXECUTION_ENGINE_REVIEW.md` records what the inspected reference execution code implements and, importantly, what it does not implement.
