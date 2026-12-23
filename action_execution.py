@@ -144,6 +144,7 @@ class ActionExecutionEngine:
         max_steps: int = MAX_EXECUTION_STEPS,
         max_depth: int = MAX_EXECUTION_DEPTH,
         max_seconds: float = MAX_EXECUTION_SECONDS,
+        history_store: Any | None = None,
     ) -> None:
         if isinstance(max_steps, bool) or not isinstance(max_steps, int) or not 1 <= max_steps <= MAX_EXECUTION_STEPS:
             raise ValueError("max_steps is outside the supported bound.")
@@ -155,6 +156,9 @@ class ActionExecutionEngine:
         self.max_steps = max_steps
         self.max_depth = max_depth
         self.max_seconds = float(max_seconds)
+        if history_store is not None and not callable(getattr(history_store, "append", None)):
+            raise ValueError("history_store must provide an append(result) method.")
+        self.history_store = history_store
 
     def execute(
         self,
@@ -166,7 +170,10 @@ class ActionExecutionEngine:
         records: list[StepExecutionRecord] = []
         action_id = str(action.get("id", ""))
         if action.get("enabled") is not True or action.get("options", {}).get("enabled") is not True:
-            return ActionExecutionResult(action_id, ActionExecutionStatus.NOT_ENABLED, started, time.monotonic(), ())
+            result = ActionExecutionResult(action_id, ActionExecutionStatus.NOT_ENABLED, started, time.monotonic(), ())
+            if self.history_store is not None:
+                self.history_store.append(result)
+            return result
         if context is None:
             context = ExecutionContext()
         if cancellation is None:
@@ -177,9 +184,12 @@ class ActionExecutionEngine:
             action.get("subactions", []), context, cancellation, deadline,
             counter, records, depth=0,
         )
-        return ActionExecutionResult(
+        result = ActionExecutionResult(
             action_id, status, started, time.monotonic(), tuple(records), error,
         )
+        if self.history_store is not None:
+            self.history_store.append(result)
+        return result
 
     def _run_sequence(
         self,
