@@ -38,7 +38,7 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
         self.catalog = {"Command": ["Triggered", "Removed"], "Twitch": [{"name": "ChatMessage"}]}
 
     def test_adds_only_verified_command_event_and_preserves_existing(self):
-        profiles = [{"kind": "command", "enabled": True, "reaction_mode": "fixed_response"}]
+        profiles = [{"kind": "command", "enabled": True, "mode": "fixed_template"}]
         result = plan_native_command_subscriptions(self.configured, profiles, self.catalog)
         self.assertEqual(result["Twitch"], ["ChatMessage"])
         self.assertEqual(result["General"], ["Custom"])
@@ -46,29 +46,44 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
 
     def test_no_enabled_or_observe_only_profile_does_not_subscribe(self):
         for profile in [
-            {"kind": "command", "enabled": False, "reaction_mode": "fixed_response"},
-            {"kind": "command", "enabled": True, "reaction_mode": "observe_only"},
-            {"kind": "redeem", "enabled": True, "reaction_mode": "fixed_response"},
+            {"kind": "command", "enabled": False, "mode": "fixed_template"},
+            {"kind": "command", "enabled": True, "mode": "observe_only"},
+            {"kind": "redeem", "enabled": True, "mode": "fixed_template"},
         ]:
             self.assertEqual(plan_native_command_subscriptions(self.configured, [profile], self.catalog),
                              self.configured)
 
     def test_missing_or_malformed_catalog_fails_closed(self):
-        profile = [{"kind": "command", "enabled": True, "reaction_mode": "ai_prompt"}]
+        profile = [{"kind": "command", "enabled": True, "mode": "ai_prompt"}]
         self.assertEqual(plan_native_command_subscriptions(self.configured, profile, None), self.configured)
         self.assertEqual(plan_native_command_subscriptions(self.configured, profile,
                                                             {"Twitch": ["ChatMessage"]}), self.configured)
 
     def test_supports_documented_event_descriptor_and_case_insensitive_category(self):
-        profile = [{"kind": "command", "enabled": True, "reaction_mode": "ai_prompt"}]
+        profile = [{"kind": "command", "enabled": True, "mode": "ai_prompt"}]
         catalog = {"cOmMaNd": [{"name": "tRiGgErEd"}]}
         self.assertEqual(plan_native_command_subscriptions({}, profile, catalog),
                          {"Command": ["Triggered"]})
 
     def test_does_not_duplicate_existing_event(self):
-        profile = [{"kind": "command", "enabled": True, "reaction_mode": "ai_prompt"}]
+        profile = [{"kind": "command", "enabled": True, "mode": "ai_prompt"}]
         configured = {"command": ["triggered"]}
         self.assertEqual(plan_native_command_subscriptions(configured, profile, self.catalog), configured)
+
+
+    def test_uses_persisted_profile_schema_mode_field(self):
+        # This is the actual normalized ProfileStore shape, not the old
+        # reaction_mode alias used by the initial planner tests.
+        profiles = [{
+            "schema_version": 1, "id": "streamerbot:command:42",
+            "kind": "command", "display_name": "!hello", "enabled": True,
+            "mode": "fixed_template", "template": "Hello!",
+            "random_values": [],
+        }]
+        self.assertEqual(
+            plan_native_command_subscriptions(self.configured, profiles, self.catalog)["Command"],
+            ["Triggered"],
+        )
 
     def test_invalid_configured_shape_rejected(self):
         with self.assertRaises(ValueError):
