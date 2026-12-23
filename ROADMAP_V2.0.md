@@ -4468,3 +4468,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Ensure regular-file classification in storage reads and health inspection is based on the already captured lstat metadata rather than additional path-following type checks.
 - [x] Preserve preview/restore serialization through the shared active-store lock and retain fingerprint revalidation immediately before recovery.
 - [ ] Execute focused store/API tests and browser acceptance for competing restore requests, external filesystem races, process interruption and recovery diagnostics. No GitHub Actions.
+
+
+## Native Actions — reusable-set recovery diagnostic consistency — December 24, 2026
+
+- [x] Classify active-store permission violations explicitly in recovery preview, matching the storage health inspection result; do not mark unsafe-permission stores recoverable.
+- [x] Return HTTP 503 for reusable-set list and export reads when storage is unavailable or a bounded process lock cannot be acquired, rather than misreporting a server fault.
+- [x] Add regression coverage for active-store permission classification and API read-outage response contracts.
+- [ ] Execute focused store/API tests and browser acceptance for permission changes, lock contention across all read endpoints, interrupted writes and recovery retry. No GitHub Actions.
