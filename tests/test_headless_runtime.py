@@ -2172,5 +2172,32 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIn("Stay silent if a public reaction would be inappropriate", guidance)
 
 
+    def test_native_twitch_viewer_lookup_uses_helix_without_compatibility_connection(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
+
+        class NativeClient:
+            def resolve_viewer(self, login):
+                self.asserted_login = login
+                return type("Identity", (), {"user_id": "native-123"})()
+
+        native = NativeClient()
+        with patch.object(runtime, "_get_native_twitch_helix_client", return_value=native):
+            self.assertEqual(runtime.resolve_twitch_user_id("@ExampleUser"), "native-123")
+        self.assertEqual(native.asserted_login, "ExampleUser")
+        self.assertIsNone(runtime.connection)
+
+    def test_native_twitch_viewer_lookup_does_not_fall_back_when_user_is_missing(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
+        runtime.connection = Mock()
+        native = Mock()
+        native.resolve_viewer.return_value = None
+        with patch.object(runtime, "_get_native_twitch_helix_client", return_value=native):
+            with self.assertRaises(LookupError):
+                runtime.resolve_twitch_user_id("unknown")
+        runtime.connection.request.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
