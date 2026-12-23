@@ -58,9 +58,9 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
 
     def test_oauth_status_rejects_unauthenticated_request(self):
         request = urllib.request.Request(self.base + "/api/v1/twitch/oauth/status")
-        with urllib.request.urlopen(request, timeout=3) as response:
-            self.fail("Unauthenticated status unexpectedly succeeded")
-        # urllib raises HTTPError for the expected 401.
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 401)
 
     def test_disconnect_requires_authentication_and_revokes_through_client(self):
         with patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
@@ -95,7 +95,7 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             self.assertIn("Max-Age=0", headers.get("Set-Cookie", ""))
             oauth.exchange_code.assert_called_once_with(
                 code="one-time-code", redirect_uri=self.redirect_uri,
-                verifier=store.consume if False else oauth.exchange_code.call_args.kwargs["verifier"],
+                verifier=record["verifier"],
             )
             with self.assertRaises(Exception):
                 store.consume(state=transaction["state"], session_binding=binding)
