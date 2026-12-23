@@ -3998,3 +3998,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add explicit coverage for the benign concurrent-removal race.
 - [x] Consolidate duplicate runbook wording while retaining the documented failure semantics.
 - [ ] Execute focused inventory/API/UI tests locally and validate behavior on the deployment filesystem. No GitHub Actions.
+
+## Native Actions — restore-temp scan descriptor ownership — December 23, 2026
+
+- [x] Explicitly close the duplicated directory descriptor after a successful os.scandir(fd) traversal; closing the iterator alone does not close the supplied descriptor.
+- [x] Retain failure-path cleanup when iterator initialization raises.
+- [x] Add regression coverage proving both successful and failed scans close the duplicated descriptor.
+- [ ] Execute focused inventory/API tests locally and validate descriptor behavior on the deployment filesystem. No GitHub Actions.
