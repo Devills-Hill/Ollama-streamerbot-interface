@@ -3680,6 +3680,41 @@ class InvocationJournalRestoreApiTests(unittest.TestCase):
                     }],
                 }).encode())
 
+    def test_restore_api_reports_retained_temp_when_cleanup_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "native_action_invocations.json"
+            active.write_text("invalid journal")
+            source = root / "candidate-source.json"
+            source.write_text(json.dumps({"schema_version": 1, "revision": 0, "records": []}))
+            evidence = webapp.preserve_corrupt_journal_evidence(source)
+            journal = webapp.UnavailableActionInvocationJournal("unsafe_or_invalid_document", evidence)
+            candidate = webapp.create_journal_restore_candidate(root, evidence["filename"])
+            preview = webapp.journal_restore_preview(root, active, candidate["filename"])
+            error = webapp.JournalRestoreTemporaryCleanupError(
+                ".action-invocations-restore-test.tmp", "OSError", "PermissionError")
+            headers = {"Content-Type": "application/json"}
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+                 patch.object(webapp, "DATA_DIR", root), \
+                 patch.object(webapp, "ACTION_INVOCATION_JOURNAL", journal), \
+                 patch.object(webapp, "RUNTIME", None), \
+                 patch.object(webapp, "restore_journal_evidence", side_effect=error), \
+                 patch.object(webapp, "append_audit_event"):
+                payload = {
+                    "confirmation": "RESTORE_VALIDATED_INVOCATION_JOURNAL",
+                    "filename": candidate["filename"],
+                    "preview_id": preview["preview_id"],
+                }
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/actions/invocations/restore", method="POST",
+                    headers=headers, body=json.dumps(payload).encode())
+            self.assertTrue(captured["status"].startswith("503 "), body.decode())
+            response = json.loads(body)
+            self.assertFalse(response["installation_attempted"])
+            self.assertEqual(response["temporary_file"], error.filename)
+            self.assertFalse(response["replayed"])
+            self.assertEqual(active.read_text(), "invalid journal")
+
     def test_restore_api_rejects_stale_preview_and_wrong_confirmation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
