@@ -8,6 +8,17 @@
 
 > This roadmap replaces the former broad V1.3 product-gap plan. Other candidate work remains in `FUTURE_IDEAS.md`. This V1.3 release is deliberately focused on correctness and exhaustive coverage of Streamer.bot events. No GitHub Actions.
 
+## Latest field-level traceability audit — `Elgato.CameraHubWebcamLiveWhiteBalanceChanged`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-live-white-balance-changed
+- Documentation explicitly states **No Schema Available**. The client example only subscribes and logs event metadata and data.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
+- Live white-balance value, color temperature, Kelvin value/units, tint, color cast, automatic/manual mode, previous/current setting, exposure, ISO, gain, brightness, shutter speed, lens/camera/webcam/device identity/model, media properties, prompter, channel, user/owner/broadcaster, identifiers, content and timestamps remain unknown.
+- Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema.
+- Audit found the exact-source dispatcher referenced a missing handler. Added the handler and expanded regression assertions for the documentation boundary, whole-payload suppression, adversarial white-balance/device/identity/settings/content values, malformed/null payloads and source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.CameraHubWebcamLiveWhiteBalanceChanged` — field-level schema traceability refreshed.
+- Next sequential field-level audit: `Elgato.CameraHubWebcamLiveWhiteBalanceTintChanged`.
+
 ## Latest field-level traceability audit — `Elgato.CameraHubWebcamLiveShutterSpeedChanged`
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/camera-hub-webcam-live-shutter-speed-changed
