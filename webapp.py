@@ -4321,8 +4321,14 @@ class Handler(BaseHTTPRequestHandler):
                         saved_by_id = {item["id"]: item for item in saved}
                         policies = []
                         defaults = {"capacity": 100, "workers": 1, "action_capacity_percent": 25, "action_worker_percent": 50}
+                        policy_fields = ("capacity", "workers", "action_capacity_percent", "action_worker_percent")
                         for queue in live:
-                            policies.append(dict(saved_by_id.pop(queue["id"], {"id": queue["id"], **defaults})))
+                            target = saved_by_id.pop(queue["id"], None)
+                            if target is not None:
+                                if any(queue.get(field) != target[field] for field in policy_fields):
+                                    policies.append(dict(target))
+                            elif any(queue.get(field) != defaults[field] for field in policy_fields):
+                                policies.append({"id": queue["id"], **defaults})
                         policies.extend(saved_by_id.values())
                         runtime.native_action_service.scheduler.configure_many(policies)
                     except QueueSchedulerError:
