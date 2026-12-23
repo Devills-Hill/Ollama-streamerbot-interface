@@ -2853,6 +2853,19 @@ class NativeActionGroupLifecycleTests(unittest.TestCase):
         self.assertIn("moving.forEach(a=>a.group=destination)", script)
         self.assertIn("No action definitions were deleted", script)
 
+ 
+class NativeActionGroupSaveAllTests(unittest.TestCase):
+    def test_group_lifecycle_exposes_save_all_for_multi_definition_drafts(self):
+        root = Path(webapp.__file__).parent
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("actions-save-all", page)
+        self.assertIn("const saveAllDrafts=async()=>", script)
+        self.assertIn("JSON.parse(JSON.stringify(state.actions))", script)
+        self.assertIn("expected_revision:state.revision", script)
+        self.assertIn("state.revision=response.revision", script)
+        self.assertIn("Saved "+'" + saved + "'+" definition(s)", script)
+
 
 class NativeActionGroupManagementTests(unittest.TestCase):
     def test_action_list_supports_group_filter_collapse_multiselect_and_bulk_management(self):
