@@ -266,3 +266,22 @@ After a fresh backend process starts, select **Preview interrupted transaction r
 Only when both mutable components are proven to match those targets does the preview offer **Finalize verified transaction**. Finalization requires the exact phrase FINALIZE_COORDINATED_RECOVERY and a fresh matching resolution ID. It changes only the transaction marker to completed; it does not replace either store, edit the trusted anchor, retry a component, resume delivery, or replay an action. A further backend restart is mandatory before normal operation.
 
 If either component is unavailable or does not match, resolution remains blocked. Do not retry the original apply or manually edit the marker. Preserve all component files and evidence; a component-specific recovery procedure must be designed and reviewed before any remaining replacement can be attempted. Legacy schema-1 markers have no immutable target fingerprints and cannot use this automated finalization path.
+
+
+## Preview-bound continuation of one incomplete component
+
+If interrupted-transaction inspection shows that exactly one mutable component does not match its immutable target, use **Preview single-component continuation** after a fresh backend process starts. Supply the same original audit archive, independently pinned checkpoint and outbox backup used for the original coordinated apply.
+
+The preview is deliberately narrow:
+
+- The trusted anchor must still match the original checkpoint.
+- Exclusive outbox ownership must be held and no checkpoint delivery may be in flight.
+- The archive, checkpoint and outbox backup must match the immutable transaction targets.
+- If the original plan retained the audit chain, its exact recorded fingerprint must still match; this workflow will not replace a component originally designated keep-existing.
+- If the original plan restored the audit chain, only that exact archive may be installed.
+- The outbox can be restored from the supplied backup only when the original transaction explicitly targeted that backup's document digest.
+- Exactly one component must be incomplete. If both differ, or the required replacement document is unavailable, continuation is blocked.
+
+When ready, the dashboard identifies the one component eligible for repair. The operator must type CONTINUE_COORDINATED_RECOVERY. The backend rechecks the full preview under the component locks and replaces only that one component. It records the component progress but deliberately leaves the transaction applying. Runtime and queues must remain stopped.
+
+After continuation, restart the backend. Then run **Preview interrupted transaction resolution** again. Finalization is allowed only after both components are independently proven to match their original targets; it changes only the transaction marker. If any write, evidence preservation or directory synchronization is uncertain, keep the application stopped and preserve every store and evidence file. Never retry a component merely because its progress marker was not advanced.
