@@ -6432,7 +6432,7 @@ void initialiseDashboardAccess();
    restoreEvidenceFilename=result.filename;
    createCandidateButton.hidden=true;
    if(restorePreviewButton){restorePreviewButton.hidden=false;restorePreviewButton.textContent="Validate repair candidate";}
-   if(restorePreviewResult)restorePreviewResult.textContent="Created "+result.filename+" in the private journal-recovery directory. Edit this candidate file manually to repair its JSON/schema, preserving the original .evidence file. Then select Validate repair candidate. The candidate is not active until a validated preview is explicitly confirmed.";
+   if(restorePreviewResult)restorePreviewResult.textContent="Created "+(result.relative_path||result.filename)+". Edit this candidate file manually to repair its JSON/schema, preserving the original .evidence file. Then select Validate repair candidate. The candidate is not active until a validated preview is explicitly confirmed.";
   }catch(error){
    if(restorePreviewResult)restorePreviewResult.textContent="Could not create repair candidate: "+error.message;
    createCandidateButton.disabled=false;
