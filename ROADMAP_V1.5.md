@@ -154,3 +154,14 @@ Twitch is the first direct provider and the reference implementation.
 - V1.3 records the original architectural direction for native Commands & Redeems.
 - V1.4 remains the delivery roadmap for completing the native Commands & Redeems subsystem using the existing Streamer.bot connection as its initial provider.
 - V1.5 is the follow-on roadmap for removing Streamer.bot as a mandatory dependency and adding direct platform providers. V1.5 does not imply that V1.4 is complete.
+
+
+## Readiness assessment — December 23, 2026
+
+- [x] Rechecked the V1.4 roadmap and current implementation before advancing the platform-independence work.
+- [x] Confirmed that V1.4 has a persisted Commands & Redeems profile model, authenticated profile save/delete and offline-preview APIs, a dashboard entry/editor, a typed command-event observer and subscription reconciliation through the existing Streamer.bot connection.
+- [x] Confirmed that the current command observer is intentionally observation-only. The documented Streamer.bot command event does not provide a verified invocation/delivery idempotency key; its root command ID identifies the command resource, not an individual invocation. Connecting it to public response delivery would therefore risk duplicate output and incorrect RNG retry behavior.
+- [x] Confirmed that reward discovery/dispatch is also not ready: no supported reward enumeration contract or validated redeem event schema is established in the current integration.
+- [ ] V1.4 automated tests and local/container validation remain unexecuted; controlled live-instance evidence is also outstanding. These are release gates, not reasons to fabricate provider contracts.
+- [ ] V1.5 implementation has not started. Do not remove or bypass the existing provider path yet. The next valid gate is to execute the committed V1.4 test batches and finish the provider-neutral event/capability contract inventory; then begin the direct Twitch adapter against current official API contracts, with Streamer.bot retained as an optional adapter until native parity is accepted.
+- [ ] No GitHub Actions were introduced or used.
