@@ -35,6 +35,28 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                          "channel_id": event.channel_id},
             },
         }
+    if event.event_type == "channel.raid":
+        data = event.data
+        if data.get("to_broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch raid event has an invalid target broadcaster.")
+        source_id = data.get("from_broadcaster_user_id")
+        source_login = data.get("from_broadcaster_user_login")
+        source_name = data.get("from_broadcaster_user_name")
+        viewers = data.get("viewers")
+        if (not all(isinstance(value, str) and value.strip()
+                    for value in (source_id, source_login, source_name))
+                or isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0):
+            raise ValueError("Normalized Twitch raid event has incomplete source identity or viewer count.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": "Raid",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "from_broadcaster": {"userId": source_id, "userLogin": source_login, "userName": source_name},
+                "to_broadcaster": {"userId": event.channel_id},
+                "viewers": viewers,
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id},
+            },
+        }
     if event.event_type in STREAM_EVENT_TYPES:
         expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
         if event.data.get("broadcaster_user_id") != event.channel_id:
@@ -167,6 +189,7 @@ class NativeTwitchProviderAdapter:
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
             Capability("stream.lifecycle", "supported", "EventSub stream.online and stream.offline subscriptions are enabled."),
             Capability("channel.follow", "supported", "EventSub channel.follow v2 uses the authorized moderator account."),
+            Capability("channel.raid", "supported", "EventSub channel.raid v1 is subscribed for the configured target broadcaster; Twitch requires no event-specific scope."),
             Capability("chat.moderation", "unsupported", "No moderation transport is enabled."),
         ]
 
