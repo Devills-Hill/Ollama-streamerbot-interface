@@ -1464,3 +1464,17 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add focused storage and dashboard/API regression tests.
 - [x] Reject boolean schema versions and non-string conflict policies; return bounded generic validation errors rather than echoing submitted data.
 - [ ] Run focused Python tests and browser-check preview rendering, cancel, apply and stale-revision behavior. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+ 
+### Native Actions — package integrity and import recovery — December 23, 2026
+
+- [x] Add canonical SHA-256 integrity checks to newly exported action-group packages.
+- [x] Verify package checksums during both preview and import; reject modified or malformed integrity metadata.
+- [x] Continue accepting legacy schema-v1 packages without checksums and label them as unverified rather than treating them as authenticated.
+- [x] Explain that checksums detect accidental modification, not publisher identity or malicious replacement.
+- [x] Add authenticated full-store backup export with a revision and integrity checksum.
+- [x] Automatically download a matching pre-import backup before applying a group import; abort if backup revision does not match the reviewed preview.
+- [x] Add integrity-checked, revision-guarded full-store restore with strict action validation, duplicate-ID rejection and atomic replacement.
+- [x] Add dashboard recovery controls with explicit confirmation and a 5 MiB file limit.
+- [x] Raise request-body limits only for package preview/import and restore routes, retaining bounded limits and the existing 64 KiB default elsewhere.
+- [x] Add regression coverage for checksum tampering, legacy compatibility, backup generation, restore integrity, stale revisions and UI/API wiring.
+- [ ] Run focused Python tests and browser-check package checksum failures, backup download, restore confirmation and stale-revision handling. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
