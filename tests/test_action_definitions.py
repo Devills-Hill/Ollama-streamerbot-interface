@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from action_definitions import ActionDefinitionStore, validate_action_definition
+
+
+def sample_action():
+    return {
+        "schema_version": 1, "id": "welcome", "name": "Welcome", "group": "Chat",
+        "description": "A safe draft workflow", "enabled": False,
+        "options": {"enabled": False, "concurrent": False, "always_run": False,
+                    "exclude_from_history": False, "random_weight": 2, "queue": "default"},
+        "triggers": [{"id": "chat-trigger", "type": "chat.message", "enabled": True,
+                      "config": {"contains": "!hello"}}],
+        "subactions": [
+            {"id": "delay-1", "type": "delay", "enabled": True,
+             "name": "Wait", "config": {"milliseconds": 250}},
+            {"id": "random-1", "type": "random.number", "enabled": True,
+             "name": "Pick", "config": {"minimum": 1, "maximum": 10}},
+        ],
+    }
+
+
+class ActionDefinitionTests(unittest.TestCase):
+    def test_normalizes_defaults_and_preserves_order(self):
+        action = validate_action_definition(sample_action())
+        self.assertEqual(action["id"], "welcome")
+        self.assertEqual([step["id"] for step in action["subactions"]], ["delay-1", "random-1"])
+        self.assertEqual(action["options"]["queue"], "default")
+
+    def test_rejects_unknown_trigger_and_subaction_types(self):
+        action = sample_action()
+        action["triggers"][0]["type"] = "arbitrary.python"
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action = sample_action()
+        action["subactions"][0]["type"] = "shell.execute"
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+    def test_rejects_unbounded_or_invalid_delay_and_random_bounds(self):
+        action = sample_action()
+        action["subactions"][0]["config"]["milliseconds"] = 3_600_001
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action = sample_action()
+        action["subactions"][1]["config"] = {"minimum": 10, "maximum": 1}
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+    def test_rejects_duplicate_nested_ids_and_unknown_fields(self):
+        action = sample_action()
+        action["subactions"][1]["id"] = action["subactions"][0]["id"]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action = sample_action()
+        action["arbitrary"] = "not accepted"
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+    def test_store_revision_checked_create_update_delete(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            initial = store.snapshot()
+            self.assertEqual(initial["revision"], 0)
+            created = store.save(sample_action(), 0)
+            self.assertEqual(created["revision"], 1)
+            updated_action = sample_action()
+            updated_action["name"] = "Welcome updated"
+            updated = store.save(updated_action, 1)
+            self.assertEqual(updated["revision"], 2)
+            self.assertEqual(updated["actions"][0]["name"], "Welcome updated")
+            with self.assertRaises(RuntimeError):
+                store.save(sample_action(), 1)
+            deleted = store.delete("welcome", 2)
+            self.assertEqual(deleted["revision"], 3)
+            self.assertEqual(deleted["actions"], [])
+
+    def test_store_rejects_corrupt_document(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            path.write_text(json.dumps({"schema_version": 99, "revision": 0, "actions": []}))
+            with self.assertRaises(ValueError):
+                ActionDefinitionStore(path).snapshot()
+
+
+if __name__ == "__main__":
+    unittest.main()
