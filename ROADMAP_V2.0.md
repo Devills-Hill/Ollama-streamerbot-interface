@@ -3138,3 +3138,8 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Display the exact pre-restore active-journal backup filename, size and SHA-256 in the recovery dashboard after successful installation, so operators can locate and verify both forensic copies.
 
 - [x] Add a dashboard regression check for the displayed active-backup filename, byte size and SHA-256 after restoration.
+
+
+- [x] Make active-journal forensic backup creation failure-safe: remove an incomplete file when a write fails before all bytes are written, while retaining a fully written file if fsync reports uncertain durability.
+- [x] Add fault-injection regression coverage proving a partial backup is cleaned up and the active journal plus original evidence remain unchanged.
+- [ ] Execute journal restore fault-injection tests locally, including file-fsync and directory-fsync failures; verify uncertain fully-written backups are retained for operator inspection. No GitHub Actions.
