@@ -18,6 +18,42 @@ class QueuePolicyStoreTests(unittest.TestCase):
             store.save(first)
             self.assertEqual(store.snapshot()["queues"][0]["action_capacity_percent"],35)
 
+    def test_replace_all_atomically_replaces_complete_policy_set(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store=QueuePolicyStore(Path(directory)/"policies.json")
+            original={"id":"default","capacity":100,"workers":4,"action_capacity_percent":25,"action_worker_percent":50}
+            store.save(original)
+            replacement={"id":"alerts","capacity":40,"workers":2,"action_capacity_percent":30,"action_worker_percent":60}
+            result=store.replace_all([replacement])
+            self.assertEqual(result,{"schema_version":1,"queues":[replacement]})
+            self.assertEqual(store.snapshot(),result)
+
+    def test_replace_all_rejects_invalid_batch_without_changing_saved_policies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"policies.json"
+            store=QueuePolicyStore(path)
+            original={"id":"default","capacity":100,"workers":4,"action_capacity_percent":25,"action_worker_percent":50}
+            store.save(original)
+            before=path.read_bytes()
+            invalid={"id":"alerts","capacity":40,"workers":2,"action_capacity_percent":True,"action_worker_percent":60}
+            with self.assertRaises(ValueError):
+                store.replace_all([invalid])
+            self.assertEqual(path.read_bytes(),before)
+            self.assertEqual(store.snapshot()["queues"],[original])
+
+    def test_replace_all_failed_atomic_replace_preserves_previous_document(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"policies.json"
+            store=QueuePolicyStore(path)
+            original={"id":"default","capacity":100,"workers":4,"action_capacity_percent":25,"action_worker_percent":50}
+            store.save(original)
+            before=path.read_bytes()
+            with patch("queue_policy_store.os.replace",side_effect=OSError("simulated replace failure")):
+                with self.assertRaises(OSError):
+                    store.replace_all([])
+            self.assertEqual(path.read_bytes(),before)
+            self.assertEqual(store.snapshot()["queues"],[original])
+
     def test_rejects_boolean_and_out_of_range_values(self):
         with tempfile.TemporaryDirectory() as directory:
             store=QueuePolicyStore(Path(directory)/"policies.json")
