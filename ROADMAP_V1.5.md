@@ -904,3 +904,4 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] Runtime status and capability dashboard presentation still needs native-provider-specific labels; some older dashboard copy is compatibility-oriented.
 - [ ] Native command/redeem event schemas, chat command parsing, follow/subscription/raid/reward triggers, timer triggers, offline-trigger safety semantics and complete Actions sub-action output execution remain open.
 - [ ] Tests are committed but not executed in this remote session. Perform local unit tests, container build, browser interaction and controlled native Twitch acceptance before enabling this mode on a live channel. No GitHub Actions.
+- [x] Reject clearing or replacing the broadcaster identity with non-numeric text while native Twitch mode is selected.
