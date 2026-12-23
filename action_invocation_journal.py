@@ -74,6 +74,36 @@ def _validate_document(doc: Any, max_records: int = MAX_RECORDS) -> dict[str, An
                 raise ValueError("Invocation acknowledgement timestamp is out of order.")
     return doc
 
+def _inspect_interrupted_restore_temps(directory: Path) -> dict[str, Any]:
+    """Report orphaned restore temp files without opening, deleting or promoting them."""
+    found = []
+    try:
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                if not (entry.name.startswith(".action-invocations-restore-")
+                        and entry.name.endswith(".tmp")):
+                    continue
+                try:
+                    info = entry.stat(follow_symlinks=False)
+                    if not stat.S_ISREG(info.st_mode):
+                        category = "not_regular"
+                        size = None
+                    elif info.st_size > MAX_BYTES:
+                        category = "oversized"
+                        size = info.st_size
+                    else:
+                        category = "unverified"
+                        size = info.st_size
+                except OSError:
+                    category, size = "unavailable", None
+                found.append({"filename": entry.name, "size_bytes": size, "category": category})
+                if len(found) >= 16:
+                    break
+    except OSError:
+        return {"status": "unavailable", "count": 0, "items": []}
+    return {"status": "detected" if found else "clear", "count": len(found), "items": found}
+
+
 class ActionInvocationJournal:
     """Atomic bounded state journal. Stores metadata only, never arguments or configs."""
 
@@ -84,6 +114,7 @@ class ActionInvocationJournal:
         self.max_records = max_records
         self._lock = threading.RLock()
         self._recovery = self.reconcile_startup()
+        self._recovery["orphaned_restore_temps"] = _inspect_interrupted_restore_temps(self.path.parent)
         self._recovery["initialization_complete"] = True
         self._recovery["initialized_at"] = _now()
 
