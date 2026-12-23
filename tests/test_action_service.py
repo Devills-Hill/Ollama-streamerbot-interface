@@ -730,3 +730,28 @@ class NativeModerationBanExecutorTests(unittest.TestCase):
 
     def test_unban_uses_verified_event_actor_without_user_supplied_target(self):
         self._run_operation("moderation.unban")
+
+
+class NativeActionServiceHealthTests(unittest.TestCase):
+    def test_health_snapshot_exposes_scheduler_and_history_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(definition(), 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            try:
+                job_id = service.submit("native-test", safety_check=lambda: True)
+                deadline = time.monotonic() + 2
+                snapshot = service.health_snapshot()
+                while time.monotonic() < deadline:
+                    snapshot = service.health_snapshot()
+                    if snapshot["scheduler"]["retained_job_counts"].get("completed"):
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(snapshot["scheduler"]["status"], "running")
+                self.assertEqual(snapshot["scheduler"]["queue_count"], 1)
+                self.assertEqual(snapshot["scheduler"]["retained_job_counts"].get("completed"), 1)
+                self.assertEqual(snapshot["history"]["status"], "healthy")
+                self.assertEqual(snapshot["history"]["write_attempts"], 1)
+            finally:
+                service.shutdown(wait=True)
+            self.assertEqual(service.health_snapshot()["scheduler"]["status"], "stopped")
