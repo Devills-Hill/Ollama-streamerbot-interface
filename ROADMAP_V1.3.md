@@ -1,3 +1,14 @@
+## Latest field-level traceability audit — `Elgato.WaveLinkDisconnected`
+
+- Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/wave-link-disconnected
+- Documentation explicitly states **No Schema Available**. The client example only subscribes and logs `event.source`, `event.type` and `data`.
+- No payload properties, required fields, primitive types, nullability or identity roles are documented. The exact-source contract ignores the entire data object and remains opaque, silent and non-reactive.
+- Disconnection state/time/duration, reason, error, Wave Link instance identity/version, device or input/output identity, audio routing, channel, mix, profile, filter, effect, level, volume, mute state, settings, network/address details, owner/user/broadcaster, content, timestamp and all other payload facts remain unknown.
+- Elgato Action trigger variables, generated JSONSchemaFaker examples and sibling event contracts are not WebSocket payload schema.
+- Regression assertions cover absent schema metadata, whole-payload suppression, generated-example/sibling-contract separation, adversarial disconnection/reason/error/device/audio/routing/network/identity/content values, malformed/null inputs, public-reaction suppression and exact-source isolation. Tests were added but not executed; no live packet acceptance is claimed.
+- [x] `Elgato.WaveLinkDisconnected` — field-level schema traceability refreshed as a safe opaque disposition.
+- Next sequential field-level audit: `Elgato.WaveLinkFilterAdded`.
+
 ## Latest field-level traceability audit — `Elgato.WaveLinkConnected`
 
 - Official WebSocket event page: https://docs.streamer.bot/api/websocket/events/elgato/wave-link-connected
