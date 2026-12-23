@@ -2616,3 +2616,14 @@ class ActionsSubactionOrganizationTests(unittest.TestCase):
         self.assertIn('const regenerateIds=node=>', source)
         self.assertIn('node.children.forEach(regenerateIds)', source)
         self.assertIn('items.splice(index+1,0,clone)', source)
+
+
+class ActionsSubactionDragDropTests(unittest.TestCase):
+    def test_subaction_drag_drop_reorders_only_within_current_parent_sequence(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('dragHandle.draggable=true', source)
+        self.assertIn('event.dataTransfer.setData("text/plain",String(index))', source)
+        self.assertIn('event.stopPropagation()', source)
+        self.assertIn('const moved=items.splice(from,1)[0]', source)
+        self.assertIn('items.splice(destination,0,moved)', source)
+        self.assertIn('Keyboard users can use the move buttons.', source)
