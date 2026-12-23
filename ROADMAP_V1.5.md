@@ -1490,3 +1490,13 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add Cancel behavior that discards the pending backup without mutating definitions.
 - [x] Add storage tests for checksum failures, stale revisions and no-mutation preview behavior, plus dashboard/API workflow checks.
 - [ ] Run focused Python tests and browser-check valid/invalid backups, preview/cancel, restore confirmation and stale-revision handling. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
+
+### Native Actions — synthetic trigger match tester — December 23, 2026
+
+- [x] Add an authenticated trigger-test endpoint that validates a bounded normalized synthetic event and resolves the selected saved action/trigger.
+- [x] Reuse the production trigger matcher for exact filter behavior, including chat, follow, subscription, raid, reward and lifecycle trigger types.
+- [x] Keep the operation preview-only: no delivery ID, deduplication mutation, queue submission, execution, or provider side effect.
+- [x] Add a per-trigger editor control that lets the operator supply synthetic event data and displays match/no-match feedback.
+- [x] Explicitly explain that the test never queues or executes the action.
+- [x] Add regression coverage for matcher behavior and ensure the API route cannot invoke execution.
+- [ ] Run focused router/webapp tests and browser-check event fixtures, invalid JSON, matching/non-matching results and disabled-trigger behavior. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
