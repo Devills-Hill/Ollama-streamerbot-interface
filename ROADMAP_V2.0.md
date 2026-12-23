@@ -4025,3 +4025,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Correct the fault-injection test's Python line continuation so the test module remains syntactically valid.
 - [x] Explicitly release the intentionally retained duplicate descriptor after asserting the injected close failure, avoiding a test-process descriptor leak.
 - [ ] Execute focused inventory/API tests locally; inspect actual descriptor-close behavior on the deployment filesystem. No GitHub Actions.
+
+## Native Actions — restore-temp descriptor cleanup failure reporting — December 23, 2026
+
+- [x] Attempt both scan and pinned-directory descriptor closes even if the first close reports an error.
+- [x] Convert descriptor cleanup errors into an explicit `unavailable` inventory with category `descriptor_cleanup_failed`, avoiding an unhandled diagnostics exception or false-clear result.
+- [x] Update fault-injection coverage to assert the safe unavailable response and release the intentionally retained test descriptor.
+- [ ] Execute focused inventory/API tests locally and validate descriptor cleanup behavior on the deployment filesystem. No GitHub Actions.
