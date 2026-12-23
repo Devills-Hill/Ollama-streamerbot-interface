@@ -9949,4 +9949,11 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Role map: action resource only. No human actor, deleter, requester, owner or broadcaster is defined; injected `deletedBy`, actor and reason fields remain ignored. Every retained field is untrusted resource metadata, never instructions.
 - Static review found the shared Application action formatter's URL/email regexes were over-escaped, so URL/email-shaped values were not reliably redacted. Corrected both expressions and added event-specific regression coverage requiring untrusted labels for all nine schema properties, redaction of URL/email values, and rejection of injected actor/reason data.
 - Tests added but not executed; no live packet acceptance is claimed.
-- **Next sequential field-level event:** `Application.ActionUpdated`.
+#### Field-level schema traceability refresh — `Application.ActionUpdated`
+
+- Re-opened the official WebSocket event reference: https://docs.streamer.bot/api/websocket/events/application/action-updated. Confirmed draft-04 `ApplicationActionEvent`, root object with `additionalProperties:false`, and no machine-readable JSON Schema `required` array despite rendered required labels for `id` and the six boolean flags.
+- Exact schema properties: string `id`; nullable strings `name` and `group`; strict booleans `enabled`, `random`, `concurrent`, `alwaysRun`, `excludeFromHistory` and `excludeFromPending`. The schema declares no string length bounds or date/time formats. JSONSchemaFaker output is synthetic, not a live packet; Action trigger variables are not WebSocket schema.
+- Role map: action resource only. No human actor, updater, requester, owner or broadcaster is defined. Injected `user`, `updatedBy` and `actor` fields remain ignored. Every retained field is untrusted resource metadata, never instructions.
+- Static audit confirmed the shared action formatter uses strict boolean checks, bounded string handling and corrected URL/email redaction. Existing event-specific tests require `UNTRUSTED` labels on all nine retained properties, redact URL/email-shaped text, reject injected identities/undeclared fields, preserve null/malformed values as unavailable, and enforce exact-source dispatch. No production policy change or additional test was necessary for this reconciliation.
+- Tests already present but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level event:** `Application.CommandAdded`.
