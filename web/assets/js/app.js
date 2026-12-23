@@ -5415,7 +5415,7 @@ void initialiseDashboardAccess();
  };
  const copyEditorItem=(kind,item,items,index,cut=false)=>{
   state.clipboard={kind,mode:cut?"cut":"copy",item:JSON.parse(JSON.stringify(item))};
-  if(cut){items.splice(index,1);if(kind==="subaction"){const action=selected();if(action)pruneSubactionSelections(action)}markDirty();renderDetail();status(kind==="trigger"?"Trigger cut. Paste it into another action or position.":"Sub-action cut with its nested children. Paste it into another position.");}
+  if(cut){if(kind==="subaction")clearInsertionTargetIfRemoved(item);items.splice(index,1);if(kind==="subaction"){const action=selected();if(action)pruneSubactionSelections(action)}markDirty();renderDetail();status(kind==="trigger"?"Trigger cut. Paste it into another action or position.":"Sub-action cut with its nested children. Paste it into another position.");}
   else{refreshClipboardControls();status(kind==="trigger"?"Trigger copied. Paste is available for trigger rows.":"Sub-action copied with its nested groups. Paste is available for sub-action rows.");}
  };
  const pasteEditorItem=(kind,items,index)=>{
@@ -5445,6 +5445,18 @@ void initialiseDashboardAccess();
  const clearInsertionTarget=()=>{state.targetElseId=null;state.targetGroupId=null;state.targetActionId=null};
  const clearEditorSelections=()=>{state.selectedTriggerIds.clear();state.selectedSubactionIds.clear();state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true};
  const findNestedStep=(items,id)=>{for(const step of items||[]){if(step.id===id)return step;const found=findNestedStep(step.children,id)||findNestedStep(step.else_children,id);if(found)return found}return null};
+ const validateInsertionTarget=action=>{
+  if(!state.targetElseId&&!state.targetGroupId)return true;
+  if(state.targetActionId!==action.id){clearInsertionTarget();return false}
+  const target=findNestedStep(action.subactions,state.targetElseId||state.targetGroupId);
+  const valid=state.targetElseId?target?.type==="condition":Boolean(target&&Array.isArray(target.children));
+  if(!valid)clearInsertionTarget();
+  return valid;
+ };
+ const clearInsertionTargetIfRemoved=item=>{
+  const targetId=state.targetElseId||state.targetGroupId;
+  if(targetId&&findNestedStep([item],targetId))clearInsertionTarget();
+ };
  const consumeInsertionTarget=action=>{
   let target=action.subactions;
   const elseId=state.targetElseId,groupId=state.targetGroupId,targetActionId=state.targetActionId;
@@ -5485,8 +5497,7 @@ void initialiseDashboardAccess();
   const liveTriggers=new Set(collectIds(restored.triggers||[],"trigger",[]));
   state.selectedTriggerIds.forEach(id=>{if(!liveTriggers.has(id))state.selectedTriggerIds.delete(id)});
   pruneSubactionSelections(restored);
-  if(state.targetElseId){const target=findNestedStep(restored.subactions,state.targetElseId);if(target?.type!=="condition")state.targetElseId=null}
-  if(state.targetGroupId){const target=findNestedStep(restored.subactions,state.targetGroupId);if(!target||!Array.isArray(target.children))state.targetGroupId=null}
+  validateInsertionTarget(restored);
   state.lastSnapshot=JSON.stringify(restored);state.dirty=true;
   refreshBulkControls();updateUndoRedo();render();status(source+" applied. Save action to persist the restored draft.");
  };
@@ -5668,7 +5679,7 @@ void initialiseDashboardAccess();
      items.splice(index+1,0,clone);markDirty();renderDetail();
      status("Sub-action duplicated, including true and else branches, with fresh IDs.");
     });
-    remove.addEventListener("click",()=>{items.splice(index,1);pruneSubactionSelections(a);markDirty();renderDetail()});
+    remove.addEventListener("click",()=>{clearInsertionTargetIfRemoved(step);items.splice(index,1);pruneSubactionSelections(a);markDirty();renderDetail()});
     const enabled=make("input");enabled.type="checkbox";enabled.checked=step.enabled;const label=make("label","Enabled ");label.prepend(enabled);controls.append(label);enabled.addEventListener("change",()=>{step.enabled=enabled.checked;markDirty()});
     row.append(controls);
     const stepWeight=make("input");stepWeight.type="number";stepWeight.min="1";stepWeight.max="1000000";stepWeight.value=String(step.weight||1);stepWeight.setAttribute("aria-label","Random group child weight");stepWeight.addEventListener("change",()=>{step.weight=Number(stepWeight.value);markDirty()});row.append(make("label","Selection weight "),stepWeight);
