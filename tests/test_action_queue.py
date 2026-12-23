@@ -163,6 +163,34 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             self.scheduler.submit("a", lambda cancel: None, queue_id="missing")
 
 
+class QueueDiagnosticTests(unittest.TestCase):
+    def test_terminal_native_outcomes_are_eligible_for_retention_pruning(self):
+        from action_queue import MAX_RETAINED_JOB_RECORDS, _Job
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        try:
+            with scheduler._condition:
+                for index in range(MAX_RETAINED_JOB_RECORDS):
+                    job = _Job(str(index), "default", "action", lambda cancel: None, time.monotonic())
+                    job.status = "unsupported" if index % 2 else "timed_out"
+                    scheduler._jobs[job.job_id] = job
+                scheduler._prune_job_records_locked()
+                self.assertEqual(len(scheduler._jobs), MAX_RETAINED_JOB_RECORDS)
+                self.assertNotIn("0", scheduler._jobs)
+        finally:
+            scheduler.shutdown(wait=True)
+
+    def test_active_job_snapshot_has_timing_fields(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        try:
+            scheduler.pause()
+            job_id = scheduler.submit("waiting", lambda cancel: None)
+            job = next(item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id)
+            self.assertIsInstance(job["submitted_at_monotonic"], (int, float))
+            self.assertIsNone(job["started_at_monotonic"])
+        finally:
+            scheduler.shutdown(wait=True)
+
+
 if __name__ == "__main__":
     unittest.main()
 
