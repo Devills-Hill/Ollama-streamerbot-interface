@@ -65,6 +65,42 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_native_chat_send_rejects_oversized_interpolated_twitch_message(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "send", "type": "chat.send", "enabled": True,
+                "name": "Bounded send", "config": {"message": "${payload}", "platform": "twitch"},
+            }]
+            store.save(item, 0)
+            calls = []
+            def sender(message, safety_check):
+                calls.append(message)
+                return DeliveryResult("twitch", message.platform, "sent")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=sender,
+            )
+            try:
+                job_id = service.submit(
+                    "native-test", safety_check=lambda: True,
+                    context=ExecutionContext(arguments={"payload": "x" * 501}),
+                )
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(job["status"], "failed")
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
+
     def test_native_chat_send_fails_closed_when_delivery_is_unknown(self):
         from provider_contracts import DeliveryResult
         with tempfile.TemporaryDirectory() as directory:
