@@ -23,6 +23,150 @@ class RecoveryAuditIntegrityError(ValueError):
     pass
 
 
+
+class RecoveryAuditAnchorStore:
+    """Durable monotonic mirror of an operator/receiver-trusted checkpoint.
+
+    Keep this file separate from both the audit chain and delivery outbox so
+    restoring either store alone cannot roll back the remembered chain head.
+    Retain an exported copy outside the application data directory as well.
+    """
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    def _read_locked(self) -> dict | None:
+        try:
+            before = self.path.lstat()
+        except FileNotFoundError:
+            return None
+        if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor path is unsafe.")
+        if stat.S_IMODE(before.st_mode) & 0o077 or before.st_size > 8192:
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor permissions or size are unsafe.")
+        fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            opened = os.fstat(fd)
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint anchor changed before reading.")
+            payload = os.read(fd, 8193)
+            after = os.fstat(fd)
+            if len(payload) != opened.st_size or len(payload) > 8192 or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint anchor changed during reading.")
+        finally:
+            os.close(fd)
+        try:
+            document = json.loads(payload)
+            if not isinstance(document, dict) or set(document) != {"schema_version", "checkpoint", "pinned_at"}:
+                raise ValueError
+            if type(document["schema_version"]) is not int or document["schema_version"] != 1:
+                raise ValueError
+            _parse_anchor_timestamp(document["pinned_at"])
+            checkpoint = document["checkpoint"]
+            if not isinstance(checkpoint, dict) or set(checkpoint) != {"schema_version", "sequence", "head", "created_at", "checkpoint_id"}:
+                raise ValueError
+            sequence = checkpoint["sequence"]
+            if type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1 or type(sequence) is not int or not 0 <= sequence <= MAX_RECORDS:
+                raise ValueError
+            for key in ("head", "checkpoint_id"):
+                if not isinstance(checkpoint[key], str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint[key]):
+                    raise ValueError
+            _parse_anchor_timestamp(checkpoint["created_at"])
+            unsigned = {key: checkpoint[key] for key in ("schema_version", "sequence", "head", "created_at")}
+            if hashlib.sha256(_canonical(unsigned)).hexdigest() != checkpoint["checkpoint_id"]:
+                raise ValueError
+        except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor document is invalid.") from exc
+        return document
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            document = self._read_locked()
+        return {
+            "status": "pinned" if document else "not_pinned",
+            "sequence": document["checkpoint"]["sequence"] if document else None,
+            "head": document["checkpoint"]["head"] if document else None,
+            "checkpoint_id": document["checkpoint"]["checkpoint_id"] if document else None,
+            "pinned_at": document["pinned_at"] if document else None,
+        }
+
+    def verify(self, audit_store: "RecoveryAuditStore") -> dict:
+        with self._lock:
+            document = self._read_locked()
+        if document is None:
+            return {"status": "not_pinned", "matched": True, "sequence": None}
+        result = audit_store.verify_checkpoint(document["checkpoint"])
+        return {
+            "status": "verified" if result["matched"] else "mismatch",
+            "matched": result["matched"],
+            "sequence": document["checkpoint"]["sequence"],
+            "current_sequence": result["current_sequence"],
+            "checkpoint_id": document["checkpoint"]["checkpoint_id"],
+        }
+
+    def pin(self, checkpoint: dict, audit_store: "RecoveryAuditStore") -> dict:
+        verified = audit_store.verify_checkpoint(checkpoint)
+        if verified["matched"] is not True:
+            raise RecoveryAuditIntegrityError("Checkpoint does not match the active recovery audit chain.")
+        with self._lock:
+            current = self._read_locked()
+            sequence = checkpoint["sequence"]
+            if current is not None:
+                previous = current["checkpoint"]
+                if sequence < previous["sequence"]:
+                    raise RecoveryAuditIntegrityError("A checkpoint anchor cannot move backwards.")
+                if sequence == previous["sequence"]:
+                    if checkpoint["head"] != previous["head"]:
+                        raise RecoveryAuditIntegrityError("A checkpoint anchor cannot fork at the same sequence.")
+                    return self.snapshot()
+            document = {
+                "schema_version": 1,
+                "checkpoint": dict(checkpoint),
+                "pinned_at": datetime.now(timezone.utc).isoformat(),
+            }
+            encoded = _canonical(document) + b"\\n"
+            if len(encoded) > 8192:
+                raise ValueError("Recovery checkpoint anchor exceeds its size limit.")
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            temp = self.path.with_name(self.path.name + "." + os.urandom(8).hex() + ".tmp")
+            fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                view = memoryview(encoded)
+                while view:
+                    written = os.write(fd, view)
+                    if written <= 0:
+                        raise OSError("Recovery checkpoint anchor write was incomplete.")
+                    view = view[written:]
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            try:
+                os.replace(temp, self.path)
+                directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+                        raise OSError("Recovery checkpoint anchor parent is unsafe.")
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            finally:
+                try:
+                    temp.unlink()
+                except FileNotFoundError:
+                    pass
+            return self.snapshot()
+
+
+def _parse_anchor_timestamp(value: str) -> datetime:
+    if not isinstance(value, str) or not 1 <= len(value) <= 64:
+        raise ValueError("Invalid checkpoint anchor timestamp.")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("Checkpoint anchor timestamp must include a timezone.")
+    return parsed
+
+
 class RecoveryAuditStore:
     """Append-only, independently stored hash chain; never silently repairs a damaged tail."""
 
