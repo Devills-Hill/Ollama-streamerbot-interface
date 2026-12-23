@@ -6190,6 +6190,31 @@ void initialiseDashboardAccess();
   }catch(error){if(auditArchiveStatus)auditArchiveStatus.textContent="Archive preview failed: "+error.message}
   finally{auditArchivePreviewButton.disabled=false}
  });
+ const coordinatedRecoveryPreviewButton=$("actions-recovery-coordinated-preview");
+ const coordinatedRecoveryStatus=$("actions-recovery-coordinated-status");
+ const coordinatedRecoveryResult=$("actions-recovery-coordinated-result");
+ coordinatedRecoveryPreviewButton?.addEventListener("click",async()=>{
+  if(!auditArchiveFile?.files?.length||!checkpointInput?.value.trim()||!outboxInput?.value.trim()){
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Select an audit archive, provide the independently pinned checkpoint, and paste the outbox backup above.";
+   return;
+  }
+  coordinatedRecoveryPreviewButton.disabled=true;
+  if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Validating the audit archive, trusted anchor and outbox backup together…";
+  if(coordinatedRecoveryResult)coordinatedRecoveryResult.textContent="";
+  try{
+   const archive=JSON.parse(await auditArchiveFile.files[0].text());
+   const checkpoint=JSON.parse(checkpointInput.value);
+   const outbox_backup=JSON.parse(outboxInput.value);
+   const response=await api("/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview",{
+    method:"POST",body:JSON.stringify({archive,checkpoint,outbox_backup})
+   });
+   const preview=response.preview;
+   if(coordinatedRecoveryResult)coordinatedRecoveryResult.textContent=JSON.stringify(preview,null,2);
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Coordinated preview ready · audit: "+preview.plan.audit_chain+" · anchor: verified and retained · outbox: "+preview.plan.checkpoint_outbox+" · pending: "+preview.plan.pending_checkpoint_reconciliation+". Read-only; no files changed and no actions replayed.";
+  }catch(error){
+   if(coordinatedRecoveryStatus)coordinatedRecoveryStatus.textContent="Coordinated recovery preview blocked: "+error.message;
+  }finally{coordinatedRecoveryPreviewButton.disabled=false}
+ });
  auditArchiveRestoreButton?.addEventListener("click",async()=>{
   if(!validatedAuditArchivePreview)return;
   if(!window.confirm("Replace the damaged local recovery audit chain with this archive? The archive must contain the independently pinned checkpoint. The current audit file will first be preserved as forensic evidence. No action will be replayed. The backend MUST be restarted before normal operation."))return;
