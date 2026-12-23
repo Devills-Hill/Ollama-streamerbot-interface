@@ -381,15 +381,37 @@ class NativeActionService:
         for job in jobs:
             status = job.get("status", "unknown")
             counts[status] = counts.get(status, 0) + 1
+        now = time.monotonic()
+        pending_ages = [max(0.0, now - job["submitted_at_monotonic"]) for job in jobs if job.get("status") == "pending"]
+        running_ages = [max(0.0, now - job["started_at_monotonic"]) for job in jobs if job.get("status") == "running" and isinstance(job.get("started_at_monotonic"), (int, float))]
+        pending_total = sum(item.get("pending", 0) for item in queues)
+        running_total = sum(item.get("running", 0) for item in queues)
+        workers_alive = sum(1 for worker in self.scheduler._workers if worker.is_alive())
+        retained = len(jobs)
         with self._scheduler_lock:
             scheduler_status = "stopped" if self._scheduler_stopped else "running"
+        degraded_reasons = []
+        if pending_ages and max(pending_ages) >= 120: degraded_reasons.append("pending_jobs_over_120_seconds")
+        if running_ages and max(running_ages) >= 300: degraded_reasons.append("running_jobs_over_300_seconds")
+        if workers_alive < len(self.scheduler._workers) and scheduler_status == "running": degraded_reasons.append("worker_threads_unavailable")
+        if retained >= 1800: degraded_reasons.append("job_retention_near_capacity")
         return {
             "scheduler": {
-                "status": scheduler_status,
+                "status": "degraded" if degraded_reasons else scheduler_status,
+                "lifecycle": scheduler_status,
+                "degraded_reasons": degraded_reasons,
                 "queue_count": len(queues),
-                "pending_jobs": sum(item.get("pending", 0) for item in queues),
-                "running_jobs": sum(item.get("running", 0) for item in queues),
+                "pending_jobs": pending_total,
+                "running_jobs": running_total,
                 "paused_queues": sum(1 for item in queues if item.get("paused") is True),
+                "oldest_pending_age_seconds": round(max(pending_ages, default=0.0), 3),
+                "oldest_running_age_seconds": round(max(running_ages, default=0.0), 3),
+                "pending_over_120_seconds": sum(1 for age in pending_ages if age >= 120),
+                "running_over_300_seconds": sum(1 for age in running_ages if age >= 300),
+                "worker_threads_alive": workers_alive,
+                "worker_threads_expected": len(self.scheduler._workers),
+                "retained_job_records": retained,
+                "retention_capacity": 2000,
                 "retained_job_counts": counts,
             },
             "history": self.engine.history_health(),
