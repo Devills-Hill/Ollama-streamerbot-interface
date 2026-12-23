@@ -61,3 +61,42 @@ class TwitchModerationClientTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TwitchPermanentBanTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "moderator-1", "scopes": [MODERATION_SCOPE]
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "broadcaster-1", self.oauth, session=self.session)
+
+    def test_permanent_ban_verifies_full_response_identity(self):
+        self.session.post.return_value = FakeResponse(200, {"data": [{
+            "broadcaster_id": "broadcaster-1", "moderator_id": "moderator-1", "user_id": "target-1"
+        }]})
+        result = self.client.ban_user("target-1", "Repeated harassment")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.post.call_args.kwargs["json"],
+                         {"data": {"user_id": "target-1", "reason": "Repeated harassment"}})
+        self.assertIn("moderator_id=moderator-1", self.session.post.call_args.args[0])
+
+    def test_unban_requires_no_content_success(self):
+        self.session.delete.return_value = FakeResponse(204)
+        result = self.client.unban_user("target-1")
+        self.assertEqual(result.status, "sent")
+        self.assertIn("user_id=target-1", self.session.delete.call_args.args[0])
+        self.assertIn("moderator_id=moderator-1", self.session.delete.call_args.args[0])
+
+    def test_unban_unexpected_success_body_is_not_accepted(self):
+        self.session.delete.return_value = FakeResponse(200, {"data": []})
+        self.assertEqual(self.client.unban_user("target-1").status, "permanent_failure")
+
+    def test_permanent_ban_timeout_is_ambiguous(self):
+        import requests
+        self.session.post.side_effect = requests.Timeout()
+        self.assertEqual(self.client.ban_user("target-1").status, "unknown")
