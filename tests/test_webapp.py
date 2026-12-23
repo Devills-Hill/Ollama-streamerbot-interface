@@ -59,6 +59,18 @@ class DashboardActivityTests(unittest.TestCase):
 
 
 
+
+    def test_actions_editor_supports_trigger_step_configuration_and_nested_groups(self):
+        root = Path(__file__).resolve().parents[1] / "web"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        script = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="actions-add-group"', html)
+        self.assertIn('id="actions-add-trigger"', html)
+        self.assertIn('Apply trigger config', script)
+        self.assertIn('Apply step config', script)
+        self.assertIn('Choose children randomly (weighted)', script)
+        self.assertIn('state.targetGroupId', script)
+
 class NativeActionsEditorTests(unittest.TestCase):
     def test_editor_exposes_definition_crud_and_typed_workflow_controls(self):
         root = Path(__file__).resolve().parents[1] / "web"
@@ -2279,3 +2291,13 @@ class CommandRedeemEditorContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+    def test_action_step_weights_are_bounded_and_round_trip(self):
+        action = sample_action()
+        action["subactions"][0]["weight"] = 7
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["subactions"][0]["weight"], 7)
+        action["subactions"][0]["weight"] = 0
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+
