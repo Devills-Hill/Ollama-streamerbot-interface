@@ -331,11 +331,64 @@ class ActionExecutionEngine:
                     progress_callback(progress)
                 except Exception:
                     logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
-            if step_type == "group":
+            if step_type in {"group", "condition"}:
                 config = step.get("config", {})
                 children = step.get("children", [])
                 if not isinstance(config, Mapping) or not isinstance(children, list):
                     outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Malformed group configuration."
+                elif step_type == "condition":
+                    source = config.get("source")
+                    name = config.get("name")
+                    operator = config.get("operator")
+                    lookup = (context.variables.lookup(name) if source == "variable"
+                              else context.arguments.lookup(name) if source == "argument"
+                              else VariableLookup(False))
+                    if not isinstance(name, str) or not lookup.found:
+                        outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition value is missing or invalid."
+                    else:
+                        actual = lookup.value
+                        expected = config.get("value")
+                        matched = False
+                        try:
+                            if operator == "equals":
+                                matched = actual == expected
+                            elif operator == "not_equals":
+                                matched = actual != expected
+                            elif operator == "contains":
+                                matched = ((isinstance(actual, str) and isinstance(expected, str)
+                                            and expected in actual)
+                                           or (isinstance(actual, list) and expected in actual))
+                            elif operator in {"greater_than", "greater_or_equal", "less_than", "less_or_equal"}:
+                                comparable = (isinstance(actual, (int, float)) and not isinstance(actual, bool)
+                                              and isinstance(expected, (int, float)) and not isinstance(expected, bool))
+                                if not comparable and not (isinstance(actual, str) and isinstance(expected, str)):
+                                    raise TypeError("Condition values are not comparable.")
+                                if operator == "greater_than": matched = actual > expected
+                                elif operator == "greater_or_equal": matched = actual >= expected
+                                elif operator == "less_than": matched = actual < expected
+                                else: matched = actual <= expected
+                            elif operator == "truthy":
+                                matched = bool(actual)
+                            elif operator == "falsy":
+                                matched = not bool(actual)
+                            else:
+                                raise ValueError("Unsupported condition operator.")
+                        except (TypeError, ValueError):
+                            outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison is invalid."
+                        else:
+                            if matched:
+                                outcome_status, outcome_error = self._run_sequence(
+                                    children, context, cancellation, deadline,
+                                    counter, records, depth=depth + 1,
+                                )
+                            else:
+                                for child in children:
+                                    if isinstance(child, Mapping):
+                                        records.append(StepExecutionRecord(
+                                            str(child.get("id", "")), str(child.get("type", "")),
+                                            StepExecutionStatus.SKIPPED, time.monotonic(), time.monotonic(),
+                                        ))
+                                outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                 elif config.get("random", False) is True:
                     eligible = [child for child in children
                                 if isinstance(child, Mapping) and child.get("enabled", True) is True]
