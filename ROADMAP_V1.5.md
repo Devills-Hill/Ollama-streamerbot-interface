@@ -1676,3 +1676,12 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Record a coarse audit event and expose a persistent reset-pending-restart state.
 - [x] Add regression coverage for atomic store reset, required confirmation, recovery-state gate and dashboard control.
 - [ ] Execute focused store/webapp tests and validate reset against malformed, symlink and permission-restricted files in a running deployment. No GitHub Actions.
+
+
+### Native Actions — queue policy persistence/live scheduler consistency — December 23, 2026
+
+- [x] If durable policy persistence fails after a live scheduler update, attempt to restore the previous capacity, worker count and per-action shares before returning failure.
+- [x] If live rollback also fails (for example, because concurrent work made reconfiguration unsafe), expose a recovery error category and explicit operator-attention response instead of silently reporting a normal save failure.
+- [x] Ensure atomic policy writes have no fallible permission adjustment after the atomic replace; restrictive permissions are applied to the temporary file before publication.
+- [x] Add regression coverage for failed atomic replace preserving the previous document and for API rollback/recovery handling.
+- [ ] Execute focused queue-policy store and webapp tests; exercise concurrent queue activity during persistence failure and verify recovery status in a running deployment. No GitHub Actions.
