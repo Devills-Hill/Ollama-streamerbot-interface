@@ -43,6 +43,7 @@ from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
 from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
 from action_definitions import ActionDefinitionStore
+from reusable_subaction_sets import ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
@@ -79,6 +80,7 @@ LOG = logging.getLogger("localcast-ai-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
 COMMAND_REDEEM_PROFILE_STORE = ProfileStore(DATA_DIR / "command_redeem_profiles.json")
 ACTION_DEFINITION_STORE = ActionDefinitionStore(DATA_DIR / "action_definitions.json")
+REUSABLE_SUBACTION_SET_STORE = ReusableSubactionSetStore(DATA_DIR / "reusable_subaction_sets.json")
 ACTION_EXECUTION_HISTORY = ActionExecutionHistoryStore(DATA_DIR / "action_execution_history.json")
 MODERATION_AUDIT = ModerationAuditStore(DATA_DIR / "moderation_audit.json")
 ACTION_QUEUE_SCHEDULER = ActionQueueScheduler()
@@ -2220,6 +2222,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"revision": document["revision"], "actions": document["actions"]})
             except (OSError, ValueError):
                 self.send_json(500, {"error": "Native action definitions could not be loaded safely."})
+        elif self.path == "/api/v1/actions/subaction-sets":
+            try:
+                document = REUSABLE_SUBACTION_SET_STORE.snapshot()
+                self.send_json(200, {"revision": document["revision"], "sets": document["sets"]})
+            except (OSError, ValueError):
+                self.send_json(500, {"error": "Reusable sub-action sets could not be loaded safely."})
         elif self.path == "/api/v1/character/profiles":
             self.send_json(200, {"characters": list_named_characters(DATA_DIR)})
         elif self.path == "/api/v1/character/profile":
@@ -2667,7 +2675,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/native/execute", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/native/execute", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/pending/cancel"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4141,6 +4149,40 @@ class Handler(BaseHTTPRequestHandler):
                     "action_id_hash": hashlib.sha256(payload["action_id"].encode("utf-8")).hexdigest()[:16],
                 })
                 self.send_json(200, {"deleted": True, "revision": stored["revision"], "actions": stored["actions"]})
+                return
+            if self.path == "/api/v1/actions/subaction-sets/save":
+                if not isinstance(payload, dict) or set(payload) != {"set", "expected_revision"}:
+                    raise ValueError("Reusable set save requires set and expected_revision.")
+                try:
+                    stored = REUSABLE_SUBACTION_SET_STORE.save(payload["set"], payload["expected_revision"])
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Reusable sets changed after this editor loaded them. Reload and review before saving.", "conflict": True})
+                        return
+                    raise
+                set_id = payload["set"].get("id", "unknown") if isinstance(payload["set"], dict) else "unknown"
+                append_audit_event("native_reusable_subaction_set_saved", {
+                    "set_id_hash": hashlib.sha256(str(set_id).encode("utf-8")).hexdigest()[:16],
+                })
+                self.send_json(200, {"saved": True, "revision": stored["revision"], "sets": stored["sets"]})
+                return
+            if self.path == "/api/v1/actions/subaction-sets/delete":
+                if not isinstance(payload, dict) or set(payload) != {"set_id", "expected_revision"}:
+                    raise ValueError("Reusable set delete requires set_id and expected_revision.")
+                try:
+                    stored = REUSABLE_SUBACTION_SET_STORE.delete(payload["set_id"], payload["expected_revision"])
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Reusable sets changed after this editor loaded them. Reload before deleting.", "conflict": True})
+                        return
+                    raise
+                except KeyError:
+                    self.send_json(404, {"error": "Reusable sub-action set was not found."})
+                    return
+                append_audit_event("native_reusable_subaction_set_deleted", {
+                    "set_id_hash": hashlib.sha256(payload["set_id"].encode("utf-8")).hexdigest()[:16],
+                })
+                self.send_json(200, {"deleted": True, "revision": stored["revision"], "sets": stored["sets"]})
                 return
             if self.path == "/api/v1/commands-redeems/profile/save":
                 if not isinstance(payload, dict) or set(payload) != {"profile", "expected_revision"}:
