@@ -3000,3 +3000,21 @@ class NativeActionTriggerTestPreviewApiTests(unittest.TestCase):
         self.assertIn('api("/api/v1/actions/definitions/trigger-test"', script)
         self.assertIn("Test trigger match", script)
         self.assertIn("Synthetic event only; nothing was queued or executed.", script)
+
+
+class NativeTriggerCatalogueApiTests(unittest.TestCase):
+    def test_authenticated_trigger_catalogue_api_and_search_controls_are_present(self):
+        root = Path(webapp.__file__).parent
+        source = (root / "webapp.py").read_text(encoding="utf-8")
+        page = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        docker = (root / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/definitions/triggers/catalogue"', source)
+        self.assertIn("get_trigger_catalogue()", source)
+        self.assertIn("from trigger_catalogue import get_trigger_catalogue", source)
+        self.assertIn("trigger_catalogue.py", docker)
+        self.assertIn('id="actions-trigger-search"', page)
+        self.assertIn('id="actions-trigger-category"', page)
+        self.assertIn('api("/api/v1/actions/definitions/triggers/catalogue"', script)
+        self.assertIn("renderTriggerCatalogue", script)
+        self.assertIn('item.status==="configuration_only"', script)
