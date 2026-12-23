@@ -402,3 +402,21 @@ class ModerationBanDefinitionTests(unittest.TestCase):
         action["subactions"][0]["config"] = {"user_id": "untrusted"}
         with self.assertRaises(ValueError):
             validate_action_definition(action)
+
+
+class PermanentBanTriggerScopeTests(unittest.TestCase):
+    def test_permanent_ban_rejects_broad_event_and_missing_command_triggers(self):
+        action = sample_action()
+        action["subactions"] = [{"id": "ban", "type": "moderation.ban", "enabled": True,
+            "name": "Ban", "config": {"reason": "", "operator_confirmed": True}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action["triggers"] = [{"id": "broad", "type": "chat.message", "enabled": True,
+            "config": {}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action["triggers"] = [{"id": "command", "type": "chat.command", "enabled": True,
+            "config": {"command": "!ban"}},
+            {"id": "follow", "type": "channel.follow", "enabled": True, "config": {}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
