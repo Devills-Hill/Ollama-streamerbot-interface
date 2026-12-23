@@ -9617,3 +9617,16 @@ Append a dated entry for every sequential event slice. Each entry must include:
 - Regression assertions now verify the documentation disposition, whole-payload suppression, injected state/settings and identity/content fields, malformed/null payloads, source isolation and public-reaction prohibition. Tests added but not executed; no live packet acceptance is claimed.
 - Complete as a safe opaque field-level traceability disposition only.
 - **Next sequential field-level event:** `Elgato.CameraHubPrompterCrosshairEnabled`.
+
+
+### V1.3 field-level audit reconciliation — `Twitch.UserTimedOut`
+
+- Re-opened the exact official WebSocket page: https://docs.streamer.bot/api/websocket/events/twitch/user-timed-out
+- Confirmed schema title `TwitchChannelModerateTimeoutEvent`, draft-04 object schema and `additionalProperties: false`. The JSON Schema contains no root or nested `required` arrays; the rendered Properties summary's “required” labels do not override the machine-readable schema.
+- Confirmed nullable `moderator`, `broadcaster` and `targetUser` references to `TwitchBaseUser`; nested `id`, `login` and `name` are nullable strings, while `type` is a string. `createdAt` is a string with no declared date format or length constraint; `reason` is nullable string; the four Shared Chat/test fields are booleans.
+- **Conformance discrepancy found and fixed:** `duration` is declared as an integer with no `minimum` or `maximum`. The existing helper incorrectly imposed a signed 32-bit range. It now accepts any Python integer while continuing to reject booleans, which are not JSON Schema integers. The unit remains unspecified and is not inferred.
+- Role map remains exact: `moderator` is the moderator/actor, `targetUser` is the timed-out person/target, and `broadcaster` is channel context only. Null, missing or malformed identities remain unknown; no cross-role substitution or undeclared identity aliases are used.
+- Retained safeguards: bounded and redacted untrusted reason (1,000-character processing prefix and 240-character output cap), strict booleans, bounded identity/timestamp strings, ignored undeclared properties and exact `Twitch.UserTimedOut` source dispatch. JSONSchemaFaker's negative example integer is synthetic, not a live packet.
+- Added regression coverage for very large positive and negative integer durations to prevent reintroducing an undocumented range. Existing tests also cover boolean rejection, role separation, null/malformed identities, untrusted reason handling and source isolation.
+- Tests added but not executed; no live packet acceptance is claimed.
+- **Next sequential field-level audit reconciliation:** `Twitch.UserUnbanned`.
