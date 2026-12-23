@@ -100,6 +100,64 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         runtime.native_action_service.shutdown()
 
+    def test_native_provider_mode_starts_without_compatibility_transport(self):
+        from provider_contracts import Capability, DeliveryResult, ProviderIdentity
+        from unittest.mock import patch
+
+        class FakeNativeAdapter:
+            def __init__(self, *, data_dir, broadcaster_user_id, on_event, on_status):
+                self.identity = ProviderIdentity("twitch", "twitch", broadcaster_user_id)
+                self.on_event = on_event
+                self.on_status = on_status
+                self.disconnected = False
+            @property
+            def is_connected(self):
+                return not self.disconnected
+            def connect(self):
+                self.on_status("connected", "fixture connected")
+            def disconnect(self):
+                self.disconnected = True
+                self.on_status("stopped", "fixture stopped")
+            def capabilities(self):
+                return [Capability("chat.receive", "supported", "fixture")]
+            def send_chat(self, message):
+                return DeliveryResult("twitch", "twitch", "sent", "fixture")
+
+        settings = {
+            "provider_mode": "native_twitch",
+            "twitch_broadcaster_user_id": "broadcaster-1",
+            "action_execution_enabled": True,
+            "offline_mode": False,
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-provider-start-test-")),
+        )
+        with patch("headless_runtime.NativeTwitchProviderAdapter", FakeNativeAdapter), \
+             patch("headless_runtime.StreamerBotConnection") as compatibility_transport:
+            runtime.start()
+            self.assertIsNone(runtime.connection)
+            self.assertIsNone(runtime.provider_adapter)
+            self.assertIsNotNone(runtime.native_twitch_adapter)
+            self.assertTrue(runtime.connected.is_set())
+            self.assertEqual(runtime.capabilities["chat.receive"]["status"], "supported")
+            compatibility_transport.assert_not_called()
+            runtime.stop()
+            self.assertIsNone(runtime.native_twitch_adapter)
+            self.assertTrue(runtime.stop_event.is_set())
+
+    def test_native_provider_mode_requires_broadcaster_identity(self):
+        settings = {"provider_mode": "native_twitch", "twitch_broadcaster_user_id": ""}
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-provider-config-test-")),
+        )
+        with self.assertRaisesRegex(ValueError, "broadcaster user ID"):
+            runtime.start()
+        runtime.native_action_service.shutdown()
+
     def test_chat_chunks_delegate_to_shared_word_aware_policy(self):
         chunks = HeadlessChatbotRuntime._chat_chunks("alpha beta gamma delta", limit=10)
         self.assertEqual(chunks, ["alpha beta", "gamma", "delta"])
