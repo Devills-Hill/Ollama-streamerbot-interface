@@ -5326,12 +5326,46 @@ void initialiseDashboardAccess();
 
 /* Native action-definition editor and guarded manual execution control. */
 (()=>{
- const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null};
+ const state={revision:0,actions:[],selectedId:null,dirty:false,setsRevision:0,sets:[],selectedSetStepIds:new Set(),favoriteTypes:[],recentTypes:[],undoStack:[],redoStack:[],lastSnapshot:null,clipboard:null,selectedTriggerIds:new Set(),selectedSubactionIds:new Set()};
  const byId=id=>document.getElementById(id);
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
 
  const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
+ const selectionSet=kind=>kind==="trigger"?state.selectedTriggerIds:state.selectedSubactionIds;
+ const collectIds=(items,kind,result=[])=>{for(const item of items||[]){result.push(item.id);if(kind==="subaction"&&Array.isArray(item.children))collectIds(item.children,kind,result)}return result};
+ const refreshBulkControls=()=>{
+  const action=selected();
+  ["trigger","subaction"].forEach(kind=>{
+   const count=selectionSet(kind).size,has=Boolean(action&&count);
+   ["select-all","clear-selection","delete-selected","move-up-selected","move-down-selected"].forEach(operation=>{
+    const node=byId("actions-"+kind+"-"+operation);if(node)node.disabled=!action||(operation!=="select-all"&&operation!=="clear-selection"&&!has);
+   });
+  });
+ };
+ const toggleBulkSelection=(kind,id,checked)=>{const set=selectionSet(kind);if(checked)set.add(id);else set.delete(id);refreshBulkControls()};
+ const bulkOperate=(kind,operation)=>{
+  const action=selected();if(!action)return;
+  const set=selectionSet(kind);if(!set.size)return;
+  const process=items=>{
+   if(operation==="delete"){for(let i=items.length-1;i>=0;i--)if(set.has(items[i].id))items.splice(i,1)}
+   else if(operation==="up"){for(let i=1;i<items.length;i++)if(set.has(items[i].id)&&!set.has(items[i-1].id))[items[i-1],items[i]]=[items[i],items[i-1]]}
+   else if(operation==="down"){for(let i=items.length-2;i>=0;i--)if(set.has(items[i].id)&&!set.has(items[i+1].id))[items[i],items[i+1]]=[items[i+1],items[i]]}
+   if(kind==="subaction")items.forEach(item=>{if(Array.isArray(item.children))process(item.children)});
+  };
+  if(operation==="delete"&&!window.confirm("Delete "+set.size+" selected "+(kind==="trigger"?"trigger(s)":"sub-action(s)")+" from this draft?"))return;
+  const items=kind==="trigger"?action.triggers:action.subactions;process(items);
+  if(kind==="subaction"&&operation==="delete")set.forEach(id=>state.selectedSetStepIds.delete(id));
+  set.clear();markDirty();renderDetail();status("Bulk "+operation+" applied to "+(kind==="trigger"?"triggers":"sub-actions")+". Save action to persist.");
+ };
+ const bindBulkControls=kind=>{
+  byId("actions-"+kind+"-select-all").addEventListener("click",()=>{const action=selected();if(!action)return;collectIds(kind==="trigger"?action.triggers:action.subactions,kind,[]).forEach(id=>selectionSet(kind).add(id));renderDetail()});
+  byId("actions-"+kind+"-clear-selection").addEventListener("click",()=>{selectionSet(kind).clear();renderDetail()});
+  byId("actions-"+kind+"-delete-selected").addEventListener("click",()=>bulkOperate(kind,"delete"));
+  byId("actions-"+kind+"-move-up-selected").addEventListener("click",()=>bulkOperate(kind,"up"));
+  byId("actions-"+kind+"-move-down-selected").addEventListener("click",()=>bulkOperate(kind,"down"));
+ };
+
  const regenerateClipboardIds=(item,kind)=>{
   if(kind==="trigger")item.id="trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
   else{
@@ -5423,7 +5457,7 @@ void initialiseDashboardAccess();
   byId("actions-revision").textContent="Revision "+state.revision;
  };
  const renderDetail=()=>{
-  const a=selected();setEnabled(Boolean(a));renderQuickAdd();refreshClipboardControls();
+  const a=selected();setEnabled(Boolean(a));renderQuickAdd();refreshClipboardControls();refreshBulkControls();
   const triggers=byId("actions-triggers"),steps=byId("actions-subactions");triggers.replaceChildren();steps.replaceChildren();
   if(!a){triggers.textContent="Create or select an action.";steps.textContent="Create or select an action.";return}
   byId("actions-name").value=a.name;byId("actions-group").value=a.group;byId("actions-queue").value=a.options.queue;
@@ -5431,7 +5465,7 @@ void initialiseDashboardAccess();
   byId("actions-always-run").checked=a.options.always_run;byId("actions-exclude-history").checked=a.options.exclude_from_history;byId("actions-offline-safe").checked=a.options.offline_safe===true;byId("actions-weight").value=a.options.random_weight;
   a.triggers.forEach((trigger,index)=>{
    const row=make("div");row.style.display="grid";row.style.gap="6px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";
-   const heading=make("strong",trigger.type+" · "+trigger.id);row.append(heading);
+   const heading=make("strong",trigger.type+" · "+trigger.id);const selectTrigger=make("input");selectTrigger.type="checkbox";selectTrigger.checked=state.selectedTriggerIds.has(trigger.id);selectTrigger.setAttribute("aria-label","Select trigger "+trigger.id);selectTrigger.addEventListener("change",()=>toggleBulkSelection("trigger",trigger.id,selectTrigger.checked));const selectTriggerLabel=make("label","Select ");selectTriggerLabel.prepend(selectTrigger);row.append(selectTriggerLabel,heading);
    const enabled=make("input");enabled.type="checkbox";enabled.checked=trigger.enabled;const enabledLabel=make("label","Enabled ");enabledLabel.prepend(enabled);row.append(enabledLabel);
    enabled.addEventListener("change",()=>{trigger.enabled=enabled.checked;markDirty()});
    let readConfig=()=>trigger.config;
@@ -5534,7 +5568,7 @@ void initialiseDashboardAccess();
    let draggedIndex=null;
    items.forEach((step,index)=>{
     const row=make("div");row.style.marginLeft=(depth*14)+"px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="6px";row.style.display="grid";row.style.gap="6px";
-    const dragHandle=make("strong","↕ "+(index+1)+". "+step.type+" — "+(step.name||step.id));
+    const selectStep=make("input");selectStep.type="checkbox";selectStep.checked=state.selectedSubactionIds.has(step.id);selectStep.setAttribute("aria-label","Select sub-action "+(step.name||step.id));selectStep.addEventListener("change",()=>toggleBulkSelection("subaction",step.id,selectStep.checked));const selectStepLabel=make("label","Select for bulk actions ");selectStepLabel.prepend(selectStep);row.append(selectStepLabel);\n    const dragHandle=make("strong","↕ "+(index+1)+". "+step.type+" — "+(step.name||step.id));
     dragHandle.draggable=true;dragHandle.tabIndex=0;dragHandle.setAttribute("role","button");dragHandle.setAttribute("aria-label","Drag to reorder "+(step.name||step.type));dragHandle.title="Drag this handle to reorder within this group. Keyboard users can use the move buttons.";
     dragHandle.addEventListener("dragstart",event=>{draggedIndex=index;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",String(index));});
     dragHandle.addEventListener("dragend",()=>{draggedIndex=null});
@@ -5654,7 +5688,7 @@ void initialiseDashboardAccess();
   };
   renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
  };
- const select=id=>{state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.selectedId=id;resetDraftHistory();render();status("Editing a local draft. Changes are not persisted until Save action is selected.")};
+ const select=id=>{state.selectedSetStepIds.clear();state.selectedTriggerIds.clear();state.selectedSubactionIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.selectedId=id;resetDraftHistory();render();status("Editing a local draft. Changes are not persisted until Save action is selected.")};
  const load=async()=>{
   try{const data=await api("/api/v1/actions/definitions",{feedback:false});state.revision=data.revision;state.actions=data.actions;state.dirty=false;state.selectedSetStepIds.clear();byId("actions-save-selected-subaction-set").disabled=true;state.selectedId=state.actions[0]?.id||null;resetDraftHistory();render();status("Loaded "+state.actions.length+" saved action definition(s). Definitions are inert and cannot execute.");}
   catch(error){state.loaded=false;status("Could not load native actions: "+error.message)}
@@ -5808,7 +5842,7 @@ void initialiseDashboardAccess();
  byId("actions-subaction-set-search").addEventListener("input",renderSubactionSets);
  byId("actions-subaction-set-category-filter").addEventListener("change",renderSubactionSets);
  byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);
- byId("actions-undo").addEventListener("click",undoDraft);byId("actions-redo").addEventListener("click",redoDraft);
+ byId("actions-undo").addEventListener("click",undoDraft);byId("actions-redo").addEventListener("click",redoDraft);\n bindBulkControls("trigger");bindBulkControls("subaction");
  byId("actions-paste-trigger").addEventListener("click",()=>{const a=selected();if(a&&state.clipboard?.kind==="trigger")pasteEditorItem("trigger",a.triggers,a.triggers.length)});
  byId("actions-paste-subaction").addEventListener("click",()=>{const a=selected();if(a&&state.clipboard?.kind==="subaction")pasteEditorItem("subaction",a.subactions,a.subactions.length)});
  byId("actions-run").addEventListener("click",async()=>{
