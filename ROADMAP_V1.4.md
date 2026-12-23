@@ -178,6 +178,14 @@ The initial architecture proposal was recorded in `ROADMAP_V1.3.md` on 2026-12-2
 - [x] The UI explicitly states that live dispatch is not connected yet and the legacy passthrough must remain in place. Manual/fabricated reward creation was removed; redeem profiles must wait for real observed events.
 - [ ] Add API/UI integration tests and execute all new tests in the local/container test workflow. New domain tests are committed but have not been executed in this session.
 
+### Typed command adapter progress — 2026-12-23
+- [x] Added `command_redeem_dispatch.py` with strict validation for the documented `Command.Triggered` root and `BaseViewer` fields, including exact types, bounds, nullability, role enum and rejection of undeclared properties.
+- [x] Added a typed command context builder that keeps viewer-provided strings as untrusted data and never substitutes another identity for the nullable invoking user.
+- [x] Added exact, case-insensitive command-label profile resolution; missing or ambiguous matches fail closed.
+- [x] Added focused adapter tests for schema validation, type confusion (including booleans as integers), URL/email redaction, nullable user handling and ambiguous/partial profile matching.
+- [ ] Adapter is not yet wired to live runtime dispatch or delivery. The event schema's `id` is not treated as a unique delivery ID; provider-level exactly-once and retry-safe RNG require a verified event identifier or a separately documented deduplication contract.
+- [ ] Tests remain unexecuted: the container could not clone the repository because network DNS access was unavailable. No CI/GitHub Actions were used.
+
 ### Remaining delivery status
 - [x] Profile persistence/API and no-send offline preview API; [ ] discovery API expansion and bounded diagnostics/history API.
 - [ ] Live typed command/redeem dispatch, event subscription reconciliation, reconnect/deduplication and guarded output integration.
