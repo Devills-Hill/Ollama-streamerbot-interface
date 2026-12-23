@@ -496,3 +496,12 @@ A separate `ROADMAP_V1.5.md` has been added on `develop`. V1.5 is the follow-on 
 - [x] Added webapp regression tests for connected, disconnected and absent runtime cases.
 - [ ] Execute the new webapp tests together with the command/redeem regression batch. They have not been run in this remote session; no passing result is implied.
 - [ ] The refresh request is asynchronous: API acknowledgement means refresh was requested, not that the provider Subscribe acknowledgement has completed. Live packet identity, public dispatch, redeem support and controlled acceptance remain open. No GitHub Actions were used.
+
+
+### December 23, 2026 — Local profile deletion in Commands & Redeems
+- [x] Added an explicit Delete local profile control for saved command/redeem profiles. It is hidden for unsaved drafts and becomes available immediately after a successful first save.
+- [x] Deletion requires confirmation, submits the current profile revision to the authenticated delete API, handles conflict/failure without discarding the editor state, and removes only the local profile; it does not delete or mutate the provider command/reward.
+- [x] On successful deletion, the editor closes and the discovery list is refreshed from the updated local profile state.
+- [x] Added static UI contract regression tests for the delete action, confirmation, revision guard and unsaved-draft behavior.
+- [ ] Execute the focused webapp tests and browser-level interaction checks. These changes have not been run in the local/container test environment during this remote session.
+- [ ] Provider delivery identity, public dispatch, redeem event contract, bounded diagnostics/history, migration acceptance and live verification remain open. No GitHub Actions were used.
