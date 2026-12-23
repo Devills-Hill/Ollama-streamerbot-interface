@@ -4690,33 +4690,34 @@ class Handler(BaseHTTPRequestHandler):
                         if preview["preview_id"] != payload["preview_id"]:
                             self.send_json(409, {"error": "Journal evidence or active journal changed after preview. Refresh the preview."})
                             return
-                        # Stop the runtime-owned scheduler before replacing its durable
-                        # journal. The scheduler is intentionally not restartable in this
-                        # process; only a fresh application process may resume admissions.
-                        runtime = RUNTIME
-                        if runtime is not None:
-                            scheduler = runtime.native_action_service.scheduler
-                            if getattr(scheduler, "_invocation_journal", None) is not journal:
-                                self.send_json(409, {"error": "The active runtime scheduler is not bound to the unavailable startup journal; restart the application before recovery."})
+                        # Serialize against runtime start/stop for the entire drain,
+                        # final preview check and atomic installation. Otherwise a
+                        # concurrent start could admit a writer after the drain check.
+                        with RUNTIME_LOCK:
+                            runtime = RUNTIME
+                            if runtime is not None:
+                                scheduler = runtime.native_action_service.scheduler
+                                if getattr(scheduler, "_invocation_journal", None) is not journal:
+                                    self.send_json(409, {"error": "The active runtime scheduler is not bound to the unavailable startup journal; restart the application before recovery."})
+                                    return
+                                runtime.stop()
+                                runtime_state = runtime.snapshot()
+                                lifecycle = scheduler.lifecycle_snapshot()
+                                if (runtime_state.get("running") is True or not scheduler.is_stopped
+                                        or lifecycle.get("pending_jobs", 0) or lifecycle.get("running_jobs", 0)
+                                        or lifecycle.get("workers_alive", 0)):
+                                    self.send_json(409, {"error": "Runtime shutdown is incomplete; journal installation was not attempted. Resolve active workers and retry after refreshing the preview."})
+                                    return
+                            # Shutdown can take time; bind confirmation to a second
+                            # fresh read so edits during shutdown invalidate it.
+                            final_preview = journal_restore_preview(DATA_DIR, active_path, payload["filename"])
+                            if final_preview["preview_id"] != payload["preview_id"]:
+                                self.send_json(409, {"error": "Journal evidence or active journal changed while stopping the runtime. Refresh the preview."})
                                 return
-                            runtime.stop()
-                            runtime_state = runtime.snapshot()
-                            lifecycle = scheduler.lifecycle_snapshot()
-                            if (runtime_state.get("running") is True or not scheduler.is_stopped
-                                    or lifecycle.get("pending_jobs", 0) or lifecycle.get("running_jobs", 0)
-                                    or lifecycle.get("workers_alive", 0)):
-                                self.send_json(409, {"error": "Runtime shutdown is incomplete; journal installation was not attempted. Resolve active workers and retry after refreshing the preview."})
-                                return
-                        # Shutdown can take time; bind confirmation to a second fresh
-                        # read so edits during shutdown invalidate this confirmation.
-                        final_preview = journal_restore_preview(DATA_DIR, active_path, payload["filename"])
-                        if final_preview["preview_id"] != payload["preview_id"]:
-                            self.send_json(409, {"error": "Journal evidence or active journal changed while stopping the runtime. Refresh the preview."})
-                            return
-                        result = restore_journal_evidence(
-                            DATA_DIR, active_path, payload["filename"],
-                            final_preview["sha256"], final_preview["active_sha256"],
-                        )
+                            result = restore_journal_evidence(
+                                DATA_DIR, active_path, payload["filename"],
+                                final_preview["sha256"], final_preview["active_sha256"],
+                            )
                     except Exception as exc:
                         LOG.warning("Invocation journal restoration aborted safely: %s", type(exc).__name__)
                         self.send_json(409, {"error": "Validated journal restoration failed safely. The preserved evidence remains unchanged; restart is still required."})
