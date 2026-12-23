@@ -1993,7 +1993,13 @@ The official reference lists 47 source groups and 539 event types in total: 139 
   - Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema. No public reaction is authorized.
   - Regression coverage verifies injected activation/webcam/camera/device/settings/identity/content fields, malformed/null payloads, source isolation and reaction suppression; traceability assertions now cover the documentation disposition and whole-payload suppression.
   - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
-- [x] `Elgato.CameraHubWebcamAntiFlickerChanged` — official WebSocket page says No Schema Available; exact-source opaque/silent handling and adversarial regression tests added (not executed).
+- [x] `Elgato.CameraHubWebcamAntiFlickerChanged`
+  - Official WebSocket documentation: **No Schema Available**; client example demonstrates subscription/logging only.
+  - No payload properties, required fields, primitive types, nullability or identity roles are documented.
+  - Exact-source disposition: ignore the entire `data` object; remain opaque and silent. Do not infer anti-flicker state, frequency, setting/value or units, previous setting, webcam/camera/device identity or model, image/video properties, prompter, channel, user, owner, broadcaster, identifiers, content or timestamp.
+  - Elgato Action trigger variables, generated examples and sibling event contracts are not WebSocket payload schema. No public reaction is authorized.
+  - Regression coverage verifies injected anti-flicker/frequency/settings/webcam/camera/device/media/identity/content fields, malformed/null payloads, source isolation and reaction suppression; traceability assertions now cover the documentation disposition and whole-payload suppression.
+  - Complete as a safe opaque disposition only. Tests were added but not executed; no live packet acceptance is claimed.
 
 
 ### Elgato.CameraHubWebcamARLensChanged audit
