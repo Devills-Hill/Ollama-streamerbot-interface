@@ -47,35 +47,43 @@ class NativeDispatchService:
         outcome = {"reason": "empty"}
 
         def process(envelope: DispatchEnvelope) -> str:
-            accepted, reason = self.gate.evaluate(
+            accepted, reason, reservation = self.gate.reserve(
                 envelope.profile, envelope.context,
                 permission_resolver=permission_resolver,
             )
             if not accepted:
                 outcome["reason"] = reason
                 return reason
-            if envelope.profile["random_values"]:
-                if self.roll_store is None:
-                    outcome["reason"] = "rng_unavailable"
-                    return "rng_unavailable"
-                try:
-                    # Ignore any caller-supplied random_values: only this service
-                    # may attach authoritative rolls after eligibility succeeds.
-                    envelope.context["random_values"] = self.roll_store.values_for_event(
-                        envelope.profile, envelope.provider_event_id
-                    )
-                except Exception:
-                    outcome["reason"] = "rng_failed"
-                    return "rng_failed"
-            else:
-                envelope.context["random_values"] = {}
             try:
-                handler(envelope)
-            except Exception:
-                outcome["reason"] = "handler_failed"
-                return "handler_failed"
-            outcome["reason"] = "dispatched_to_handler"
-            return "dispatched_to_handler"
+                if envelope.profile["random_values"]:
+                    if self.roll_store is None:
+                        outcome["reason"] = "rng_unavailable"
+                        return "rng_unavailable"
+                    try:
+                        # Ignore caller-supplied random_values: only this service
+                        # attaches authoritative, retry-stable rolls.
+                        envelope.context["random_values"] = self.roll_store.values_for_event(
+                            envelope.profile, envelope.provider_event_id
+                        )
+                    except Exception:
+                        outcome["reason"] = "rng_failed"
+                        return "rng_failed"
+                else:
+                    envelope.context["random_values"] = {}
+                try:
+                    handler(envelope)
+                except Exception:
+                    outcome["reason"] = "handler_failed"
+                    return "handler_failed"
+                if not self.gate.commit(reservation):
+                    outcome["reason"] = "reservation_lost"
+                    return "reservation_lost"
+                outcome["reason"] = "dispatched_to_handler"
+                return "dispatched_to_handler"
+            finally:
+                # A committed token has already been removed; release is then a
+                # harmless no-op. Every failure path restores its throttle budget.
+                self.gate.release(reservation)
 
         consumed, result = self.queue.process_one(process, timeout=timeout)
         if not consumed:
