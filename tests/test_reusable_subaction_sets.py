@@ -434,6 +434,19 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             self.assertEqual(store.snapshot()["revision"], 1)
 
 
+
+    @unittest.skipUnless(os.name == "posix", "POSIX file modes required")
+    def test_recovery_preview_classifies_unsafe_active_permissions_consistently(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            store.save(dict(sample_set(), name="Newer"), 1)
+            store.path.chmod(0o644)
+            preview = store.recovery_preview()
+            self.assertEqual(preview["active_status"], "unsafe_permissions")
+            self.assertFalse(preview["recoverable"])
+            self.assertEqual(store.inspect()["status"], "unsafe_permissions")
+
     def test_recovery_preview_classifies_symlink_backup_without_following_it(self):
         if not hasattr(os, "symlink"):
             self.skipTest("symlinks unavailable")
