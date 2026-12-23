@@ -1524,3 +1524,17 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Add regression coverage for endpoint validation, saved-trigger checks, provenance and UI gating.
 - [ ] Run focused Python tests and browser-check enabled/disabled manual triggers, unsaved drafts, queue status and runtime safety denial. Tests remain committed but unexecuted in this remote session. No GitHub Actions.
 - [ ] Native timer scheduling remains unimplemented; manual trigger invocation does not make timer.interval executable.
+
+### Native Actions — bounded timer trigger scheduler — December 23, 2026
+
+- [x] Add strict server-side interval validation: integer seconds from 5 through 86,400; booleans and coercible strings are rejected.
+- [x] Add one bounded daemon scheduler thread owned by the native action service; no per-trigger threads or external scheduler dependency.
+- [x] Start the timer loop with the runtime and stop/join it during runtime shutdown and restart.
+- [x] Scan only saved, enabled actions and enabled timer triggers; remove stale trigger deadlines when definitions are deleted or disabled.
+- [x] Delay the first invocation by one complete interval, submit at most one job per due interval, and skip missed ticks rather than replaying a burst.
+- [x] Recheck runtime safety before queue submission and preserve the existing worker-time safety recheck and action queue limits.
+- [x] Supply explicit timer provenance without fabricated provider, actor or delivery identifiers.
+- [x] Promote the timer catalogue entry to supported and package the scheduler in the application image.
+- [x] Add focused tests for interval bounds, first-tick delay, no catch-up bursts, disabled definitions, safety denial and scheduler shutdown.
+- [ ] Execute focused Python tests and browser-check timer configuration, saved edits, runtime start/stop and queue/history visibility. Tests are committed but have not been executed in this remote session. No GitHub Actions.
+- [ ] Add operator-visible timer health/next-fire diagnostics and evaluate per-trigger jitter and overlap policy before release.
