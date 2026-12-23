@@ -6074,6 +6074,21 @@ def test_twitch_user_untimedout_keeps_moderator_target_and_broadcaster_distinct(
     assert "TWITCH USER UNTIMED OUT" not in other_source
 
 
+
+def test_twitch_user_untimedout_allows_absent_schema_properties_and_keeps_roles_unknown():
+    # The published JSON Schema has no root required array. Missing fields
+    # must remain unknown rather than being filled from another participant.
+    result = event_context_from_data({}, "UserUntimedOut", "Twitch")
+    assert "MODERATOR/ACTOR (moderator; not the untimed-out user)=unknown" in result
+    assert "UNTIMED-OUT USER/TARGET (targetUser; not the moderator)=unknown" in result
+    assert "BROADCASTER (channel context only)=unknown" in result
+    assert "createdAt=" not in result
+    assert "isInSharedChat=" not in result
+    assert "isSharedChatHost=" not in result
+    assert "isFromSharedChatGuest=" not in result
+    assert "isTest=" not in result
+
+
 def test_twitch_user_untimedout_preserves_unknown_roles_and_strict_types():
     payload = {
         "moderator": None,
