@@ -225,7 +225,11 @@
    <button type="button" id="actions-save-selected-subaction-set" class="secondary" disabled>Save selected steps</button>
    <button type="button" id="actions-insert-subaction-set" class="secondary" disabled>Insert into action</button>
    <button type="button" id="actions-delete-subaction-set" class="danger" disabled>Delete reusable set</button>
+   <label>Template name <input id="actions-edit-set-name" maxlength="160" disabled></label>
+   <label>Template description <input id="actions-edit-set-description" maxlength="2000" disabled></label>
+   <button type="button" id="actions-update-subaction-set" class="secondary" disabled>Update selected set</button>
   </div>
+  <p class="muted">To edit a template's steps, insert it into an action, edit the steps, then select the desired steps (or leave none selected to replace the template with the full workflow) and choose Update selected set. Template edits never modify existing actions automatically.</p>
   <div id="actions-subactions" class="muted">Select an action to build its workflow.</div>
   <details class="actions-reference-browser" style="margin-top:12px"><summary>Browse Core reference catalogue (82 entries)</summary>
    <p class="muted">Documentation reference only. These entries are not executable native sub-actions unless separately implemented and reviewed.</p>
