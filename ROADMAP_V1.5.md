@@ -1663,3 +1663,14 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [x] Display recovery status and safe category in Actions → Queues.
 - [x] Add regression coverage for endpoint and dashboard diagnostics.
 - [ ] Execute focused web/API and policy-store tests; validate corrupt-file and permission failures in a running deployment. No GitHub Actions.
+
+
+### Native Actions — confirmed queue policy recovery reset — December 23, 2026
+
+- [x] Add an atomic store operation that replaces an invalid saved policy document with an empty schema-validated default document and restrictive file permissions.
+- [x] Expose a dedicated authenticated, origin-checked reset mutation; require an exact confirmation payload and permit it only while recovery status is an error.
+- [x] Keep the reset narrowly scoped to the queue-policy document; do not alter action definitions, queue history or other runtime data.
+- [x] Show an explicit destructive-change confirmation in Actions → Queues and explain that runtime restart is required before defaults are guaranteed active.
+- [x] Record a coarse audit event and expose a persistent reset-pending-restart state.
+- [x] Add regression coverage for atomic store reset, required confirmation, recovery-state gate and dashboard control.
+- [ ] Execute focused store/webapp tests and validate reset against malformed, symlink and permission-restricted files in a running deployment. No GitHub Actions.
