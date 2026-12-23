@@ -10,6 +10,7 @@ from pathlib import Path
 
 from headless_runtime import HeadlessChatbotRuntime
 from safety_controls import set_emergency_stop
+from streamerbot_provider_adapter import StreamerBotProviderAdapter
 from usage_analytics import read_analytics
 
 
@@ -2137,6 +2138,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         connection = Mock()
         runtime.connection = connection
+        runtime.provider_adapter = StreamerBotProviderAdapter(
+            connection, instance_id="runtime-test", on_event=lambda _event: None,
+        )
         runtime.connected.set()
         runtime.stream_live.set()
 
