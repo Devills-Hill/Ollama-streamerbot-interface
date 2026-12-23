@@ -1,0 +1,116 @@
+"""Bounded, runtime-owned scheduler for native timer.interval triggers."""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from typing import Any, Callable, Mapping
+
+from action_execution import ExecutionContext
+
+
+class NativeActionTimerScheduler:
+    """Poll saved definitions on one daemon thread; queue at most one tick per interval."""
+
+    def __init__(self, definitions: Any, submit: Callable[..., str], *, poll_seconds: float = 0.5):
+        if not callable(getattr(definitions, "snapshot", None)) or not callable(submit):
+            raise ValueError("Timer scheduler dependencies are invalid.")
+        if isinstance(poll_seconds, bool) or not isinstance(poll_seconds, (int, float)) or not 0.1 <= poll_seconds <= 5:
+            raise ValueError("Timer poll interval is out of bounds.")
+        self.definitions = definitions
+        self.submit = submit
+        self.poll_seconds = float(poll_seconds)
+        self._lock = threading.RLock()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._deadlines: dict[tuple[str, str], float] = {}
+        self._safety_check: Callable[[], bool] | None = None
+        self._last_error = ""
+
+    def start(self, safety_check: Callable[[], bool]) -> None:
+        if not callable(safety_check):
+            raise ValueError("A timer runtime safety check is required.")
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                return
+            self._stop.clear()
+            self._safety_check = safety_check
+            self._deadlines.clear()
+            self._thread = threading.Thread(target=self._run, name="native-action-timers", daemon=True)
+            self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.poll_seconds):
+            try:
+                self._tick()
+            except Exception as exc:
+                self._last_error = type(exc).__name__
+                logging.getLogger("native_actions.timers").warning(
+                    "Timer scheduler iteration failed (%s).", type(exc).__name__
+                )
+
+    def _tick(self) -> None:
+        now = time.monotonic()
+        snapshot = self.definitions.snapshot()
+        active: set[tuple[str, str]] = set()
+        for action in snapshot.get("actions", []):
+            if not isinstance(action, Mapping) or action.get("enabled") is not True:
+                continue
+            if action.get("options", {}).get("enabled") is not True:
+                continue
+            action_id = action.get("id")
+            for trigger in action.get("triggers", []):
+                if not isinstance(trigger, Mapping) or trigger.get("type") != "timer.interval" or trigger.get("enabled") is not True:
+                    continue
+                trigger_id = trigger.get("id")
+                interval = trigger.get("config", {}).get("interval_seconds")
+                if (not isinstance(action_id, str) or not isinstance(trigger_id, str)
+                        or isinstance(interval, bool) or not isinstance(interval, int)
+                        or not 5 <= interval <= 86400):
+                    continue
+                key = (action_id, trigger_id)
+                active.add(key)
+                due = self._deadlines.get(key)
+                if due is None:
+                    self._deadlines[key] = now + interval
+                    continue
+                if now < due:
+                    continue
+                safety = self._safety_check
+                if safety is None or safety() is not True:
+                    self._deadlines[key] = now + min(interval, 5)
+                    continue
+                context = ExecutionContext(arguments={
+                    "event_type": "timer.interval",
+                    "matched_trigger_types": ["timer.interval"],
+                    "trigger_id": trigger_id,
+                })
+                try:
+                    self.submit(action_id, safety_check=safety, context=context)
+                except Exception as exc:
+                    self._last_error = type(exc).__name__
+                # Never burst/catch up after delays, queue pauses or downtime.
+                self._deadlines[key] = now + interval
+        self._deadlines = {key: value for key, value in self._deadlines.items() if key in active}
+
+    def stop(self, *, timeout: float = 2.0) -> None:
+        with self._lock:
+            thread = self._thread
+            self._stop.set()
+        if thread and thread is not threading.current_thread():
+            thread.join(max(0.0, min(timeout, 5.0)))
+        with self._lock:
+            if thread is None or not thread.is_alive():
+                self._thread = None
+                self._deadlines.clear()
+                self._safety_check = None
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            thread = self._thread
+            return {
+                "status": "running" if thread and thread.is_alive() and not self._stop.is_set() else "stopped",
+                "tracked_triggers": len(self._deadlines),
+                "poll_seconds": self.poll_seconds,
+                "last_error": self._last_error,
+            }
