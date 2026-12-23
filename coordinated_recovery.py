@@ -328,7 +328,7 @@ def apply_coordinated_recovery(
         raise ValueError("Exact coordinated recovery confirmation and preview identifier are required.")
     with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
         prior = read_coordinated_recovery_transaction(marker_path)
-        if prior["status"] not in {"clear", "completed"}:
+        if prior["status"] not in {"clear", "completed"} or prior.get("restart_required") is True:
             raise RecoveryAuditIntegrityError("An earlier coordinated recovery transaction is incomplete; manual recovery is required.")
         preview = _build_coordinated_recovery_preview_locked(
             archive, checkpoint, outbox_backup,
