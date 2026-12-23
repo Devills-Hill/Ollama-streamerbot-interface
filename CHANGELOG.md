@@ -72,3 +72,9 @@
 - V1.3 `YouTube.NewSponsorOnlyStarted` field-level audit: revalidated the official draft-04 schema and exact moderator/broadcast role boundaries. Confirmed the existing implementation already labels every retained provider-controlled field `UNTRUSTED`; no production policy change was necessary. Added exhaustive field-by-field regression coverage. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level reconciliation: `YouTube.NewSubscriber`.
 
 - V1.3 `YouTube.NewSubscriber` field-level audit: revalidated the official draft-04 schema and nullable subscriber role boundary. Confirmed every retained identity, user role flag and test marker already carries `UNTRUSTED`; no production policy change was necessary. Added exhaustive field-level regression coverage, including profile URL withholding. Tests not run; no builds, browser checks, runtime validation, deployments or GitHub Actions. Next field-level reconciliation: `YouTube.PollClosed`.
+
+
+## V1.3 — YouTube.PollClosed trust-boundary reconciliation
+- Revalidated the official draft-04 schema, exact no-human-role boundary, nullable poll resources and unformatted timestamp strings.
+- Fixed missing UNTRUSTED labels on total vote/option counts and option/winning-option vote counts; expanded retained-field regression coverage.
+- Tests added but not run. No builds, runtime validation, deployments or GitHub Actions. Next: YouTube.PollStarted.
