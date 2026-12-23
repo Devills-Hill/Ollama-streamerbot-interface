@@ -67,6 +67,17 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("a", "chat.message", config={"regex": ".*"})
         ]), [])
 
+    def test_malformed_action_snapshots_fail_closed(self):
+        router = NativeActionTriggerRouter()
+        self.assertEqual(router.route(self.event(), [
+            {"id": "missing-options", "enabled": True,
+             "triggers": [{"type": "chat.message", "enabled": True, "config": {}}]},
+            {"id": "wrong-options", "enabled": True, "options": "bad",
+             "triggers": [{"type": "chat.message", "enabled": True, "config": {}}]},
+            {"enabled": True, "options": {"enabled": True},
+             "triggers": [{"type": "chat.message", "enabled": True, "config": {}}]},
+        ]), [])
+
     def test_delivery_retention_is_bounded(self):
         router = NativeActionTriggerRouter(max_seen_deliveries=2)
         definition = [action("a", "chat.message")]
