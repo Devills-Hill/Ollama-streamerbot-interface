@@ -203,7 +203,27 @@ class EventRollStore:
                 existing = cache[key]
                 if not isinstance(existing, dict):
                     raise ValueError("Stored event random values are invalid.")
-                return dict(existing)
+                expected = {source["name"]: source for source in validated["random_values"]}
+                if set(existing) != set(expected):
+                    raise ValueError("Stored event random values do not match the profile's configured sources.")
+                normalized_existing: dict[str, int | float] = {}
+                for name, source in expected.items():
+                    value = existing[name]
+                    if source["type"] == "integer":
+                        if (isinstance(value, bool) or not isinstance(value, int)
+                                or not source["minimum"] <= value <= source["maximum"]):
+                            raise ValueError("Stored event integer random value is invalid.")
+                        normalized_existing[name] = value
+                    else:
+                        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                                or not Decimal(str(value)).is_finite()
+                                or not source["minimum"] <= value <= source["maximum"]):
+                            raise ValueError("Stored event decimal random value is invalid.")
+                        quantized = round(float(value), source["precision"])
+                        if quantized != value:
+                            raise ValueError("Stored event decimal random value has invalid precision.")
+                        normalized_existing[name] = quantized
+                return normalized_existing
             generated = generate_random_values(validated["random_values"])
             cache[key] = generated
             while len(cache) > self.max_entries:
