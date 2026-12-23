@@ -202,6 +202,7 @@ from pathlib import Path
 _TRANSACTION_LOCK = threading.RLock()
 _TRANSACTION_MAX_BYTES = 16 * 1024
 _TRANSACTION_STATES = {"applying", "completed", "failed"}
+_PROCESS_BOOT_ID = secrets.token_hex(16)
 
 
 def _write_transaction_marker(path: str | Path, document: dict) -> None:
@@ -271,10 +272,10 @@ def read_coordinated_recovery_transaction(path: str | Path) -> dict:
     try:
         document = json.loads(raw)
         if (not isinstance(document, dict)
-                or set(document) != {"schema_version", "transaction_id", "preview_id", "status", "started_at", "updated_at", "components", "error_category"}
+                or set(document) != {"schema_version", "transaction_id", "preview_id", "boot_id", "status", "started_at", "updated_at", "components", "error_category"}
                 or type(document["schema_version"]) is not int or document["schema_version"] != 1
                 or not isinstance(document["transaction_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", document["transaction_id"])
-                or not isinstance(document["preview_id"], str) or not re.fullmatch(r"[0-9a-f]{64}", document["preview_id"])
+                or not isinstance(document["preview_id"], str) or not re.fullmatch(r"[0-9a-f]{64}", document["preview_id"])\n                or not isinstance(document["boot_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", document["boot_id"])
                 or document["status"] not in _TRANSACTION_STATES
                 or not isinstance(document["components"], dict)
                 or set(document["components"]) != {"audit_chain", "checkpoint_outbox"}
@@ -282,7 +283,7 @@ def read_coordinated_recovery_transaction(path: str | Path) -> dict:
                 or not isinstance(document["started_at"], str) or not isinstance(document["updated_at"], str)
                 or document["error_category"] is not None and not isinstance(document["error_category"], str)):
             raise ValueError("Invalid coordinated recovery marker schema.")
-        return {**document, "restart_required": document["status"] != "completed"}
+        return {**document, "restart_required": document["status"] != "completed" or document["boot_id"] == _PROCESS_BOOT_ID}
     except (ValueError, TypeError, KeyError, json.JSONDecodeError):
         return {"status": "unavailable", "restart_required": True, "category": "marker_integrity_error"}
 
