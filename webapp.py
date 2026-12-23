@@ -93,7 +93,7 @@ QUEUE_POLICY_STORE = QueuePolicyStore(DATA_DIR / "native_action_queue_policies.j
 QUEUE_POLICY_LOCK = threading.RLock()
 try:
     ACTION_INVOCATION_JOURNAL = ActionInvocationJournal(DATA_DIR / "native_action_invocations.json")
-except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
     # Keep the control plane available for diagnosis, but refuse every new
     # native action admission until the operator repairs the journal storage.
     ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal("unsafe_or_invalid_document")
