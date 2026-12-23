@@ -739,3 +739,19 @@ The requested Actions tab is a native replacement capability, not a remote-contr
 - [ ] The web application does not yet construct and pass a history store into a live native action execution service. The history view will remain empty until that service is introduced and safely wired to triggers/manual execution.
 - [ ] History is a single-process atomic JSON store; cross-process locking, export, filtering, pagination and configurable retention are future work. Tests and browser checks are committed but not executed in this remote-only session. No GitHub Actions were used.
 - [ ] Next: build a bounded queue scheduler and pending-execution lifecycle separately, then introduce a runtime-owned native execution service with safety gates before connecting any triggers or side-effect executors.
+
+
+## Native action queue scheduler and Pending workspace — December 23, 2026
+
+- [x] Added an in-process queue scheduler independent of the action sequence engine.
+- [x] Supports named queues with bounded capacity (1–1000), bounded concurrency (1–8 workers per queue) and a bounded global worker pool.
+- [x] Default submission is non-blocking and fails explicitly when full; callers may opt into bounded blocking submission with a timeout.
+- [x] Added queue pause/resume, pending-job cancellation and cooperative cancellation signaling for running jobs.
+- [x] Added bounded retained job metadata (maximum 2,000 records) and active queue/job snapshots.
+- [x] Added authenticated queue inventory, pause/resume and pending cancellation APIs with same-origin mutation checks and audit events.
+- [x] Connected the Queues and Pending panels to live queue state, pause/resume and cancellation controls.
+- [x] Added scheduler unit tests and webapp API/UI contract tests.
+- [ ] The web application does not yet submit native action executions to this scheduler. No public enqueue endpoint was added: enqueue must be owned by a trusted runtime service after safety gates and definition validation.
+- [ ] Queue configuration is currently in-memory and resets on process restart; per-action queue options, blocking semantics parity, Always Run policy, priority/fairness, queue deletion and durable pending state remain outstanding.
+- [ ] Running cancellation is cooperative: an executor must observe its cancellation event. Tests and browser verification are committed but not executed in this remote-only session. No GitHub Actions were used.
+- [ ] Next: create the runtime-owned native execution service that validates saved definitions, checks global/emergency/stream/session permissions, then submits jobs to this scheduler and connects the durable history store.
