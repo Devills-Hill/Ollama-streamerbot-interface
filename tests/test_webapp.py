@@ -5865,3 +5865,15 @@ class ReusableSubactionSetRecoverySerializationTests(unittest.TestCase):
         render = source[source.index("const renderSubactionSets="):source.index("const loadSubactionSets=")]
         self.assertIn('byId("actions-subaction-set-recovery-inspect").disabled=state.setsWriteInFlight', render)
         self.assertIn('state.setsWriteInFlight||!reusableSetRecoveryPreview?.recoverable', render)
+
+    def test_recovery_inspection_ignores_stale_concurrent_responses(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        inspect = source[source.index("const inspectReusableSetRecovery="):source.index("const restoreReusableSetRecovery=")]
+        self.assertIn("const generation=++recoveryInspectionGeneration", inspect)
+        self.assertIn("generation!==recoveryInspectionGeneration||state.setsWriteInFlight", inspect)
+        self.assertIn('byId("actions-subaction-set-recovery-restore").disabled=true', inspect)
+
+    def test_library_mutation_invalidates_inflight_recovery_inspection(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        wrapper = source[source.index("const withSubactionSetWrite="):source.index("const renderSubactionSets=")]
+        self.assertIn("recoveryInspectionGeneration++", wrapper)
