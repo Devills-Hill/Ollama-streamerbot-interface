@@ -2185,6 +2185,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.event_queue.put((event, generation), timeout=admission_timeout)
                 else:
                     self.event_queue.put_nowait((event, generation))
+                # Stop can signal without acquiring this lock. If it races with
+                # a producer already inside put(), report rejection to EventSub
+                # rather than acknowledging an event that shutdown will discard.
+                if (connection_generation is not None
+                        and self.stop_event.is_set()):
+                    self._stale_connection_events += 1
+                    return False
             return True
         except queue.Full:
             with self._lock:
