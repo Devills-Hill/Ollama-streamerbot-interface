@@ -5215,3 +5215,8 @@ A reconnect audit found that optional subscription capability observations were 
 - Per-type results retain enabled/unavailable state and only the sanitized exception class. The family is reported enabled only when every type succeeds, partial when at least one succeeds, and unavailable when none succeed.
 - Added a regression where one subscription response is malformed while all sibling types are still attempted and successful results are retained.
 - This improves fresh-session subscription setup visibility and isolation; it does not reconcile existing provider subscriptions, replay missed events, or guarantee recovery of consumed deliveries. Tests are committed but **not executed**.
+
+
+## EventSub transient subscription failure propagation — 2026-12-24
+
+A follow-up review of partial subscription isolation found that authentication and transient service failures were being converted into ordinary per-family unavailability. This could leave the WebSocket worker reporting connected while required optional subscription setup had failed for a recoverable/session-level reason. Authentication and transient errors now propagate through both the individual channel-subscription loop and the optional-family wrapper: authentication follows the existing authorization-error stop path, while transient failures reach the worker reconnect/backoff path. Permanent per-type EventSub rejections remain isolated so sibling subscriptions are still attempted. Added regressions for both propagation boundaries. Tests are committed but **not executed**.
