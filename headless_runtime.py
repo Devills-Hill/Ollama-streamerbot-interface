@@ -444,12 +444,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._start_native_twitch_locked(settings)
             return
         self.native_action_service.start(timer_safety_check=lambda: self._native_action_safety_check(self.session_generation))
-        dispatch_generation = self.session_generation
-        self.command_redeem_dispatch.start_workers(
-            lambda envelope: self._execute_native_command_redeem(envelope, dispatch_generation),
-            workers=2,
-            permission_resolver=self._resolve_native_command_permission,
-        )
         streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
         streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
         configured_url = str(settings.get("stream_url") or "").strip()
@@ -572,6 +566,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             ),
         )
         self.native_action_service.start(timer_safety_check=lambda: self._native_action_safety_check(self.session_generation))
+        dispatch_generation = self.session_generation
+        self.command_redeem_dispatch.start_workers(
+            lambda envelope: self._execute_native_command_redeem(envelope, dispatch_generation),
+            workers=2,
+            permission_resolver=self._resolve_native_command_permission,
+        )
         self.native_twitch_adapter = native_adapter
         identity = self.provider_registry.register(native_adapter)
         self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
