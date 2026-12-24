@@ -400,3 +400,8 @@ Evidence preview directory validation/open failures remain primary if pinned rec
 ## P0 evidence-preview dual descriptor-close failure — 2026-12-24
 
 Evidence preview now retains both recovery-directory and evidence-descriptor close failures in the exception chain while preserving any earlier validation/open failure as primary. Regression verifies each close is attempted once. Committed, not executed; no Twitch live-provider acceptance is implied and P0 validation remains open.
+
+
+## P0 active journal parser stream-close precedence — 2026-12-24
+
+The active journal reader preserves the primary JSON/parser exception if closing its owned text stream also fails; deep-nesting error translation remains intact. Combined-failure regression committed, not executed; no Twitch live-provider acceptance is implied and P0 validation remains open.
