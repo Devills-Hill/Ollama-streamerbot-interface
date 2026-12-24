@@ -374,6 +374,23 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             NativeActionTriggerRouter().route(contradictory_event, [gift_action]), []
         )
 
+    def test_malformed_generic_subscription_subtype_metadata_fails_closed(self):
+        for malformed_type in ([], {}, 7):
+            with self.subTest(event_type=malformed_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.subscription", channel_id="channel-1",
+                    actor_id="gifter-1", occurred_at="2026-12-23T12:35:00Z",
+                    delivery_id=f"malformed-subtype-{type(malformed_type).__name__}",
+                    data={"tier": "2000", "event_type": malformed_type},
+                )
+                router = NativeActionTriggerRouter()
+                self.assertEqual(
+                    router.route(event, [action("gift-only", "channel.subscription",
+                                                config={"is_gift": True})]), []
+                )
+                self.assertEqual(len(router._seen), 0)
+
 
     def test_raid_trigger_matches_source_and_viewer_range(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.raid",
