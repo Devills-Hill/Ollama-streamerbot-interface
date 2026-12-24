@@ -153,6 +153,8 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 ### P0.2 — Fast local test feedback and actionable reports
 
+**2026-12-24 dashboard-token redaction fail-closed fix:** review found the test runner invoked its token-redaction helper without checking whether it succeeded. A helper failure could therefore leave an unredacted first-run dashboard bearer token in the Python log and ZIP report while the run still passed. Redaction now writes to a temporary file and atomically replaces the log only after success. If redaction fails, the original log is withheld, a diagnostic is recorded, and the overall run fails. Added an isolated regression that injects redaction-helper failure while the selected test prints a sentinel token; it asserts the token is absent from report artifacts and the run fails. Implemented and source-reviewed; regression execution remains pending on an exact `develop` checkout.
+
 **2026-12-24 report-packaging false-green fix:** review found that a failed ZIP archive creation only emitted a warning while leaving the overall result as PASS and the exit code successful. Because each mode promises a shareable report bundle, this was a false-green acceptance result. The runner now records packaging failure in `failures.txt`, changes the already-written summary result to FAIL, and exits non-zero. Added an isolated runner regression that injects a Python wrapper to fail only the ZIP creation step while allowing the focused test itself to pass. Source and regression are committed; test execution remains pending on an exact `develop` checkout.
 
 
