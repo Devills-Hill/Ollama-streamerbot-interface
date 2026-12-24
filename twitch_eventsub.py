@@ -481,9 +481,17 @@ class TwitchEventSubSubscriptionClient:
                 "condition": {"broadcaster_user_id": broadcaster_user_id},
                 "transport": {"method": "websocket", "session_id": session_id},
             }
-            results[event_type] = self._create_subscription(
-                body, expected_type=event_type, session_id=session_id,
-            )
+            try:
+                results[event_type] = self._create_subscription(
+                    body, expected_type=event_type, session_id=session_id,
+                )
+            except Exception as exc:
+                # These are separate Twitch subscriptions. Continue attempting
+                # siblings and retain only the exception class, never response
+                # bodies, tokens, or provider error text.
+                results[event_type] = {
+                    "status": "unavailable", "reason": type(exc).__name__,
+                }
         return results
 
     def subscribe_stream_lifecycle(self, *, broadcaster_user_id: str,
@@ -711,8 +719,29 @@ class TwitchEventSubWebSocketClient:
         if not callable(callback):
             return
         try:
-            result[name] = callback(**kwargs)
-            self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
+            value = callback(**kwargs)
+            result[name] = value
+            # Some logical families require several independent Twitch
+            # subscriptions. Preserve partial success instead of collapsing
+            # a mixed result into either enabled or unavailable.
+            if (isinstance(value, dict) and value
+                    and all(isinstance(item, dict)
+                            and item.get("status") in {"enabled", "unavailable"}
+                            for item in value.values())):
+                states = [item["status"] for item in value.values()]
+                if all(state == "enabled" for state in states):
+                    family_status = "enabled"
+                elif any(state == "enabled" for state in states):
+                    family_status = "partial"
+                else:
+                    family_status = "unavailable"
+                reasons = [item.get("reason", "") for item in value.values()
+                           if item.get("status") != "enabled" and item.get("reason")]
+                self.optional_subscription_status[name] = {
+                    "status": family_status, "reason": reasons[0] if reasons else "",
+                }
+            else:
+                self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
         except Exception as exc:
             reason = type(exc).__name__
             result[name] = {"status": "unavailable", "reason": reason}
