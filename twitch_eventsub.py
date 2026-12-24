@@ -718,6 +718,17 @@ class TwitchEventSubWebSocketClient:
                     self.optional_subscription_status[family] = {
                         "status": "unavailable", "reason": "subscription_revoked",
                     }
+                if family in {"reward_redemptions", "channel_subscriptions"}:
+                    broadcaster_states = [
+                        self.optional_subscription_status.get(name, {}).get("status")
+                        for name in ("reward_redemptions", "channel_subscriptions")
+                    ]
+                    self.broadcaster_subscriptions_status = (
+                        "enabled" if all(item == "enabled" for item in broadcaster_states)
+                        else "partial" if any(item == "enabled" for item in broadcaster_states)
+                        else "unavailable"
+                    )
+                    self.broadcaster_subscriptions_error = "subscription_revoked"
                 self._set_state("authorization_revoked", status)
                 self._stop.set()
             return
@@ -812,7 +823,10 @@ class TwitchEventSubWebSocketClient:
                 self.broadcaster_subscriptions_status = "enabled"
                 self.broadcaster_subscriptions_error = ""
             else:
-                self.broadcaster_subscriptions_status = "unavailable"
+                self.broadcaster_subscriptions_status = (
+                    "partial" if any(state == "enabled" for state in states)
+                    else "unavailable"
+                )
                 failures = [self.optional_subscription_status[name]["reason"]
                             for name in ("reward_redemptions", "channel_subscriptions")
                             if self.optional_subscription_status.get(name, {}).get("status") != "enabled"]
