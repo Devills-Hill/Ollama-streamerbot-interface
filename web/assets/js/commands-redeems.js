@@ -37,6 +37,25 @@ function renderList(){
   const diagnosticLabel=diagnostic?" · "+diagnostic.dispatched+" dispatched / "+diagnostic.suppressed+" suppressed / "+diagnostic.failed+" failed · last: "+diagnostic.last_outcome:" · no runtime activity";
   button.textContent=(item.kind==="command"?"COMMAND · ":"REDEEM · ")+item.name+" — "+(profile?(profile.enabled?"Enabled":"Disabled"):"Not configured")+readinessLabel+diagnosticLabel;
   button.onclick=()=>selectItem(item,profile);root.append(button);
+  if(profile){
+   const stateButton=document.createElement("button");stateButton.type="button";stateButton.className="secondary";
+   stateButton.style.cssText="margin:0 0 8px 8px;padding:4px 10px";
+   stateButton.textContent=profile.enabled?"Disable profile":"Enable profile";
+   stateButton.disabled=busy||(!profile.enabled&&profile.identity_scope==="legacy_unscoped");
+   stateButton.title=profile.identity_scope==="legacy_unscoped"?"Migrate to a provider/account identity before enabling.":"Change only this local response profile; provider command/reward state is not modified.";
+   stateButton.onclick=async event=>{
+    event.stopPropagation();if(busy)return;busy=true;stateButton.disabled=true;
+    try{
+     const result=await api("/api/v1/commands-redeems/profile/state",{method:"POST",body:JSON.stringify({
+      kind:profile.kind,id:profile.id,state:profile.enabled?"Disabled":"Enabled",expected_revision:revision
+     })});
+     revision=result.revision;profiles=result.profiles||[];renderList();
+     status("Local profile "+(profile.enabled?"disabled":"enabled")+". Provider command/reward state was not changed.");
+    }catch(error){status("Profile state was not changed. "+error.message);}
+    finally{busy=false;renderList();}
+   };
+   root.append(stateButton);
+  }
  }
 }
 function initNativeRewardEditor(){

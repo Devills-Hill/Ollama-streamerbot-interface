@@ -420,6 +420,34 @@ class ProfileStore:
             self._write(document)
             return document
 
+    def set_enabled(self, kind: Any, profile_id: Any, state: Any, expected_revision: Any) -> dict[str, Any]:
+        """Atomically enable, disable or toggle one stable provider-scoped profile."""
+        if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+            raise ValueError("A valid profile kind and identity are required.")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Profile state must be Enabled, Disabled or Toggle.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            matches = [item for item in document["profiles"]
+                       if item["kind"] == kind and item["id"].casefold() == profile_id.casefold()]
+            if not matches:
+                raise KeyError("profile_not_found")
+            if len(matches) != 1:
+                raise ValueError("Profile identity is ambiguous.")
+            profile = matches[0]
+            enabled = not profile["enabled"] if state == "Toggle" else state == "Enabled"
+            if enabled and profile["identity_scope"] == "legacy_unscoped":
+                raise ValueError("An unscoped legacy profile must be migrated before it can be enabled.")
+            if profile["enabled"] != enabled:
+                profile["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return document
+
     def replace_all(self, profiles: Any, expected_revision: Any) -> dict[str, Any]:
         """Atomically replace all profiles under one optimistic revision."""
         if not isinstance(profiles, list) or len(profiles) > MAX_PROFILES:
