@@ -2449,3 +2449,38 @@ class JournalReadStreamClosePrecedenceTests(unittest.TestCase):
             self.assertEqual(len(close_attempts), 1)
             self.assertIsInstance(raised.exception.__cause__, OSError)
             self.assertRegex(str(raised.exception.__cause__), "stream close failure")
+
+
+class JournalRawDescriptorClosePrecedenceTests(unittest.TestCase):
+    def test_fdopen_error_is_not_masked_by_raw_descriptor_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invocations.json"
+            journal = ActionInvocationJournal(path)
+            path.write_text('{"schema_version":1,"revision":0,"records":[]}', encoding="utf-8")
+            real_open, real_close = os.open, os.close
+            journal_fd = None
+            close_attempts = []
+
+            def capture_open(target, flags, *args, **kwargs):
+                nonlocal journal_fd
+                fd = real_open(target, flags, *args, **kwargs)
+                if Path(target) == path:
+                    journal_fd = fd
+                return fd
+
+            def close_then_raise(fd):
+                if fd == journal_fd:
+                    close_attempts.append(fd)
+                    real_close(fd)
+                    raise OSError("injected raw descriptor close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_open):
+                with patch.object(journal_module.os, "fdopen", side_effect=ValueError("injected fdopen failure")):
+                    with patch.object(journal_module.os, "close", side_effect=close_then_raise):
+                        with self.assertRaisesRegex(ValueError, "fdopen failure") as raised:
+                            journal._read()
+
+            self.assertEqual(len(close_attempts), 1)
+            self.assertIsInstance(raised.exception.__cause__, OSError)
+            self.assertRegex(str(raised.exception.__cause__), "raw descriptor close failure")
