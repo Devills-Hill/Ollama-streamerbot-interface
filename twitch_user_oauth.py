@@ -41,6 +41,10 @@ class TwitchUserOAuthError(RuntimeError):
     """Sanitized user OAuth failure."""
 
 
+class TwitchUserOAuthTransientError(TwitchUserOAuthError):
+    """Retryable OAuth transport or response-stream failure."""
+
+
 def _atomic_private_json(path: Path, payload: dict[str, Any], max_bytes: int) -> None:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if path.is_symlink():
