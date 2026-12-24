@@ -19310,3 +19310,8 @@ Extended the fatal-runner regression with a recording invocation journal. It ass
 ### 2026-12-24 — Fatal terminal-journal exception isolation
 
 The queue worker's terminal journal-write boundary now catches `BaseException`, marks journal health degraded under the scheduler condition lock, and continues through finished-time and queue/action bookkeeping cleanup. Previously, a fatal exception from the journal backend during the `finally` block could escape the worker loop after an invocation failed, leaving the job in the running set and killing a worker despite invocation-runner isolation. Added a regression with a journal that raises `SystemExit` on the failed-state write; it checks degraded health, worker-pool survival and successful execution of a subsequent job. Test execution remains pending; P0.1 exact-HEAD validation remains open.
+
+
+### Fatal durable-start journal exception containment — 2026-12-24
+
+The queue worker now treats any `BaseException` from the durable `running` journal transition as a journal failure: it marks journal health degraded before aborting the invocation, so trusted runner side effects do not begin and subsequent admission remains fail-closed. Added regression coverage for `SystemExit` from the start transition, no runner invocation, degraded health, worker-pool survival and rejected new admission. Test committed but not executed; exact-HEAD compile, focused/full regression, container build/startup and release acceptance remain open.
