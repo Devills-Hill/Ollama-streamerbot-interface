@@ -32,6 +32,7 @@ from twitch_helix import TwitchHelixClient
 from command_redeem_profiles import EventRollStore, ProfileStore, render_template
 from command_redeem_service import NativeDispatchService
 from command_redeem_history import CommandRedeemHistoryStore
+from command_redeem_dedupe import DurableDispatchDedupeStore
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
@@ -97,6 +98,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.command_redeem_dispatch = NativeDispatchService(
             roll_store=EventRollStore(self.data_dir / "command_redeem_event_rolls.json"),
             history_store=self.command_redeem_history,
+            dedupe_store=DurableDispatchDedupeStore(self.data_dir / "command_redeem_dedupe.json"),
         )
         self.action_definition_store = ActionDefinitionStore(self.data_dir / "action_definitions.json")
         self.action_execution_history = ActionExecutionHistoryStore(self.data_dir / "action_execution_history.json")
