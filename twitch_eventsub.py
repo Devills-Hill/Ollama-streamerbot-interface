@@ -1147,6 +1147,9 @@ class TwitchEventSubWebSocketClient:
                         or isinstance(timeout, bool) or not isinstance(timeout, int)
                         or not 10 <= timeout <= _MAX_KEEPALIVE_SECONDS):
                     raise TwitchEventSubError("Twitch welcome session is invalid.")
+                # Keepalive deadlines belong to the newly welcomed session.
+                # Old-socket activity during handoff must not extend its window.
+                self._last_activity = self._clock()
                 return session_id, timeout
             if old_socket is not None:
                 try:
