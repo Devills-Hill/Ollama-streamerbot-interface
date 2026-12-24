@@ -5608,3 +5608,8 @@ Compared the Dockerfile's explicit Python source-copy list against direct local-
 ### Docker liveness probe consistency — 2026-12-24
 
 The image-level Docker HEALTHCHECK probed `/`, which serves the dashboard HTML and therefore coupled container liveness to successful web-asset availability. Docker Compose already probes the dedicated `/healthz` endpoint, whose handler returns a minimal liveness response without checking inference readiness or external providers. Aligned the Dockerfile probe with Compose by targeting `/healthz` and consuming the response body. This keeps both container health definitions on the same liveness contract; it does not assert application readiness. Docker build and runtime probe execution remain outstanding.
+
+
+### Docker healthcheck startup grace alignment — 2026-12-24
+
+After aligning the Dockerfile liveness path with Compose, compared the remaining probe timing. Compose allows a 30-second startup grace and a 5-second probe timeout, while the image-level HEALTHCHECK allowed only 10 seconds and 3 seconds. Aligned the Dockerfile values to Compose (30-second start period, 5-second timeout; 30-second interval and three retries were already consistent) to avoid the image reporting unhealthy earlier than the deployment's Compose health policy during slower cold starts. This is configuration consistency only; no Docker build or container startup was run.
