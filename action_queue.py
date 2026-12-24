@@ -362,6 +362,8 @@ class ActionQueueScheduler:
                     self._condition.notify_all()
 
     def update_progress(self, job_id: str, progress: dict[str, Any] | None) -> bool:
+        if not isinstance(job_id, str) or not job_id or len(job_id) > MAX_JOB_ID_LENGTH:
+            return False
         if not isinstance(progress, dict):
             return False
         allowed = {"step_id", "step_type", "step_name", "state", "action_id", "depth", "step_started_at_monotonic"}
