@@ -613,7 +613,7 @@ class NativeActionService:
     def _offline_safe_definition(action: Mapping[str, Any] | None) -> bool:
         if not isinstance(action, Mapping) or action.get("options", {}).get("offline_safe") is not True:
             return False
-        safe_types = {"delay", "variable.set", "variable.increment", "random.number", "log.write", "file.exists", "folder.exists", "group", "condition", "flow.stop"}
+        safe_types = {"delay", "variable.set", "variable.increment", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_line", "group", "condition", "flow.stop"}
         def safe_steps(steps: Any, depth: int = 0) -> bool:
             if not isinstance(steps, list) or depth > 12:
                 return False
