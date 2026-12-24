@@ -33132,6 +33132,10 @@ def test_shared_chat_raid_output_guard_rejects_unsupported_roles_and_gift_claims
         "The raider is bringing everyone in.",
         "An incoming raid from that channel!",
         "The recipient is here!",
+        "Uh oh, a raid coming in but the IDs are all fuzzy?",
+        "I guess we're just getting visitors from a mysterious neighbor.",
+        "Who's sending the gifts when even the system can't see them?",
+        "The payload metadata is missing, so the sender is unknown.",
     )
     for answer in unsafe:
         assert not event_reaction_output_is_safe("Twitch", "SharedChatRaid", answer)
