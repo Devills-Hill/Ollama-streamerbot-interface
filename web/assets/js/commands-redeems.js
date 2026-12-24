@@ -26,7 +26,7 @@ function renderList(){
 }
 function selectItem(item,existing){
  selected={kind:item.kind,id:item.id,name:item.name};
- const profile=existing||{schema_version:1,id:item.id,kind:item.kind,display_name:item.name,enabled:false,mode:"observe_only",prompt:"",template:"",handler:"",cooldown_seconds:0,per_user_cooldown_seconds:0,rate_limit_per_minute:1,permission:"everyone",output_destination:"default",random_values:[]};
+ const profile=existing||{schema_version:1,id:item.id,kind:item.kind,display_name:item.name,enabled:false,mode:"observe_only",prompt:"",template:"",handler:"",cooldown_seconds:0,per_user_cooldown_seconds:Number($("commands-redeems-per-user-cooldown").value),rate_limit_per_minute:Number($("commands-redeems-rate-limit").value),permission:"everyone",output_destination:"default",random_values:[]};
  $("commands-redeems-editor").hidden=false;
  $("commands-redeems-delete").hidden=!existing;
  $("commands-redeems-id").value=profile.id;$("commands-redeems-kind").value=profile.kind;$("commands-redeems-name").value=profile.display_name;
@@ -35,7 +35,7 @@ function selectItem(item,existing){
  $("commands-redeems-handler").value=profile.handler||"greet_user";
  $("commands-redeems-handler-wrap").hidden=profile.mode!=="built_in";
  renderRandomSources(profile.random_values||[]);
- $("commands-redeems-cooldown").value=profile.cooldown_seconds;
+ $("commands-redeems-cooldown").value=profile.cooldown_seconds;$("commands-redeems-per-user-cooldown").value=profile.per_user_cooldown_seconds;$("commands-redeems-rate-limit").value=profile.rate_limit_per_minute;
  $("commands-redeems-permission").value=profile.permission;
  $("commands-redeems-editor-title").textContent=item.kind==="command"?"Command profile":"Redeem profile";
  $("commands-redeems-preview-result").textContent="Preview has not been run.";
