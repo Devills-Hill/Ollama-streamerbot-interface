@@ -4657,3 +4657,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Apply stream-offline local-only policy before creating delivery claims.
 - [x] Add router and service regression coverage for per-action claim release, partial admission retry and offline-policy rejection.
 - [ ] Execute focused trigger-router and action-service tests, including concurrent callbacks during partial admission. No GitHub Actions.
+
+
+## Provider contracts — channel-scoped delivery identity — December 24, 2026
+
+- [x] Include normalized channel/resource identity in the structured provider delivery deduplication tuple.
+- [x] Prevent identical provider/platform delivery IDs from colliding across separate channels handled by one adapter.
+- [x] Preserve deterministic identity for the same provider, platform, channel and delivery ID; missing delivery IDs remain non-deduplicable.
+- [x] Add regression coverage for same-channel stability and cross-channel isolation.
+- [ ] Execute provider-contract, trigger-router and multi-account adapter tests; verify provider-specific delivery-ID uniqueness assumptions. No GitHub Actions.
