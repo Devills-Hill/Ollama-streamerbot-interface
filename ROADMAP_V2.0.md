@@ -5893,3 +5893,8 @@ A follow-up review found that shutdown correctly skipped joining the calling wor
 ## Worker-initiated shutdown with another active worker — 2026-12-24
 
 The previous worker-initiated shutdown regression proved that the caller's own thread is not misreported as a timeout, but did not prove that excluding the caller still detects a different worker that exceeds the deadline. Added a two-worker regression: one worker remains blocked while the other requests shutdown, verifies the timeout is reported, then releases the blocked worker and verifies a subsequent successful shutdown clears the diagnostic. Test execution remains pending; exact-HEAD validation remains open.
+
+
+## Queue cancellation versus terminal-state publication — 2026-12-24
+
+A concurrency review found a race in worker completion: the worker checked the cancellation event and then published a terminal job status outside the scheduler condition lock. A concurrent cancel() could therefore return success after the worker had already observed no cancellation but before it published completion; the job could end as completed despite the accepted cancellation. Terminal-state selection now occurs under the same condition lock used by cancel(), after result-status extraction. The operation that acquires the lock first determines the outcome: cancellation is accepted before terminal publication, or cancellation returns false after terminal publication. Added a deterministic regression that pauses result-status extraction and races a cancellation request against completion. Test execution remains pending; P0 exact-HEAD validation is still open.
