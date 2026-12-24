@@ -5284,3 +5284,11 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Extend subscription-creation response lifecycle coverage to provider error statuses: ordinary rejection (400), authorization failure (401), subscription conflict (409), rate limiting (429) and service failure (503).
 - [x] Assert the HTTP response is closed for every status while preserving the existing sanitized error hierarchy.
 - [ ] Execute the focused EventSub suite and full regression locally; live Twitch behavior remains unverified.
+
+
+### Reproducible local development test instructions — 2026-12-24
+
+- [x] Add a repository-local development/testing guide covering Python 3.12, isolated environment creation, installation from `requirements-dev.txt`, unittest discovery, pytest execution, coverage reporting and compile checks.
+- [x] Update the README's development and roadmap references to point at the V2.0 master roadmap and feature status.
+- [ ] Execute the documented commands from a clean checkout and record interpreter/test counts; documentation alone is not test evidence.
+- [ ] Complete clean container, browser, migration/restore and controlled live-provider acceptance.
