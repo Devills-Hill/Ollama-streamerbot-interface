@@ -411,6 +411,44 @@ There are no separate V1.x roadmaps to maintain. Historical appendices are retai
 - [x] Add regression coverage for failed atomic replace preserving the previous policy document and for API rollback/recovery handling.
 - [ ] Execute focused queue-policy store and webapp tests; exercise concurrent queue activity during persistence failure and verify recovery status in a running deployment. No GitHub Actions.
 
+## V1.3 consolidation — 2026-12-24
+
+This section brings the latest standalone V1.3 execution checkpoint into the active V2.0 plan. V1.3 is not a separate release track: its remaining work is subordinate to the V2.0 phases and acceptance gates below.
+
+### Carried-forward implementation state (not independently verified at this checkpoint)
+
+- Bounded asynchronous native command-dispatch handoff and queue/deduplication test module exist.
+- Opt-in command-subscription planning and its focused tests exist.
+- Native command-event observation validates and correlates events to configured profiles, but remains deliberately no-output: it does not infer, enqueue, roll RNG, invoke an action or publish a response.
+- Provider delivery identity is still explicitly unverified for the observed command-event path. Do not enable live command dispatch or claim exactly-once behavior on the strength of a command/resource ID.
+- Twitch moderation target/actor identity hardening and regression coverage exist.
+- A native Twitch Get Users lookup contract has been documented. The V1.3 contract change itself did not deliver an OAuth client, credential lifecycle or API request; reconcile this scoped status with the broader V1.5 Helix foundations recorded in section 3.3 before implementing duplicate infrastructure.
+
+### Active V2.0 work and acceptance gates
+
+- [ ] **Phase 0 / section 3.1:** re-audit the documented Streamer.bot event catalogue and schema drift; execute event-policy regressions and validate handlers against a live supported instance. Inventory/disposition coverage must not be described as implemented/live-tested event coverage.
+- [ ] **Phase 0 / section 3.2:** run the focused command-dispatch queue, subscription-planner and observation-only observer tests against the exact current develop HEAD.
+- [ ] **Phase 1 / section 3.2:** establish documented provider invocation/delivery identity and replay/deduplication semantics. Keep the no-output observer boundary until duplicate and replay tests prove that one provider event cannot cause duplicate side effects.
+- [ ] **Phase 3:** complete native command/redeem dispatch only after identity, profile mapping, permissions, bounded queue admission, cancellation, output authorization and acknowledgement semantics are verified.
+- [ ] **Phase 3 / section 3.3:** reconcile and complete the native Twitch viewer lookup adapter without duplicating existing Helix/token infrastructure; enforce bounded requests, expiry/revocation handling, classified 401/403/429/transient failures, redaction and no email collection.
+- [ ] **Phase 0 and Phase 7:** run `bash run-tests.sh --all` locally and retain evidence tied to exact commit SHA, Python version, test count, coverage, and clean/dirty worktree state. Do not use GitHub Actions.
+- [ ] **Phase 1 / Phase 3 / Phase 7:** run deterministic end-to-end replay through event parsing, identity, policy, context, inference/fake sink and outbound acknowledgement; assert both expected results and forbidden side effects.
+- [ ] **Phase 7:** perform live operator acceptance for reconnects, event bursts, duplicate delivery, cancellation, queue saturation, model failure and Streamer.bot acknowledgement failure.
+
+### Response quality and unexpected-output reliability workstream
+
+Treat the ongoing “weird responses” investigation as a V2.0 reliability workstream, not a series of untracked prompt tweaks.
+
+- [ ] Collect sanitized reproducible examples with model identifier/revision, generation settings, prompt/context boundaries and relevant runtime state; exclude secrets and unnecessary viewer data.
+- [ ] Classify each failure across prompt/personality, context assembly, event-to-user attribution, model behaviour, generation parameters, queue/concurrency, response parsing and outbound delivery.
+- [ ] Create deterministic offline replay fixtures for confirmed failures and assert response contracts plus prohibited side effects.
+- [ ] Add regression tests before production changes; distinguish a model-quality limitation from an application defect.
+- [ ] Verify fixes across representative models and normal/edge-case messages, then complete live Twitch acceptance.
+
+### Verification status
+
+No new test run or live acceptance is claimed by this consolidation. Source/test existence is recorded separately from execution evidence. Update the relevant V2.0 section and this checkpoint when new evidence is supplied; this document remains the sole active roadmap.
+
 # Appendix A — Consolidated V1.x roadmap archive
 
 The following appendices preserve the complete contents of the former V1.x roadmaps in this single document. They are retained for traceability and historical decisions only; do not maintain their checkboxes independently. If historical status conflicts with the current V2.0 status, the V2.0 status takes precedence.
@@ -4779,3 +4817,63 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add a worker-loop regression proving the WebSocket client transitions to reconnecting and attempts a fresh connection after local admission rejection.
 - [x] Keep delivery guarantees conservative: reconnect is transport recovery, not proof that Twitch replays the rejected notification; no local durable spool or exactly-once claim is implemented.
 - [ ] Execute EventSub/runtime tests and controlled live saturation tests; establish provider redelivery behavior from documented contracts before making stronger recovery claims. No GitHub Actions.
+
+---
+
+# Historical archive: V1.3 focused execution checkpoint — 2026-12-24
+
+> Consolidated from the final standalone `ROADMAP_V1.3.md` before that file was removed. The active V2.0 sections and the “V1.3 consolidation” checkpoint above are authoritative; this snapshot is retained for traceability only.
+
+# V1.3 Development Roadmap
+
+Status: active development on `develop`. V1.2.0 remains the stable release on `main`. This roadmap is an implementation/acceptance tracker; a source change or added test is not considered verified until the relevant test or operator acceptance evidence is recorded.
+
+## Current direction
+
+V1.3 focuses on complete Streamer.bot event coverage and identity correctness, with careful expansion of native command/redeem handling. Preserve fail-closed behaviour: no public output, inference, random result, queue admission or action should occur until event identity, profile mapping, permissions and delivery/idempotency semantics are verified.
+
+## Progress checkpoint — 2026-12-24
+
+### Implemented foundations (source exists; current-head test execution not independently verified here)
+
+- Added a bounded asynchronous command-dispatch handoff and a dedicated queue/deduplication test module.
+- Added a command-subscription planner and opt-in subscription-planning tests.
+- Added a safe native command-event observer and tests. It validates/correlates command events to configured profiles but deliberately performs no inference, queue admission, random roll, action or public output. Delivery identity remains explicitly unverified.
+- Added Twitch moderation target/actor identity hardening and regression coverage.
+- Documented the native Twitch Get Users lookup contract, including OAuth token/client pairing, expiry, failure classification and privacy constraints. The contract explicitly states that the native OAuth client, credential storage, token lifecycle and API request are not implemented yet.
+
+### Acceptance status
+
+- [ ] Run the focused command queue, subscription planner and observer tests against the current `develop` HEAD.
+- [ ] Run the complete local offline verification suite (`bash run-tests.sh --all`) and retain the report with tested commit SHA, Python version, test count, coverage report and clean/dirty worktree state.
+- [ ] Verify native command event schemas and subscription behaviour against a live Streamer.bot instance without enabling public output.
+- [ ] Establish a trustworthy provider delivery/idempotency identity before enabling command dispatch; prove duplicate/replayed events cannot produce duplicate output.
+- [ ] Complete the native Twitch viewer lookup adapter: secure client credentials, app-token acquisition/expiry handling, bounded HTTP requests, 401/403/429/transient error handling, redaction and tests. Do not request or persist email.
+- [ ] Integrate validated command events with permission checks, bounded queue admission, inference/template execution and the existing outbound sink only after the above safety gates pass.
+- [ ] Run end-to-end replay tests through event parsing, identity resolution, policy, context, inference/fake sink and outbound acknowledgement; assert prohibited side effects as well as expected output.
+- [ ] Perform live operator acceptance for reconnects, event bursts, duplicate delivery, cancellation, queue saturation, model failure and Streamer.bot acknowledgement failure.
+
+## Response-quality and unexpected-output investigation
+
+Treat unexpected or malformed chat responses as a tracked reliability workstream, not as isolated prompt tweaks.
+
+- [ ] Collect reproducible, sanitized examples with the model identifier/revision, relevant generation settings, prompt/context boundaries and runtime state; never include secrets or unnecessary viewer data.
+- [ ] Classify each failure as prompt/personality, context assembly, event-to-user attribution, model behaviour, generation parameters, queue/concurrency, response parsing or outbound delivery.
+- [ ] Build deterministic offline replay fixtures for each confirmed failure and assert both the expected response contract and prohibited side effects.
+- [ ] Add regression tests before changing production behaviour; distinguish a model-quality limitation from a code defect.
+- [ ] Verify fixes across representative models and normal/edge-case messages, then perform live Twitch acceptance.
+
+## Cross-cutting remaining work
+
+- Improve application-only coverage reporting; do not treat repository-wide coverage (which includes tests/tooling) as application coverage or chase a percentage.
+- Continue scenario-focused coverage of high-risk runtime and web/API branches.
+- Maintain browser/accessibility and live integration acceptance as explicit evidence-based gates.
+- Keep secrets, raw viewer messages and provider payloads out of logs and diagnostics.
+- Update this roadmap when implementation or acceptance evidence changes.
+
+## Scope constraints
+
+- Active inference is llama.cpp with GGUF models.
+- Stable release and development branch are separate: do not present `develop` as production-ready.
+- Verification is local/manual; do not use GitHub Actions.
+
