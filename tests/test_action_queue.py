@@ -1201,6 +1201,60 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
         finally:
             scheduler.shutdown(wait=True)
 
+    def test_shutdown_pending_cancellation_journal_failure_marks_recovery_degraded(self):
+        class PendingCancellationWriteFailingJournal:
+            unavailable = False
+
+            def __init__(self):
+                self.records = []
+                self.pending_cancel_attempted = threading.Event()
+
+            def record(self, job_id, action_id, queue_id, status):
+                self.records.append((job_id, action_id, queue_id, status))
+                if status == "cancelled":
+                    self.pending_cancel_attempted.set()
+                    raise OSError("pending cancellation journal write failed")
+                return {"job_id": job_id, "status": status}
+
+        journal = PendingCancellationWriteFailingJournal()
+        scheduler = ActionQueueScheduler(
+            default_capacity=4, default_workers=1, invocation_journal=journal,
+        )
+        running_started = threading.Event()
+        release_running = threading.Event()
+        try:
+            running_id = scheduler.submit(
+                "blocking-action",
+                lambda _cancel: (running_started.set(), release_running.wait(2)),
+            )
+            self.assertTrue(running_started.wait(1))
+            pending_id = scheduler.submit("pending-action", lambda _cancel: self.fail(
+                "A pending invocation must never run after cancellation shutdown."
+            ))
+
+            scheduler.shutdown(cancel_pending=True, wait=False)
+            self.assertTrue(journal.pending_cancel_attempted.wait(1))
+
+            jobs = {
+                item["id"]: item
+                for item in scheduler.snapshot(include_completed=True)["jobs"]
+            }
+            self.assertEqual(jobs[pending_id]["status"], "cancelled")
+            self.assertEqual(jobs[running_id]["status"], "running")
+            lifecycle = scheduler.lifecycle_snapshot()
+            self.assertTrue(lifecycle["invocation_journal_degraded"])
+            self.assertTrue(lifecycle["invocation_journal_recovery_requires_restart"])
+            self.assertEqual(
+                [entry for entry in journal.records if entry[0] == pending_id],
+                [
+                    (pending_id, "pending-action", "default", "pending"),
+                    (pending_id, "pending-action", "default", "cancelled"),
+                ],
+            )
+        finally:
+            release_running.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_terminal_journal_write_failure_degrades_scheduler_and_blocks_new_work(self):
         class TerminalWriteFailingJournal:
             unavailable = False
