@@ -217,6 +217,32 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(len(adapter.sent), 1)
         runtime.native_action_service.shutdown()
 
+    def test_native_action_chat_rejects_unimplemented_platforms_before_transport(self):
+        from provider_contracts import OutboundMessage
+        runtime = self.make_runtime()
+
+        class FakeAdapter:
+            is_connected = True
+            def __init__(self):
+                self.sent = []
+            def send_chat(self, message):
+                self.sent.append(message)
+                from provider_contracts import DeliveryResult
+                return DeliveryResult("twitch", message.platform, "sent")
+
+        adapter = FakeAdapter()
+        runtime.native_twitch_adapter = adapter
+        for platform in ("youtube", "kick"):
+            with self.subTest(platform=platform):
+                result = runtime._send_native_action_chat(
+                    OutboundMessage(platform=platform, message="must not cross platforms"),
+                    lambda: True,
+                )
+                self.assertEqual(result.status, "permanent_failure")
+                self.assertIn("does not provide a chat transport", result.detail)
+        self.assertEqual(adapter.sent, [])
+        runtime.native_action_service.shutdown()
+
     def test_native_action_chat_contains_fatal_transport_error_as_unknown(self):
         from provider_contracts import OutboundMessage
         runtime = self.make_runtime()
