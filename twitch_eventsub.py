@@ -1267,13 +1267,16 @@ class TwitchEventSubWebSocketClient:
                     old_socket = None
                 else:
                     if old_frame is not None:
-                        self._handle_frame(old_frame)
+                        # Old-session traffic is still delivered during handoff,
+                        # but must not refresh the replacement session's deadline.
+                        self._handle_frame(old_frame, update_activity=False)
             self._wait(0.01)
         raise TwitchEventSubTransientError("Twitch EventSub welcome deadline expired.")
 
-    def _handle_frame(self, frame):
+    def _handle_frame(self, frame, *, update_activity=True):
         kind = frame["metadata"]["message_type"]
-        self._last_activity = self._clock()
+        if update_activity:
+            self._last_activity = self._clock()
         if kind == "session_keepalive":
             return
         if kind == "notification":
