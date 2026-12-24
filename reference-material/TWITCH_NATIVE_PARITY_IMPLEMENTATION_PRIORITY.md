@@ -459,3 +459,6 @@ Cross-cutting P0 scheduler reliability: fatal exceptions from the durable `runni
 
 
 Cross-cutting P0 scheduler reliability: fatal exceptions during durable pending-state admission now mark journal health degraded before propagation, preventing subsequent submissions after an ambiguous write. Regression committed, not executed; no Twitch parity or live acceptance is implied.
+
+
+Cross-cutting P0 scheduler reliability: fatal journal exceptions during direct pending cancellation and shutdown cancellation are contained; cancellation remains effective in memory, journal health degrades under lock, and shutdown cleanup continues. Regression committed, not executed; no Twitch parity or live acceptance is implied.
