@@ -666,6 +666,20 @@ class ConditionalActionDefinitionTests(unittest.TestCase):
             with self.assertRaises((ValueError, TypeError)):
                 validate_action_definition(action)
 
+class ConditionalCaseInsensitiveOperatorSchemaTests(unittest.TestCase):
+    def test_case_insensitive_equality_operators_are_validated(self):
+        for operator in ("equals_ignore_case", "not_equals_ignore_case"):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Case insensitive",
+                "config": {"source": "variable", "name": "value",
+                           "operator": operator, "value": "HELLO"},
+                "children": [],
+            }]
+            self.assertEqual(validate_action_definition(definition)["subactions"][0]["config"]["operator"], operator)
+
+
 class ConditionalStringOperatorSchemaTests(unittest.TestCase):
     def test_starts_with_and_ends_with_are_valid_condition_operators(self):
         for operator in ("starts_with", "ends_with"):
