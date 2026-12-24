@@ -364,3 +364,8 @@ Evidence preview now preserves the primary read/validation error when closing it
 ## Cross-cutting recovery safety — evidence preview directory-open precedence
 
 Evidence preview now retains its primary directory validation or evidence-open exception if closing the pinned recovery-directory descriptor also fails. An already-open evidence descriptor is closed best-effort; the close error is chained. Regression verifies the evidence remains unchanged. Recovery safety only, not a Core sub-action implementation claim. Committed, not executed.
+
+
+## Cross-cutting recovery safety — evidence preview dual-close failure
+
+Evidence preview now retains both cleanup exceptions if the pinned recovery-directory close and subsequent best-effort evidence-descriptor close fail. The directory-close failure is surfaced, the evidence-close failure is chained beneath it, and any earlier validation/open failure remains primary. Regression committed, not executed; recovery safety only, not a Core sub-action implementation claim.
