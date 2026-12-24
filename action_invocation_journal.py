@@ -605,6 +605,7 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
             raise PermissionError("Evidence directory is not private.")
 
         source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        source_read_error = None
         try:
             info = os.fstat(source_fd)
             if not stat.S_ISREG(info.st_mode):
@@ -632,8 +633,16 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
             payload = b"".join(chunks)
             if len(payload) != info.st_size or len(payload) > MAX_BYTES:
                 raise ValueError("Source size changed or exceeds the evidence limit.")
+        except BaseException as exc:
+            source_read_error = exc
+            raise
         finally:
-            os.close(source_fd)
+            try:
+                os.close(source_fd)
+            except OSError as close_exc:
+                if source_read_error is not None:
+                    raise source_read_error from close_exc
+                raise
 
         destination_name = (
             f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-"
