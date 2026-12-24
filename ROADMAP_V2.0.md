@@ -218,6 +218,7 @@ A committed test is not a passing test. A source implementation is not live-prov
 ## 4. V2.0 delivery phases
 
 ### Phase 0 — Consolidate and verify the baseline
+- [x] Add a real-journal restart-reconciliation regression for batch shutdown persistence failures. It leaves three queued invocations and one running invocation unresolved on disk, then verifies a fresh journal instance classifies all four as interrupted without replay. Test committed; execution remains pending.
 - [x] Add batch shutdown-cancellation failure coverage: when durable cancellation writes fail for multiple queued invocations, shutdown still attempts every queued transition, keeps every invocation cancelled in scheduler memory, and exposes degraded/restart-required journal health. Test committed; execution remains pending.
 - [x] Add a shutdown regression for failure to persist cancellation of a queued invocation. The scheduler retains the in-memory cancelled state, reports journal degradation/restart-required recovery, and never starts the cancelled runner. Test committed; execution remains pending.
 - [x] Add a terminal-journal-write failure regression proving that an invocation may retain its in-memory terminal result while the scheduler marks durable state degraded, requires restart for recovery and blocks subsequent action admission. Test committed; execution remains pending.
