@@ -128,3 +128,8 @@ Reviewed 17 Core pages covering quotes, local signals, audio playback, desktop/s
 ### Core voice-control contract audit
 
 Reviewed the two Core voice-control sub-action pages (Set Voice Control Command and Set Voice Control Command State) and both voice-control trigger pages (Command and Dictation). Added [`CORE_VOICE_CONTROL_CONTRACT_GAPS.md`](CORE_VOICE_CONTROL_CONTRACT_GAPS.md). No native voice-command registry, speech-recognition engine, microphone input service, dictation event source or confidence/alternate-phrase context was identified. Chat command triggers are not speech-trigger equivalents. Documented optional host capability, consent, privacy, matching, confidence, event and testing requirements. No runtime code changed and no tests were run.
+
+
+### Twitch moderation sub-action contract audit
+
+Reviewed all 16 Twitch moderation reference pages and added [`TWITCH_MODERATION_SUBACTION_CONTRACT_GAPS.md`](TWITCH_MODERATION_SUBACTION_CONTRACT_GAPS.md). Native action definitions include timeout/ban/unban and a dedicated HTTP transport exists, but the action engine explicitly is not wired to provider HTTP or event delivery. Therefore no end-to-end native moderation action is claimed. Moderator/VIP membership, chat modes, shoutout, shield mode, untimeout and warn remain absent from the inspected native action catalogue. Target resolution, output variables, scopes, audit and unknown-outcome requirements are documented. No runtime code changed and no tests were run.
