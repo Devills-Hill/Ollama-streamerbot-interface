@@ -48,7 +48,7 @@ Measure test coverage without changing the test command:
 Compile application and test Python files:
 
 ```bash
-.venv/bin/python -m compileall -q -x '(^|/)\\.venv(/|$)' .
+.venv/bin/python -m compileall -q -x '(^|/)\.venv(/|$)' .
 ```
 
 The compile command is a syntax check, not a substitute for tests. Review any generated `__pycache__` files as local artifacts; they are ignored by Git.
