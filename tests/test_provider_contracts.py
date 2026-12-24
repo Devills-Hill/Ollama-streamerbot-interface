@@ -194,10 +194,26 @@ class ProviderContractTests(unittest.TestCase):
             ProviderHealth(**{**base, "last_error_detail": wrong_identity})
 
     def test_delivery_result_has_bounded_known_status(self):
-        result = DeliveryResult("native", "twitch", "sent", "msg-1")
+        result = DeliveryResult("native", "twitch", "sent", "msg-1", "  Delivered  ")
         self.assertEqual(result.status, "sent")
+        self.assertEqual(result.detail, "Delivered")
+        for status in ("maybe", [], None):
+            with self.subTest(status=status), self.assertRaises(ValueError):
+                DeliveryResult("native", "twitch", status)
+        for detail in ("provider\\nsecret", "provider\\x00secret", "provider\\x7fsecret"):
+            with self.subTest(detail=repr(detail)), self.assertRaises(ValueError):
+                DeliveryResult("native", "twitch", "unknown", detail=detail)
         with self.assertRaises(ValueError):
-            DeliveryResult("native", "twitch", "maybe")
+            DeliveryResult("native", "twitch", "unknown", detail="x" * 513)
+
+    def test_error_and_health_contracts_reject_untyped_enum_fields(self):
+        with self.assertRaises(ValueError):
+            ProviderError("native", "twitch", [], "Failure", "Safe message", False)
+        base = dict(provider="native", platform="twitch", account_id="channel-1",
+                    state=ProviderLifecycleState.REGISTERED, last_operation="register",
+                    updated_at_monotonic=1.0)
+        with self.assertRaises(ValueError):
+            ProviderHealth(**{**base, "last_operation": []})
 
 
     def test_outbound_message_validates_platform_and_bounded_text(self):

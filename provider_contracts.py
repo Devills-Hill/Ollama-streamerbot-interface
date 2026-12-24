@@ -183,7 +183,7 @@ class ProviderError:
     def __post_init__(self) -> None:
         for field in ("provider", "platform"):
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
-        if self.category not in {
+        if not isinstance(self.category, str) or self.category not in {
             "authentication", "authorization", "rate_limit", "unavailable",
             "invalid_request", "conflict", "internal",
         }:
@@ -223,7 +223,7 @@ class ProviderHealth:
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
         if not isinstance(self.state, ProviderLifecycleState):
             raise ValueError("Invalid provider lifecycle state.")
-        if self.last_operation not in {"register", "connect", "disconnect", "unregister"}:
+        if not isinstance(self.last_operation, str) or self.last_operation not in {"register", "connect", "disconnect", "unregister"}:
             raise ValueError("Invalid provider lifecycle operation.")
         if isinstance(self.updated_at_monotonic, bool) or not isinstance(self.updated_at_monotonic, (int, float)) or not math.isfinite(self.updated_at_monotonic) or self.updated_at_monotonic < 0:
             raise ValueError("Provider health timestamp must be finite and non-negative.")
@@ -268,11 +268,14 @@ class DeliveryResult:
     def __post_init__(self) -> None:
         for field in ("provider", "platform"):
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
-        if self.status not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}:
+        if not isinstance(self.status, str) or self.status not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}:
             raise ValueError("Invalid delivery status.")
         object.__setattr__(self, "delivery_id", _bounded_text(self.delivery_id, "delivery_id", optional=True))
         if not isinstance(self.detail, str) or len(self.detail) > 512:
             raise ValueError("Delivery detail must be bounded text.")
+        if any(ord(char) < 32 or ord(char) == 127 for char in self.detail):
+            raise ValueError("Delivery detail contains control characters.")
+        object.__setattr__(self, "detail", self.detail.strip())
 
 
 @runtime_checkable
