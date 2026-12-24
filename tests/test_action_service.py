@@ -1638,6 +1638,22 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_huge_integer_shutdown_timeout_is_rejected_without_stopping_service(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            service.start(timer_safety_check=lambda: True)
+            try:
+                with self.assertRaisesRegex(ValueError, "finite non-negative"):
+                    service.shutdown(timeout=10 ** 10000)
+                self.assertFalse(service._scheduler_stopped)
+                self.assertFalse(service.scheduler.is_stopped)
+                self.assertEqual(service.timer_scheduler.snapshot()["status"], "running")
+            finally:
+                service.shutdown()
+
     def test_timer_start_failure_rolls_back_recreated_execution_scheduler(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
