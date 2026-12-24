@@ -5230,3 +5230,8 @@ A lifecycle audit found that the worker's unconditional final transition to stop
 ## EventSub broadcaster aggregate partial-state accuracy — 2026-12-24
 
 A follow-up to revocation handling found the aggregate broadcaster subscription diagnostic still reported unavailable when one of its two independent families remained enabled. The aggregate now reports partial on mixed success, both after fresh-session setup and after revocation of one family; it reports enabled only when both are enabled and unavailable when neither is enabled. Added regression coverage for setup and revocation transitions. Tests are committed but **not executed**.
+
+
+## EventSub terminal authorization state survives explicit stop — 2026-12-24
+
+A lifecycle review found that the worker's finalizer preserved `authorization_revoked` and `authorization_error`, but a later call to the public `stop()` method unconditionally replaced either terminal state with `stopped` when the worker had already exited. The stop path now preserves those authorization states while retaining normal `stopping`/ `stopped` behavior for ordinary shutdown. Added regressions for both authorization terminal states. Tests are committed but not executed. This is diagnostic-state correctness; provider-side subscription reconciliation and live recovery remain open.
