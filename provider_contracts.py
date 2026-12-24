@@ -95,6 +95,7 @@ class NormalizedEvent:
     delivery_id: str | None
     data: dict[str, Any]
     version: int = CONTRACT_VERSION
+    account_id: str | None = None
 
     def __getattribute__(self, name: str) -> Any:
         if name == "data":
@@ -110,6 +111,7 @@ class NormalizedEvent:
         for field in ("provider", "platform"):
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
         object.__setattr__(self, "channel_id", _bounded_text(self.channel_id, "channel_id", optional=True))
+        object.__setattr__(self, "account_id", _bounded_text(self.account_id, "account_id", optional=True))
         object.__setattr__(self, "event_type", _bounded_text(self.event_type, "event_type", MAX_EVENT_TYPE))
         object.__setattr__(self, "actor_id", _bounded_text(self.actor_id, "actor_id", optional=True))
         object.__setattr__(self, "occurred_at", _bounded_text(self.occurred_at, "occurred_at", 80, optional=True))
@@ -136,15 +138,15 @@ class NormalizedEvent:
         """Return provider-scoped identity only when the adapter supplied a real delivery ID."""
         if self.delivery_id is None:
             return None
-        # For channel-scoped events, the normalized channel ID is the
-        # owning broadcaster/account identity. Without it, do not fabricate
-        # an account scope or admit a cross-account dedupe key.
-        if self.channel_id is None:
+        # Prefer explicit provider account identity. channel_id is a
+        # compatibility fallback for existing channel-scoped adapters/events.
+        account_id = self.account_id or self.channel_id
+        if account_id is None:
             return None
         return ProviderDeliveryIdentity(
             provider=self.provider,
             platform=self.platform,
-            account_id=self.channel_id,
+            account_id=account_id,
             delivery_id=self.delivery_id,
         ).key
 
