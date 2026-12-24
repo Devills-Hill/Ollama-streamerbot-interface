@@ -5648,3 +5648,8 @@ Reviewed seven additional Core reference pages: Break, Get Input, Loop Break, Lo
 ### Core MIDI and network I/O contract audit — 2026-12-24
 
 Reviewed five additional Core reference pages: MIDI Control Change, Generic MIDI Event, Note On, Fetch URL and UDP Broadcast. Added `reference-material/CORE_MIDI_NETWORK_CONTRACT_GAPS.md` and linked it from the parity matrix. No MIDI device registry/output transport, generic HTTP-fetch action or generic UDP executor was identified in the inspected native action definitions/service registry. Twitch-specific HTTP clients are not generic URL-fetch equivalents. Documented MIDI device/lifecycle requirements and network SSRF, DNS rebinding, redirect, response-bound, authorization and UDP destination/acknowledgement requirements. The Core 82-page inventory is still not fully audited page-by-page. No runtime code changed and no tests were run.
+
+
+### Core points and rewards contract audit — 2026-12-24
+
+Reviewed all 17 reference pages in the Core points category: points administration, bulk awards, group awards/multipliers, leaderboard retrieval and user award/check/delete/get/multiplier/reset/set/spend/transfer/update operations. Added `reference-material/CORE_POINTS_REWARDS_CONTRACT_GAPS.md` and linked it from the parity matrix. Current action-definition allowlist and inspected native execution/service layers expose no points sub-actions, durable balance ledger, multiplier store or leaderboard service; no exact or partial native matches were identified. Documented atomic ledger, provider-qualified identity, authorization, multiplier policy, bulk-operation, leaderboard consistency, recovery and committed-event requirements. No runtime code changed and no tests were run.
