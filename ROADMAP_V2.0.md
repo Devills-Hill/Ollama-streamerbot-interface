@@ -5920,6 +5920,10 @@ The exceptional runner-exit path correctly selected `cancelled` when cancellatio
 A boundary review of `update_progress()` found that numeric timestamps were type-checked but not checked for finiteness or float representability. NaN and infinities could enter job snapshots, while sufficiently large integers could raise `OverflowError` during conversion instead of being rejected as invalid progress. The scheduler now converts the timestamp once, rejects conversion failures and non-finite values, and stores the validated float. Added regression coverage for NaN, positive/negative infinity, an unrepresentably large integer and boolean input, while confirming a valid timestamp remains unchanged. Test execution remains pending; Phase 0 validation is still open.
 
 
+## Scheduler progress identity truncation guard — 2026-12-24
+
+A boundary review found that progress action identity was compared after display-length truncation. An overlength identifier sharing the first 128 characters with a valid job identifier could therefore be accepted as belonging to that job. Identity is now compared in full before any presentation-field truncation. A regression test covers the 129-character prefix-collision case. Test execution remains pending; Phase 0 validation remains open.
+
 ## Scheduler progress/action identity consistency — 2026-12-24
 
 A follow-up review found that structurally valid progress could name a different `action_id` from the running job receiving it. That could misattribute execution details in queue snapshots. The scheduler now checks the bounded progress action identity against the job's immutable action identity while holding the scheduler condition lock and rejects mismatches without mutating progress. Added a regression verifying a mismatched identity is rejected and the job retains no progress payload. Tests remain unexecuted; Phase 0 validation is still open.
