@@ -19338,3 +19338,8 @@ The queue worker now treats any `BaseException` from the durable `running` journ
 ### Fatal cancellation journal exception containment — 2026-12-24
 
 Pending-job cancellation and shutdown cancellation now catch `BaseException` from durable terminal-state writes, mark journal health degraded while holding the scheduler condition lock, and continue in-memory cancellation/worker cleanup. This matches the fail-closed policy used by pending admission, running transition and worker terminal writes. Added regressions for direct pending cancellation and shutdown cancellation with `SystemExit` journal failures; tests are committed but not executed. Exact-HEAD compile, focused/full regression, container build/startup and release acceptance remain open.
+
+
+### Unavailable journal startup fail-closed regression — 2026-12-24
+
+Added a scheduler regression for construction with an invocation journal already marked unavailable. It verifies journal-enabled/degraded/restart-required health, worker-pool startup without journal writes, rejected admission and no job publication. This confirms the restart-only recovery contract at the scheduler boundary; test committed but not executed. P0 exact-HEAD validation remains open.
