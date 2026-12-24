@@ -232,7 +232,7 @@ A committed test is not a passing test. A source implementation is not live-prov
 - [ ] Complete normalized event bus, bounded queues, deduplication, backpressure, reconnect and shutdown.
 - [ ] Finalize shared identity, variables, permissions, cooldown, rate-limit, RNG, safety, audit and output services.
 - [ ] Ensure Actions and Commands & Redeems use the same validated event model and safety/output boundaries.
-- [x] Provide deterministic offline fixtures/replay with no provider side effects. The harness now covers validated fixture parsing, normalized trigger routing, NativeActionService queue admission, native execution/history and a fake in-memory chat sink; it constructs no provider transport, inference client or moderation callback. `HeadlessRuntime` admission and its final output authorization boundary remain open.
+- [x] Provide deterministic offline fixtures/replay with no provider side effects. The harness covers validated fixtures, native trigger routing, `NativeActionService` queue/execution/history and `HeadlessRuntime` normalized chat intake, bounded queue/consumer, native trigger dispatch and final fake chat transport; it constructs no provider transport, inference client or moderation callback. Runtime replay is deliberately restricted to chat-message fixtures and rejects nondeterministic random sub-actions.
 - [ ] Enforce global emergency stop and final-output authorization at the side-effect boundary.
 - [ ] Expose provider, event, queue, execution and output diagnostics.
 - [ ] Prove core runtime works with no Streamer.bot configured.
