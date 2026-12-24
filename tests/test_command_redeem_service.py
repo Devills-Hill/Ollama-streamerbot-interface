@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from command_redeem_profiles import EventRollStore
 from command_redeem_service import NativeDispatchService
+from command_redeem_history import CommandRedeemHistoryStore
 
 
 def valid_profile(**updates):
@@ -370,6 +371,18 @@ class NativeDispatchServiceTests(unittest.TestCase):
                          (True, "dispatched_to_handler"))
         self.assertEqual(received[0].context["random_values"], {})
 
+
+    def test_dispatch_history_records_admission_and_final_outcome(self):
+        with tempfile.TemporaryDirectory() as directory:
+            history = CommandRedeemHistoryStore(Path(directory) / "history.json")
+            service = NativeDispatchService(history_store=history)
+            profile = valid_profile()
+            self.assertEqual(service.submit("delivery-1", profile, {"kind": "command"}), (True, "queued"))
+            received = []
+            self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+            records = history.snapshot(profile_id=profile["id"])["records"]
+            self.assertEqual([item["outcome"] for item in reversed(records)],
+                             ["admitted", "dispatched_to_handler"])
 
 if __name__ == "__main__":
     unittest.main()
