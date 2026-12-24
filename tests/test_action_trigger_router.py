@@ -136,6 +136,23 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
              "triggers": [{"type": "chat.message", "enabled": True, "config": {}}]},
         ]), [])
 
+    def test_concurrent_duplicate_delivery_is_routed_only_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+        router = NativeActionTriggerRouter()
+        definition = [action("match", "chat.message")]
+        event = self.event(delivery_id="concurrent-delivery")
+        barrier = threading.Barrier(12)
+
+        def route_once(_):
+            barrier.wait(timeout=2)
+            return router.route(event, definition)
+
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            results = list(pool.map(route_once, range(12)))
+        self.assertEqual(sum(len(result) for result in results), 1)
+        self.assertEqual(len(router._seen), 1)
+
     def test_delivery_retention_is_bounded(self):
         router = NativeActionTriggerRouter(max_seen_deliveries=2)
         definition = [action("a", "chat.message")]
