@@ -320,6 +320,27 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         ])), 1)
 
 
+    def test_subscription_gift_filter_requires_boolean_and_preserves_delivery_claim(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift", channel_id="channel-1",
+            actor_id="gifter-1", occurred_at="2026-12-24T05:00:00Z",
+            delivery_id="malformed-gift-filter",
+            data={"tier": "1000"},
+        )
+        for invalid_value in ("true", 1, None, [], {}):
+            with self.subTest(value=invalid_value):
+                router = NativeActionTriggerRouter()
+                self.assertEqual(router.route(event, [
+                    action("invalid", "channel.subscription",
+                           config={"is_gift": invalid_value})
+                ]), [])
+                self.assertEqual(len(router._seen), 0)
+                self.assertEqual([item[0] for item in router.route(event, [
+                    action("valid", "channel.subscription",
+                           config={"is_gift": True})
+                ])], ["valid"])
+
     def test_subscription_trigger_matches_tier_and_gift_status(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
