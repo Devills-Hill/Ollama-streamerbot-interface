@@ -163,3 +163,8 @@ Reviewed both subscriber lookup actions and eight subscription lifecycle trigger
 ## Twitch Channel Points rewards
 
 See `reference-material/TWITCH_REWARD_SUBACTION_CONTRACT_GAPS.md` for the 17-page reward sub-action audit. Redemption EventSub intake is a partial native foundation; reward discovery/info, reward mutations, redemption status changes and counter operations have no verified native executor mapping. Configure/group behavior needs application-owned semantics. No parity or live acceptance is claimed.
+
+
+## Twitch user sub-actions
+
+See `reference-material/TWITCH_USER_SUBACTION_CONTRACT_GAPS.md` for the five-operation audit. Basic Helix identity lookup is a partial foundation only. User profile enrichment, broadcaster information, authoritative present-viewer data, random-user selection and team lookup have no verified native executor mapping. EventSub chat activity must not be presented as a live presence roster.
