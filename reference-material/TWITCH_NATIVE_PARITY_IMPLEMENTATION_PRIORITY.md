@@ -296,3 +296,6 @@ A recovery-diagnostics review found that the restore-temporary inventory used pa
 
 
 **P0 forensic inventory cleanup containment:** the pre-restore backup inspector now suppresses an individual descriptor-close `OSError` after checksum completion, preserving the verified diagnostic result and preventing cleanup noise from downgrading the inventory. Focused regression committed, not executed; this does not change Twitch capability or live-acceptance status.
+
+
+**P0 recovery-directory cleanup regression:** added portable focused coverage for an `OSError` raised after the pinned forensic-inventory directory descriptor is closed. Verified backup metadata must remain available; test committed, not executed. No Twitch parity claims change.
