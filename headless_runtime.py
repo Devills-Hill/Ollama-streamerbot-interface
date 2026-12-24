@@ -1533,6 +1533,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             delivery = self._send_native_action_chat(
                 OutboundMessage(platform="twitch", message=chunk),
                 safety_check=lambda: self._native_command_output_safety_check(generation),
+                diagnostic_kind="command_redeem",
             )
             status = getattr(delivery, "status", "unknown")
             if status != "sent":
@@ -1600,7 +1601,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         except BaseException:
             return False
 
-    def _send_native_action_chat(self, outbound: OutboundMessage, safety_check: Callable[[], bool]):
+    def _send_native_action_chat(self, outbound: OutboundMessage, safety_check: Callable[[], bool], *, diagnostic_kind: str = "action_chat"):
         """Send one native action message through the active provider under current interlocks."""
         from provider_contracts import DeliveryResult
         if not isinstance(outbound, OutboundMessage) or not callable(safety_check):
@@ -1644,7 +1645,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # from ambiguous transport outcomes so a safe retry remains
                 # possible and the action worker survives.
                 self._record_output_diagnostic(
-                    "action_chat", outbound.platform, "unknown",
+                    diagnostic_kind, outbound.platform, "unknown",
                     "provider_capability_exception",
                 )
                 return DeliveryResult(
@@ -1659,9 +1660,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                       detail="The active chat provider does not support chat output.")
             try:
                 delivery = sender(outbound)
-                self._record_output_diagnostic("action_chat", outbound.platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
+                self._record_output_diagnostic(diagnostic_kind, outbound.platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
             except BaseException as exc:
-                self._record_output_diagnostic("action_chat", outbound.platform, "unknown", "provider_exception")
+                self._record_output_diagnostic(diagnostic_kind, outbound.platform, "unknown", "provider_exception")
                 # Once the transport call begins, even a fatal adapter error
                 # leaves delivery outcome ambiguous. Never retry automatically:
                 # contain it at the final side-effect boundary and report unknown.
