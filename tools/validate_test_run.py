@@ -15,7 +15,7 @@ SMOKE_GROUPS = (
     "test_safety_controls.py",
     "test_web_ui_contracts.py",
 )
-_RUN_PATTERN = re.compile(r"(?m)^Ran (\\d+) tests? in ")
+_RUN_PATTERN = re.compile(r"(?m)^Ran (\d+) tests? in ")
 _SMOKE_HEADER_PATTERN = re.compile(r"(?m)^===== SMOKE GROUP: (.+) =====$")
 
 
