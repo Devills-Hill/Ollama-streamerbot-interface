@@ -792,3 +792,37 @@ class TwitchEventSubStartStopLifecycleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
+    def test_connect_rejects_nonstandard_port_and_unexpected_path(self):
+        calls = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": None,
+            websocket_factory=lambda url, **kwargs: calls.append(url) or FakeSocket(),
+        )
+        for url in (
+            "wss://eventsub.wss.twitch.tv:8443/ws?reconnect=1",
+            "wss://eventsub.wss.twitch.tv/other?reconnect=1",
+            "wss://eventsub.wss.twitch.tv:invalid/ws",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(TwitchEventSubError):
+                    client._connect(url)
+        self.assertEqual(calls, [])
+
+    def test_connect_accepts_documented_eventsub_endpoint(self):
+        calls = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": None,
+            websocket_factory=lambda url, **kwargs: calls.append(url) or FakeSocket(),
+        )
+        url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        client._connect(url)
+        self.assertEqual(calls, [url])
