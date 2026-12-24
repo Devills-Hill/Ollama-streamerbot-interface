@@ -5316,3 +5316,10 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Execute the isolated helper regression suite from the exact current `twitch_http.py` and `tests/test_twitch_http.py` contents fetched from `develop`: 8 tests passed.
 - [x] Run `py_compile` against those two fetched files successfully.
 - [ ] Execute the dependent Twitch transport tests and complete application regression from a clean checkout; Phase 0 exit remains open.
+
+
+### Twitch chat acknowledgement encoding regression — 2026-12-24
+
+- [x] Add a sender-boundary regression for a UTF-16 encoded provider acknowledgement.
+- [x] Assert the transport reports an ambiguous `unknown` delivery outcome and closes the streamed response, rather than claiming success or retrying.
+- [ ] Execute the dependent chat-sender test module and broader Twitch transport tests; committed integration coverage is not yet a passing test result.
