@@ -4718,3 +4718,9 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Expose current bounded event-queue depth and configured capacity in the runtime snapshot alongside cumulative rejected-event diagnostics.
 - [x] Add regression coverage for empty and occupied queue snapshots.
 - [ ] Execute runtime diagnostics and EventSub saturation tests; validate dashboard presentation and alert thresholds under sustained load. No GitHub Actions.
+## Native Twitch EventSub — stale callback rejection diagnostics — December 24, 2026
+
+- [x] Count callbacks rejected because they belong to a superseded provider connection generation, separately from bounded-queue saturation.
+- [x] Expose the stale-connection rejection count in runtime snapshots.
+- [x] Add regression coverage proving stale callbacks do not enter the queue and are not misreported as queue-full drops.
+- [ ] Execute runtime lifecycle and EventSub reconnect tests; verify operational metrics across repeated reconnects. No GitHub Actions.
