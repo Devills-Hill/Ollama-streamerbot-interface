@@ -529,7 +529,36 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "fatal-claim", valid_profile(), {"kind": "command"}),
             (False, "durable_dedupe_unavailable"))
         self.assertEqual(service.queue.size, 0)
-        self.assertTrue(service.diagnostics_snapshot()["history_status"] == "degraded")
+        diagnostics = service.diagnostics_snapshot()
+        self.assertEqual(diagnostics["history_status"], "disabled")
+        self.assertEqual(diagnostics["dedupe_status"], "degraded")
+
+    def test_durable_dedupe_diagnostics_expose_bounded_health_without_event_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json", max_entries=3)
+            service = NativeDispatchService(dedupe_store=store)
+            self.assertEqual(service.submit(
+                "private-delivery-id", valid_profile(), {"kind": "command"}),
+                (True, "queued"))
+            diagnostics = service.diagnostics_snapshot()
+            self.assertEqual(diagnostics["dedupe_status"], "healthy")
+            self.assertEqual(diagnostics["dedupe_revision"], 1)
+            self.assertEqual(diagnostics["dedupe_retained"], 1)
+            self.assertEqual(diagnostics["dedupe_retention_limit"], 3)
+            self.assertNotIn("private-delivery-id", repr(diagnostics))
+
+    def test_dedupe_snapshot_failure_is_reported_without_leaking_exception_text(self):
+        class BrokenSnapshotStore:
+            def claim(self, event_id):
+                return True
+            def snapshot(self):
+                raise OSError("private filesystem path")
+
+        service = NativeDispatchService(dedupe_store=BrokenSnapshotStore())
+        diagnostics = service.diagnostics_snapshot()
+        self.assertEqual(diagnostics["dedupe_status"], "degraded")
+        self.assertNotIn("private filesystem path", repr(diagnostics))
+        self.assertEqual(diagnostics["history_status"], "disabled")
 
     def test_fatal_rng_failure_is_retryable_before_handler_boundary(self):
         class FatalRollStore:
