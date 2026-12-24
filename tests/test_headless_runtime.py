@@ -2874,6 +2874,22 @@ class NativeTwitchShutdownStateTests(unittest.TestCase):
         self.assertEqual(runtime.snapshot()["native_twitch_state"], "stopped")
         runtime.native_action_service.shutdown()
 
+    def test_stopping_notification_invalidates_runtime_session(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": False},
+            llama_url="http://llama:8080/v1", data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime._native_twitch_status("stopping", generation=runtime._connection_generation)
+        snapshot = runtime.snapshot()
+        self.assertFalse(snapshot["connected"])
+        self.assertFalse(snapshot["stream_live"])
+        self.assertEqual(snapshot["stream_state"], "unknown")
+        self.assertEqual(snapshot["native_twitch_state"], "stopping")
+        runtime.native_action_service.shutdown()
+
     def test_stale_nonterminal_worker_state_cannot_overwrite_runtime_state(self):
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {"offline_mode": True},
