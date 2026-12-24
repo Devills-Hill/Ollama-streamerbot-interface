@@ -273,8 +273,10 @@ class NativeTwitchProviderAdapter:
         self._websocket.start()
 
     def disconnect(self) -> None:
-        if self._websocket is not None:
-            self._websocket.stop()
+        if self._websocket is not None and not self._websocket.stop():
+            # ProviderRegistry must retain this adapter when a worker has not
+            # exited, so shutdown can be diagnosed and retried.
+            raise RuntimeError("The Twitch EventSub worker did not stop cleanly.")
 
     def capabilities(self) -> list[Capability]:
         connected = self.is_connected
