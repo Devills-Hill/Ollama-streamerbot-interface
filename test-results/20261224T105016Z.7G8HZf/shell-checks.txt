@@ -1,0 +1,25 @@
+Host-side Bash syntax checks
+============================
+PASS  docker-up.sh
+PASS  docker-deploy.sh
+PASS  docker-apply-inference.sh
+
+JavaScript syntax checks
+========================
+PASS  web/assets/js/app.js
+PASS  web/assets/js/commands-redeems.js
+PASS  web/assets/js/dashboard-live.js
+PASS  web/assets/js/event-guidance.js
+PASS  web/assets/js/event-subscriptions.js
+PASS  web/assets/js/model-manager.js
+PASS  web/assets/js/settings-search.js
+PASS  web/assets/js/ui-core.js
+JavaScript files checked: 8
+
+Docker Compose configuration check
+==================================
+PASS  docker compose config --quiet
+
+Python compile checks
+=====================
+PASS  Python production, test and tools modules compile
