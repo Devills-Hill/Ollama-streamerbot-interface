@@ -235,7 +235,9 @@ class ActionQueueScheduler:
                 # Persist admission before making the job visible to a worker.
                 try:
                     self._invocation_journal.record(job_id, action_id, queue_id, "pending")
-                except Exception:
+                except BaseException:
+                    # Even a process-control exception may follow a partial or
+                    # ambiguous durable admission write; block future submissions.
                     self._journal_degraded = True
                     raise
             self._jobs[job_id] = job
