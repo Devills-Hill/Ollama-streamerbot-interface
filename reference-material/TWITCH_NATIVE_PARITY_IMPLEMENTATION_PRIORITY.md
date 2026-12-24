@@ -131,3 +131,8 @@ The current HeadlessRuntime replay harness and fixtures cover mapper-supported c
 ## Subscription gift-filter validation — 2026-12-24
 
 A source review found `channel.subscription` trigger definitions did not explicitly validate the type of a present `is_gift` filter. The router now requires a boolean and regression coverage checks malformed substitutes plus delivery-claim preservation. Tests remain unexecuted; P0 exact-HEAD compilation and regression remain outstanding.
+
+
+### Subscription envelope validation follow-up
+
+Reject unrecognized subtype strings whenever a generic `channel.subscription` envelope supplies `data.event_type`. Keep absent subtype metadata compatible with an explicit boolean gift flag, and retain the normalized envelope as authoritative for specific subtypes. Focused regression is committed but not executed; validate through the P0 exact-HEAD suite before live acceptance.
