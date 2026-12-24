@@ -889,6 +889,11 @@ class TwitchEventSubWebSocketClient:
             except Exception:
                 pass
 
+    def _request_stop(self):
+        """Publish the shutdown request atomically with lifecycle state updates."""
+        with self._state_lock:
+            self._stop.set()
+
     def _publish_socket(self, sock):
         """Publish a connected socket unless shutdown has already begun."""
         with self._socket_lock:
@@ -906,7 +911,8 @@ class TwitchEventSubWebSocketClient:
         with self._lifecycle_lock:
             if self._thread and self._thread.is_alive():
                 return False
-            self._stop.clear()
+            with self._state_lock:
+                self._stop.clear()
             thread = threading.Thread(target=self._run, name="twitch-eventsub", daemon=True)
             self._thread = thread
             thread.start()
@@ -915,8 +921,7 @@ class TwitchEventSubWebSocketClient:
     def stop(self, timeout=5):
         with self._lifecycle_lock:
             with self._socket_lock:
-                with self._state_lock:
-                    self._stop.set()
+                self._request_stop()
                 sock = self._socket
             if sock is not None:
                 try:
@@ -1075,7 +1080,7 @@ class TwitchEventSubWebSocketClient:
                     )
                     self.broadcaster_subscriptions_error = "subscription_revoked"
                 self._set_state("authorization_revoked", status)
-                self._stop.set()
+                self._request_stop()
             return
         if kind == "session_reconnect":
             session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
@@ -1321,7 +1326,7 @@ class TwitchEventSubWebSocketClient:
                     self._serve(candidate)
                 except TwitchEventSubAuthenticationError:
                     self._set_state("authorization_error")
-                    self._stop.set()
+                    self._request_stop()
                 except Exception:
                     # A failed handoff must not escape the worker thread. Drop
                     # the old session and fall back to a fresh session URL.
@@ -1340,7 +1345,7 @@ class TwitchEventSubWebSocketClient:
                         self._clear_socket(replacement)
             except TwitchEventSubAuthenticationError:
                 self._set_state("authorization_error")
-                self._stop.set()
+                self._request_stop()
             except Exception:
                 if not self._stop.is_set():
                     self._set_state("reconnecting")
