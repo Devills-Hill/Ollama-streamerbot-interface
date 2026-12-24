@@ -6108,3 +6108,8 @@ The initial active-journal confirmation read in `restore_journal_evidence()` now
 ## Pinned active-journal restore verification hardening — 2026-12-24
 
 The two installation-time active-journal checks now share the same stability expectations: device/inode, size, modification/change timestamps and mode must remain unchanged, and the bounded read must match the initial size. The pinned-directory verification reader also preserves its primary read/validation exception if descriptor close fails, chaining the close error. Added a combined read/close failure regression that verifies one close attempt, unchanged active bytes and removal of the unpublished restore temporary. Tests are committed but unexecuted; Phase 0 validation remains open.
+
+
+## Evidence-preview read/close error precedence — 2026-12-24
+
+`inspect_journal_evidence()` previously allowed an evidence descriptor close failure to replace an earlier read/validation error. It now attempts close once and preserves the primary error, chaining the close failure as secondary context. Added a combined read/close failure regression that verifies the evidence remains byte-for-byte unchanged. Source/test committed; execution remains pending. Phase 0 validation remains open.
