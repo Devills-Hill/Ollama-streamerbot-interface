@@ -366,12 +366,23 @@ class ActionInvocationJournal:
                 raise PermissionError("Invocation journal permissions are too broad.")
             if info.st_size > MAX_BYTES:
                 raise ValueError("Invocation journal exceeds its size limit.")
+            stream = os.fdopen(fd, "r", encoding="utf-8")
+            fd = -1
+            read_error = None
             try:
-                with os.fdopen(fd, "r", encoding="utf-8") as stream:
-                    fd = -1
-                    doc = json.load(stream, object_pairs_hook=_unique_json_object, parse_constant=_reject_json_constant)
-            except RecursionError as exc:
-                raise ValueError("Invocation journal JSON nesting exceeds the parser limit.") from exc
+                doc = json.load(stream, object_pairs_hook=_unique_json_object, parse_constant=_reject_json_constant)
+            except BaseException as exc:
+                read_error = exc
+                raise
+            finally:
+                try:
+                    stream.close()
+                except OSError as close_exc:
+                    if read_error is not None:
+                        raise read_error from close_exc
+                    raise
+            if isinstance(read_error, RecursionError):
+                raise ValueError("Invocation journal JSON nesting exceeds the parser limit.") from read_error
         finally:
             if fd >= 0:
                 os.close(fd)
