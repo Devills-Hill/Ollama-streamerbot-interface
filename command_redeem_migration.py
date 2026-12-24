@@ -136,7 +136,7 @@ def apply_migration(
     }
 
 
-def rollback_migration(store: ProfileStore, data_dir: Path, checkpoint_name: Any) -> dict[str, Any]:
+def rollback_migration(store: ProfileStore, data_dir: Path, checkpoint_name: Any, expected_revision: Any) -> dict[str, Any]:
     if not isinstance(checkpoint_name, str) or not _CHECKPOINT_RE.fullmatch(checkpoint_name):
         raise ValueError("A valid Commands & Redeems migration checkpoint is required.")
     path = Path(data_dir) / "backups" / checkpoint_name
@@ -155,9 +155,14 @@ def rollback_migration(store: ProfileStore, data_dir: Path, checkpoint_name: Any
     if len(raw) > MAX_PROFILE_DOCUMENT_BYTES:
         raise ValueError("Migration checkpoint exceeds the profile-store size limit.")
     document = json.loads(raw.decode("utf-8"))
+    current = store.snapshot()
+    if isinstance(expected_revision, bool) or expected_revision != current["revision"]:
+        raise RuntimeError("conflict")
     if not isinstance(document, dict) or document.get("schema_version") != 1 or not isinstance(document.get("profiles"), list):
         raise ValueError("Migration checkpoint does not contain a valid profile document.")
-    for profile in document["profiles"]:
-        validate_profile(profile)
-    _write_private_atomic(store.path, raw)
-    return {"rolled_back": True, "profile_count": len(document["profiles"]), "checkpoint": checkpoint_name}
+    restored = [validate_profile(profile) for profile in document["profiles"]]
+    for profile in restored:
+        if profile["identity_scope"] == "legacy_unscoped":
+            profile["enabled"] = False
+    result = store.replace_all(restored, expected_revision)
+    return {"rolled_back": True, "profile_count": len(restored), "revision": result["revision"], "checkpoint": checkpoint_name}
