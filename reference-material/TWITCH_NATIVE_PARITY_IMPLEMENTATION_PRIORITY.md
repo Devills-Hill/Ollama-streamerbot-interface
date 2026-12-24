@@ -422,3 +422,6 @@ Active journal setup/validation failures remain primary if closing the raw descr
 
 
 P0 reliability follow-up: invocation-journal temporary-stream cleanup now preserves write/flush/fsync failures when close also fails and retains the close error as the chained cause. Regression coverage is committed but not executed; this does not change Twitch feature-parity or live-acceptance status.
+
+
+P0 journal durability follow-up: parent-directory fsync failure is preserved when descriptor close also fails after replacement; cleanup failure remains chained. Regression committed but not executed. P0 compile, regression and clean-container validation remain open.
