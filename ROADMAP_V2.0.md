@@ -192,6 +192,8 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 **Outcome:** a reliable application-owned event-to-action runtime works without Streamer.bot.
 
+**2026-12-24 event-consumer worker isolation:** P1 source review found that the event consumer caught ordinary exceptions only. A fatal BaseException from a handler (for example, SystemExit raised by a faulty callback) could terminate the single event-consumer thread after task_done(), leaving subsequent admitted events queued indefinitely with no consumer. The consumer now records the failure, releases the current queue task exactly once and continues processing later events. Added a two-event SystemExit regression verifying the second event is handled while the consumer remains alive. Implementation and regression are committed as source only; tests deliberately remain unexecuted per owner instruction. Next P1 slice: inspect native EventSub reconnect/session handoff and event callback shutdown ordering for stale-session delivery races.
+
 - [ ] Complete provider-neutral identity, event, capability, delivery, error, lifecycle and health contracts.
 - [ ] Complete provider registry lifecycle, bounded event intake, backpressure, deduplication, reconnect and shutdown behavior.
 - [ ] Complete shared identity, variables, permissions, cooldown, rate-limit, RNG, safety, audit and output services.
