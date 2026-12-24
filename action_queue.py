@@ -385,7 +385,7 @@ class ActionQueueScheduler:
         bounded["step_started_at_monotonic"] = step_started_at
         with self._condition:
             job = self._jobs.get(job_id)
-            if job is None or job.status != "running" or bounded["action_id"] != job.action_id:
+            if job is None or job.status != "running" or progress["action_id"] != job.action_id:
                 return False
             now = time.monotonic()
             if step_started_at > now:
