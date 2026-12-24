@@ -288,8 +288,10 @@ class TwitchUserOAuthClient:
                 response.close()
         except TwitchUserOAuthError:
             raise
-        except (requests.RequestException, ValueError, TypeError):
+        except requests.RequestException:
             raise TwitchUserOAuthTransientError("Twitch authorization-code exchange failed.") from None
+        except (ValueError, TypeError):
+            raise TwitchUserOAuthError("Twitch authorization-code exchange returned invalid data.") from None
         return self._validate_and_store(payload)
 
     def _validate_and_store(self, payload: Any) -> dict[str, Any]:
@@ -317,8 +319,10 @@ class TwitchUserOAuthClient:
                 response.close()
         except TwitchUserOAuthError:
             raise
-        except (requests.RequestException, ValueError, TypeError):
+        except requests.RequestException:
             raise TwitchUserOAuthTransientError("Twitch user token validation failed.") from None
+        except (ValueError, TypeError):
+            raise TwitchUserOAuthError("Twitch user token validation returned invalid data.") from None
         if (not isinstance(validated, dict) or validated.get("client_id") != credentials["client_id"]
                 or not isinstance(validated.get("user_id"), str) or not validated["user_id"]
                 or not isinstance(validated.get("login"), str) or not validated["login"]
@@ -358,8 +362,10 @@ class TwitchUserOAuthClient:
                     response.close()
             except TwitchUserOAuthError:
                 raise
-            except (requests.RequestException, ValueError, TypeError):
+            except requests.RequestException:
                 raise TwitchUserOAuthTransientError("Twitch user token refresh failed.") from None
+            except (ValueError, TypeError):
+                raise TwitchUserOAuthError("Twitch user token refresh returned invalid data.") from None
             # Twitch rotates refresh tokens. Validate and atomically persist the
             # replacement pair before returning the new access token.
             status = self._validate_and_store(payload)
