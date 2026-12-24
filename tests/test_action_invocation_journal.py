@@ -2345,6 +2345,8 @@ class JournalEvidenceDirectoryOpenPrecedenceTests(unittest.TestCase):
             root = Path(directory)
             _, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
             recovery = root / "journal-recovery"
+            evidence_path = recovery / evidence["filename"]
+            evidence_before = evidence_path.read_bytes()
             real_open, real_close = os.open, os.close
             directory_fd = None
             close_attempts = 0
@@ -2372,7 +2374,4 @@ class JournalEvidenceDirectoryOpenPrecedenceTests(unittest.TestCase):
                         journal_module.inspect_journal_evidence(root, evidence["filename"])
 
             self.assertEqual(close_attempts, 1)
-            self.assertEqual(
-                (root / "journal-recovery" / evidence["filename"]).read_bytes(),
-                (root / "journal-recovery" / evidence["filename"]).read_bytes(),
-            )
+            self.assertEqual(evidence_path.read_bytes(), evidence_before)
