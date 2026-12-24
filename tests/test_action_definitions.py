@@ -47,6 +47,56 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(invalid)
 
+
+    def test_switch_schema_accepts_typed_cases_and_final_default(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "switch", "type": "logic.switch", "enabled": True,
+            "name": "Mode", "config": {"source": "variable", "name": "mode"},
+            "children": [
+                {"id": "case-one", "type": "logic.case", "enabled": True, "name": "One",
+                 "config": {"value": 1}, "children": []},
+                {"id": "case-text", "type": "logic.case", "enabled": True, "name": "Text",
+                 "config": {"value": "1"}, "children": []},
+                {"id": "default", "type": "logic.default", "enabled": True, "name": "Default",
+                 "config": {}, "children": []},
+            ],
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual([branch["type"] for branch in validated["subactions"][0]["children"]],
+                         ["logic.case", "logic.case", "logic.default"])
+
+    def test_switch_schema_rejects_duplicate_cases_bad_default_and_orphan_branch(self):
+        base = sample_action()
+        switch = {
+            "id": "switch", "type": "logic.switch", "enabled": True, "name": "Mode",
+            "config": {"source": "variable", "name": "mode"},
+            "children": [
+                {"id": "case-a", "type": "logic.case", "enabled": True, "name": "A",
+                 "config": {"value": "same"}, "children": []},
+                {"id": "case-b", "type": "logic.case", "enabled": True, "name": "B",
+                 "config": {"value": "same"}, "children": []},
+            ],
+        }
+        base["subactions"] = [switch]
+        with self.assertRaises(ValueError):
+            validate_action_definition(base)
+        base = sample_action()
+        switch["children"] = [
+            {"id": "default", "type": "logic.default", "enabled": True, "name": "Default", "config": {}, "children": []},
+            {"id": "case-a", "type": "logic.case", "enabled": True, "name": "A", "config": {"value": 1}, "children": []},
+        ]
+        base["subactions"] = [switch]
+        with self.assertRaises(ValueError):
+            validate_action_definition(base)
+        base = sample_action()
+        base["subactions"] = [{
+            "id": "orphan", "type": "logic.case", "enabled": True, "name": "Orphan",
+            "config": {"value": 1}, "children": [],
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(base)
+
     def test_normalizes_defaults_and_preserves_order(self):
         action = validate_action_definition(sample_action())
         self.assertEqual(action["id"], "welcome")
