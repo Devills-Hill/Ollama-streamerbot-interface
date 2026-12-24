@@ -71,6 +71,27 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             release.set()
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=3)
 
+    def test_successful_shutdown_retry_clears_previous_timeout_diagnostic(self):
+        scheduler = ActionQueueScheduler(default_capacity=4, default_workers=1)
+        started = threading.Event()
+        release = threading.Event()
+        def blocked_runner(cancel):
+            started.set()
+            release.wait(2)
+        scheduler.submit("blocking-action", blocked_runner)
+        self.assertTrue(started.wait(1))
+        try:
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=0)
+            self.assertTrue(scheduler.lifecycle_snapshot()["last_shutdown_wait_timed_out"])
+            release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+            snapshot = scheduler.lifecycle_snapshot()
+            self.assertFalse(snapshot["last_shutdown_wait_timed_out"])
+            self.assertTrue(scheduler.is_stopped)
+        finally:
+            release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_worker_limit_error_reports_configured_maximum(self):
         with self.assertRaisesRegex(ValueError, "between 1 and 8"):
             ActionQueueScheduler._validate_limits(1, 9)
