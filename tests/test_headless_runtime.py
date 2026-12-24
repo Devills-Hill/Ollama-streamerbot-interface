@@ -125,6 +125,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             timestamp = datetime.fromisoformat(snapshot["last_error_at"])
             self.assertEqual(timestamp.utcoffset(), timezone.utc.utcoffset(timestamp))
             self.assertEqual(runtime._event_consumer_error_count, 1)
+            self.assertEqual(snapshot["event_consumer_errors"], 1)
         finally:
             runtime.stop_event.set()
             if consumer is not None:
