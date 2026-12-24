@@ -364,20 +364,25 @@ def execute_runtime_event_fixture(
                 raise RuntimeError("One or more fixture events were rejected by the runtime event queue.")
 
             deadline = time.monotonic() + float(max_wait_seconds)
-            while runtime.event_queue.unfinished_tasks and time.monotonic() < deadline:
-                time.sleep(0.01)
-            if runtime.event_queue.unfinished_tasks:
-                raise TimeoutError("Offline runtime event consumer did not drain the fixture queue.")
-            # The consumer always calls task_done(), including after an
-            # unhandled event exception. Queue drainage alone therefore does
-            # not prove that the fixture was processed successfully.
-            if runtime._event_consumer_error_count > consumer_error_count_before:
-                raise RuntimeError("Offline runtime event consumer reported an error.")
-            handled_count = runtime._handled_events - handled_event_count_before
-            with duplicate_count_lock:
-                duplicate_count = duplicate_suppressions["count"]
+            # Queue.unfinished_tasks covers only the primary Queue. Native
+            # provider intake also has a bounded overflow deque whose items
+            # deliberately do not call Queue.task_done(); waiting on that
+            # counter alone can report completion while overflow events are
+            # still waiting to be consumed. Wait for the semantic completion
+            # count (handled + verified duplicate suppression) instead.
+            handled_count = 0
+            duplicate_count = 0
+            while time.monotonic() < deadline:
+                if runtime._event_consumer_error_count > consumer_error_count_before:
+                    raise RuntimeError("Offline runtime event consumer reported an error.")
+                handled_count = runtime._handled_events - handled_event_count_before
+                with duplicate_count_lock:
+                    duplicate_count = duplicate_suppressions["count"]
+                if handled_count + duplicate_count == len(admitted):
+                    break
+                time.sleep(0.005)
             if handled_count + duplicate_count != len(admitted):
-                raise RuntimeError(
+                raise TimeoutError(
                     "Offline runtime event consumer did not handle every admitted fixture event."
                 )
             terminal = {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}
