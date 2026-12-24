@@ -268,3 +268,6 @@ The HeadlessRuntime replay harness previously could return success when an admit
 
 
 **P1 forensic inventory validation follow-up:** added explicit regressions distinguishing a missing recovery directory (`clear`) from a present but permissive directory (`unavailable`), including proof that unsafe directory contents are not enumerated. Tests are committed but unexecuted; P0 validation remains open.
+
+
+P1 recovery-diagnostics wiring correction: the sentinel accepted and exposed evidence_artifacts, but webapp.py startup exception handlers did not supply it. Both storage-unavailable and invalid-document paths now share a builder that captures all bounded recovery inventories, including unverified evidence files. New webapp tests cover both paths. Tests remain unexecuted; P0 validation remains open.
