@@ -146,6 +146,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._handled_events = 0
         self._replies_sent = 0
         self._dropped_events = 0
+        self._stale_connection_events = 0
         self._chat_messages_seen = 0
         self._generation_active = False
         self._current_viewer = ""
@@ -333,6 +334,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "handled_events": self._handled_events,
                 "replies_sent": self._replies_sent,
                 "dropped_events": self._dropped_events,
+                "stale_connection_events": self._stale_connection_events,
                 "event_queue_depth": self.event_queue.qsize(),
                 "event_queue_capacity": self.event_queue.maxsize,
                 "chat_messages_seen": self._chat_messages_seen,
@@ -2170,6 +2172,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._lock:
                 if (connection_generation is not None
                         and connection_generation != self._connection_generation):
+                    self._stale_connection_events += 1
                     return False
                 generation = self.session_generation
                 self.event_queue.put_nowait((event, generation))
