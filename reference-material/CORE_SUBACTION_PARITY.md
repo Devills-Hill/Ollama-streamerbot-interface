@@ -289,3 +289,8 @@ The restore installation path now preserves its explicit uncertain-durability ou
 ## Cross-cutting recovery safety note — pre-restore backup close
 
 A complete pre-restore backup whose descriptor close reports an error is now surfaced through `JournalRestoreBackupDurabilityUncertain`, carrying its filename, size and SHA-256; journal replacement is not attempted. Regression committed but not executed. This is recovery diagnostics, not parity or provider acceptance.
+
+
+## Cross-cutting recovery safety note — recovery-directory close after backup publication
+
+A late close failure on the pinned recovery-directory descriptor after pre-restore backup publication now retains the explicit backup identity in `JournalRestoreBackupDurabilityUncertain`; active-journal replacement is aborted. Secondary cleanup failure cannot mask an earlier backup uncertainty. Regression committed but not executed. This is recovery safety, not parity or provider acceptance.
