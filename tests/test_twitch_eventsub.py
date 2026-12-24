@@ -1245,6 +1245,9 @@ class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
         self.assertEqual(client.optional_subscription_status["stream_lifecycle"]["status"], "enabled")
         self.assertEqual(client.optional_subscription_status["follows"]["status"], "enabled")
         self.assertEqual(client.optional_subscription_status["raids"]["status"], "enabled")
+        self.assertEqual(bot.calls[3][0][0]["condition"], {
+            "broadcaster_user_id": "channel-1", "moderator_user_id": "bot-1",
+        })
         self.assertIn("stream_lifecycle", result)
 
     def test_broadcaster_families_reconcile_with_broadcaster_client_and_isolate_types(self):
@@ -1256,7 +1259,9 @@ class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
             def __init__(self): self.calls = []
             def reconcile_subscriptions(self, desired, *, session_id):
                 self.calls.append((desired, session_id))
-                if desired[0]["type"] == "channel.subscription.gift":
+                if desired[0]["type"] in {
+                        "channel.channel_points_custom_reward_redemption.add",
+                        "channel.subscription.gift"}:
                     raise TwitchEventSubError("per-type permanent failure")
                 return {"matched": [{"subscription_id": "broadcaster-match"}],
                         "created": [], "missing": []}
@@ -1275,7 +1280,9 @@ class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
         self.assertTrue(all(session == "current-session" for _, session in broadcaster.calls))
         self.assertEqual(broadcaster.calls[0][0][0]["type"],
                          "channel.channel_points_custom_reward_redemption.add")
-        self.assertEqual(client.optional_subscription_status["reward_redemptions"]["status"], "enabled")
+        self.assertEqual(broadcaster.calls[0][0][0]["condition"],
+                         {"broadcaster_user_id": "channel-1"})
+        self.assertEqual(client.optional_subscription_status["reward_redemptions"]["status"], "unavailable")
         self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "partial")
         self.assertEqual(result["channel_subscriptions"]["channel.subscription.gift"]["status"],
                          "unavailable")
