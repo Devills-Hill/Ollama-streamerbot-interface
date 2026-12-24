@@ -485,10 +485,14 @@ class TwitchEventSubSubscriptionClient:
                 results[event_type] = self._create_subscription(
                     body, expected_type=event_type, session_id=session_id,
                 )
-            except Exception as exc:
-                # These are separate Twitch subscriptions. Continue attempting
-                # siblings and retain only the exception class, never response
-                # bodies, tokens, or provider error text.
+            except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError):
+                # Authentication and service failures are session-level: let
+                # the worker stop or reconnect rather than reporting a
+                # misleading connected session with missing subscriptions.
+                raise
+            except TwitchEventSubError as exc:
+                # Permanent per-type rejection is isolated so sibling event
+                # types can still be established. Never retain provider text.
                 results[event_type] = {
                     "status": "unavailable", "reason": type(exc).__name__,
                 }
@@ -742,6 +746,8 @@ class TwitchEventSubWebSocketClient:
                 }
             else:
                 self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
+        except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError):
+            raise
         except Exception as exc:
             reason = type(exc).__name__
             result[name] = {"status": "unavailable", "reason": reason}
