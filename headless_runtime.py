@@ -1048,16 +1048,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         ).strip()
         if not response:
             return
-        delivery = self._send_native_action_chat(
-            OutboundMessage(platform="twitch", message=response),
-            safety_check=lambda: self._native_command_output_safety_check(generation),
-        )
-        if getattr(delivery, "status", "unknown") == "sent":
-            self._log("Native command/redeem response delivered.")
-        elif getattr(delivery, "status", "unknown") == "unknown":
-            self._log("Native command/redeem delivery outcome is unknown; automatic retry suppressed.")
-        elif getattr(delivery, "status", "unknown") == "retryable_failure":
-            raise RuntimeError("Native command/redeem output was not delivered.")
+        # A response may span multiple platform-sized messages. Once the
+        # first chunk is attempted, a later failure can mean partial delivery;
+        # therefore this handler never retries the whole response automatically.
+        chunks = self._chat_chunks(response)
+        for index, chunk in enumerate(chunks):
+            delivery = self._send_native_action_chat(
+                OutboundMessage(platform="twitch", message=chunk),
+                safety_check=lambda: self._native_command_output_safety_check(generation),
+            )
+            status = getattr(delivery, "status", "unknown")
+            if status != "sent":
+                if status == "unknown":
+                    self._log("Native command/redeem delivery outcome is unknown; automatic retry suppressed.")
+                else:
+                    self._log(
+                        "Native command/redeem response stopped after a non-sent chunk "
+                        f"({index + 1}/{len(chunks)}, status={status}); automatic retry suppressed."
+                    )
+                return
+        self._log("Native command/redeem response delivered.")
 
     def _native_action_safety_check(self, generation: int) -> bool:
         settings = self.settings_provider()
