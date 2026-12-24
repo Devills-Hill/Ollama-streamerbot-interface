@@ -5956,6 +5956,23 @@ void initialiseDashboardAccess();
       const queue=make("input");queue.maxLength=64;queue.value=step.config.queue_id||"default";queue.setAttribute("aria-label","Queue ID (or all)");
       row.append(make("label","Queue ID (use all for every queue)"),queue);
       readStepConfig=()=>{const value=queue.value.trim();if(!/^(?:all|[A-Za-z0-9._-]{1,64})$/.test(value))throw new Error("Enter a valid queue ID or all.");return {queue_id:value}};
+     }else if(["action.set_subaction_state","action.set_subaction_weight"].includes(step.type)){
+      const parent=make("select");parent.setAttribute("aria-label","Parent action");
+      state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;parent.append(option)});
+      parent.value=step.config.action_id||"";
+      const target=make("select");target.setAttribute("aria-label","Target sub-action");
+      const populateTargets=()=>{target.replaceChildren();const action=state.actions.find(item=>item.id===parent.value);const visit=(steps,prefix="")=>{(steps||[]).forEach(item=>{const option=make("option",prefix+item.name+" ("+item.id+")");option.value=item.id;target.append(option);visit(item.children,prefix+"↳ ");visit(item.else_children,prefix+"↳ Else ");})};visit(action?.subactions||[]);target.value=step.config.subaction_id||"";};
+      parent.addEventListener("change",populateTargets);populateTargets();
+      row.append(make("label","Parent action"),parent,make("label","Sub-action"),target);
+      if(step.type==="action.set_subaction_state"){
+       const statePicker=make("select");["Enabled","Disabled","Toggle"].forEach(value=>{const option=make("option",value);option.value=value;statePicker.append(option)});statePicker.value=step.config.state||"Enabled";
+       row.append(make("label","New state"),statePicker);
+       readStepConfig=()=>({action_id:parent.value,subaction_id:target.value,state:statePicker.value});
+      }else{
+       const weight=make("input");weight.type="number";weight.min="1";weight.max="1000000";weight.step="1";weight.value=String(step.config.weight??1);
+       row.append(make("label","Random selection weight (1–1000000)"),weight);
+       readStepConfig=()=>({action_id:parent.value,subaction_id:target.value,weight:Number(weight.value)});
+      }
      }else if(["action.get_state","action.set_state"].includes(step.type)){
       const target=make("select");target.setAttribute("aria-label","Target action");
       state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;target.append(option)});

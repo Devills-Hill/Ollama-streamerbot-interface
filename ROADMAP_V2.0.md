@@ -415,6 +415,8 @@ The report's Python compile diagnostics identified malformed test source in five
 
 
 
+**2026-12-24 Native Actions Sub-Action State and Weight — implemented, untested:** added Set Sub-Action State (Enabled/Disabled/Toggle) and Set Sub-Action Weight, with recursive stable-ID resolution across nested branches and atomic revisioned persistence. Weight updates the existing random-group weight value (bounded integer 1–1,000,000). Editor selectors, Core parity and contract-gap documentation updated. Exact imported selector mapping, fractional weight precision and in-flight snapshot semantics remain open. No tests/builds/browser/runtime checks were run per owner direction.
+
 **2026-12-24 Native Actions Action State operations — implemented, untested:** added Get/Set Action State and Get/Set Action Group State native analogues. Reads return boolean or documented 0/1/2 group state plus enabled/disabled ID lists. Mutations update the versioned definition store atomically; group Toggle inverts each member's effective current state. Editor controls and parity/gap documentation updated. Exact upstream selector serialization and in-flight invocation semantics remain open. No tests/builds/browser/runtime checks were run per owner direction.
 
 **2026-12-24 Run Action execution modes — implemented, untested:** `action.run` exposes Run Action Immediately (default true). Inline mode returns child-local variables after successful completion; independent mode submits the nested definition snapshot to its configured queue and returns after admission using an isolated context. Exact imported source-selector/queue serialization and upstream variable-collision semantics remain open. No tests/builds/browser checks were run per owner direction.

@@ -439,6 +439,24 @@ class NativeActionService:
         def file_write(config, context, cancellation):
             return file_operation("file.write", config, context, cancellation)
 
+        def subaction_control_operation(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                if config.get("_operation") == "state":
+                    self.definitions.set_subaction_state(
+                        config["action_id"], config["subaction_id"], config["state"],
+                    )
+                else:
+                    self.definitions.set_subaction_weight(
+                        config["action_id"], config["subaction_id"], config["weight"],
+                    )
+            except KeyError:
+                return StepExecutionOutcome("Target action or sub-action was not found.")
+            except (OSError, RuntimeError, TypeError, ValueError):
+                return StepExecutionOutcome("Target sub-action could not be updated safely.")
+            return None
+
         def action_state_operation(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -841,6 +859,8 @@ class NativeActionService:
             ("random.number", random_number),
             ("delay", delay),
             ("action.run", run_nested_action),
+            ("action.set_subaction_state", lambda config, context, cancellation: subaction_control_operation({**config, "_operation": "state"}, context, cancellation)),
+            ("action.set_subaction_weight", lambda config, context, cancellation: subaction_control_operation({**config, "_operation": "weight"}, context, cancellation)),
             ("action.get_state", lambda config, context, cancellation: action_state_operation({**config, "_operation": "get"}, context, cancellation)),
             ("action.set_state", lambda config, context, cancellation: action_state_operation({**config, "_operation": "set"}, context, cancellation)),
             ("action.get_group_state", lambda config, context, cancellation: action_group_state_operation({**config, "_operation": "get"}, context, cancellation)),

@@ -116,6 +116,10 @@ All five prior mappings remain **partial conceptual analogues only**. In particu
 No implementation behavior was changed by this audit. No tests were run. The ZIP is a historical reference snapshot, not the current repository checkout.
 
 
+## Sub-action state and weight operations — 2026-12-24
+
+Implemented native Set Sub-Action State and Set Sub-Action Weight operations. Both resolve a stable sub-action ID within a selected parent action, traversing nested children and condition else branches, reject missing or ambiguous IDs, and persist changes under the definition-store lock with one revision increment. State supports Enabled/Disabled/Toggle. Weight is a bounded integer from 1 to 1,000,000 and updates the existing persisted `weight` field used by random groups. Existing queued/running invocations retain their already-selected definition snapshot; subsequent snapshots observe the new values. Exact imported selector mapping, fractional upstream weight handling and in-flight mutation semantics remain unverified.
+
 ## Action state operations — 2026-12-24
 
 Implemented native analogues for Get/Set Action State and Get/Set Action Group State. Mutations use the versioned definition store lock and atomic persistence; group toggles invert each member's current effective state. Get Group State returns the documented 0/1/2 aggregate and enabled/disabled action ID lists. Exact imported action/group selector serialization and upstream behavior during already-running invocations remain unverified.
