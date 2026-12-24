@@ -1162,7 +1162,7 @@ class TwitchEventSubWebSocketClient:
                 self.broadcaster_subscriptions_error = ""
             else:
                 self.broadcaster_subscriptions_status = (
-                    "partial" if any(state == "enabled" for state in states)
+                    "partial" if any(state in {"enabled", "partial"} for state in states)
                     else "unavailable"
                 )
                 failures = [self.optional_subscription_status[name]["reason"]
