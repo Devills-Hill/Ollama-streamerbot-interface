@@ -3627,7 +3627,15 @@ class NativeCommandRedeemAIPromptTests(unittest.TestCase):
 
 
     def test_ai_preview_runs_real_response_generation_without_sending(self):
-        runtime = self.make_runtime()
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {
+                "offline_mode": False, "temperature": 0.4, "top_p": 0.9,
+                "top_k": 40, "repeat_penalty": 1.1, "num_predict": 180,
+                "inference_timeout": 12,
+            },
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-command-ai-preview-")),
+        )
         runtime._model_id = lambda current: "test-model"
         calls = []
         runtime._llama_inference = lambda *args, **kwargs: (
