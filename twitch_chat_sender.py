@@ -7,6 +7,7 @@ import requests
 
 from provider_contracts import DeliveryResult, OutboundMessage
 from twitch_user_oauth import TwitchUserOAuthError
+from twitch_http import read_bounded_json
 
 SEND_CHAT_URL = "https://api.twitch.tv/helix/chat/messages"
 _TIMEOUT = (5, 15)
@@ -67,6 +68,7 @@ class TwitchChatSender:
                        if message.reply_parent_message_id is not None else {}),
                 },
                 timeout=_TIMEOUT,
+                stream=True,
             )
         except requests.Timeout:
             # The request may have reached Twitch; automatic retry could duplicate a public message.
@@ -76,29 +78,31 @@ class TwitchChatSender:
             return DeliveryResult("twitch", "twitch", "retryable_failure",
                                   detail="Twitch chat transport could not reach the API.")
 
-        status_code = response.status_code
-        if status_code == 401:
-            return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                  detail="Twitch rejected the bot authorization.")
-        if status_code == 403 or status_code in (400, 422):
-            return DeliveryResult("twitch", "twitch", "rejected",
-                                  detail="Twitch rejected the chat message.")
-        if status_code == 429 or status_code >= 500:
-            return DeliveryResult("twitch", "twitch", "retryable_failure",
-                                  detail="Twitch chat service is temporarily unavailable.")
-        if status_code != 200:
-            return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                  detail="Twitch chat send request was rejected.")
-
-        raw = getattr(response, "content", None)
-        if isinstance(raw, (bytes, bytearray)) and len(raw) > _MAX_RESPONSE_BYTES:
-            return DeliveryResult("twitch", "twitch", "unknown",
-                                  detail="Twitch returned an oversized delivery acknowledgement.")
         try:
-            payload: Any = response.json()
-        except (ValueError, TypeError):
+            status_code = response.status_code
+            if status_code == 401:
+                return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                      detail="Twitch rejected the bot authorization.")
+            if status_code == 403 or status_code in (400, 422):
+                return DeliveryResult("twitch", "twitch", "rejected",
+                                      detail="Twitch rejected the chat message.")
+            if status_code == 429 or status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                      detail="Twitch chat service is temporarily unavailable.")
+            if status_code != 200:
+                return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                      detail="Twitch chat send request was rejected.")
+            try:
+                payload: Any = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                return DeliveryResult("twitch", "twitch", "unknown",
+                                      detail="Twitch returned an invalid or oversized delivery acknowledgement.")
+        except requests.RequestException:
+            # The send may have succeeded; never retry an ambiguous acknowledgement automatically.
             return DeliveryResult("twitch", "twitch", "unknown",
-                                  detail="Twitch returned an invalid delivery acknowledgement.")
+                                  detail="Twitch chat acknowledgement was interrupted; delivery outcome is unknown.")
+        finally:
+            response.close()
         records = payload.get("data") if isinstance(payload, dict) else None
         if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
             return DeliveryResult("twitch", "twitch", "unknown",
