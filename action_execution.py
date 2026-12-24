@@ -225,13 +225,17 @@ class ActionExecutionEngine:
             self._history_write_attempts += 1
         try:
             self.history_store.append(result)
-        except Exception as exc:
+        except BaseException as exc:
+            # History is ancillary to the already-determined action outcome.
+            # Even fatal storage/extension failures must not terminate a queue
+            # worker or disguise the action result. Never log exception text.
             with self._history_health_lock:
                 self._history_write_failures += 1
                 self._history_last_failure_at = self._health_timestamp()
                 self._history_last_failure_category = type(exc).__name__[:64]
-            logging.getLogger("native_actions.history").exception(
-                "Action history persistence failed; execution outcome is unchanged."
+            logging.getLogger("native_actions.history").warning(
+                "Action history persistence failed (%s); execution outcome is unchanged.",
+                type(exc).__name__[:64],
             )
         else:
             with self._history_health_lock:
@@ -364,7 +368,9 @@ class ActionExecutionEngine:
             if callable(progress_callback):
                 try:
                     progress_callback(progress)
-                except Exception:
+                except BaseException:
+                    # Progress observers are optional UI/telemetry hooks. They
+                    # must never terminate an execution worker.
                     logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
             if step_type in {"flow.stop", "logic.break"}:
                 if step.get("config", {}) != {}:
@@ -754,7 +760,7 @@ class ActionExecutionEngine:
                 if callable(progress_callback):
                     try:
                         progress_callback({**progress, "state": "completed" if outcome_status is ActionExecutionStatus.COMPLETED else outcome_status.value})
-                    except Exception:
+                    except BaseException:
                         logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
                 if outcome_status is not ActionExecutionStatus.COMPLETED:
                     return outcome_status, outcome_error
@@ -779,7 +785,10 @@ class ActionExecutionEngine:
                     status, message = ActionExecutionStatus.FAILED, "Sub-action execution failed."
                 else:
                     status, message = ActionExecutionStatus.COMPLETED, None
-            except Exception:
+            except BaseException:
+                # Third-party/native executors run inside a bounded worker.
+                # Convert fatal callback failures to a safe failed-step result
+                # rather than allowing SystemExit-like exceptions to kill the worker.
                 status, message = ActionExecutionStatus.FAILED, "Sub-action executor raised an exception."
             finished = time.monotonic()
             records.append(StepExecutionRecord(
