@@ -264,17 +264,22 @@ class ActionQueueScheduler:
             job = self._jobs.get(job_id)
             if job is None or job.status != "pending":
                 continue
+            # Concurrency policy is action-wide, not queue-local: the same
+            # action may be submitted through multiple named queues. Count every
+            # active invocation so a serial run never overlaps a concurrent run,
+            # and concurrent runs never overlap an active serial run.
             active_for_action = sum(
-                1 for running_id in queue.running
-                if (running := self._jobs.get(running_id)) is not None
-                and running.action_id == job.action_id
-                and running.status == "running"
+                1 for running in self._jobs.values()
+                if running.action_id == job.action_id and running.status == "running"
             )
             configured_worker_limit = (queue.workers * queue.action_worker_percent + 99) // 100
             action_worker_limit = min(queue.workers, max(1, configured_worker_limit))
-            if not job.allow_concurrent and job.action_id in self._active_serial_actions:
+            if not job.allow_concurrent and active_for_action:
                 continue
-            if job.allow_concurrent and active_for_action >= action_worker_limit:
+            if job.allow_concurrent and (
+                job.action_id in self._active_serial_actions
+                or active_for_action >= action_worker_limit
+            ):
                 continue
             eligible.append((job_id, job))
         if not eligible:
