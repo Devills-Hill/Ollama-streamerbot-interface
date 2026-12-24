@@ -2345,6 +2345,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return bool(chunks)
             # If the saved mode was disabled while the worker was waiting for
             # the interlock, continue through the ordinary live-delivery gates.
+        # The configured destination is currently backed only by the Twitch
+        # transport (native Twitch or the Twitch-oriented compatibility adapter).
+        # Never let a YouTube/Kick label fall through to a transport that may
+        # ignore the platform field and publish into Twitch instead.
+        if platform.casefold() != "twitch":
+            self._record_usage(record_delivery_failure, len(chunks))
+            self._log(
+                "Outbound event/proactive message rejected: the active runtime "
+                "does not provide a chat transport for this platform."
+            )
+            return False
         if settings.get("chat_output_enabled", True) is not True:
             self._record_usage(record_suppressed_output, len(chunks))
             self._log("Outbound event/proactive message suppressed because chat output permission is disabled.")
@@ -3661,9 +3672,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             "internal": False,
                             "message": chunk,
                         }
-                        if platform not in {"twitch", "youtube", "kick"}:
+                        if platform.casefold() != "twitch":
                             self._record_usage(record_delivery_failure, len(chunks) - index)
-                            raise ValueError("Unsupported chat output platform.")
+                            self._log(
+                                "Chat reply rejected: the active runtime does not provide "
+                                "a chat transport for this platform."
+                            )
+                            return ""
                         adapter = self._active_provider_adapter()
                         if adapter is None:
                             self._record_usage(record_delivery_failure)
