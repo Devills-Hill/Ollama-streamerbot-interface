@@ -528,6 +528,7 @@ class TwitchEventSubWebSocketClient:
         self._sleep = sleeper or time.sleep
         self._stop = threading.Event()
         self._thread = None
+        self._lifecycle_lock = threading.RLock()
         self._socket = None
         self._state_lock = threading.Lock()
         self._state = "stopped"
@@ -549,28 +550,31 @@ class TwitchEventSubWebSocketClient:
             pass
 
     def start(self):
-        if self._thread and self._thread.is_alive():
-            return False
-        self._stop.clear()
-        self._thread = threading.Thread(target=self._run, name="twitch-eventsub", daemon=True)
-        self._thread.start()
-        return True
+        with self._lifecycle_lock:
+            if self._thread and self._thread.is_alive():
+                return False
+            self._stop.clear()
+            thread = threading.Thread(target=self._run, name="twitch-eventsub", daemon=True)
+            self._thread = thread
+            thread.start()
+            return True
 
     def stop(self, timeout=5):
-        self._stop.set()
-        sock = self._socket
-        if sock is not None:
-            try:
-                sock.close()
-            except Exception:
-                pass
-        thread = self._thread
-        if thread and thread is not threading.current_thread():
-            thread.join(max(0.1, min(float(timeout), 10.0)))
-        if thread is not None and thread.is_alive():
-            self._set_state("stopping", "EventSub worker has not exited within the shutdown wait.")
-        else:
-            self._set_state("stopped")
+        with self._lifecycle_lock:
+            self._stop.set()
+            sock = self._socket
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+            thread = self._thread
+            if thread and thread is not threading.current_thread():
+                thread.join(max(0.1, min(float(timeout), 10.0)))
+            if thread is not None and thread.is_alive():
+                self._set_state("stopping", "EventSub worker has not exited within the shutdown wait.")
+            else:
+                self._set_state("stopped")
 
     def _connect(self, url):
         if self._factory is None:
