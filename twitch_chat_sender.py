@@ -79,8 +79,11 @@ class TwitchChatSender:
             return DeliveryResult("twitch", "twitch", "unknown",
                                   detail="Twitch chat send timed out; delivery outcome is unknown.")
         except requests.RequestException:
-            return DeliveryResult("twitch", "twitch", "retryable_failure",
-                                  detail="Twitch chat transport could not reach the API.")
+            # Once the HTTP send has been attempted, a connection-level failure
+            # cannot prove that Twitch did not accept the message. Treat every
+            # transport exception as ambiguous; retrying could publish a duplicate.
+            return DeliveryResult("twitch", "twitch", "unknown",
+                                  detail="Twitch chat transport failed after send began; delivery outcome is unknown.")
 
         try:
             status_code = response.status_code
