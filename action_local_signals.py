@@ -31,6 +31,7 @@ class LocalSignalBroker:
         self._ttl = float(ttl_seconds)
         self._queues: dict[str, deque[tuple[float, dict[str, Any]]]] = {}
         self._queued = 0
+        self._waiters: dict[str, int] = {}
         self._condition = threading.Condition(threading.RLock())
 
     @staticmethod
@@ -73,9 +74,7 @@ class LocalSignalBroker:
             now = time.monotonic()
             self._prune_locked(now)
             queue = self._queues.get(signal_name)
-            if not queue_if_unmatched:
-                # A non-queued send is intentionally best-effort; waiters observe
-                # signals only through retained queue entries, so reject this mode.
+            if not queue_if_unmatched and self._waiters.get(signal_name, 0) <= 0:
                 return False
             if self._queued >= self._max_queued or (queue is not None and len(queue) >= self._per_signal):
                 return False
@@ -94,22 +93,30 @@ class LocalSignalBroker:
             raise ValueError("Signal wait configuration is invalid.")
         deadline = time.monotonic() + float(timeout_seconds)
         with self._condition:
-            while True:
-                now = time.monotonic()
-                self._prune_locked(now)
-                queue = self._queues.get(signal_name)
-                if queue:
-                    _, payload = queue.popleft()
-                    self._queued -= 1
-                    if not queue:
-                        self._queues.pop(signal_name, None)
-                    return dict(payload)
-                if cancellation.is_set():
-                    return None
-                remaining = deadline - now
-                if remaining <= 0:
-                    return None
-                self._condition.wait(min(remaining, 0.1))
+            self._waiters[signal_name] = self._waiters.get(signal_name, 0) + 1
+            try:
+                while True:
+                    now = time.monotonic()
+                    self._prune_locked(now)
+                    queue = self._queues.get(signal_name)
+                    if queue:
+                        _, payload = queue.popleft()
+                        self._queued -= 1
+                        if not queue:
+                            self._queues.pop(signal_name, None)
+                        return dict(payload)
+                    if cancellation.is_set():
+                        return None
+                    remaining = deadline - now
+                    if remaining <= 0:
+                        return None
+                    self._condition.wait(min(remaining, 0.1))
+            finally:
+                remaining_waiters = self._waiters.get(signal_name, 1) - 1
+                if remaining_waiters > 0:
+                    self._waiters[signal_name] = remaining_waiters
+                else:
+                    self._waiters.pop(signal_name, None)
 
     def clear(self) -> None:
         with self._condition:
