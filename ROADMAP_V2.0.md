@@ -4666,3 +4666,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve deterministic identity for the same provider, platform, channel and delivery ID; missing delivery IDs remain non-deduplicable.
 - [x] Add regression coverage for same-channel stability and cross-channel isolation.
 - [ ] Execute provider-contract, trigger-router and multi-account adapter tests; verify provider-specific delivery-ID uniqueness assumptions. No GitHub Actions.
+
+
+## Provider contract verification — channel-scoped identity compatibility — December 24, 2026
+
+- [x] Update the original normalized-event contract assertion to expect the structured provider/platform/channel/delivery tuple after channel scoping.
+- [x] Confirm native Twitch EventSub normalization supplies the broadcaster channel ID for normalized follow and other channel events.
+- [x] Confirm the compatibility adapter does not invent delivery IDs when its upstream event envelope has no verified delivery identity.
+- [ ] Execute provider-contract, EventSub normalization and trigger-router suites together to catch remaining cross-module contract drift. No GitHub Actions.
