@@ -5808,3 +5808,8 @@ A focused review found that the HeadlessRuntime replay harness treated an empty 
 ## Offline replay event-error isolation — 2026-12-24
 
 The replay harness now checks a dedicated event-consumer error counter rather than the runtime's general last-error diagnostic. The latter can be populated by unrelated startup/provider diagnostics and could falsely fail an otherwise clean replay. The consumer increments the counter only when event handling raises; replay snapshots it before processing and fails only if the count increases during that replay. Focused regression remains committed but unexecuted; Phase 0 validation remains open.
+
+ 
+## Offline replay diagnostic-isolation regression — 2026-12-24
+
+Added a regression that seeds HeadlessRuntime's general last-error diagnostic with an unrelated startup message before replay. The fixture must still succeed when its event consumer raises no exception. Together with the injected consumer-failure test, this protects both sides of the dedicated counter contract: genuine replay failures are surfaced and pre-existing unrelated diagnostics do not create false failures. Tests are committed but unexecuted; Phase 0 remains open.
