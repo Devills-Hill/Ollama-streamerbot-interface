@@ -113,14 +113,25 @@ class ProviderRegistry:
                         })
 
     def report_lifecycle_state(
-        self, identity: ProviderIdentity, state: ProviderLifecycleState,
+        self, identity: ProviderIdentity, state: ProviderLifecycleState, *,
+        adapter: ProviderAdapter,
     ) -> bool:
-        """Publish an adapter-observed asynchronous lifecycle transition."""
+        """Publish a lifecycle transition only from the currently registered adapter.
+
+        The adapter identity alone is insufficient: an old worker can outlive
+        unregister/re-register for the same account. Requiring the reporting
+        adapter instance prevents stale callbacks from mutating its successor's
+        health record.
+        """
         key = self._key(identity)
         if not isinstance(state, ProviderLifecycleState):
             raise TypeError("Provider lifecycle reports require ProviderLifecycleState.")
+        if not isinstance(adapter, ProviderAdapter):
+            raise TypeError("Lifecycle reports require the registered provider adapter.")
         with self._lock:
-            if key not in self._adapters:
+            if self._adapters.get(key) is not adapter:
+                return False
+            if self._identities.get(key) != identity:
                 return False
             health = self._health[key]
             health.update({

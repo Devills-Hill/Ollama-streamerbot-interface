@@ -820,7 +820,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             }.get(normalized)
             if lifecycle_state is not None:
                 try:
-                    self.provider_registry.report_lifecycle_state(adapter.identity, lifecycle_state)
+                    self.provider_registry.report_lifecycle_state(
+                        adapter.identity, lifecycle_state, adapter=adapter,
+                    )
                 except BaseException as exc:
                     self._log(
                         "Native Twitch lifecycle diagnostics update failed "
