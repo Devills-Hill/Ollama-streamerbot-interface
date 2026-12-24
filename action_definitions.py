@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "random.number", "log.write", "file.exists", "folder.exists", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop",
+    "variable.increment", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -159,6 +159,34 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("File and folder checks contain unsupported configuration fields.")
             config["path"] = normalized_path
             config["variable_name"] = variable_name
+        if kind in {"file.read_lines", "file.read_random_line", "file.read_line", "file.write"}:
+            path = config.get("path")
+            if (not isinstance(path, str) or not path.strip() or len(path) > 512
+                    or any(ord(char) < 32 or ord(char) == 127 for char in path)):
+                raise ValueError("File operations require a bounded relative path.")
+            normalized_path = path.strip().replace("\\\\", "/")
+            if (normalized_path.startswith("/") or re.match(r"^[A-Za-z]:", normalized_path)
+                    or any(part in {"", ".", ".."} for part in normalized_path.split("/"))):
+                raise ValueError("File paths must stay inside the action-files directory.")
+            allowed = {"path"}
+            if kind in {"file.read_lines", "file.read_random_line", "file.read_line"}:
+                variable = _bounded_text(config.get("variable_name", "fileLines" if kind == "file.read_lines" else "fileLine"), "File result variable name", 64)
+                config["variable_name"] = variable
+                allowed.add("variable_name")
+                if kind == "file.read_line":
+                    line_number = config.get("line_number")
+                    if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000:
+                        raise ValueError("File line number must be from 1 to 100000.")
+                    allowed.add("line_number")
+            else:
+                content = config.get("content")
+                append = config.get("append", False)
+                if not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000 or not isinstance(append, bool):
+                    raise ValueError("File write content must be bounded UTF-8 text and append must be boolean.")
+                allowed.update({"content", "append"})
+            if set(config) - allowed:
+                raise ValueError("File operation contains unsupported configuration fields.")
+            config["path"] = normalized_path
         if kind == "delay":
             ms = config.get("milliseconds")
             if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
