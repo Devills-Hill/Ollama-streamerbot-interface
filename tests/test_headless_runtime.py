@@ -3558,5 +3558,68 @@ class NativeCommandRedeemAIPromptTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 
+class NativeCommandRedeemBuiltinTests(unittest.TestCase):
+    def make_runtime(self):
+        return HeadlessChatbotRuntime(
+            settings_provider=lambda: {
+                "offline_mode": False, "chat_output_enabled": True,
+            },
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-command-builtin-")),
+        )
+
+    def test_greet_user_builtin_uses_bounded_event_identity_and_output_interlock(self):
+        from types import SimpleNamespace
+        from provider_contracts import DeliveryResult
+
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.session_generation = 3
+        sent = []
+        class FakeAdapter:
+            is_connected = True
+            def send_chat(self, outbound):
+                sent.append(outbound.message)
+                return DeliveryResult("twitch", "twitch", "sent")
+        runtime.native_twitch_adapter = FakeAdapter()
+        envelope = SimpleNamespace(
+            profile={"mode": "built_in", "handler": "greet_user"},
+            context={"user": "Viewer", "runtime_generation": 3, "random_values": {}},
+        )
+        try:
+            runtime._execute_native_command_redeem(envelope, 3)
+            self.assertEqual(sent, ["Hey Viewer, thanks for joining in!"])
+        finally:
+            runtime.native_action_service.shutdown()
+
+    def test_random_roll_builtin_requires_authoritative_values(self):
+        from types import SimpleNamespace
+        from provider_contracts import DeliveryResult
+
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.session_generation = 4
+        sent = []
+        class FakeAdapter:
+            is_connected = True
+            def send_chat(self, outbound):
+                sent.append(outbound.message)
+                return DeliveryResult("twitch", "twitch", "sent")
+        runtime.native_twitch_adapter = FakeAdapter()
+        envelope = SimpleNamespace(
+            profile={"mode": "built_in", "handler": "random_roll"},
+            context={"runtime_generation": 4, "random_values": {"roll": 17}},
+        )
+        try:
+            runtime._execute_native_command_redeem(envelope, 4)
+            self.assertEqual(sent, ["Your roll: roll: 17"])
+        finally:
+            runtime.native_action_service.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()
