@@ -462,3 +462,6 @@ Cross-cutting P0 scheduler reliability: fatal exceptions during durable pending-
 
 
 Cross-cutting P0 scheduler reliability: fatal journal exceptions during direct pending cancellation and shutdown cancellation are contained; cancellation remains effective in memory, journal health degrades under lock, and shutdown cleanup continues. Regression committed, not executed; no Twitch parity or live acceptance is implied.
+
+
+Cross-cutting P0 scheduler reliability: added regression coverage proving startup with an unavailable invocation journal keeps admission fail-closed and exposes restart-required health. Test committed, not executed; no Twitch parity or live acceptance is implied.
