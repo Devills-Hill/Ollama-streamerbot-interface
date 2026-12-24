@@ -321,6 +321,8 @@ class NativeTwitchProviderAdapter:
             "title", "cost", "prompt", "is_enabled", "is_user_input_required",
             "is_paused", "background_color", "should_redemptions_skip_request_queue",
         }
+        if creating:
+            allowed.discard("is_paused")
         if not fields or set(fields) - allowed:
             raise ValueError("Reward fields are empty or contain unsupported properties.")
         result = dict(fields)
