@@ -79,7 +79,10 @@ class GlobalVariableStore:
 
     @contextmanager
     def _guard(self) -> Iterator[None]:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if not self.path.parent.exists():
+            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if os.name == "posix":
+                os.chmod(self.path.parent, 0o700)
         parent = self.path.parent.lstat()
         if stat.S_ISLNK(parent.st_mode) or not stat.S_ISDIR(parent.st_mode):
             raise OSError("Unsafe global-variable directory.")
