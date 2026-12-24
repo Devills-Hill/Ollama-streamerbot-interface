@@ -26,6 +26,7 @@ from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
 from execution_variables import interpolate_template, VariableLookup
 from action_timer_scheduler import NativeActionTimerScheduler
+from action_file_tail_scheduler import NativeActionFileTailScheduler
 from action_input_prompts import InputPromptBroker
 from action_global_variables import GlobalVariableStore
 
@@ -130,6 +131,7 @@ class NativeActionService:
         definition_path = getattr(self.definitions, "path", Path("data/action_definitions.json"))
         self.global_variable_store = global_variable_store or GlobalVariableStore(Path(definition_path).parent / "action-global-variables" / "globals.json")
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
+        self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
 
     def _register_safe_native_executors(self) -> None:
         """Register native executors with shared runtime safety boundaries."""
@@ -450,6 +452,17 @@ class NativeActionService:
                 return StepExecutionOutcome("Target action or timer trigger was not found.")
             except (OSError, RuntimeError, TypeError, ValueError):
                 return StepExecutionOutcome("Target timer could not be updated safely.")
+            return None
+
+        def file_tail_state_operation(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                self.definitions.set_file_tail_state(config["action_id"], config["trigger_id"], config["state"])
+            except KeyError:
+                return StepExecutionOutcome("Target action or file-tail trigger was not found.")
+            except (OSError, RuntimeError, TypeError, ValueError):
+                return StepExecutionOutcome("Target file-tail trigger could not be updated safely.")
             return None
 
         def trigger_state_operation(config, context, cancellation):
@@ -896,6 +909,7 @@ class NativeActionService:
             ("delay", delay),
             ("action.run", run_nested_action),
             ("action.set_timer_state", timer_state_operation),
+            ("action.set_file_tail_state", file_tail_state_operation),
             ("action.set_trigger_state", trigger_state_operation),
             ("action.set_subaction_state", lambda config, context, cancellation: subaction_control_operation({**config, "_operation": "state"}, context, cancellation)),
             ("action.set_subaction_weight", lambda config, context, cancellation: subaction_control_operation({**config, "_operation": "weight"}, context, cancellation)),
@@ -1124,6 +1138,7 @@ class NativeActionService:
             raise ValueError("Shutdown timeout must be a finite non-negative number.")
         with self._lifecycle_lock:
             self.timer_scheduler.stop(timeout=min(timeout, 2.0))
+            self.file_tail_scheduler.stop(timeout=min(timeout, 2.0))
             with self._scheduler_lock:
                 self._scheduler_stopped = True
                 scheduler = self.scheduler
@@ -1150,6 +1165,7 @@ class NativeActionService:
             if timer_safety_check is not None:
                 try:
                     self.timer_scheduler.start(timer_safety_check)
+                self.file_tail_scheduler.start(timer_safety_check)
                 except BaseException:
                     # Timer startup is part of the service lifecycle. Do not
                     # leave a freshly recreated execution scheduler running
@@ -1266,6 +1282,7 @@ class NativeActionService:
             },
             "history": self.engine.history_health(),
             "timers": self.timer_scheduler.snapshot(),
+            "file_tails": self.file_tail_scheduler.snapshot(),
         }
 
     def snapshot(self) -> dict[str, Any]:

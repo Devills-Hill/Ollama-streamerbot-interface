@@ -5977,7 +5977,7 @@ void initialiseDashboardAccess();
       const queue=make("input");queue.maxLength=64;queue.value=step.config.queue_id||"default";queue.setAttribute("aria-label","Queue ID (or all)");
       row.append(make("label","Queue ID (use all for every queue)"),queue);
       readStepConfig=()=>{const value=queue.value.trim();if(!/^(?:all|[A-Za-z0-9._-]{1,64})$/.test(value))throw new Error("Enter a valid queue ID or all.");return {queue_id:value}};
-     }else if(["action.set_trigger_state","action.set_timer_state"].includes(step.type)){
+     }else if(["action.set_trigger_state","action.set_timer_state","action.set_file_tail_state"].includes(step.type)){
       const actionId=make("select");actionId.setAttribute("aria-label","Parent action");
       state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;actionId.append(option)});
       actionId.value=step.config.action_id||"";
@@ -5985,9 +5985,9 @@ void initialiseDashboardAccess();
       const populateTriggers=()=>{triggerId.replaceChildren();const action=state.actions.find(item=>item.id===actionId.value);(action?.triggers||[]).forEach(trigger=>{const option=make("option",String(trigger.type||"trigger")+" ("+trigger.id+")");option.value=trigger.id;triggerId.append(option)});triggerId.value=step.config.trigger_id||"";};
       actionId.addEventListener("change",()=>{step.config.trigger_id="";populateTriggers()});populateTriggers();
       const statePicker=make("select");[["Enabled","Enable trigger"],["Disabled","Disable trigger"],["Toggle","Toggle trigger"]].forEach(([v,label])=>{const option=make("option",label);option.value=v;statePicker.append(option)});statePicker.value=step.config.state||"Enabled";
-      const timerOnly=step.type==="action.set_timer_state";
-      row.append(make("label","Parent action"),actionId,make("label",timerOnly?"Interval timer":"Trigger"),triggerId,make("label",timerOnly?"Timer state":"Trigger state"),statePicker,
-       make("p",timerOnly?"Only timer.interval triggers can be changed. Disabling removes the timer from scheduling; re-enabling starts a fresh full interval.":"Selects a trigger by its stable ID. Changes apply to the saved definition and affect future trigger dispatch."));
+      const timerOnly=step.type==="action.set_timer_state";const fileTailOnly=step.type==="action.set_file_tail_state";
+      row.append(make("label","Parent action"),actionId,make("label",fileTailOnly?"File tail":timerOnly?"Interval timer":"Trigger"),triggerId,make("label",fileTailOnly?"File-tail state":timerOnly?"Timer state":"Trigger state"),statePicker,
+       make("p",fileTailOnly?"Only file.tail triggers can be changed. Disabling stops the watcher; re-enabling begins at the current end of the file.":timerOnly?"Only timer.interval triggers can be changed. Disabling removes the timer from scheduling; re-enabling starts a fresh full interval.":"Selects a trigger by its stable ID. Changes apply to the saved definition and affect future trigger dispatch."));
       readStepConfig=()=>({action_id:actionId.value,trigger_id:triggerId.value,state:statePicker.value});
      }else if(["action.set_subaction_state","action.set_subaction_weight"].includes(step.type)){
       const parent=make("select");parent.setAttribute("aria-label","Parent action");
