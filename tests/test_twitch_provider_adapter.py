@@ -171,6 +171,12 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     "is_user_input_required": False,
                 })
                 self.assertEqual(result["profile_id"], "twitch:channel-1:redeem:reward-1")
+                from provider_contracts import ProviderResourceIdentity
+                self.assertEqual(
+                    result["resource_identity"],
+                    ProviderResourceIdentity("twitch", "twitch", "channel-1",
+                                             "channel_point_reward", "reward-1").key,
+                )
                 changed = adapter.update_custom_reward("reward-1", {"title": "Hello again"})
                 self.assertEqual(changed["title"], "Hello again")
             self.assertEqual(request.call_count, 2)
@@ -423,6 +429,17 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                 )
             self.assertEqual(page["next_cursor"], "next-page")
             self.assertEqual(page["redemptions"][0]["id"], "redemption-1")
+            from provider_contracts import ProviderResourceIdentity
+            self.assertEqual(
+                page["redemptions"][0]["resource_identity"],
+                ProviderResourceIdentity("twitch", "twitch", "channel-1",
+                                         "channel_point_redemption", "redemption-1").key,
+            )
+            self.assertEqual(
+                page["redemptions"][0]["reward_identity"],
+                ProviderResourceIdentity("twitch", "twitch", "channel-1",
+                                         "channel_point_reward", "reward-1").key,
+            )
             self.assertEqual(get.call_args.kwargs["params"]["after"], "previous-page")
             self.assertTrue(response.closed)
 
