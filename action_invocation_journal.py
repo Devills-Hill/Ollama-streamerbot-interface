@@ -691,6 +691,7 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
     directory_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     published_name = None
     published_digest = None
+    candidate_published = False
     try:
         directory_info = os.fstat(directory_fd)
         if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
@@ -782,7 +783,7 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
         try:
             os.close(directory_fd)
         except OSError as close_exc:
-            if published_name is not None and published_digest is not None:
+            if candidate_published and published_name is not None and published_digest is not None:
                 raise JournalCandidateDurabilityUncertain(
                     published_name, published_digest
                 ) from close_exc
