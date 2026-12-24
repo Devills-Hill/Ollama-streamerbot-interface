@@ -1855,3 +1855,47 @@ class PreRestoreBackupSyncUncertaintyTests(unittest.TestCase):
 
     def test_recovery_directory_sync_failure_reports_preserved_backup_identity(self):
         self._assert_sync_failure_preserves_backup_identity(True)
+
+
+class CandidatePublishedDirectoryCloseTests(unittest.TestCase):
+    def test_directory_close_failure_reports_published_candidate_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            payload = json.dumps(
+                {"schema_version": 1, "revision": 0, "records": []},
+                separators=(",", ":"),
+            ).encode()
+            evidence_name = "native_action_invocations-preserved.evidence"
+            evidence = recovery / evidence_name
+            evidence.write_bytes(payload)
+            evidence.chmod(0o600)
+            recovery_info = recovery.stat()
+            real_close = os.close
+            injected = False
+
+            def close_directory_then_raise(fd):
+                nonlocal injected
+                try:
+                    info = os.fstat(fd)
+                except OSError:
+                    return real_close(fd)
+                if (info.st_dev, info.st_ino) == (recovery_info.st_dev, recovery_info.st_ino):
+                    real_close(fd)
+                    if not injected:
+                        injected = True
+                        raise OSError("injected candidate directory close failure")
+                    return None
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "close", side_effect=close_directory_then_raise):
+                with self.assertRaises(journal_module.JournalCandidateDurabilityUncertain) as raised:
+                    create_journal_restore_candidate(root, evidence_name)
+
+            self.assertTrue(injected)
+            candidate = recovery / raised.exception.filename
+            self.assertTrue(candidate.is_file())
+            self.assertEqual(candidate.read_bytes(), payload)
+            self.assertEqual(raised.exception.sha256, hashlib.sha256(payload).hexdigest())
+            self.assertEqual(evidence.read_bytes(), payload)
