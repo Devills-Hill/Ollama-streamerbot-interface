@@ -2840,7 +2840,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if event.provider != "twitch" or event.platform != "twitch":
             raise ValueError("No native runtime event mapper is registered for this provider.")
         runtime_event = normalized_twitch_event_to_runtime(event)
-        return self._queue_event(runtime_event, connection_generation=connection_generation, admission_timeout=0.5)
+        # EventSub callbacks execute on the socket worker. Never make that
+        # transport wait for local consumer capacity: a full bounded queue is
+        # reported as a rejected delivery and surfaced through dropped_events.
+        return self._queue_event(runtime_event, connection_generation=connection_generation,
+                                 admission_timeout=0.0)
 
     def _is_current_runtime_event(self, generation: int) -> bool:
         """Accept events for the active runtime session, independent of provider transport state."""
