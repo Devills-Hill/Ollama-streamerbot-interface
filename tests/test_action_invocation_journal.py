@@ -2656,3 +2656,46 @@ class JournalWriteStreamClosePrecedenceTests(unittest.TestCase):
             self.assertRegex(str(raised.exception.__cause__), "stream close failure")
             self.assertFalse(target.exists())
             self.assertFalse(any(p.name.startswith(".action-invocations-") for p in Path(directory).iterdir()))
+
+
+class JournalDirectorySyncClosePrecedenceTests(unittest.TestCase):
+    def test_directory_fsync_error_is_not_masked_by_directory_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "invocations.json"
+            journal = ActionInvocationJournal(target)
+            real_open, real_fsync, real_close = os.open, os.fsync, os.close
+            directory_fd = None
+            close_attempts = []
+
+            def capture_directory_open(path, flags, *args, **kwargs):
+                nonlocal directory_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if Path(path) == Path(directory):
+                    directory_fd = fd
+                return fd
+
+            def fail_directory_fsync(fd):
+                if directory_fd is not None and fd == directory_fd:
+                    raise OSError("injected directory fsync failure")
+                return real_fsync(fd)
+
+            def close_directory_then_raise(fd):
+                if directory_fd is not None and fd == directory_fd:
+                    close_attempts.append(fd)
+                    real_close(fd)
+                    raise OSError("injected directory close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_directory_open):
+                with patch.object(journal_module.os, "fsync", side_effect=fail_directory_fsync):
+                    with patch.object(journal_module.os, "close", side_effect=close_directory_then_raise):
+                        with self.assertRaisesRegex(OSError, "directory fsync failure") as raised:
+                            journal._write(journal_module.ActionInvocationJournal._empty())
+
+            self.assertEqual(len(close_attempts), 1)
+            self.assertIsInstance(raised.exception.__cause__, OSError)
+            self.assertRegex(str(raised.exception.__cause__), "directory close failure")
+            # Replacement already happened: the new journal is visible even
+            # though directory-entry durability could not be confirmed.
+            self.assertTrue(target.exists())
+            self.assertFalse(any(p.name.startswith(".action-invocations-") for p in Path(directory).iterdir()))
