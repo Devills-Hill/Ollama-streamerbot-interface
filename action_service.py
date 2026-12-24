@@ -922,7 +922,7 @@ class NativeActionService:
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution cancelled while waiting for a local signal.")
                 context.variables.set("signalTimeout", True)
-                return None
+                return StepExecutionOutcome("Local signal wait timed out.")
             try:
                 for key, value in payload.items():
                     if config.get("overwrite_variables", True) or not context.variables.lookup(key).found:
