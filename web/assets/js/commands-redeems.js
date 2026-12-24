@@ -40,6 +40,13 @@ function selectItem(item,existing){
  $("commands-redeems-cooldown").value=profile.cooldown_seconds;$("commands-redeems-per-user-cooldown").value=profile.per_user_cooldown_seconds;$("commands-redeems-rate-limit").value=profile.rate_limit_per_minute;
  $("commands-redeems-permission").value=profile.permission;
  $("commands-redeems-editor-title").textContent=item.kind==="command"?"Command profile":"Redeem profile";
+ let identity=$("commands-redeems-identity");
+ if(!identity){identity=document.createElement("p");identity.id="commands-redeems-identity";identity.className="muted";$("commands-redeems-editor-title").insertAdjacentElement("afterend",identity);}
+ const accountId=profile.account_id||(nativeBroadcasterId&&item.id.startsWith("twitch:"+nativeBroadcasterId+":")?nativeBroadcasterId:"");
+ const provider=profile.identity_provider||(item.id.startsWith("twitch:")?"twitch":item.id.startsWith("streamerbot:")?"streamerbot":"legacy");
+ const scope=profile.identity_scope||(accountId?"account_scoped":provider==="streamerbot"?"instance_scoped":"legacy_unscoped");
+ identity.textContent="Identity · "+provider+" · "+(accountId?"account "+accountId:provider==="streamerbot"?"local Streamer.bot instance":"unscoped legacy identity")+" · "+scope;
+ identity.dataset.scope=scope;
  $("commands-redeems-preview-result").textContent="Preview has not been run.";
  loadHistory(profile.id,0);
  if(item.kind==="redeem"&&nativeBroadcasterId)loadRedemptions(item.reward?.id||item.id.split(":").pop());
@@ -181,7 +188,12 @@ function currentProfile(){
   output_destination:"default",random_values};
 }
 async function save(){
- if(busy)return;busy=true;
+ if(busy)return;
+ if($("commands-redeems-enabled").checked&&$("commands-redeems-identity")?.dataset.scope==="legacy_unscoped"){
+  status("This legacy profile has no stable account identity. Keep it disabled and recreate/review it under a provider-scoped identity before enabling.");
+  return;
+ }
+ busy=true;
  try{const data=await api("/api/v1/commands-redeems/profile/save",{method:"POST",body:JSON.stringify({profile:currentProfile(),expected_revision:revision})});
  revision=data.revision;profiles=data.profiles||[];$("commands-redeems-delete").hidden=false;renderList();status("Profile saved. New profiles remain disabled until you explicitly enable them.");}
  catch(error){status("Save failed; your editor draft remains visible. "+error.message)}
