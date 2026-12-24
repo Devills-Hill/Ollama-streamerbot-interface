@@ -339,3 +339,8 @@ Restore candidate read/validation errors are no longer masked by a subsequent de
 ## Cross-cutting recovery safety — active-journal preview error precedence
 
 Active-journal preview read/validation failures are no longer masked by descriptor-close errors. The close failure is chained and the descriptor is closed once. Regression verifies the active journal remains unchanged; recovery safety only, not a Core sub-action implementation claim. Committed, not executed.
+
+
+## Cross-cutting recovery safety — pre-restore backup source-read error precedence
+
+Pre-restore backup source read/validation failures are no longer masked by descriptor-close errors. Close failure is chained; the active journal remains unchanged and no incomplete backup is published. Recovery safety only, not a Core sub-action implementation claim. Committed, not executed.
