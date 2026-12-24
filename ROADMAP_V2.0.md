@@ -19833,3 +19833,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **Shared Chat raid guard regex correction:** source review found the validator's raw regex string had an over-escaped word-boundary marker. Corrected it to use actual regex word boundaries. Regression remains added but unexecuted; no tests or runtime checks were run.
+
+
+**2026-12-24 Commands & Redeems dedupe-release health classification — implemented, untested:** when an event fails before the handler boundary (for example, configured RNG is unavailable) and durable dedupe release cannot be confirmed, the dispatch service now marks `dedupe_status` degraded rather than incorrectly marking history persistence degraded. The ambiguous retained claim remains fail-closed and the event is not re-admitted. Added regression coverage asserting history remains enabled while dedupe reports degraded. Tests/build/runtime checks remain deferred per owner instruction; Commands & Redeems acceptance remains open.
