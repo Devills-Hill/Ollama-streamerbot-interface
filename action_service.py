@@ -247,7 +247,7 @@ class NativeActionService:
                 return StepExecutionOutcome("Native action file access is not configured.")
             if not isinstance(relative, str) or not relative.strip() or len(relative) > 512:
                 return StepExecutionOutcome("File operation path is invalid.")
-            normalized = relative.strip().replace("\\\\", "/")
+            normalized = relative.strip().replace("\\", "/")
             parts = normalized.split("/")
             if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or any(part in {"", ".", ".."} for part in parts):
                 return StepExecutionOutcome("File paths must stay inside the action-files directory.")

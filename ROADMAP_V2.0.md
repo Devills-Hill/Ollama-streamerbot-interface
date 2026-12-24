@@ -395,6 +395,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P3 — Complete Native Actions parity
 
+**2026-12-24 Native Actions Windows-style file path normalization — implemented, untested:** the sandboxed file read/write executor and definition validator now normalize a single Windows directory separator (`\\`) to `/` before splitting the relative path. Previously the file-operation path used a two-backslash match, so ordinary `folder\\file.txt` input was treated as one filename on Linux rather than a nested path; the presence-check path already handled the single separator correctly. This aligns file read/write behavior with the existing sandbox path contract without permitting absolute paths, drive prefixes or traversal. No tests or runtime checks were run per owner direction; exact-HEAD acceptance remains open.
+
+
 **2026-12-24 Native Actions queue-control sub-actions — implemented, untested:** added `queue.pause`, `queue.resume` and `queue.clear` to the shared execution registry and editor. Pause/resume accept a named queue or `all`; clear cancels pending work only (never interrupts running jobs), supports a named queue or all queues, and records cancellation in the durable invocation journal. Journal failures preserve in-memory cancellation and mark scheduler persistence degraded. Definitions validate queue identifiers and reject unknown fields. Added scheduler, service and schema regressions. No tests, compilation, build or browser checks were run per owner direction; broader Streamer.bot queue-action parity remains open.
 
 

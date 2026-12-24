@@ -230,7 +230,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if (not isinstance(path, str) or not path.strip() or len(path) > 512
                     or any(ord(char) < 32 or ord(char) == 127 for char in path)):
                 raise ValueError("File operations require a bounded relative path.")
-            normalized_path = path.strip().replace("\\\\", "/")
+            normalized_path = path.strip().replace("\\", "/")
             if (normalized_path.startswith("/") or re.match(r"^[A-Za-z]:", normalized_path)
                     or any(part in {"", ".", ".."} for part in normalized_path.split("/"))):
                 raise ValueError("File paths must stay inside the action-files directory.")
