@@ -122,7 +122,7 @@ if not path.exists():
 temporary = path.with_name(path.name + ".redacted.tmp")
 content = path.read_text(encoding="utf-8", errors="replace")
 content = re.sub(
-    r"(?m)^First-run web UI token \(shown once\):\s*\S+\s*$",
+    r"First-run web UI token \(shown once\):\s*\S+",
     "[REDACTED: first-run dashboard access token]",
     content,
 )
