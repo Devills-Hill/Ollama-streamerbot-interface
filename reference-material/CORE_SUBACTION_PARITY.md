@@ -183,3 +183,8 @@ See [`TWITCH_RAID_SUB_COUNTER_TAGS_USER_GROUPS_CONTRACT_GAPS.md`](TWITCH_RAID_SU
 ## Twitch implementation priority
 
 See [`TWITCH_NATIVE_PARITY_IMPLEMENTATION_PRIORITY.md`](TWITCH_NATIVE_PARITY_IMPLEMENTATION_PRIORITY.md) for the ranked cross-audit implementation plan. It separates application-owned membership/counter semantics from provider-dependent APIs, and puts baseline verification plus end-to-end acceptance of existing runtime paths ahead of adding more feature schemas. The chat and moderation contract audits were corrected to recognize the `NativeActionService` → `HeadlessChatbotRuntime` → active provider adapter wiring; tests and live acceptance remain open.
+
+
+## Native event runtime replay coverage
+
+The HeadlessRuntime offline replay harness now accepts all event families supported by the native Twitch event mapper: chat, follow, raid, subscription, reward redemption and stream lifecycle. Regression cases cover online/event dispatch, offline lifecycle handling and fail-closed rejection of unsupported event types. See `tests/test_offline_event_replay.py` and `reference-material/TWITCH_NATIVE_PARITY_IMPLEMENTATION_PRIORITY.md`. These tests are present but not executed; no runtime parity or live-provider acceptance is claimed.
