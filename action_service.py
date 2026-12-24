@@ -524,7 +524,17 @@ class NativeActionService:
                     self.scheduler = ActionQueueScheduler(invocation_journal=self._invocation_journal)
                     self._scheduler_stopped = False
             if timer_safety_check is not None:
-                self.timer_scheduler.start(timer_safety_check)
+                try:
+                    self.timer_scheduler.start(timer_safety_check)
+                except Exception:
+                    # Timer startup is part of the service lifecycle. Do not
+                    # leave a freshly recreated execution scheduler running
+                    # after the timer component rejected the restart.
+                    with self._scheduler_lock:
+                        self._scheduler_stopped = True
+                        scheduler = self.scheduler
+                    scheduler.shutdown(cancel_pending=True, wait=True, timeout=2.0)
+                    raise
 
     def health_snapshot(self) -> dict[str, Any]:
         queue_snapshot = self.scheduler.snapshot(include_completed=True)
