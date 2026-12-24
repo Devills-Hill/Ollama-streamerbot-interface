@@ -2926,5 +2926,92 @@ class NativeTwitchShutdownStateTests(unittest.TestCase):
         self.assertEqual(runtime.snapshot()["native_twitch_state"], "stopping")
         runtime.native_action_service.shutdown()
 
+
+
+class NativeModerationFinalBoundaryTests(unittest.TestCase):
+    def make_runtime(self):
+        return HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": False, "action_execution_enabled": True},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-moderation-boundary-")),
+        )
+
+    def make_adapter(self):
+        from provider_contracts import DeliveryResult
+
+        class FakeAdapter:
+            is_connected = True
+
+            def __init__(self):
+                self.calls = []
+
+            def timeout_user(self, user_id, duration, reason):
+                self.calls.append(("timeout", user_id, duration, reason))
+                return DeliveryResult("twitch", "twitch", "sent")
+
+            def ban_user(self, user_id, reason):
+                self.calls.append(("ban", user_id, reason))
+                return DeliveryResult("twitch", "twitch", "sent")
+
+            def unban_user(self, user_id):
+                self.calls.append(("unban", user_id))
+                return DeliveryResult("twitch", "twitch", "sent")
+
+        return FakeAdapter()
+
+    def test_emergency_stop_blocks_every_native_moderation_operation_at_transport_boundary(self):
+        from safety_controls import set_emergency_stop
+
+        runtime = self.make_runtime()
+        adapter = self.make_adapter()
+        runtime.native_twitch_adapter = adapter
+        set_emergency_stop(runtime.data_dir, True)
+        try:
+            results = [
+                runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
+                runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
+                runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
+            ]
+            self.assertTrue(all(result.status == "permanent_failure" for result in results))
+            self.assertEqual(adapter.calls, [])
+        finally:
+            set_emergency_stop(runtime.data_dir, False)
+            runtime.native_action_service.shutdown()
+
+    def test_failed_runtime_authorization_blocks_every_native_moderation_operation(self):
+        runtime = self.make_runtime()
+        adapter = self.make_adapter()
+        runtime.native_twitch_adapter = adapter
+        try:
+            results = [
+                runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: False),
+                runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: False),
+                runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: False),
+            ]
+            self.assertTrue(all(result.status == "permanent_failure" for result in results))
+            self.assertEqual(adapter.calls, [])
+        finally:
+            runtime.native_action_service.shutdown()
+
+    def test_authorized_native_moderation_operations_reach_only_matching_transport_methods(self):
+        runtime = self.make_runtime()
+        adapter = self.make_adapter()
+        runtime.native_twitch_adapter = adapter
+        try:
+            results = [
+                runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
+                runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
+                runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
+            ]
+            self.assertTrue(all(result.status == "sent" for result in results))
+            self.assertEqual(adapter.calls, [
+                ("timeout", "viewer-1", 60, "reason"),
+                ("ban", "viewer-2", "reason"),
+                ("unban", "viewer-3"),
+            ])
+        finally:
+            runtime.native_action_service.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()
