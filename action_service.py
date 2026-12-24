@@ -200,14 +200,32 @@ class NativeActionService:
         def random_number(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            mode = config.get("mode", "between")
+            target = config.get("variable")
+            if target is not None and (
+                    not isinstance(target, str) or not target.strip() or len(target) > 64):
+                return StepExecutionOutcome("Random number output variable is invalid.")
+            source = random.SystemRandom()
+            if mode == "float":
+                if set(config) - {"mode", "variable"}:
+                    return StepExecutionOutcome("Float random number configuration is invalid.")
+                value = source.random()
+                context.variables.set("randomFloat", value)
+                context.variables.set("randomPercent", int(round(value * 100)))
+                if target:
+                    context.variables.set(target, value)
+                return None
             low, high = config.get("minimum"), config.get("maximum")
-            target = config.get("variable", "random_number")
-            if (isinstance(low, bool) or not isinstance(low, int)
+            if (mode != "between" or isinstance(low, bool) or not isinstance(low, int)
                     or isinstance(high, bool) or not isinstance(high, int)
                     or low > high or low < -1_000_000_000 or high > 1_000_000_000
-                    or not isinstance(target, str) or not target.strip() or len(target) > 64):
+                    or set(config) - {"mode", "minimum", "maximum", "variable"}):
                 return StepExecutionOutcome("Random number configuration is invalid.")
-            context.variables.set(target, random.SystemRandom().randint(low, high))
+            value = source.randint(low, high)
+            context.variables.set("random_number", value)
+            context.variables.set("randomNumber", value)
+            if target:
+                context.variables.set(target, value)
             return None
 
         def delay(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
