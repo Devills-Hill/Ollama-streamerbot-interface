@@ -406,6 +406,56 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.list_subscriptions(max_pages=0)
 
+    def test_reconciliation_planner_matches_missing_stale_and_isolates_sessions(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+        desired = [
+            {"type": "channel.chat.message", "version": "1",
+             "condition": {"broadcaster_user_id": "channel-1"},
+             "transport": {"method": "websocket", "session_id": "session-new"}},
+            {"type": "channel.follow", "version": "2",
+             "condition": {"broadcaster_user_id": "channel-1", "moderator_user_id": "bot-1"},
+             "transport": {"method": "websocket", "session_id": "session-new"}},
+        ]
+        inventory = [
+            {"id": "chat-ok", "type": "channel.chat.message", "version": "1", "status": "enabled",
+             "condition": {"broadcaster_user_id": "channel-1"},
+             "transport": {"method": "websocket", "session_id": "session-new"}},
+            {"id": "follow-old", "type": "channel.follow", "version": "1", "status": "enabled",
+             "condition": {"moderator_user_id": "bot-1", "broadcaster_user_id": "channel-1"},
+             "transport": {"method": "websocket", "session_id": "session-new"}},
+            {"id": "old-session", "type": "channel.follow", "version": "2", "status": "enabled",
+             "condition": {"broadcaster_user_id": "channel-1", "moderator_user_id": "bot-1"},
+             "transport": {"method": "websocket", "session_id": "session-old"}},
+            {"id": "other-type", "type": "channel.raid", "version": "1", "status": "enabled",
+             "condition": {"to_broadcaster_user_id": "channel-1"},
+             "transport": {"method": "websocket", "session_id": "session-new"}},
+        ]
+        plan = plan_subscription_reconciliation(desired, inventory, session_id="session-new")
+        self.assertEqual([item["subscription_id"] for item in plan["matched"]], ["chat-ok"])
+        self.assertEqual([item["type"] for item in plan["missing"]], ["channel.follow"])
+        self.assertEqual([item["id"] for item in plan["stale"]], ["follow-old"])
+        self.assertEqual({item["id"] for item in plan["unrelated"]}, {"old-session", "other-type"})
+
+    def test_reconciliation_planner_is_deterministic_and_rejects_bad_inputs(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+        desired = [
+            {"type": "channel.raid", "version": "1", "condition": {"to_broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+            {"type": "channel.follow", "version": "2", "condition": {"broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+        ]
+        first = plan_subscription_reconciliation(desired, [], session_id="s")
+        second = plan_subscription_reconciliation(list(reversed(desired)), [], session_id="s")
+        self.assertEqual(first, second)
+        duplicate = [desired[0], dict(desired[0])]
+        with self.assertRaises(ValueError):
+            plan_subscription_reconciliation(duplicate, [], session_id="s")
+        with self.assertRaises(ValueError):
+            plan_subscription_reconciliation([dict(desired[0], transport={"method": "websocket", "session_id": "elsewhere"})], [], session_id="s")
+        with self.assertRaises(ValueError):
+            plan_subscription_reconciliation(desired, [dict(id="same", type="x", version="1", status="enabled", condition={}, transport={"method": "websocket", "session_id": "s"}),
+                                                       dict(id="same", type="x", version="1", status="enabled", condition={}, transport={"method": "websocket", "session_id": "s"})], session_id="s")
+
     def test_subscription_uses_user_token_and_checks_enabled_ack(self):
         session = FakeSession(FakeResponse())
         client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
