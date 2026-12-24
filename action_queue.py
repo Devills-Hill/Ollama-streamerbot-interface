@@ -95,7 +95,7 @@ class ActionQueueScheduler:
         if isinstance(capacity, bool) or not isinstance(capacity, int) or not 1 <= capacity <= MAX_QUEUE_CAPACITY:
             raise ValueError("Queue capacity must be between 1 and 1000.")
         if isinstance(workers, bool) or not isinstance(workers, int) or not 1 <= workers <= MAX_QUEUE_WORKERS:
-            raise ValueError("Queue worker count must be between 1 and 32.")
+            raise ValueError("Queue worker count must be between 1 and 8.")
 
     @staticmethod
     def _validate_share_percent(value: int, label: str) -> None:
