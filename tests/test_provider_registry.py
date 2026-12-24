@@ -15,6 +15,65 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.capabilities.return_value = []
         return adapter
 
+
+    def test_capability_snapshot_exposes_valid_provider_neutral_inventory(self):
+        from provider_contracts import Capability
+
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        adapter.capabilities.return_value = [
+            Capability("chat.receive", "supported", "Events are configured."),
+            Capability("chat.reply", "unsupported", "No verified reply target."),
+        ]
+        identity = registry.register(adapter)
+
+        snapshot = registry.capability_snapshot()[0]
+
+        self.assertEqual(snapshot["provider"], identity.provider)
+        self.assertEqual(snapshot["account_id"], identity.account_id)
+        self.assertEqual(snapshot["status"], "available")
+        self.assertEqual(snapshot["capabilities"], [
+            {"name": "chat.receive", "state": "supported", "reason": "Events are configured."},
+            {"name": "chat.reply", "state": "unsupported", "reason": "No verified reply target."},
+        ])
+
+    def test_capability_snapshot_sanitizes_adapter_failure_and_continues(self):
+        from provider_contracts import Capability
+
+        registry = ProviderRegistry()
+        broken = self.make_adapter(account="broken")
+        healthy = self.make_adapter(account="healthy")
+        broken.capabilities.side_effect = SystemExit("credential secret")
+        healthy.capabilities.return_value = [Capability("events", "unknown")]
+        broken_identity = registry.register(broken)
+        healthy_identity = registry.register(healthy)
+
+        snapshots = registry.capability_snapshot()
+
+        self.assertEqual(snapshots[0]["account_id"], broken_identity.account_id)
+        self.assertEqual(snapshots[0]["status"], "failed")
+        self.assertEqual(snapshots[0]["error"], "SystemExit")
+        self.assertNotIn("credential secret", repr(snapshots))
+        self.assertEqual(snapshots[1]["account_id"], healthy_identity.account_id)
+        self.assertEqual(snapshots[1]["status"], "available")
+
+    def test_capability_snapshot_rejects_duplicate_and_untyped_entries(self):
+        from provider_contracts import Capability
+
+        for values in (
+            [Capability("chat.send", "supported"), Capability("chat.send", "unknown")],
+            [{"name": "chat.send", "state": "supported"}],
+        ):
+            with self.subTest(values=values):
+                registry = ProviderRegistry()
+                adapter = self.make_adapter()
+                adapter.capabilities.return_value = values
+                registry.register(adapter)
+                snapshot = registry.capability_snapshot()[0]
+                self.assertEqual(snapshot["status"], "failed")
+                self.assertEqual(snapshot["capabilities"], [])
+                self.assertEqual(snapshot["error"], "ValueError")
+
     def test_register_lookup_and_snapshot(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
