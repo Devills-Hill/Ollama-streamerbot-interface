@@ -74,6 +74,8 @@ class TwitchHelixTests(unittest.TestCase):
         url, call = self.session.calls[0]
         self.assertEqual(url, "https://api.twitch.tv/helix/streams")
         self.assertEqual(call["params"], [("user_id", "123")])
+        self.assertTrue(call["stream"])
+        self.assertTrue(self.session.response.closed)
         self.assertEqual(call["headers"]["Authorization"], "Bearer app-token")
         self.assertTrue(call["stream"])
         self.assertTrue(self.session.response.closed)
