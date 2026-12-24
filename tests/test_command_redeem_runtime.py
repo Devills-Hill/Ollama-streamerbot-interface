@@ -128,6 +128,23 @@ class DispatchGateTests(unittest.TestCase):
                                             permission_resolver=broken)[1],
                          "permission_unverified")
 
+    def test_fatal_permission_resolver_errors_fail_closed_in_reserve_and_inspect(self):
+        gate = DispatchGate()
+        def fatal(*_):
+            raise SystemExit("sensitive resolver detail")
+        p = profile(permission="moderator")
+        self.assertEqual(
+            gate.reserve(p, {}, permission_resolver=fatal),
+            (False, "permission_unverified", None),
+        )
+        self.assertEqual(
+            gate.inspect(p, {}, permission_resolver=fatal),
+            (False, "permission_unverified"),
+        )
+        # A failed authorization lookup must not reserve cooldown/rate capacity.
+        self.assertEqual(gate.evaluate(
+            profile(), {}, now=1), (True, "accepted"))
+
 
 if __name__ == "__main__":
     unittest.main()

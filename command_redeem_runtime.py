@@ -48,7 +48,9 @@ class DispatchGate:
                 return False, "permission_unverified", None
             try:
                 allowed = permission_resolver(permission, context)
-            except Exception:
+            except BaseException:
+                # Permission lookup is an authorization boundary: even fatal
+                # resolver failures must deny dispatch rather than escape.
                 return False, "permission_unverified", None
             if allowed is not True:
                 return False, "permission_denied", None
@@ -130,7 +132,9 @@ class DispatchGate:
             try:
                 if permission_resolver(permission, context) is not True:
                     return False, "permission_denied"
-            except Exception:
+            except BaseException:
+                # Inspection is also fail-closed; do not let resolver control
+                # flow escape into callers or accidentally authorize a profile.
                 return False, "permission_unverified"
         timestamp = self._clock() if now is None else now
         cooldown = profile.get("cooldown_seconds", 0)
