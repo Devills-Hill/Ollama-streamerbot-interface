@@ -11,9 +11,10 @@ function profileId(item){
  // Keep the stable local identity within the backend's ASCII ID contract.
  // The readable prefix helps diagnostics; the hash distinguishes names that
  // collapse to the same slug (for example "!hello" and "hello").
+ const canonicalName=name.toLowerCase();
  let hash=2166136261;
- for(let index=0;index<name.length;index++){hash^=name.charCodeAt(index);hash=Math.imul(hash,16777619)>>>0;}
- const slug=name.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120)||"command";
+ for(let index=0;index<canonicalName.length;index++){hash^=canonicalName.charCodeAt(index);hash=Math.imul(hash,16777619)>>>0;}
+ const slug=canonicalName.replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120)||"command";
  return "streamerbot:command-name:"+slug+"-"+hash.toString(16).padStart(8,"0");
 }
 function renderList(){
