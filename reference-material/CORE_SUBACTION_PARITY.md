@@ -379,3 +379,8 @@ The active journal reader now preserves JSON/parser errors when closing its owne
 ## Cross-cutting recovery safety — active journal raw-descriptor cleanup
 
 The active journal reader now preserves a pre-stream setup/validation failure if cleanup of its still-owned raw descriptor also fails. The raw descriptor is closed once and the close failure is chained; regression committed, not executed. Recovery safety only, not a Core sub-action implementation claim.
+
+
+## Cross-cutting recovery safety — bounded active-journal reads
+
+The active invocation journal reader now caps the actual read at MAX_BYTES + 1 and verifies descriptor metadata again after reading, rejecting concurrent growth or mutation rather than trusting only the initial size. Focused regressions are committed but not executed. This is journal recovery hardening, not a Core sub-action parity or runtime-acceptance claim.
