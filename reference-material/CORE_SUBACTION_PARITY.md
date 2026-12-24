@@ -344,3 +344,8 @@ Active-journal preview read/validation failures are no longer masked by descript
 ## Cross-cutting recovery safety — pre-restore backup source-read error precedence
 
 Pre-restore backup source read/validation failures are no longer masked by descriptor-close errors. Close failure is chained; the active journal remains unchanged and no incomplete backup is published. Recovery safety only, not a Core sub-action implementation claim. Committed, not executed.
+
+
+### V2.0 recovery infrastructure follow-up — 2026-12-24
+
+Restore confirmation now validates stable active-journal descriptor metadata across its bounded read and preserves the primary read error if descriptor close also fails. Regression committed; execution remains pending. This is infrastructure hardening, not evidence of Core sub-action runtime parity.
