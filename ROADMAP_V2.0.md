@@ -4724,3 +4724,9 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Expose the stale-connection rejection count in runtime snapshots.
 - [x] Add regression coverage proving stale callbacks do not enter the queue and are not misreported as queue-full drops.
 - [ ] Execute runtime lifecycle and EventSub reconnect tests; verify operational metrics across repeated reconnects. No GitHub Actions.
+## Native Twitch EventSub — dashboard queue and stale-callback diagnostics — December 24, 2026
+
+- [x] Display current event queue depth and configured capacity in runtime status.
+- [x] Display cumulative stale-connection callback rejections separately from queue-full drops.
+- [x] Add dashboard asset regression coverage for both diagnostic fields.
+- [ ] Execute dashboard/runtime tests and verify readability during sustained event load. No GitHub Actions.
