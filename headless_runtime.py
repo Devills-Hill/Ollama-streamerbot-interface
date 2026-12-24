@@ -1122,6 +1122,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return "broadcaster" in normalized
         return False
 
+    def inspect_native_command_redeem(self, profile: dict[str, Any],
+                                      context: dict[str, Any]) -> dict[str, Any]:
+        """Explain current local eligibility without reserving queue or cooldown capacity."""
+        resolver = self._resolve_native_command_permission if profile.get("kind") == "command" else None
+        eligible, reason = self.command_redeem_dispatch.gate.inspect(
+            profile, context, permission_resolver=resolver,
+        )
+        return {"eligible": eligible, "reason": reason, "checked": "read_only"}
+
     def preview_native_command_redeem(
         self, profile: dict[str, Any], context: dict[str, Any],
         random_values: dict[str, Any] | None = None,
