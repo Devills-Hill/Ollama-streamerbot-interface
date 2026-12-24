@@ -29,3 +29,10 @@ def reply_target_login(reply: Any) -> str:
         reply.get("userLogin") or reply.get("parentUserLogin")
         or reply.get("parent_user_login") or ""
     ).strip().casefold()
+
+
+
+def resolve_bot_login(configured_login: Any, authenticated_login: Any = None) -> str:
+    """Prefer the verified native Twitch bot account; retain compatibility fallback."""
+    authenticated = normalize_bot_login(authenticated_login)
+    return authenticated or normalize_bot_login(configured_login)
