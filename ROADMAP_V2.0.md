@@ -5182,3 +5182,8 @@ Transport boundary: the parser retains no more than 64 KiB plus one overflow byt
 ## Native Twitch EventSub reconnect URL validation — 2026-12-24
 
 A lifecycle/security review found that reconnect URLs were restricted to Twitch's EventSub hostname and secure WebSocket scheme, but could still specify a nonstandard port or a different path on that host. The connection boundary now accepts only the EventSub `/ws` endpoint on the default secure port (or explicit 443), rejects malformed ports, and continues to allow Twitch reconnect query parameters. Added regressions for unexpected ports, paths, malformed ports and the documented reconnect endpoint. Tests are committed but **not executed**; live reconnect acceptance and full regression remain open.
+
+
+## Native Twitch EventSub partial-subscription isolation — 2026-12-24
+
+A provider lifecycle audit found that optional EventSub subscription families were attempted sequentially without independent failure handling. A missing scope or unsupported optional subscription could abort the sequence, preventing later unrelated event families from being subscribed. Optional stream lifecycle, follow, raid, reward-redemption and channel-subscription attempts are now isolated and expose sanitized per-family enabled/unavailable status. Broadcaster-only event status distinguishes partial availability from full availability; required chat subscription failure still aborts startup. Added regressions for a mixed partial-failure scenario and required-chat failure propagation. Tests are committed but **not executed**; live scope/recovery behavior and full regression remain open.
