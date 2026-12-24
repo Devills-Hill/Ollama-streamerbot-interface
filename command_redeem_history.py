@@ -99,16 +99,50 @@ class CommandRedeemHistoryStore:
             self._write(document)
         return record
 
-    def snapshot(self, *, profile_id: str | None = None, limit: int = 100) -> dict[str, Any]:
+    def snapshot(self, *, profile_id: str | None = None, limit: int = 100,
+                 offset: int = 0, outcome: str | None = None) -> dict[str, Any]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= self.max_records:
             raise ValueError("History limit is outside the supported range.")
+        if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= self.max_records:
+            raise ValueError("History offset is outside the supported range.")
         if profile_id is not None and (not isinstance(profile_id, str) or len(profile_id) > 200):
             raise ValueError("Profile identity is invalid.")
+        if outcome is not None and outcome not in _ALLOWED_OUTCOMES:
+            raise ValueError("History outcome is invalid.")
         with self._lock:
             document = self._read()
             records = document["records"]
             if profile_id is not None:
                 records = [item for item in records if item["profile_id"] == profile_id]
-            return {"revision": document["revision"], "records": list(reversed(records[-limit:])),
+            if outcome is not None:
+                records = [item for item in records if item["outcome"] == outcome]
+            newest_first = list(reversed(records))
+            page = newest_first[offset:offset + limit]
+            return {"revision": document["revision"], "records": page,
                     "retained": len(document["records"]), "matching": len(records),
+                    "offset": offset, "limit": limit, "has_more": offset + len(page) < len(records),
                     "retention_limit": self.max_records}
+
+    def delete(self, *, profile_id: str | None = None,
+               expected_revision: int | None = None) -> dict[str, Any]:
+        if profile_id is not None and (not isinstance(profile_id, str) or not profile_id or len(profile_id) > 200):
+            raise ValueError("Profile identity is invalid.")
+        if (expected_revision is not None and
+                (isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0)):
+            raise ValueError("History revision is invalid.")
+        with self._lock:
+            document = self._read()
+            if expected_revision is not None and document["revision"] != expected_revision:
+                raise RuntimeError("History changed; refresh before deleting records.")
+            before = len(document["records"])
+            if profile_id is None:
+                document["records"] = []
+            else:
+                document["records"] = [item for item in document["records"]
+                                       if item["profile_id"] != profile_id]
+            removed = before - len(document["records"])
+            if removed:
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "removed": removed,
+                    "retained": len(document["records"]), "retention_limit": self.max_records}
