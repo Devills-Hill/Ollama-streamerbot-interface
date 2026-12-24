@@ -444,6 +444,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if self.stop_event.is_set():
                     raise RuntimeError("The previous chatbot session is still shutting down; retry shortly.")
                 return
+        if (self.native_twitch_adapter is not None or self.provider_adapter is not None
+                or self.connection is not None):
+            raise RuntimeError(
+                "A previous provider transport has not shut down; retry Stop before starting again."
+            )
         settings = self.settings_provider()
         if settings.get("provider_mode", "compatibility") == "native_twitch":
             self._start_native_twitch_locked(settings)
@@ -712,27 +717,70 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
         self._discard_queued_events()
         self._discard_queued_replies()
-        native_adapter, self.native_twitch_adapter = self.native_twitch_adapter, None
-        if native_adapter:
-            self.provider_registry.unregister(native_adapter.identity)
-            # Preserve the final transport state after unregistering the adapter.
-            # A bounded stop may legitimately leave its worker in "stopping".
-            self.native_twitch_state = native_adapter.state
+        shutdown_pending = False
+        native_adapter = self.native_twitch_adapter
+        if native_adapter is not None:
+            try:
+                removed = self.provider_registry.unregister(native_adapter.identity)
+            except Exception as exc:
+                # Keep the adapter reference and registry entry so a later Stop
+                # can retry disconnect; Start must not replace a live transport.
+                shutdown_pending = True
+                self.native_twitch_state = getattr(native_adapter, "state", "stopping")
+                self._log(
+                    "Native Twitch provider shutdown failed; registration retained for retry "
+                    f"({type(exc).__name__})."
+                )
+            else:
+                if removed or self.provider_registry.get(native_adapter.identity) is None:
+                    self.native_twitch_adapter = None
+                    self.native_twitch_state = getattr(native_adapter, "state", "stopped")
+                else:
+                    shutdown_pending = True
+                    self.native_twitch_state = getattr(native_adapter, "state", "stopping")
+                    self._log("Native Twitch provider remains registered; shutdown will need to be retried.")
         else:
             self.native_twitch_state = "stopped"
-        connection, self.connection = self.connection, None
-        adapter, self.provider_adapter = self.provider_adapter, None
-        if adapter:
-            self.provider_registry.unregister(adapter.identity)
-        elif connection:
-            connection.stop()
+
+        adapter = self.provider_adapter
+        connection = self.connection
+        if adapter is not None:
+            try:
+                removed = self.provider_registry.unregister(adapter.identity)
+            except Exception as exc:
+                shutdown_pending = True
+                self._log(
+                    "Streamer.bot provider shutdown failed; registration retained for retry "
+                    f"({type(exc).__name__})."
+                )
+            else:
+                if removed or self.provider_registry.get(adapter.identity) is None:
+                    self.provider_adapter = None
+                    self.connection = None
+                else:
+                    shutdown_pending = True
+                    self._log("Streamer.bot provider remains registered; shutdown will need to be retried.")
+        elif connection is not None:
+            try:
+                connection.stop()
+            except Exception as exc:
+                shutdown_pending = True
+                self._log(f"Streamer.bot transport shutdown failed; retry is required ({type(exc).__name__}).")
+            else:
+                self.connection = None
+
         worker = self.worker
         if worker and worker is not threading.current_thread():
             worker.join(timeout=3)
         # These daemon workers persist across Stop/Start. A slow inference may still
         # be unwinding; reusing the same worker prevents duplicate workers on restart.
         self._reset_stream_context()
-        self._status("Stopped")
+        shutdown_pending = shutdown_pending or any((
+            self.native_twitch_adapter is not None,
+            self.provider_adapter is not None,
+            self.connection is not None,
+        ))
+        self._status("Stopping" if shutdown_pending else "Stopped")
 
     def _connection_status(self, status: str, connection_generation: int | None = None) -> None:
         with self._lock:
