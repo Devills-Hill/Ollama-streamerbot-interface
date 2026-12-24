@@ -271,3 +271,6 @@ The HeadlessRuntime replay harness previously could return success when an admit
 
 
 P1 recovery-diagnostics wiring correction: the sentinel accepted and exposed evidence_artifacts, but webapp.py startup exception handlers did not supply it. Both storage-unavailable and invalid-document paths now share a builder that captures all bounded recovery inventories, including unverified evidence files. New webapp tests cover both paths. Tests remain unexecuted; P0 validation remains open.
+
+
+**P1 recovery-diagnostics startup isolation:** an unexpected exception from one recovery inventory inspector can no longer prevent the unavailable invocation-journal sentinel from being constructed. Each bounded inventory degrades independently to an explicit unavailable status; the journal stays fail-closed. A regression is committed but not executed. No new Twitch capability is claimed.
