@@ -661,7 +661,7 @@ class TwitchEventSubSubscriptionClient:
                 raise TwitchEventSubShutdownError("EventSub inventory stopped during shutdown.")
             timeout = self._remaining_timeout(deadline)
             try:
-                token = self.token_provider.get_valid_access_token()
+                token = self._access_token(deadline)
             except TwitchUserOAuthTransientError:
                 raise TwitchEventSubTransientError("Twitch user authorization is temporarily unavailable.") from None
             timeout = self._remaining_timeout(deadline)
