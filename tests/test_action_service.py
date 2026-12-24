@@ -1624,6 +1624,27 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
             self.assertTrue(service.scheduler.is_stopped)
             self.assertEqual(service.timer_scheduler.snapshot()["status"], "stopped")
 
+
+    def test_timer_start_failure_does_not_shutdown_injected_scheduler(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            injected = ActionQueueScheduler()
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                scheduler=injected,
+            )
+            def fail_start(_safety_check):
+                raise RuntimeError("timer worker is still stopping")
+            service.timer_scheduler.start = fail_start
+            try:
+                with self.assertRaisesRegex(RuntimeError, "still stopping"):
+                    service.start(timer_safety_check=lambda: True)
+                self.assertIs(service.scheduler, injected)
+                self.assertFalse(service._scheduler_stopped)
+                self.assertFalse(injected.is_stopped)
+            finally:
+                service.shutdown()
+
 if __name__ == "__main__":
     unittest.main()
 
