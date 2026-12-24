@@ -39,6 +39,25 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(context.lookup("platform").value, "twitch")
         self.assertEqual(context.lookup("event").value, {"text": "hello there"})
 
+    def test_unmatched_delivery_does_not_consume_deduplication_identity(self):
+        router = NativeActionTriggerRouter()
+        event = self.event(delivery_id="retry-after-definition-change")
+        self.assertEqual(router.route(event, [action("disabled", "chat.message", enabled=False)]), [])
+        self.assertEqual(len(router._seen), 0)
+        self.assertEqual(
+            [item[0] for item in router.route(event, [action("enabled", "chat.message")])],
+            ["enabled"],
+        )
+
+    def test_malformed_snapshot_does_not_consume_deduplication_identity(self):
+        router = NativeActionTriggerRouter()
+        event = self.event(delivery_id="retry-after-malformed-snapshot")
+        malformed = [{"id": "bad", "enabled": True, "options": "invalid",
+                      "triggers": [{"type": "chat.message", "enabled": True, "config": {}}]}]
+        self.assertEqual(router.route(event, malformed), [])
+        self.assertEqual(len(router._seen), 0)
+        self.assertEqual(len(router.route(event, [action("valid", "chat.message")])), 1)
+
     def test_provider_delivery_identity_deduplicates_but_missing_identity_does_not(self):
         router = NativeActionTriggerRouter()
         definition = [action("match", "chat.message")]
