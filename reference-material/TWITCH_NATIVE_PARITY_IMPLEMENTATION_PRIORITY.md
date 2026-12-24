@@ -197,3 +197,8 @@ When cancellation wins an exceptional runner exit, the job is now marked cancell
 ## Scheduler progress timestamp validation — 2026-12-24
 
 Progress timestamps are now converted once and checked for float representability and finiteness before being stored. Invalid NaN/infinite values and oversized integers fail closed instead of contaminating snapshots or raising during conversion. Regression coverage also verifies boolean rejection and preservation of valid timestamps. P0 executable validation remains outstanding.
+
+
+## Scheduler progress/action identity consistency — 2026-12-24
+
+Queue progress now must identify the same action as its running job. Mismatches fail closed under the scheduler lock, preventing progress snapshots from attributing one action's execution details to another. Regression coverage confirms rejection leaves progress unset. P0 executable validation remains outstanding.
