@@ -4911,3 +4911,13 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Expose the transport state in the dashboard runtime details.
 - [x] Add runtime, adapter and dashboard regression coverage for stopping-versus-connected semantics and eventual terminal-state propagation.
 - [ ] Execute EventSub, provider-adapter, runtime and dashboard tests; verify repeated Stop/Start and a genuinely blocked WebSocket worker on the supported deployment. No GitHub Actions.
+
+
+## Native Twitch EventSub — serialized lifecycle and blocked-connect restart safety — December 24, 2026
+
+- [x] Serialize public Start/Stop transitions with a dedicated re-entrant lifecycle lock so Stop cannot race a concurrent Start and publish a stale stopped state over a new session.
+- [x] Keep Start rejected while a previous worker remains alive after a bounded Stop timeout; do not clear its stop signal or create a second worker.
+- [x] Treat Stop invoked from the worker thread as a stop request (`stopping`), with the worker's exit path publishing `stopped` only after it returns.
+- [x] Add a real worker-thread regression with a deliberately blocked connection attempt: Stop times out, Start is rejected while the old worker is alive, then a later Start succeeds after exit.
+- [x] Keep the adapter test runner after all test classes so direct unittest execution discovers the full module.
+- [ ] Execute EventSub and provider-adapter lifecycle tests, plus the complete offline suite, against the current commit. Validate actual websocket-client close behaviour in the supported deployment. No GitHub Actions.
