@@ -15,17 +15,25 @@ SMOKE_GROUPS = (
     "test_safety_controls.py",
     "test_web_ui_contracts.py",
 )
-_RUN_PATTERN = re.compile(r"(?m)^Ran (\d+) tests? in ")
+_RUN_PATTERN = re.compile(r"(?m)^Ran (\\d+) tests? in ")
+_SMOKE_HEADER_PATTERN = re.compile(r"(?m)^===== SMOKE GROUP: (.+) =====$")
 
 
 def validate_test_log(log: str, mode: str) -> str | None:
     """Return a diagnostic when a successful runner log contains an empty run."""
     if mode == "--smoke":
-        headers = re.findall(r"(?m)^===== SMOKE GROUP: (.+) =====$", log)
-        sections = re.split(r"(?m)^===== SMOKE GROUP: .+ =====$", log)[1:]
+        headers = _SMOKE_HEADER_PATTERN.findall(log)
+        sections = _SMOKE_HEADER_PATTERN.split(log)
+        # split() retains the preamble at index zero, then alternates header
+        # names and their section bodies. A stray unittest summary in the
+        # preamble is not attributable to any required smoke group.
+        preamble = sections[0]
+        if _RUN_PATTERN.search(preamble):
+            return "ERROR: smoke log contains an unittest run outside a named smoke group."
+        bodies = sections[2::2]
         invalid_groups = []
         for index, expected in enumerate(SMOKE_GROUPS):
-            section = sections[index] if index < len(sections) else ""
+            section = bodies[index] if index < len(bodies) else ""
             counts = [int(value) for value in _RUN_PATTERN.findall(section)]
             if (
                 index >= len(headers)
