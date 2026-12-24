@@ -6062,9 +6062,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/commands-redeems/migration/rollback":
-                if not isinstance(payload, dict) or set(payload) != {"checkpoint", "confirmation"} or payload.get("confirmation") != "ROLL BACK COMMANDS REDEEMS MIGRATION":
+                if not isinstance(payload, dict) or set(payload) != {"checkpoint", "confirmation", "expected_revision"} or payload.get("confirmation") != "ROLL BACK COMMANDS REDEEMS MIGRATION":
                     raise ValueError("Type ROLL BACK COMMANDS REDEEMS MIGRATION to confirm rollback.")
-                result = rollback_migration(COMMAND_REDEEM_PROFILE_STORE, DATA_DIR, payload["checkpoint"])
+                try:
+                    result = rollback_migration(COMMAND_REDEEM_PROFILE_STORE, DATA_DIR, payload["checkpoint"], payload["expected_revision"])
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Profiles changed since this checkpoint. Refresh before rollback."})
+                        return
+                    raise
                 append_audit_event("commands_redeems_legacy_migration_rolled_back", {
                     "checkpoint": result["checkpoint"], "profile_count": result["profile_count"],
                 })
