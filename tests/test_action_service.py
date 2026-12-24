@@ -629,11 +629,32 @@ class QueueHealthDiagnosticsTests(unittest.TestCase):
                 service.shutdown(wait=True)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ConcurrentEventDispatchRetryTests(unittest.TestCase):
+    def test_interrupted_lock_acquire_releases_reserved_registry_reference(self):
+        from provider_contracts import NormalizedEvent
+
+        class InterruptedLock:
+            def acquire(self, *, timeout):
+                raise RuntimeError("simulated interrupted acquire")
+
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.chat.message", channel_id="channel-1", actor_id="actor-1",
+                occurred_at=None, delivery_id="interrupted-acquire", data={"text": "hello"})
+            service._event_dispatch_locks[event.deduplication_key] = [InterruptedLock(), 0]
+            try:
+                with self.assertRaisesRegex(RuntimeError, "simulated interrupted acquire"):
+                    with service._event_dispatch_guard(event):
+                        self.fail("dispatch guard must not be entered")
+                self.assertEqual(service._event_dispatch_locks, {})
+            finally:
+                service.shutdown()
+
+
     def test_duplicate_delivery_wait_is_bounded_and_registry_entry_is_released(self):
         from concurrent.futures import ThreadPoolExecutor
         from action_queue import QueueSchedulerError
@@ -1223,3 +1244,9 @@ class OfflineSafeConditionTests(unittest.TestCase):
                           "config": {"message": "live"}}],
         }]
         self.assertFalse(NativeActionService._offline_safe_definition(action))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
