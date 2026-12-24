@@ -27,6 +27,44 @@ Rules that prevent development churn:
 - Do not start a new work package while the previous one has unresolved failing tests, unsafe behavior or an unrecorded regression.
 - No cosmetic-only work should displace a release blocker unless it fixes a usability/accessibility defect that blocks acceptance.
 
+## Development acceleration strategy
+
+The roadmap is dependency-ordered, not a rigid serial queue. Optimize for working, integrated user capability per unit of effort.
+
+### Vertical slices
+Deliver small end-to-end outcomes (entry/UI or event, validation, execution, persistence if needed, safe output, diagnostics and tests). Prefer one complete supported workflow over broad unfinished infrastructure. Each slice must reuse shared services, cover success/failure/invalid-input/safety paths, work offline first, and be reviewable without long-lived half-finished work.
+
+### Three dependency lanes
+- **Foundation:** contracts, identity, provider lifecycle, queueing, safety, persistence and diagnostics. Stabilize shared contracts before multiple consumers depend on them.
+- **Product:** Native Actions, Commands & Redeems, Twitch workflows and integrations. Independent slices may proceed as soon as their own dependencies are stable; do not wait for an entire phase.
+- **Quality:** fast tests, regression, browser acceptance, build/startup, migration and operational hardening. Run continuously alongside product work.
+
+Allow parallel work only with explicit independent file/API boundaries. Limit work in progress to two implementation slices plus one quality task. Keep one integration owner. Never parallelize competing changes to the same core contract or the same status row.
+
+### Fast feedback gates
+For each change, run syntax/compile checks and the narrowest relevant tests, then the affected subsystem suite before integration. Run full regression at integration checkpoints and release candidates, not as a prerequisite for every independent edit. Run browser checks for changed workflows and controlled live-provider checks only where fakes cannot prove provider behavior. A failing full suite remains a visible integration blocker; isolated work may continue only when its focused gates pass and it cannot worsen the failure. Never use GitHub Actions.
+
+### Priority scoring
+Prioritize in this order: (1) security/data-loss/corruption/duplicate-output/startup blockers; (2) shared-runtime defects blocking multiple capabilities; (3) the smallest end-to-end workflow that unlocks user value; (4) high-value parity gaps backed by documented APIs; (5) usability blockers; (6) polish/speculative integrations. Split large tasks into S/M-sized slices before starting. Each backlog item records user value, dependencies, risk, size, acceptance evidence and next action.
+
+### One source of truth
+Keep one active status row per capability. Merge overlapping backlog items instead of creating duplicates. Historical appendices are traceability only, never an execution queue. Use the workflow **Ready → In progress → Implemented → Focused tests passed → Integrated → Accepted**; failed gates return to In progress or Blocked.
+
+### Delivery metrics
+At each integration checkpoint report newly working end-to-end workflows, focused/full-suite results, build/browser/live results where relevant, blockers and WIP. Do not use commit count, lines changed or checkbox count as progress metrics.
+
+## Dependency map and demonstrable milestones
+
+1. Reproducible local validation.
+2. Offline event → identity/policy → queue → action → safe fake-output path.
+3. One complete native Twitch chat workflow.
+4. One complete Native Actions editor-to-runtime workflow.
+5. One complete Commands & Redeems workflow using the same engine.
+6. Expand parity in prioritized batches after the representative workflows are accepted.
+7. Migration, additional providers and release hardening.
+
+These are target milestones, not claims about current implementation. Each requires exact-commit evidence.
+
 ## 1. Product outcomes and scope
 
 V2.0 must deliver:
@@ -97,7 +135,7 @@ The previous roadmap records substantial foundations in these areas:
 
 ## 4. Prioritized delivery plan
 
-Only one work package should be active at a time. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.
+Use the dependency lanes and work-in-progress limit above. Keep each active package to one vertical slice; independent slices may proceed in parallel only with explicit file/API boundaries. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.
 
 ### P0 — Establish a trustworthy baseline
 
@@ -202,16 +240,16 @@ Only one work package should be active at a time. The order below is dependency-
 
 ## 5. Immediate next work package
 
-**P0.1 — Exact-HEAD baseline audit and test execution.**
+**P0.1 — Fast reproducible baseline, followed by full-suite characterization.**
 
-Do not add another feature until this package is completed. It must:
+Establish a fast feedback loop first; do not freeze all product work for a lengthy full-suite run. It must:
 
 1. Record branch, exact commit SHA and clean/dirty worktree state.
-2. Inspect the test instructions and run the project's supported local check commands (never GitHub Actions).
-3. Capture test totals, failures, skips, duration and environment.
-4. Build and start the application/container from a clean checkout using isolated data.
-5. Turn each failure into one deduplicated issue with reproduction, affected subsystem, severity and next action.
-6. Update the feature-status document and this roadmap with the observed results.
+2. Identify fast smoke, focused subsystem and full-suite commands; run the fast smoke/compile checks first (never GitHub Actions).
+3. Run the full suite and build/startup checks; capture totals, failures, skips, duration and environment.
+4. Turn each failure into one deduplicated issue with reproduction, subsystem, severity, dependency impact and next action.
+5. Identify the first independent vertical slice that can safely proceed while unrelated failures are repaired.
+6. Update the feature-status document and this roadmap with observed results.
 
 If the current environment cannot execute the project (for example, repository tools expose source but no runnable checkout), state that limitation and do not claim tests/builds passed. Obtain a runnable checkout before claiming completion.
 
