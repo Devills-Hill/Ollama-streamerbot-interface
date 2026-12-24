@@ -2786,5 +2786,47 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+
+class NativeEventAdmissionLockTests(unittest.TestCase):
+    def test_bounded_queue_wait_does_not_hold_runtime_state_lock(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        entered_put = threading.Event()
+        original_put = runtime.event_queue.put
+
+        def observed_put(item, timeout=None, block=True):
+            entered_put.set()
+            return original_put(item, timeout=timeout, block=block)
+
+        runtime.event_queue.put = observed_put
+        try:
+            for index in range(runtime.event_queue.maxsize):
+                runtime.event_queue.put_nowait(({"index": index}, runtime.session_generation))
+            result = []
+            producer = threading.Thread(target=lambda: result.append(runtime._queue_event(
+                {"source": "Twitch", "type": "Follow", "data": {}},
+                connection_generation=runtime._connection_generation,
+                admission_timeout=0.5,
+            )))
+            producer.start()
+            self.assertTrue(entered_put.wait(timeout=1))
+            # Queue.put is now blocked by capacity; state inspection must remain
+            # possible while the producer waits.
+            acquired = runtime._lock.acquire(timeout=0.1)
+            self.assertTrue(acquired)
+            if acquired:
+                runtime._lock.release()
+            runtime.event_queue.get_nowait()
+            runtime.event_queue.task_done()
+            producer.join(timeout=1)
+            self.assertFalse(producer.is_alive())
+            self.assertEqual(result, [True])
+        finally:
+            runtime._discard_queued_events()
+            runtime.native_action_service.shutdown()
+
 if __name__ == "__main__":
     unittest.main()
