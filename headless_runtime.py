@@ -158,6 +158,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._streamerbot_connected_at = ""
         self._streamerbot_disconnected_at = ""
         self._handled_events = 0
+        self._reward_redemption_revision = 0
+        self._reward_redemption_last_event: dict[str, str] = {}
         self._replies_sent = 0
         self._dropped_events = 0
         self._stale_connection_events = 0
@@ -320,6 +322,40 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.chat_history_file,
             self.chat_history_file.with_name(self.chat_history_file.name + ".1"),
         )
+
+    def record_twitch_reward_redemption_event(self, event_type: str, redemption: dict[str, Any]) -> dict[str, Any]:
+        """Record a bounded EventSub invalidation marker; Helix remains the source of truth."""
+        if event_type not in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+            raise ValueError("Unsupported Twitch reward redemption lifecycle event.")
+        if not isinstance(redemption, dict):
+            raise ValueError("Reward redemption event data is invalid.")
+        reward = redemption.get("reward") if isinstance(redemption.get("reward"), dict) else {}
+        reward_id = reward.get("id")
+        redemption_id = redemption.get("id")
+        status = redemption.get("status", "")
+        if (not isinstance(reward_id, str) or not reward_id.isdigit()
+                or not isinstance(redemption_id, str) or not redemption_id.strip()
+                or not isinstance(status, str) or len(status) > 32):
+            raise ValueError("Reward redemption event identity or status is invalid.")
+        occurred_at = redemption.get("redeemed_at", "")
+        if not isinstance(occurred_at, str) or len(occurred_at) > 64:
+            occurred_at = ""
+        with self._lock:
+            self._reward_redemption_revision += 1
+            self._reward_redemption_last_event = {
+                "event_type": event_type, "reward_id": reward_id,
+                "status": status, "occurred_at": occurred_at,
+            }
+            return self.reward_redemption_sync_snapshot()
+
+    def reward_redemption_sync_snapshot(self) -> dict[str, Any]:
+        """Return a privacy-minimized revision for UI reconciliation polling."""
+        with self._lock:
+            return {
+                "revision": self._reward_redemption_revision,
+                "last_event": dict(self._reward_redemption_last_event),
+                "provider_state": self.native_twitch_state,
+            }
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -2774,6 +2810,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self._is_duplicate_event(source, event_type, data, event.get("timestamp")):
             self._log(f"Duplicate Streamer.bot event suppressed: {source}.{event_type}.")
             return
+        if native_reward_event or native_reward_update_event:
+            redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
+            try:
+                self.record_twitch_reward_redemption_event(
+                    "channel.reward_redemption_update" if native_reward_update_event
+                    else "channel.reward_redemption", redemption,
+                )
+            except (TypeError, ValueError):
+                self._log("Native reward lifecycle update could not be reconciled from incomplete event data.")
         with self._lock:
             if generation != self.session_generation:
                 return
