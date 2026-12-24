@@ -66,6 +66,24 @@ class NativeActionTriggerRouter:
             allowed = common_keys
         if not isinstance(config, Mapping) or set(config) - allowed:
             return False
+        # A present filter must be a meaningful value. Treating null/empty
+        # values as an omitted filter can silently broaden a saved trigger.
+        for key in ("platform", "channel_id", "actor_id"):
+            if key in config and (not isinstance(config[key], str) or not config[key]):
+                return False
+        if "message_contains" in config and (
+                not isinstance(config["message_contains"], str) or not config["message_contains"]):
+            return False
+        if trigger.get("type") == "channel.subscription" and "tier" in config and (
+                not isinstance(config["tier"], str) or not config["tier"]):
+            return False
+        if trigger.get("type") == "channel.raid" and "source_channel_id" in config and (
+                not isinstance(config["source_channel_id"], str) or not config["source_channel_id"]):
+            return False
+        if trigger.get("type") == "channel.reward_redemption":
+            for key in ("reward_id", "reward_title", "status", "user_input_contains"):
+                if key in config and (not isinstance(config[key], str) or not config[key]):
+                    return False
         checks = {
             "platform": event.platform,
             "channel_id": event.channel_id,
