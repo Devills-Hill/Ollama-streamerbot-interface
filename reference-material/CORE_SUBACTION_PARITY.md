@@ -188,3 +188,7 @@ See [`TWITCH_NATIVE_PARITY_IMPLEMENTATION_PRIORITY.md`](TWITCH_NATIVE_PARITY_IMP
 ## Native event runtime replay coverage
 
 The HeadlessRuntime offline replay harness now accepts all event families supported by the native Twitch event mapper: chat, follow, raid, subscription, reward redemption and stream lifecycle. Regression cases cover online/event dispatch, offline lifecycle handling and fail-closed rejection of unsupported event types. See `tests/test_offline_event_replay.py` and `reference-material/TWITCH_NATIVE_PARITY_IMPLEMENTATION_PRIORITY.md`. These tests are present but not executed; no runtime parity or live-provider acceptance is claimed.
+
+## Native Twitch subscription replay detail
+
+The offline HeadlessRuntime replay now includes all four subscription event types supported by the current normalized Twitch mapper: `channel.subscribe`, `channel.subscription.gift`, `channel.subscription.message` and `channel.subscription.end`. Each maps through the shared `channel.subscription` action trigger. Regression assertions include action identity and per-variant dispatch count; tests remain unexecuted, and this does not establish legacy subscription semantic parity or live acceptance.
