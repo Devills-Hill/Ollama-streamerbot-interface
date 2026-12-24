@@ -5483,3 +5483,8 @@ The user lookup path previously accepted any structurally valid identity returne
 ### Native Twitch Helix duplicate login rejection — 2026-12-24
 
 A final consistency pass found that user lookup rejected duplicate provider user IDs but could still accept two records with distinct IDs and the same case-insensitive login. Twitch logins are unique identities, so accepting both would make downstream login-based correlation ambiguous. The response validator now tracks normalized logins as well as IDs and rejects duplicates. Added a regression containing distinct IDs with case-variant duplicate logins. Tests remain unexecuted; compilation, full regression, clean-container and live-provider acceptance remain open.
+
+
+### Native Twitch Helix duplicate lookup input rejection — 2026-12-24
+
+The shared Helix collection normalizer now rejects duplicate requested identities before token acquisition or network access. Login duplicates are compared case-insensitively; user IDs are compared exactly. This prevents redundant/conflicting query parameters and keeps caller input cardinality unambiguous. Added regressions for case-variant duplicate logins and duplicate IDs across user and stream lookup. Tests are committed but not executed; compilation, full regression, clean-container and live-provider acceptance remain open.
