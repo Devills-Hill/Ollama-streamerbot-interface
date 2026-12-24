@@ -30,6 +30,7 @@ from action_file_tail_scheduler import NativeActionFileTailScheduler
 from action_input_prompts import InputPromptBroker
 from action_global_variables import GlobalVariableStore
 from action_local_signals import LocalSignalBroker
+from action_quotes import QuoteStore
 
 
 def _resolve_action_file_path(root: Path, relative: str) -> Path:
@@ -128,6 +129,7 @@ class NativeActionService:
             raise ValueError("Input prompt broker must be an InputPromptBroker.")
         self.input_prompt_broker = input_prompt_broker or InputPromptBroker()
         self.local_signal_broker = LocalSignalBroker()
+        self.quote_store = QuoteStore(Path(definition_path).parent / "action-quotes" / "quotes.json")
         if global_variable_store is not None and not isinstance(global_variable_store, GlobalVariableStore):
             raise ValueError("Global variable store must be a GlobalVariableStore.")
         definition_path = getattr(self.definitions, "path", Path("data/action_definitions.json"))
@@ -934,6 +936,79 @@ class NativeActionService:
                 return StepExecutionOutcome("Local signal arguments could not be assigned to execution variables.")
             return None
 
+        def quote_outputs(context, quote):
+            context.variables.set("quoteTimestamp", quote["timestamp"])
+            context.variables.set("quoteTime", quote["timestamp"][:10])
+            context.variables.set("quoteId", str(quote["id"]))
+            context.variables.set("quoteUserId", quote["author_id"])
+            context.variables.set("quoteUser", quote["author"])
+            context.variables.set("quotePlatform", quote["platform"])
+            context.variables.set("quoteGame", quote["game"])
+            context.variables.set("quote", quote["text"])
+
+        def add_quote(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                arguments = context.arguments.snapshot()
+                text = interpolate_template(config["quote"], context.variables, arguments)
+                author_id = arguments.get("actor_id") or arguments.get("user_id") or ""
+                author = (arguments.get("display_name") or arguments.get("user_name")
+                          or arguments.get("username") or arguments.get("user") or "")
+                platform = arguments.get("platform") or ""
+                game = arguments.get("game_name") or arguments.get("category_name") or arguments.get("game") or ""
+                quote = self.quote_store.add(text, author_id=author_id, author=author,
+                                             platform=platform, game=game)
+                context.variables.set("success", True)
+                quote_outputs(context, quote)
+            except (TypeError, ValueError, OSError):
+                context.variables.set("success", False)
+                return StepExecutionOutcome("Quote could not be stored.")
+            return None
+
+        def delete_quote(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            quote_id = config["quote_id"]
+            try:
+                deleted = self.quote_store.delete(quote_id)
+            except (TypeError, ValueError, OSError):
+                context.variables.set("success", False)
+                context.variables.set("error", "Quote could not be deleted.")
+                return StepExecutionOutcome("Quote could not be deleted.")
+            context.variables.set("success", deleted)
+            if deleted:
+                context.variables.set("quoteId", str(quote_id))
+                context.variables.set("error", "")
+                return None
+            context.variables.set("error", f"Unable to delete quote {quote_id}, it does not exist")
+            return StepExecutionOutcome("Quote does not exist.")
+
+        def get_quote(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                quote = self.quote_store.get(
+                    quote_id=config.get("quote_id") if config.get("mode") == "specific" else None
+                )
+            except (TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Quote could not be retrieved.")
+            if quote is None:
+                context.variables.set("hasResult", False)
+                return StepExecutionOutcome("No matching quote exists.")
+            quote_outputs(context, quote)
+            context.variables.set("hasResult", True)
+            return None
+
+        def quote_count(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                context.variables.set("quoteCount", self.quote_store.count())
+            except (TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Quote count is unavailable.")
+            return None
+
         for kind, executor in (
             ("chat.send", send_chat),
             ("chat.reply", send_chat_reply),
@@ -973,6 +1048,10 @@ class NativeActionService:
             ("queue.clear", queue_clear),
             ("signal.send", send_local_signal),
             ("signal.wait", wait_local_signal),
+            ("quote.add", add_quote),
+            ("quote.delete", delete_quote),
+            ("quote.get", get_quote),
+            ("quote.count", quote_count),
         ):
             if self.executors.get(kind) is None:
                 self.executors.register(kind, executor)
