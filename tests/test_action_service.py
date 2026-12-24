@@ -1402,6 +1402,50 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                 service.shutdown(wait=True, timeout=2)
 
 
+    def test_nested_action_executes_the_exact_definition_snapshot_it_validated(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            child = definition()
+            child["id"] = "nested-child"
+            child["name"] = "Nested child"
+            child["subactions"] = [{
+                "id": "child-log", "type": "log.write", "enabled": True,
+                "name": "Child log", "config": {"message": "validated revision", "level": "warning"},
+            }]
+            parent = definition()
+            parent["subactions"] = [{
+                "id": "run-child", "type": "action.run", "enabled": True,
+                "name": "Run child", "config": {"action_id": "nested-child"},
+            }]
+            store.save(child, 0)
+            store.save(parent, 1)
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            original_snapshot = store.snapshot
+            snapshot_calls = {"count": 0}
+            def snapshot_then_edit():
+                snapshot = original_snapshot()
+                snapshot_calls["count"] += 1
+                if snapshot_calls["count"] == 2:
+                    edited = next(item for item in snapshot["actions"] if item["id"] == "nested-child")
+                    edited["subactions"][0]["config"]["message"] = "newer revision"
+                    store.save(edited, snapshot["revision"])
+                return snapshot
+            try:
+                with patch.object(store, "snapshot", side_effect=snapshot_then_edit):
+                    with self.assertLogs("native_actions", level="WARNING") as captured:
+                        job_id = service.submit("native-test", safety_check=lambda: True)
+                        job = self._wait_for_terminal(service, job_id)
+                self.assertEqual(job["status"], "completed")
+                self.assertEqual(snapshot_calls["count"], 2)
+                self.assertIn("validated revision", captured.output[-1])
+                self.assertNotIn("newer revision", captured.output[-1])
+            finally:
+                service.shutdown(wait=True, timeout=2)
+
+
 if __name__ == "__main__":
     unittest.main()
 
