@@ -225,6 +225,20 @@ class TwitchHelixTests(unittest.TestCase):
             self.client.get_streams(user_ids="123")
         self.assertEqual(self.session.calls, [])
 
+    def test_lookup_rejects_non_iterable_and_mapping_inputs(self):
+        for value in (123, 12.5, {"login": "someuser"}):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    self.client.get_users(logins=value)
+        self.assertEqual(self.session.calls, [])
+
+    def test_stream_lookup_rejects_non_iterable_and_mapping_inputs(self):
+        for value in (123, 12.5, {"user_id": "123"}):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    self.client.get_streams(user_ids=value)
+        self.assertEqual(self.session.calls, [])
+
 
 if __name__ == "__main__":
     unittest.main()
