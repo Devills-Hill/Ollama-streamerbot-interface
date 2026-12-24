@@ -267,6 +267,19 @@ class NativeActionTriggerRouter:
             })
             if matched_trigger_types:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
+                if event.event_type == "quote.added":
+                    quote = event.data.get("quote")
+                    if not isinstance(quote, Mapping):
+                        continue
+                    action_arguments.update({
+                        "quote": quote.get("text", ""),
+                        "quoteId": str(quote.get("id", "")),
+                        "quoteUserId": quote.get("author_id", ""),
+                        "quoteUser": quote.get("author", ""),
+                        "quotePlatform": quote.get("platform", ""),
+                        "quoteGame": quote.get("game", ""),
+                        "quoteTime": quote.get("timestamp", ""),
+                    })
                 matches.append((action_id, ExecutionContext(arguments=action_arguments)))
 
         key = event.deduplication_key
