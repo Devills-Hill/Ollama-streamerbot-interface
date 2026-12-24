@@ -7,7 +7,9 @@ and submits lines through the normal action queue and runtime safety gate.
 from __future__ import annotations
 
 import logging
+import os
 import re
+import stat
 import threading
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -32,6 +34,7 @@ class NativeActionFileTailScheduler:
             raise ValueError("File-tail polling interval is out of bounds.")
         self.definitions = definitions
         self.file_root = file_root.resolve(strict=False) if file_root is not None else None
+        self._root_fd: int | None = None
         self.submit = submit
         self.poll_seconds = float(poll_seconds)
         self._lock = threading.RLock()
@@ -56,6 +59,14 @@ class NativeActionFileTailScheduler:
                 if self._stop.is_set():
                     raise RuntimeError("File-tail scheduler is still stopping.")
                 return
+            if self._root_fd is None:
+                if not getattr(os, "O_DIRECTORY", 0) or not getattr(os, "O_NOFOLLOW", 0):
+                    raise RuntimeError("Safe descriptor-relative file watching is unavailable.")
+                root_fd = os.open(str(self.file_root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                if not stat.S_ISDIR(os.fstat(root_fd).st_mode):
+                    os.close(root_fd)
+                    raise RuntimeError("File-tail root is not a directory.")
+                self._root_fd = root_fd
             self._generation += 1
             self._stop.clear()
             self._safety_check = safety_check
@@ -63,9 +74,16 @@ class NativeActionFileTailScheduler:
             self._thread = threading.Thread(
                 target=self._run, name="native-action-file-tails", daemon=True
             )
-            self._thread.start()
+            try:
+                self._thread.start()
+            except BaseException:
+                self._thread = None
+                self._stop.set()
+                os.close(self._root_fd)
+                self._root_fd = None
+                raise
 
-    def _resolve(self, relative: Any) -> Path:
+    def _relative_parts(self, relative: Any) -> tuple[str, ...]:
         if (self.file_root is None or not isinstance(relative, str)
                 or not relative.strip() or len(relative) > 512):
             raise ValueError("File-tail path is invalid.")
@@ -74,17 +92,35 @@ class NativeActionFileTailScheduler:
         if (normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized)
                 or any(part in {"", ".", ".."} for part in parts)):
             raise ValueError("File-tail path must stay inside the action-files directory.")
-        root = self.file_root.resolve(strict=True)
-        if not root.is_dir():
-            raise ValueError("File-tail root is unavailable.")
-        target = root
-        for part in parts:
-            target = target / part
-            if target.is_symlink():
-                raise ValueError("Symbolic links are not allowed in file-tail paths.")
-        resolved = target.resolve(strict=False)
-        resolved.relative_to(root)
-        return resolved
+        return tuple(parts)
+
+    def _open_target(self, relative: Any) -> tuple[int, os.stat_result]:
+        parts = self._relative_parts(relative)
+        with self._lock:
+            root_fd = self._root_fd
+            if root_fd is None or self._stop.is_set():
+                raise RuntimeError("File-tail scheduler is stopping.")
+            parent_fd = root_fd
+            owned_parent = False
+            try:
+                for part in parts[:-1]:
+                    next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
+                    if owned_parent:
+                        os.close(parent_fd)
+                    parent_fd = next_fd
+                    owned_parent = True
+                file_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=parent_fd)
+            finally:
+                if owned_parent:
+                    os.close(parent_fd)
+        try:
+            metadata = os.fstat(file_fd)
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 1_000_000_000:
+                raise ValueError("File-tail target is not a bounded regular file.")
+            return file_fd, metadata
+        except BaseException:
+            os.close(file_fd)
+            raise
 
     def _run(self) -> None:
         while not self._stop.wait(self.poll_seconds):
@@ -131,28 +167,23 @@ class NativeActionFileTailScheduler:
                     key = (action_id, trigger_id)
                     active.add(key)
                     try:
-                        path = self._resolve(config.get("path"))
-                        stat = path.stat()
-                        if not path.is_file() or stat.st_size > 1_000_000_000:
-                            raise ValueError("File-tail target is not a bounded regular file.")
-                        signature = (stat.st_dev, stat.st_ino)
+                        file_fd, metadata = self._open_target(config.get("path"))
+                        signature = (metadata.st_dev, metadata.st_ino)
                         with self._lock:
                             state = self._states.get(key)
-                            if state is None or state.get("path") != str(path):
-                                # A newly enabled watcher starts at EOF; old
-                                # file contents are not replayed as new events.
+                            if state is None or state.get("path") != config.get("path"):
                                 state = {
-                                    "path": str(path), "signature": signature,
-                                    "offset": stat.st_size, "pending": b"",
+                                    "path": config.get("path"), "signature": signature,
+                                    "offset": metadata.st_size, "pending": b"",
                                     "line_number": 0,
                                 }
                                 self._states[key] = state
-                            elif state["signature"] != signature or stat.st_size < state["offset"]:
+                            elif state["signature"] != signature or metadata.st_size < state["offset"]:
                                 state.update({
                                     "signature": signature, "offset": 0,
                                     "pending": b"", "line_number": 0,
                                 })
-                        with path.open("rb") as stream:
+                        with os.fdopen(file_fd, "rb") as stream:
                             stream.seek(state["offset"])
                             chunk = stream.read(self.MAX_READ_BYTES)
                             new_offset = stream.tell()
@@ -245,6 +276,9 @@ class NativeActionFileTailScheduler:
                 self._thread = None
                 self._states.clear()
                 self._safety_check = None
+                if self._root_fd is not None:
+                    os.close(self._root_fd)
+                    self._root_fd = None
         return stopped
 
     def snapshot(self) -> dict[str, Any]:
