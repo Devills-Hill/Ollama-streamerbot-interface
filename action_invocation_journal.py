@@ -38,11 +38,14 @@ def _reject_json_constant(value: str) -> None:
 
 
 def _strict_json_loads(payload: str) -> Any:
-    return json.loads(
-        payload,
-        object_pairs_hook=_unique_json_object,
-        parse_constant=_reject_json_constant,
-    )
+    try:
+        return json.loads(
+            payload,
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except RecursionError as exc:
+        raise ValueError("Invocation journal JSON nesting exceeds the parser limit.") from exc
 
 
 def _now() -> str:
@@ -291,9 +294,12 @@ class ActionInvocationJournal:
                 raise PermissionError("Invocation journal permissions are too broad.")
             if info.st_size > MAX_BYTES:
                 raise ValueError("Invocation journal exceeds its size limit.")
-            with os.fdopen(fd, "r", encoding="utf-8") as stream:
-                fd = -1
-                doc = json.load(stream, object_pairs_hook=_unique_json_object, parse_constant=_reject_json_constant)
+            try:
+                with os.fdopen(fd, "r", encoding="utf-8") as stream:
+                    fd = -1
+                    doc = json.load(stream, object_pairs_hook=_unique_json_object, parse_constant=_reject_json_constant)
+            except RecursionError as exc:
+                raise ValueError("Invocation journal JSON nesting exceeds the parser limit.") from exc
         finally:
             if fd >= 0:
                 os.close(fd)
