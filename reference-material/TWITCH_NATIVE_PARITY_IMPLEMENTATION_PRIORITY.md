@@ -87,7 +87,7 @@ Current source inspection confirms these wiring points:
 - The Twitch adapter exposes chat send/reply capability and dedicated timeout/ban/unban transport when the separate moderator grant is connected.
 - Native Twitch chat, follow, raid, subscription, reward-redemption and stream lifecycle events have normalized dispatch paths in the runtime.
 
-This is meaningful implementation, not release acceptance. The offline replay harness currently covers a bounded chat-message fixture path; it does not cover every event family, real provider transport, moderation callbacks or inference. Exact-head test execution, browser checks and controlled live acceptance remain outstanding. The action execution engine is a generic executor runner; runtime wiring is supplied by the service and HeadlessRuntime layers, so assessments must inspect all three rather than infer from `action_execution.py` alone.
+This is meaningful implementation, not release acceptance. The offline replay harness now covers mapper-supported chat, follow, raid, subscription, reward-redemption and stream-lifecycle fixture paths, including offline lifecycle handling and unsupported-event rejection. It still does not cover every provider/event family, real provider transport, moderation callbacks or inference. The new regression cases are committed but not executed; exact-head test execution, browser checks and controlled live acceptance remain outstanding. The action execution engine is a generic executor runner; runtime wiring is supplied by the service and HeadlessRuntime layers, so assessments must inspect all three rather than infer from `action_execution.py` alone.
 
 ## 6. Required implementation loop for each package
 
