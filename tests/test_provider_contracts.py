@@ -199,5 +199,30 @@ class ProviderContractTests(unittest.TestCase):
             ViewerIdentity(provider="native", platform="twitch", user_id="123", login="x" * 65)
 
 
+    def test_resource_identity_is_scoped_to_provider_platform_and_account(self):
+        from provider_contracts import ProviderResourceIdentity
+
+        first = ProviderResourceIdentity("native", "twitch", "account-a", "reward", "42")
+        same = ProviderResourceIdentity("native", "twitch", "account-a", "reward", "42")
+        other_account = ProviderResourceIdentity("native", "twitch", "account-b", "reward", "42")
+        other_type = ProviderResourceIdentity("native", "twitch", "account-a", "command", "42")
+        self.assertEqual(first.key, same.key)
+        self.assertNotEqual(first.key, other_account.key)
+        self.assertNotEqual(first.key, other_type.key)
+        with self.assertRaises(ValueError):
+            ProviderResourceIdentity("native", "twitch", "account-a", "", "42")
+
+    def test_delivery_identity_requires_provider_issued_account_scoped_id(self):
+        from provider_contracts import ProviderDeliveryIdentity
+
+        first = ProviderDeliveryIdentity("native", "twitch", "account-a", "delivery-1")
+        same = ProviderDeliveryIdentity("native", "twitch", "account-a", "delivery-1")
+        other_account = ProviderDeliveryIdentity("native", "twitch", "account-b", "delivery-1")
+        self.assertEqual(first.key, same.key)
+        self.assertNotEqual(first.key, other_account.key)
+        with self.assertRaises(ValueError):
+            ProviderDeliveryIdentity("native", "twitch", "account-a", "")
+
+
 if __name__ == "__main__":
     unittest.main()
