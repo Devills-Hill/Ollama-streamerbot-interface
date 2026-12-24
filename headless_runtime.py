@@ -2534,6 +2534,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     )
                     if accepted:
                         self._log("Native Twitch reward redemption admitted to the command/redeem queue.")
+                        return
                     elif reason not in {"unmatched_or_ambiguous"}:
                         self._log(f"Native Twitch reward redemption was not admitted ({reason}).")
                 except Exception as exc:
