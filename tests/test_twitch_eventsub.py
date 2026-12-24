@@ -245,6 +245,12 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             parse_eventsub_frame(" " * (256 * 1024 + 1))
 
+    def test_parse_rejects_unpaired_unicode_surrogates(self):
+        with self.assertRaises(TwitchEventSubError):
+            parse_eventsub_frame(
+                '{"metadata":{"message_type":"ping"},"payload":{"text":"\\ud800"}}'
+            )
+
     def test_parse_rejects_non_standard_json_constants(self):
         for value in ("NaN", "Infinity", "-Infinity"):
             with self.subTest(value=value):
