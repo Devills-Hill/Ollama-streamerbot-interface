@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionLoadToken=0, redemptionLastListAt=0;
+let revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){
@@ -256,10 +256,29 @@ async function loadHistory(profileId,offset=0){
   paging.append(previous,page,next);panel.append(paging);
  }catch(error){const failure=document.createElement("p");failure.textContent="History unavailable: "+error.message;panel.append(failure);}
 }
+async function refreshRedemptionStatus(){
+ const node=$("commands-redeems-discovery-status");if(!node)return;
+ try{
+  const sync=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"sync_status"})});
+  const state=sync.provider_state==="connected"?"connected":sync.provider_state==="disconnected"?"disconnected":"unavailable";
+  const event=sync.last_event&&typeof sync.last_event==="object"?sync.last_event:{};
+  const eventLabel=event.event_type==="channel.reward_redemption_update"?"redemption status update":event.event_type==="channel.reward_redemption"?"new redemption":"no reward event observed";
+  const eventTime=typeof event.occurred_at==="string"&&event.occurred_at.length<=80?" · last event: "+eventLabel+" at "+event.occurred_at:" · "+eventLabel;
+  node.textContent=node.dataset.discoveryText+" · Reward event connection: "+state+eventTime;
+ }catch(_error){node.textContent=node.dataset.discoveryText+" · Reward event connection: status unavailable";}
+}
+function startRedemptionStatusPolling(){
+ if(redemptionStatusTimer)clearInterval(redemptionStatusTimer);
+ refreshRedemptionStatus();
+ redemptionStatusTimer=setInterval(refreshRedemptionStatus,10000);
+}
 async function load(){
  try{
   const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];diagnostics=data.dispatch_diagnostics?.profiles||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
-  $("commands-redeems-discovery-status").textContent="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" app-manageable channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
+  const discoveryText="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" app-manageable channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
+  $("commands-redeems-discovery-status").dataset.discoveryText=discoveryText;
+  $("commands-redeems-discovery-status").textContent=discoveryText;
+  startRedemptionStatusPolling();
   initNativeRewardEditor();
   const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
   renderList();await loadMigrationInventory();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
