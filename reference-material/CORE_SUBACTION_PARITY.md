@@ -394,3 +394,6 @@ Corrected the journal-growth regression assertion and added same-size content-re
 ## Cross-cutting recovery safety — journal write descriptor cleanup
 
 The atomic journal writer now closes its still-owned temporary-file descriptor when fchmod or fdopen setup fails, preserving the primary failure if cleanup also fails. Regressions cover both setup failures and temporary-file cleanup. Committed, not executed; this is recovery safety, not a Core sub-action parity claim.
+
+
+Cross-cutting execution reliability note: the durable invocation journal now preserves the original temporary-stream write/flush/fsync failure when stream close also fails, chaining cleanup failure for diagnosis. This is recovery-safety infrastructure, not a Core sub-action parity claim; regression execution remains pending.
