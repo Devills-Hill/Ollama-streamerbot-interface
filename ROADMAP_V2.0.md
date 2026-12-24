@@ -6005,3 +6005,8 @@ A recovery review found that a failed forensic evidence write followed by failed
 - [x] Preserve the bounded ordinary evidence-file inventory in the fail-closed sentinel, alongside restore-temp, candidate-temp and verified-backup inventories.
 - [x] Add webapp regressions for both startup failure categories, asserting the evidence inventory is visible and the underlying artifact remains unchanged.
 - [ ] Execute focused webapp/journal tests and exact-HEAD full regression; no passing result is claimed.
+
+
+### P0 follow-up — startup recovery diagnostics isolation
+
+Unavailable invocation-journal startup now isolates each bounded recovery inventory inspector. An unexpected diagnostic exception or malformed inspector result is represented as an `unavailable` inventory and cannot prevent construction of the fail-closed journal sentinel. The original journal remains unavailable and action admission remains closed. A focused regression covers an unexpected evidence-inventory exception; execution and exact-HEAD validation remain outstanding.
