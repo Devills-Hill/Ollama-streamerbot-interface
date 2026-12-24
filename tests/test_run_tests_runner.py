@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -234,6 +235,14 @@ class TestRunnerSelectionTests(unittest.TestCase):
         summary = (report_dir / "summary.txt").read_text(encoding="utf-8")
         self.assertIn("Dashboard-token redaction: FAIL", summary)
         self.assertIn("Result: FAIL", summary)
+        archive_path = next((self.root / "test-results").glob("test-report-*.zip"))
+        with zipfile.ZipFile(archive_path) as archive:
+            packaged_text = "\\n".join(
+                archive.read(name).decode("utf-8", errors="replace")
+                for name in archive.namelist()
+            )
+        self.assertNotIn("SUPER_SECRET_TOKEN", packaged_text)
+        self.assertIn("Report log withheld", packaged_text)
 
     def test_focus_rejects_pattern_that_matches_no_test_module(self):
         result = self.run_runner(
