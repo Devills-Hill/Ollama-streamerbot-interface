@@ -447,3 +447,6 @@ Pinned-directory cleanup follow-up: ownership is relinquished before closing the
 
 
 **P0 journal evidence-copy cleanup follow-up:** destination write/fsync failures during corrupt-journal evidence preservation remain primary when destination descriptor close also fails; the close error is chained and close is attempted once. Regression committed, not executed. This is baseline recovery reliability only; Twitch parity and P0 validation remain open.
+
+
+Cross-cutting P0 scheduler reliability: fatal runner exceptions are isolated at the invocation boundary; regression coverage now checks both worker survival and the durable pending → running → failed state sequence. This is shared runtime hardening, not Twitch parity progress; test execution remains pending.
