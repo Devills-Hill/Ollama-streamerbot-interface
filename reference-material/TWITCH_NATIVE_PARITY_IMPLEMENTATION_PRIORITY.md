@@ -340,3 +340,8 @@ File `fsync()` and post-publication recovery-directory `fsync()` failures now re
 ## P0 candidate publication close uncertainty — 2026-12-24
 
 Candidate creation now reports `JournalCandidateDurabilityUncertain` with filename and digest if the pinned recovery-directory descriptor close fails after successful rename. Pre-publication cleanup is not classified as published uncertainty. Regression committed, not executed; exact-HEAD validation remains open.
+
+
+## P0 candidate publication tracking correction — 2026-12-24
+
+Corrected digest initialization and the post-rename publication flag for candidate directory-close uncertainty reporting. Only successfully renamed candidates are reported as published uncertainty. Existing regression covers this path; committed, not executed.
