@@ -731,6 +731,32 @@ class NativeActionFlowControlTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
 
 
+    def test_loop_break_exits_nearest_while_and_continues_parent(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        definition = action([
+            {"id":"loop","type":"logic.while","enabled":True,"config":{"source":"variable","name":"flag","operator":"equals","value":True,"max_iterations":4},"children":[step("record","record",{"value":"inside"}),step("break","logic.loop-break")]},
+            step("after","record",{"value":"after"}),
+        ])
+        result = ActionExecutionEngine(registry).execute(definition, context=ExecutionContext(variables={"flag":True}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["inside","after"])
+
+    def test_loop_continue_skips_remaining_iteration_and_outside_loop_fails(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        registry.register("increment", lambda config, context, cancel: context.variables.set("count", context.variables.lookup("count").value + 1))
+        definition = action([{"id":"loop","type":"logic.while","enabled":True,"config":{"source":"variable","name":"count","operator":"less_than","value":3,"max_iterations":4},"children":[step("increment","increment"),step("continue","logic.loop-continue"),step("unreachable","record",{"value":"bad"})]}])
+        result = ActionExecutionEngine(registry).execute(definition, context=ExecutionContext(variables={"count":0}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context_value := result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+        invalid = ActionExecutionEngine(registry).execute(action([step("break","logic.loop-break")]))
+        self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
+
+
 class RandomGroupSkippedHistoryTests(unittest.TestCase):
     def test_random_group_records_all_descendants_of_unselected_branch(self):
         registry = SubActionExecutorRegistry()
