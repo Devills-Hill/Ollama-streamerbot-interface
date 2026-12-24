@@ -4751,3 +4751,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Strengthen the stale-callback regression to exercise the actual runtime Stop lifecycle rather than manually changing the generation counter.
 
 - [x] Reject native callbacks immediately after the runtime stop signal, even before the connection-generation counter is advanced; add a transition-window regression.
+
+- [x] Recheck the stop signal after bounded queue admission so a callback racing with Stop is not acknowledged as accepted when shutdown will discard it; add a deterministic race regression.
