@@ -4648,3 +4648,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve atomic duplicate claims for concurrent callbacks when at least one action matches.
 - [x] Add regression tests for unmatched and malformed snapshots followed by a valid matching retry.
 - [ ] Execute trigger-router and action-service tests; review retry behavior when queue admission fails after routing. No GitHub Actions.
+
+
+## Native Actions — queue admission and delivery claims — December 24, 2026
+
+- [x] Track provider delivery claims per matched action so one rejected queue admission does not suppress other actions already admitted for the same event.
+- [x] Release the failed and not-yet-attempted action claims when queue admission raises; preserve claims for actions already accepted.
+- [x] Apply stream-offline local-only policy before creating delivery claims.
+- [x] Add router and service regression coverage for per-action claim release, partial admission retry and offline-policy rejection.
+- [ ] Execute focused trigger-router and action-service tests, including concurrent callbacks during partial admission. No GitHub Actions.
