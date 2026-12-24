@@ -1056,6 +1056,21 @@ class NativeActionService:
                 raise ValueError("Points operations require a platform and immutable user ID.")
             return platform.strip(), user_id.strip()
 
+        def points_define(config, context, cancellation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Points definition change was blocked by runtime safety policy.")
+            try:
+                definition = self.points_store.define(config["definition_id"], config["name"],
+                                                      config["currency"], config.get("starting_balance", 0))
+                context.variables.set("success", True)
+                context.variables.set("pointsDefinitionId", config["definition_id"])
+            except (KeyError, TypeError, ValueError, OSError):
+                context.variables.set("success", False)
+                return StepExecutionOutcome("Points definition could not be created.")
+            return None
+
         def points_get(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
             try:
@@ -1167,6 +1182,7 @@ class NativeActionService:
             ("quote.delete", delete_quote),
             ("quote.get", get_quote),
             ("quote.count", quote_count),
+            ("points.definition.create", points_define),
             ("points.get", points_get),
             ("points.award", lambda config, context, cancellation: points_mutation(config, context, cancellation, "award")),
             ("points.spend", lambda config, context, cancellation: points_mutation(config, context, cancellation, "spend")),
