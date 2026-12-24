@@ -6246,12 +6246,19 @@ class Handler(BaseHTTPRequestHandler):
                 if profile["mode"] == "fixed_template":
                     preview = render_template(profile["template"], safe_context, values)
                 elif profile["mode"] == "ai_prompt":
-                    preview = {
-                        "prompt": profile["prompt"],
-                        "context": safe_context,
-                        "random_values": values,
-                        "note": "Offline prompt/context preview only; no inference or message delivery was performed.",
-                    }
+                    with RUNTIME_LOCK:
+                        runtime = RUNTIME
+                    if runtime is None:
+                        preview = {
+                            "note": "The native runtime is not initialized; no inference was performed.",
+                            "prompt": profile["prompt"],
+                            "context": safe_context,
+                            "random_values": values,
+                        }
+                    else:
+                        preview = runtime.preview_native_command_redeem(
+                            profile, safe_context, values,
+                        )
                 elif profile["mode"] == "built_in":
                     if profile["handler"] == "greet_user":
                         user = safe_context.get("user", "").strip()[:80]
