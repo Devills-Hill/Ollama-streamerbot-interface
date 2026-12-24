@@ -218,6 +218,7 @@ A committed test is not a passing test. A source implementation is not live-prov
 ## 4. V2.0 delivery phases
 
 ### Phase 0 — Consolidate and verify the baseline
+- [x] Add a terminal-journal-write failure regression proving that an invocation may retain its in-memory terminal result while the scheduler marks durable state degraded, requires restart for recovery and blocks subsequent action admission. Test committed; execution remains pending.
 - [x] Add a scheduler-shutdown cancellation regression: shutdown signals a running invocation, its runner later returns a successful result, and both in-memory state and durable journal must remain `cancelled`. Test committed; execution remains pending.
 - [x] Add durable scheduler regression proving an accepted running-job cancellation remains `cancelled` even when the runner later returns a successful result; assert the invocation journal records the cancelled terminal state. Test committed; execution remains pending.
 
