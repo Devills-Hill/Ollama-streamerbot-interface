@@ -238,10 +238,13 @@ class NativeTwitchAdapterStoppingStateTests(unittest.TestCase):
     def test_stopping_transport_is_not_reported_as_connected(self):
         with tempfile.TemporaryDirectory() as root:
             socket = FakeSocket()
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
             adapter = NativeTwitchProviderAdapter(
                 data_dir=root, broadcaster_user_id="channel-1",
-                on_event=lambda event: None, oauth=FakeOAuth(),
-                client_id="client-1", websocket_client=socket,
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=socket,
             )
             adapter.connect()
             socket.state = "stopping"
