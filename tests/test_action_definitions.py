@@ -834,6 +834,25 @@ class ConditionalElseBranchSafetyTests(unittest.TestCase):
             validate_action_definition(definition)
 
 
+class AccountScopedTriggerFilterDefinitionTests(unittest.TestCase):
+    def test_account_id_filter_is_validated_and_preserved_for_trigger_families(self):
+        for trigger_type in ("chat.message", "chat.command", "channel.follow", "channel.subscription", "channel.raid", "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "stream.online", "stream.offline"):
+            config = {"account_id": "account-123"}
+            if trigger_type == "chat.command": config["command"] = "!hello"
+            definition = sample_action()
+            definition["triggers"] = [{"id":"account-filter","type":trigger_type,"enabled":True,"config":config}]
+            with self.subTest(trigger_type=trigger_type):
+                normalized = validate_action_definition(definition)
+                self.assertEqual(normalized["triggers"][0]["config"]["account_id"], "account-123")
+
+    def test_account_id_filter_rejects_blank_and_oversized_values(self):
+        for account_id in ("", "x" * 257):
+            definition = sample_action()
+            definition["triggers"] = [{"id":"account-filter","type":"channel.follow","enabled":True,"config":{"account_id":account_id}}]
+            with self.subTest(account_id=account_id), self.assertRaises(ValueError):
+                validate_action_definition(definition)
+
+
 class AdBreakTriggerDefinitionTests(unittest.TestCase):
     def test_ad_break_trigger_accepts_optional_identity_filters(self):
         definition = sample_action()
