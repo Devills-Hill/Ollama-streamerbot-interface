@@ -9,12 +9,26 @@ from provider_contracts import DeliveryResult
 
 
 class FakeResponse:
-    def __init__(self, status_code, payload=None):
+    def __init__(self, status_code, payload=None, chunks=None):
+        import json
         self.status_code = status_code
         self.payload = payload
+        self.content = json.dumps(payload).encode("utf-8") if payload is not None else b""
+        self.chunks = chunks
+        self.closed = False
+
+    def iter_content(self, chunk_size):
+        if self.chunks is not None:
+            yield from self.chunks
+        else:
+            for offset in range(0, len(self.content), chunk_size):
+                yield self.content[offset:offset + chunk_size]
 
     def json(self):
         return self.payload
+
+    def close(self):
+        self.closed = True
 
 
 class TwitchModerationClientTests(unittest.TestCase):
@@ -40,6 +54,8 @@ class TwitchModerationClientTests(unittest.TestCase):
         kwargs = self.session.post.call_args.kwargs
         self.assertEqual(kwargs["json"]["data"], {"user_id": "target-1", "duration": 300, "reason": "rule"})
         self.assertIn("moderator_id=moderator-1", self.session.post.call_args.args[0])
+        self.assertTrue(self.session.post.call_args.kwargs["stream"])
+        self.assertTrue(self.session.post.return_value.closed)
 
     def test_missing_scope_and_invalid_duration_fail_closed(self):
         self.oauth.store.status.return_value["scopes"] = []
@@ -118,3 +134,56 @@ class TwitchPermanentBanTransportTests(unittest.TestCase):
         response.json = Mock(side_effect=AssertionError("oversized body must not be parsed"))
         self.session.post.return_value = response
         self.assertEqual(self.client.ban_user("target-1").status, "unknown")
+
+
+class TwitchModerationStreamingBoundsTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "moderator-1", "scopes": [MODERATION_SCOPE]
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "broadcaster-1", self.oauth, session=self.session)
+
+    def test_split_oversized_acknowledgement_stops_at_limit_plus_one_and_closes(self):
+        chunks = [b"x" * 4096 for _ in range(5)]
+        response = FakeResponse(200, chunks=chunks)
+        self.session.post.return_value = response
+        result = self.client.timeout_user("target-1", 60)
+        self.assertEqual(result.status, "unknown")
+        self.assertTrue(response.closed)
+        self.assertTrue(self.session.post.call_args.kwargs["stream"])
+
+    def test_interrupted_acknowledgement_stream_is_unknown_and_closed(self):
+        import requests
+        def interrupted():
+            yield b'{"data":'
+            raise requests.ConnectionError("connection lost")
+        response = FakeResponse(200, chunks=interrupted())
+        self.session.post.return_value = response
+        self.assertEqual(self.client.ban_user("target-1").status, "unknown")
+        self.assertTrue(response.closed)
+
+    def test_non_success_response_is_closed_without_consuming_body(self):
+        response = FakeResponse(403, chunks=iter([b"must not be read"]))
+        self.session.post.return_value = response
+        self.assertEqual(self.client.timeout_user("target-1", 60).status, "permanent_failure")
+        self.assertTrue(response.closed)
+
+    def test_valid_ban_acknowledgement_is_streamed_and_closed(self):
+        response = FakeResponse(200, {"data": [{
+            "broadcaster_id": "broadcaster-1", "moderator_id": "moderator-1", "user_id": "target-1"
+        }]})
+        self.session.post.return_value = response
+        self.assertEqual(self.client.ban_user("target-1").status, "sent")
+        self.assertTrue(response.closed)
+        self.assertTrue(self.session.post.call_args.kwargs["stream"])
+
+    def test_unban_non_success_response_is_closed(self):
+        response = FakeResponse(403)
+        self.session.delete.return_value = response
+        self.assertEqual(self.client.unban_user("target-1").status, "permanent_failure")
+        self.assertTrue(response.closed)
