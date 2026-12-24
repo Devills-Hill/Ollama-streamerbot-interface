@@ -19627,3 +19627,6 @@ Implemented in source: `command_redeem_dedupe.py` now maintains a separate bound
 
 
 **2026-12-24 reconciliation follow-up:** the reward workspace now also refreshes the selected Helix redemption page at least once per minute while open, even when no EventSub revision changes. This provides bounded recovery from notifications missed during an outage/reconnect; provider-state transitions trigger an earlier refresh. Switching away from a reward stops its polling, and stale in-flight page responses cannot overwrite a newer selection. This is source-level only; browser and live reconnect checks remain deferred.
+
+
+**2026-12-24 EventSub reconnect keepalive clock isolation — implemented, untested:** source review found that `_last_activity` could be refreshed by notifications/keepalives read from the old socket while a replacement session awaited its welcome. The replacement socket's keepalive deadline could therefore inherit stale activity from the old session and tolerate a missing first keepalive for too long. `_welcome()` now resets the activity clock when the new session is accepted, giving each session its own keepalive window. Added a deterministic regression for replacement-session welcome clock reset. No tests, compilation or runtime checks were run. Reconnect/session-handoff acceptance remains open.
