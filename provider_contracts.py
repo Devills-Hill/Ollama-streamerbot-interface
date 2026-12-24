@@ -89,7 +89,7 @@ class NormalizedEvent:
         if self.delivery_id is None:
             return None
         import json
-        return json.dumps([self.provider, self.platform, self.delivery_id], ensure_ascii=False, separators=(",", ":"))
+        return json.dumps([self.provider, self.platform, self.channel_id, self.delivery_id], ensure_ascii=False, separators=(",", ":"))
 
 
 @dataclass(frozen=True)
