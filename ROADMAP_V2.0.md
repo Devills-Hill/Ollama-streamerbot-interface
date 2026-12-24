@@ -225,7 +225,7 @@ A committed test is not a passing test. A source implementation is not live-prov
 - [x] Add a terminal-journal-write failure regression proving that an invocation may retain its in-memory terminal result while the scheduler marks durable state degraded, requires restart for recovery and blocks subsequent action admission. Test committed; execution remains pending.
 - [x] Add a scheduler-shutdown cancellation regression: shutdown signals a running invocation, its runner later returns a successful result, and both in-memory state and durable journal must remain `cancelled`. Test committed; execution remains pending.
 - [x] Add durable scheduler regression proving an accepted running-job cancellation remains `cancelled` even when the runner later returns a successful result; assert the invocation journal records the cancelled terminal state. Test committed; execution remains pending.
-- [x] Contain forensic backup inventory descriptor-close errors after checksum calculation so diagnostic cleanup cannot downgrade a verified backup or escape startup recovery. Focused regression committed; execution remains pending.
+- [x] Contain forensic backup inventory descriptor-close errors after checksum calculation so diagnostic cleanup cannot downgrade a verified backup or escape startup recovery. Focused file-descriptor and recovery-directory cleanup regressions committed; execution remains pending.
 
 - [x] Make V2.0 the sole roadmap; consolidate the complete V1.3, V1.4 and V1.5 contents into its historical appendices and remove standalone V1.x roadmap files from the active branch.
 - [x] Reconcile V1.x implementation notes, open work and limitations into the active V2.0 sections; historical appendices remain traceability-only.
