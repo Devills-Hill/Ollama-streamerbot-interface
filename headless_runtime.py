@@ -1314,6 +1314,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         profile = envelope.profile
         mode = profile.get("mode")
         context = envelope.context if isinstance(envelope.context, dict) else {}
+        # The native command/redeem dispatcher currently has a Twitch-only
+        # transport. Never silently send a profile configured for another
+        # platform to Twitch; "default" retains the established Twitch route.
+        destination = profile.get("output_destination", "default")
+        if destination not in {"default", "twitch"}:
+            self._log(
+                "Native command/redeem output was blocked: configured destination "
+                f"{destination!r} is not supported by the active native dispatcher."
+            )
+            return
         if mode == "fixed_template":
             response = render_template(
                 profile.get("template", ""), context,
