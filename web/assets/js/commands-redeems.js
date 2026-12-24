@@ -32,7 +32,8 @@ function selectItem(item,existing){
  $("commands-redeems-id").value=profile.id;$("commands-redeems-kind").value=profile.kind;$("commands-redeems-name").value=profile.display_name;
  $("commands-redeems-enabled").checked=profile.enabled;$("commands-redeems-mode").value=profile.mode;
  $("commands-redeems-prompt").value=profile.prompt;$("commands-redeems-template").value=profile.template;
- $("commands-redeems-handler").value=profile.handler||"greet_user";\n $("commands-redeems-handler-wrap").hidden=profile.mode!=="built_in";
+ $("commands-redeems-handler").value=profile.handler||"greet_user";
+ $("commands-redeems-handler-wrap").hidden=profile.mode!=="built_in";
  renderRandomSources(profile.random_values||[]);
  $("commands-redeems-cooldown").value=profile.cooldown_seconds;
  $("commands-redeems-permission").value=profile.permission;
