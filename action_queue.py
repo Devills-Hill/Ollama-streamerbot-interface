@@ -319,7 +319,9 @@ class ActionQueueScheduler:
                     # A failed durable start transition must prevent all side effects.
                     try:
                         self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "running")
-                    except Exception:
+                    except BaseException:
+                        # A failed durable start transition must fail closed even
+                        # when the backend raises a process-control exception.
                         self._mark_journal_degraded()
                         raise
                 # Cancellation may arrive while the durable running transition is
