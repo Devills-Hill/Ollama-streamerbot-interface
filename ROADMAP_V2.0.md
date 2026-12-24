@@ -4552,3 +4552,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Isolate initial and completion render failures so they cannot strand the mutation lock or mask the operation result.
 - [x] Add regression coverage for guard release when rendering throws.
 - [ ] Execute focused API/dashboard tests and browser acceptance for render failures at both guard boundaries. No GitHub Actions.
+
+
+## Native Actions — busy recovery request guard semantics — December 24, 2026
+
+- [x] Make the shared reusable-set write guard return an explicit `false` when another mutation already owns it.
+- [x] Prevent the recovery-restore click handler from launching a follow-up storage inspection when its restore request never acquired the guard.
+- [x] Add regression coverage for the busy-guard result and guarded recovery event handler.
+- [ ] Execute focused dashboard/API tests and browser acceptance for rapid repeated restore clicks and overlapping mutations. No GitHub Actions.
