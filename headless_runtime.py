@@ -2496,6 +2496,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return existing
             return adapter
 
+    def _runtime_chat_final_interlocks_allow(self, platform: str) -> bool:
+        """Fail closed on current chat-output, destination and emergency-stop controls."""
+        try:
+            settings = self.settings_provider()
+            if (not isinstance(settings, dict)
+                    or settings.get("chat_output_enabled", True) is not True
+                    or settings.get("offline_mode") is True
+                    or str(settings.get("send_platform") or "twitch") != platform):
+                return False
+            return not emergency_stop_active(self.data_dir)
+        except BaseException:
+            # Settings and emergency-stop reads are authorization boundaries.
+            # A failure must never turn a stale pre-discovery check into a send.
+            return False
+
     def _send_runtime_message(
         self, answer: str, generation: int, expected_activity: float | None = None,
         allow_offline: bool = False, offline_test: bool = False,
@@ -2759,6 +2774,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if not callable(sender):
                     self._record_output_diagnostic(output_kind, platform, "permanent_failure", "provider_unsupported")
                     self._record_usage(record_delivery_failure, len(chunks) - index)
+                    return False
+                # Adapter selection and capability discovery are integration
+                # boundaries. Re-read current owner controls and emergency stop
+                # immediately before the public chat transport call.
+                if not self._runtime_chat_final_interlocks_allow(platform):
+                    self._record_output_diagnostic(output_kind, platform, "permanent_failure", "authorization_blocked")
+                    self._record_usage(record_suppressed_output, len(chunks) - index)
+                    self._log("Outbound event/proactive message suppressed because final chat authorization changed or could not be verified.")
                     return False
                 try:
                     delivery = sender(OutboundMessage(
@@ -3996,6 +4019,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         if not callable(sender):
                             self._record_output_diagnostic("chat", platform, "permanent_failure", "provider_unsupported")
                             self._record_usage(record_delivery_failure)
+                            return ""
+                        # Revalidate after adapter capability discovery so a
+                        # changed destination, disabled chat output or newly
+                        # active emergency stop blocks the transport.
+                        if not self._runtime_chat_final_interlocks_allow(platform):
+                            self._record_output_diagnostic("chat", platform, "permanent_failure", "authorization_blocked")
+                            self._record_usage(record_suppressed_output, len(chunks) - index)
+                            self._log("Outbound chat reply suppressed because final authorization changed or could not be verified.")
                             return ""
                         try:
                             delivery = sender(OutboundMessage(
