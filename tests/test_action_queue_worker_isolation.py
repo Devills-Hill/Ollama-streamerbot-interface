@@ -210,3 +210,48 @@ class QueueWorkerIsolationTests(unittest.TestCase):
             self.assertFalse(invoked.is_set())
         finally:
             scheduler.shutdown(wait=True, timeout=2)
+
+    def test_fatal_pending_cancel_journal_error_degrades_scheduler(self):
+        class FatalCancelJournal:
+            unavailable = False
+
+            def record(self, job_id, action_id, queue_id, state):
+                if state == "cancelled":
+                    raise SystemExit("journal backend terminated during cancel write")
+
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1, invocation_journal=FatalCancelJournal())
+        invoked = threading.Event()
+        try:
+            scheduler.pause()
+            job_id = scheduler.submit("fatal-cancel-journal", lambda _cancel: invoked.set())
+            self.assertTrue(scheduler.cancel(job_id))
+            self.assertFalse(invoked.is_set())
+            health = scheduler.lifecycle_snapshot()
+            self.assertTrue(health["invocation_journal_degraded"])
+            job = next(item for item in scheduler.snapshot(include_completed=True)["jobs"] if item["id"] == job_id)
+            self.assertEqual(job["status"], "cancelled")
+            with self.assertRaises(OSError):
+                scheduler.submit("blocked-after-cancel-write", lambda _cancel: None)
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
+
+    def test_fatal_shutdown_cancel_journal_error_does_not_abort_cleanup(self):
+        class FatalShutdownJournal:
+            unavailable = False
+
+            def record(self, job_id, action_id, queue_id, state):
+                if state == "cancelled":
+                    raise SystemExit("journal backend terminated during shutdown write")
+
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1, invocation_journal=FatalShutdownJournal())
+        invoked = threading.Event()
+        scheduler.pause()
+        job_id = scheduler.submit("fatal-shutdown-journal", lambda _cancel: invoked.set())
+        scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+        self.assertFalse(invoked.is_set())
+        health = scheduler.lifecycle_snapshot()
+        self.assertTrue(health["invocation_journal_degraded"])
+        self.assertEqual(health["pending_jobs"], 0)
+        self.assertEqual(health["running_jobs"], 0)
+        job = next(item for item in scheduler.snapshot(include_completed=True)["jobs"] if item["id"] == job_id)
+        self.assertEqual(job["status"], "cancelled")
