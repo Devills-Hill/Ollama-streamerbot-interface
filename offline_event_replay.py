@@ -339,12 +339,15 @@ def execute_runtime_event_fixture(
             if not all(admitted):
                 raise RuntimeError("One or more fixture events were rejected by the runtime event queue.")
 
-            runtime.event_queue.join()
             deadline = time.monotonic() + float(max_wait_seconds)
+            while runtime.event_queue.unfinished_tasks and time.monotonic() < deadline:
+                time.sleep(0.01)
+            if runtime.event_queue.unfinished_tasks:
+                raise TimeoutError("Offline runtime event consumer did not drain the fixture queue.")
             terminal = {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}
             jobs_by_id: dict[str, dict[str, Any]] = {}
             while time.monotonic() < deadline:
-                snapshot = runtime.native_action_service.snapshot()
+                snapshot = runtime.native_action_service.scheduler.snapshot(include_completed=True)
                 jobs_by_id = {
                     item["id"]: item for item in snapshot.get("jobs", [])
                     if isinstance(item, dict) and isinstance(item.get("id"), str)
