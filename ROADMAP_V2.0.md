@@ -6128,3 +6128,8 @@ The two installation-time active-journal checks now share the same stability exp
 ## Active journal parser stream-close error precedence — 2026-12-24
 
 ActionInvocationJournal._read() now closes its owned text stream explicitly and preserves a JSON/parser failure if stream closure also fails, chaining the close error instead of allowing the context-manager close to mask the primary failure. The bounded deep-nesting RecursionError translation remains a ValueError. Added a combined JSON-decode/stream-close regression asserting one close attempt and the primary parser exception. Source/test committed; execution remains pending. Phase 0 validation remains open.
+
+
+## Active journal raw-descriptor cleanup precedence — 2026-12-24
+
+ActionInvocationJournal._read() now preserves failures that occur before ownership transfers to the text stream (including fdopen and descriptor validation failures) if closing the still-owned raw descriptor also fails. The raw descriptor is closed once, and the original read/setup error remains primary with the close failure chained. Added a combined fdopen/close regression. Source/test committed; execution remains pending. Phase 0 validation remains open.
