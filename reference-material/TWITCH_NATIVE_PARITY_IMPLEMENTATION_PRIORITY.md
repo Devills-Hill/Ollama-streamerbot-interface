@@ -111,3 +111,7 @@ This is meaningful implementation, not release acceptance. The offline replay ha
 ## Trigger filter validation follow-up — 2026-12-24
 
 A focused router review found malformed numeric range filters could raise during comparisons rather than fail closed. Raid viewer-count and reward-cost bounds now require non-negative integer values (excluding booleans), reject inverted ranges and reject invalid event values when filtering. Regression coverage includes malformed types, booleans, negatives, inverted ranges and preservation of the delivery claim for a later valid definition. The source and test commits are present, but tests remain unexecuted. P0 exact-HEAD execution is still the next verification gate.
+
+## Regression test source correction — 2026-12-24
+
+A follow-up review of the numeric trigger-filter test found a missing closing parenthesis in its final positive-match assertion. Corrected it in `tests/test_action_trigger_router.py`. This confirms P0 cannot be considered complete from source inspection alone. Exact-HEAD Python compilation, focused tests and full regression still require a local checkout/runtime; no GitHub Actions were used.
