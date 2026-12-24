@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0;
+let revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionLoadToken=0;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){
@@ -149,9 +149,30 @@ async function selectItem(item,existing){
  loadHistory(profile.id,0);
  if(item.kind==="redeem"&&nativeBroadcasterId)loadRedemptions(item.reward?.id||item.id.split(":").pop());
 }
+function startRedemptionReconciliation(rewardId){
+ if(redemptionSyncTimer)clearInterval(redemptionSyncTimer);
+ redemptionSyncTimer=setInterval(async()=>{
+  if(redemptionRewardId!==rewardId)return;
+  try{
+   const state=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"sync_status"})});
+   const stateKey=String(state.provider_state||"unknown");
+   const revision=Number.isSafeInteger(state.revision)?state.revision:0;
+   const changed=redemptionSyncRevision!==null&&revision!==redemptionSyncRevision;
+   const reconnected=redemptionSyncState!==""&&redemptionSyncState!=="connected"&&stateKey==="connected";
+   redemptionSyncRevision=revision;redemptionSyncState=stateKey;
+   if(changed||reconnected)await loadRedemptions(rewardId);
+  }catch(_error){/* Retry on the next poll; Helix list remains authoritative. */}
+ },10000);
+}
 async function loadRedemptions(rewardId, requestedCursor){
  const anchor=$("commands-redeems-history");if(!anchor||!rewardId)return;
- if(redemptionRewardId!==rewardId){redemptionRewardId=rewardId;redemptionCursors=[null];redemptionPageIndex=0;}
+ if(redemptionRewardId!==rewardId){
+  redemptionRewardId=rewardId;redemptionCursors=[null];redemptionPageIndex=0;
+  redemptionSyncRevision=null;redemptionSyncState="";
+  if(redemptionSyncTimer){clearInterval(redemptionSyncTimer);redemptionSyncTimer=null;}
+  startRedemptionReconciliation(rewardId);
+ }
+ const loadToken=++redemptionLoadToken;
  const cursor=arguments.length>1?requestedCursor:redemptionCursors[redemptionPageIndex];
  let panel=$("commands-redeems-redemptions");
  if(!panel){panel=document.createElement("section");panel.id="commands-redeems-redemptions";panel.className="card";panel.style.marginTop="12px";anchor.parentElement.append(panel);}
@@ -159,6 +180,7 @@ async function loadRedemptions(rewardId, requestedCursor){
  try{
   const request={action:"list",reward_id:rewardId,status:"UNFULFILLED",first:50};if(cursor)request.after=cursor;
   const data=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify(request)});
+  if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;
   panel.replaceChildren();const heading=document.createElement("h3");heading.textContent="Unfulfilled reward redemptions";panel.append(heading);
   const items=data.redemptions||[];
   if(!items.length){const empty=document.createElement("p");empty.textContent="No unfulfilled redemptions on this page.";panel.append(empty);}
@@ -178,7 +200,7 @@ async function loadRedemptions(rewardId, requestedCursor){
   const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous page";previous.disabled=redemptionPageIndex<=0;previous.onclick=()=>{if(redemptionPageIndex>0){redemptionPageIndex--;loadRedemptions(rewardId,redemptionCursors[redemptionPageIndex]);}};
   const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next page";next.disabled=!data.next_cursor;next.onclick=()=>{if(data.next_cursor){redemptionCursors=redemptionCursors.slice(0,redemptionPageIndex+1);redemptionCursors.push(data.next_cursor);redemptionPageIndex++;loadRedemptions(rewardId,data.next_cursor);}};
   const page=document.createElement("span");page.textContent=" Page "+(redemptionPageIndex+1)+" ";paging.append(previous,page,next);panel.append(paging);
- }catch(error){panel.textContent="Could not load redemptions: "+error.message;}
+ }catch(error){if(loadToken===redemptionLoadToken)panel.textContent="Could not load redemptions: "+error.message;}
 }
 async function loadHistory(profileId,offset=0){
  const anchor=$("commands-redeems-preview-result");if(!anchor)return;
