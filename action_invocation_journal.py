@@ -972,13 +972,23 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
         Path(directory) / "journal-recovery",
         os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
     )
+    source_fd = None
     try:
         recovery_info = os.fstat(recovery_directory_fd)
         if not stat.S_ISDIR(recovery_info.st_mode) or (os.name == "posix" and recovery_info.st_mode & 0o077):
             raise PermissionError("Journal recovery directory is not private.")
         source_fd = os.open(filename, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=recovery_directory_fd)
     finally:
-        os.close(recovery_directory_fd)
+        try:
+            os.close(recovery_directory_fd)
+        except OSError:
+            # Do not leak the already-open candidate descriptor if directory cleanup fails.
+            if source_fd is not None:
+                try:
+                    os.close(source_fd)
+                except OSError:
+                    pass
+            raise
     try:
         source_info = os.fstat(source_fd)
         if not stat.S_ISREG(source_info.st_mode) or source_info.st_size > MAX_BYTES:
