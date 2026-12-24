@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -220,6 +220,13 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Variable increment amount must be a finite number.")
             if set(config) - {"name", "amount"}:
                 raise ValueError("Variable increment contains unsupported configuration fields.")
+        if kind == "argument.set":
+            _bounded_text(config.get("name"), "Argument name", 64)
+            if "value" not in config:
+                raise ValueError("Argument assignment requires a value.")
+            _validate_json_object({"value": config["value"]}, "Argument assignment value")
+            if set(config) != {"name", "value"}:
+                raise ValueError("Argument assignment contains unsupported configuration fields.")
         if kind == "random.number" and "variable" in config:
             _bounded_text(config["variable"], "Random result variable", 64)
         if kind == "action.run":
