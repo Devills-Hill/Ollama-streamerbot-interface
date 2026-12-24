@@ -5949,17 +5949,19 @@ void initialiseDashboardAccess();
        return result};
      }else if(step.type==="signal.send"){
       const name=make("input");name.maxLength=128;name.value=step.config.name||"";
-      const payload=make("textarea");payload.rows=3;payload.value=JSON.stringify(step.config.payload||{},null,2);
-      const queue=make("input");queue.type="checkbox";queue.checked=step.config.queue_if_unmatched!==false;
-      row.append(make("label","Signal name"),name,make("label","Payload (JSON object)"),payload,make("label","Queue until a waiter arrives"),queue);
-      readStepConfig=()=>({name:name.value,payload:JSON.parse(payload.value),queue_if_unmatched:queue.checked});
+      const include=make("input");include.type="checkbox";include.checked=step.config.include_arguments===true;
+      const argumentsJson=make("textarea");argumentsJson.rows=3;argumentsJson.value=JSON.stringify(step.config.arguments||{},null,2);
+      const queue=make("input");queue.type="checkbox";queue.checked=step.config.queue_signal!==false;
+      row.append(make("label","Signal name"),name,make("label","Include all action arguments"),include,
+       make("label","Additional arguments (JSON object; always included)"),argumentsJson,make("label","Queue signal until a matching wait exists"),queue);
+      readStepConfig=()=>({name:name.value,include_arguments:include.checked,arguments:JSON.parse(argumentsJson.value),queue_signal:queue.checked});
      }else if(step.type==="signal.wait"){
       const name=make("input");name.maxLength=128;name.value=step.config.name||"";
-      const timeout=make("input");timeout.type="number";timeout.min="1";timeout.max="30";timeout.step="1";timeout.value=String(step.config.timeout_seconds??30);
+      const timeout=make("input");timeout.type="number";timeout.min="1";timeout.max="30000";timeout.step="1";timeout.value=String(step.config.timeout_ms??30000);
       const overwrite=make("input");overwrite.type="checkbox";overwrite.checked=step.config.overwrite_variables!==false;
-      row.append(make("label","Signal name"),name,make("label","Wait timeout (seconds, maximum 30)"),timeout,make("label","Overwrite existing variables from payload"),overwrite,
-       make("p","Waits FIFO for a matching in-process signal. Payload keys become execution variables; signalReceived is set to true."));
-      readStepConfig=()=>({name:name.value,timeout_seconds:Number(timeout.value),overwrite_variables:overwrite.checked});
+      row.append(make("label","Signal name"),name,make("label","Timeout (milliseconds; maximum 30000)"),timeout,make("label","Overwrite existing variables with received arguments"),overwrite,
+       make("p","Waits FIFO for the matching signal. Received arguments become execution variables. On timeout, only signalTimeout=true is written; on delivery, hasResult=true and signalName are also written."));
+      readStepConfig=()=>({name:name.value,timeout_ms:Number(timeout.value),overwrite_variables:overwrite.checked});
      }else if(step.type==="global.clear_non_persisted"||step.type==="global.clear_non_persisted_user"){
       row.append(make("p",step.type==="global.clear_non_persisted"?"Clears temporary application globals only. Persisted and user globals are unaffected.":"Clears temporary user globals only. Persisted user globals and application globals are unaffected."));
       readStepConfig=()=>({});
