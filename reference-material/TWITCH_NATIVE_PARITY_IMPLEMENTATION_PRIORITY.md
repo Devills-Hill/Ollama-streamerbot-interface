@@ -315,3 +315,8 @@ A restore-path descriptor leak was found during Phase 0 review: if closing the p
 ## P0 restore durability boundary — 2026-12-24
 
 A late cleanup error after journal replacement could previously escape as a plain `OSError`, obscuring that the restored journal may already be installed. The restore path now reports `JournalRestoreDurabilityUncertain` with the restored digest and durable pre-restore backup metadata when the final pinned-directory close fails after replacement. Regression committed but not executed; exact-HEAD validation and clean-container gates remain open.
+
+
+## P0 pre-restore backup close boundary — 2026-12-24
+
+The restore backup writer now distinguishes descriptor-close failure after complete backup publication from ordinary pre-publication write failure. It raises `JournalRestoreBackupDurabilityUncertain` with backup identity and digest, while aborting before active-journal replacement. Regression verifies preserved backup bytes and unchanged active journal. Test committed, not executed; exact-HEAD validation remains open.
