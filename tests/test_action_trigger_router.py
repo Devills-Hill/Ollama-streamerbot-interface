@@ -326,6 +326,26 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
 
 class StreamLifecycleTriggerRouterTests(unittest.TestCase):
+    def test_stream_lifecycle_rejects_reward_only_filters(self):
+        for event_type, trigger_type in (("stream.online", "stream.online"),
+                                         ("stream.offline", "stream.offline")):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type=event_type,
+                channel_id="channel-1", actor_id=None,
+                occurred_at="2026-12-23T12:50:00Z", delivery_id=event_type + "-reward-filter",
+                data={"broadcaster_user_id": "channel-1"},
+            )
+            for reward_filter in (
+                {"reward_id": "reward-1"},
+                {"minimum_cost": 100},
+                {"user_input_contains": "hello"},
+            ):
+                router = NativeActionTriggerRouter()
+                self.assertEqual(router.route(event, [
+                    action("invalid-filter", trigger_type, config=reward_filter)
+                ]), [])
+                self.assertEqual(len(router._seen), 0)
+
     def test_stream_lifecycle_identity_filters_route_exactly(self):
         router = NativeActionTriggerRouter()
         for event_type, trigger_type in (("stream.online", "stream.online"),
