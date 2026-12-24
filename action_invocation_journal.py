@@ -902,7 +902,14 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
                     pass
             raise
         finally:
-            os.close(backup_fd)
+            try:
+                os.close(backup_fd)
+            except OSError as close_exc:
+                if write_complete:
+                    raise JournalRestoreBackupDurabilityUncertain(
+                        name, len(payload), digest
+                    ) from close_exc
+                raise
         if os.name == "posix":
             os.fsync(directory_fd)
         return {"filename": name, "size_bytes": len(payload), "sha256": digest}
@@ -929,6 +936,16 @@ class JournalRestoreTemporaryCleanupError(OSError):
         self.filename = filename
         self.operation_error = operation_error
         self.cleanup_error = cleanup_error
+
+
+class JournalRestoreBackupDurabilityUncertain(OSError):
+    """A complete forensic backup was written, but descriptor close failed."""
+
+    def __init__(self, filename: str, size_bytes: int, sha256: str) -> None:
+        super().__init__("Pre-restore backup was written but its descriptor close is uncertain.")
+        self.filename = filename
+        self.size_bytes = size_bytes
+        self.sha256 = sha256
 
 
 def restore_journal_evidence(directory: str | Path, active_path: str | Path, filename: str,
