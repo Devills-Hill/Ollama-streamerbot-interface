@@ -19360,3 +19360,5 @@ Pending-job cancellation and shutdown cancellation now catch `BaseException` fro
 ### Unavailable journal startup fail-closed regression — 2026-12-24
 
 Added a scheduler regression for construction with an invocation journal already marked unavailable. It verifies journal-enabled/degraded/restart-required health, worker-pool startup without journal writes, rejected admission and no job publication. This confirms the restart-only recovery contract at the scheduler boundary; test committed but not executed. P0 exact-HEAD validation remains open.
+
+**2026-12-24 regression expansion — complete smoke preflight matrix:** strengthened `tests/test_run_tests_runner.py` so each of the six required smoke modules is independently omitted while all other required modules are present. This verifies that the runner detects a missing dependency at every position, rather than only proving that the first missing file is rejected. The isolated subprocess assertions also confirm rejection occurs before report creation. Test change: `a0efdcb4ae611eb6b09d257544541fd971092546`. Status: committed, not executed; exact-HEAD focused and smoke verification remain open.
