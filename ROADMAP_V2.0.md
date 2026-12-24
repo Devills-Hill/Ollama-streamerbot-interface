@@ -367,6 +367,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P3 — Complete Native Actions parity
 
+**2026-12-24 Native Actions stop-flow control — implemented, untested:** added a native `flow.stop` step that ends the current action normally, skips all remaining siblings (including nested descendants), and propagates through nested groups to stop the root action. The step accepts no configuration, is exposed in the Actions editor, records skipped work in execution history, and resets its invocation-local stop signal so reusing an execution context cannot leak control state. Added execution and schema regressions for top-level/nested stopping, skipped history, invalid configuration and context reuse. No tests, compilation, build or browser checks were run per owner direction; broader flow-control parity remains open.
+
+
 **Outcome:** users can build and run the agreed core automation workflows natively.
 
 - [ ] Audit the supplied reference archive and current source into one canonical trigger/sub-action/argument parity matrix.
