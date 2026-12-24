@@ -294,3 +294,8 @@ A complete pre-restore backup whose descriptor close reports an error is now sur
 ## Cross-cutting recovery safety note — recovery-directory close after backup publication
 
 A late close failure on the pinned recovery-directory descriptor after pre-restore backup publication now retains the explicit backup identity in `JournalRestoreBackupDurabilityUncertain`; active-journal replacement is aborted. Secondary cleanup failure cannot mask an earlier backup uncertainty. Regression committed but not executed. This is recovery safety, not parity or provider acceptance.
+
+
+## Cross-cutting recovery safety — owned recovery-directory close
+
+The forensic backup helper now preserves backup identity when closing its internally owned recovery-directory descriptor fails after publication. It raises `JournalRestoreBackupDurabilityUncertain` with filename, size and digest and does not mask an earlier uncertainty. A regression verifies backup bytes and unchanged active journal. Committed, not executed; this is recovery hardening, not sub-action parity or provider acceptance.
