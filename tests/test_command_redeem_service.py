@@ -8,6 +8,7 @@ from unittest.mock import patch
 from command_redeem_profiles import EventRollStore
 from command_redeem_service import NativeDispatchService
 from command_redeem_history import CommandRedeemHistoryStore
+from command_redeem_dedupe import DurableDispatchDedupeStore
 
 
 def valid_profile(**updates):
@@ -23,6 +24,48 @@ def valid_profile(**updates):
 
 
 class NativeDispatchServiceTests(unittest.TestCase):
+    def test_durable_delivery_claim_suppresses_replay_after_service_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            first = NativeDispatchService(
+                dedupe_store=DurableDispatchDedupeStore(path))
+            self.assertEqual(first.submit(
+                "durable-event", valid_profile(), {"kind": "command"}),
+                (True, "queued"))
+            received = []
+            self.assertEqual(first.run_one(received.append),
+                             (True, "dispatched_to_handler"))
+
+            restarted = NativeDispatchService(
+                dedupe_store=DurableDispatchDedupeStore(path))
+            self.assertEqual(restarted.submit(
+                "durable-event", valid_profile(), {"kind": "command"}),
+                (False, "duplicate"))
+            self.assertEqual(restarted.queue.size, 0)
+
+    def test_durable_dedupe_read_failure_prevents_queue_admission(self):
+        class BrokenStore:
+            def claim(self, event_id):
+                raise OSError("storage unavailable")
+
+        service = NativeDispatchService(dedupe_store=BrokenStore())
+        self.assertEqual(service.submit(
+            "unavailable-event", valid_profile(), {"kind": "command"}),
+            (False, "durable_dedupe_unavailable"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_queue_full_releases_durable_claim_for_safe_retry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+            service = NativeDispatchService(queue_size=1, dedupe_store=store)
+            self.assertEqual(service.submit(
+                "first-event", valid_profile(), {"kind": "command"}),
+                (True, "queued"))
+            self.assertEqual(service.submit(
+                "second-event", valid_profile(), {"kind": "command"}),
+                (False, "queue_full"))
+            self.assertTrue(store.claim("second-event"))
+
     def test_command_event_resolves_catalog_profile_and_enters_native_queue(self):
         service = NativeDispatchService()
         event = {
