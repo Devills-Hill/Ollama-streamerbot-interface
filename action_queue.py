@@ -356,9 +356,10 @@ class ActionQueueScheduler:
                 if self._invocation_journal is not None:
                     try:
                         self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, job.status)
-                    except Exception:
-                        # Runtime outcome is retained in memory; health exposes that durable
-                        # reconciliation is degraded rather than pretending it was persisted.
+                    except BaseException:
+                        # A journal backend is trusted infrastructure, but even a fatal
+                        # backend exception must not bypass worker bookkeeping cleanup.
+                        # Runtime outcome is retained in memory and admission fails closed.
                         self._mark_journal_degraded()
                 job.finished_at = time.monotonic()
                 with self._condition:
