@@ -309,8 +309,7 @@ async function rollbackMigration(){
   const result=await api("/api/v1/commands-redeems/migration/rollback",{method:"POST",body:JSON.stringify({
    checkpoint,expected_revision:migrationRevision,confirmation:"ROLL BACK COMMANDS REDEEMS MIGRATION"
   })});
-  $("commands-redeems-migration-result").textContent="Profile migration rolled back. Restored "+result.profile_count+" profiles. Revision "+result.revision+".";
-  await load();
+  await load();$("commands-redeems-migration-result").textContent="Profile migration rolled back. Restored "+result.profile_count+" profiles. Revision "+result.revision+". The rollback checkpoint remains available for audit.");
  }catch(error){$("commands-redeems-migration-result").textContent="Rollback was not applied: "+error.message+" Refresh inventory and review profile changes.";}
  finally{busy=false;}
 }
