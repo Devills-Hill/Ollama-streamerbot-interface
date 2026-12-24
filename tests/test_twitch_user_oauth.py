@@ -367,6 +367,44 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             self.client.get_valid_access_token()
         self.assertIsNone(self.client.store.read())
 
+    def test_revoke_waits_for_refresh_and_uses_rotated_access_token(self):
+        import threading
+
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 2000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(status=204)
+        started = threading.Event()
+        finished = threading.Event()
+
+        def revoke():
+            started.set()
+            try:
+                self.client.revoke_and_clear()
+            finally:
+                finished.set()
+
+        self.client._refresh_lock.acquire()
+        worker = threading.Thread(target=revoke)
+        try:
+            worker.start()
+            self.assertTrue(started.wait(timeout=1))
+            self.assertFalse(finished.wait(timeout=0.05))
+            self.assertFalse(self.session.post.called)
+            self.client.store.save({
+                "access_token": "rotated-access", "refresh_token": "rotated-refresh",
+                "expires_at": 3000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+                "user_id": "123", "login": "botlogin",
+            })
+        finally:
+            self.client._refresh_lock.release()
+        worker.join(timeout=1)
+        self.assertTrue(finished.is_set())
+        self.assertEqual(self.session.post.call_args.kwargs["data"]["token"], "rotated-access")
+        self.assertIsNone(self.client.store.read())
+
     def test_revoke_clears_only_after_remote_success(self):
         self.client.store.save({
             "access_token": "access", "refresh_token": "refresh",

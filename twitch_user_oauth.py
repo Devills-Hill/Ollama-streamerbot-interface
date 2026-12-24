@@ -432,8 +432,30 @@ class TwitchUserOAuthClient:
             return updated["access_token"]
 
     def revoke_and_clear(self) -> None:
-        record = self.store.read()
-        if record is None:
+        # Serialize revocation with refresh-token rotation. Otherwise a refresh
+        # can replace the access token after this method reads it, allowing us
+        # to revoke the stale token and then erase the newly rotated local pair.
+        with self._refresh_lock:
+            record = self.store.read()
+            if record is None:
+                self.store.clear()
+                return
+            credentials = read_twitch_credentials(self.data_dir)
+            if credentials is None:
+                raise TwitchUserOAuthError("Twitch application credentials are required to revoke the grant.")
+            try:
+                response = self.session.post(REVOKE_URL, data={
+                    "client_id": credentials["client_id"], "token": record["access_token"],
+                }, timeout=_TIMEOUT, stream=True)
+                try:
+                    if response.status_code not in (200, 204):
+                        raise TwitchUserOAuthError("Twitch token revocation was rejected; local credentials were retained.")
+                finally:
+                    response.close()
+            except TwitchUserOAuthError:
+                raise
+            except requests.RequestException:
+                raise TwitchUserOAuthError("Twitch token revocation failed; local credentials were retained.") from None
             self.store.clear()
             return
         credentials = read_twitch_credentials(self.data_dir)
