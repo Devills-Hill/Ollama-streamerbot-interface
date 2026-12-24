@@ -2195,8 +2195,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return True
         except queue.Full:
             with self._lock:
-                self._dropped_events += 1
-            self._log("Runtime event queue full; one incoming event was rejected.")
+                stale = (
+                    connection_generation is not None
+                    and (
+                        self.stop_event.is_set()
+                        or connection_generation != self._connection_generation
+                    )
+                )
+                if stale:
+                    self._stale_connection_events += 1
+                else:
+                    self._dropped_events += 1
+            if not stale:
+                self._log("Runtime event queue full; one incoming event was rejected.")
             return False
 
     def queue_normalized_provider_event(
