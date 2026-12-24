@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -105,6 +105,12 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("While contains unsupported configuration fields.")
         if kind in {"flow.stop", "logic.break", "logic.loop-break", "logic.loop-continue"} and config:
             raise ValueError("Stop-flow does not accept configuration fields.")
+        if kind == "comment":
+            text = config.get("text")
+            if not isinstance(text, str) or len(text) > 2000:
+                raise ValueError("Comment requires text of at most 2000 characters.")
+            if set(config) != {"text"}:
+                raise ValueError("Comment contains unsupported configuration fields.")
         if kind == "log.write":
             message = config.get("message")
             level = config.get("level", "info")
