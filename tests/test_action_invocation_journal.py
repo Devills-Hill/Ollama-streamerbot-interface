@@ -2115,6 +2115,7 @@ class JournalRestorePreviewClosePrecedenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             active, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
             real_open = os.open
             real_read = os.read
             real_close = os.close
@@ -2145,7 +2146,7 @@ class JournalRestorePreviewClosePrecedenceTests(unittest.TestCase):
                 with patch.object(journal_module.os, "read", side_effect=fail_active_read):
                     with patch.object(journal_module.os, "close", side_effect=close_active_then_raise):
                         with self.assertRaisesRegex(OSError, "active preview read failure"):
-                            journal_restore_preview(root, active, evidence["filename"])
+                            journal_restore_preview(root, active, candidate["filename"])
 
             self.assertEqual(close_attempts, 1)
             self.assertEqual(active.read_text(), "corrupt original")
