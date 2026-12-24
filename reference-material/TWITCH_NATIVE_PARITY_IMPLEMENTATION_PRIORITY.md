@@ -302,3 +302,6 @@ A recovery-diagnostics review found that the restore-temporary inventory used pa
 
 
 **Forensic backup checksum-mismatch regression:** `tests/test_action_invocation_backup_inventory_cleanup.py` now verifies that a backup whose immutable filename digest does not match its bytes is reported as `checksum_mismatch` / `mismatch`, while preserving the computed digest and leaving the evidence bytes unchanged. Test committed, not executed; no restore or promotion behavior is implied.
+
+
+**Evidence-preview descriptor cleanup regression:** `inspect_journal_evidence()` now closes an already-open evidence-file descriptor if closing the pinned recovery-directory descriptor raises `OSError`. This prevents a descriptor leak on the exceptional path while preserving fail-closed preview behavior. A focused regression injects the directory-close failure, verifies the evidence descriptor is closed, and confirms evidence bytes remain unchanged. Test committed, not executed.
