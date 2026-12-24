@@ -235,7 +235,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         ]), [])
         self.assertEqual(len(router.route(raid_event, [
             action("valid", "channel.raid", config={"minimum_viewers": 10})
-        ]), 1)
+        ])), 1)
 
 
     def test_subscription_trigger_matches_tier_and_gift_status(self):
