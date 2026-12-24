@@ -27,7 +27,7 @@ _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
     "channel.follow", "channel.subscription", "channel.raid",
-    "channel.reward_redemption", "channel.ad_break.begin", "timer.interval", "manual",
+    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "timer.interval", "manual",
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
@@ -312,7 +312,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
-    if trigger_type != "channel.reward_redemption":
+    if trigger_type not in {"channel.reward_redemption", "channel.reward_redemption_update"}:
         return config
     allowed = common | {
         "reward_id", "reward_title", "status", "minimum_cost",
