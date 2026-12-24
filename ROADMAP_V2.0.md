@@ -5855,3 +5855,5 @@ A lifecycle review found that the deferred timer safety guard checked its genera
 - [x] Make native action service startup transactional when the timer component refuses to restart: shut down the newly recreated execution scheduler, restore the stopped lifecycle flag and propagate the timer startup error. Added a focused regression for a timer worker that is still stopping; test execution remains pending.
 
 - [x] Preserve ownership of an injected action queue scheduler when timer startup fails: rollback shuts down only a scheduler owned by NativeActionService. Added a regression proving an injected scheduler remains active and caller-owned; test execution remains pending.
+
+- [x] Limit timer-start rollback to an execution scheduler recreated by the same `start()` call. A timer startup failure during an ordinary repeated start must not shut down an already-running service-owned scheduler. Added a focused regression; execution remains pending.
