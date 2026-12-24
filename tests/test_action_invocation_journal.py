@@ -16,6 +16,41 @@ from pathlib import Path
 from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 
 
+class CorruptJournalEvidenceDirectoryCloseTests(unittest.TestCase):
+    def test_directory_close_failure_is_not_retried_after_ownership_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "corrupt-journal.json"
+            source.write_bytes(b'{"schema_version":1,"revision":0,"records":[]}')
+            recovery = root / "journal-recovery"
+            real_open, real_close = os.open, os.close
+            directory_fd = None
+            close_attempts = 0
+
+            def capture_directory(path, flags, *args, **kwargs):
+                nonlocal directory_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if Path(path) == recovery:
+                    directory_fd = fd
+                return fd
+
+            def close_directory_then_raise(fd):
+                nonlocal close_attempts
+                if fd == directory_fd:
+                    close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected pinned directory close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_directory):
+                with patch.object(journal_module.os, "close", side_effect=close_directory_then_raise):
+                    result = preserve_corrupt_journal_evidence(source)
+
+            self.assertEqual(close_attempts, 1)
+            self.assertEqual(result["status"], "not_preserved")
+            self.assertEqual(len(list(recovery.glob("*.evidence"))), 1)
+
+
 class CorruptJournalEvidenceDirectoryPinningTests(unittest.TestCase):
     def test_replaced_recovery_path_cannot_redirect_evidence_copy(self):
         with tempfile.TemporaryDirectory() as directory:
