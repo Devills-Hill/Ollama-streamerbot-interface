@@ -652,6 +652,30 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(event, definition)
         self.assertEqual([item[0] for item in matches], ["sub-end"])
 
+    def test_subscription_subtype_filter_supports_gift_and_resub_message(self):
+        router = NativeActionTriggerRouter()
+        gift = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.gift",
+            channel_id="channel-1", account_id="channel-1", actor_id="gifter-1",
+            occurred_at=None, delivery_id="gift-sub-delivery",
+            data={"user_id":"gifter-1","tier":"1000","is_gift":True},
+        )
+        resub = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.message",
+            channel_id="channel-1", account_id="channel-1", actor_id="user-1",
+            occurred_at=None, delivery_id="resub-message-delivery",
+            data={"user_id":"user-1","tier":"2000","is_gift":False},
+        )
+        gift_definition = [action("gift-only", "channel.subscription", config={
+            "event_types":["channel.subscription.gift"],
+        })]
+        resub_definition = [action("resub-only", "channel.subscription", config={
+            "event_types":["channel.subscription.message"],
+        })]
+        self.assertEqual([item[0] for item in router.route(gift, gift_definition)], ["gift-only"])
+        self.assertEqual(router.route(gift, resub_definition), [])
+        self.assertEqual([item[0] for item in router.route(resub, resub_definition)], ["resub-only"])
+        self.assertEqual(router.route(resub, gift_definition), [])
     def test_subscription_subtype_filter_excludes_other_subscription_events(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscribe",
