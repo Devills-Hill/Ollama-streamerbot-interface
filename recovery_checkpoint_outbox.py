@@ -166,13 +166,13 @@ def inspect_pre_restore_evidence(directory, limit=16):
         except OSError:
             return {"status": "unavailable", "items": [], "count": None, "truncated": False,
                     "category": "recovery_directory_scan_failed"}
-        finally:
-            os.close(directory_fd)
         return {"status": "detected" if count else "clear", "items": items, "count": count,
                 "truncated": truncated}
+    finally:
+        os.close(directory_fd)
 
 
-    def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
+def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
     """Read-only, bounded metadata inventory of abandoned outbox restore temporary files."""
     root = Path(directory)
     display_limit = limit
