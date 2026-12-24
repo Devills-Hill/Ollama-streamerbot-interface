@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import random
 import threading
+from contextlib import contextmanager
 import time
 from typing import Any, Callable, Mapping
 
@@ -53,6 +54,13 @@ class NativeActionService:
         self._register_safe_native_executors()
         self.engine = ActionExecutionEngine(self.executors, history_store=self.history)
         self.trigger_router = NativeActionTriggerRouter()
+        # Serialize only callbacks for the same verified delivery identity.
+        # Refcounts keep waiting callbacks attached to the same lock while
+        # completed keys are removed, so this registry remains bounded by
+        # concurrently active deliveries rather than lifetime traffic.
+        self._event_dispatch_locks: dict[str, list[Any]] = {}
+        self._event_dispatch_locks_guard = threading.Lock()
+        self._max_concurrent_event_dispatch_keys = 256
         self.chat_sender = chat_sender
         self.moderation_timeout = moderation_timeout
         self.moderation_action = moderation_action
@@ -364,6 +372,32 @@ class NativeActionService:
             return True
         return safe_steps(action.get("subactions", []))
 
+    @contextmanager
+    def _event_dispatch_guard(self, event: NormalizedEvent):
+        """Serialize retries for one delivery without blocking unrelated events."""
+        key = event.deduplication_key
+        if key is None:
+            yield
+            return
+        with self._event_dispatch_locks_guard:
+            entry = self._event_dispatch_locks.get(key)
+            if entry is None:
+                if len(self._event_dispatch_locks) >= self._max_concurrent_event_dispatch_keys:
+                    raise QueueSchedulerError("Too many distinct provider deliveries are being dispatched concurrently.")
+                entry = [threading.Lock(), 0]
+                self._event_dispatch_locks[key] = entry
+            entry[1] += 1
+        lock = entry[0]
+        lock.acquire()
+        try:
+            yield
+        finally:
+            lock.release()
+            with self._event_dispatch_locks_guard:
+                entry[1] -= 1
+                if entry[1] == 0 and self._event_dispatch_locks.get(key) is entry:
+                    del self._event_dispatch_locks[key]
+
     def dispatch_event(
         self,
         event: NormalizedEvent,
@@ -375,6 +409,12 @@ class NativeActionService:
             raise ValueError("A normalized provider event is required.")
         if not callable(safety_check) or safety_check() is not True:
             raise PermissionError("Runtime safety interlocks do not permit trigger execution.")
+        with self._event_dispatch_guard(event):
+            return self._dispatch_event_snapshot(event, safety_check=safety_check)
+
+    def _dispatch_event_snapshot(
+        self, event: NormalizedEvent, *, safety_check: Callable[[], bool],
+    ) -> list[str]:
         definitions = self.definitions.snapshot()["actions"]
         by_id = {item.get("id"): item for item in definitions if isinstance(item, Mapping)}
         if event.event_type == "stream.offline":
