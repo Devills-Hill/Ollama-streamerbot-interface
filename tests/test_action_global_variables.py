@@ -75,6 +75,56 @@ class GlobalVariableStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.set("large", "x" * 40000)
 
+
+    def test_action_service_executors_share_store_and_write_execution_variables(self):
+        from action_definitions import ActionDefinitionStore
+        from action_execution import ExecutionContext
+        from action_history import ActionExecutionHistoryStore
+        from action_service import NativeActionService
+
+        service = NativeActionService(
+            ActionDefinitionStore(self.path.parent / "actions.json"),
+            ActionExecutionHistoryStore(self.path.parent / "history.json"),
+            global_variable_store=self.store,
+        )
+        try:
+            context = ExecutionContext(arguments={
+                "platform": "twitch", "account_id": "broadcaster-a", "actor_id": "viewer-1"
+            })
+            cancel = threading.Event()
+            set_result = service.executors.get("global.set")(
+                {"name": "score", "scope": "user", "persisted": True, "mode": "increment", "value": 4},
+                context, cancel)
+            self.assertIsNone(set_result)
+            get_result = service.executors.get("global.get")(
+                {"name": "score", "scope": "user", "persisted": True,
+                 "variable_name": "scoreValue", "found_variable": "scoreFound"},
+                context, cancel)
+            self.assertIsNone(get_result)
+            self.assertEqual(context.variables.lookup("scoreValue").value, 4)
+            self.assertIs(context.variables.lookup("scoreFound").value, True)
+        finally:
+            service.shutdown(wait=True)
+
+    def test_action_definition_schema_accepts_global_operations_and_rejects_bad_types(self):
+        from action_definitions import validate_action_definition
+
+        def definition(kind, config):
+            return {"id": "global-action", "name": "Global action", "enabled": True,
+                    "options": {"enabled": True}, "triggers": [],
+                    "subactions": [{"id": "global-step", "type": kind, "enabled": True, "config": config}]}
+        valid = definition("global.get", {"name": "counter", "variable_name": "result",
+                          "scope": "user", "persisted": True, "create_if_missing": True, "default_value": 0})
+        self.assertEqual(validate_action_definition(valid)["subactions"][0]["type"], "global.get")
+        for kind, config in (("global.get", {"name": "x", "variable_name": "y", "scope": []}),
+                             ("global.set", {"name": "x", "scope": {}, "mode": "set", "value": 1}),
+                             ("global.set", {"name": "x", "mode": "increment", "value": True})):
+            with self.subTest(kind=kind, config=config):
+                with self.assertRaises(ValueError):
+                    validate_action_definition(definition(kind, config))
+        for kind in ("global.clear_non_persisted", "global.clear_non_persisted_user"):
+            self.assertEqual(validate_action_definition(definition(kind, {}))["subactions"][0]["type"], kind)
+
     def test_temporary_user_values_do_not_modify_persisted_user_values(self):
         self.store.set("mode", "saved", scope="user", user_identity=self.user_a)
         self.store.set("mode", "temporary", scope="user", persisted=False, user_identity=self.user_a)
