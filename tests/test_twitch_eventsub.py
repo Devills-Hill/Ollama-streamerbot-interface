@@ -654,5 +654,29 @@ class TwitchEventSubAdmissionRecoveryTests(unittest.TestCase):
         self.assertIn("reconnecting", states)
         self.assertEqual(client.state, "stopped")
 
+
+class TwitchEventSubStopDuringBackoffTests(unittest.TestCase):
+    def test_stop_during_reconnect_backoff_prevents_another_connection(self):
+        states = []
+        attempts = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": states.append(state),
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+            sleeper=lambda delay: client._stop.set(),
+        )
+
+        def fail_connect(url):
+            attempts.append(url)
+            raise TwitchEventSubTransientError("temporary transport failure")
+
+        client._connect = fail_connect
+        client._run()
+        self.assertEqual(len(attempts), 1)
+        self.assertIn("reconnecting", states)
+        self.assertEqual(client.state, "stopped")
+
 if __name__ == "__main__":
     unittest.main()
