@@ -1008,6 +1008,45 @@ class ConfirmedFailureRetryTests(unittest.TestCase):
 
 
 class DurableInvocationSchedulerIntegrationTests(unittest.TestCase):
+    def test_shutdown_cancellation_overrides_late_success_in_durable_journal(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from action_invocation_journal import ActionInvocationJournal
+
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            scheduler = ActionQueueScheduler(
+                default_capacity=2, default_workers=1, invocation_journal=journal,
+            )
+            started = threading.Event()
+            release = threading.Event()
+
+            def runner(_cancel):
+                started.set()
+                release.wait(2)
+                return SimpleNamespace(status="completed")
+
+            try:
+                job_id = scheduler.submit("shutdown-cancelled-action", runner)
+                self.assertTrue(started.wait(1))
+                scheduler.shutdown(cancel_pending=True, wait=False)
+                self.assertTrue(scheduler._jobs[job_id].cancellation.is_set())
+                release.set()
+
+                scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+                job = next(
+                    item for item in scheduler.snapshot(include_completed=True)["jobs"]
+                    if item["id"] == job_id
+                )
+                self.assertEqual(job["status"], "cancelled")
+                records = {item["job_id"]: item for item in journal.snapshot()["records"]}
+                self.assertEqual(records[job_id]["status"], "cancelled")
+                self.assertTrue(scheduler.is_stopped)
+            finally:
+                release.set()
+                scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_running_cancellation_overrides_success_result_in_durable_journal(self):
         import tempfile
         from pathlib import Path
