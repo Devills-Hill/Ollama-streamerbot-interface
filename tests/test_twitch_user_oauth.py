@@ -317,7 +317,7 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             client._refresh_lock.release()
 
     def test_timeout_provider_rejects_non_finite_budgets(self):
-        for timeout in ((float("nan"), 1), (1, float("inf")), (float("-inf"), 1)):
+        for timeout in ((float("nan"), 1), (1, float("inf")), (float("-inf"), 1), (10**1000, 1), (1, float("1e300"))):
             with self.subTest(timeout=timeout):
                 with self.assertRaises(ValueError):
                     self.client.get_valid_access_token_with_timeout_provider(lambda: timeout)
@@ -327,7 +327,7 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             self.client.get_valid_access_token_with_timeout_provider((1, 2))
 
     def test_deadline_timeout_rejects_invalid_values(self):
-        for timeout in ((0, 1), (1,), (True, 1), (float("nan"), 1), (1, float("inf")), (float("-inf"), 1), "5"):
+        for timeout in ((0, 1), (1,), (True, 1), (float("nan"), 1), (1, float("inf")), (float("-inf"), 1), (10**1000, 1), (1, float("1e300")), "5"):
             with self.subTest(timeout=timeout):
                 with self.assertRaises(ValueError):
                     self.client.get_valid_access_token_with_timeout(timeout)
