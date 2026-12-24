@@ -159,6 +159,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
                 time.sleep(0.01)
             self.assertIsNotNone(job)
             self.assertEqual(job["status"], "cancelled")
+            self.assertIsNone(job["error"])
         finally:
             release_runner.set()
             scheduler.shutdown(wait=True, timeout=2)
