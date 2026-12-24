@@ -5512,7 +5512,6 @@ class Handler(BaseHTTPRequestHandler):
                         anchor_store=RECOVERY_AUDIT_ANCHOR,
                         outbox=RECOVERY_CHECKPOINT_OUTBOX,
                     )
-                    global RECOVERY_COORDINATED_TRANSACTION
                     RECOVERY_COORDINATED_TRANSACTION = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
                 except RecoveryAuditIntegrityError:
                     self.send_json(409, {"error": "Resolution preview is stale or one or more components do not match the recorded target.", "replayed": False})
@@ -5556,7 +5555,6 @@ class Handler(BaseHTTPRequestHandler):
                         anchor_store=RECOVERY_AUDIT_ANCHOR,
                         outbox=RECOVERY_CHECKPOINT_OUTBOX,
                     )
-                    global RECOVERY_COORDINATED_TRANSACTION
                     RECOVERY_COORDINATED_TRANSACTION = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
                 except RecoveryAuditIntegrityError:
                     transaction = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
