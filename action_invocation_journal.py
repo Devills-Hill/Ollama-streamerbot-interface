@@ -689,6 +689,8 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
         raise ValueError("Invalid preserved journal evidence filename.")
     root = Path(directory) / "journal-recovery"
     directory_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    published_name = None
+    published_digest = None
     try:
         directory_info = os.fstat(directory_fd)
         if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
@@ -730,6 +732,8 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
         token = uuid.uuid4().hex
         name = f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{token}.candidate"
         temp_name = f".native-action-invocation-candidate-{token}.tmp"
+        published_name = name
+        published_digest = digest
         destination_fd = os.open(
             temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
             0o600, dir_fd=directory_fd,
@@ -775,7 +779,14 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
         return {"status": "created", "filename": name, "relative_path": "journal-recovery/" + name,
                 "size_bytes": len(payload), "sha256": digest, "evidence_unchanged": True}
     finally:
-        os.close(directory_fd)
+        try:
+            os.close(directory_fd)
+        except OSError as close_exc:
+            if published_name is not None and published_digest is not None:
+                raise JournalCandidateDurabilityUncertain(
+                    published_name, published_digest
+                ) from close_exc
+            raise
 
 
 def journal_restore_preview(directory: str | Path, active_path: str | Path, filename: str) -> dict[str, Any]:
