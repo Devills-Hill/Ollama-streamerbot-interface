@@ -74,6 +74,42 @@ class ProviderRegistryTests(unittest.TestCase):
                 self.assertEqual(snapshot["capabilities"], [])
                 self.assertEqual(snapshot["error"], "ValueError")
 
+    def test_capability_snapshot_serializes_with_unregister(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        capability_entered = threading.Event()
+        release_capability = threading.Event()
+        unregister_finished = threading.Event()
+        unregister_result = []
+
+        def blocked_capabilities():
+            capability_entered.set()
+            self.assertTrue(release_capability.wait(2))
+            return []
+
+        adapter.capabilities.side_effect = blocked_capabilities
+        snapshot_thread = threading.Thread(target=registry.capability_snapshot)
+        snapshot_thread.start()
+        self.assertTrue(capability_entered.wait(2))
+
+        def unregister():
+            unregister_result.append(registry.unregister(identity))
+            unregister_finished.set()
+
+        unregister_thread = threading.Thread(target=unregister)
+        unregister_thread.start()
+        self.assertFalse(unregister_finished.wait(0.05))
+
+        release_capability.set()
+        snapshot_thread.join(2)
+        unregister_thread.join(2)
+        self.assertFalse(snapshot_thread.is_alive())
+        self.assertFalse(unregister_thread.is_alive())
+        self.assertEqual(unregister_result, [True])
+        self.assertIsNone(registry.get(identity))
+        adapter.capabilities.assert_called_once_with()
+
     def test_register_lookup_and_snapshot(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
