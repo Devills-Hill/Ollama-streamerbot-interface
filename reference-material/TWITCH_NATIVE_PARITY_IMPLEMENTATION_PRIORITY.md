@@ -299,3 +299,6 @@ A recovery-diagnostics review found that the restore-temporary inventory used pa
 
 
 **P0 recovery-directory cleanup regression:** added portable focused coverage for an `OSError` raised after the pinned forensic-inventory directory descriptor is closed. Verified backup metadata must remain available; test committed, not executed. No Twitch parity claims change.
+
+
+**Forensic backup checksum-mismatch regression:** `tests/test_action_invocation_backup_inventory_cleanup.py` now verifies that a backup whose immutable filename digest does not match its bytes is reported as `checksum_mismatch` / `mismatch`, while preserving the computed digest and leaving the evidence bytes unchanged. Test committed, not executed; no restore or promotion behavior is implied.
