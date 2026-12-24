@@ -906,7 +906,7 @@ class TwitchEventSubSubscriptionClient:
             result[event_type] = self._create_subscription(
                 body, expected_type=event_type, session_id=session_id,
             )
-        return result
+        return result[REWARD_REDEMPTION_TYPE]
 
     def subscribe_channel_subscriptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
         """Create broadcaster-authorized subscription notifications on this WebSocket."""
