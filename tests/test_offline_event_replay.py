@@ -39,6 +39,73 @@ def runtime_chat_event(delivery_id="runtime-delivery-1"):
     }
 
 
+def runtime_native_event_fixtures():
+    return [
+        runtime_chat_event(),
+        {
+            "provider": "twitch", "platform": "twitch", "event_type": "channel.follow",
+            "channel_id": "channel-1", "actor_id": "viewer-1", "delivery_id": "follow-1",
+            "data": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer",
+                "followed_at": "2026-12-24T00:00:00Z",
+            },
+        },
+        {
+            "provider": "twitch", "platform": "twitch", "event_type": "channel.raid",
+            "channel_id": "channel-1", "actor_id": "source-1", "delivery_id": "raid-1",
+            "data": {
+                "from_broadcaster_user_id": "source-1",
+                "from_broadcaster_user_login": "raider",
+                "from_broadcaster_user_name": "Raider",
+                "to_broadcaster_user_id": "channel-1",
+                "to_broadcaster_user_login": "channel",
+                "to_broadcaster_user_name": "Channel",
+                "viewers": 5,
+            },
+        },
+        {
+            "provider": "twitch", "platform": "twitch", "event_type": "channel.subscribe",
+            "channel_id": "channel-1", "actor_id": "viewer-1", "delivery_id": "sub-1",
+            "data": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+                "is_gift": False,
+            },
+        },
+        {
+            "provider": "twitch", "platform": "twitch", "event_type": "channel.reward_redemption",
+            "channel_id": "channel-1", "actor_id": "viewer-1", "delivery_id": "reward-1",
+            "data": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer",
+                "reward": {"id": "reward-1", "title": "Highlight", "cost": 100},
+                "user_input": "", "status": "unfulfilled",
+            },
+        },
+        {
+            "provider": "twitch", "platform": "twitch", "event_type": "stream.online",
+            "channel_id": "channel-1", "delivery_id": "online-1",
+            "data": {
+                "broadcaster_user_id": "channel-1", "id": "stream-1",
+                "type": "live", "started_at": "2026-12-24T00:00:00Z",
+            },
+        },
+    ]
+
+
+def runtime_action_for_trigger(trigger_type):
+    definition = executable_action()
+    definition["id"] = "runtime-" + trigger_type.replace(".", "-")
+    definition["name"] = "Replay " + trigger_type
+    definition["triggers"] = [{
+        "id": "trigger-" + trigger_type.replace(".", "-"),
+        "type": trigger_type, "enabled": True, "config": {},
+    }]
+    definition["subactions"] = []
+    return definition
+
+
 def action():
     return {
         "id": "welcome-action",
@@ -114,16 +181,47 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertFalse(result["moderation_callbacks_configured"])
 
 
-    def test_runtime_replay_rejects_non_chat_events_and_unrestricted_settings(self):
+    def test_runtime_replay_routes_supported_native_event_families(self):
+        events = runtime_native_event_fixtures()
+        trigger_types = [
+            "chat.message", "channel.follow", "channel.raid",
+            "channel.subscription", "channel.reward_redemption", "stream.online",
+        ]
+        definitions = [runtime_action_for_trigger(kind) for kind in trigger_types]
+        result = execute_runtime_event_fixture(fixture(events), definitions)
+        self.assertEqual(result["events_admitted"], len(events))
+        self.assertEqual(result["events_handled"], len(events))
+        self.assertEqual(len(result["jobs"]), len(events))
+        self.assertEqual({job["status"] for job in result["jobs"]}, {"completed"})
+        self.assertEqual(result["fake_outputs"], [])
+        self.assertTrue(result["runtime_connected"])
+        self.assertTrue(result["stream_live"])
+        self.assertFalse(result["provider_transports_used"])
+        self.assertFalse(result["inference_services_used"])
+        self.assertFalse(result["moderation_callbacks_configured"])
+
+    def test_runtime_replay_handles_stream_offline_and_rejects_unknown_events(self):
+        offline_event = {
+            "provider": "twitch", "platform": "twitch", "event_type": "stream.offline",
+            "channel_id": "channel-1", "delivery_id": "offline-1",
+            "data": {"broadcaster_user_id": "channel-1"},
+        }
+        result = execute_runtime_event_fixture(fixture([offline_event]), [])
+        self.assertEqual(result["events_admitted"], 1)
+        self.assertEqual(result["events_handled"], 1)
+        self.assertEqual(result["jobs"], [])
+        self.assertFalse(result["stream_live"])
+        unsupported = dict(event())
+        unsupported["event_type"] = "channel.unsupported"
+        with self.assertRaisesRegex(ValueError, "Unsupported normalized Twitch event type"):
+            execute_runtime_event_fixture(fixture([unsupported]), [])
+
+    def test_runtime_replay_rejects_unrestricted_settings(self):
         definition = executable_action()
         definition["triggers"] = [{
             "id": "chat-message-trigger", "type": "chat.message",
             "enabled": True, "config": {},
         }]
-        offline_event = dict(event())
-        offline_event["event_type"] = "stream.online"
-        with self.assertRaisesRegex(ValueError, "chat-message fixtures only"):
-            execute_runtime_event_fixture(fixture([offline_event]), [definition])
         with self.assertRaisesRegex(ValueError, "safety-setting overrides"):
             execute_runtime_event_fixture(
                 fixture([runtime_chat_event()]), [definition], runtime_settings={"bot_login": "unsafe"},
