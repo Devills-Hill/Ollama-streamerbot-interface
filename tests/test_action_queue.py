@@ -169,10 +169,12 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         release_status = threading.Event()
         cancel_finished = threading.Event()
         cancel_results = []
+        status_reads = []
 
         class Result:
             @property
             def status(self):
+                status_reads.append("read")
                 status_reading.set()
                 release_status.wait(2)
                 return type("Status", (), {"value": "completed"})()
@@ -200,7 +202,8 @@ class ActionQueueSchedulerTests(unittest.TestCase):
                     break
                 time.sleep(0.01)
             self.assertIsNotNone(job)
-            self.assertEqual(job["status"], "completed")
+            self.assertEqual(job["status"], "cancelled")
+            self.assertEqual(status_reads, ["read"])
         finally:
             release_status.set()
             scheduler.shutdown(wait=True, timeout=2)
