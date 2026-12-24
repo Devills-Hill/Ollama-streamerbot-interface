@@ -15,12 +15,20 @@ from twitch_user_oauth import (
 
 
 class FakeResponse:
-    def __init__(self, status=200, payload=None):
+    def __init__(self, status=200, payload=None, chunks=None):
         self.status_code = status
         self.payload = payload or {}
+        self.chunks = chunks
+        self.closed = False
 
-    def json(self):
-        return self.payload
+    def iter_content(self, chunk_size=4096):
+        if self.chunks is not None:
+            yield from self.chunks
+        else:
+            yield json.dumps(self.payload).encode("utf-8")
+
+    def close(self):
+        self.closed = True
 
 
 class TwitchOAuthTransactionTests(unittest.TestCase):
@@ -212,6 +220,10 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertEqual(result["user_id"], "123")
         self.assertEqual(self.client.store.read()["access_token"], "access-secret")
         self.assertEqual(self.session.post.call_args.kwargs["data"]["code_verifier"], "v" * 64)
+        self.assertTrue(self.session.post.call_args.kwargs["stream"])
+        self.assertTrue(self.session.get.call_args.kwargs["stream"])
+        self.assertTrue(self.session.post.return_value.closed)
+        self.assertTrue(self.session.get.return_value.closed)
 
     def test_exchange_rejects_wrong_client_or_missing_scopes_without_persisting(self):
         self.session.post.return_value = FakeResponse(payload={
@@ -256,6 +268,10 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         stored = self.client.store.read()
         self.assertEqual(stored["refresh_token"], "new-refresh")
         self.assertEqual(self.session.post.call_args.kwargs["data"]["grant_type"], "refresh_token")
+        self.assertTrue(self.session.post.call_args.kwargs["stream"])
+        self.assertTrue(self.session.get.call_args.kwargs["stream"])
+        self.assertTrue(self.session.post.return_value.closed)
+        self.assertTrue(self.session.get.return_value.closed)
 
     def test_refresh_rejects_changed_bot_identity(self):
         self.client.store.save({
@@ -282,7 +298,40 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.client.revoke_and_clear()
         self.assertIsNone(self.client.store.read())
         self.assertEqual(self.session.post.call_args.kwargs["data"]["token"], "access")
+        self.assertTrue(self.session.post.call_args.kwargs["stream"])
+        self.assertTrue(self.session.post.return_value.closed)
 
+
+    def test_oversized_exchange_response_is_rejected_and_closed(self):
+        self.session.post.return_value = FakeResponse(chunks=[b"x" * 32769])
+        with self.assertRaises(TwitchUserOAuthError):
+            self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
+        self.assertTrue(self.session.post.return_value.closed)
+        self.assertIsNone(self.client.store.read())
+
+    def test_interrupted_validation_stream_is_sanitized_and_closed(self):
+        import requests
+        class BrokenResponse(FakeResponse):
+            def iter_content(self, chunk_size=4096):
+                yield b'{"client_id":'
+                raise requests.RequestException("private transport detail")
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "access", "refresh_token": "refresh", "expires_in": 3600,
+            "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = BrokenResponse()
+        with self.assertRaises(TwitchUserOAuthError) as caught:
+            self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
+        self.assertNotIn("private transport detail", str(caught.exception))
+        self.assertTrue(self.session.post.return_value.closed)
+        self.assertTrue(self.session.get.return_value.closed)
+        self.assertIsNone(self.client.store.read())
+
+    def test_non_success_exchange_response_is_closed(self):
+        self.session.post.return_value = FakeResponse(status=400)
+        with self.assertRaises(TwitchUserOAuthError):
+            self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
+        self.assertTrue(self.session.post.return_value.closed)
     def test_revoke_failure_retains_local_token(self):
         self.client.store.save({
             "access_token": "access", "refresh_token": "refresh",
