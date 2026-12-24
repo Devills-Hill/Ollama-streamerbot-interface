@@ -204,7 +204,12 @@ class NativeDispatchServiceTests(unittest.TestCase):
         )
         self.assertEqual(service.submit_twitch_reward_event(
             "eventsub-message-2", {"id": "42000", "title": "Hydrate", "cost": 100},
-            {"user_id": "viewer-2", "user": "Viewer", "input": "blue", "channel": "12345"},
+            {
+                "user_id": "viewer-2", "user": "Viewer", "input": "blue", "channel": "12345",
+                "redeemer_user_id": "viewer-2", "redeemer_login": "viewer_login",
+                "redeemer_display_name": "Viewer", "provider_redemption_id": "redemption-uuid-2",
+                "redeemed_at": "2026-12-24T12:00:00Z",
+            },
             [profile],
         ), (True, "queued"))
         received = []
@@ -213,6 +218,12 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["reward"], "Hydrate")
         self.assertEqual(received[0].context["reward_cost"], 100)
         self.assertEqual(received[0].context["input"], "blue")
+        self.assertEqual(received[0].context["provider_redemption_id"], "redemption-uuid-2")
+        self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-2")
+        self.assertEqual(received[0].context["redeemer_user_id"], "viewer-2")
+        self.assertEqual(received[0].context["redeemer_login"], "viewer_login")
+        self.assertEqual(received[0].context["redeemer_display_name"], "Viewer")
+        self.assertEqual(received[0].context["redeemed_at"], "2026-12-24T12:00:00Z")
 
     def test_native_twitch_admission_accepts_ai_and_allowlisted_builtin_profiles(self):
         service = NativeDispatchService()
@@ -234,6 +245,21 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit_twitch_chat_command_event(
             "delivery-observe", "!hello", {"user_id": "viewer", "channel": "12345"},
             [profile]), (False, "unsupported_mode"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_native_twitch_reward_requires_documented_redemption_and_redeemer_identity(self):
+        service = NativeDispatchService()
+        profile = valid_profile(kind="redeem", id="twitch:12345:redeem:42000",
+                                display_name="Hydrate", template="Hydrate {user}!")
+        base = {"user_id": "viewer-2", "user": "Viewer", "channel": "12345"}
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-no-redemption-id", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {**base, "provider_redemption_id": "", "redeemer_user_id": "viewer-2"}, [profile]),
+            (False, "redemption_identity_missing"))
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-no-redeemer", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {**base, "provider_redemption_id": "redemption-1"}, [profile]),
+            (False, "redeemer_identity_missing"))
         self.assertEqual(service.queue.size, 0)
 
     def test_native_twitch_reward_never_falls_back_to_display_name(self):
