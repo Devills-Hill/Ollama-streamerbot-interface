@@ -31,6 +31,9 @@ class FakeResponse:
     def json(self):
         return self.payload
 
+    def close(self):
+        self.closed = True
+
 
 class FakeSession:
     def __init__(self, response):
@@ -390,6 +393,8 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(session.calls[1][1]["params"], {
             "first": "100", "status": "enabled", "after": "next-page",
         })
+        self.assertTrue(all(call[0] and call[0] for call in session.calls))
+
 
     def test_list_subscriptions_rejects_repeated_cursor_and_page_overrun(self):
         class RepeatingSession:
