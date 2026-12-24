@@ -5901,3 +5901,40 @@ class ReusableSubactionSetRecoverySerializationTests(unittest.TestCase):
         self.assertIn('Queue ${runtime.event_queue_depth??0}/${runtime.event_queue_capacity??"—"}', source)
         self.assertIn('Stale callbacks ${runtime.stale_connection_events||0}', source)
         self.assertIn('transport ${runtime.native_twitch_state||"unknown"}', source)
+
+
+class UnavailableInvocationJournalInventoryTests(unittest.TestCase):
+    def test_storage_failure_retains_all_recovery_inventories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            artifact = recovery / "native_action_invocations-partial.evidence"
+            artifact.write_bytes(b"partial forensic copy")
+            journal = webapp._build_unavailable_action_invocation_journal(
+                root, "storage_unavailable"
+            )
+            snapshot = journal.snapshot()
+            inventory = snapshot["recovery"]["unverified_evidence_files"]
+            self.assertEqual(inventory["status"], "detected")
+            self.assertEqual(inventory["count"], 1)
+            self.assertEqual(inventory["items"][0]["filename"], artifact.name)
+            self.assertEqual(inventory["items"][0]["category"], "unverified")
+            self.assertEqual(artifact.read_bytes(), b"partial forensic copy")
+
+    def test_invalid_document_failure_retains_evidence_and_inventory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            artifact = recovery / "native_action_invocations-partial.evidence"
+            artifact.write_bytes(b"partial")
+            evidence = {"status": "preserved", "filename": "native_action_invocations-bad.evidence"}
+            journal = webapp._build_unavailable_action_invocation_journal(
+                root, "unsafe_or_invalid_document", evidence
+            )
+            snapshot = journal.snapshot()
+            self.assertEqual(snapshot["evidence"], evidence)
+            self.assertEqual(
+                snapshot["recovery"]["unverified_evidence_files"]["count"], 1
+            )
