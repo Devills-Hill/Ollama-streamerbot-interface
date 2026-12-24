@@ -2396,9 +2396,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         raise RuntimeError(
                             f"Chat delivery was not confirmed ({delivery.status})."
                         )
-                except Exception:
+                except BaseException as exc:
+                    # A fatal transport failure may occur after the provider
+                    # accepted the message. Contain it at the output boundary:
+                    # never retry an ambiguous chat side effect automatically.
                     self._record_usage(record_delivery_failure)
-                    raise
+                    self._log(
+                        "Outbound event/proactive chat delivery outcome is unknown "
+                        f"({type(exc).__name__}); automatic retry suppressed."
+                    )
+                    return False
                 self._record_usage(record_chat_output, 1, output_kind)
         return bool(chunks)
 
