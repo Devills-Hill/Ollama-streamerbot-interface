@@ -4576,3 +4576,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Verify the lock file is owned by the current effective user before applying restrictive permissions.
 - [x] Add regression coverage proving a hard-linked lock target is rejected and its original permissions/content remain unchanged.
 - [ ] Execute focused storage tests and validate lock-file ownership/link behavior on supported deployment filesystems. No GitHub Actions.
+
+
+## Native Actions — read-only reusable-set recovery diagnostics — December 24, 2026
+
+- [x] Read the validated last-good backup directly while holding the active library's process lock, avoiding a second store lock that created a persistent `.last-good.lock` file during inspection.
+- [x] Apply the same serialized direct read during explicit restore so recovery does not create an unnecessary secondary lock file.
+- [x] Add regression coverage proving preview and restore leave no backup lock-file side effect.
+- [ ] Execute focused storage/recovery tests and inspect filesystem changes on supported deployment platforms. No GitHub Actions.
