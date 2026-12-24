@@ -3256,15 +3256,28 @@ class Handler(BaseHTTPRequestHandler):
                                 "id": provider_id[:256] if isinstance(provider_id, str) else "",
                                 "identity": ("streamerbot:command:" + provider_id[:160]) if isinstance(provider_id, str) and provider_id else ("streamerbot:command-name:" + name[:140]),
                             })
+                discovered_redeems = []
+                redeem_discovery = "unavailable"
+                redeem_note = "Connect the native Twitch broadcaster account with channel:read:redemptions to discover rewards."
+                native_adapter = getattr(runtime, "native_twitch_adapter", None) if runtime else None
+                reward_loader = getattr(native_adapter, "list_custom_rewards", None)
+                if callable(reward_loader):
+                    try:
+                        discovered_redeems = reward_loader()
+                        redeem_discovery = "helix"
+                        redeem_note = ""
+                    except Exception as exc:
+                        redeem_discovery = "unavailable"
+                        redeem_note = "Twitch reward discovery is unavailable (" + type(exc).__name__ + ")."
                 self.send_json(200, {
                     "revision": stored["revision"],
                     "profiles": stored["profiles"],
                     "discovery": {
                         "status": capability_snapshot.get("status", "not_loaded"),
                         "commands": discovered_commands[:10000],
-                        "redeems": [],
-                        "redeem_discovery": "observed_events_only",
-                        "redeem_note": "No supported reward enumeration endpoint is configured; rewards are not fabricated.",
+                        "redeems": discovered_redeems[:1000],
+                        "redeem_discovery": redeem_discovery,
+                        "redeem_note": redeem_note,
                     },
                 })
             except (OSError, ValueError, TypeError):
