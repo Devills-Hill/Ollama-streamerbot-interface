@@ -2588,7 +2588,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and isinstance(data, dict) and isinstance(data.get("meta"), dict)
             and data["meta"].get("provider") == "twitch"
         )
-        if route == "ignore" and not native_follow_event and not native_raid_event and not native_subscription_event and not native_reward_event:
+        native_reward_update_event = (
+            source.casefold() == "twitch" and event_type.casefold() == "rewardredemptionupdate"
+            and isinstance(data, dict) and isinstance(data.get("meta"), dict)
+            and data["meta"].get("provider") == "twitch"
+        )
+        if route == "ignore" and not native_follow_event and not native_raid_event and not native_subscription_event and not native_reward_event and not native_reward_update_event:
             return
         with self._lock:
             # The consumer's queue check can race a disconnect/reconnect. Recheck
@@ -2735,6 +2740,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native reward redemption action dispatch was blocked: {type(exc).__name__}.")
+        if native_reward_update_event:
+            redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
+            try:
+                self.native_action_service.dispatch_event(
+                    NormalizedEvent(
+                        provider="twitch", platform="twitch",
+                        event_type="channel.reward_redemption_update",
+                        channel_id=data["meta"].get("channel_id"),
+                        actor_id=redemption.get("user_id") if isinstance(redemption.get("user_id"), str) else None,
+                        occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                        delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                        data=redemption,
+                    ),
+                    safety_check=lambda: self._native_action_safety_check(generation),
+                )
+            except (TypeError, ValueError, PermissionError) as exc:
+                self._log(f"Native reward redemption update action was blocked: {type(exc).__name__}.")
         if route == "offline_lifecycle":
             # Lifecycle test events may exercise reaction templates, but must
             # not seed retained context that can influence later real-stream
