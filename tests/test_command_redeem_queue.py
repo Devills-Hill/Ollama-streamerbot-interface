@@ -94,6 +94,31 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertEqual(dispatch.submit("retry-id", {}, {}), (True, "queued"))
         self.assertTrue(dispatch.run_one(lambda _: None))
 
+    def test_fatal_generic_worker_failure_releases_delivery_and_keeps_queue_usable(self):
+        dispatch = BoundedDispatchQueue()
+        dispatch.submit("fatal-id", {}, {})
+        self.assertFalse(dispatch.run_one(
+            lambda _: (_ for _ in ()).throw(SystemExit("sensitive payload"))))
+        self.assertEqual(dispatch.submit("fatal-id", {}, {}), (True, "queued"))
+        received = []
+        self.assertTrue(dispatch.run_one(received.append))
+        self.assertEqual(len(received), 1)
+        dispatch._queue.join()
+
+    def test_fatal_processor_failure_completes_task_and_allows_next_event(self):
+        dispatch = BoundedDispatchQueue()
+        dispatch.submit("fatal-processor", {}, {})
+        self.assertEqual(dispatch.process_one(
+            lambda _: (_ for _ in ()).throw(SystemExit("sensitive payload"))),
+            (True, None))
+        dispatch.submit("next-event", {}, {})
+        received = []
+        self.assertEqual(dispatch.process_one(received.append), (True, None))
+        # The callback returned the append result (None), and both tasks were
+        # acknowledged; a later event remains processable.
+        self.assertEqual(dispatch.size, 0)
+        dispatch._queue.join()
+
     def test_handler_exception_does_not_leave_queue_task_unfinished(self):
         dispatch = BoundedDispatchQueue()
         dispatch.submit("provider-1", {}, {})
