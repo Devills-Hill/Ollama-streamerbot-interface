@@ -1812,3 +1812,46 @@ class PreRestoreBackupOwnedDirectoryCloseTests(unittest.TestCase):
             self.assertEqual(backup.read_bytes(), payload)
             self.assertEqual(hashlib.sha256(backup.read_bytes()).hexdigest(), digest)
             self.assertEqual(active.read_bytes(), payload)
+
+
+class PreRestoreBackupSyncUncertaintyTests(unittest.TestCase):
+    def _assert_sync_failure_preserves_backup_identity(self, fail_on_directory):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            active = root / "active.json"
+            payload = b"active journal bytes requiring durable backup"
+            active.write_bytes(payload)
+            digest = hashlib.sha256(payload).hexdigest()
+            recovery_info = recovery.stat()
+            real_fsync = os.fsync
+            failed = False
+
+            def fail_selected_sync(fd):
+                nonlocal failed
+                info = os.fstat(fd)
+                is_directory = stat.S_ISDIR(info.st_mode)
+                matches = is_directory if fail_on_directory else stat.S_ISREG(info.st_mode)
+                if matches and not failed:
+                    failed = True
+                    raise OSError("injected backup sync failure")
+                return real_fsync(fd)
+
+            with patch.object(journal_module.os, "fsync", side_effect=fail_selected_sync):
+                with self.assertRaises(journal_module.JournalRestoreBackupDurabilityUncertain) as raised:
+                    journal_module._preserve_active_journal_snapshot(active, root, digest)
+
+            self.assertTrue(failed)
+            self.assertEqual(raised.exception.size_bytes, len(payload))
+            self.assertEqual(raised.exception.sha256, digest)
+            backup = recovery / raised.exception.filename
+            self.assertEqual(backup.read_bytes(), payload)
+            self.assertEqual(hashlib.sha256(backup.read_bytes()).hexdigest(), digest)
+            self.assertEqual(active.read_bytes(), payload)
+
+    def test_backup_file_sync_failure_reports_preserved_backup_identity(self):
+        self._assert_sync_failure_preserves_backup_identity(False)
+
+    def test_recovery_directory_sync_failure_reports_preserved_backup_identity(self):
+        self._assert_sync_failure_preserves_backup_identity(True)
