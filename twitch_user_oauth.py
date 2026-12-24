@@ -298,7 +298,7 @@ class TwitchUserOAuthClient:
             raise TwitchUserOAuthError("Twitch authorization-code exchange returned invalid data.") from None
         return self._validate_and_store(payload)
 
-    def _validate_and_store(self, payload: Any, *, timeout=timeout) -> dict[str, Any]:
+    def _validate_and_store(self, payload: Any, *, timeout=_TIMEOUT) -> dict[str, Any]:
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None or not isinstance(payload, dict):
             raise TwitchUserOAuthError("Twitch token response is invalid.")
