@@ -14,6 +14,9 @@ class ProviderRegistry:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._adapters: dict[tuple[str, str, str], ProviderAdapter] = {}
+        # Serialize lifecycle operations per account without blocking unrelated
+        # providers while a network-backed adapter connects or disconnects.
+        self._lifecycle_locks: dict[tuple[str, str, str], threading.RLock] = {}
 
     @staticmethod
     def _key(identity: ProviderIdentity) -> tuple[str, str, str]:
@@ -28,28 +31,45 @@ class ProviderRegistry:
             if key in self._adapters:
                 raise ValueError("A provider adapter is already registered for this account.")
             self._adapters[key] = adapter
+            self._lifecycle_locks[key] = threading.RLock()
         return identity
 
-    def connect(self, identity: ProviderIdentity) -> None:
-        adapter = self.get(identity)
-        if adapter is None:
+    def _lifecycle_operation(self, identity: ProviderIdentity, operation: str) -> None:
+        key = self._key(identity)
+        with self._lock:
+            adapter = self._adapters.get(key)
+            lifecycle_lock = self._lifecycle_locks.get(key)
+        if adapter is None or lifecycle_lock is None:
             raise KeyError("Provider adapter is not registered.")
-        adapter.connect()
+        with lifecycle_lock:
+            # unregister may have won the race while this operation waited.
+            with self._lock:
+                if self._adapters.get(key) is not adapter:
+                    raise KeyError("Provider adapter is not registered.")
+            getattr(adapter, operation)()
+
+    def connect(self, identity: ProviderIdentity) -> None:
+        self._lifecycle_operation(identity, "connect")
 
     def disconnect(self, identity: ProviderIdentity) -> None:
-        adapter = self.get(identity)
-        if adapter is None:
-            raise KeyError("Provider adapter is not registered.")
-        adapter.disconnect()
+        self._lifecycle_operation(identity, "disconnect")
 
     def unregister(self, identity: ProviderIdentity, *, disconnect: bool = True) -> bool:
         key = self._key(identity)
         with self._lock:
-            adapter = self._adapters.pop(key, None)
-        if adapter is None:
+            lifecycle_lock = self._lifecycle_locks.get(key)
+        if lifecycle_lock is None:
             return False
-        if disconnect:
-            adapter.disconnect()
+        with lifecycle_lock:
+            with self._lock:
+                adapter = self._adapters.get(key)
+                if adapter is None:
+                    return False
+                # Remove only after in-flight lifecycle work has completed.
+                self._adapters.pop(key, None)
+                self._lifecycle_locks.pop(key, None)
+            if disconnect:
+                adapter.disconnect()
         return True
 
     def get(self, identity: ProviderIdentity) -> ProviderAdapter | None:
@@ -62,27 +82,27 @@ class ProviderRegistry:
         return tuple(adapter.identity for adapter in adapters)
 
     def connect_all(self) -> dict[ProviderIdentity, str]:
-        with self._lock:
-            adapters = tuple(self._adapters.values())
+        identities = self.snapshot()
         results: dict[ProviderIdentity, str] = {}
-        for adapter in adapters:
-            identity = adapter.identity
+        for identity in identities:
             try:
-                adapter.connect()
+                self.connect(identity)
                 results[identity] = "started"
+            except KeyError:
+                results[identity] = "failed:NotRegistered"
             except Exception as exc:
                 results[identity] = f"failed:{type(exc).__name__}"
         return results
 
     def disconnect_all(self) -> dict[ProviderIdentity, str]:
-        with self._lock:
-            adapters = tuple(self._adapters.values())
+        identities = self.snapshot()
         results: dict[ProviderIdentity, str] = {}
-        for adapter in adapters:
-            identity = adapter.identity
+        for identity in identities:
             try:
-                adapter.disconnect()
+                self.disconnect(identity)
                 results[identity] = "stopped"
+            except KeyError:
+                results[identity] = "failed:NotRegistered"
             except Exception as exc:
                 results[identity] = f"failed:{type(exc).__name__}"
         return results
