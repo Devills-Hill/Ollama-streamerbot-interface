@@ -136,3 +136,8 @@ A source review found `channel.subscription` trigger definitions did not explici
 ### Subscription envelope validation follow-up
 
 Reject unrecognized subtype strings whenever a generic `channel.subscription` envelope supplies `data.event_type`. Keep absent subtype metadata compatible with an explicit boolean gift flag, and retain the normalized envelope as authoritative for specific subtypes. Focused regression is committed but not executed; validate through the P0 exact-HEAD suite before live acceptance.
+
+
+## Offline replay consumer-error visibility — 2026-12-24
+
+The P0 replay harness now checks the runtime's recorded event-consumer error after queue drainage. This closes a false-success gap because the consumer acknowledges queue tasks in a `finally` block even after an event handler exception. A focused regression injects that exception. The source and test are committed, but neither this regression nor the wider suite has been executed. This does not close P0 or establish live-provider acceptance.
