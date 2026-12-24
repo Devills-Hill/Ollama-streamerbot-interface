@@ -1084,6 +1084,9 @@ class TwitchEventSubWebSocketClient:
         self._notification_lock = threading.Lock()
         self._socket_lock = threading.Lock()
         self._socket = None
+        # Track both sides of a reconnect handoff so stop() can interrupt reads
+        # on the old socket as well as the newly published replacement.
+        self._sockets = []
         self._state_lock = threading.Lock()
         self._status_lock = threading.RLock()
         self._state = "stopped"
@@ -1136,12 +1139,15 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return False
             self._socket = sock
+            if not any(item is sock for item in self._sockets):
+                self._sockets.append(sock)
             return True
 
     def _clear_socket(self, sock):
         with self._socket_lock:
             if self._socket is sock:
                 self._socket = None
+            self._sockets = [item for item in self._sockets if item is not sock]
 
     def start(self):
         with self._lifecycle_lock:
@@ -1165,8 +1171,8 @@ class TwitchEventSubWebSocketClient:
             with self._notification_lock:
                 self._request_stop()
             with self._socket_lock:
-                sock = self._socket
-            if sock is not None:
+                sockets = tuple(self._sockets)
+            for sock in sockets:
                 try:
                     sock.close()
                 except Exception:
