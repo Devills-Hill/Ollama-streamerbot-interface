@@ -122,6 +122,48 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         finally:
             scheduler.shutdown(wait=True, timeout=1.0)
 
+    def test_cancel_cannot_be_accepted_after_terminal_result_is_committing(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        status_reading = threading.Event()
+        release_status = threading.Event()
+        cancel_finished = threading.Event()
+        cancel_results = []
+
+        class Result:
+            @property
+            def status(self):
+                status_reading.set()
+                release_status.wait(2)
+                return type("Status", (), {"value": "completed"})()
+
+        try:
+            job_id = scheduler.submit("completion-race", lambda _cancel: Result())
+            self.assertTrue(status_reading.wait(1))
+
+            def request_cancel():
+                cancel_results.append(scheduler.cancel(job_id))
+                cancel_finished.set()
+
+            cancel_thread = threading.Thread(target=request_cancel)
+            cancel_thread.start()
+            self.assertFalse(cancel_finished.wait(0.05))
+            release_status.set()
+            cancel_thread.join(1)
+            self.assertTrue(cancel_finished.is_set())
+            self.assertEqual(cancel_results, [False])
+            deadline = time.monotonic() + 1
+            job = None
+            while time.monotonic() < deadline:
+                job = next((item for item in scheduler.snapshot(include_completed=True)["jobs"] if item["id"] == job_id), None)
+                if job and job["status"] == "completed":
+                    break
+                time.sleep(0.01)
+            self.assertIsNotNone(job)
+            self.assertEqual(job["status"], "completed")
+        finally:
+            release_status.set()
+            scheduler.shutdown(wait=True, timeout=2)
+
     def test_worker_initiated_shutdown_still_reports_other_worker_timeout(self):
         scheduler = ActionQueueScheduler(default_capacity=4, default_workers=2)
         blocked_started = threading.Event()
