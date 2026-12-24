@@ -249,7 +249,7 @@ async function loadMigrationInventory(){
    row.dataset.kind=profile.kind;row.dataset.oldId=profile.id;
    const description=document.createElement("div"),name=document.createElement("strong"),identity=document.createElement("small");
    name.textContent=(profile.kind==="command"?"COMMAND · ":"REDEEM · ")+profile.display_name;
-   identity.className="muted";identity.textContent=profile.id+" · "+profile.mode+(profile.was_enabled?" · previously enabled":"");
+   identity.className="muted";identity.textContent=profile.id+" · "+profile.mode+" · imported profiles always remain disabled";
    description.append(name,document.createElement("br"),identity);
    const label=document.createElement("label");label.textContent="Migrate to discovered resource";
    const select=document.createElement("select");select.setAttribute("aria-label","Destination for "+profile.display_name);
