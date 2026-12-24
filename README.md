@@ -10,7 +10,7 @@ LocalCast AI is a self-hosted streaming companion that connects a locally run la
 - **Owner-controlled:** configure the character, event subscriptions, memory, safety controls and runtime from the dashboard.
 - **Persistent:** keep application data and downloaded models in Docker volumes across container rebuilds.
 
-> **Project status:** V1.2.0 is the stable release on `main`. V1.3 development on `develop` focuses on complete Streamer.bot event coverage and identity correctness; see [the V1.3 roadmap](ROADMAP_V1.3.md). Other proposals remain in [Future Ideas](FUTURE_IDEAS.md). `develop` is not a stable release.
+> **Project status:** V1.2.0 is the stable release on `main`. V2.0 development on `develop` is tracked in the [V2.0 master roadmap](ROADMAP_V2.0.md) and its [feature and acceptance status](docs/V2.0_FEATURE_STATUS.md). `develop` is not a stable release.
 
 ---
 
@@ -173,7 +173,7 @@ bash docker-deploy.sh
 
 The helper checks for local changes and validates the deployment before stopping the current application stack. It preserves the named data and model volumes. Read the script and [Back up and restore](#back-up-and-restore) before using it.
 
-**Important:** V1.3 development work on `develop` is not deployed by this production helper. V1.2.0 is the stable release on `main`; do not treat `docker-deploy.sh` as a way to install the development branch. To work on V1.3, update `develop` manually and follow the development instructions rather than the production deployment helper.
+**Important:** V2.0 development work on `develop` is not deployed by this production helper. V1.2.0 is the stable release on `main`; do not treat `docker-deploy.sh` as a way to install the development branch. To work on V2.0, update `develop` manually and follow the development instructions rather than the production deployment helper.
 
 To stop the Compose deployment without deleting persistent data:
 
