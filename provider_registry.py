@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 import time
 
-from provider_contracts import ProviderAdapter, ProviderError, ProviderIdentity
+from provider_contracts import (ProviderAdapter, ProviderError, ProviderHealth, ProviderIdentity, ProviderLifecycleState)
 
 
 class ProviderRegistry:
@@ -42,7 +42,7 @@ class ProviderRegistry:
         return identity
 
     @staticmethod
-    def _safe_error_detail(identity: ProviderIdentity, exc: BaseException) -> dict[str, object]:
+    def _safe_error_detail(identity: ProviderIdentity, exc: BaseException) -> ProviderError:
         """Convert an adapter failure to a bounded, provider-neutral diagnostic."""
         unavailable = isinstance(exc, (OSError, TimeoutError, ConnectionError))
         error = ProviderError(
@@ -54,15 +54,7 @@ class ProviderRegistry:
                      else "Provider lifecycle operation failed."),
             retryable=unavailable,
         )
-        return {
-            "provider": error.provider,
-            "platform": error.platform,
-            "category": error.category,
-            "code": error.code,
-            "message": error.message,
-            "retryable": error.retryable,
-            "request_id": error.request_id,
-        }
+        return error
 
     def _lifecycle_operation(self, identity: ProviderIdentity, operation: str) -> None:
         key = self._key(identity)
@@ -162,12 +154,20 @@ class ProviderRegistry:
     def health_snapshot(self) -> tuple[dict[str, object], ...]:
         """Return bounded, secret-free lifecycle state for registered providers."""
         with self._lock:
-            return tuple({
-                "provider": identity.provider,
-                "platform": identity.platform,
-                "account_id": identity.account_id,
-                **dict(self._health[key]),
-            } for key, identity in self._identities.items())
+            snapshots = []
+            for key, identity in self._identities.items():
+                health = dict(self._health[key])
+                snapshots.append(ProviderHealth(
+                    provider=identity.provider,
+                    platform=identity.platform,
+                    account_id=identity.account_id,
+                    state=ProviderLifecycleState(health["state"]),
+                    last_operation=health["last_operation"],
+                    updated_at_monotonic=health["updated_at_monotonic"],
+                    last_error=health.get("last_error") or None,
+                    last_error_detail=health.get("last_error_detail"),
+                ).to_dict())
+            return tuple(snapshots)
 
     def connect_all(self) -> dict[ProviderIdentity, str]:
         identities = self.snapshot()
