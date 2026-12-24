@@ -3101,6 +3101,57 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.event_reaction_in_flight)
 
 
+    def test_event_output_records_emergency_and_provider_capability_diagnostics(self):
+        settings = {
+            "send_platform": "twitch",
+            "chat_output_enabled": True,
+            "offline_mode": False,
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+
+        class FakeAdapter:
+            def __init__(self, connected):
+                self.is_connected = connected
+                self.sent = []
+            def send_chat(self, outbound):
+                self.sent.append(outbound)
+                from provider_contracts import DeliveryResult
+                return DeliveryResult("twitch", outbound.platform, "sent")
+
+        adapter = FakeAdapter(True)
+        runtime.native_twitch_adapter = adapter
+        set_emergency_stop(runtime.data_dir, True)
+        self.assertFalse(runtime._send_runtime_message(
+            "blocked event", runtime.session_generation,
+            output_kind="event", event_source="Twitch", event_type="Follow",
+        ))
+        entry = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual((entry["kind"], entry["status"], entry["reason"]),
+                         ("event", "permanent_failure", "authorization_blocked"))
+        self.assertEqual(adapter.sent, [])
+
+        set_emergency_stop(runtime.data_dir, False)
+        runtime.native_twitch_adapter = FakeAdapter(False)
+        self.assertFalse(runtime._send_runtime_message(
+            "disconnected event", runtime.session_generation,
+            output_kind="event", event_source="Twitch", event_type="Follow",
+        ))
+        entry = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual((entry["kind"], entry["status"], entry["reason"]),
+                         ("event", "retryable_failure", "provider_disconnected"))
+        runtime.native_action_service.shutdown()
+
     def test_event_reaction_emergency_stop_activated_during_generation_blocks_delivery(self):
         settings = {
             "bot_login": "localcastbot",
