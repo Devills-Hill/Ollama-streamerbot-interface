@@ -142,7 +142,7 @@ class ProviderContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ProviderError("native", "twitch", "internal", "x", "y" * 513, False)
         with self.assertRaises(ValueError):
-            ProviderError("native", "twitch", "internal", "x", "failed\\nsecret", False)
+            ProviderError("native", "twitch", "internal", "x", "failed\nsecret", False)
 
     def test_delivery_result_has_bounded_known_status(self):
         result = DeliveryResult("native", "twitch", "sent", "msg-1")
