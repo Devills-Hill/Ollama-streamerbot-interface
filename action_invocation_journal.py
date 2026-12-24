@@ -612,13 +612,20 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
         except OSError as close_exc:
             # Preserve a failed directory validation/open as the primary error.
             # If the evidence file was opened, do not leak its descriptor.
+            evidence_close_error = None
             if fd is not None:
                 try:
                     os.close(fd)
-                except OSError:
-                    pass
+                except OSError as exc:
+                    evidence_close_error = exc
+            if evidence_close_error is not None:
+                # Keep both cleanup failures in the exception chain.
+                close_exc.__cause__ = evidence_close_error
+                close_exc.__suppress_context__ = True
             if directory_error is not None:
                 raise directory_error from close_exc
+            if evidence_close_error is not None:
+                raise close_exc from evidence_close_error
             raise
     evidence_read_error = None
     try:
