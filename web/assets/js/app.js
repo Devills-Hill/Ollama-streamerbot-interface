@@ -5837,10 +5837,20 @@ void initialiseDashboardAccess();
    const data=await api("/api/v1/actions/subaction-sets",{feedback:false});
    if(generation!==state.setsLoadGeneration||state.setsWriteInFlight)return;
    if(!Number.isInteger(data.revision)||!Array.isArray(data.sets))throw new Error("Invalid reusable-set response.");
-   state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();
+   state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();return true;
   }catch(error){
    if(generation===state.setsLoadGeneration&&!state.setsWriteInFlight)status("Reusable sub-action sets unavailable: "+error.message);
+   return false;
   }
+ };
+ const handleReusableSetMutationError=async(error,operation)=>{
+  if(error.status===409){status("Reusable sets changed elsewhere. Reload the Actions tab before "+operation+".");return}
+  if(!error.status||error.status>=500){
+   const refreshed=await loadSubactionSets();
+   status("Could not confirm whether the reusable-set "+operation+" committed. "+(refreshed?"The library has been refreshed; inspect it before deciding whether to retry.":"The library could not be refreshed; reload the Actions tab before retrying.")+" "+error.message);
+   return;
+  }
+  status("Reusable-set "+operation+" was rejected: "+error.message);
  };
  const regenerateSubactionIds=(items,reservedIds=new Set())=>{
   (items||[]).forEach(node=>{
@@ -5952,7 +5962,7 @@ void initialiseDashboardAccess();
    const result=await api("/api/v1/actions/subaction-sets/import",{method:"POST",body:JSON.stringify({bundle,expected_revision:state.setsRevision,conflict})});
    state.setsRevision=result.revision;state.sets=result.sets;input.value="";renderSubactionSets();
    status("Import complete: "+result.imported+" added, "+result.replaced+" replaced, "+result.skipped+" skipped. Existing actions remain unchanged."+(result.audit_recorded===false?" Audit logging failed after the import committed. Do not retry; refresh the library.":""));
-  }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before importing.":"Import failed: "+error.message)}
+  }catch(error){await handleReusableSetMutationError(error,"import")}
  };
  const updateSelectedSubactionSet=async()=>{
   const item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
@@ -5971,7 +5981,7 @@ void initialiseDashboardAccess();
    renderSubactionSets();
    byId("actions-subaction-set-picker").value=item.id;renderSubactionSets();
    status((selectedSteps.length?"Reusable set updated from the selected edited steps.":"Reusable set updated from the current action workflow. Existing action definitions are unchanged.")+(data.audit_recorded===false?" Audit logging failed after the update committed. Do not retry; the updated set is already saved.":""));
-  }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before updating.":"Reusable set update failed: "+error.message)}
+  }catch(error){await handleReusableSetMutationError(error,"update")}
  };
  const insertSelectedSubactionSet=()=>{
   const action=selected(),item=state.sets.find(entry=>entry.id===byId("actions-subaction-set-picker").value);
@@ -5990,7 +6000,7 @@ void initialiseDashboardAccess();
   try{
    const data=await api("/api/v1/actions/subaction-sets/delete",{method:"POST",body:JSON.stringify({set_id:item.id,expected_revision:state.setsRevision})});
    state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();status("Reusable set deleted. Existing action definitions are unchanged."+(data.audit_recorded===false?" Audit logging failed after deletion committed. Do not retry; the set is already deleted.":""));
-  }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before deleting.":"Reusable set delete failed: "+error.message)}
+  }catch(error){await handleReusableSetMutationError(error,"delete")}
  };
  const newAction=()=>{
   if(state.dirty&&!window.confirm("Discard the unsaved action draft?"))return;
