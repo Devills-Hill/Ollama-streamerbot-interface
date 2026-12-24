@@ -40,6 +40,33 @@ HELP
     exit 2 ;;
 esac
 
+# Refuse to report success when a requested test selection matches no files.
+# unittest discovery treats an empty selection as a successful zero-test run.
+if [[ "$MODE" == "--focus" ]]; then
+  if ! find tests -maxdepth 1 -type f -name "$TEST_PATTERN" -print -quit | grep -q .; then
+    echo "ERROR: no test modules match '$TEST_PATTERN' in tests/." >&2
+    exit 2
+  fi
+elif [[ "$MODE" == "--ui" ]]; then
+  if [[ ! -f tests/test_web_ui_contracts.py ]]; then
+    echo "ERROR: UI contract test module is missing: tests/test_web_ui_contracts.py" >&2
+    exit 2
+  fi
+elif [[ "$MODE" == "--smoke" ]]; then
+  for pattern in \
+    test_provider_contracts.py \
+    test_offline_event_replay.py \
+    test_action_execution.py \
+    test_command_redeem_runtime.py \
+    test_safety_controls.py \
+    test_web_ui_contracts.py; do
+    if [[ ! -f "tests/$pattern" ]]; then
+      echo "ERROR: required smoke test module is missing: tests/$pattern" >&2
+      exit 2
+    fi
+  done
+fi
+
 if [[ -n "${PYTHON:-}" ]]; then
   PYTHON="$PYTHON"
 elif [[ -x "$ROOT_DIR/.venv/bin/python" ]]; then
