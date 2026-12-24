@@ -874,5 +874,13 @@ class TwitchEventSubOptionalSubscriptionIsolationTests(unittest.TestCase):
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=BrokenChat(), on_event=lambda event: True,
         )
+        client.optional_subscription_status = {
+            "follows": {"status": "enabled", "reason": ""},
+            "raids": {"status": "enabled", "reason": ""},
+        }
+        client.broadcaster_subscriptions_status = "enabled"
         with self.assertRaises(PermissionError):
-            client._subscribe("session-1")
+            client._subscribe("session-2")
+        self.assertEqual(client.optional_subscription_status, {})
+        self.assertEqual(client.broadcaster_subscriptions_status, "unavailable")
+        self.assertEqual(client.broadcaster_subscriptions_error, "")
