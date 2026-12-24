@@ -92,7 +92,7 @@
 | `core/system/toast-notification` | Toast Notification | No verified native mapping; unsupported for compatibility claims. |
 | `core/timers/set-timer-state` | Set Timer State | No verified native mapping; unsupported for compatibility claims. |
 | `core/triggers/custom-event-trigger` | Trigger Custom Event | No verified native mapping; unsupported for compatibility claims. |
-| `core/triggers/set-trigger-state` | Set Trigger State | No verified native mapping; unsupported for compatibility claims. |
+| `core/triggers/set-trigger-state` | Set Trigger State | `action.set_trigger_state` — enable/disable/toggle a trigger by stable parent action ID + trigger ID; revisioned definition-store write and editor selector. Native analogue; exact upstream serialized contract and live scheduler acceptance remain unverified. |
 | `core/users/clear-users-from-group` | Clear Users From Group | No verified native mapping; unsupported for compatibility claims. |
 | `core/voice-control/set-voice-control-command-state` | Set Voice Control Command State | No verified native mapping; unsupported for compatibility claims. |
 | `core/voice-control/set-voice-control-command` | Set Voice Control Command | No verified native mapping; unsupported for compatibility claims. |
