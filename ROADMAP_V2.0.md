@@ -155,6 +155,8 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 **Outcome:** contributors can run a representative smoke suite, any single affected test module, or the complete regression/coverage suite through one safe local entry point.
 
+**2026-12-24 implementation note — concurrent report isolation:** `run-tests.sh` now creates each report directory with an atomic `mktemp` allocation beneath `test-results`, and includes that unique run identifier in the ZIP filename and report metadata. This prevents two invocations started in the same UTC second from truncating or mixing each other's logs and archives. Source change: `d9b51c7e64448be96ae711f15f1289454d5c8b0e`. Status: implemented, not locally executed. Required verification: run two `--focus` invocations concurrently on the exact `develop` checkout; verify distinct report directories, distinct ZIPs, complete logs and independent exit statuses. P0.2 remains open until all three runner modes and report safety are executed.
+
 - [ ] Add and verify `bash run-tests.sh --smoke` for provider contracts, offline replay, Actions execution, Commands & Redeems runtime, safety controls and UI contracts.
 - [ ] Add and verify `bash run-tests.sh --focus test_<area>.py` for one affected test module without running the full suite.
 - [ ] Preserve `bash run-tests.sh --all` as the complete regression and branch-coverage integration gate.
