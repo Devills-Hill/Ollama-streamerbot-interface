@@ -3743,6 +3743,56 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
 
 
 
+
+    def test_fatal_final_safety_callback_blocks_every_native_side_effect(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+
+        runtime = self.make_runtime()
+        calls = []
+
+        class FakeAdapter:
+            is_connected = True
+            def send_chat(self, message):
+                calls.append("chat")
+                return DeliveryResult("twitch", "twitch", "sent")
+            def timeout_user(self, *args):
+                calls.append("timeout")
+                return DeliveryResult("twitch", "twitch", "sent")
+            def ban_user(self, *args):
+                calls.append("ban")
+                return DeliveryResult("twitch", "twitch", "sent")
+            def unban_user(self, *args):
+                calls.append("unban")
+                return DeliveryResult("twitch", "twitch", "sent")
+
+        runtime.native_twitch_adapter = FakeAdapter()
+
+        def fatal_safety_check():
+            raise SystemExit("private authorization failure detail")
+
+        try:
+            results = [
+                runtime._send_native_action_chat(
+                    OutboundMessage(platform="twitch", message="must not send"),
+                    fatal_safety_check,
+                ),
+                runtime._timeout_native_action_user(
+                    "viewer-1", 60, "reason", fatal_safety_check,
+                ),
+                runtime._moderate_native_action_user(
+                    "ban", "viewer-2", "reason", fatal_safety_check,
+                ),
+                runtime._moderate_native_action_user(
+                    "unban", "viewer-3", "", fatal_safety_check,
+                ),
+            ]
+            self.assertTrue(all(result.status == "permanent_failure" for result in results))
+            self.assertEqual(calls, [])
+            self.assertNotIn("private authorization failure detail", repr(results))
+        finally:
+            runtime.native_action_service.shutdown()
+
+
 class NativeOutboundEffectSerializationTests(unittest.TestCase):
     def make_runtime(self):
         return HeadlessChatbotRuntime(
