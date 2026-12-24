@@ -91,6 +91,11 @@ class ActionQueueScheduler:
             worker.start()
 
     @staticmethod
+    def _mark_journal_degraded(self) -> None:
+        """Publish journal failure under the same lock used by admission and health reads."""
+        with self._condition:
+            self._journal_degraded = True
+
     def _validate_limits(capacity: int, workers: int) -> None:
         if isinstance(capacity, bool) or not isinstance(capacity, int) or not 1 <= capacity <= MAX_QUEUE_CAPACITY:
             raise ValueError("Queue capacity must be between 1 and 1000.")
@@ -315,7 +320,7 @@ class ActionQueueScheduler:
                     try:
                         self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "running")
                     except Exception:
-                        self._journal_degraded = True
+                        self._mark_journal_degraded()
                         raise
                 # Cancellation may arrive while the durable running transition is
                 # being committed. Recheck immediately before entering trusted code
@@ -353,7 +358,7 @@ class ActionQueueScheduler:
                     except Exception:
                         # Runtime outcome is retained in memory; health exposes that durable
                         # reconciliation is degraded rather than pretending it was persisted.
-                        self._journal_degraded = True
+                        self._mark_journal_degraded()
                 job.finished_at = time.monotonic()
                 with self._condition:
                     queue.running.discard(job.job_id)
