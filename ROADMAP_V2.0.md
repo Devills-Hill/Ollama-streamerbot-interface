@@ -5908,3 +5908,8 @@ A follow-up concurrency review found that the normal-return path serialized canc
 ## Single-read runner result status — 2026-12-24
 
 Reviewing the committed cancellation regression exposed two issues: its expected terminal status had drifted back to `completed` despite cancellation being accepted, and nested `getattr` defaults caused a property-backed result `status` to be read twice (Python evaluates the default eagerly). The regression now expects `cancelled` and asserts exactly one property read. The worker stores the status attribute once before extracting its optional enum value. Runtime execution remains pending; Phase 0 validation is still open.
+
+
+## Cancellation error reporting consistency — 2026-12-24
+
+The exceptional runner-exit path correctly selected `cancelled` when cancellation had been accepted, but still attached the generic `Action execution failed.` diagnostic. This made a successfully cancelled job look like an execution failure in snapshots and operator-facing status. The worker now leaves the error field empty for cancelled outcomes and retains the generic diagnostic only for genuine failed outcomes. The controlled cancellation/exception regression now asserts both the cancelled status and absence of a failure diagnostic. Runtime execution remains pending; Phase 0 validation is still open.
