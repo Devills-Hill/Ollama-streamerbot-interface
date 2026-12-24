@@ -192,6 +192,49 @@ class TestRunnerSelectionTests(unittest.TestCase):
             (report_dir / "failures.txt").read_text(encoding="utf-8"),
         )
 
+    def test_redaction_failure_withholds_original_log_and_fails_run(self):
+        (self.root / "tests" / "test_example.py").write_text(
+            "import unittest\\n"
+            "class Example(unittest.TestCase):\\n"
+            "    def test_token_output(self):\\n"
+            "        print('First-run web UI token (shown once): SUPER_SECRET_TOKEN')\\n"
+            "        self.assertTrue(True)\\n",
+            encoding="utf-8",
+        )
+        fake_python = self.root / "fake-python"
+        fake_python.write_text(
+            "#!/bin/sh\\n"
+            'if [ "$1" = "-" ]; then\\n'
+            '  input="$(cat)"\\n'
+            '  case "$input" in *"First-run web UI token"*) exit 75 ;; esac\\n'
+            '  printf "%s\\n" "$input" | "$REAL_PYTHON" "$@"\\n'
+            "else\\n"
+            '  exec "$REAL_PYTHON" "$@"\\n'
+            "fi\\n",
+            encoding="utf-8",
+        )
+        fake_python.chmod(0o755)
+        env = os.environ.copy()
+        env["PYTHON"] = str(fake_python)
+        env["REAL_PYTHON"] = shutil.which("python3") or shutil.which("python") or "python3"
+
+        result = self.run_runner("--focus", "test_example.py", env=env)
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        report_dir = pathlib.Path(
+            (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
+        )
+        log = (report_dir / "python-tests.txt").read_text(encoding="utf-8")
+        self.assertNotIn("SUPER_SECRET_TOKEN", log)
+        self.assertIn("Report log withheld", log)
+        self.assertIn(
+            "Dashboard-token redaction failed",
+            (report_dir / "failures.txt").read_text(encoding="utf-8"),
+        )
+        summary = (report_dir / "summary.txt").read_text(encoding="utf-8")
+        self.assertIn("Dashboard-token redaction: FAIL", summary)
+        self.assertIn("Result: FAIL", summary)
+
     def test_focus_rejects_pattern_that_matches_no_test_module(self):
         result = self.run_runner(
             "--focus", "test_module_that_does_not_exist_v2.py"
