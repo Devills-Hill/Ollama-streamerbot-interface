@@ -154,6 +154,11 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             release.set()
             scheduler.shutdown(wait=True, timeout=2)
 
+    def test_cancel_rejects_invalid_job_identifiers(self):
+        for invalid_job_id in (None, "", [], {}, 123, "x" * 65):
+            with self.subTest(job_id=repr(invalid_job_id)):
+                self.assertFalse(self.scheduler.cancel(invalid_job_id))
+
     def test_update_progress_rejects_invalid_job_identifiers(self):
         progress = {
             "step_id": "step-1",
