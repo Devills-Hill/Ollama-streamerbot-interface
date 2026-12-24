@@ -115,6 +115,59 @@ class NativeDispatchServiceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             service.stop_workers(timeout=-1)
 
+    def test_native_twitch_chat_command_uses_eventsub_delivery_identity(self):
+        service = NativeDispatchService()
+        profile = valid_profile(display_name="!hello")
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "eventsub-message-1", "!HELLO there viewer",
+            {"user_id": "viewer-1", "user": "Viewer", "channel": "channel-1"},
+            [profile],
+        ), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["command"], "!HELLO")
+        self.assertEqual(received[0].context["input"], "there viewer")
+        self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-1")
+
+    def test_native_twitch_command_rejects_missing_identity_and_ambiguous_profiles(self):
+        service = NativeDispatchService()
+        profile = valid_profile(display_name="!hello")
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "", "!hello", {"user_id": "viewer"}, [profile]),
+            (False, "delivery_identity_missing"))
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "delivery-1", "!hello", {"user_id": "viewer"},
+            [profile, valid_profile(id="command:hello2", display_name="!hello")]),
+            (False, "unmatched_or_ambiguous"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_native_twitch_reward_uses_canonical_reward_identity(self):
+        service = NativeDispatchService()
+        profile = valid_profile(
+            id="twitch:redeem:reward-42", kind="redeem",
+            display_name="Hydrate", template="Hydrate {user}!",
+        )
+        self.assertEqual(service.submit_twitch_reward_event(
+            "eventsub-message-2", {"id": "reward-42", "title": "Hydrate", "cost": 100},
+            {"user_id": "viewer-2", "user": "Viewer", "input": "blue"},
+            [profile],
+        ), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].profile["id"], "twitch:redeem:reward-42")
+        self.assertEqual(received[0].context["reward"], "Hydrate")
+        self.assertEqual(received[0].context["reward_cost"], 100)
+        self.assertEqual(received[0].context["input"], "blue")
+
+    def test_native_twitch_reward_never_falls_back_to_display_name(self):
+        service = NativeDispatchService()
+        profile = valid_profile(kind="redeem", display_name="Hydrate")
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-1", {"id": "reward-42", "title": "Hydrate", "cost": 100},
+            {"user_id": "viewer"}, [profile]),
+            (False, "unmatched_or_ambiguous"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_valid_event_reaches_handler_with_normalized_profile(self):
         service = NativeDispatchService()
         ok, reason = service.submit("delivery-1", valid_profile(),
