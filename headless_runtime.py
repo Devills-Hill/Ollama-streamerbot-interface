@@ -150,6 +150,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._inference_lock = threading.Lock()
         self._logs: list[str] = []
         self._activity: list[dict[str, str]] = []
+        self._output_diagnostics: list[dict[str, str]] = []
         self._last_error = ""
         self._last_error_at = ""
         self._event_consumer_error_count = 0
@@ -381,6 +382,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "offline_mode": offline_mode,
                 "emergency_stop": emergency_stop_active(self.data_dir),
                 "offline_outputs": list(self._offline_outputs[-20:]),
+                "output_diagnostics": [dict(item) for item in self._output_diagnostics[-50:]],
                 "handled_events": self._handled_events,
                 "replies_sent": self._replies_sent,
                 "dropped_events": self._dropped_events,
@@ -449,6 +451,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._offline_outputs = self._offline_outputs[-20:]
         self._record_usage(record_offline_preview)
         self._log("OFFLINE TEST — would have sent " + preview)
+
+    def _record_output_diagnostic(self, kind: str, platform: str, status: str, reason: str) -> None:
+        """Retain bounded, privacy-safe final transport outcomes for operator diagnostics."""
+        allowed_kinds = {"chat", "event", "proactive", "action_chat", "command_redeem", "moderation"}
+        allowed_statuses = {"sent", "retryable_failure", "permanent_failure", "unknown", "rejected"}
+        safe_kind = kind if kind in allowed_kinds else "chat"
+        safe_platform = platform.casefold() if isinstance(platform, str) else "unknown"
+        if safe_platform not in {"twitch", "youtube", "kick"}:
+            safe_platform = "unknown"
+        safe_status = status if status in allowed_statuses else "unknown"
+        allowed_reasons = {"provider_confirmed", "provider_rejected", "provider_exception",
+                           "authorization_blocked", "provider_disconnected", "provider_unsupported"}
+        safe_reason = reason if reason in allowed_reasons else "provider_rejected"
+        entry = {"timestamp": datetime.now(timezone.utc).isoformat(), "kind": safe_kind,
+                 "platform": safe_platform, "status": safe_status, "reason": safe_reason}
+        with self._lock:
+            self._output_diagnostics.append(entry)
+            self._output_diagnostics = self._output_diagnostics[-50:]
 
     def _record_activity(self, message: str, category: str = "bot") -> None:
         """Keep a bounded, message-content-free timeline of meaningful bot activity."""
@@ -1511,7 +1531,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                       detail="The active chat provider is disconnected.")
             try:
                 delivery = adapter.send_chat(outbound)
+                self._record_output_diagnostic("action_chat", outbound.platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
             except BaseException as exc:
+                self._record_output_diagnostic("action_chat", outbound.platform, "unknown", "provider_exception")
                 # Once the transport call begins, even a fatal adapter error
                 # leaves delivery outcome ambiguous. Never retry automatically:
                 # contain it at the final side-effect boundary and report unknown.
@@ -1542,7 +1564,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                       detail="The active provider does not support moderation.")
             try:
                 result = moderator(user_id, duration_seconds, reason)
+                self._record_output_diagnostic("moderation", "twitch", getattr(result, "status", "unknown"), "provider_confirmed" if getattr(result, "status", None) == "sent" else "provider_rejected")
             except BaseException as exc:
+                self._record_output_diagnostic("moderation", "twitch", "unknown", "provider_exception")
                 # The provider may have applied the moderation operation before
                 # failing. Preserve the ambiguous outcome and prevent a worker
                 # from retrying a potentially duplicated side effect.
@@ -1571,7 +1595,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                       detail="The active provider does not support this moderation operation.")
             try:
                 result = method(user_id, reason) if operation == "ban" else method(user_id)
+                self._record_output_diagnostic("moderation", "twitch", getattr(result, "status", "unknown"), "provider_confirmed" if getattr(result, "status", None) == "sent" else "provider_rejected")
             except BaseException as exc:
+                self._record_output_diagnostic("moderation", "twitch", "unknown", "provider_exception")
                 # The provider may have applied the operation before raising,
                 # including a fatal exception. Contain it at the side-effect
                 # boundary and preserve the ambiguous outcome without retry.
@@ -2496,11 +2522,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     delivery = adapter.send_chat(OutboundMessage(
                         platform=platform, bot=True, internal=False, message=chunk,
                     ))
+                    self._record_output_diagnostic(output_kind, platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
                     if delivery.status != "sent":
                         raise RuntimeError(
                             f"Chat delivery was not confirmed ({delivery.status})."
                         )
                 except BaseException as exc:
+                    self._record_output_diagnostic(output_kind, platform, "unknown", "provider_exception")
                     # A fatal transport failure may occur after the provider
                     # accepted the message. Contain it at the output boundary:
                     # never retry an ambiguous chat side effect automatically.
@@ -3703,11 +3731,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 platform=platform, bot=payload["bot"],
                                 internal=payload["internal"], message=chunk,
                             ))
+                            self._record_output_diagnostic("chat", platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
                             if delivery.status != "sent":
                                 raise RuntimeError(
                                     f"Chat delivery was not confirmed ({delivery.status})."
                                 )
                         except BaseException as exc:
+                            self._record_output_diagnostic("chat", platform, "unknown", "provider_exception")
                             # Provider acceptance may have happened before a
                             # fatal transport interruption. Do not let it kill
                             # the reply worker or trigger an automatic resend.
