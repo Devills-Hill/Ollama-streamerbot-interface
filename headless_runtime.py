@@ -593,7 +593,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.stop_event.set()
             self._discard_queued_events()
             self.command_redeem_dispatch.stop_workers(timeout=3.0)
-        self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
+            self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
             raise
         self._status("Starting native Twitch")
 
@@ -701,6 +701,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.session_generation += 1
             self.capabilities = {}
             self.capability_status = "disconnected"
+        self.command_redeem_dispatch.stop_workers(timeout=3.0)
         self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
         self._discard_queued_events()
         self._discard_queued_replies()
