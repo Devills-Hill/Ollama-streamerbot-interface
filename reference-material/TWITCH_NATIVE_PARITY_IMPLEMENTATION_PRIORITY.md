@@ -227,3 +227,5 @@ Finite progress timestamps that lie in the future relative to the scheduler's mo
 ### P0 follow-up — durable journal parser integrity
 
 The invocation journal active-read and recovery evidence preview/restore paths now use strict JSON object-key and numeric-constant handling. Duplicate keys and NaN/Infinity are rejected instead of being normalized silently by Python's default decoder. Regression tests are present for active journal and evidence-preview inputs. These tests are not executed yet; this does not close the P0 exact-HEAD verification gate.
+
+A follow-up parser-boundary review found that deeply nested but byte-bounded JSON could escape as RecursionError. Active journal and recovery evidence parsing now normalize that condition to a bounded validation failure; 1,500-level nesting fixtures cover both paths. Tests remain unexecuted and the P0 exact-HEAD gate remains open.
