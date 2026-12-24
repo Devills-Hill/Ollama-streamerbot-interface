@@ -123,7 +123,7 @@ class BackupInventoryCleanupTests(unittest.TestCase):
                     raise OSError("injected recovery-directory close failure")
                 real_close(fd)
 
-            with patch.object(journal.os, "open", side_effect=track_open), \\
+            with patch.object(journal.os, "open", side_effect=track_open), \
                     patch.object(journal.os, "close", side_effect=close_directory_then_raise):
                 with self.assertRaises(OSError):
                     journal.inspect_journal_evidence(directory, filename)
