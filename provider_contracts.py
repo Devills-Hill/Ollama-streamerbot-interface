@@ -74,8 +74,8 @@ class NormalizedEvent:
         import json
         try:
             encoded = json.dumps(self.data, ensure_ascii=False, allow_nan=False)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("data must contain finite JSON-compatible values.") from exc
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise ValueError("data must contain finite JSON-compatible values within the supported nesting depth.") from exc
         if len(encoded.encode("utf-8")) > MAX_TEXT * 4:
             raise ValueError("data exceeds the normalized event size limit.")
         # Keep only canonical serialized state. Each read returns a detached
