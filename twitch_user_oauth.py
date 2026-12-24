@@ -298,7 +298,17 @@ class TwitchUserOAuthClient:
             raise TwitchUserOAuthError("Twitch authorization-code exchange returned invalid data.") from None
         return self._validate_and_store(payload)
 
-    def _validate_and_store(self, payload: Any, *, timeout=_TIMEOUT) -> dict[str, Any]:
+    @staticmethod
+    def _request_timeout(timeout, timeout_provider=None):
+        value = timeout_provider() if timeout_provider is not None else timeout
+        if (not isinstance(value, tuple) or len(value) != 2
+                or any(isinstance(item, bool) or not isinstance(item, (int, float))
+                       or item <= 0 for item in value)):
+            raise ValueError("A positive OAuth HTTP timeout is required.")
+        return value
+
+    def _validate_and_store(self, payload: Any, *, timeout=_TIMEOUT,
+                            timeout_provider=None) -> dict[str, Any]:
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None or not isinstance(payload, dict):
             raise TwitchUserOAuthError("Twitch token response is invalid.")
@@ -313,7 +323,7 @@ class TwitchUserOAuthClient:
         try:
             response = self.session.get(
                 VALIDATE_URL, headers={"Authorization": "OAuth " + access},
-                timeout=timeout, stream=True,
+                timeout=self._request_timeout(timeout, timeout_provider), stream=True,
             )
             try:
                 if response.status_code != 200:
@@ -354,7 +364,13 @@ class TwitchUserOAuthClient:
             raise ValueError("A positive OAuth HTTP timeout is required.")
         return self._get_valid_access_token(timeout=timeout)
 
-    def _get_valid_access_token(self, *, timeout) -> str:
+    def get_valid_access_token_with_timeout_provider(self, timeout_provider) -> str:
+        """Refresh and validate, asking for a fresh bounded timeout per HTTP request."""
+        if not callable(timeout_provider):
+            raise ValueError("An OAuth HTTP timeout provider is required.")
+        return self._get_valid_access_token(timeout_provider=timeout_provider)
+
+    def _get_valid_access_token(self, *, timeout=_TIMEOUT, timeout_provider=None) -> str:
         with self._refresh_lock:
             record = self.store.read()
             if record is None:
@@ -368,7 +384,7 @@ class TwitchUserOAuthClient:
                 response = self.session.post(TOKEN_URL, data={
                     "client_id": credentials["client_id"], "client_secret": credentials["client_secret"],
                     "grant_type": "refresh_token", "refresh_token": record["refresh_token"],
-                }, timeout=timeout, stream=True)
+                }, timeout=self._request_timeout(timeout, timeout_provider), stream=True)
                 try:
                     if response.status_code != 200:
                         raise TwitchUserOAuthError("Twitch user token refresh was rejected; reconnect the bot account.")
@@ -383,7 +399,9 @@ class TwitchUserOAuthClient:
                 raise TwitchUserOAuthError("Twitch user token refresh returned invalid data.") from None
             # Twitch rotates refresh tokens. Validate and atomically persist the
             # replacement pair before returning the new access token.
-            status = self._validate_and_store(payload, timeout=timeout)
+            status = self._validate_and_store(
+                payload, timeout=timeout, timeout_provider=timeout_provider,
+            )
             updated = self.store.read()
             if not updated or status["user_id"] != record["user_id"]:
                 self.store.clear()
@@ -401,7 +419,7 @@ class TwitchUserOAuthClient:
         try:
             response = self.session.post(REVOKE_URL, data={
                 "client_id": credentials["client_id"], "token": record["access_token"],
-            }, timeout=timeout, stream=True)
+            }, timeout=_TIMEOUT, stream=True)
             try:
                 if response.status_code not in (200, 204):
                     raise TwitchUserOAuthError("Twitch token revocation was rejected; local credentials were retained.")
