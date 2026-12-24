@@ -5679,6 +5679,7 @@ void initialiseDashboardAccess();
     const config=make("textarea");config.rows=3;config.value=JSON.stringify(trigger.config,null,2);config.setAttribute("aria-label","Trigger configuration JSON");row.append(config);
     readConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};
    }
+   const accountFilterWrap=make("label","Account ID filter (optional)");const accountFilterInput=make("input");accountFilterInput.type="text";accountFilterInput.maxLength=256;accountFilterInput.value=trigger.config.account_id||"";accountFilterInput.setAttribute("aria-label","Account ID filter");accountFilterWrap.append(accountFilterInput);row.append(accountFilterWrap);const existingReadConfig=readConfig;readConfig=()=>{const result=existingReadConfig();if(accountFilterInput.value.trim())result.account_id=accountFilterInput.value.trim();return result};
    const actions=make("div");const copyTrigger=make("button","Copy","secondary"),cutTrigger=make("button","Cut","secondary"),pasteTrigger=make("button","Paste after","secondary");
    [copyTrigger,cutTrigger,pasteTrigger].forEach(button=>{button.type="button";actions.append(button)});
    copyTrigger.addEventListener("click",()=>copyEditorItem("trigger",trigger,a.triggers,index,false));
