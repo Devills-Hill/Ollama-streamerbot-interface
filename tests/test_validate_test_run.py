@@ -46,10 +46,10 @@ class ValidateTestRunTests(unittest.TestCase):
     def test_rejects_smoke_group_with_multiple_run_summaries(self):
         log = smoke_log([1, 1, 1, 1, 1, 1])
         log = log.replace(
-            f"===== SMOKE GROUP: {SMOKE_GROUPS[2]} =====\\n"
+            f"===== SMOKE GROUP: {SMOKE_GROUPS[2]} =====\n"
             "Ran 1 test in 0.001s",
-            f"===== SMOKE GROUP: {SMOKE_GROUPS[2]} =====\\n"
-            "Ran 1 test in 0.001s\\nRan 2 tests in 0.002s",
+            f"===== SMOKE GROUP: {SMOKE_GROUPS[2]} =====\n"
+            "Ran 1 test in 0.001s\nRan 2 tests in 0.002s",
         )
         error = validate_test_log(log, "--smoke")
         self.assertIsNotNone(error)
@@ -57,7 +57,7 @@ class ValidateTestRunTests(unittest.TestCase):
 
     def test_rejects_unexpected_extra_smoke_group(self):
         log = smoke_log([1, 1, 1, 1, 1, 1])
-        log += "===== SMOKE GROUP: test_unexpected.py =====\\nRan 1 test in 0.001s\\n"
+        log += "===== SMOKE GROUP: test_unexpected.py =====\nRan 1 test in 0.001s\n"
         error = validate_test_log(log, "--smoke")
         self.assertIsNotNone(error)
 
