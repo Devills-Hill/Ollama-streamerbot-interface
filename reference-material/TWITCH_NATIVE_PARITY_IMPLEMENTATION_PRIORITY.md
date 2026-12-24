@@ -151,3 +151,8 @@ Current `develop` source inspection found a missing colon on `ActionQueueSchedul
 ## Queue worker-limit diagnostic correction — 2026-12-24
 
 The shared queue scheduler now reports its actual maximum worker count (8) in invalid-configuration errors; a regression test covers the diagnostic. This is a minor scheduler correctness fix and does not change the P0 exact-HEAD validation gate. Tests remain unexecuted.
+
+
+## Per-action worker-share minimum correction — 2026-12-24
+
+Corrected a shared scheduler policy edge case: per-action concurrency now has a minimum of one worker rather than an unconditional minimum of two, so low configured percentages are respected. Added a regression for a 1% share on an eight-worker queue. Tests remain unexecuted; this does not change the P0 exact-HEAD validation requirement.
