@@ -163,6 +163,48 @@ class CorruptJournalEvidenceSourceCloseTests(unittest.TestCase):
             self.assertEqual(list((root / "journal-recovery").iterdir()), [])
 
 
+class CorruptJournalEvidenceDestinationCloseTests(unittest.TestCase):
+    def test_destination_write_error_is_not_masked_by_descriptor_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "corrupt-journal.json"
+            source.write_bytes(b'{"schema_version":1,"revision":0,"records":[]}')
+            real_open, real_write, real_close = os.open, os.write, os.close
+            destination_fd = None
+            close_attempts = 0
+
+            def capture_destination_open(path, flags, *args, **kwargs):
+                nonlocal destination_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if kwargs.get("dir_fd") is not None:
+                    destination_fd = fd
+                return fd
+
+            def fail_destination_write(fd, data):
+                if fd == destination_fd:
+                    raise OSError("injected evidence write failure")
+                return real_write(fd, data)
+
+            def close_destination_then_raise(fd):
+                nonlocal close_attempts
+                if fd == destination_fd:
+                    close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected destination descriptor close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_destination_open):
+                with patch.object(journal_module.os, "write", side_effect=fail_destination_write):
+                    with patch.object(journal_module.os, "close", side_effect=close_destination_then_raise):
+                        result = preserve_corrupt_journal_evidence(source)
+
+            self.assertEqual(result["status"], "not_preserved")
+            self.assertEqual(result["category"], "preservation_failed")
+            self.assertEqual(close_attempts, 1)
+            self.assertEqual(list((root / "journal-recovery").iterdir()), [])
+            self.assertEqual(source.read_bytes(), b'{"schema_version":1,"revision":0,"records":[]}')
+
+
 class ActionInvocationJournalTests(unittest.TestCase):
     def test_records_lifecycle_without_arguments_or_configuration(self):
         with tempfile.TemporaryDirectory() as directory:
