@@ -61,6 +61,7 @@ class NativeActionService:
         self._event_dispatch_locks: dict[str, list[Any]] = {}
         self._event_dispatch_locks_guard = threading.Lock()
         self._max_concurrent_event_dispatch_keys = 256
+        self._event_dispatch_lock_timeout_seconds = 5.0
         self.chat_sender = chat_sender
         self.moderation_timeout = moderation_timeout
         self.moderation_action = moderation_action
@@ -388,7 +389,13 @@ class NativeActionService:
                 self._event_dispatch_locks[key] = entry
             entry[1] += 1
         lock = entry[0]
-        lock.acquire()
+        acquired = lock.acquire(timeout=self._event_dispatch_lock_timeout_seconds)
+        if not acquired:
+            with self._event_dispatch_locks_guard:
+                entry[1] -= 1
+                if entry[1] == 0 and self._event_dispatch_locks.get(key) is entry:
+                    del self._event_dispatch_locks[key]
+            raise QueueSchedulerError("The provider delivery is already being dispatched; retry shortly.")
         try:
             yield
         finally:
