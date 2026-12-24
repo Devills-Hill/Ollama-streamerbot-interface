@@ -105,5 +105,5 @@ This is meaningful implementation, not release acceptance. The offline replay ha
 1. Execute the current `develop` compile and test suite locally; if the development environment cannot run them, record the blocker and keep acceptance open.
 2. Run clean container build/startup and record reproducible commands.
 3. Correct the earlier Twitch chat/moderation audit wording to reflect the service/runtime provider wiring now confirmed in source.
-4. Add exact-HEAD tests/replay coverage for the existing native event-to-action paths, beginning with chat send/reply and incoming follow/raid/subscription/reward events.
+4. Extend the deterministic HeadlessRuntime replay harness across mapper-supported native Twitch event families. The current slice now admits chat, follow, raid, subscription, reward-redemption and stream lifecycle fixtures, with regression cases for the six online/event families, offline lifecycle handling and unsupported-event rejection. These tests are committed but not executed; this does not close P0.
 5. Start P2 user membership groups only after the baseline and runtime safety tests are green.
