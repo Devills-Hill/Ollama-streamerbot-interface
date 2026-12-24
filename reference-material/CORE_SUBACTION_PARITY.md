@@ -400,3 +400,9 @@ Cross-cutting execution reliability note: the durable invocation journal now pre
 
 
 Cross-cutting recovery safety: journal directory-fsync failures now remain primary when parent-directory descriptor close also fails after replacement; the close error is chained. Regression committed, not executed. This is durability/error-reporting infrastructure, not Core sub-action parity.
+
+
+### Corrupt-journal evidence source stability
+- Evidence preservation now compares device, inode, size, modification time, change time and permission mode on the already-open source descriptor before accepting the copied bytes.
+- Added a POSIX regression that changes source mode during the copy and verifies preservation is rejected without changing source contents or publishing an evidence artifact.
+- Test execution and exact-HEAD validation remain pending.
