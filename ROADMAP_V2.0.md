@@ -630,7 +630,7 @@ Maintain one current status row per capability in `docs/V2.0_FEATURE_STATUS.md`,
 |---|---|---|---|---|---|---|
 | Shared runtime | Unverified until P0 audit | Unverified | Unverified | Unverified | N/A until P1 | P0.1 exact-HEAD audit |
 | Native Twitch | Foundations recorded; reconcile source | Unverified | Unverified | Unverified | Open | P0.1 then P2 |
-| Native Actions | Partial — durable quote CRUD/retrieval/count, Quote Added/Shown triggers, local signal send/wait, and transactional points definition read/create, user balance get/check/award/spend/set/update/reset/delete/transfer, multiplier reads/overrides and leaderboard workflows implemented; continue remaining documented sub-action parity | Unverified — deferred by owner | Unverified — deferred by owner | Unverified | Open | Continue P3 with next safe, documented Core parity slice |
+| Native Actions | Partial — durable quote CRUD/retrieval/count, Quote Added/Shown triggers, local signal send/wait, and transactional points definition read/create, user balance get/check/award/spend/set/update/reset/delete/transfer, multiplier reads/overrides and leaderboard workflows implemented (15/17 points sub-actions); continue remaining documented sub-action parity | Unverified — deferred by owner | Unverified — deferred by owner | Unverified | Open | Continue P3 with next safe, documented Core parity slice |
 | Commands & Redeems | Foundations recorded; dispatch remains gated | Unverified | Unverified | Unverified | Open | P0.1 then P4 |
 | Migration/release | Open | Unverified | Unverified | Unverified | Open | P6 |
 
