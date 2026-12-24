@@ -7071,6 +7071,14 @@ void initialiseDashboardAccess();
    if(scheduler.lifecycle&&scheduler.lifecycle!==scheduler.status)line("Scheduler lifecycle",scheduler.lifecycle);
    line("Queues",scheduler.queue_count??0);
    line("Workload",(scheduler.pending_jobs??0)+" pending · "+(scheduler.running_jobs??0)+" running · "+(scheduler.paused_queues??0)+" paused");
+   if(Array.isArray(scheduler.queues)){
+    for(const queue of scheduler.queues){
+     line("Queue "+String(queue.id||"unknown"),
+      String(queue.status||"unknown")+" · "+(queue.pending??0)+" pending / "+(queue.capacity??0)+
+      " capacity ("+(queue.pending_capacity_percent??0)+"%) · "+(queue.running??0)+" running / "+
+      (queue.workers??0)+" workers · oldest pending "+(queue.oldest_pending_age_seconds??0)+"s");
+    }
+   }
    line("Oldest jobs","pending "+(scheduler.oldest_pending_age_seconds??0)+"s · running "+(scheduler.oldest_running_age_seconds??0)+"s");
    line("Long-running jobs",(scheduler.pending_over_120_seconds??0)+" pending over 120s · "+(scheduler.running_over_300_seconds??0)+" running over 300s");
    line("Worker threads",(scheduler.worker_threads_alive??0)+" / "+(scheduler.worker_threads_expected??0)+" alive");
