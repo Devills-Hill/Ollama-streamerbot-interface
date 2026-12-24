@@ -30,6 +30,8 @@ REWARD_REDEMPTION_TYPE = "channel.channel_points_custom_reward_redemption.add"
 REWARD_REDEMPTION_UPDATE_TYPE = "channel.channel_points_custom_reward_redemption.update"
 RAID_EVENT_TYPE = "channel.raid"
 RAID_EVENT_VERSION = "1"
+AD_BREAK_BEGIN_TYPE = "channel.ad_break.begin"
+AD_BREAK_BEGIN_VERSION = "1"
 
 
 def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id: str,
@@ -45,6 +47,61 @@ def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id:
         "condition": {"broadcaster_user_id": broadcaster_user_id.strip()},
         "transport": {"method": "websocket", "session_id": session_id.strip()},
     }
+
+
+def build_ad_break_begin_subscription(*, broadcaster_user_id: str, session_id: str) -> dict[str, Any]:
+    values = (broadcaster_user_id, session_id)
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
+           or any(ord(char) < 32 for char in value) for value in values):
+        raise ValueError("Verified Twitch broadcaster and session IDs are required.")
+    return {
+        "type": AD_BREAK_BEGIN_TYPE, "version": AD_BREAK_BEGIN_VERSION,
+        "condition": {"broadcaster_user_id": broadcaster_user_id.strip()},
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+def normalize_ad_break_begin_notification(frame: dict[str, Any], *,
+                                           broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if (metadata.get("message_type") != "notification"
+            or metadata.get("subscription_type") != AD_BREAK_BEGIN_TYPE):
+        raise TwitchEventSubError("EventSub notification is not an ad-break-begin event.")
+    delivery_id = metadata.get("message_id")
+    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
+        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "ad-break event")
+    if event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub ad-break notification is for a different broadcaster.")
+    duration = event.get("duration_seconds")
+    automatic = event.get("is_automatic")
+    started_at = event.get("started_at")
+    if (isinstance(duration, bool) or not isinstance(duration, int)
+            or not 0 <= duration <= 86400
+            or not isinstance(automatic, bool)
+            or not isinstance(started_at, str) or not started_at.strip() or len(started_at) > 80):
+        raise TwitchEventSubError("EventSub ad-break details are invalid.")
+    data = {
+        "broadcaster_user_id": broadcaster_user_id,
+        "duration_seconds": duration,
+        "started_at": started_at,
+        "is_automatic": automatic,
+    }
+    for field in ("broadcaster_user_login", "broadcaster_user_name",
+                  "requester_user_id", "requester_user_login", "requester_user_name"):
+        value = event.get(field)
+        if value is not None:
+            if not isinstance(value, str) or not value.strip() or len(value) > 256:
+                raise TwitchEventSubError("EventSub ad-break participant identity is invalid.")
+            data[field] = value
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=AD_BREAK_BEGIN_TYPE,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=data.get("requester_user_id"), occurred_at=started_at,
+        delivery_id=delivery_id, data=data,
+    )
 
 
 def build_follow_subscription(*, broadcaster_user_id: str, moderator_user_id: str, session_id: str) -> dict[str, Any]:
@@ -916,6 +973,14 @@ class TwitchEventSubSubscriptionClient:
         return self._create_subscription(body, expected_type=CHAT_MESSAGE_TYPE,
                                          session_id=session_id)
 
+    def subscribe_ad_break_begin(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
+        body = build_ad_break_begin_subscription(
+            broadcaster_user_id=broadcaster_user_id, session_id=session_id,
+        )
+        return self._create_subscription(
+            body, expected_type=AD_BREAK_BEGIN_TYPE, session_id=session_id,
+        )
+
     def subscribe_follows(self, *, broadcaster_user_id: str, moderator_user_id: str, session_id: str) -> dict[str, str]:
         body = build_follow_subscription(
             broadcaster_user_id=broadcaster_user_id,
@@ -1216,6 +1281,10 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_stream_lifecycle_notification(
                     frame, broadcaster_user_id=self.broadcaster_user_id,
                 )
+            elif subscription_type == AD_BREAK_BEGIN_TYPE:
+                event = normalize_ad_break_begin_notification(
+                    frame, broadcaster_user_id=self.broadcaster_user_id,
+                )
             elif subscription_type == FOLLOW_EVENT_TYPE:
                 event = normalize_follow_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == RAID_EVENT_TYPE:
@@ -1253,7 +1322,7 @@ class TwitchEventSubWebSocketClient:
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
             revoked_type = subscription.get("type")
-            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES}:
+            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, AD_BREAK_BEGIN_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES}:
                 status = subscription.get("status", "revoked")
                 if not isinstance(status, str) or len(status) > 80:
                     status = "revoked"
@@ -1263,6 +1332,7 @@ class TwitchEventSubWebSocketClient:
                     "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
                     "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
                     "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else
+                    "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else
                     None
                 )
                 if family is not None:
@@ -1474,6 +1544,18 @@ class TwitchEventSubWebSocketClient:
                 self.broadcaster_subscription_client.subscribe_channel_subscriptions,
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=subscription_specs, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
+                "ad_breaks",
+                self.broadcaster_subscription_client.subscribe_ad_break_begin,
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{
+                    "type": AD_BREAK_BEGIN_TYPE, "version": AD_BREAK_BEGIN_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id},
+                }], **common,
             )
             if self._stop.is_set():
                 return result
