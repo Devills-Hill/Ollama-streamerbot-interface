@@ -5187,3 +5187,8 @@ A lifecycle/security review found that reconnect URLs were restricted to Twitch'
 ## Native Twitch EventSub partial-subscription isolation — 2026-12-24
 
 A provider lifecycle audit found that optional EventSub subscription families were attempted sequentially without independent failure handling. A missing scope or unsupported optional subscription could abort the sequence, preventing later unrelated event families from being subscribed. Optional stream lifecycle, follow, raid, reward-redemption and channel-subscription attempts are now isolated and expose sanitized per-family enabled/unavailable status. Broadcaster-only event status distinguishes partial availability from full availability; required chat subscription failure still aborts startup. Added regressions for a mixed partial-failure scenario and required-chat failure propagation. Tests are committed but **not executed**; live scope/recovery behavior and full regression remain open.
+
+
+## Native Twitch subscription capability accuracy — 2026-12-24
+
+A follow-up to optional EventSub failure isolation found that provider capability reporting still advertised stream lifecycle, follow and raid as supported unconditionally, even when the latest subscription attempt had failed or had not yet run. These capability states now derive from the worker's per-family subscription status: enabled maps to supported, a recorded failure maps to unsupported, and no attempt maps to unknown. Broadcaster subscription capability also distinguishes unavailable from not-yet-known. Added regressions for mixed success/failure and pre-subscription unknown states. Tests are committed but **not executed**; live provider and full acceptance remain open.
