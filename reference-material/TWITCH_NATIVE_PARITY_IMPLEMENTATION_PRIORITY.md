@@ -199,6 +199,10 @@ When cancellation wins an exceptional runner exit, the job is now marked cancell
 Progress timestamps are now converted once and checked for float representability and finiteness before being stored. Invalid NaN/infinite values and oversized integers fail closed instead of contaminating snapshots or raising during conversion. Regression coverage also verifies boolean rejection and preservation of valid timestamps. P0 executable validation remains outstanding.
 
 
+## Scheduler progress job-identifier validation — 2026-12-24
+
+`update_progress()` now validates the job identifier before using it as a scheduler dictionary key, returning `False` for non-string, empty or overlength values instead of raising on unhashable input. Regression coverage has been added; exact-HEAD execution remains outstanding under P0.
+
 ## Scheduler progress identity truncation guard — 2026-12-24
 
 Progress ownership checks now compare the complete supplied action ID before truncating any display fields. This closes a prefix-collision case where a 129-character value could be mistaken for a 128-character job identity. A focused regression test was added; execution remains part of the outstanding P0 exact-HEAD validation gate.
