@@ -406,6 +406,39 @@ class ConditionalTypeSafetyTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(calls, [])
 
+class ConditionalCaseInsensitiveOperatorExecutionTests(unittest.TestCase):
+    def test_case_insensitive_equality_uses_unicode_casefold(self):
+        for operator, actual, expected in (
+            ("equals_ignore_case", "Straße", "STRASSE"),
+            ("not_equals_ignore_case", "Moderator", "viewer"),
+        ):
+            with self.subTest(operator=operator):
+                calls = []
+                registry = SubActionExecutorRegistry()
+                registry.register("test", lambda config, context, cancel: calls.append(True))
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "value",
+                               "operator": operator, "value": expected},
+                    "children": [step("inside", "test")],
+                }])
+                result = ActionExecutionEngine(registry).execute(
+                    definition, context=ExecutionContext(variables={"value": actual}))
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(calls, [True])
+
+    def test_case_insensitive_equality_rejects_non_text_values(self):
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "value",
+                       "operator": "equals_ignore_case", "value": "1"},
+            "children": [],
+        }])
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            definition, context=ExecutionContext(variables={"value": 1}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+
 class ConditionalStringOperatorExecutionTests(unittest.TestCase):
     def test_starts_with_and_ends_with_match_text(self):
         for operator, actual, expected in (
